@@ -100,7 +100,7 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
     specialAttackPreview: { ...inputs.specialAttackPreview, policy: "source-animation-preview" as const, nativeSkillVerified: false as const },
     effectComponents: effects.effectComponents?.snapshot() ?? null, effectComponentFailure: effects.effectComponentFailure,
     nativeInitEffect: effects.initEffect?.snapshot() ?? null,
-    locomotion: { mode: adapter.locomotionMode, ...inputs.locomotionClips, speed: adapter.speedProfile, clipRate: 1, nativeSpeedVerified: false as const },
+    locomotion: { mode: adapter.locomotionMode, ...inputs.locomotionClips, speed: adapter.speedProfile, nativeSpeedVerified: false as const },
     collisionCells: inputs.movement.inspection().collisionCells, movement: inputs.movement.inspection(), environment: inputs.environment.inspection(),
     groundContact: inspectNativeGroundContact(scene, inputs.localSurfaceContact(), section),
     doors: doors ? { manifestSha256: world.movers!.manifestSha256, ...doors.inspection() } : null,
@@ -205,7 +205,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   effectComponents?: ReturnType<NativeEffectComponentPreview["snapshot"]> | null; effectComponentFailure?: string | null;
   nativeInitEffect?: ReturnType<NativeEffectInitPreview["snapshot"]> | null;
   locomotion?: { mode: "walk" | "run"; walkClip: string | null; runClip: string; reason: string | null; speed: NativeSliceSpeedProfile;
-    clipRate: number; nativeSpeedVerified: false };
+    nativeSpeedVerified: false };
   collisionCells?: WorldMovementCollisionCells; movement?: WorldMovementInspection; environment?: WorldEnvironmentInspection;
   groundContact?: ReturnType<typeof inspectNativeGroundContact>;
   doors?: (ReturnType<ReturnType<typeof createNativeDoorInteractions>["inspection"]> & { manifestSha256: string }) | null;

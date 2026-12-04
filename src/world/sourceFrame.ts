@@ -59,3 +59,7 @@ export function sourceHeadingToWorldYaw(sourceHeading: number): number {
 export function worldYawToSourceHeading(worldYaw: number): number {
   return Math.round((worldYawFacingWorldPlusX - worldYaw) * headingUnitsPerHalfTurn / Math.PI) & (headingUnitsPerTurn - 1);
 }
+
+export function worldYawChangeToSourceHeadingUnits(worldYawChangeRadians: number): number {
+  return -worldYawChangeRadians * headingUnitsPerHalfTurn / Math.PI;
+}

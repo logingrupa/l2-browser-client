@@ -186,6 +186,13 @@ export class NativeActor {
     } else for (const model of this.models()) model.playback?.play();
   }
 
+  get playRate(): number { return this.currentPacing.rate; }
+
+  setPlayRate(rate: number): void {
+    if (!(Number.isFinite(rate) && rate > 0)) throw new Error("Native clip rate must be finite and positive.");
+    this.currentPacing = { ...this.currentPacing, rate };
+  }
+
   setFog(fog: FogState): void {
     this.fog = fog;
     for (const model of this.models()) model.slotMaterials.setFog(fog);

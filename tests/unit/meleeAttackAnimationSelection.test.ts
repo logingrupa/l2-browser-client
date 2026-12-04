@@ -73,7 +73,8 @@ describe("melee attack animation selection", () => {
     const stopWaitGap = inspection.namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail;
     expect(stopWaitGap).toContain("q1.json cea2cd37");
     expect(stopWaitGap).toContain("NActionStop at 0x1049c848");
-    expect(stopWaitGap).toContain("GetCurWaitAnimName pose and stance select");
+    expect(stopWaitGap).toContain("run-wait-rw1 q1.json 0bbdaec3");
+    expect(stopWaitGap).toContain("GetCurAtkAnimName is not tied to the drawn Atk clip");
     expect(inspection.source).toContain("SwordAttackProcess 0x10631f3b");
     expect(inspection.source).toContain("2 for CurWeaponType 5");
   });

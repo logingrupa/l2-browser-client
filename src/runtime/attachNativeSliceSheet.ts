@@ -3,7 +3,8 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfiles";
 import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import type { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
-import { pawnRunRateUnportedGap, pawnWaitRateTweenUnportedGap, type PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
+import type { PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
+import { pawnAnimationRateText } from "../animation/pawnMovementAnimationRates";
 import { isNativeSliceAdapterWithSourcedSpeed, type NativeSliceAdapter, type NativeSliceAdapterWithSourcedSpeed } from "../world/NativeSliceAdapter";
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { WorldInterface } from "../ui/WorldInterface";
@@ -247,12 +248,23 @@ function attachAssetInspector(section: DevSection, context: NativeSliceSheetCont
   });
 }
 
-function selectedRunClipText(run: ReturnType<PawnLocomotionAnimation["inspection"]>["run"], profileRunClip: string): string {
-  if (run === null) return profileRunClip;
-  if (run.status === "play") return `${run.clip} (${run.key})`;
-  if (run.status === "keep-current") return `current sequence kept (${run.key}: ${run.cause})`;
-  return `${profileRunClip} (${run.reason})`;
+type PawnLocomotionInspection = ReturnType<PawnLocomotionAnimation["inspection"]>;
+
+function selectedLocomotionClipText(choice: PawnLocomotionInspection["run"], profileClip: string): string {
+  if (choice === null) return profileClip;
+  if (choice.status === "play") return `${choice.clip} (${choice.key})`;
+  if (choice.status === "keep-current") return `current sequence kept (${choice.key}: ${choice.cause})`;
+  return `${profileClip} (${choice.reason})`;
 }
+
+function pawnClipRatesText({ rates }: PawnLocomotionInspection): string {
+  return `run ${pawnAnimationRateText(rates.run)}; walk ${pawnAnimationRateText(rates.walk)}; wait ${pawnAnimationRateText(rates.wait)}; `
+    + `turn ${pawnAnimationRateText(rates.turn)}`;
+}
+
+const pawnClipRateSource = "UpdateMovementAnimation 0x10624cc0 (rea-in/20261204-run-wait-rw1 q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229): "
+  + "run = RunAnimRate[w] (+0x1180, 1 when 0) × moveMultiplier; walk = GetWalkAnimRate() × moveMultiplier; wait = moveMultiplier with tween 0.2; "
+  + "turn = moveMultiplier with tween 0.1. moveMultiplier is pawn +0x6b4, copied from the server's UserInfo User +0x1c4; a missing input plays the source rate.";
 
 export function attachNativeSliceSheet(context: NativeSliceSheetContext): NativeSliceSheet {
   const { ui, adapter, registry, playerProfile, locomotionClips, pawnLocomotion, world: { section, flames } } = context;
@@ -278,13 +290,16 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
   attachAssetInspector(sections.debug, context);
   const gaitVariables = (): VariableInfo[] => [
     { name: "movement.gait", value: () => adapter.locomotionMode, values: locomotionClips.walkClip ? "walk | run" : "run", source: "set-locomotion command → source walk/run clip", status: "native" },
-    { name: "movement.walkClip", value: () => locomotionClips.walkClip ?? "unavailable", values: "original clip name",
-      source: locomotionClips.walkSource === "profile-alias" ? "profile WalkAnimName[0] alias (no null-Sound walk and run notify rows for this character: walking is silent)" : "actor animation archive + footstep notify pair", status: "native" },
-    { name: "movement.runClip", value: () => selectedRunClipText(pawnLocomotion.inspection().run, locomotionClips.runClip), values: "original clip name",
+    { name: "movement.walkClip", value: () => locomotionClips.walkClip === null ? "unavailable"
+      : selectedLocomotionClipText(pawnLocomotion.inspection().walk, locomotionClips.walkClip), values: "original clip name",
+      source: `WalkAnimName[CurWeaponType] (0x10341620, +0x7ac); a gap shows ${locomotionClips.walkSource === "profile-alias"
+        ? "the profile WalkAnimName[0] alias (no null-Sound walk and run notify rows for this character: walking is silent)"
+        : "the profile walk clip of the footstep notify pair"}`, status: "native" },
+    { name: "movement.runClip", value: () => selectedLocomotionClipText(pawnLocomotion.inspection().run, locomotionClips.runClip), values: "original clip name",
       source: "RunAnimName[CurWeaponType] (0x10341640); a gap shows the player profile RunAnimName[0] clip", status: "native" },
     movementSpeedVariable(adapter, playerProfile.sourceUnitsPerMetre),
-    { name: "movement.clipRate", value: () => `${pawnRunRateUnportedGap.name}; ${pawnWaitRateTweenUnportedGap.name}`, values: "source clip rate until the gaps close",
-      source: `${pawnRunRateUnportedGap.detail} ${pawnWaitRateTweenUnportedGap.detail}`, status: "unverified" },
+    { name: "movement.clipRate", value: () => pawnClipRatesText(pawnLocomotion.inspection()), values: "served rate | source rate (unserved inputs)",
+      source: pawnClipRateSource, status: "unverified" },
   ];
   attachHeadsUpDisplayCards(context, tools, gaitVariables);
   const audioControls = attachAudioSection(sections.audio, context, tools);

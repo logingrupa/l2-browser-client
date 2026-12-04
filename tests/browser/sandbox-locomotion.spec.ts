@@ -26,6 +26,8 @@ const localPlayerActiveClip = (page: Page) => page.evaluate(id =>
 const pawnLocomotion = (page: Page) => page.evaluate(() => window.__nativeSlice!.snapshot().pawnLocomotion ?? null);
 const setLocalPlayerAnimation = (page: Page, animation: "idle" | "run") =>
   page.evaluate(state => window.__nativeSlice!.dispatch({ type: "set-animation", animation: state }), animation);
+const setLocalPlayerAutoAttack = (page: Page, active: boolean) =>
+  page.evaluate(isActive => window.__nativeSlice!.dispatch({ type: "set-auto-attack", active: isActive }), active);
 
 async function expectLocalPlayerClip(page: Page, clip: string): Promise<void> {
   await expect.poll(() => localPlayerActiveClip(page), { timeout: clipSettleTimeout }).toBe(clip);
@@ -35,8 +37,9 @@ test.describe("local player run and standing wait by CurWeaponType on the served
   test.use({ viewport: desktopViewport });
   test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); });
 
-  test("plays Wait_Hand and Run_Hand bare-handed, switches to Run_1HS mid-run after equipping 7826, keeps it beside a leg armor, then waits on Wait_1HS", async ({ page }) => {
-    test.setTimeout(sandboxWorldReadyTimeout + clipSettleTimeout * 6);
+  test("plays Wait_Hand and Run_Hand bare-handed, switches to Run_1HS mid-run after equipping 7826, keeps it beside a leg armor, waits on Wait_1HS, "
+    + "and on AtkWaitAnimName[1] between AutoAttackStart and AutoAttackStop", async ({ page }) => {
+    test.setTimeout(sandboxWorldReadyTimeout + clipSettleTimeout * 8);
     const pageErrors = await openWorld(page, sandboxStartRoute);
     await expectLocalPlayerClip(page, "Wait_Hand_MFighter");
     expect(await page.evaluate(() => window.__nativeSlice!.snapshot().nativeAudio?.footsteps.definitions)).toBe(servedMFighterFootstepClipCount);
@@ -53,9 +56,20 @@ test.describe("local player run and standing wait by CurWeaponType on the served
     await setLocalPlayerAnimation(page, "idle");
     await expectLocalPlayerClip(page, "Wait_1HS_MFighter");
     expect(await pawnLocomotion(page)).toMatchObject({ standingWait: { status: "play", key: "WaitAnimName[1]", clip: "Wait_1HS_MFighter" } });
-    expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-wait-pose-stance-untraced",
-      "pawn-run-rate-unported", "pawn-wait-rate-tween-unported"]));
+    expect(await pawnLocomotion(page)).toMatchObject({ combatStance: false, moveMultiplier: null,
+      rates: { wait: { status: "unserved", missingInputs: ["move-multiplier-unserved"] } } });
+    expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["move-multiplier-unserved",
+      "pawn-run-anim-rate-unserved", "pawn-wait-pose-unported"]));
     await page.screenshot({ path: resolve(evidenceDirectory, "wait-1hs-1440x900.png") });
+    await setLocalPlayerAutoAttack(page, true);
+    await expect.poll(async () => (await pawnLocomotion(page))?.standingWait, { timeout: clipSettleTimeout })
+      .toMatchObject({ status: "play", key: "AtkWaitAnimName[1]" });
+    const combatWait = await pawnLocomotion(page);
+    if (combatWait?.standingWait?.status !== "play") throw new Error("The combat stance wait was not selected.");
+    await expectLocalPlayerClip(page, combatWait.standingWait.clip);
+    await page.screenshot({ path: resolve(evidenceDirectory, "atk-wait-1hs-1440x900.png") });
+    await setLocalPlayerAutoAttack(page, false);
+    await expectLocalPlayerClip(page, "Wait_1HS_MFighter");
     expect(pageErrors).toEqual([]);
   });
 

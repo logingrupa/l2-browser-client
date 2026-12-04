@@ -47,6 +47,7 @@ import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSo
 import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimType } from "./equippedWeaponAnimTypeFollower";
 import { createMeleeAttackAnimation, meleeAttackWeaponTypeFailedReason } from "../animation/meleeAttackAnimation";
 import { createPawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
+import { followPawnLocomotionServerInputs } from "./pawnLocomotionServerInputs";
 import { sessionSeededNativeAppRand } from "../audio/nativeAppRand";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
@@ -163,10 +164,10 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const { mixer: audio, actionCues, listenerFollowsLocalPawn } = nativeAudio;
     const configuredPlayer = profiles.get(appearanceId)!;
     const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
-    const localPlayerWeaponAnimType = createEquippedWeaponAnimTypeFollower(skillCastTables.handnessOfItem, meleeAttackWeaponTypeFailedReason,
-      () => localPlayerLocomotion.weaponTypeChanged());
+    const localPlayerWeaponAnimType = createEquippedWeaponAnimTypeFollower(skillCastTables.handnessOfItem, meleeAttackWeaponTypeFailedReason);
     const localPlayerLocomotion = createPawnLocomotionAnimation({ pawnPackage: fighter, weaponType: () => localPlayerWeaponAnimType.current() });
-    const footstepDefinitions = nativeFootstepDefinitionsOf(fighter, { walk: configuredPlayer.clips.walk,
+    const footstepDefinitions = nativeFootstepDefinitionsOf(fighter, {
+      profileWalkFirstWalks: configuredPlayer.clips.walk === undefined ? [] : localPlayerLocomotion.selectableWalkClips(configuredPlayer.clips.walk),
       profileRunFirstRuns: localPlayerLocomotion.selectableRunClips(configuredPlayer.clips.run) });
     const locomotionClips = resolveNativeLocomotionClips(fighter, configuredPlayer.clips.run, footstepDefinitions, configuredPlayer.clips.walk);
     const specialAttackPreview = resolveNativeSpecialAttackPreview(playerProfile, actionCues.inspection().coverage);
@@ -189,6 +190,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
     boundaryReleases.push(followEntityEquippedWeaponAnimType(adapter, adapter.initialSpawnEvents(), localPlayerId, localPlayerWeaponAnimType));
+    boundaryReleases.push(followPawnLocomotionServerInputs(adapter, adapter.initialSpawnEvents(), localPlayerId, localPlayerLocomotion));
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: committedMovementRules, localPlayerId, collisionWorld,
