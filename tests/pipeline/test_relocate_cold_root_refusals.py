@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 from pathlib import Path
 import sys
@@ -37,6 +38,7 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
         except ImportError as error:
             self.skipTest(f'NTFS junctions unavailable: {error}')
         target.mkdir(parents=True, exist_ok=True)
+        link.parent.mkdir(parents=True, exist_ok=True)
         _winapi.CreateJunction(str(target), str(link))
         self.addCleanup(lambda: link.rmdir() if link.exists() else None)
         return link
@@ -100,9 +102,35 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
             relocate_cold_root(self.source_root, target_alias, [self.pointer])
         self.assertTrue((self.source_root / HISTORY_FOLDER / 'actors/first.bin').is_file())
 
-    def test_a_junction_at_a_checkout_or_folder_level_is_refused(self):
+    def test_a_junction_at_a_checkout_or_folder_level_of_either_root_is_refused(self):
+        self.junction(self.source_root / 'main-checkout' / 'linked-folder', self.root / 'outside-folder')
+        self.assert_refused_before_any_copy('a junction or symbolic link in the cold root is refused')
+        (self.source_root / 'main-checkout' / 'linked-folder').rmdir()
         self.junction(self.source_root / 'linked-checkout', self.root / 'outside-checkout' / 'history')
         self.assert_refused_before_any_copy('a junction or symbolic link in the cold root is refused')
+        (self.source_root / 'linked-checkout').rmdir()
+        self.junction(self.target_root / 'main-checkout', self.root / 'outside-target-checkout')
+        self.assert_refused_before_any_copy('main-checkout is a junction or symbolic link, so the relocation does not write through it')
+        self.assertEqual(list((self.root / 'outside-target-checkout').iterdir()), [])
+
+    def test_a_junction_inside_a_target_folder_being_resumed_is_refused(self):
+        write_file(self.target_root / HISTORY_FOLDER / 'relocation-in-progress.json',
+                   json.dumps({'sourceFolder': (self.source_root / HISTORY_FOLDER).as_posix()}).encode())
+        self.junction(self.target_root / HISTORY_FOLDER / 'actors', self.root / 'outside-actors')
+        self.assert_refused_before_any_copy('a junction or symlink inside a cold artifacts folder is refused')
+        self.assertEqual(list((self.root / 'outside-actors').iterdir()), [])
+
+    def test_a_relocated_files_listing_beside_a_cold_manifest_is_refused(self):
+        write_file(self.source_root / HISTORY_FOLDER / 'relocated-files.json', b'{}')
+        self.assert_refused_before_any_copy('relocated-files.json sits in a folder with a cold manifest')
+
+    def test_a_source_file_with_a_second_name_is_refused(self):
+        os.link(self.source_root / LISTED_FOLDER / 'native-parity/run.log', self.source_root / LISTED_FOLDER / 'native-parity/run-linked.log')
+        self.assert_refused_before_any_copy('run.log has 2 names; a relocation copies only files with one name')
+
+    def test_a_marker_that_is_not_a_json_object_is_refused_as_foreign_content(self):
+        write_file(self.target_root / HISTORY_FOLDER / 'relocation-in-progress.json', b'[]')
+        self.assert_refused_before_any_copy('already exists and holds files this relocation did not write')
 
     def test_a_missing_source_folder_whose_pointer_still_names_it_is_refused(self):
         shutil.rmtree(self.source_root / HISTORY_FOLDER)

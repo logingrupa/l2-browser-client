@@ -163,7 +163,7 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
             with self.assertRaises(OSError):
                 self.relocate()
         source_manifest = self.source_root / HISTORY_FOLDER / COLD_MANIFEST_NAME
-        source_manifest.write_bytes(source_manifest.read_bytes() + b' ')
+        source_manifest.write_bytes(source_manifest.read_bytes().replace(b'"schemaVersion": 3', b'"schemaVersion": 4'))
         report = self.relocate()
         self.assertEqual([result['state'] for result in report['results']], ['source names left', 'relocated'])
         self.assertIn('differs from the manifest this relocation verified, so it stays', report['results'][0]['sourceNamesLeft'][0])
@@ -204,10 +204,47 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
         self.assertEqual(((self.target_root / LISTED_FOLDER / RELOCATED_FILES_LISTING_NAME).exists(),
                           (self.source_root / LISTED_FOLDER / 'native-parity/research/proof.json').is_file()), (False, True))
         self.assertEqual([folder['state'] for folder in self.plan()['folders']], ['relocated', 'to copy'])
-        self.assertEqual([result['state'] for result in self.relocate()['results']], ['relocated', 'relocated'])
+        report = self.relocate()
+        self.assertEqual([result['state'] for result in report['results']], ['relocated', 'source names left'])
+        self.assertIn('lists other names, sizes or hashes than', report['results'][1]['sourceNamesLeft'][0])
         self.assertEqual(json.loads((self.target_root / LISTED_FOLDER / RELOCATED_FILES_LISTING_NAME).read_bytes())['sourceFolder'],
                          (self.source_root / LISTED_FOLDER).as_posix())
+        self.assertEqual([path.name for path in (self.source_root / LISTED_FOLDER).rglob('*') if path.is_file()], [RELOCATED_FILES_LISTING_NAME])
+
+    def test_an_earlier_listing_that_lists_the_same_names_and_hashes_is_removed_with_its_folder(self):
+        rows = [[relative, len(payload), sha256_hex(payload), 0] for relative, payload in LISTED_PAYLOADS.items()]
+        write_file(self.source_root / LISTED_FOLDER / RELOCATED_FILES_LISTING_NAME,
+                   json.dumps({'schemaVersion': 1, 'sourceFolder': 'E:/l2b-cold/main-checkout/artifacts-20261130', 'files': rows}).encode())
+        self.assertEqual([result['state'] for result in self.relocate()['results']], ['relocated', 'relocated'])
         self.assertFalse(self.source_root.exists())
+
+    def test_a_removal_of_a_listed_folder_stopped_after_its_commit_finishes_on_a_re_run(self):
+        remove_name_groups = relocation_command.remove_name_groups
+
+        def stop_in_the_listed_folder(groups, require_before_next_window):
+            if any(file.path.is_relative_to(self.source_root / LISTED_FOLDER) for group in groups for file in group):
+                raise OSError('the hard drive stopped answering')
+            return remove_name_groups(groups, require_before_next_window)
+
+        with patch.object(relocation_command, 'remove_name_groups', side_effect=stop_in_the_listed_folder):
+            with self.assertRaises(OSError):
+                self.relocate()
+        self.assertEqual([folder['state'] for folder in self.plan()['folders']], ['relocated', 'removal pending'])
+        self.assertEqual([result['state'] for result in self.relocate()['results']], ['relocated', 'relocated'])
+        self.assertFalse(self.source_root.exists())
+
+    def test_a_re_run_with_another_letter_case_of_the_source_root_still_removes_the_verified_source_manifest(self):
+        with interrupted_removal():
+            with self.assertRaises(OSError):
+                self.relocate()
+        report = relocation_command.relocate_cold_root(Path(str(self.source_root).upper()), self.target_root, [self.pointer])
+        self.assertEqual([result['state'] for result in report['results']], ['relocated', 'relocated'])
+        self.assertFalse(self.source_root.exists())
+
+    def test_an_interrupted_marker_write_leaves_a_target_folder_a_re_run_still_resumes(self):
+        write_file(self.target_root / HISTORY_FOLDER / f'{RELOCATION_IN_PROGRESS_NAME}.abc123.tmp', b'')
+        self.assertEqual([result['state'] for result in self.relocate()['results']], ['relocated', 'relocated'])
+        self.assertEqual(sorted(path.name for path in (self.target_root / HISTORY_FOLDER).iterdir()), ['actors', COLD_MANIFEST_NAME, 'world'])
 
     def test_a_finished_relocation_reports_a_pointer_whose_source_folder_is_gone_as_relocated(self):
         self.relocate()

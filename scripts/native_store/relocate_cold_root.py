@@ -17,7 +17,8 @@ from native_store.cold_move_manifest import (COLD_MANIFEST_NAME, REPORTED_PROBLE
 from native_store.cold_move_schedule import start_cold_move_window_guard
 from native_store.cold_root_relocation_survey import (RELOCATED, RELOCATED_FILES_LISTING_NAME, RELOCATED_FILES_LISTING_SCHEMA_VERSION,
                                                       RELOCATION_IN_PROGRESS_NAME, REMOVAL_PENDING, RESTORED_LEFT_IN_PLACE, TO_COPY,
-                                                      folder_report, folders_to_relocate, relocation_roots,
+                                                      earlier_listing_matches_this_one, folder_report, folders_to_relocate, is_marker_leftover,
+                                                      relocation_roots,
                                                       removal_rows, require_unredirected_roots, survey_relocated_folder)
 from native_store.durable_cold_copies import sha256_of_file_from_disk, write_durable_bytes
 from native_store.grouped_name_removal import remove_name_groups
@@ -51,6 +52,8 @@ def planned_relocation(source_root, target_root, pointer_paths):
 def copied_and_committed(folder, require_before_next_window):
     require_before_next_window()
     marker = folder.target_folder / RELOCATION_IN_PROGRESS_NAME
+    for leftover in filter(is_marker_leftover, folder.target_folder.iterdir() if folder.target_folder.is_dir() else []):
+        leftover.unlink()
     if not marker.is_file():
         marker_bytes = canonical_json_bytes({'sourceFolder': folder.source_folder.as_posix()})
         require_cold_free_bytes_before_writing(folder.target_folder, len(marker_bytes))
@@ -89,6 +92,8 @@ def removable_source_metadata(folder):
     if manifest_path is not None and sha256_of_file_from_disk(manifest_path) != folder.source_manifest_sha256:
         return [], [f'{manifest_path} differs from the manifest this relocation verified, so it stays']
     listing_path = folder.source_metadata.get(RELOCATED_FILES_LISTING_NAME)
+    if listing_path is not None and not earlier_listing_matches_this_one(folder, listing_path):
+        return [], [f'{listing_path} lists other names, sizes or hashes than {folder.target_folder / RELOCATED_FILES_LISTING_NAME}, so it stays']
     return [surveyed_file(path.name, path) for path in (listing_path, manifest_path) if path is not None], []
 
 

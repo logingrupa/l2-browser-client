@@ -29,10 +29,12 @@ class RelocatedFolder:
         self.relative, self.source_folder, self.target_folder = relative, source_folder, target_folder
         self.pointer_path, self.manifest, self.pointer_bytes = pointer_path, manifest, pointer_bytes
         self.state, self.problems, self.surveyed, self.source_metadata, self.bytes_on_target = TO_COPY, [], [], {}, 0
-        self.source_manifest_sha256 = None
+        self.source_manifest_sha256, self.cached_copy_rows = None, None
 
     def copy_rows(self):
-        return {row[0]: [row[0], row[1], row[2], row[3], None] for row in self.manifest['files'] if row[4] is None}
+        if self.cached_copy_rows is None:
+            self.cached_copy_rows = {row[0]: [row[0], row[1], row[2], row[3], None] for row in self.manifest['files'] if row[4] is None}
+        return self.cached_copy_rows
 
 
 def normalized(path):
@@ -118,16 +120,29 @@ def folders_to_relocate(source_root, target_root, pointer_paths):
     return sorted(folders, key=lambda folder: normalized(folder.relative))
 
 
-def relocated_files_listing(folder):
-    listing_path = folder.target_folder / RELOCATED_FILES_LISTING_NAME
-    if not listing_path.is_file():
-        return None
+def read_relocated_files_listing(listing_path):
     listing = json.loads(listing_path.read_bytes())
     if not (isinstance(listing, dict) and listing.get('schemaVersion') == RELOCATED_FILES_LISTING_SCHEMA_VERSION
             and isinstance(listing.get('sourceFolder'), str) and isinstance(listing.get('files'), list)
             and all(isinstance(row, list) and len(row) == 4 for row in listing['files'])):
         raise ColdArtifactsError(f'{listing_path} is not a relocated files listing')
+    return listing
+
+
+def relocated_files_listing(folder):
+    listing_path = folder.target_folder / RELOCATED_FILES_LISTING_NAME
+    if not listing_path.is_file():
+        return None
+    listing = read_relocated_files_listing(listing_path)
     return listing if normalized(listing['sourceFolder']) == normalized(folder.source_folder) else None
+
+
+def earlier_listing_matches_this_one(folder, earlier_listing_path):
+    try:
+        earlier_rows = {row[0]: (row[1], row[2]) for row in read_relocated_files_listing(earlier_listing_path)['files']}
+    except (OSError, ValueError):
+        return False
+    return earlier_rows == {relative: (row[1], row[2]) for relative, row in removal_rows(folder).items()}
 
 
 def removal_rows(folder):
@@ -154,6 +169,10 @@ def surveyed_source(folder):
             folder.source_metadata[relative] = path
         else:
             folder.surveyed.append(surveyed_file(relative, path))
+    folder.problems += [f'{file.path} has {file.link_count} names; a relocation copies only files with one name' for file in folder.surveyed
+                        if file.link_count > 1]
+    if folder.manifest is not None and RELOCATED_FILES_LISTING_NAME in folder.source_metadata:
+        folder.problems.append(f'{folder.source_metadata[RELOCATED_FILES_LISTING_NAME]} sits in a folder with a cold manifest')
 
 
 def manifest_name_problems(folder):
@@ -171,13 +190,34 @@ def manifest_name_problems(folder):
     return problems
 
 
-def target_problems(folder):
-    if not folder.target_folder.exists():
-        return []
+def is_marker_leftover(path):
+    return path.name.startswith(RELOCATION_IN_PROGRESS_NAME + '.') and path.name.endswith('.tmp')
+
+
+def marker_names_this_source(folder):
     marker = folder.target_folder / RELOCATION_IN_PROGRESS_NAME
-    if marker.is_file() and normalized(json.loads(marker.read_bytes()).get('sourceFolder', '')) == normalized(folder.source_folder):
+    try:
+        recorded = json.loads(marker.read_bytes()) if marker.is_file() else None
+    except ValueError:
+        return False
+    return isinstance(recorded, dict) and normalized(recorded.get('sourceFolder', '')) == normalized(folder.source_folder)
+
+
+def target_level_problems(folder):
+    return [f'{level} is a junction or symbolic link, so the relocation does not write through it' for level in
+            (folder.target_folder.parent, folder.target_folder) if os.path.lexists(level) and is_reparse_point(level)]
+
+
+def target_problems(folder):
+    if not folder.target_folder.exists() or all(map(is_marker_leftover, folder.target_folder.iterdir())):
         return []
-    return [f'{folder.target_folder} already exists and holds files this relocation did not write']
+    if not marker_names_this_source(folder):
+        return [f'{folder.target_folder} already exists and holds files this relocation did not write']
+    try:
+        list(folder_file_paths(folder.target_folder))
+    except ColdArtifactsError as error:
+        return [str(error)]
+    return []
 
 
 def missing_source_problems(folder):
@@ -188,9 +228,27 @@ def missing_source_problems(folder):
             if not ((folder.target_folder / relative).is_file() and (folder.target_folder / relative).stat().st_size == row[1])]
 
 
+def verified_source_manifest_sha256(folder):
+    source_manifest = folder.source_metadata.get(COLD_MANIFEST_NAME)
+    if folder.state == TO_COPY or source_manifest is None:
+        return sha256_hex(folder.pointer_bytes)
+    source_bytes = source_manifest.read_bytes()
+    try:
+        recorded = json.loads(source_bytes)
+    except ValueError:
+        return None
+    if (isinstance(recorded, dict) and isinstance(recorded.get('coldFolder'), str) and normalized(recorded['coldFolder']) == normalized(folder.source_folder)
+            and canonical_json_bytes({**recorded, 'coldFolder': folder.manifest['coldFolder']}) == folder.pointer_bytes):
+        return sha256_hex(source_bytes)
+    return None
+
+
 def survey_relocated_folder(folder, require_before_next_window):
     require_before_next_window()
     if folder.state == RESTORED_LEFT_IN_PLACE:
+        return folder
+    folder.problems += target_level_problems(folder)
+    if folder.problems:
         return folder
     if not folder.source_folder.is_dir():
         require_before_next_window()
@@ -201,8 +259,7 @@ def survey_relocated_folder(folder, require_before_next_window):
     require_before_next_window()
     folder.state = REMOVAL_PENDING if folder_is_committed(folder) else TO_COPY
     if folder.manifest is not None:
-        folder.source_manifest_sha256 = sha256_hex(folder.pointer_bytes if folder.state == TO_COPY else
-                                                   canonical_json_bytes({**folder.manifest, 'coldFolder': folder.source_folder.as_posix()}))
+        folder.source_manifest_sha256 = verified_source_manifest_sha256(folder)
         folder.problems += manifest_name_problems(folder)
     elif folder.state == REMOVAL_PENDING:
         listed = removal_rows(folder)
