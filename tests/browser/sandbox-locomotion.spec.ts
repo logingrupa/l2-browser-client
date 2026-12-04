@@ -42,6 +42,8 @@ test.describe("local player run and standing wait by CurWeaponType on the served
     test.setTimeout(sandboxWorldReadyTimeout + clipSettleTimeout * 8);
     const pageErrors = await openWorld(page, sandboxStartRoute);
     await expectLocalPlayerClip(page, "Wait_Hand_MFighter");
+    await expect.poll(async () => (await pawnLocomotion(page))?.namedGaps.map(gap => gap.name), { timeout: clipSettleTimeout })
+      .not.toContain("pawn-construction-clip-profile-wait-index-zero");
     expect(await page.evaluate(() => window.__nativeSlice!.snapshot().nativeAudio?.footsteps.definitions)).toBe(servedMFighterFootstepClipCount);
     await setLocalPlayerAnimation(page, "run");
     await expectLocalPlayerClip(page, "Run_Hand_MFighter");
@@ -83,7 +85,7 @@ test.describe("local player run and standing wait by CurWeaponType on the served
       .toMatchObject({ status: "gap", reason: expect.stringMatching(/^run-anim-families-unavailable:/) });
     expect(await localPlayerActiveClip(page)).toBe(constructionClip);
     expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["run-anim-families-unavailable",
-      "wait-anim-families-unavailable"]));
+      "wait-anim-families-unavailable", "pawn-construction-clip-profile-wait-index-zero"]));
     expect(pageErrors).toEqual([]);
   });
 });

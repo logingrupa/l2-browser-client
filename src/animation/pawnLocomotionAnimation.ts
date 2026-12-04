@@ -77,6 +77,7 @@ export interface PawnLocomotionAnimation {
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
   tickMoving(tick: PawnMovingTick): PawnChannelRequest;
   tickKeepingActionClip(tick: PawnActionClipTick): void;
+  noteNonLocomotionClipTookChannelZero(): void;
   setCombatStance(active: boolean): void;
   setServedMoveMultiplier(moveMultiplier: unknown): void;
   selectableRunClips(profileRunClip: string): readonly string[];
@@ -119,22 +120,24 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   let run: PawnLocomotionAnimationChoice | null = null, walk: PawnLocomotionAnimationChoice | null = null;
   let standingWait: PawnLocomotionAnimationChoice | null = null, turn: PawnLocomotionAnimationChoice | null = null;
   let combatStance = false, moveMultiplier: number | null = null, elapsedMoveSeconds = 0, savedYawRadians: number | null = null;
-  let channelZeroReplacedSinceConstruction = false;
-  const noteChannelRequest = (request: PawnChannelRequest): PawnChannelRequest => {
-    if (request.kind === "play") channelZeroReplacedSinceConstruction = true;
-    return request;
+  let channelZeroHoldsConstructionClip = true;
+  const noteChannelZeroHoldsOrPlaysSelection = (choice: PawnLocomotionAnimationChoice): PawnLocomotionAnimationChoice => {
+    if (choice.status === "play" || (choice.status === "keep-current" && choice.cause === "channel-sequence-already-playing")) {
+      channelZeroHoldsConstructionClip = false;
+    }
+    return choice;
   };
   const rates = () => pawnMovementAnimationRates(moveMultiplier);
   const isTurningInPlace = (tick: PawnMovementTick) => savedYawRadians !== null
     && Math.abs(headingUnitsPerMillisecond(tick.yawRadians - savedYawRadians, tick.deltaSeconds)) > stationaryTurnHeadingUnitsPerMillisecond;
   const tickStationaryChannel = (tick: PawnMovementTick): PawnChannelRequest => {
     if (isTurningInPlace(tick)) {
-      turn = refuseUnlistedLocomotionClip(selectTurnAnimation(options.weaponType(), turnFamilies(), tick.channel.clip),
-        tick.channel.isLoadedClip, turnAnimationReasonPrefix);
+      turn = noteChannelZeroHoldsOrPlaysSelection(refuseUnlistedLocomotionClip(selectTurnAnimation(options.weaponType(), turnFamilies(),
+        tick.channel.clip), tick.channel.isLoadedClip, turnAnimationReasonPrefix));
       return turn.status === "play" ? { kind: "play", clip: turn.clip, pacing: pacingAtRate(rates().turn, stationaryTurnTweenSeconds) } : keepChannel;
     }
-    standingWait = refuseUnlistedLocomotionClip(selectCurrentWaitAnimation(options.weaponType(), waitFamilies(), combatStance),
-      tick.channel.isLoadedClip, standingWaitAnimationReasonPrefix);
+    standingWait = noteChannelZeroHoldsOrPlaysSelection(refuseUnlistedLocomotionClip(selectCurrentWaitAnimation(options.weaponType(), waitFamilies(),
+      combatStance), tick.channel.isLoadedClip, standingWaitAnimationReasonPrefix));
     if (standingWait.status !== "play") return keepChannel;
     if (elapsedMoveSeconds !== 0 || standingWait.clip !== tick.channel.clip) {
       return { kind: "play", clip: standingWait.clip, pacing: pacingAtRate(rates().wait, ordinaryGroundWaitTweenSeconds) };
@@ -145,30 +148,30 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     tickStationary(tick) {
       const request = tickStationaryChannel(tick);
       elapsedMoveSeconds = 0; savedYawRadians = tick.yawRadians;
-      return noteChannelRequest(request);
+      return request;
     },
     tickMoving(tick) {
       elapsedMoveSeconds += tick.deltaSeconds; savedYawRadians = tick.yawRadians;
       if (tick.gait === "walk") {
-        walk = refuseUnlistedLocomotionClip(selectWalkAnimation(options.weaponType(), walkFamilies(), tick.channel.clip),
-          tick.channel.isLoadedClip, walkAnimationReasonPrefix);
-        return noteChannelRequest(requestLoopWhenDifferent(walk, tick, rates().walk, untracedTweenSeconds));
+        walk = noteChannelZeroHoldsOrPlaysSelection(refuseUnlistedLocomotionClip(selectWalkAnimation(options.weaponType(), walkFamilies(),
+          tick.channel.clip), tick.channel.isLoadedClip, walkAnimationReasonPrefix));
+        return requestLoopWhenDifferent(walk, tick, rates().walk, untracedTweenSeconds);
       }
-      run = refuseUnlistedLocomotionClip(selectRunAnimation(options.weaponType(), runFamilies(), tick.channel.clip),
-        tick.channel.isLoadedClip, runAnimationReasonPrefix);
-      return noteChannelRequest(requestLoopWhenDifferent(run, tick, rates().run, untracedTweenSeconds));
+      run = noteChannelZeroHoldsOrPlaysSelection(refuseUnlistedLocomotionClip(selectRunAnimation(options.weaponType(), runFamilies(),
+        tick.channel.clip), tick.channel.isLoadedClip, runAnimationReasonPrefix));
+      return requestLoopWhenDifferent(run, tick, rates().run, untracedTweenSeconds);
     },
     tickKeepingActionClip(tick) {
       elapsedMoveSeconds = tick.moving ? elapsedMoveSeconds + tick.deltaSeconds : 0; savedYawRadians = tick.yawRadians;
-      channelZeroReplacedSinceConstruction = true;
     },
+    noteNonLocomotionClipTookChannelZero() { channelZeroHoldsConstructionClip = false; },
     setCombatStance(active) { combatStance = active; },
     setServedMoveMultiplier(served) { moveMultiplier = requireServedMoveMultiplier(served); },
     selectableRunClips: profileRunClip => selectableRunClips(profileRunClip, runFamilies()),
     selectableWalkClips: profileWalkClip => selectableWalkClips(profileWalkClip, walkFamilies()),
     inspection: () => ({ run, walk, standingWait, turn, combatStance, moveMultiplier, elapsedMoveSeconds, rates: rates(),
       namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
-        ...(channelZeroReplacedSinceConstruction ? [] : [constructionClipProfileWaitIndexZeroGap]),
+        ...(channelZeroHoldsConstructionClip ? [constructionClipProfileWaitIndexZeroGap] : []),
         ...(moveMultiplier === null ? [moveMultiplierUnservedGap] : []), runAnimRateUnservedGap, walkAnimRateUntracedGap,
         actionClipGateUntracedGap, ...pawnLocomotionStandingGaps], source: pawnLocomotionSelectionSource }),
   };

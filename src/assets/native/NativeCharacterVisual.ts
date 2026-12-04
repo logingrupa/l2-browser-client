@@ -35,7 +35,8 @@ export interface NativeCharacterProfile {
   readonly localPlayerLocomotion?: LocalPlayerLocomotionAnimation;
 }
 
-type LocalPlayerLocomotionAnimation = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip">;
+type LocalPlayerLocomotionAnimation = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
+  | "noteNonLocomotionClipTookChannelZero">;
 
 interface LocalPawnMovementAnimation {
   readonly animation: LocalPlayerLocomotionAnimation;
@@ -111,6 +112,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private startShowing(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): void {
     this.previewClip = null; this.previewFollower = null; this.completedPreviewClock = null;
+    if (!isPawnMovementState(displayed)) this.pawnMovement?.animation.noteNonLocomotionClipTookChannelZero();
     this.playOnChannelZero(displayed, clip, mode, pacing);
   }
   private playOnChannelZero(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
@@ -122,6 +124,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   get previewClock(): NativeActorClock | null { return this.previewClip !== null ? this.actor.clock() : this.completedPreviewClock; }
   playClipKeepingRequestedState(clip: string, request: ActorClipPlayRequest): void {
     if (this.dead) throw new Error("Revive the character to preview its clips.");
+    this.pawnMovement?.animation.noteNonLocomotionClipTookChannelZero();
     this.actor.play(clip, request.loop ? "loop" : "once", true, request);
     this.previewClip = clip; this.previewFollower = request.followedBy; this.completedPreviewClock = null; this.showing = "clipPreview";
     this.startCuesOnCurrentClip();

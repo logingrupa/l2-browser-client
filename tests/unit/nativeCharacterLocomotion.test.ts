@@ -63,6 +63,36 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 0, looping: true });
   });
 
+  it("retires the construction clip gap when the first stationary tick selects the Wait_Hand the profile idle alias already plays", async () => {
+    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedLocomotionClips }),
+      clips: { ...nativeVisualClips, idle: "Wait_Hand_MFighter" }, localPlayerLocomotion: locomotion }]]), itemlessEquippedItemSource,
+    unlistedActorMaterialPrograms)(scene, localPlayer);
+    await visual.ready;
+    weaponTypeRead = resolved(0);
+    const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
+    visual.animation.update(0);
+    expect(channelZeroPlays).not.toHaveBeenCalled();
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", looping: true });
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
+  });
+
+  it("retires the construction clip gap when the death clip takes channel 0 before the weapon type is read", async () => {
+    await create(localPlayer);
+    visual.animation.update(0);
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("pawn-construction-clip-profile-wait-index-zero");
+    visual.setEntity({ ...localPlayer, health: 0 });
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false });
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
+  });
+
+  it("retires the construction clip gap when a previewed clip takes channel 0", async () => {
+    const clipPreview = createNativeClipPreviewHub();
+    await create(localPlayer, clipPreview);
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null })).toBeNull();
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
+  });
+
   it("switches Run[w] mid-run without restarting the same Run[w], and forces Wait[w] on the first stationary tick", async () => {
     await create(localPlayer);
     weaponTypeRead = resolved(0);

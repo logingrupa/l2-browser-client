@@ -167,9 +167,24 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(unresolved.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-weapon-type-unread");
   });
 
-  it("drops the construction clip gap once an action clip holds channel 0", () => {
+  it("drops the construction clip gap once a non-locomotion clip takes channel 0, and not for an action clip tick alone", () => {
     const locomotion = locomotionWith();
     locomotion.tickKeepingActionClip({ deltaSeconds: stationaryTickSeconds, yawRadians: 0, moving: false });
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("pawn-construction-clip-profile-wait-index-zero");
+    locomotion.noteNonLocomotionClipTookChannelZero();
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
+  });
+
+  it("drops the construction clip gap on the first stationary tick that selects the WaitAnimName[w] channel 0 already holds", () => {
+    const locomotion = locomotionWith();
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { deltaSeconds: 0 }))).toEqual({ kind: "keep" });
+    expect(locomotion.inspection().standingWait).toEqual({ status: "play", key: "WaitAnimName[0]", clip: "Wait_Hand_MFighter" });
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
+  });
+
+  it("drops the construction clip gap on a moving tick whose Run[w] channel 0 already holds", () => {
+    const locomotion = locomotionWith();
+    expect(locomotion.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "run" })).toEqual({ kind: "keep" });
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
   });
 

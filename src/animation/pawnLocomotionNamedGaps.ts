@@ -19,7 +19,8 @@ export function locomotionFamiliesUnavailableGap(reason: string): PawnLocomotion
 }
 
 export const constructionClipProfileWaitIndexZeroGap: PawnLocomotionNamedGap = { name: "pawn-construction-clip-profile-wait-index-zero",
-  detail: "From construction until UpdateMovementAnimation or an action first replaces it, channel 0 holds the served player profile's idle alias. "
+  detail: "From construction until UpdateMovementAnimation selects the clip channel 0 holds or plays another, or an attack, skill, preview or death "
+    + "clip takes channel 0, channel 0 holds the served player profile's idle alias. "
     + "The profile binds that alias to WaitAnimName[0], the hand family (aliasEvidence key WaitAnimName[0], APawn::GetWaitAnimName 0x103416e0), "
     + "not to WaitAnimName[CurWeaponType]; what channel 0 holds when a pawn is created before its weapon type is known is not traced." };
 
