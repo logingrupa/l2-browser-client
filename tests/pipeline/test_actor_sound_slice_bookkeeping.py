@@ -15,13 +15,14 @@ import native_assets
 from actors import actor_sound_batch, actor_sound_conversion
 from actors.actor_sound_batch import (ActorSoundBundles, CombatAudioCapacityExceededError, actor_sound_run_summary, run_actor_sound_slice,
                                       write_actor_sound_census)
-from actors.actor_sound_conversion import ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun
+from actors.actor_sound_conversion import ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_TABLES_FOLDER, ActorSoundConversionRun
 from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.actor_store_files import file_output_record
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_store.canonical_json import canonical_json_bytes
 from native_store.gap_rows import gap_reason_list_versions
 from native_store.store_paths import lane_store_root, lane_work_root
@@ -238,6 +239,26 @@ class ActorSoundHashReuseTests(ActorSoundSliceFixture, unittest.TestCase):
                          [run.sound_ledger.unit_fingerprint([record['sha256'] for record in work.inputs], work.config) for work in sound_works])
         gremlin_receipt = next(receipt for receipt in run.bundle_ledger.sealed_receipts() if receipt['unitKey'] == GREMLIN_KEY)
         self.assertEqual(gremlin_receipt['config']['builderSha256'], hashlib.sha256(builder_path.read_bytes()).hexdigest())
+
+
+class ActorSoundTableWorkInputTests(ActorSoundSliceFixture, unittest.TestCase):
+    def constructed_run(self):
+        with mock.patch.object(actor_sound_conversion, 'ActorPackageCensus'):
+            return ConstructedActorSoundRun(self.project_root)
+
+    def test_the_decoded_table_work_input_is_kept_per_layout_pin_so_a_decode_under_an_earlier_layout_never_blocks_it(self):
+        run = self.constructed_run()
+        source_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
+        earlier_layout_decode = source_folder / 'npcgrp.json'
+        earlier_layout_decode.parent.mkdir(parents=True)
+        earlier_layout_decode.write_bytes(b'{"decodedUnder": "an earlier npcgrp layout"}')
+        decoded_pin = run.table_pins('npcgrp')['decoded']
+        self.assertEqual(decoded_pin['path'], run.repository_relative(source_folder / NPCGRP_TABLE_LAYOUT.layout_sha256 / 'npcgrp.json'))
+        self.assertEqual(decoded_pin['sha256'], hashlib.sha256(json_bytes(run.tables['npcgrp']['decoded'])).hexdigest())
+        changed_run = self.constructed_run()
+        changed_run.tables['npcgrp']['decoded'] = {'synthetic': 'npcgrp decoded otherwise under the same layout pin'}
+        with self.assertRaisesRegex(actor_sound_conversion.ActorSoundConversionError, 'differs from the decoded source'):
+            changed_run.table_pins('npcgrp')
 
 
 class ActorSoundSealedBundleRepairTests(ActorSoundSliceFixture, unittest.TestCase):

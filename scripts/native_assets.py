@@ -42,6 +42,8 @@ UMODEL = Path('C:/laragon/www/l2-browser-client/.assets/native-tools/umodel/umod
 CORRUPT_CONVERTER_TARGET_MESSAGE_PREFIX = 'Existing content-addressed output is corrupt: '
 UMODEL_SHA256 = '13502e5a4d8f6b5f32252afebd6360f7302ccfaccf6b8dda65beff0be2d364a0'
 CONVERTER_SOURCE_MODULES = ('native_assets',)
+TABLE_DECODER_SOURCE_MODULES = ('native_catalog.tables',)
+BOUND_TABLES_FIELD = 'boundTables'
 SOURCE_TO_GLTF = [.01, 0, 0, 0, 0, 0, .01, 0, 0, .01, 0, 0, 0, 0, 0, 1]
 MAX_ARCHIVE = 128 * 1024 * 1024
 MAX_PAYLOAD = 96 * 1024 * 1024
@@ -172,13 +174,20 @@ def request_bound_table_names(request):
     return sorted({part['sourceBinding']['table'] for part in request.get('parts', [request]) if part.get('sourceBinding')})
 
 
-def bound_table_layouts(request, bound_tables_by_name):
+def table_decoder_sources_sha256():
+    return process_converter_sources_sha256(TABLE_DECODER_SOURCE_MODULES)
+
+
+def bound_tables_identity(request, bound_tables_by_name):
     names = request_bound_table_names(request)
+    if not names:
+        return None
     unsupplied = [name for name in names if name not in bound_tables_by_name]
     if unsupplied:
         raise ValueError(f'Request binds the {", ".join(unsupplied)} table, which its caller did not decode with its own layout pin and supply')
-    return {name: {'schema': bound_tables_by_name[name]['schema'], 'formatDefinitionPins': bound_tables_by_name[name]['formatDefinitionPins']}
-            for name in names}
+    return {'decoderSha256': table_decoder_sources_sha256(),
+            'layouts': {name: {'schema': bound_tables_by_name[name]['schema'], 'formatDefinitionPins': bound_tables_by_name[name]['formatDefinitionPins']}
+                        for name in names}}
 
 
 def require_convertible_request(request):
@@ -186,10 +195,16 @@ def require_convertible_request(request):
         raise ValueError('Use --package and --object, or --kind audio --media')
 
 
+def converter_index_key(request, converter_sha256, umodel_sha256, bound_tables):
+    key_fields = {'request': request, 'implementation': converter_sha256, 'umodel': umodel_sha256}
+    if bound_tables is not None:
+        key_fields[BOUND_TABLES_FIELD] = bound_tables
+    return sha(json_bytes(key_fields))
+
+
 def converter_cache_key(request, bound_tables_by_name):
     request = request_without_unset_fields(request)
-    return sha(json_bytes({'request': request, 'implementation': implementation_hash(), 'umodel': UMODEL_SHA256,
-                           'boundTableLayouts': bound_table_layouts(request, bound_tables_by_name)}))
+    return converter_index_key(request, implementation_hash(), UMODEL_SHA256, bound_tables_identity(request, bound_tables_by_name))
 
 
 class Converter:
@@ -576,7 +591,9 @@ class Converter:
     def convert(self, request, *, bound_tables_by_name=NO_BOUND_TABLES):
         self.dependencies, self.lock_equal_import_closures, self.logs = {}, set(), []
         request = request_without_unset_fields(request)
-        base_key = converter_cache_key(request, bound_tables_by_name)
+        bound_tables = bound_tables_identity(request, bound_tables_by_name)
+        converter_version = implementation_hash()
+        base_key = converter_index_key(request, converter_version, UMODEL_SHA256, bound_tables)
         self.bound_tables_by_name = bound_tables_by_name
         if 'materialPolicy' in request:
             from native_assets_lib.material_graph import POLICY
@@ -590,7 +607,6 @@ class Converter:
             if hash_file(UELIB) != UELIB_SHA256:
                 raise ValueError('UELib differs from the pinned native class reader')
             format_pins['native-class-reader'] = UELIB_SHA256
-        converter_version = implementation_hash()
         index = self.output / 'index' / (base_key + '.json')
         if index.exists():
             record = json.loads(index.read_text(encoding='utf-8'))
@@ -736,6 +752,8 @@ class Converter:
                     files[primary], mime[primary] = payload, media_mime
             converted_source_path = source_path_record(socket.gethostname().upper(), source_path.resolve().as_posix())
             provenance = {'schemaVersion': 1, 'request': request, 'source': {**source, 'path': converted_source_path}, 'dependencies': self.dependencies, 'converterSha256': converter_version, 'tool': {'name': 'UEViewer UModel build1590', 'sha256': UMODEL_SHA256}, 'formatDefinitionPins': format_pins, 'metadata': metadata}
+            if bound_tables is not None:
+                provenance[BOUND_TABLES_FIELD] = bound_tables
             files['provenance.json'], mime['provenance.json'] = json_bytes(provenance), 'application/json'
             model_extras = {}
             if kind == 'model' and metadata.get('nativeMaterialGraph'):

@@ -133,6 +133,18 @@ class BoundTableSupplyTests(unittest.TestCase):
                                                                                {NPCGRP_TABLE_LAYOUT.name: evidence_edit})},
                          {converter_cache_key(unbound, {})})
 
+    def test_the_cache_key_of_a_bound_request_moves_with_the_table_decoder_sources_and_an_unbound_key_does_not(self):
+        bound = slot_list_request([0], ['0=' + FIXTURE_FIRST_TEXTURE])
+        unbound = {'kind': 'texture', 'package': 'Fixture', 'object': 'FixtureTex.a'}
+        supplied = {NPCGRP_TABLE_LAYOUT.name: synthetic_npcgrp_table([FIXTURE_FIRST_TEXTURE])}
+        keys_by_decoder = {}
+        for decoder_sources_sha256 in (sha(b'a decoder'), sha(b'a fixed decoder')):
+            with patch('native_assets.table_decoder_sources_sha256', return_value=decoder_sources_sha256):
+                keys_by_decoder[decoder_sources_sha256] = (converter_cache_key(bound, supplied), converter_cache_key(unbound, supplied))
+        (first_bound, first_unbound), (second_bound, second_unbound) = keys_by_decoder.values()
+        self.assertNotEqual(first_bound, second_bound)
+        self.assertEqual(first_unbound, second_unbound)
+
     def test_the_batch_collector_reads_the_index_record_that_the_converter_writes_and_serves_for_a_bound_request(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -11,8 +11,13 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+RECIPE_REQUEST_REFUSAL = 'Asset recipe must be a JSON array|Use --package and --object, or --kind audio --media'
+NOT_CONVERTIBLE_RECIPES = ([], {'kind': 'audio'}, ['request'], [{'kind': 'model', 'package': 'Fixture'}], [{'kind': 'model', 'media': 'a.ogg'}])
 import native_asset_recipe_batch
+import native_batch_adapters
+import native_migration
 from native_assets import Converter, sha
+from native_assets_lib import recipe_bound_tables
 from reference_client_lock_fixture import lock_client_as_reference_root
 
 
@@ -62,10 +67,16 @@ class RecipeBatchTests(unittest.TestCase):
         decode.assert_called_once_with(self.root, requests)
         self.assertEqual(converter.supplied_tables, [('first', decoded), ('second', decoded), ('third', decoded)])
 
-    def test_a_recipe_that_is_not_a_bounded_array_of_convertible_requests_is_refused(self):
-        for requests in ([], {'kind': 'audio'}, ['request'], [{'kind': 'model', 'package': 'Fixture'}], [{'kind': 'model', 'media': 'a.ogg'}]):
-            with self.subTest(requests=requests), self.assertRaises(ValueError):
-                native_asset_recipe_batch.read_recipe_requests(self.write_recipe(requests))
+    def test_a_recipe_that_is_not_a_bounded_array_of_convertible_requests_is_refused_by_the_batch_and_the_assets_adapter_alike(self):
+        for requests in NOT_CONVERTIBLE_RECIPES:
+            recipe = self.write_recipe(requests)
+            with self.subTest(requests=requests, route='batch'), self.assertRaisesRegex(ValueError, RECIPE_REQUEST_REFUSAL):
+                native_asset_recipe_batch.read_recipe_requests(recipe)
+            with self.subTest(requests=requests, route='assets adapter'), self.assertRaisesRegex(ValueError, RECIPE_REQUEST_REFUSAL):
+                native_batch_adapters._assets({'recipe': recipe.name}, self.root / 'output', self.root, {}, self.root)
+
+    def test_the_migration_checks_its_asset_recipes_through_the_one_recipe_request_check(self):
+        self.assertIs(native_migration.checked_recipe_requests, recipe_bound_tables.checked_recipe_requests)
 
     def test_the_command_line_converts_every_recipe_request_into_the_output(self):
         client = self.root / 'source'

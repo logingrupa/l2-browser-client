@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_assets import publish_content_folder, sha
+from native_assets import converter_index_key, publish_content_folder
 from native_assets_lib.gltf import json_bytes
 from native_store import cold_file_moves, cold_move_manifest, durable_cold_copies
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
@@ -554,7 +554,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         model_payload = write_file(self.converter / folder_name / 'model.glb', payload_of('content of ' + label, CONTENT_FILE_BYTES)).read_bytes()
         write_file(self.converter / folder_name / 'provenance.json', json_bytes({
             'request': request, 'converterSha256': identity['converterSha256'], 'tool': {'sha256': identity['umodelSha256']}}))
-        key = sha(json_bytes({'request': request, 'implementation': identity['converterSha256'], 'umodel': identity['umodelSha256']}))
+        key = converter_index_key(request, identity['converterSha256'], identity['umodelSha256'], None)
         index_name = ('0' * 64 if label == 'unverified' else key) + '.json'
         write_file(self.converter / 'index' / index_name, json_bytes({'directory': folder_name, 'dependencies': {},
                                                                      'outputs': {'model.glb': sha256_hex(model_payload)}}))

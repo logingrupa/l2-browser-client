@@ -4,22 +4,15 @@ from pathlib import Path
 import subprocess
 import sys
 
-from native_assets import UMODEL, Converter, request_without_unset_fields, require_convertible_request
-from native_assets_lib.recipe_bound_tables import decode_recipe_bound_tables
+from native_assets import UMODEL, Converter
+from native_assets_lib.recipe_bound_tables import checked_recipe_requests, decode_recipe_bound_tables
 from reference_client_guard import require_reference_client
 
 RECIPE_BATCH_DESCRIPTION = 'Convert every request of a native asset recipe, decoding each table the recipe binds once with its own layout pin; see docs/ASSET_PIPELINE.md.'
-MAXIMUM_RECIPE_REQUESTS = 4096
 
 
 def read_recipe_requests(recipe_path):
-    requests = json.loads(Path(recipe_path).read_text(encoding='utf-8'))
-    if not isinstance(requests, list) or not 0 < len(requests) <= MAXIMUM_RECIPE_REQUESTS or not all(isinstance(request, dict) for request in requests):
-        raise ValueError(f'Asset recipe must be a JSON array of 1 to {MAXIMUM_RECIPE_REQUESTS} request objects: {recipe_path}')
-    requests = [request_without_unset_fields(request) for request in requests]
-    for request in requests:
-        require_convertible_request(request)
-    return requests
+    return checked_recipe_requests(json.loads(Path(recipe_path).read_text(encoding='utf-8')), recipe_path)
 
 
 def convert_recipe_requests(converter, client, requests):

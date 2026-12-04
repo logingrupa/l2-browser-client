@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
-from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME
+from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAME
 from native_store.cold_file_moves import folder_file_paths, grouped_by_key, names_by_source_file, pin_mismatches, surveyed_file
 from native_store.content_addressed_pins import bundle_folder_of, content_address_check
 from native_store.converter_cache_identity import (CURRENT_IDENTITY, STALE_IDENTITY, UNVERIFIED_IDENTITY, content_folder_identities,

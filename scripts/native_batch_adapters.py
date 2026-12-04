@@ -228,11 +228,8 @@ def _asset(output, relative, pins, dependencies, expected_request=None):
 
 def _assets(job, output, source_root, pins, project_root):
     import native_assets
-    from native_assets_lib.recipe_bound_tables import decode_recipe_bound_tables
-    requests = read_json(child(project_root, job['recipe']))
-    require(isinstance(requests, list) and 0 < len(requests) <= 4096, 'Asset recipe must contain bounded requests')
-    require(all(isinstance(request, dict) for request in requests), 'Invalid asset request')
-    requests = [native_assets.request_without_unset_fields(request) for request in requests]
+    from native_assets_lib.recipe_bound_tables import checked_recipe_requests, decode_recipe_bound_tables
+    requests = checked_recipe_requests(read_json(child(project_root, job['recipe'])), job['recipe'])
     bound_tables_by_name = decode_recipe_bound_tables(source_root, requests)
     products, dependencies, counts, limits = [], {}, Counter(), []
     for request in requests:

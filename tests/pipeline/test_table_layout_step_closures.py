@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_ROOT = ROOT / 'scripts'
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
+from native_assets import TABLE_DECODER_SOURCE_MODULES
 from native_catalog.table_format_pins import CLIENT_DERIVED_LAYOUT_FOLDER
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_catalog.tables import checked_bytes
@@ -116,6 +117,10 @@ class TableLayoutStepClosureTests(unittest.TestCase):
     def test_the_native_assets_implementation_closure_holds_no_decoder_and_no_table_pin(self):
         closure = self.index.closure_relative_paths(('native_assets',))
         self.assertEqual([path for path in closure if is_decoder_or_table_layout_module(path)], [])
+
+    def test_the_decoder_closure_a_bound_cache_key_hashes_holds_the_decoder_and_no_table_pin(self):
+        closure = self.index.closure_relative_paths(TABLE_DECODER_SOURCE_MODULES)
+        self.assertEqual({path for path in closure if is_decoder_or_table_layout_module(path)}, TABLE_DECODER_MODULES)
 
 
 class TableLayoutPinModuleTests(unittest.TestCase):

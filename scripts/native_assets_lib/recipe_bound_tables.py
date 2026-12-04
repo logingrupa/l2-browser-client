@@ -1,8 +1,19 @@
 from pathlib import Path
 
-from native_assets import request_bound_table_names
+from native_assets import request_bound_table_names, request_without_unset_fields, require_convertible_request
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_catalog.tables import decode_table
+
+MAXIMUM_RECIPE_REQUESTS = 4096
+
+
+def checked_recipe_requests(requests, recipe_name):
+    if not isinstance(requests, list) or not 0 < len(requests) <= MAXIMUM_RECIPE_REQUESTS or not all(isinstance(request, dict) for request in requests):
+        raise ValueError(f'Asset recipe must be a JSON array of 1 to {MAXIMUM_RECIPE_REQUESTS} request objects: {recipe_name}')
+    requests = [request_without_unset_fields(request) for request in requests]
+    for request in requests:
+        require_convertible_request(request)
+    return requests
 
 
 def decode_recipe_bound_tables(client, requests):
