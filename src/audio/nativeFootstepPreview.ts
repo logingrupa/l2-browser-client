@@ -9,8 +9,7 @@ import {
   type FootstepGait, type FootstepSurfaceId, type FootstepVariation, type StepSoundClip, type StepSoundLibrary,
 } from "./footstepSurfaces";
 import {
-  footstepBaseLabel, footstepNotifyBankProperties, resolveFootstepNotify,
-  type FootstepNotifyBankProperty, type FootstepNotifyBranch, type FootstepNotifyContext, type FootstepNotifyPlay, type FootstepNotifyRow,
+  admitFootstepNotifyRow, footstepBaseLabel, resolveFootstepNotify, type FootstepNotifyBranch, type FootstepNotifyContext, type FootstepNotifyPlay, type FootstepNotifyRow,
 } from "./nativeFootstepNotifyRule";
 
 export type NativeFootstepMode = "auto" | "manual" | "off";
@@ -135,7 +134,7 @@ export interface NativeFootstepPreviewOptions {
   readonly appRand?: () => number;
 }
 
-type Mixer = Pick<WorldAudioMixer, "play" | "stopOwner"> & Partial<Pick<WorldAudioMixer, "startVoice">>;
+type Mixer = Pick<WorldAudioMixer, "play" | "startVoice" | "stopOwner">;
 interface TimingEvent extends NativeSoundEvent { source: NativeFootstepEvent }
 interface Definition extends NativeFootstepDefinition { timeline: readonly TimingEvent[] }
 interface PlayRequest {
@@ -176,20 +175,6 @@ function crossingCount(events: readonly TimingEvent[], previous: number, elapsed
   return count;
 }
 
-function validNotifyRow(row: unknown): row is FootstepNotifyRow {
-  if (!object(row)) return false;
-  const candidate = row as FootstepNotifyRow;
-  return Number.isFinite(candidate.volume) && Number.isFinite(candidate.radius) && (candidate.random === null || Number.isFinite(candidate.random)) &&
-    object(candidate.banks) && footstepNotifyBankProperties.every(property => Array.isArray(candidate.banks[property]) &&
-      candidate.banks[property].every(name => typeof name === "string"));
-}
-
-function copyNotifyRow(row: FootstepNotifyRow): FootstepNotifyRow {
-  const banks = {} as Record<FootstepNotifyBankProperty, readonly string[]>;
-  for (const property of footstepNotifyBankProperties) banks[property] = [...row.banks[property]];
-  return { volume: row.volume, radius: row.radius, random: row.random, banks };
-}
-
 function libraryClips(library: StepSoundLibrary): StepSoundClip[] {
   return [...[...library.surfaces.values()].flatMap(surface => [...surface.walk, ...surface.run]), ...library.boots,
     library.events.Water_In, library.events.Water_Out, ...[...library.placements.values()].flatMap(placement => placement.clips)];
@@ -217,9 +202,8 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
       requireValue(object(event) && Number.isSafeInteger(event.ordinal) && event.ordinal >= 0 && !ordinals.has(event.ordinal) &&
         nonempty(event.notify) && Number.isFinite(event.timeSeconds) && event.timeSeconds >= 0 && event.timeSeconds <= input.durationSeconds,
       "invalid or duplicate event ordinal");
-      requireValue(validNotifyRow(event.notifyRow), "invalid notify row");
       ordinals.add(event.ordinal);
-      return { ordinal: event.ordinal, notify: event.notify, timeSeconds: event.timeSeconds, notifyRow: copyNotifyRow(event.notifyRow) };
+      return { ordinal: event.ordinal, notify: event.notify, timeSeconds: event.timeSeconds, notifyRow: admitFootstepNotifyRow(event.notifyRow, `${event.notify} on ${input.clip}`) };
     });
     const timeline: TimingEvent[] = events.map(source => ({ source, clip: input.clip, timeSeconds: source.timeSeconds, sound: "", resolvedFile: "" }));
     clips.set(input.clip, { asset: input.asset, clip: input.clip, durationSeconds: input.durationSeconds, gait: input.gait, events, timeline });
@@ -265,17 +249,16 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     const dispatched = (reason: NativeFootstepPlayReason, playback: WorldAudioPlaybackReceipt | null = null, spatial: NativeFootstepSpatialDispatch | null = null) =>
       ({ layer: request.layer, name: request.name, key: request.key, gain: request.gain, radius: request.radius, accepted: playback !== null, reason, playback, spatial });
     if (request.key === null) return dispatched("bank-not-served");
-    const spatialOptions = options.spatial, position = spatialOptions?.position(entityId) ?? null, listener = spatialOptions?.listener() ?? null;
-    if (!spatialOptions || !position || !listener || !mixer.startVoice) {
-      const playback = mixer.play(request.key, owner, offset);
-      return dispatched(playback ? "played" : "mixer-rejected", playback ? { ...playback } : null);
-    }
     if (request.radius === null) return dispatched("radius-unresolved");
-    const distanceUnits = Math.hypot(position[0] - listener[0], position[1] - listener[1], position[2] - listener[2]) * spatialOptions.sourceUnitsPerMetre;
-    const gain = nativePlaySoundGain(request.volumeByte, request.radius, distanceUnits).gain;
-    const voice = gain > 0 ? mixer.startVoice(request.key, { bus: "effects", owner, gain, position, offsetSeconds: offset }) : null;
+    const spatialOptions = options.spatial, position = spatialOptions?.position(entityId) ?? null, listener = spatialOptions?.listener() ?? null;
+    const spatial = spatialOptions && position && listener
+      ? { position, distanceUnits: Math.hypot(position[0] - listener[0], position[1] - listener[1], position[2] - listener[2]) * spatialOptions.sourceUnitsPerMetre } : null;
+    const gain = nativePlaySoundGain(request.volumeByte, request.radius, spatial?.distanceUnits ?? null).gain;
+    const voice = gain > 0
+      ? mixer.startVoice(request.key, { bus: "effects", owner, gain, offsetSeconds: offset, ...(spatial ? { position: spatial.position } : {}) }) : null;
     const playback = voice ? { id: voice.id, key: request.key, owner, contextTime: voice.startedAt, offsetSeconds: offset, durationSeconds: voice.durationSeconds } : null;
-    return dispatched(playback ? "played" : "mixer-rejected", playback, { gain, distanceUnits, position: copyVector(position) });
+    return dispatched(playback ? "played" : "mixer-rejected", playback,
+      spatial ? { gain, distanceUnits: spatial.distanceUnits, position: copyVector(spatial.position) } : null);
   };
   const preview: NativeFootstepPreview = {
     bindActor(entityId, asset) {

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
-import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
 import {
   FOOTSTEP_SURFACES, type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary, type StepSoundSurface,
 } from "../../src/audio/footstepSurfaces";
 import { attachNativeFootstepControls } from "../../src/audio/nativeFootstepControls";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT } from "../../src/audio/nativeFootstepPreview";
 import { syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
+import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
 
 class FakeElement extends EventTarget {
   children: FakeElement[] = []; parent: FakeElement | null = null; dataset: Record<string, string> = {};
@@ -48,8 +48,8 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 function setup(withLibrary = true, options: Parameters<typeof attachNativeFootstepControls>[3] = {}) {
-  const play = vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt => ({ id: 1, key, owner, offsetSeconds, contextTime: 0, durationSeconds: 1 }));
-  const preview = createNativeFootstepPreview(definitions, { play, stopOwner: vi.fn() },
+  const output = footstepVoiceMixer(), play = output.play;
+  const preview = createNativeFootstepPreview(definitions, output,
     { stepSounds: withLibrary ? library() : null, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT, random: () => 0, appRand: () => 0,
       notifyContext: () => grass, soundKey: name => name });
   const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, [], { refreshMs: 60_000, ...options });
@@ -129,8 +129,7 @@ describe("footstep dev controls", () => {
   it("disables Manual and package actions when unstaged, shows each named source gap once and refreshes on its interval only while visible", () => {
     vi.useFakeTimers();
     let visible = false;
-    const play = vi.fn(() => null);
-    const preview = createNativeFootstepPreview(definitions, { play, stopOwner: vi.fn() });
+    const preview = createNativeFootstepPreview(definitions, footstepVoiceMixer(() => false));
     const describedSourceGaps = ["stepsound-banks-not-served: No catalog row lists the StepSound banks.", "deco-grass-no-tile-scoped-source: No tile lists a deco-grass grid."];
     const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, describedSourceGaps, { refreshMs: 100, isVisible: () => visible });
     const root = controls.element as unknown as FakeElement;

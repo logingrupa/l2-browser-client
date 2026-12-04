@@ -71,13 +71,11 @@ function everyDrawSequence(length: number, values: readonly number[]): number[][
   if (length === 0) return [[]];
   return everyDrawSequence(length - 1, values).flatMap(prefix => values.map(value => [...prefix, value]));
 }
-const drawSequences = everyDrawSequence(4, [0, 1, 2, 3, 4, 5]);
+const mostDrawsInOneNotify = 5;
+const drawSequences = everyDrawSequence(mostDrawsInOneNotify, [0, 1, 2, 3, 4, 5]);
 
 function reachableResults(context: FootstepNotifyContext): FootstepNotifyResult[] {
-  return drawSequences.flatMap(sequence => {
-    try { return [resolveFootstepNotify(notifyRow, context, scriptedDraws(sequence))]; }
-    catch { return []; }
-  });
+  return drawSequences.map(sequence => resolveFootstepNotify(notifyRow, context, scriptedDraws(sequence)));
 }
 
 function matchesCapture(result: FootstepNotifyResult, step: CapturedStep): boolean {
@@ -293,6 +291,12 @@ describe("boots", () => {
   it("plays 5590 noise first and continues to the surface", () => {
     const result = resolveFootstepNotify(notifyRow, { ...terrainContext, boots: bootsItemOf(armorRow(5590)) }, scriptedDraws([0, 4, 0]));
     expect(result.plays.map(play => [play.layer, play.name])).toEqual([["boots", "StepSound.noise_02"], ["surface", "StepSound.Default.default_walk_01"]]);
+  });
+
+  it("plays no boots and draws nothing for them when the stored item id is 0, as HasBootsSound requires id != 0", () => {
+    const unequipped = { ...bootsItemOf(armorRow(5590)), itemId: 0 };
+    const result = resolveFootstepNotify(notifyRow, { ...terrainContext, boots: unequipped }, scriptedDraws([0, 0]));
+    expect(result.plays.map(play => [play.layer, play.name])).toEqual([["surface", "StepSound.Default.default_walk_01"]]);
   });
 
   it("stores item 39 with an empty name silently and ignores a row whose tag is not armor", () => {

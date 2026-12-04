@@ -47,6 +47,16 @@ describe("served placement step sounds", () => {
     expect(release).not.toHaveBeenCalled();
   });
 
+  it("records a mixer register throw as a failed sound instead of an unhandled rejection", async () => {
+    const rejectedKey = woodKeys[1]!;
+    const register = vi.fn((key: string) => { if (key === `footstep:${rejectedKey}`) throw new Error("decode refused"); });
+    const placementSounds = createNativeFootstepPlacementSounds(placementAudio(async () => new Uint8Array(4)), { register, release: vi.fn() });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(placementSounds.inspection()).toMatchObject({ registered: 3, failed: { [rejectedKey]: "decode refused" } });
+    expect(placementSounds.registeredKeyOf("StepSound.Wood.wood_walk_02")).toBeNull();
+    expect(placementSounds.registeredKeyOf("StepSound.Wood.wood_walk_01")).toBe(`footstep:${woodKeys[0]}`);
+  });
+
   it("releases every registered footstep key once on dispose and nothing that failed", async () => {
     const register = vi.fn<(key: string, bytes: Uint8Array) => void>(), release = vi.fn<(key: string) => void>();
     const failing = "chrsound.step_ice.ice_walk_01";

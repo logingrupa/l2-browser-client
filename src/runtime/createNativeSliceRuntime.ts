@@ -42,7 +42,7 @@ import { sandboxCharacterAppearances, servedPlayerAppearanceId, servedPlayerChar
 import { collisionCylinderOf, sandboxSpawnCollision } from "./sandboxSpawnCollision";
 import { attachNativeSliceSandbox } from "./attachNativeSliceSandbox";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSoundWiring";
-import { sessionSeededAppRand } from "../audio/spawnedActorCombatRoutes";
+import { sessionSeededNativeAppRand } from "../audio/nativeAppRand";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
@@ -158,7 +158,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const { mixer: audio, actionCues, listenerFollowsLocalPawn } = nativeAudio;
     const configuredPlayer = profiles.get(appearanceId)!;
     const footstepDefinitions = nativeFootstepDefinitionsOf(fighter, { walk: configuredPlayer.clips.walk, run: configuredPlayer.clips.run });
-    const locomotionClips = resolveNativeLocomotionClips(fighter, configuredPlayer.clips.run, footstepDefinitions.definitions, configuredPlayer.clips.walk);
+    const locomotionClips = resolveNativeLocomotionClips(fighter, configuredPlayer.clips.run, footstepDefinitions, configuredPlayer.clips.walk);
     const specialAttackPreview = resolveNativeSpecialAttackPreview(playerProfile, actionCues.inspection().coverage);
     const handAnchor = resolveNativeCharacterHandAnchor(playerProfile, fighter);
     profiles.set(appearanceId, { ...configuredPlayer, clips: { ...configuredPlayer.clips,
@@ -199,12 +199,12 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         meshStepSounds: placementSounds ? placementId => placementSounds.meshStepSounds(placementId) : null,
         world: collisionWorld, rules: committedMovementRules });
     };
-    const appRand = sessionSeededAppRand(drawNativeSessionSeed());
+    const appRand = sessionSeededNativeAppRand(drawNativeSessionSeed());
     const entityVector = (id: string): [number, number, number] | null => {
       const position = registry?.entity(id)?.position;
       return position ? [position.x, position.y, position.z] : null;
     };
-    const footsteps = createNativeFootstepPreview(footstepDefinitions.definitions, audio, {
+    const footsteps = createNativeFootstepPreview(footstepDefinitions, audio, {
       notifyContext: (owner, gait) => owner === localPlayerId ? localFootstepContext(gait) : null,
       soundKey: soundName => nativeAudio.worldAudio.footstepPlacementSounds?.registeredKeyOf(soundName) ?? null,
       gait: owner => owner === localPlayerId ? adapter.locomotionMode : null,

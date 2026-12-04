@@ -130,7 +130,7 @@ function attachSourcedGaitCard(gaitGroup: DevGroup, adapter: NativeSliceAdapterW
 }
 
 function attachMovementSection(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools, gaitVariables: () => VariableInfo[]): void {
-  const { adapter, footsteps, audio, ui } = context;
+  const { adapter, footsteps, ui } = context;
   const { describe } = tools;
   const gaitGroup = section.group("gait", "Walk / run"), groundGroup = section.group("ground", "Ground under fighter");
   const footstepGroup = section.group("footsteps", "Footsteps");

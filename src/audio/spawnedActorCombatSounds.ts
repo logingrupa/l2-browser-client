@@ -8,10 +8,11 @@ import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNative
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
-  appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, combatRandomSource, damageSoundSettings, defenseSoundSettings,
+  appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, damageSoundSettings, defenseSoundSettings,
   isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, spawnedActorCombatNamedGaps,
   type CombatNamedGap, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
+import { nativeAppRandSource } from "./nativeAppRand";
 import type { WorldAudioMixer, WorldAudioVector } from "./WorldAudioMixer";
 
 export type AttackEvent = Extract<WorldEvent, { readonly type: "attack" }>;
@@ -273,7 +274,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     },
     release,
     inspection: () => ({ policy: "spawned-actor-combat-sounds", played, dropped, pendingAttackers: [...pendingByAttacker.keys()],
-      recent: recent.map(record => ({ ...record })), namedGaps: spawnedActorCombatNamedGaps, randomSource: combatRandomSource }),
+      recent: recent.map(record => ({ ...record })), namedGaps: spawnedActorCombatNamedGaps, randomSource: nativeAppRandSource }),
     dispose() {
       if (disposed) return;
       disposed = true;

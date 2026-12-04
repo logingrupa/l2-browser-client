@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fixtureText from "../fixtures/audio/footstep-notify-fs1.json?raw";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeFootstepDefinitionsOf } from "../../src/audio/nativeFootstepDefinitions";
+import { FootstepNotifyRowError } from "../../src/audio/nativeFootstepNotifyRule";
 import { resolveNativeLocomotionClips } from "../../src/assets/native/nativeLocomotion";
 
 interface FixtureNotify { readonly volume: number; readonly radius: number; readonly banks: Readonly<Record<string, readonly string[]>> }
@@ -26,29 +27,31 @@ const servedEvents = () => [
 const assetWith = (animationEvents: unknown[]) => ({ manifest: { id: "interlude:assembly:character-0", animationEvents }, files: new Map() }) as unknown as AssetPackage;
 
 describe("footstep definitions from the served fighter notify rows", () => {
-  it("builds the walk and run pair from the null-Sound rows with the clip length NumFrames/Rate", () => {
+  it("builds the walk and run pair from the null-Sound rows with the clip length NumFrames/Rate and leaves the explicit Sound row out", () => {
     const asset = assetWith(servedEvents());
-    const { definitions, explicitSoundNotifies } = nativeFootstepDefinitionsOf(asset, { walk: walkClip, run: runClip });
+    const definitions = nativeFootstepDefinitionsOf(asset, { walk: walkClip, run: runClip });
     expect(definitions.map(definition => [definition.clip, definition.gait, definition.durationSeconds, definition.events.map(event => [event.ordinal, event.notify])]))
       .toEqual([[walkClip, "walk", 12 / 15, [[0, "Fighter.AnimNotify_Sound716"], [1, "Fighter.AnimNotify_Sound717"]]],
         [runClip, "run", 13 / 15, [[3, "Fighter.AnimNotify_Sound740"], [4, "Fighter.AnimNotify_Sound742"]]]]);
     expect(definitions[1]!.events[0]!.notifyRow).toEqual({ volume: 250, radius: 30, random: null, banks: servedNotify.banks });
-    expect(explicitSoundNotifies).toEqual(["Fighter.AnimNotify_Sound741"]);
     expect(resolveNativeLocomotionClips(asset, runClip, definitions, walkClip)).toMatchObject({ walkClip, walkSource: "footstep-pair" });
   });
 
   it("returns no definitions when either gait clip has no null-Sound row, so the profile walk alias stays", () => {
     const withoutWalk = assetWith(servedEvents().filter(event => event.clip !== walkClip));
-    expect(nativeFootstepDefinitionsOf(withoutWalk, { walk: walkClip, run: runClip }).definitions).toEqual([]);
-    expect(nativeFootstepDefinitionsOf(assetWith(servedEvents()), { walk: undefined, run: runClip }).definitions).toEqual([]);
-    expect(nativeFootstepDefinitionsOf(assetWith([]), { walk: walkClip, run: runClip })).toEqual({ definitions: [], explicitSoundNotifies: [] });
+    expect(nativeFootstepDefinitionsOf(withoutWalk, { walk: walkClip, run: runClip })).toEqual([]);
+    expect(nativeFootstepDefinitionsOf(assetWith(servedEvents()), { walk: undefined, run: runClip })).toEqual([]);
+    expect(nativeFootstepDefinitionsOf(assetWith([]), { walk: walkClip, run: runClip })).toEqual([]);
   });
 
-  it("refuses a notify row with a malformed bank, Volume or Random and clips that disagree on length", () => {
+  it("refuses a notify row with a malformed bank, Volume, Radius or Random with a named error, and clips that disagree on length", () => {
     const broken = (properties: Record<string, unknown>) => assetWith([notifyEvent(walkClip, "Fighter.Broken", .1, 12, null, properties), ...servedEvents().slice(1)]);
-    expect(() => nativeFootstepDefinitionsOf(broken({ ...servedProperties, GrassRunSound: ["a", "b"] }), { walk: walkClip, run: runClip })).toThrow("GrassRunSound");
-    expect(() => nativeFootstepDefinitionsOf(broken({ ...servedProperties, Volume: "loud" }), { walk: walkClip, run: runClip })).toThrow("Volume");
-    expect(() => nativeFootstepDefinitionsOf(broken({ ...servedProperties, Random: "often" }), { walk: walkClip, run: runClip })).toThrow("Random");
+    for (const [field, properties] of [["GrassRunSound", { ...servedProperties, GrassRunSound: ["a", "b"] }], ["Volume", { ...servedProperties, Volume: "loud" }],
+      ["Radius", { ...servedProperties, Radius: -30 }], ["Random", { ...servedProperties, Random: "often" }]] as const) {
+      expect(() => nativeFootstepDefinitionsOf(broken(properties), { walk: walkClip, run: runClip })).toThrow(FootstepNotifyRowError);
+      expect(() => nativeFootstepDefinitionsOf(broken(properties), { walk: walkClip, run: runClip }))
+        .toThrow(`Native footstep notify Fighter.Broken on ${walkClip} has an invalid ${field}.`);
+    }
     const uneven = assetWith([notifyEvent(walkClip, "Fighter.Short", .1, 11), ...servedEvents()]);
     expect(() => nativeFootstepDefinitionsOf(uneven, { walk: walkClip, run: runClip })).toThrow("disagree on the clip length");
   });

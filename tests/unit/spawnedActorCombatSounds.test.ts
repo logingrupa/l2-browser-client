@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { attackVoiceGroupOfEntity } from "../../src/audio/attackVoiceGroup";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
-import { attackHitBranch, sessionSeededAppRand } from "../../src/audio/spawnedActorCombatRoutes";
+import { attackHitBranch } from "../../src/audio/spawnedActorCombatRoutes";
 import { createSpawnedActorCombatSounds } from "../../src/audio/spawnedActorCombatSounds";
 import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
   soundSet } from "./support/spawnedActorCombatScene";
@@ -248,13 +248,6 @@ describe("player combat sounds on a supplied attack", () => {
     scene.advanceTo(.5);
     scene.combat.dispose();
     expect(scene.stoppedOwners.sort()).toEqual(["spawned-actor-combat:local-player", "spawned-actor-combat:npc-20001-1"]);
-  });
-
-  it("draws appRand from a session-seeded stream that repeats for the same session seed", () => {
-    const first = sessionSeededAppRand(7), second = sessionSeededAppRand(7);
-    const firstDraws = [first(), first(), first()];
-    expect([second(), second(), second()]).toEqual(firstDraws);
-    expect(firstDraws.every(draw => Number.isInteger(draw) && draw >= 0)).toBe(true);
   });
 });
 

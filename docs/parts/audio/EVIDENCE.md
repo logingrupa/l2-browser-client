@@ -103,11 +103,12 @@ Status: audible labelled, owner listening pending. WORLD-02 stays Pending until 
 
 ## Footstep notify rule (S3, part 1)
 
-Status: rule unit-tested against the FS-1 captures; browser check written, run by integration on the served store.
+Status: rule unit-tested against the FS-1 captures. The first served-store browser run failed (every wood stair step `base-unresolved`: the streaming route never joined static mesh exports to placements); fixed, integration re-runs it.
 
 - Rule: `src/audio/nativeFootstepNotifyRule.ts` from FS-1 `report.md` and FS-2 `verified-fs2.md` (rea-in 20261130). `tests/unit/nativeFootstepNotifyRule.test.ts` replays steps.jsonl rows 1-6, 9, 12-33, 40-69 and boots.jsonl 1-7 from `tests/fixtures/audio/footstep-notify-fs1.json` (sources pinned by SHA-256) and checks the 8 banks of the served fighter archive `6067ec42...`.
-- Wiring: notify rows 716/717 (walk) and 740/742 (run) from the fighter archive; Base from the movement floor (BSP is LevelInfo, a static mesh joins the placement audio `84a72587...` slots); foot and body physics volumes; placement WAVs registered in the mixer.
-- Audible after merge: the StaticMeshActor1910 wood stair, wood_walk_01 or Wood_Walk_03 in both gaits, Volume 250, radius 30, through the shared ALAudio PlaySound gain (`nativePlaySoundGain`). Other surfaces stay silent as `bank-not-served`; local terrain (no deco count) and non-default foot volumes (no step flag) stay silent as unresolved.
+- Wiring: notify rows 716/717 (walk) and 740/742 (run) from the fighter archive; Base from the movement floor (BSP is LevelInfo; a static mesh export joins its placement through the chunk manifests the tile route read, `nativeTileStaticPlacements.ts`, then the placement audio `84a72587...` slots); foot and body physics volumes; placement WAVs in the mixer.
+- appRand: footsteps and combat share one session-seeded stream (`nativeAppRand.ts`): the notify, GetBootsSound and combat getters all call Core.dll `?appRand@@YAHXZ` (fs1, fs2, ca1 notes).
+- Audible after merge: the StaticMeshActor1910 wood stair, wood_walk_01 or Wood_Walk_03 in both gaits, Volume 250, radius 30, always through `nativePlaySoundGain` (no listener: no distance terms). Silent and named: other surfaces (`bank-not-served`), Radius 0 (`radius-unresolved`), local terrain and non-default foot volumes (unresolved).
 - Gaps: `stepsound-banks-not-served` (U1, U2), `explicit-sound-notify-unverified`, `deco-grass-no-tile-scoped-source` (U4), `boots-item-not-wired` (S6), `step-volume-not-served` (U3), `footstep-attenuation-unverified`.
 - Check: `tests/browser/sandbox-footsteps.spec.ts` (listed only in the lane).
 

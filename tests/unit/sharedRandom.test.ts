@@ -23,7 +23,7 @@ function countingStream(stream: RandomStream) {
 
 describe("seeded random streams", () => {
   it("names the four stream domains", () => {
-    expect(RANDOM_STREAM_DOMAINS).toEqual(["emitter", "light-flicker", "tex-jitter", "combat-sound", "test"]);
+    expect(RANDOM_STREAM_DOMAINS).toEqual(["emitter", "light-flicker", "tex-jitter", "native-app-rand", "test"]);
   });
 
   it("pins the test-domain seed and the first sfc32 draws", () => {

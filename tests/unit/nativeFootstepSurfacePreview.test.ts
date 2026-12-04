@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
-import type { WorldAudioPlaybackReceipt, WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
+import type { WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import {
   FOOTSTEP_SURFACES, type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary, type StepSoundSurface,
 } from "../../src/audio/footstepSurfaces";
@@ -13,6 +13,7 @@ import {
 import { nativeAudioSubsystemSoundVolume } from "../../src/audio/nativeAudioSubsystemSoundVolume";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { moveByteOfTestGait, servedFootstepRadius, servedFootstepVolume, syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
+import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
 
 const asset = { manifest: { id: "synthetic:human", kind: "model" }, files: new Map() } as unknown as AssetPackage;
 const clip = (object: string): StepSoundClip => ({ key: `native-stepsound:${object}`, object, dependencyId: `id:${object}`, sha256: "0".repeat(64), durationSeconds: .5 });
@@ -41,10 +42,8 @@ const definitions: NativeFootstepDefinition[] = [
 const clock = (elapsedSeconds: number, clipName = "Run", durationSeconds = clipName === "Walk" ? 2 : 1): NativeActorClock =>
   ({ clip: clipName, mode: "loop", elapsedSeconds, durationSeconds, playing: true, completed: false });
 function mixer() {
-  let next = 0, accept = true;
-  return { stopOwner: vi.fn<(owner: string) => void>(), setAccept(value: boolean) { accept = value; },
-    play: vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt | null =>
-      accept ? { id: ++next, key, owner, offsetSeconds, contextTime: 1, durationSeconds: .5 } : null) };
+  let accept = true;
+  return { ...footstepVoiceMixer(() => accept), setAccept(value: boolean) { accept = value; } };
 }
 const previews: NativeFootstepPreview[] = [];
 const contextFor = (patch: Partial<FootstepNotifyContext> = {}) =>
@@ -57,7 +56,7 @@ function setup(options: NativeFootstepPreviewOptions = {}) {
 }
 const set = (preview: NativeFootstepPreview, patch: Partial<NativeFootstepSurfaceSelection>) =>
   preview.setSurfaceSelection({ ...preview.surfaceSelection(), ...patch });
-const keys = (output: ReturnType<typeof mixer>) => output.play.mock.calls.map(call => call[0]);
+const keys = (output: ReturnType<typeof mixer>) => output.startVoice.mock.calls.map(call => call[0]);
 afterEach(() => { for (const preview of previews.splice(0)) preview.dispose(); });
 
 describe("Auto footsteps through the native notify rule", () => {
@@ -138,7 +137,7 @@ describe("Auto footsteps through the native notify rule", () => {
     expect(gated.latest()).toMatchObject({ branch: "gate-rejected", reason: "native-silent", plays: [], random: { value: 5 } });
   });
 
-  it("plays at the pawn with the shared ALAudio PlaySound gain of the notify Volume and Radius, falling back to non-spatial without a listener", () => {
+  it("plays at the pawn with the shared ALAudio PlaySound gain of the notify Volume and Radius, and without a listener at the same gain with no distance", () => {
     const voices: WorldAudioVoiceOptions[] = [];
     const output = { ...mixer(), startVoice: vi.fn((key: string, options: WorldAudioVoiceOptions): WorldAudioVoice | null => {
       voices.push(options);
@@ -159,7 +158,25 @@ describe("Auto footsteps through the native notify rule", () => {
     expect(voices[1]!.gain).toBe(nativePlaySoundGain(servedFootstepVolume, servedFootstepRadius, 150).gain);
     expect(preview.latest()!.plays[0]!.gain).toBe(Math.fround(servedFootstepVolume / 255));
     listener = null; local.advance(clock(.3), clock(.8));
-    expect(output.play).toHaveBeenCalledTimes(1); expect(preview.latest()!.plays[0]!.spatial).toBeNull();
+    expect(output.play).not.toHaveBeenCalled(); expect(voices).toHaveLength(3);
+    expect(voices[2]).not.toHaveProperty("position");
+    expect(voices[2]!.gain).toBe(nativePlaySoundGain(servedFootstepVolume, servedFootstepRadius, null).gain);
+    expect(preview.latest()).toMatchObject({ reason: "played", plays: [{ spatial: null }] });
+  });
+
+  it("keeps a notify with no Radius silent as radius-unresolved before any voice starts, with or without a listener", () => {
+    const radiusUnresolved = [{ ...definitions[0]!, events: [{ ...definitions[0]!.events[0]!, notifyRow: { ...notifyRow, radius: 0 } }] }];
+    for (const spatial of [undefined, { position: () => [0, 0, 0] as const, listener: () => [0, 0, 0] as const, sourceUnitsPerMetre: 100 }]) {
+      const output = mixer();
+      const preview = createNativeFootstepPreview(radiusUnresolved, output, { stepSounds: library(), appRand: () => 0, notifyContext: contextFor(),
+        initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT, ...(spatial ? { spatial } : {}) });
+      previews.push(preview);
+      const player = preview.bindActor("local-player", asset);
+      player.start(clock(0)); player.advance(clock(0), clock(.3));
+      expect(output.startVoice).not.toHaveBeenCalled(); expect(output.play).not.toHaveBeenCalled();
+      expect(preview.latest()).toMatchObject({ reason: "radius-unresolved", accepted: false, gaps: ["gaudio-default-radius-unresolved"],
+        plays: [{ radius: null, reason: "radius-unresolved", playback: null }] });
+    }
   });
 });
 

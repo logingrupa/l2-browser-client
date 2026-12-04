@@ -37,7 +37,7 @@ export function createNativeFootstepPlacementSounds(placementAudio: NativePlacem
       if (lifetime.signal.aborted) return;
       mixer.register(footstepMixerKey(key), bytes);
       registered.add(key);
-    }, (reason: unknown) => { if (!lifetime.signal.aborted) failed.set(key, reason instanceof Error ? reason.message : String(reason)); });
+    }).catch((reason: unknown) => { if (!lifetime.signal.aborted) failed.set(key, reason instanceof Error ? reason.message : String(reason)); });
   }
   return {
     meshStepSounds: placementId => stepSoundsByPlacement.get(placementId) ?? null,
