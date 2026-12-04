@@ -6,7 +6,7 @@ import {
   NATIVE_FOOTSTEP_MODE_LABELS, footstepAttenuationLabel, type NativeFootstepDispatch, type NativeFootstepMode, type NativeFootstepPlayDispatch,
   type NativeFootstepPreview,
 } from "./nativeFootstepPreview";
-import { footstepRandomNotSerializedLabel } from "./nativeFootstepNotifyRule";
+import { animNotifySoundRandomClassDefault } from "./nativeFootstepNotifyRule";
 
 export interface NativeFootstepControlRow {
   readonly name: string;
@@ -180,7 +180,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
     { name: "footsteps.auto.rule", value: () => { const row = preview.latest(); return row?.branch ? `${row.branch}${row.gaps.length ? ` · ${row.gaps.join(", ")}` : ""}` : "-"; },
       values: "gate-rejected | base | base-unresolved | water | water-silent | step-volume | volume-unresolved | no-base | actor-default | grass | terrain-default | terrain-unresolved",
       status: () => preview.latest()?.gaps.length ? "unverified" : "native",
-      source: () => `${nativeNotifyOrder} ${preview.latest()?.random?.source ?? footstepRandomNotSerializedLabel}.` },
+      source: () => `${nativeNotifyOrder} ${preview.latest()?.random?.source ?? animNotifySoundRandomClassDefault.source}.` },
     { name: "footsteps.auto.support", value: () => {
       const context = preview.latest()?.context;
       return context ? `Base ${context.base} · foot ${context.footVolume ?? "none"} · body ${context.bodyVolume ?? "none"}` : "-";

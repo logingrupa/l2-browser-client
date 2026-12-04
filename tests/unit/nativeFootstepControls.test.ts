@@ -4,6 +4,7 @@ import {
   FOOTSTEP_SURFACES, type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary, type StepSoundSurface,
 } from "../../src/audio/footstepSurfaces";
 import { attachNativeFootstepControls } from "../../src/audio/nativeFootstepControls";
+import { animNotifySoundRandomClassDefault } from "../../src/audio/nativeFootstepNotifyRule";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT } from "../../src/audio/nativeFootstepPreview";
 import { syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
@@ -111,7 +112,7 @@ describe("footstep dev controls", () => {
     expect(surface.value()).toBe("auto → grass (manual: Default)");
     expect(rows.find(row => row.name === "footsteps.auto.rule")!).toMatchObject({ status: "native" });
     expect(rows.find(row => row.name === "footsteps.auto.rule")!.value()).toBe("grass");
-    expect(rows.find(row => row.name === "footsteps.auto.rule")!.source).toContain("Random 100 (live capture, not serialized)");
+    expect(rows.find(row => row.name === "footsteps.auto.rule")!.source).toContain(animNotifySoundRandomClassDefault.source);
     expect(rows.find(row => row.name === "footsteps.auto.support")!.value()).toBe("Base TerrainInfo0 · foot DefaultPhysicsVolume · body DefaultPhysicsVolume");
     expect(rows.find(row => row.name === "footsteps.playback")!.value()).toBe("gain 0.980 · radius 30 · non-spatial");
     expect(rows.find(row => row.name === "footsteps.lastClip")!.value()).toBe("StepSound.Grass.grass_run_01 (played)");

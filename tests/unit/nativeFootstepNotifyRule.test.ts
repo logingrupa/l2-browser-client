@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import fixtureText from "../fixtures/audio/footstep-notify-fs1.json?raw";
+import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
 import {
-  footstepBankProperty, footstepNotifyBankProperties, footstepNotifyGaps, footstepRandomNotSerializedLabel, footstepSoundType,
+  animNotifySoundRandomClassDefault, footstepBankProperty, footstepNotifyBankProperties, footstepNotifyGaps, footstepSoundType,
   pickMeshStepSound, resolveFootstepNotify,
   type FootstepBase, type FootstepBootsItem, type FootstepMeshStepSounds, type FootstepNotifyBankProperty, type FootstepNotifyContext,
   type FootstepNotifyResult, type FootstepNotifyRow, type FootstepPhysicsVolume, type FootstepSoundType,
@@ -161,9 +162,17 @@ describe("FS-1 capture replay", () => {
 describe("notify gate and move byte", () => {
   const terrainContext = capturedContext(fixture.steps.find(step => step.branch === "terrainDefault")!);
 
-  it("labels an omitted Random as 100 from the live capture and passes every draw", () => {
+  it("reads an omitted Random as the AnimNotify_Sound class default 100 from Engine.u and passes every draw", () => {
+    const pinned = fs3Fixture.randomClassDefault;
+    expect(animNotifySoundRandomClassDefault.value).toBe(pinned.value);
+    expect(Number.parseInt(pinned.engineU.decoded.match(/../g)!.reverse().join(""), 16)).toBe(pinned.value);
+    expect(pinned.classDefaultObject.bytes).toEqual([pinned.value, 0, 0, 0]);
+    for (const pin of [pinned.engineU.sha256.slice(0, 8), String(pinned.engineU.row), String(pinned.engineU.fileOffset), pinned.engineU.encoded,
+      fs3Fixture.engineDllSha256.slice(0, 8), pinned.gate.va, fs3Fixture.answers[pinned.answer]!.slice(0, 8)]) {
+      expect(animNotifySoundRandomClassDefault.source).toContain(pin);
+    }
     const result = resolveFootstepNotify(notifyRow, terrainContext, scriptedDraws([99, 0]));
-    expect(result.random).toEqual({ value: 100, source: footstepRandomNotSerializedLabel });
+    expect(result.random).toEqual({ value: 100, source: animNotifySoundRandomClassDefault.source });
     expect(result.branch).toBe("terrain-default");
   });
 

@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "kind": "footstep-notify-fs3-fixtures",
+ "manifest": {
+  "file": "C:/laragon/l2b-orchestration/rea-in/20261204-footstep-fs3/manifest.json",
+  "sha256": "7e479b6c1172dd1621fd3406476205863d0b4f11513010b2ef0738a0a98a0f96"
+ },
+ "answers": {
+  "q1.json": "b598f8e529935dbfaaa2a759c523b61f72bd13b8c3397cbc5b0ef18bec6482d1",
+  "q2.json": "103a18d964b1e3faf5e0d1a0e4c4884dfc6eee655352fe3e2af2115a82342c91",
+  "q3.json": "8feb3e76868c8b04cb437c6d0a251d71be6644b3b24ececb82176b99b598adfc",
+  "q4.json": "bc993860182b4c7d30225ead9df6ab6f6e097d9e1a113729a52fcedb16aa8509",
+  "q5.json": "2007f1743c36c4746134347ce07d3a6a7b08e5cf56e9b4cffc79923fe6d53121",
+  "q6.json": "ff80dfa840e43ad44ffd8391b3d82ec3eeb23ea0d8396b00d0ebd71e3aee8965",
+  "q7.json": "ea0816a8c44e8e4384dd060b7088aecf73a34136b9028723171816bfab5cec97",
+  "q8.json": "8c30284ad110c907d8335f756895316fece511ffe5a3c6403848a00e78768b3b",
+  "default.jsonl": "919f937620c4282c79cf706a40f3e213e7ab6f7e9e8bb4e2d1c6f18eb73e8535",
+  "notify741.jsonl": "71fa043bb94524d9c2545675f5e94102d7397bda3eed97d9dd4bfedd967e06aa"
+ },
+ "engineDllSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+ "randomClassDefault": {
+  "answer": "q2.json",
+  "engineU": {
+   "file": "C:/Lineage2-client/system/Engine.u",
+   "sha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+   "object": "Engine.AnimNotify_Sound",
+   "row": 10392,
+   "fileOffset": 2558811,
+   "encoded": "c8acacac",
+   "decoded": "64000000"
+  },
+  "gate": { "va": "0x106be924", "disasm": "cdq ; mov ecx, 0x64; idiv ecx; cmp edx, dword ptr [edi + 0x44]; jge 0x106beda2" },
+  "classDefaultObject": { "file": "default.jsonl", "fieldOffset": 68, "bytes": [100, 0, 0, 0] },
+  "value": 100
+ }
+}

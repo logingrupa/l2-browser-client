@@ -26,8 +26,11 @@ const unequippedItemId = 0;
 export const footstepSoundType = { grass: 0, terrainDefault: 1, water: 2, actorDefault: 3 } as const;
 export type FootstepSoundType = (typeof footstepSoundType)[keyof typeof footstepSoundType];
 
-export const footstepRandomNotSerializedLabel = "Random 100 (live capture, not serialized)";
-const footstepRandomNotSerializedValue = 100;
+export const animNotifySoundRandomClassDefault = {
+  value: 100,
+  source: "AnimNotify_Sound.Random class default 100 (Engine.u 9b04ff5c row 10392 offset 2558811 bytes c8acacac; "
+    + "Engine.dll 4dd2f63c 0x106be924 cmp edx,[edi+0x44]; jge; rea-in/20261204-footstep-fs3 q2 103a18d9)",
+} as const;
 
 export const footstepNotifyGaps = {
   decoGrassCountUnresolved: "grass count unresolved",
@@ -183,7 +186,7 @@ function stepVolumeSound(volume: FootstepPhysicsVolume, context: FootstepNotifyC
 
 export function resolveFootstepNotify(row: FootstepNotifyRow, context: FootstepNotifyContext, draw: FootstepRandomDraw): FootstepNotifyResult {
   const random = row.random === null
-    ? { value: footstepRandomNotSerializedValue, source: footstepRandomNotSerializedLabel }
+    ? { value: animNotifySoundRandomClassDefault.value, source: animNotifySoundRandomClassDefault.source }
     : { value: row.random, source: "served notify Random" };
   const gaps: string[] = [];
   const plays: FootstepNotifyPlay[] = [];
