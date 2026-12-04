@@ -103,13 +103,14 @@ Status: audible labelled, owner listening pending. WORLD-02 stays Pending until 
 
 ## Footstep notify rule (S3, part 1)
 
-Status: rule unit-tested against the FS-1 captures. The first served-store browser run failed (every wood stair step `base-unresolved`: the streaming route never joined static mesh exports to placements); fixed, integration re-runs it.
+Status: rule unit-tested against the FS-1 captures and the FS-3 answers; the served-store browser spec reruns after merge.
 
-- Rule: `src/audio/nativeFootstepNotifyRule.ts` from FS-1 `report.md` and FS-2 `verified-fs2.md` (rea-in 20261130). `tests/unit/nativeFootstepNotifyRule.test.ts` replays steps.jsonl rows 1-6, 9, 12-33, 40-69 and boots.jsonl 1-7 from `tests/fixtures/audio/footstep-notify-fs1.json` (sources pinned by SHA-256) and checks the 8 banks of the served fighter archive `6067ec42...`.
-- Wiring: notify rows 716/717 (walk) and 740/742 (run) from the fighter archive; Base from the movement floor (BSP is LevelInfo; a static mesh export joins its placement through the chunk manifests the tile route read, `nativeTileStaticPlacements.ts`, then the placement audio `84a72587...` slots); foot and body physics volumes; placement WAVs in the mixer.
-- appRand: footsteps and combat share one session-seeded stream (`nativeAppRand.ts`): the notify, GetBootsSound and combat getters all call Core.dll `?appRand@@YAHXZ` (fs1, fs2, ca1 notes).
-- Audible after merge: the StaticMeshActor1910 wood stair, wood_walk_01 or Wood_Walk_03 in both gaits, Volume 250, radius 30, always through `nativePlaySoundGain` (no listener: no distance terms). Silent and named: other surfaces (`bank-not-served`), Radius 0 (`radius-unresolved`), local terrain and non-default foot volumes (unresolved).
-- Gaps: `stepsound-banks-not-served` (U1, U2), `explicit-sound-notify-unverified`, `deco-grass-no-tile-scoped-source` (U4), `boots-item-not-wired` (S6), `step-volume-not-served` (U3), `footstep-attenuation-unverified`.
+- Rule: `src/audio/nativeFootstepNotifyRule.ts` from FS-1, FS-2 (rea-in 20261130) and FS-3 (rea-in 20261204, manifest `7e479b6c...`); fixtures `tests/fixtures/audio/footstep-notify-fs1.json` and `footstep-notify-fs3.json` pin each source by SHA-256.
+- FS-3 ported: omitted Random is the Engine.u class default 100 (q2); an explicit Sound row (Breath 741, Random 5) gates, plays only that Sound from the served archive WAV `7da3918b...` and returns (q1, 79 cycles replayed); mover, blocking volume and pawn Bases inherit a null GetStepSoundData (q3); the GetPhysicsVolume Base shortcut needs an attachment bone, so our pawns sample points (q4); a step volume name goes verbatim to LoadSound, never to `.ogg` (q5); ice StaticMeshActor2208 is non-colliding and declared-none, never a Base (q6); the gait follows the served locomotion of GameWorldAdapter updates (q7); the shared gain clamps at AL_MAX_DISTANCE and reproduces the five q8 rows, calculated from verified code, capture pending.
+- Wiring: notify rows 716/717 (walk) and 741/740/742 (run); Base from the movement floor (static meshes join placement audio `84a72587...` slots); foot and body volumes; placement and explicit Sound WAVs in the mixer.
+- appRand: footsteps and combat share one session-seeded stream (`nativeAppRand.ts`, Core.dll `?appRand@@YAHXZ`).
+- Audible after merge: the StaticMeshActor1910 wood stair and Breath_1 on a 5 percent run pass, Volume 250, radius 30, through `nativePlaySoundGain`. Silent and named: other surfaces (`bank-not-served`), Radius 0, local terrain and non-default foot volumes.
+- Gaps: `stepsound-banks-not-served` (U1, U2), `explicit-sound-capture-incomplete`, `mover-blocking-volume-base-capture-pending`, `static-mesh-water-volume-capture-pending`, `move-type-caller-census-incomplete`, `deco-grass-no-tile-scoped-source` (U4), `boots-item-not-wired` (S6), `step-volume-not-served` (U3, with the q5 reason), `footstep-camera-listener-not-modelled` (q8).
 - Check: `tests/browser/sandbox-footsteps.spec.ts` (listed only in the lane).
 
 ## Open
@@ -132,7 +133,6 @@ Status: rule unit-tested against the FS-1 captures. The first served-store brows
 ## Evidence
 
 Notes: `docs/NATIVE_AUDIO.md`. Acceptance: `recipes/native-audio.acceptance.json`.
-- Lane tool support for this repo is not available on DATABASE-PC yet; use plain `git worktree` until it lands.
 - Route recipe: `recipes/actors/combat-sound-routes.json`; batch and tracer measurements: `artifacts/lane-store/actors/measurements/combat-sound-routes-tracer.json`, `combat-sound-routes-batch.json` and `combat-sound-routes-batch-stdout.jsonl` (lane outputs).
 - Tests: `tests/pipeline/test_combat_sound_route_recipe.py` (client-gated re-derivation), `test_dat_field_ordinals.py`, `test_combat_role_routes.py`, `test_actor_sound_bindings.py`, `test_actor_sound_refusal_reasons.py`, `test_actor_sound_bundle_reseal.py`, `tests/unit/loadNativeCombatAudio.test.ts`, `tests/unit/spawnedActorCombatSounds.test.ts`, `tests/unit/npcAttackItemCombatSounds.test.ts`, `tests/unit/spawnedActorSoundCues.test.ts`, `tests/unit/spawnedActorSoundWiring.test.ts`, `tests/browser/sandbox-actor-audio.spec.ts`, `tests/browser/sandbox-combat-sounds.spec.ts` (not run yet), `tests/browser/world-tile-audio.spec.ts`.
 - Count differences to check in the decoder inventory: 435 vs 433 `.utx`, `chargrp` has 15 rows.
