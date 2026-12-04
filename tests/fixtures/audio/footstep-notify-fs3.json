@@ -222,5 +222,31 @@
    "classDefaultCollision": 3642,
    "classDefaultCollisionSlots": 3642
   }
+ },
+ "stepVolumeSoundLookup": {
+  "answer": "q5.json",
+  "notifyBranch": "0x106bef11",
+  "stepSoundName": "0x1045f8b0",
+  "loadSound": "0x106be830",
+  "uaxFilesScanned": 26,
+  "mapNameTablesScanned": 163,
+  "usoundHits": 0,
+  "musicInfoNames": [
+   "CC_01",
+   "CC_02",
+   "CC_03",
+   "CC_04",
+   "CC_05",
+   "CC_06"
+  ],
+  "looseMusicFiles": [
+   "cc_01.ogg",
+   "cc_02.ogg",
+   "cc_03.ogg",
+   "cc_04.ogg",
+   "cc_05.ogg",
+   "cc_06.ogg"
+  ],
+  "unresolved": "No live flag-2 dispatch or bare-name null return was captured. The map-name census excludes runtime creation and indirect subclass inheritance."
  }
 }

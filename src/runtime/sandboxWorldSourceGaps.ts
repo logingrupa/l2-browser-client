@@ -22,7 +22,10 @@ export const bootsItemSourceGap: SandboxWorldSourceGap = {
 
 export const stepVolumeSourceGap: SandboxWorldSourceGap = {
   gap: "step-volume-not-served",
-  reason: "Volumes serve no bL2StepVolume flag or StepSoundID (U3), so a step whose foot volume is not the default physics volume stays silent as volume-unresolved.",
+  reason: "Volumes serve no bL2StepVolume flag or StepSoundID (U3), so a step whose foot volume is not the default physics volume stays silent as volume-unresolved. "
+    + "A step volume would pass the MusicInfo name verbatim to LoadSound (StaticFindObject USound ANY_PACKAGE, then StaticLoadObject, Engine.dll 0x106bef11 "
+    + "and 0x106be830) and a failed lookup exits the notify; no CC_01..CC_06 USound exists in the 26 UAX files and no map names a step volume in its "
+    + "163 name tables, so the name stays silent as step-volume-usound-absent and never routes to the music .ogg files (rea-in/20261204-footstep-fs3 q5 2007f174).",
 };
 
 export const footstepAttenuationSourceGap: SandboxWorldSourceGap = {

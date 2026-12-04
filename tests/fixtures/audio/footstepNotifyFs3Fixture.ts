@@ -48,6 +48,16 @@ export interface FootstepNotifyFs3Fixture {
     readonly basePhysicsVolumeOffset: string;
     readonly unresolved: string;
   };
+  readonly stepVolumeSoundLookup: {
+    readonly answer: string;
+    readonly notifyBranch: string;
+    readonly loadSound: string;
+    readonly uaxFilesScanned: number;
+    readonly mapNameTablesScanned: number;
+    readonly usoundHits: number;
+    readonly musicInfoNames: readonly string[];
+    readonly looseMusicFiles: readonly string[];
+  };
   readonly nonBlockingIcePlacement: {
     readonly answer: string;
     readonly actor: string;

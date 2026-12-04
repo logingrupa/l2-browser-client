@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixtureText from "../fixtures/audio/footstep-notify-fs1.json?raw";
 import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
+import { stepVolumeSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
 import {
   animNotifySoundRandomClassDefault, footstepBankProperty, footstepNotifyBankProperties, footstepNotifyGaps, footstepSoundType,
   pickMeshStepSound, resolveExplicitSoundNotify, resolveFootstepNotify,
@@ -283,9 +284,27 @@ describe("foot and body volume", () => {
     const stepVolume = (stepSoundId: number): FootstepPhysicsVolume => ({ name: "StepVolume", water: false, stepVolume: true, stepSoundId });
     const played = resolveFootstepNotify(notifyRow, { ...terrainContext, footVolume: stepVolume(1) }, scriptedDraws([0, 8]));
     expect(played).toMatchObject({ branch: "step-volume", plays: [{ name: "CC_03" }] });
-    expect(played.gaps).toContain(footstepNotifyGaps.stepVolumeSoundPackageUnresolved);
+    expect(played.gaps).toContain(footstepNotifyGaps.stepVolumeUSoundAbsent);
     for (const id of [-1, 0, 1001, 2]) {
       expect(resolveFootstepNotify(notifyRow, { ...terrainContext, footVolume: stepVolume(id) }, scriptedDraws([0]))).toMatchObject({ branch: "step-volume", plays: [] });
+    }
+  });
+
+  it("passes the MusicInfo name verbatim and names it absent as a USound instead of routing to the music .ogg (FS-3 q5)", () => {
+    const pinned = fs3Fixture.stepVolumeSoundLookup;
+    expect(fixture.musicinfo.title.map(title => title.name)).toEqual(pinned.musicInfoNames);
+    expect(pinned.usoundHits).toBe(0);
+    const stepVolume: FootstepPhysicsVolume = { name: "StepVolume", water: false, stepVolume: true, stepSoundId: fixture.musicinfo.id };
+    pinned.musicInfoNames.forEach((name, slot) => {
+      const played = resolveFootstepNotify(notifyRow, { ...terrainContext, footVolume: stepVolume }, scriptedDraws([0, slot]));
+      expect(played.plays.map(play => play.name)).toEqual([name]);
+      expect(pinned.looseMusicFiles).toContain(`${name.toLowerCase()}.ogg`);
+      expect(played.plays[0]!.name).not.toMatch(/\.ogg$/i);
+      expect(played.gaps).toEqual([footstepNotifyGaps.stepVolumeUSoundAbsent]);
+    });
+    for (const pin of [pinned.notifyBranch, pinned.loadSound, `${pinned.uaxFilesScanned} UAX`, `${pinned.mapNameTablesScanned} name tables`,
+      footstepNotifyGaps.stepVolumeUSoundAbsent, fs3Fixture.answers[pinned.answer]!.slice(0, 8)]) {
+      expect(stepVolumeSourceGap.reason).toContain(pin);
     }
   });
 

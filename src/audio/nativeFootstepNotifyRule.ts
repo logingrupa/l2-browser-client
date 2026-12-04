@@ -35,7 +35,7 @@ export const animNotifySoundRandomClassDefault = {
 export const footstepNotifyGaps = {
   decoGrassCountUnresolved: "grass count unresolved",
   stepVolumeFlagNotServed: "step volume not served",
-  stepVolumeSoundPackageUnresolved: "step-volume-sound-package-unresolved",
+  stepVolumeUSoundAbsent: "step-volume-usound-absent",
   volumeWaterUnresolved: "volume-water-unresolved",
   defaultRadiusUnresolved: "gaudio-default-radius-unresolved",
 } as const;
@@ -263,7 +263,7 @@ export function resolveFootstepNotify(row: FootstepNotifyRow, context: FootstepN
     }
     if (foot.stepVolume) {
       const name = stepVolumeSound(foot, context, draw);
-      if (name !== null) gaps.push(footstepNotifyGaps.stepVolumeSoundPackageUnresolved);
+      if (name !== null) gaps.push(footstepNotifyGaps.stepVolumeUSoundAbsent);
       play("surface", name);
       return finish("step-volume");
     }
