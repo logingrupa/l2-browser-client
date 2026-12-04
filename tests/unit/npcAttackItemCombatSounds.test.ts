@@ -24,7 +24,7 @@ describe("NPC attacker AttackItem sounds on a supplied attack", () => {
     const scene = combatScene({ npcAttacker: true, draws: [0], locations: new Map([["local-player", [0, 1, 0]]]), listener: [0, 1, 0] });
     scene.attack(0x80);
     scene.advanceTo(.45);
-    expect(scene.records().map(([role, outcome]) => [role, outcome])).toEqual([["attackVoice", "skipped"], ["attackItem", "played"], ["miss", "listed"]]);
+    expect(scene.records().map(([role, outcome]) => [role, outcome])).toEqual([["attackVoice", "skipped"], ["attackItem", "played"], ["miss", "skipped"]]);
     const attackItem = scene.combat.inspection().recent.find(record => record.role === "attackItem")!;
     expect(attackItem).toMatchObject({ pawnId: "local-player", object: "MonSound.gremlin_atk_1", playSoundVolume: Math.fround(250 / 255), radiusUnits: 50,
       distanceUnits: 0, gain: nativePlaySoundGain(250, 50, 0).gain });
@@ -41,7 +41,7 @@ describe("NPC attacker AttackItem sounds on a supplied attack", () => {
     scene.advanceTo(.45);
     expect(scene.records()).toEqual([["attackVoice", "skipped", "attack-voice-npc-attacker-rejected"],
       ["attackItem", "skipped", "npc-attack-item-list-empty: npcgrp.attack_sound1[1/1] names no sound, so the getter returns null"],
-      ["miss", "listed", "attack-miss-sound-route-unverified"]]);
+      ["miss", "skipped", "attack-miss-no-impact-sound"]]);
     expect(scene.combat.inspection().recent.find(record => record.role === "attackItem")).toMatchObject({ object: null, playSoundVolume: null, gain: null,
       radiusUnits: null, distanceUnits: null });
     expect(scene.voices).toEqual([]);

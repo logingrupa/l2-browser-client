@@ -254,6 +254,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     else if (event.type === "update") updateEntity(event.entity);
     else if (event.type === "despawn") release(event.entityId);
     else if (event.type === "attack") combat.recordAttack(event);
+    else if (event.type === "skill-cast") combat.recordSkillCast(event);
   });
   for (const initialSpawn of options.initialSpawns) spawn(initialSpawn.entity);
 

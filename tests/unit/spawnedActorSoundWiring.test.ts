@@ -340,6 +340,24 @@ describe("local player and combat sounds through the spawned actor sound wiring"
     expect(mixer.voices).toHaveLength(4);
   });
 
+  it("passes the attacker's skill-cast event to the combat sounds, which drop its pending attack, so no later AttackShot plays the target's defense or damage", async () => {
+    const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [0, 50, 0, 0, 70, 0]);
+    emit({ type: "spawn", entity: gremlin, collision: null });
+    await settle();
+    listedClipEvents.set("local-player", attackClipEvents);
+    clockAt("local-player", .9);
+    emit({ type: "update", entity: { ...localPlayer, animation: "attack", animationSequence: 1 } });
+    emit({ type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 0, soulshot: false });
+    clockAt("local-player", .1);
+    emit({ type: "skill-cast", casterId: "remote-caster", skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: gremlin.id });
+    expect(sounds.combatInspection().pendingAttackers).toEqual(["local-player"]);
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: gremlin.id });
+    clockAt("local-player", .5);
+    expect(mixer.voices).toEqual([]);
+    expect(sounds.combatInspection().recent.map(record => [record.role, record.outcome, record.detail]))
+      .toEqual([["attack", "skipped", "skill-cast-pending-attack-drop-untraced: skill-shot-plays-no-hit-sound"]]);
+  });
+
   it("lists the attack voice of a pawn whose sole hand item weapongrp does not list and drops the group bundle", async () => {
     const { emit, sounds, mixer, lifetime } = wiredWithFakes([localPlayer]);
     const keysOf = (calls: readonly unknown[][]) => calls.map(call => call[0]).sort();

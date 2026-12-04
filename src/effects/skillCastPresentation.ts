@@ -3,7 +3,7 @@ import type { SkillCastStageNotice } from "../animation/skillCastAnimationWiring
 import { skillCatalogKey, type NativeCatalogIndex, type NativeCatalogLookup } from "../assets/native/nativeCatalogIndex";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import type { WorldEvent } from "../world/worldTypes";
-import { lookupCastSkill, type CastSkillIndex } from "./castSkillIndex";
+import { lookupCastSkill, skillEffectDispatchPathOf, type CastSkillIndex, type SkillEffectComponentIdentity, type SkillEffectDispatchPath } from "./castSkillIndex";
 import { locateEffectAttachUnportedReason } from "./locateEffectSpawns";
 import {
   createEffectResourceCache, effectPrimitiveTextureUnresolvedReason, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent,
@@ -66,6 +66,7 @@ export interface SkillCastPresentation {
   present(event: SkillCastEvent): Promise<SkillCastInspection>;
   observeStage(notice: SkillCastStageNotice): void;
   initEffectActorFollower(event: SkillCastEvent): () => SkillEffectActorLocation;
+  effectDispatchPath(skill: SkillEffectComponentIdentity): SkillEffectDispatchPath;
   effectsInspection(): SkillCastEffectsInspection;
   advance(elapsedSeconds: number): void;
   dispose(): void;
@@ -294,6 +295,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       const { dispatch } = presentation;
       return () => dispatch.initEffectActorLocation();
     },
+    effectDispatchPath: skill => skillEffectDispatchPathOf(castSkillIndex, skill),
     effectsInspection: () => ({ casts: dispatchCasts, liveActors: [...liveActors].filter(actor => actor.alive).length,
       preparedActorPlaybacks: preparedPlaybacks.preparedActorObjects(), playbackPreparationFailures: preparedPlaybacks.preparationFailures(),
       bundlePreloadFailures: [...bundlePreloadFailures.values()], lastCast: latestDispatch?.inspection() ?? null }),

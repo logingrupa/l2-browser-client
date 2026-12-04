@@ -104,8 +104,8 @@ export function combatScene(options: CombatSceneOptions = {}) {
     actor: entityId => { const entity = entities.get(entityId); return entity ? { entity, ...bundles.get(entityId)! } : null; },
     clipEvents: () => options.clipEvents ?? fighterAttackEvents, clipClock: entityId => entityId === fighter.id ? clock : null,
     location: entityId => options.locations?.get(entityId) ?? null, listener: () => options.listener ?? null });
-  const advanceTo = (elapsedSeconds: number) => {
-    clock = { clip: options.playingClip ?? attackClip, mode: "once", elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false };
+  const advanceTo = (elapsedSeconds: number, clip = options.playingClip ?? attackClip) => {
+    clock = { clip, mode: "once", elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false };
     combat.update();
   };
   const attack = (flags: number, soulshot = false) => {

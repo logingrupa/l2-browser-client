@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spawnedActorCombatNamedGaps } from "../../src/audio/spawnedActorCombatRoutes";
+import { spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes } from "../../src/audio/spawnedActorCombatRoutes";
 import type { SpawnedActorCombatSoundRecord, SpawnedActorCombatSoundsInspection } from "../../src/audio/spawnedActorCombatSounds";
 import { describeCombatSounds } from "../../src/runtime/combatSoundVariables";
 
@@ -12,7 +12,8 @@ describe("combat sound developer sheet variables", () => {
   it("shows the latest record per role with its PlaySound volume, radius, listener distance and output gain, and every named gap", () => {
     let recent: SpawnedActorCombatSoundRecord[] = [];
     const inspection = (): SpawnedActorCombatSoundsInspection => ({ policy: "spawned-actor-combat-sounds", played: 0, dropped: 0, pendingAttackers: [],
-      recent, namedGaps: spawnedActorCombatNamedGaps, randomSource: "session stream" });
+      recent, namedGaps: spawnedActorCombatNamedGaps,
+      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, randomSource: "session stream" });
     const rows = describeCombatSounds({ combatInspection: inspection });
     const value = (name: string) => rows.find(row => row.name === name)!.value();
     expect(value("combat.attackItem")).toBe("none yet");
@@ -23,13 +24,17 @@ describe("combat sound developer sheet variables", () => {
     expect(value("combat.hitSound")).toBe("shield listed on npc-20001-1: shield-defense-fallback");
     expect(value("combat.damage")).toBe("damage played on npc-20001-1: npcgrp.damage_sound[1/1] · PlaySound volume 0.9804, radius 30, distance 120, gain 0.1000");
     expect(value("combat.namedGaps").split(", ")).toEqual(spawnedActorCombatNamedGaps.map(gap => gap.name));
+    expect(value("combat.verifiedSilent")).toBe("attack-miss-no-impact-sound, skill-shot-plays-no-hit-sound");
   });
 
   it("labels the verified notify, hit and damage rows native, cites the verified npcgrp column binding, names the NPC attackItem step and keeps the open gaps row unverified", () => {
     const rows = describeCombatSounds({ combatInspection: () => ({ policy: "spawned-actor-combat-sounds", played: 0, dropped: 0, pendingAttackers: [],
-      recent: [], namedGaps: spawnedActorCombatNamedGaps, randomSource: "session stream" }) });
+      recent: [], namedGaps: spawnedActorCombatNamedGaps,
+      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, randomSource: "session stream" }) });
     expect(Object.fromEntries(rows.map(row => [row.name, row.status]))).toEqual({ "combat.attackItem": "native", "combat.attackVoice": "native",
-      "combat.hitSound": "native", "combat.damage": "native", "combat.namedGaps": "unverified" });
+      "combat.hitSound": "native", "combat.damage": "native", "combat.verifiedSilent": "native", "combat.namedGaps": "unverified" });
+    expect(rows.find(row => row.name === "combat.hitSound")!.source).toContain("a miss (0x80) returns before any impact sound and draws no appRand (SS-1 q4)");
+    expect(rows.find(row => row.name === "combat.verifiedSilent")!.source).toContain("SS-1 q3 (rea-in 20261204-skill-sound-ss1 q3.json 7183f91d");
     for (const name of ["combat.attackItem", "combat.hitSound", "combat.damage"]) {
       expect(rows.find(row => row.name === name)!.source).toContain("npcgrp +0xd0 vol and +0xcc radius (column binding verified-ca3 :9-10) for an NPC pawn");
     }

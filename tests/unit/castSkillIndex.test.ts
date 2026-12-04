@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildCastSkillIndex, lookupCastSkill, parseSkillEffectComponentId, selectedCastSkill } from "../../src/effects/castSkillIndex";
+import {
+  buildCastSkillIndex, lookupCastSkill, parseSkillEffectComponentId, reviewedPowerStrikeSkill, selectedCastSkill, skillEffectDispatchPathOf,
+} from "../../src/effects/castSkillIndex";
 import { loadNativeEffectComponents, parseEffectManifest, simulatedEffectEmitterClasses } from "../../src/effects/nativeEffectComponents";
 
 const sha256Hex = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -67,6 +69,24 @@ describe("skill effect component identity", () => {
     expect(parseSkillEffectComponentId(classId)).toBeNull();
     const index = buildCastSkillIndex([{ id: classId, bundleId: classId, manifest: `/l2/effects/${"b".repeat(64)}/manifest.json`, manifestSha256: "b".repeat(64) }]);
     expect(lookupCastSkill(index, 1, 1)).toBeNull();
+  });
+
+  it("takes the Agent path for a skillgrp description record, the legacy path for a raw source dispatch record and names any other record", () => {
+    const index = buildCastSkillIndex([{ id: "interlude:skill:1011:level:1:native-description-action" }, { id: "interlude:skill:3:level:1:raw-source-dispatch" },
+      { id: "interlude:skill:7:level:2:constructor" }]);
+    expect(skillEffectDispatchPathOf(index, { skillId: 1011, level: 1 }).status).toBe("agent");
+    expect(skillEffectDispatchPathOf(index, { skillId: 3, level: 1 }).status).toBe("legacy");
+    expect(skillEffectDispatchPathOf(index, { skillId: 7, level: 2 })).toEqual({ status: "unresolved",
+      reason: "skill-effect-dispatch-path-unresolved:record-source:constructor" });
+    expect(skillEffectDispatchPathOf(index, { skillId: 3, level: 2 })).toEqual({ status: "unresolved",
+      reason: "skill-effect-dispatch-path-unresolved:no-effect-record:3:2" });
+  });
+
+  it("reads Ice Bolt 1184:1 as Agent and Power Strike 3:1 as legacy from the served catalog records", () => {
+    const servedCatalog = JSON.parse(readFileSync("public/l2/catalog.json", "utf8")) as { effectComponents: unknown[] };
+    const index = buildCastSkillIndex(servedCatalog.effectComponents);
+    expect(skillEffectDispatchPathOf(index, { skillId: 1184, level: 1 }).status).toBe("agent");
+    expect(skillEffectDispatchPathOf(index, reviewedPowerStrikeSkill).status).toBe("legacy");
   });
 
   it("refuses two records for one skill key", () => {

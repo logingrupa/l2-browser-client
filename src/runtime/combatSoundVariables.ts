@@ -33,13 +33,16 @@ export function describeCombatSounds(combatSounds: Pick<SpawnedActorSounds, "com
       source: `AnimNotify_AttackVoice 0x106bd860 (verified-ca2): notify Volume +0x38, Radius +0x3c, plays when appRand() % 100 <= Random +0x40, IsPlaying gate, `
         + `at the attacker; ${attackVoiceGroupRuleSource}`,
       status: "native" },
-    { name: "combat.hitSound", value: lastOf(["miss", "shield", "critical", "soulshot", "defense"]), values: "shield | critical | soulshot | defense",
-      source: `Action_Attack hit sound order (verified-ca1 :20, verified-ca2) at each AnimNotify_AttackShot of a supplied attack; GetDefenseItemSound 0x1061f0a0: `
+    { name: "combat.hitSound", value: lastOf(["miss", "shield", "critical", "soulshot", "defense"]), values: "miss | shield | critical | soulshot | defense",
+      source: `Action_Attack hit sound order (verified-ca1 :20, verified-ca2) at each AnimNotify_AttackShot of a supplied attack; a miss (0x80) returns before `
+        + `any impact sound and draws no appRand (SS-1 q4); GetDefenseItemSound 0x1061f0a0: `
         + `no chance gate, appRand() % count, at the target, [CharSound] Vol and Radius or ${npcRowNumbersSource}; armorgrp listed`,
       status: "native" },
     { name: "combat.damage", value: lastOf(["damage"]), values: "played when appRand() % 100 <= Random",
       source: `APawn::GetDamageSound gate and float32(Vol / 255) PlaySound volume (verified-ca1 :10-15, Corrected :28-30; ${npcRowNumbersSource}), at ${playSoundOutputSource}`,
       status: "native" },
+    { name: "combat.verifiedSilent", value: () => inspection().verifiedSilentRoutes.map(route => route.name).join(", "), values: "verified routes that play no sound",
+      source: inspection().verifiedSilentRoutes.map(route => `${route.name}: ${route.detail}`).join(" "), status: "native" },
     { name: "combat.namedGaps", value: () => inspection().namedGaps.map(gap => gap.name).join(", "), values: "open gaps",
       source: inspection().randomSource, status: "unverified" },
   ];

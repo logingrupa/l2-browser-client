@@ -127,16 +127,16 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         const { pageErrors } = await castPowerStrike(page);
         const skillSoundRowsJoined = await servedSkillSoundRowsCarryJoin(page);
         const bareHandedSound = skillSoundRowsJoined
-          ? await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: servedPowerStrikeSoundRow, gaps: [untargetedPickerCastNotStartedGap] })
-          : await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: null, firedStages: [] });
+          ? await soundOfLatestCast(page, { cast: 1, skill: "3:1", route: "legacy", status: "gap", row: servedPowerStrikeSoundRow, gaps: [untargetedPickerCastNotStartedGap] })
+          : await soundOfLatestCast(page, { cast: 1, skill: "3:1", route: "legacy", status: "gap", row: null, firedStages: [] });
         if (!skillSoundRowsJoined) expect(bareHandedSound.gaps).toEqual(["skill-sound-row-join-unstaged"]);
         await equipServedHandnessOneWeapon(page);
         const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
         const combatSoundSequenceBeforeHit = await latestCombatSoundSequence(page);
         await castPowerStrikeAt(page, greaterMusverenEntityId);
         const weaponSound = skillSoundRowsJoined
-          ? await soundOfLatestCast(page, { cast: 2, status: "ready", row: servedPowerStrikeSoundRow, firedStages: [1, 2] })
-          : await soundOfLatestCast(page, { cast: 2, status: "gap", row: null, firedStages: [] });
+          ? await soundOfLatestCast(page, { cast: 2, route: "legacy", status: "ready", row: servedPowerStrikeSoundRow, firedStages: [1, 2] })
+          : await soundOfLatestCast(page, { cast: 2, route: "legacy", status: "gap", row: null, firedStages: [] });
         if (skillSoundRowsJoined) {
           expect(weaponSound.stages.map(stage => [stage.stage, stage.trigger, stage.members.map(member => [member.reference, member.gain.volumeByte, member.gain.radiusUnits])]))
             .toEqual([[1, "cast-start", [["SkillSound.power_strike_cast", 250, 40]]], [2, "attack-shot-notify", [["SkillSound.power_strike_shot", 250, 40]]]]);

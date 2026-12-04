@@ -1,4 +1,5 @@
 import type { AttackNotify } from "../assets/native/nativeClipNotifies";
+import { reviewedPowerStrikeSkill, type SkillEffectComponentIdentity } from "../effects/castSkillIndex";
 import type { WorldEntity } from "../world/worldTypes";
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSelection, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import { nativeCombatConfigNumberName } from "./nativeCombatConfigNumbers";
@@ -17,7 +18,7 @@ export type CombatSettingsRead<Settings extends CombatPlaySoundSettings> = Setti
 
 export type AttackHitBranch = "miss" | "shield" | "critical" | "soulshot" | "defense";
 
-export interface CombatNamedGap {
+export interface CombatNamedRoute {
   readonly name: string;
   readonly detail: string;
 }
@@ -34,19 +35,52 @@ const npcAttackItemSoundGetter = "GetAttackItemSound 0x1061ec50 NPC step (verifi
 export const npcgrpRowNumbersSource = "+0xd0 vol and +0xcc radius (column binding verified-ca3 :9-10)";
 const noneSoundNamePattern = /^(?:none)?$/i;
 
-export const spawnedActorCombatNamedGaps: readonly CombatNamedGap[] = [
+export const attackMissNoImpactSoundRoute: CombatNamedRoute = { name: "attack-miss-no-impact-sound",
+  detail: "SS-1 q4 (rea-in 20261204-skill-sound-ss1 q4.json 5d89523c, Engine.dll 4dd2f63c): the 0x80 miss bit sets storedFlags bit0, AttackShot passes it to "
+    + "Action_Attack and Action_Attack returns 0 at 0x10626be1 before any impact audio, so a missed AttackShot plays no hit or damage sound and draws no appRand; "
+    + "the attacker's AttackItem and AttackVoice notifies still play." };
+
+const skillShotHitSoundRoute: CombatNamedRoute = { name: "skill-shot-plays-no-hit-sound",
+  detail: "SS-1 q3 (rea-in 20261204-skill-sound-ss1 q3.json 7183f91d, Engine.dll 4dd2f63c 0x10508bef to 0x1050cea5): the legacy SkillEffectShot of Power Strike 3:1 "
+    + "calls IsRendered and AssociateAttackedNotify per target and neither GetDefenseItemSound nor GetDamageSound, then PlaySkillSound stage 2 after the target loop, "
+    + "so a Power Strike 3:1 shot plays no target defense or damage sound." };
+
+export const spawnedActorCombatVerifiedSilentRoutes: readonly CombatNamedRoute[] = [attackMissNoImpactSoundRoute, skillShotHitSoundRoute];
+
+const skillEffectShotUpstreamGatesGap: CombatNamedRoute = { name: "skill-effect-shot-upstream-gates-unaudited",
+  detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "
+    + "(verified-ca2 Refuted), so skill effect shots play no hit sound here; the Power Strike 3:1 case is verified silent (SS-1 q3)." };
+
+const agentTriggerShotActionAttackGap: CombatNamedRoute = { name: "agent-trigger-shot-action-attack-unported",
+  detail: "SS-1 q3 (q3.json 7183f91d, Engine.dll 4dd2f63c 0x104ed5b0): an Agent skill's TriggerShot runs "
+    + "Action_Attack(primary,1,0,0,1,0,0,1) once after its shot-action loop, a critical then target damage sound route; it waits on the [EtcSound] bundles of branch 5 "
+    + "and plays nothing here." };
+
+const skillCastPendingAttackDropGap: CombatNamedRoute = { name: "skill-cast-pending-attack-drop-untraced",
+  detail: "A skill cast drops the caster's pending attack, so its AttackShot never fires; this is a port rule, not a native trace: no source shows how the pawn "
+    + "handles a stored attack when the skill state starts (SS-1 q3 q3.json 7183f91d unresolved: new breakpoint capture pending). Only a Power Strike 3:1 cast "
+    + "takes the verified legacy SkillEffectShot route; every other skill's shot dispatch, legacy or Agent, stays open." };
+
+export const spawnedActorCombatNamedGaps: readonly CombatNamedRoute[] = [
   { name: "cursed-weapon-level-source", detail: "The attacker bIsCursedWeapon (pawn+0x1820 mask 4) also selects SoulShotSound; the adapter supplies no cursed weapon level, so that branch is never taken." },
   { name: "riding-weapon-type", detail: "With RidePawn +0x718 set g is read from RidePawn+0x71d; the adapter supplies no riding state, so g is computed for an unmounted pawn." },
   { name: "soulshot-wire-argument-hop", detail: "The wire 0x10 bit to the Action_Attack soulshot argument hop is untraced (verified-ca1 Refuted :39); the soulshot branch is taken on wire 0x10 or the attack soulshot flag." },
   { name: "shield-defense-fallback", detail: "The 0x40 shield branch needs the target shield item (paperdoll slot 13, undecoded); it is listed and plays nothing, not the chargrp defense fallback." },
   { name: "equipped-item-bundles-not-built", detail: "The weapongrp attackItem and shield lists, the armorgrp defense list, their [ItemSound] Vol and Radius and the [EtcSound] CriticalSound and SoulShotSound sounds "
     + "are in no served bundle; their branches are listed." },
-  { name: "skill-effect-shot-upstream-gates-unaudited", detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "
-    + "(verified-ca2 Refuted), so skill effect shots play no hit sound here." },
+  skillEffectShotUpstreamGatesGap,
   { name: "process-hit-wall-defense-not-ported", detail: "processHitWall 0x104e2e30 also calls GetDefenseItemSound (0x104e31a4), routing on instigator+0x634 with no random (verified-ca2 Corrected); "
     + "projectile hits play no defense sound here." },
-  { name: "attack-miss-sound-route-unverified", detail: "verified-ca1 only labels the 0x80 miss bit; a missed AttackShot is listed and plays no hit or damage sound." },
+  agentTriggerShotActionAttackGap,
+  skillCastPendingAttackDropGap,
+  { name: "attack-miss-live-capture-pending", detail: "The miss rule is the static SS-1 q4 answer (q4.json 5d89523c); a live miss breakpoint capture is pending." },
 ];
+
+export function skillCastDroppedAttackRoute(cast: SkillEffectComponentIdentity): { readonly verifiedSilentShot: boolean; readonly detail: string } {
+  const verifiedSilentShot = cast.skillId === reviewedPowerStrikeSkill.skillId && cast.level === reviewedPowerStrikeSkill.level;
+  const shotRoute = verifiedSilentShot ? skillShotHitSoundRoute.name : `${skillEffectShotUpstreamGatesGap.name} or ${agentTriggerShotActionAttackGap.name}`;
+  return { verifiedSilentShot, detail: `${skillCastPendingAttackDropGap.name}: ${shotRoute}` };
+}
 
 export function isNpcPawn(entity: Pick<WorldEntity, "npcId">): boolean {
   return entity.npcId !== undefined;

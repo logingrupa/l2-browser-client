@@ -3,6 +3,7 @@ import { skillCatalogKey, type NativeCatalogIndex } from "../assets/native/nativ
 import { readSkillSoundRowCatalog } from "../audio/skillSoundRowSelection";
 import { wireSkillSoundStages, type SkillSoundStages, type SkillSoundStagesContext } from "../audio/skillSoundStages";
 import { loadSpawnedActorSounds } from "../audio/spawnedActorSoundCues";
+import { skillEffectDispatchPathWithoutIndex } from "../effects/castSkillIndex";
 import { unspawnedSkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
 import type { SkillCastEffectsInspection, SkillCastInspection, SkillCastPresentation } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
@@ -27,7 +28,8 @@ export const skillEffectPreloadTriggerSandboxPickerGap = "skill-effect-preload-t
 export type SkillCastEffectsOutcome = SkillCastEffectsInspection & { readonly preloadTriggerGaps: readonly string[] } | { readonly unavailable: string };
 
 export interface SkillCastWiringContext extends SkillCastAnimationContext {
-  readonly presentation: Pick<SkillCastPresentation, "prepare" | "present" | "observeStage" | "initEffectActorFollower" | "effectsInspection" | "advance"> | null;
+  readonly presentation: Pick<SkillCastPresentation, "prepare" | "present" | "observeStage" | "initEffectActorFollower" | "effectDispatchPath" | "effectsInspection"
+    | "advance"> | null;
   readonly presentationFailure: string | null;
   readonly sound: SkillCastSoundSources;
 }
@@ -74,7 +76,9 @@ export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring 
   const animation = wireSkillCastAnimation(context);
   const unsubscribeEffectStages = presentation === null ? () => undefined : animation.subscribeStages(notice => presentation.observeStage(notice));
   const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, stageTransitions: animation,
-    initEffectActorFollower: event => presentation === null ? () => unspawnedSkillEffectActorLocation : presentation.initEffectActorFollower(event) });
+    initEffectActorFollower: event => presentation === null ? () => unspawnedSkillEffectActorLocation : presentation.initEffectActorFollower(event),
+    effectDispatchPath: skill => presentation === null ? skillEffectDispatchPathWithoutIndex(presentationFailure ?? skillCastPresentationMissingReason)
+      : presentation.effectDispatchPath(skill) });
   return {
     presentations,
     animation,

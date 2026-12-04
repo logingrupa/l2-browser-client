@@ -1,6 +1,6 @@
 import type { SkillCastAnimationWiring, SkillCastStageNotice } from "../animation/skillCastAnimationWiring";
-import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
 import type { NativeSkillSoundRowJoin } from "../assets/native/nativeCatalogIndex";
+import type { SkillEffectComponentIdentity, SkillEffectDispatchPath } from "../effects/castSkillIndex";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { SkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
 import { failureText } from "../runtime/settledTasks";
@@ -11,24 +11,21 @@ import { nativeAudioSubsystemSoundVolume } from "./nativeAudioSubsystemSoundVolu
 import { skillSoundCasterMeshTypeOfClass } from "./skillSoundCasterMeshTypes";
 import { detachedNativePlaySoundGain, distanceUnitsBetween, nativePlaySoundAttenuation, nativePlaySoundGain, type NativePlaySoundGain } from "./nativePlaySoundGain";
 import type { SkillSoundRowCandidate, SkillSoundRowCatalog } from "./skillSoundRowSelection";
+import {
+  skillSoundStageCallOf, skillSoundStageRouteGaps, skillSoundStages, type SkillSoundNativeActor, type SkillSoundStage, type SkillSoundStageRoute,
+} from "./skillSoundStageRoutes";
 import type { SpawnedActorSoundsOutcome } from "./spawnedActorSoundCues";
 import type { WorldAudioMixer, WorldAudioVector, WorldAudioVoice } from "./WorldAudioMixer";
 
-export const skillSoundStageGaps = ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-init-emitter-gate-unported",
+export const skillSoundStageGaps = ["explosion-stage-caller-untraced", ...skillSoundStageRouteGaps,
   "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
   "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] as const;
 const skillSoundListenerUnavailableGap = "skill-sound-listener-unavailable";
 const skillSoundRaceVoiceCasterMeshClassUnresolvedGap = "skill-sound-race-voice-caster-mesh-class-unresolved";
 const skillSoundRaceVoiceMeshTypeFallbackUnportedGap = "skill-sound-race-voice-mesh-type-fallback-unported:GetMeshType-5";
 
-export type SkillSoundStage = 1 | 2;
-type SkillSoundNativeActor = "init-effect-actor" | "caster";
 type SkillSoundCastStatus = "loading" | "ready" | "gap" | "released";
 
-const skillSoundStage2Pending = 2;
-const pendingTwoVerifiedShotCaseSkillIds: ReadonlySet<number> = new Set([3, 30, 36, 48, 100, 120, 190, 223, 245, 255, 260]);
-const nativeActorOfStage: Readonly<Record<SkillSoundStage, SkillSoundNativeActor>> = { 1: "init-effect-actor", 2: "caster" };
-const skillSoundStageCount = Object.keys(nativeActorOfStage).length;
 const memberSelectionPattern = /-member-(\d+)$/;
 const casterMeshTypeSelectionPattern = /-caster-mesh-type-(\d+)$/;
 
@@ -41,6 +38,7 @@ export interface SkillSoundStagesContext {
   readonly mixer: Pick<WorldAudioMixer, "register" | "release" | "prepare" | "startVoice" | "stopOwner">;
   readonly casterLocation: () => WorldPosition | null;
   readonly initEffectActorFollower: (event: SkillCastEvent) => () => SkillEffectActorLocation;
+  readonly effectDispatchPath: (skill: SkillEffectComponentIdentity) => SkillEffectDispatchPath;
   readonly casterMeshClass: string | null;
   readonly listener: () => WorldAudioVector | null;
   readonly nowSeconds: () => number;
@@ -76,6 +74,7 @@ export interface SkillSoundStageInspection {
 export interface SkillSoundCastInspection {
   readonly cast: number;
   readonly skill: string;
+  readonly route: SkillSoundStageRoute | null;
   readonly status: SkillSoundCastStatus;
   readonly row: { readonly key: string; readonly rowLevel: number; readonly levelFallback: boolean } | null;
   readonly firedStages: readonly SkillSoundStage[];
@@ -126,6 +125,7 @@ interface StageSounds {
 interface FiredStage {
   readonly stage: SkillSoundStage;
   readonly trigger: string;
+  readonly nativeActor: SkillSoundNativeActor;
   readonly firedAtSeconds: number;
   readonly startLocation: WorldAudioVector | null;
   readonly follow: () => SkillEffectActorLocation;
@@ -134,6 +134,7 @@ interface FiredStage {
 interface CastSound {
   readonly cast: number;
   readonly event: SkillCastEvent;
+  readonly route: SkillSoundStageRoute | null;
   status: SkillSoundCastStatus;
   row: SkillSoundCastInspection["row"];
   sounds: StageSounds;
@@ -207,16 +208,11 @@ function stageSoundsOf(bundle: NativeCombatAudioBundle, join: NativeSkillSoundRo
       }
     }
   }
-  return { members, raceVoices };
+  return { members: members.sort((first, second) => first.member - second.member), raceVoices };
 }
 
-type StageOfTransition = { readonly stage: SkillSoundStage; readonly trigger: string } | { readonly unplayed: string } | null;
-
-function stageOfTransition(transition: SkillCastStageTransition, skillId: number): StageOfTransition {
-  if (transition.kind === "init") return { stage: 1, trigger: "cast-start" };
-  if (transition.kind !== "shot") return null;
-  if (transition.pending === skillSoundStage2Pending) return { stage: 2, trigger: "attack-shot-notify" };
-  return pendingTwoVerifiedShotCaseSkillIds.has(skillId) ? null : { unplayed: `skill-sound-stage-2-pending-case-unverified:${skillId}` };
+function allStagesFired(cast: CastSound): boolean {
+  return skillSoundStages.every(stage => cast.firedStages.some(fired => fired.stage === stage));
 }
 
 export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSoundStages {
@@ -285,7 +281,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
         startLocation: fired.startLocation, offsetSeconds, gain, voiceId };
     });
     const raceVoice = playRaceVoice(cast, fired, listener, offsetSeconds);
-    cast.stages.push({ stage: fired.stage, trigger: fired.trigger, nativeActor: nativeActorOfStage[fired.stage], followedEntityId: context.casterId, members,
+    cast.stages.push({ stage: fired.stage, trigger: fired.trigger, nativeActor: fired.nativeActor, followedEntityId: context.casterId, members,
       raceVoice });
   };
 
@@ -298,9 +294,12 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   };
 
   const begin = (event: SkillCastEvent) => {
-    if (current !== null && current.status !== "gap" && current.firedStages.length < skillSoundStageCount) superseded += 1;
-    const cast: CastSound = { cast: ++casts, event, status: "loading", row: null, sounds: { members: [], raceVoices: [] }, firedStages: [], stages: [], gaps: [] };
+    if (current !== null && current.status !== "gap" && !allStagesFired(current)) superseded += 1;
+    const dispatchPath = context.effectDispatchPath(event);
+    const cast: CastSound = { cast: ++casts, event, route: dispatchPath.status === "unresolved" ? null : dispatchPath.status, status: "loading", row: null,
+      sounds: { members: [], raceVoices: [] }, firedStages: [], stages: [], gaps: [] };
     current = cast;
+    if (dispatchPath.status === "unresolved") { cast.status = "gap"; cast.gaps.push(dispatchPath.reason); return; }
     const selection = context.rows.select(event.skillId, event.level);
     if (selection.status === "gap") { cast.status = "gap"; cast.gaps.push(selection.reason); return; }
     const { row, levelFallback } = selection;
@@ -311,18 +310,18 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
 
   const fire = (notice: SkillCastStageNotice) => {
     const cast = current;
-    if (released || cast === null || cast.event !== notice.event || cast.status === "gap") return;
+    if (released || cast === null || cast.event !== notice.event || cast.status === "gap" || cast.route === null) return;
     if ("stagesUnavailable" in notice) {
       cast.status = "gap";
       cast.gaps.push(`skill-sound-cast-not-started:${notice.stagesUnavailable}`);
       return;
     }
-    const stage = stageOfTransition(notice.transition, cast.event.skillId);
-    if (stage === null) return;
-    if ("unplayed" in stage) { if (!cast.gaps.includes(stage.unplayed)) cast.gaps.push(stage.unplayed); return; }
-    if (cast.firedStages.some(fired => fired.stage === stage.stage)) return;
-    const fired: FiredStage = { ...stage, firedAtSeconds: context.nowSeconds(), startLocation: vectorOf(context.casterLocation()),
-      follow: stage.stage === 1 ? context.initEffectActorFollower(cast.event) : followCaster };
+    const call = skillSoundStageCallOf(cast.route, notice.transition, cast.event.skillId);
+    if (call === null) return;
+    if ("unplayed" in call) { if (!cast.gaps.includes(call.unplayed)) cast.gaps.push(call.unplayed); return; }
+    if (call.oncePerCast && cast.firedStages.some(fired => fired.stage === call.stage)) return;
+    const fired: FiredStage = { stage: call.stage, trigger: call.trigger, nativeActor: call.nativeActor, firedAtSeconds: context.nowSeconds(),
+      startLocation: vectorOf(context.casterLocation()), follow: call.nativeActor === "init-effect-actor" ? context.initEffectActorFollower(cast.event) : followCaster };
     cast.firedStages.push(fired);
     if (cast.status === "ready") play(cast, fired);
   };
@@ -333,7 +332,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   const unsubscribeStages = context.stageTransitions.subscribeStages(fire);
 
   const castInspection = (cast: CastSound): SkillSoundCastInspection => ({ cast: cast.cast, skill: `${cast.event.skillId}:${cast.event.level}`,
-    status: cast.status, row: cast.row, firedStages: cast.firedStages.map(fired => fired.stage), stages: [...cast.stages], gaps: [...cast.gaps] });
+    route: cast.route, status: cast.status, row: cast.row, firedStages: cast.firedStages.map(fired => fired.stage), stages: [...cast.stages], gaps: [...cast.gaps] });
 
   return {
     inspection: () => ({ casts, superseded, played, dropped, lastCast: current === null ? null : castInspection(current),

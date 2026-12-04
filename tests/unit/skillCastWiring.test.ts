@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildNativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
 import { servedSkillSoundRows, skillEffectPreloadTriggerSandboxPickerGap, wireSkillCast } from "../../src/runtime/skillCastWiring";
+import type { SkillEffectDispatchPath } from "../../src/effects/castSkillIndex";
 import type { SkillCastInspection } from "../../src/effects/skillCastPresentation";
 import { unspawnedSkillEffectActorLocation } from "../../src/effects/skillDispatchEffectActor";
 import type { WorldEvent } from "../../src/world/worldTypes";
@@ -20,12 +21,13 @@ function wireWithAdapter(presentationAvailable = true) {
   const animationTokenOfSkill = vi.fn(() => Promise.resolve({ status: "resolved" as const, token: "S" }));
   const loadRowBundle = vi.fn(() => new Promise<never>(() => undefined));
   const stopOwner = vi.fn();
+  const effectDispatchPath = vi.fn((): SkillEffectDispatchPath => ({ status: "legacy", evidence: "fixture legacy SkillEffectInit route" }));
   const wiring = wireSkillCast({
     adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext(),
-    presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation,
+    presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation, effectDispatchPath,
       effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }),
       advance } : null,
     presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
@@ -33,7 +35,7 @@ function wireWithAdapter(presentationAvailable = true) {
       loadRowBundle, mixer: { register: () => undefined, release: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
       casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0 },
   });
-  return { wiring, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner,
+  return { wiring, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner, effectDispatchPath,
     emit: (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); } };
 }
 
@@ -93,6 +95,21 @@ describe("skill cast wiring", () => {
   it("reports the effects as unavailable with the presentation failure when no presentation was prepared", () => {
     const { wiring } = wireWithAdapter(false);
     expect(wiring.effects()).toEqual({ unavailable: "the effect components could not be prepared" });
+  });
+
+  it("plays no skill sound and names the unresolved dispatch path when no presentation holds the cast skill index", () => {
+    const { wiring, loadRowBundle, emit } = wireWithAdapter(false);
+    emit(powerStrikeCast);
+    expect(loadRowBundle).not.toHaveBeenCalled();
+    expect(wiring.sound.inspection().lastCast).toMatchObject({ route: null, status: "gap",
+      gaps: ["skill-effect-dispatch-path-unresolved:no-cast-skill-index:the effect components could not be prepared"] });
+  });
+
+  it("takes the skill sound route from the presentation's effect dispatch path of the cast skill", () => {
+    const { wiring, effectDispatchPath, emit } = wireWithAdapter();
+    emit(powerStrikeCast);
+    expect(effectDispatchPath).toHaveBeenCalledWith(powerStrikeCast);
+    expect(wiring.sound.inspection().lastCast).toMatchObject({ route: "legacy", status: "loading" });
   });
 
   afterEach(() => { vi.unstubAllGlobals(); });
