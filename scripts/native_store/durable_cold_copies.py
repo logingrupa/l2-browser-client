@@ -130,10 +130,9 @@ def reusable_cold_copy_sha256(source_path, cold_copy, pinned_sha256, expected_by
     if not (cold_copy.is_file() and cold_copy.stat().st_size == expected_byte_count):
         return None
     if pinned_sha256 is not None:
-        return pinned_sha256 if sha256_of_file_from_disk(cold_copy) == pinned_sha256 else None
+        source_unchanged_since_its_copy = os.stat(source_path).st_mtime_ns == cold_copy.stat().st_mtime_ns
+        return pinned_sha256 if source_unchanged_since_its_copy and sha256_of_file_from_disk(cold_copy) == pinned_sha256 else None
     source_sha256 = sha256_of_file_from_disk(source_path)
-    if pinned_sha256 is not None and source_sha256 != pinned_sha256:
-        raise DurableCopyError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
     return source_sha256 if sha256_of_file_from_disk(cold_copy) == source_sha256 else None
 
 

@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 import tempfile
 import unittest
@@ -70,6 +71,21 @@ class DriveMediaTests(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, 'is not a drive letter'):
                     self.query_with(kernel32, drive)
         self.assertEqual(kernel32.opened_paths, [])
+
+    def test_a_location_on_another_volume_than_its_drive_root_names_the_mounted_volume(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        folder = Path(temporary_directory.name).resolve()
+        real_stat = drive_media.os.stat
+
+        def another_volume_below_the_anchor(path, *arguments, **options):
+            status = real_stat(path, *arguments, **options)
+            if Path(path) == folder:
+                return SimpleNamespace(st_dev=status.st_dev + 1, st_ino=status.st_ino)
+            return status
+
+        with patch.object(drive_media.os, 'stat', side_effect=another_volume_below_the_anchor):
+            self.assertEqual(redirection_of(folder / 'cold'), f'a volume mounted under {folder.anchor}')
 
     def test_a_location_reached_through_a_junction_names_its_real_location_and_a_plain_one_none(self):
         try:

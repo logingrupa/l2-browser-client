@@ -19,7 +19,8 @@ COLD_MANIFEST_NAME = 'cold-manifest.json'
 RESTORED_COLD_MANIFEST_NAME = 'cold-manifest.restored.json'
 RELOCATED_FILES_LISTING_NAME = 'relocated-files.json'
 RELOCATION_IN_PROGRESS_NAME = 'relocation-in-progress.json'
-FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES = (COLD_MANIFEST_NAME, RESTORED_COLD_MANIFEST_NAME, RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME)
+RELOCATION_MARKER_NAMES = (RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME)
+FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES = (COLD_MANIFEST_NAME, RESTORED_COLD_MANIFEST_NAME, *RELOCATION_MARKER_NAMES)
 COLD_MANIFEST_SCHEMA_VERSION = 3
 COLD_MANIFEST_ROW_FIELD_COUNT = 7
 COLD_ARTIFACTS_MOVE_KIND = 'cold-artifacts'
@@ -105,6 +106,17 @@ def cold_manifest_rows(files, sha256_by_source_file):
         rows.append([file.relative, file.byte_count, sha256_by_source_file[file.source_file], file.modification_time_ns,
                      None if first_name == file.relative else first_name, file.link_count, other_names])
     return rows
+
+
+def relocation_marker_in(cold_folder):
+    return next((cold_folder / name for name in RELOCATION_MARKER_NAMES if (cold_folder / name).exists()), None)
+
+
+def require_cold_folder_not_relocated(cold_folder):
+    marker = relocation_marker_in(cold_folder)
+    if marker is not None:
+        raise ColdArtifactsError(f'{cold_folder} holds {marker.name}, so it belongs to a cold root relocation and no cold move writes into it')
+    return cold_folder
 
 
 def unfinished_cold_folders(cold_checkout_folder, prefix, pointer_folder):

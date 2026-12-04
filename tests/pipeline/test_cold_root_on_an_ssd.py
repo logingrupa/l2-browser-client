@@ -25,9 +25,17 @@ class ColdRootOnAnSsdTests(unittest.TestCase):
                 raise error
             return incurs_seek_penalty
 
-        replacement = patch.object(drive_media, 'drive_incurs_seek_penalty', side_effect=query_media_of)
-        replacement.start()
-        self.addCleanup(replacement.stop)
+        redirection_of = drive_media.redirection_of
+
+        def redirection_without_touching_the_ssds(location):
+            if Path(location).drive.upper() in ('D:', 'E:'):
+                return None
+            return redirection_of(location)
+
+        for replacement in (patch.object(drive_media, 'drive_incurs_seek_penalty', side_effect=query_media_of),
+                            patch.object(drive_media, 'redirection_of', side_effect=redirection_without_touching_the_ssds)):
+            replacement.start()
+            self.addCleanup(replacement.stop)
         return queried_drives
 
     def test_the_hard_drives_and_the_hot_drive_are_refused_before_their_media_is_queried(self):

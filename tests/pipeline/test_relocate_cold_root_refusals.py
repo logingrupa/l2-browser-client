@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_store import cold_file_moves, drive_media
-from native_store import cold_root_relocation_survey as relocation_survey, relocate_cold_root as relocation_command
+from native_store import cold_root_relocation_survey as relocation_survey
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
 from native_store.cold_move_manifest import COLD_MANIFEST_NAME, RESTORED_COLD_MANIFEST_NAME
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
@@ -21,7 +21,7 @@ from native_store.relocate_cold_root import main, planned_relocation, relocate_c
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from support.cold_move_windows import (WindowAfterTheFirstCall, cold_root_with_free_bytes, d_drive_with_free_bytes,
                                        schedule_inside_the_church_relay_disk_window)
-from support.cold_root_relocation_fixture import HISTORY_FOLDER, LISTED_FOLDER, ColdRootRelocationFixture
+from support.cold_root_relocation_fixture import HISTORY_FOLDER, LISTED_FOLDER, ColdRootRelocationFixture, interrupted_removal_of
 from support.shared_lane_fixture import write_file
 
 D_DRIVE_TEST_ROOT = Path('D:/l2b-cold-test-root-never-written')
@@ -34,17 +34,6 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
         replacement.start()
         self.addCleanup(replacement.stop)
         return queried_drives
-
-    def junction(self, link, target):
-        try:
-            import _winapi
-        except ImportError as error:
-            self.skipTest(f'NTFS junctions unavailable: {error}')
-        target.mkdir(parents=True, exist_ok=True)
-        link.parent.mkdir(parents=True, exist_ok=True)
-        _winapi.CreateJunction(str(target), str(link))
-        self.addCleanup(lambda: link.rmdir() if link.exists() else None)
-        return link
 
     def assert_refused_before_any_copy(self, message, pointers=None):
         with self.assertRaisesRegex(ColdArtifactsError, message):
@@ -162,14 +151,7 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
         self.assertEqual((len(window.calls_made), self.target_root.exists()), (1, False))
 
     def test_a_target_listing_with_malformed_or_twice_named_rows_is_refused_before_any_removal(self):
-        remove_name_groups = relocation_command.remove_name_groups
-
-        def stop_in_the_listed_folder(groups, require_before_next_window):
-            if any(file.path.is_relative_to(self.source_root / LISTED_FOLDER) for group in groups for file in group):
-                raise OSError('the hard drive stopped answering')
-            return remove_name_groups(groups, require_before_next_window)
-
-        with patch.object(relocation_command, 'remove_name_groups', side_effect=stop_in_the_listed_folder):
+        with interrupted_removal_of(self.source_root / LISTED_FOLDER):
             with self.assertRaises(OSError):
                 self.relocate()
         listing_path = self.target_root / LISTED_FOLDER / 'relocated-files.json'
@@ -183,7 +165,7 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
 
     def test_a_target_folder_that_is_a_file_is_refused(self):
         write_file(self.target_root / HISTORY_FOLDER, b'not a folder')
-        self.assert_refused_before_any_copy('is a file, not a cold folder')
+        self.assert_refused_before_any_copy('history-2026-12-01 is a file, not a folder of the cold root')
 
     def test_a_plan_marks_a_missing_source_folder_whose_pointer_names_no_finished_relocation(self):
         shutil.rmtree(self.source_root / HISTORY_FOLDER)

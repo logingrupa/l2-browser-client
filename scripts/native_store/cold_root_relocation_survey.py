@@ -36,6 +36,7 @@ class RelocatedFolder:
         self.pointer_path, self.manifest, self.pointer_bytes = pointer_path, manifest, pointer_bytes
         self.state, self.problems, self.surveyed, self.source_metadata, self.source_directories = TO_COPY, [], [], {}, []
         self.bytes_on_target, self.source_manifest_sha256, self.cached_copy_rows, self.target_leftovers = 0, None, None, []
+        self.empty_directories = []
 
     def copy_rows(self):
         if self.cached_copy_rows is None:
@@ -63,7 +64,7 @@ def require_canonical_root(root, role):
 
 def relocation_roots(source_root, target_root):
     source_root = require_canonical_root(source_root, 'source')
-    target_root = require_canonical_root(require_ssd_cold_root_drive_letter(target_root), 'target')
+    target_root = require_ssd_cold_root_drive_letter(require_canonical_root(target_root, 'target'))
     source_text, target_text = normalized(source_root), normalized(target_root)
     if source_text == target_text or target_text.startswith(source_text + os.sep) or source_text.startswith(target_text + os.sep):
         raise ColdArtifactsError(f'the cold roots {source_root} and {target_root} overlap')
@@ -152,6 +153,7 @@ def read_relocated_files_listing(listing_path):
     listing = json.loads(listing_path.read_bytes())
     if not (isinstance(listing, dict) and listing.get('schemaVersion') == RELOCATED_FILES_LISTING_SCHEMA_VERSION
             and isinstance(listing.get('sourceFolder'), str) and isinstance(listing.get('files'), list) and all(map(is_listing_row, listing['files']))
+            and isinstance(listing.get('emptyDirectories'), list) and all(isinstance(directory, str) for directory in listing['emptyDirectories'])
             and len({row[0] for row in listing['files']}) == len(listing['files'])):
         raise ColdArtifactsError(f'{listing_path} is not a relocated files listing')
     return listing
@@ -190,6 +192,9 @@ def folder_is_committed(folder):
 def surveyed_source(folder, require_before_next_window):
     walked = walked_folder(folder.source_folder, require_before_next_window)
     folder.source_directories = walked.directories
+    holding_directories = {path.parent for path in (*walked.files, *walked.directories[1:], *walked.lock_folders)}
+    folder.empty_directories = sorted(directory.relative_to(folder.source_folder).as_posix() for directory in walked.directories[1:]
+                                      if directory not in holding_directories)
     folder.problems += [f'{lock_folder} is an interprocess lock folder; release and remove it first' for lock_folder in walked.lock_folders]
     folder.problems += [f'{directory} carries the name {reserved_name_of(directory.name)} that the relocation keeps for its own files'
                         for directory in walked.directories[1:] if reserved_name_of(directory.name) is not None]
@@ -237,11 +242,10 @@ def marker_names_this_source(folder):
 
 
 def target_level_problems(folder):
-    problems = [f'{level} is a junction or symbolic link, so the relocation does not write through it' for level in
-                (folder.target_folder.parent, folder.target_folder) if os.path.lexists(level) and is_reparse_entry(level)]
-    if not problems and os.path.lexists(folder.target_folder) and not folder.target_folder.is_dir():
-        problems.append(f'{folder.target_folder} is a file, not a cold folder')
-    return problems
+    levels = (folder.target_folder.parent.parent, folder.target_folder.parent, folder.target_folder)
+    problems = [f'{level} is a junction or symbolic link, so the relocation does not write through it' for level in levels[1:]
+                if os.path.lexists(level) and is_reparse_entry(level)]
+    return problems or [f'{level} is a file, not a folder of the cold root' for level in levels if os.path.lexists(level) and not level.is_dir()]
 
 
 def planned_target_names(folder):

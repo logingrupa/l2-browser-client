@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from native_store import relocate_cold_root as relocation_command
+from native_store import cold_move_schedule, relocate_cold_root as relocation_command
 from native_store.canonical_json import canonical_json_bytes
 from native_store.cold_move_manifest import COLD_MANIFEST_NAME, LANE_HISTORY_MOVE_KIND
 from native_store.relocate_cold_root import planned_relocation, relocate_cold_root
@@ -19,6 +19,16 @@ COPIED_PAYLOADS = {'actors/first.bin': payload_of('first history file', 5000), '
 LINKED_NAME = 'actors/first-linked.bin'
 LISTED_PAYLOADS = {'native-parity/research/proof.json': payload_of('pinned proof', 900), 'native-parity/run.log': payload_of('old log', 400)}
 COPY_MODIFICATION_TIME_NS = 1_700_000_000_000_000_000
+
+
+def interrupted_removal_of(folder):
+    remove_name_groups = relocation_command.remove_name_groups
+
+    def stop_in_the_folder(groups, require_before_next_window):
+        if any(file.path.is_relative_to(folder) for group in groups for file in group):
+            raise OSError('the hard drive stopped answering')
+        return remove_name_groups(groups, require_before_next_window)
+    return patch.object(relocation_command, 'remove_name_groups', side_effect=stop_in_the_folder)
 
 
 class ColdRootRelocationFixture(unittest.TestCase):
@@ -49,6 +59,32 @@ class ColdRootRelocationFixture(unittest.TestCase):
         write_file(self.source_root / HISTORY_FOLDER / COLD_MANIFEST_NAME, self.pointer_bytes)
         for relative, payload in LISTED_PAYLOADS.items():
             write_file(self.source_root / LISTED_FOLDER / relative, payload)
+
+    def junction(self, link, target):
+        try:
+            import _winapi
+        except ImportError as error:
+            self.skipTest(f'NTFS junctions unavailable: {error}')
+        target.mkdir(parents=True, exist_ok=True)
+        link.parent.mkdir(parents=True, exist_ok=True)
+        _winapi.CreateJunction(str(target), str(link))
+        self.addCleanup(lambda: link.rmdir() if link.exists() else None)
+        return link
+
+    def drive_schedules(self, answer_of_read):
+        self.schedule.stop()
+        requested = []
+
+        def read_drive_schedule(drive):
+            requested.append(drive)
+            exit_code, next_window_start, message = answer_of_read(len(requested))
+            return exit_code, {'host': 'DATABASE-PC', 'drive': drive, 'rigaTime': cold_move_schedule.current_time().isoformat(timespec='seconds'),
+                               'activeWindow': None, 'nextWindowStart': None if next_window_start is None else next_window_start.isoformat()}, message
+
+        reader = patch.object(cold_move_schedule, 'read_drive_schedule', side_effect=read_drive_schedule)
+        reader.start()
+        self.addCleanup(reader.stop)
+        return requested
 
     def relocate(self, pointers=None):
         return relocate_cold_root(self.source_root, self.target_root, [self.pointer] if pointers is None else pointers)

@@ -116,6 +116,20 @@ class ColdArtifactsTests(unittest.TestCase):
                     move_cold_folder(folder, self.cold_root)
         self.assertFalse(self.cold_root.exists())
 
+    def test_a_cold_folder_that_a_cold_root_relocation_wrote_is_refused_and_left_untouched(self):
+        self.simulate_a_cold_volume()
+        cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
+        relocated = write_file(cold_folder / 'first.bin', b'the only copy after a relocation')
+        for marker_name in ('relocated-files.json', 'relocation-in-progress.json'):
+            with self.subTest(marker_name=marker_name):
+                marker = write_file(cold_folder / marker_name, b'{}')
+                with self.assertRaisesRegex(ColdArtifactsError, f'holds {marker_name}, so it belongs to a cold root relocation'):
+                    move_cold_folder(self.folder, self.cold_root)
+                with self.assertRaisesRegex(ColdArtifactsError, f'holds {marker_name}, so it belongs to a cold root relocation'):
+                    planned_cold_folder_report(self.folder, self.cold_root)
+                marker.unlink()
+        self.assertEqual((relocated.read_bytes(), self.first.read_bytes()), (b'the only copy after a relocation', FIRST_PAYLOAD))
+
     def test_a_cold_root_on_the_hot_drive_or_on_the_source_volume_is_refused(self):
         with self.assertRaisesRegex(ColdArtifactsError, 'a cold root lives only on the SSDs D:, E:, never on the hot drive C:'):
             move_cold_folder(self.folder, self.cold_root)

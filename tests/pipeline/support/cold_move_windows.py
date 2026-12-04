@@ -134,7 +134,7 @@ class DDriveFixture:
     def __init__(self, test_case, free_bytes):
         self.free_bytes, self.writes, self.accesses = free_bytes, [], []
         self.disk_usage, self.paths_are_on_one_volume = shutil.disk_usage, linked_file_copy.paths_are_on_one_volume
-        self.nearest_existing_ancestor, self.stat = cold_file_moves.nearest_existing_ancestor, os.stat
+        self.nearest_existing_ancestor, self.stat, self.lstat = cold_file_moves.nearest_existing_ancestor, os.stat, os.lstat
         self.temporary_file = durable_cold_copies.tempfile.NamedTemporaryFile
         self.unpatched_redirection_of = drive_media.redirection_of
         replacements = (
@@ -144,6 +144,7 @@ class DDriveFixture:
             patch.object(cold_file_moves, 'nearest_existing_ancestor', side_effect=self.nearest_existing_ancestor_of),
             patch.object(linked_file_copy, 'paths_are_on_one_volume', side_effect=self.volume_check),
             patch.object(cold_file_moves.os, 'stat', side_effect=self.stat_of),
+            patch.object(cold_file_moves.os, 'lstat', side_effect=self.lstat_of),
             patch.object(cold_file_moves.os, 'replace', side_effect=self.refused_on_the_d_drive(os.replace)),
             patch.object(Path, 'mkdir', autospec=True, side_effect=self.refused_on_the_d_drive(Path.mkdir)),
             patch.object(Path, 'unlink', autospec=True, side_effect=self.refused_on_the_d_drive(Path.unlink)),
@@ -194,6 +195,12 @@ class DDriveFixture:
             self.record_access(path)
             raise FileNotFoundError(errno.ENOENT, 'the D: test fixture has no such path', os.fspath(path))
         return self.stat(path, *arguments, **options)
+
+    def lstat_of(self, path, *arguments, **options):
+        if isinstance(path, (str, os.PathLike)) and is_on_the_d_drive(os.fspath(path)):
+            self.record_access(path)
+            raise FileNotFoundError(errno.ENOENT, 'the D: test fixture has no such path', os.fspath(path))
+        return self.lstat(path, *arguments, **options)
 
     def refused_on_the_d_drive(self, original):
         def write_unless_on_the_d_drive(*arguments, **options):

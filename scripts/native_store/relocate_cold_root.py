@@ -43,12 +43,30 @@ def surveyed_relocation(source_root, target_root, pointer_paths, require_before_
     return folders, report
 
 
+def guard_of_both_drives(source_root, target_root, run_name):
+    target_guard = start_cold_move_window_guard(target_root, run_name)
+    source_guard = start_cold_move_window_guard(source_root, run_name)
+
+    def require_before_next_window():
+        target_guard.require_before_next_window()
+        source_guard.require_before_next_window()
+
+    require_before_next_window()
+    return require_before_next_window
+
+
 def planned_relocation(source_root, target_root, pointer_paths):
     source_root, target_root = relocation_roots(source_root, target_root)
-    source_guard = start_cold_move_window_guard(source_root, 'cold root relocation plan')
-    source_guard.require_before_next_window()
+    require_before_next_window = guard_of_both_drives(source_root, target_root, 'cold root relocation plan')
     require_unredirected_roots(source_root, target_root)
-    return surveyed_relocation(source_root, target_root, pointer_paths, source_guard.require_before_next_window)[1]
+    return surveyed_relocation(source_root, target_root, pointer_paths, require_before_next_window)[1]
+
+
+def recreated_empty_directories(folder, require_before_next_window):
+    for index, relative in enumerate(folder.empty_directories):
+        if index % NAMES_REMOVED_PER_BATCH == 0:
+            require_before_next_window()
+        (folder.target_folder / relative).mkdir(parents=True, exist_ok=True)
 
 
 def removed_target_leftovers(folder, require_before_next_window):
@@ -71,10 +89,12 @@ def copied_and_committed(folder, require_before_next_window):
     copies = cold_copies_of(folder.target_folder, folder.surveyed, pins, require_before_next_window)
     if copies.refusal_by_source_file:
         return list(copies.refusal_by_source_file.values()), copies.reused_count
+    recreated_empty_directories(folder, require_before_next_window)
     if folder.manifest is None:
         listing_bytes = canonical_json_bytes({'schemaVersion': RELOCATED_FILES_LISTING_SCHEMA_VERSION, 'sourceFolder': folder.source_folder.as_posix(),
                                               'files': [[file.relative, file.byte_count, copies.sha256_by_source_file[file.source_file],
-                                                         file.modification_time_ns] for file in folder.surveyed]})
+                                                         file.modification_time_ns] for file in folder.surveyed],
+                                              'emptyDirectories': folder.empty_directories})
         require_before_next_window()
         require_cold_free_bytes_before_writing(folder.target_folder, len(listing_bytes))
         write_durable_bytes(folder.target_folder / RELOCATED_FILES_LISTING_NAME, listing_bytes)
@@ -140,6 +160,7 @@ def relocated_folder_result(folder, require_before_next_window):
         refusals = removed_source_folder(folder, [(folder.surveyed, [])], require_before_next_window)
     elif folder.state == REMOVAL_PENDING:
         removed_target_leftovers(folder, require_before_next_window)
+        recreated_empty_directories(folder, require_before_next_window)
         require_before_next_window()
         (folder.target_folder / RELOCATION_IN_PROGRESS_NAME).unlink(missing_ok=True)
         refusals = removed_source_folder(folder, batches_safe_to_remove(folder, require_before_next_window), require_before_next_window)
@@ -151,14 +172,7 @@ def relocated_folder_result(folder, require_before_next_window):
 
 def relocate_cold_root(source_root, target_root, pointer_paths):
     source_root, target_root = relocation_roots(source_root, target_root)
-    target_guard = start_cold_move_window_guard(target_root, 'cold root relocation')
-    source_guard = start_cold_move_window_guard(source_root, 'cold root relocation')
-
-    def require_before_next_window():
-        target_guard.require_before_next_window()
-        source_guard.require_before_next_window()
-
-    require_before_next_window()
+    require_before_next_window = guard_of_both_drives(source_root, target_root, 'cold root relocation')
     require_unredirected_roots(source_root, target_root)
     folders, report = surveyed_relocation(source_root, target_root, pointer_paths, require_before_next_window)
     problems = [problem for folder in folders for problem in folder.problems]

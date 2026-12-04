@@ -15,7 +15,8 @@ from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsE
                                           plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_ssd_cold_root_drive_letter,
                                           surveyed_file)
 from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, bytes_already_in_cold_folder, move_files_to_cold_folder,
-                                             read_cold_manifest, removal_refusal_of_a_name, run_cold_folder_restore)
+                                             read_cold_manifest, removal_refusal_of_a_name, require_cold_folder_not_relocated,
+                                             run_cold_folder_restore)
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORES_FOLDER_NAME,
                                             LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock)
@@ -145,7 +146,7 @@ def move_cold_folder(folder, cold_root):
     folder = require_movable_folder(folder)
     window_guard = start_cold_move_window_guard(require_ssd_cold_root_drive_letter(cold_root), 'cold artifacts move')
     cold_root = require_cold_root(cold_root, folder)
-    cold_folder = cold_folder_of(cold_root, folder)
+    cold_folder = require_cold_folder_not_relocated(cold_folder_of(cold_root, folder))
     with held_lane_locks_of(folder):
         window_guard.require_before_next_window()
         if (cold_folder / COLD_MANIFEST_NAME).exists():
@@ -178,7 +179,8 @@ def planned_cold_folder_report(folder, cold_root):
     if cold_root is None:
         return report
     cold_root = require_cold_root(cold_root, folder)
-    bytes_already_copied = bytes_already_in_cold_folder(cold_folder_of(cold_root, folder), surveyed, plan_runs_in_any_window)
+    bytes_already_copied = bytes_already_in_cold_folder(require_cold_folder_not_relocated(cold_folder_of(cold_root, folder)), surveyed,
+                                                        plan_runs_in_any_window)
     return {**report, 'freeSpace': free_space_report(folder, cold_root, report['bytes'], report['bytesFreed'], bytes_already_copied)}
 
 

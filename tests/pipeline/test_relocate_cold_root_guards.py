@@ -1,5 +1,6 @@
 from datetime import timedelta
 import json
+import os
 import shutil
 from pathlib import Path
 import sys
@@ -18,51 +19,31 @@ from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdM
 from native_store.relocate_cold_root import planned_relocation, relocate_cold_root
 from native_store.unit_ledger import MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW
 from support.cold_move_windows import FakeColdMoveSchedule, WindowAfterTheFirstCall
-from support.cold_root_relocation_fixture import COPIED_PAYLOADS, HISTORY_FOLDER, LISTED_FOLDER, ColdRootRelocationFixture
+from support.cold_root_relocation_fixture import COPIED_PAYLOADS, HISTORY_FOLDER, LISTED_FOLDER, ColdRootRelocationFixture, interrupted_removal_of
 from support.shared_lane_fixture import payload_of, write_file
 
 
-def interrupted_removal_of(folder):
-    remove_name_groups = relocation_command.remove_name_groups
-
-    def stop_in_the_folder(groups, require_before_next_window):
-        if any(file.path.is_relative_to(folder) for group in groups for file in group):
-            raise OSError('the hard drive stopped answering')
-        return remove_name_groups(groups, require_before_next_window)
-    return patch.object(relocation_command, 'remove_name_groups', side_effect=stop_in_the_folder)
-
-
 class RelocateColdRootGuardTests(ColdRootRelocationFixture):
-    def junction(self, link, target):
-        try:
-            import _winapi
-        except ImportError as error:
-            self.skipTest(f'NTFS junctions unavailable: {error}')
-        target.mkdir(parents=True, exist_ok=True)
-        link.parent.mkdir(parents=True, exist_ok=True)
-        _winapi.CreateJunction(str(target), str(link))
-        self.addCleanup(lambda: link.rmdir() if link.exists() else None)
-
     def assert_refused(self, message, pointers=None):
         with self.assertRaisesRegex(ColdArtifactsError, message):
             self.relocate(pointers)
         self.assertTrue((self.source_root / LISTED_FOLDER / 'native-parity/run.log').is_file())
 
     def window_starting_on_the_second_drive_read_after_the_first_call(self, module, function_name):
+        return self.window_starting_on_one_drive_read_after_the_first_call(2, module, function_name)
+
+    def window_starting_on_one_drive_read_after_the_first_call(self, windowed_read, module, function_name):
         window = WindowAfterTheFirstCall(self, module, function_name)
         window.schedule.stop()
-        requested = []
-
-        def read_drive_schedule(drive):
-            requested.append(drive)
-            schedule = {'host': 'DATABASE-PC', 'drive': drive, 'rigaTime': cold_move_schedule.current_time().isoformat(timespec='seconds'),
-                        'activeWindow': None, 'nextWindowStart': window.window_start.isoformat() if len(requested) == 2 else None}
-            return MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW, schedule, ''
-
-        reader = patch.object(cold_move_schedule, 'read_drive_schedule', side_effect=read_drive_schedule)
-        reader.start()
-        self.addCleanup(reader.stop)
+        self.drive_schedules(lambda read: (MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW, window.window_start if read == windowed_read else None, ''))
         return window
+
+    def test_the_target_drive_window_alone_stops_a_running_move_before_its_next_write(self):
+        self.schedule.stop()
+        window = self.window_starting_on_one_drive_read_after_the_first_call(1, relocation_command, 'cold_copies_of')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold root relocation stopped before the window'):
+            self.relocate()
+        self.assertEqual((len(window.calls_made), self.pointer.read_bytes()), (1, self.pointer_bytes))
 
     def test_the_source_drive_night_window_stops_a_running_move_before_its_next_write(self):
         self.schedule.stop()
@@ -74,39 +55,13 @@ class RelocateColdRootGuardTests(ColdRootRelocationFixture):
     def test_the_source_drive_night_window_stops_a_plan_during_its_source_walk(self):
         self.schedule.stop()
         window = self.window_starting_on_the_second_drive_read_after_the_first_call(relocation_survey, 'surveyed_source')
-        window.schedule.stop()
-        source_reads = []
-
-        def read_source_schedule(drive):
-            source_reads.append(drive)
-            return (MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW, {'host': 'DATABASE-PC', 'drive': drive, 'activeWindow': None,
-                                                           'rigaTime': cold_move_schedule.current_time().isoformat(timespec='seconds'),
-                                                           'nextWindowStart': window.window_start.isoformat()}, '')
-
-        with patch.object(cold_move_schedule, 'read_drive_schedule', side_effect=read_source_schedule):
-            with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold root relocation plan stopped before the window'):
-                self.plan()
-        self.assertEqual((len(source_reads), len(window.calls_made)), (1, 1))
-
-    def schedule_inside_a_window_for_the_second_drive_read(self):
-        self.schedule.stop()
-        requested = []
-
-        def read_drive_schedule(drive):
-            requested.append(drive)
-            schedule = {'host': 'DATABASE-PC', 'drive': drive, 'rigaTime': cold_move_schedule.current_time().isoformat(timespec='seconds'),
-                        'activeWindow': None, 'nextWindowStart': None}
-            if len(requested) == 2:
-                return MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, schedule, 'inside owner night quiet hours on the hard drive window'
-            return MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW, schedule, ''
-
-        reader = patch.object(cold_move_schedule, 'read_drive_schedule', side_effect=read_drive_schedule)
-        reader.start()
-        self.addCleanup(reader.stop)
-        return requested
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold root relocation plan stopped before the window'):
+            self.plan()
+        self.assertEqual(len(window.calls_made), 1)
 
     def test_the_source_drive_night_window_refuses_the_move_after_reading_the_target_schedule_and_before_any_folder_is_read(self):
-        requested = self.schedule_inside_a_window_for_the_second_drive_read()
+        requested = self.drive_schedules(lambda read: (MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, None, 'inside owner night quiet hours on the hard drive window')
+                                         if read == 2 else (MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW, None, ''))
         with patch.object(relocation_survey, 'folders_to_relocate') as folders_to_relocate:
             with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'inside owner night quiet hours on the hard drive window'):
                 self.relocate()
@@ -296,6 +251,44 @@ class RelocateColdRootGuardTests(ColdRootRelocationFixture):
                 relocation_survey.surveyed_source(folder, stop_after_the_walk)
         self.assertEqual(len(folder.surveyed), 0)
 
+    def test_a_resumed_copy_whose_source_changed_in_place_to_the_same_size_is_refused_and_the_source_kept(self):
+        window = WindowAfterTheFirstCall(self, relocation_command, 'cold_copies_of')
+        with self.assertRaises(ColdMoveStoppedForWindowError):
+            self.relocate()
+        window.end()
+        FakeColdMoveSchedule(self)
+        changed = self.source_root / HISTORY_FOLDER / 'world/second.bin'
+        changed.write_bytes(payload_of('changed in place on the hard drive', 3000))
+        report = self.relocate()
+        self.assertEqual([result['state'] for result in report['results']], ['refused', 'relocated'])
+        self.assertIn('not its pin', report['results'][0]['problems'][0])
+        self.assertEqual(changed.read_bytes(), payload_of('changed in place on the hard drive', 3000))
+
+    def test_a_drive_relative_or_relative_target_root_is_refused_before_it_is_expanded(self):
+        working_folder = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, working_folder)
+        for target_root in (Path('D:l2b-cold'), Path('l2b-cold')):
+            with self.subTest(target_root=target_root):
+                with self.assertRaisesRegex(ColdArtifactsError, 'the target cold root .* must be an absolute folder below a drive letter root'):
+                    relocate_cold_root(self.source_root, target_root, [self.pointer])
+        self.assertEqual(self.schedule.requested_drives, [])
+
+    def test_a_plan_inside_a_window_of_the_target_drive_is_refused_before_it_reads_either_drive(self):
+        requested = self.drive_schedules(lambda read: (MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, None, 'inside church livestream relay VM disk window'))
+        with patch.object(relocation_survey, 'folders_to_relocate') as folders_to_relocate:
+            with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'church livestream relay VM disk'):
+                self.plan()
+        self.assertEqual((requested, folders_to_relocate.called), ([self.target_root.drive.upper()], False))
+
+    def test_a_target_root_or_checkout_level_that_is_a_file_is_refused_before_any_copy(self):
+        write_file(self.target_root / 'lane-checkout', b'not a folder')
+        self.assert_refused('lane-checkout is a file, not a folder of the cold root')
+        (self.target_root / 'lane-checkout').unlink()
+        self.target_root.rmdir()
+        write_file(self.target_root, b'not a folder')
+        self.assert_refused('ssd-cold is a file, not a folder of the cold root')
+
     def test_the_move_tools_never_resume_a_relocated_or_relocating_folder(self):
         checkout_folder = self.root / 'cold-checkout'
         write_file(checkout_folder / 'served-2026-12-04' / RELOCATED_FILES_LISTING_NAME, b'{}')
@@ -304,7 +297,7 @@ class RelocateColdRootGuardTests(ColdRootRelocationFixture):
 
     def test_an_earlier_listing_that_differs_tells_the_owner_what_to_do(self):
         write_file(self.source_root / LISTED_FOLDER / RELOCATED_FILES_LISTING_NAME,
-                   json.dumps({'schemaVersion': 1, 'sourceFolder': 'E:/l2b-cold/x', 'files': []}).encode())
+                   json.dumps({'schemaVersion': 1, 'sourceFolder': 'E:/l2b-cold/x', 'files': [], 'emptyDirectories': []}).encode())
         report = self.relocate()
         self.assertIn('so the owner can compare the two listings and delete it by hand', report['results'][1]['sourceNamesLeft'][0])
 
