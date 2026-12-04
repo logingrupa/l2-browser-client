@@ -104,6 +104,17 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });
   });
 
+  it("only saves the yaw and resets or adds elapsed move time while an action clip holds channel 0", () => {
+    const locomotion = locomotionWith();
+    const yawOverOneUnitPerMillisecond = 2 * stationaryTickSeconds * 1000 / headingUnitsPerRadian;
+    locomotion.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run", profileClip: "Profile_Run" });
+    locomotion.tickKeepingActionClip({ deltaSeconds: stationaryTickSeconds, yawRadians: 0, moving: true });
+    expect(locomotion.inspection().elapsedMoveSeconds).toBeCloseTo(2 * stationaryTickSeconds);
+    locomotion.tickKeepingActionClip({ deltaSeconds: stationaryTickSeconds, yawRadians: yawOverOneUnitPerMillisecond, moving: false });
+    expect(locomotion.inspection().elapsedMoveSeconds).toBe(0);
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { yawRadians: yawOverOneUnitPerMillisecond }))).toEqual({ kind: "keep" });
+  });
+
   it("walks on Walk[w] when the gait is not the run move byte, only when channel 0 differs", () => {
     const locomotion = locomotionWith();
     expect(locomotion.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "walk", profileClip: "Profile_Walk" }))
@@ -161,7 +172,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
 
   it("retires the traced gaps and keeps the input gaps by name", () => {
     expect(locomotionWith().inspection().namedGaps.map(gap => gap.name)).toEqual(["move-multiplier-unserved", "pawn-run-anim-rate-unserved",
-      "pawn-walk-rate-tween-untraced", "pawn-run-rate-npc-scale-unported", "pawn-run-rate-environment-speed-ratio-unported",
+      "pawn-walk-rate-tween-untraced", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-npc-scale-unported", "pawn-run-rate-environment-speed-ratio-unported",
       "pawn-walk-run-start-threshold-unresolved", "pawn-wait-override-unported", "pawn-rider-animations-unported", "pawn-wait-dead-unported",
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
       "pawn-locomotion-handness-above-one-undecoded", "pawn-locomotion-spawned-pawns-unported", "pawn-locomotion-live-capture-pending"]);

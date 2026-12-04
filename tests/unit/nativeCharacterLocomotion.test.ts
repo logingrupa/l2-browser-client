@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
+import { NativeActor } from "../../src/assets/native/NativeActor";
+import { createNativeClipPreviewHub, type NativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
@@ -26,9 +28,9 @@ const resolved = (weaponType: number): WeaponAnimTypeRead => ({ status: "resolve
 
 describe("local player UpdateMovementAnimation ticks on the native character", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation, weaponTypeRead: WeaponAnimTypeRead | null;
-  const create = async (entity: WorldEntity) => {
+  const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub) => {
     visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedLocomotionClips }), clips: nativeVisualClips,
-      localPlayerLocomotion: locomotion }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, entity);
+      localPlayerLocomotion: locomotion }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, clipPreview)(scene, entity);
     await visual.ready;
   };
   const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * framesPerSecond;
@@ -36,7 +38,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); weaponTypeRead = null;
     locomotion = createPawnLocomotionAnimation({ pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead });
   });
-  afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
+  afterEach(() => { vi.restoreAllMocks(); visual.dispose(); scene.dispose(); engine.dispose(); });
 
   it("shows the profile wait until CurWeaponType is read, then Wait_Hand on the next tick behind the float 0.2 tween, and Run_Hand once moving", async () => {
     await create(localPlayer);
@@ -89,6 +91,39 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", frame: 0 });
     stopFollowing();
+  });
+
+  it("saves the yaw while the attack clip holds channel 0, so the attack's facing change ends on AtkWait_Hand and not on Turn[w]", async () => {
+    await create(localPlayer);
+    weaponTypeRead = resolved(0);
+    visual.animation.update(0);
+    locomotion.setCombatStance(true);
+    visual.animation.setState("attack");
+    visual.root.rotation.y += Math.PI / 2;
+    visual.animation.update(.1);
+    visual.animation.update(2);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", frame: 0, looping: true });
+    expect(locomotion.inspection().turn).toBeNull();
+  });
+
+  it("ends a skill cast into the next UpdateMovementAnimation tick, so combat stance plays AtkWait_Hand once and not the post-wait follower", async () => {
+    const clipPreview = createNativeClipPreviewHub();
+    await create(localPlayer, clipPreview);
+    weaponTypeRead = resolved(0);
+    visual.animation.setState("run");
+    visual.animation.update(.5);
+    visual.animation.setState("idle");
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false,
+      followedBy: { clip: "Wait_Hand_MFighter", rate: 1, tweenSeconds: 0 } })).toBeNull();
+    locomotion.setCombatStance(true);
+    const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
+    visual.animation.update(1);
+    expect(channelZeroPlays).not.toHaveBeenCalled();
+    expect(locomotion.inspection().elapsedMoveSeconds).toBe(0);
+    visual.animation.update(1.1);
+    expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["AtkWait_Hand_MFighter"]);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", frame: 0, looping: true });
+    expect(clipPreview.previewClock(localPlayer.id)).toMatchObject({ clip: nativeVisualClips.attack, completed: true });
   });
 
   it("turns on TurnAnimName[w] while the pawn yaw changes by more than 1 heading unit per millisecond, then waits again", async () => {

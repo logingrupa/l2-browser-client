@@ -22,7 +22,7 @@ describe("skill animation selection", () => {
     expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_1HS"), families)).toEqual({
       status: "selected", slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip: "SpAtk01_1HS_MFighter" }], flexibleSlice: null, weaponTypeName: "WT_1HS",
       postWait: { status: "selected", clip: "Wait_1HS_MFighter", key: "WaitAnimName[1]", gaps: [
-        "skill-anim-post-wait-combat-flag-unstaged", "skill-anim-post-wait-rate-unresolved:pawn+0x6b4", "skill-anim-post-wait-start-untraced:UpdateMovementAnimation"] } });
+        "skill-anim-post-wait-only-without-movement-tick:pawn-locomotion-spawned-pawns-unported"] } });
   });
 
   it("keeps the current sequence after the skill clip when the wait family value is None, and still selects the skill clip", () => {

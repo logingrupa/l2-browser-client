@@ -11,11 +11,7 @@ const skillAnimationSlicesOfToken: ReadonlyMap<string, SkillAnimationTokenSlices
   ["f", { fields: ["CastMidAnimName", "CastEndAnimName", "MagicThrowAnimName"], flexibleSlice: 1 }],
 ]);
 const skillAnimationReasonPrefix = "skill-anim";
-const postWaitGaps = [
-  "skill-anim-post-wait-combat-flag-unstaged",
-  "skill-anim-post-wait-rate-unresolved:pawn+0x6b4",
-  "skill-anim-post-wait-start-untraced:UpdateMovementAnimation",
-] as const;
+const postWaitGaps = ["skill-anim-post-wait-only-without-movement-tick:pawn-locomotion-spawned-pawns-unported"] as const;
 
 export type WeaponAnimTypeRead =
   | { readonly status: "resolved"; readonly weaponType: number }

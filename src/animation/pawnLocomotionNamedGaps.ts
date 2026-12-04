@@ -17,6 +17,11 @@ export const walkAnimRateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-wal
   + "passes GetWalkAnimRate() 0x1030f65a times pawn +0x6b4 as the rate and the float at 0x108a53f0 as the tween; neither the getter nor the constant "
   + "is decoded, so Walk[w] plays at its source rate with no tween (q4.json a0868229)." };
 
+export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-movement-action-clip-gate-untraced", detail: "While an attack or "
+  + "skill clip holds channel 0 the port plays no movement clip and only saves the yaw and resets elapsed move time, or adds to it while moving, as the "
+  + "stationary +0x70c bit 0 path does (q2.json cff6a3a7 0x10624d26, 0x10625144, 0x106256a9). What sets +0x70c, the moving path during an action, and "
+  + "whether the TickSpecial gate (+0x2f8 & 0x8000, +0x1734 & 1, 0x105d2f70) skips UpdateMovementAnimation during actions are not traced." };
+
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "
     + "only the local player is ported." },

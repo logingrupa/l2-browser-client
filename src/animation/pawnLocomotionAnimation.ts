@@ -10,7 +10,7 @@ import type { AssetPackage } from "../assets/package/readAssetPackage";
 import { worldYawChangeToSourceHeadingUnits } from "../world/sourceFrame";
 import type { LocomotionMode } from "../world/worldTypes";
 import type { ActorClipPacing } from "./actorClipPlayback";
-import { moveMultiplierUnservedGap, pawnLocomotionStandingGaps, runAnimRateUnservedGap, walkAnimRateUntracedGap,
+import { actionClipGateUntracedGap, moveMultiplierUnservedGap, pawnLocomotionStandingGaps, runAnimRateUnservedGap, walkAnimRateUntracedGap,
   type PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 import {
   ordinaryGroundWaitTweenSeconds, pacingAtRate, pawnMovementAnimationRates, requireServedMoveMultiplier, stationaryTurnTweenSeconds, untracedTweenSeconds,
@@ -27,7 +27,8 @@ const pawnLocomotionSelectionSource = "UpdateMovementAnimation 0x10624cc0 runs e
   + "for a standing pawn is AtkWaitAnimName[w] (+0x88c) while controller +0x41c bit 1 is set (AutoAttackStart 0x10488dc0 and an accepted OnAttack "
   + "0x10497983 set it, AutoAttackStop 0x10488e00 clears it), else WaitAnimName[w] (+0x86c). Moving ground: elapsed move time += dt; the walk gait "
   + "(controller +0x434 != 1) plays WalkAnimName[w] (+0x7ac) when channel 0 differs, the run gait RunAnimName[w] (getter 0x10341640, +0x7cc) at "
-  + "GetRunAnimRate() times pawn +0x6b4; SetAnimRate runs only when the rate changed. The yaw is saved every tick "
+  + "GetRunAnimRate() times pawn +0x6b4; SetAnimRate runs only when the rate changed. The yaw is saved every tick, and the stationary +0x70c bit 0 "
+  + "path (0x10624d26 to 0x10625144) plays nothing but still resets elapsed move time and saves the yaw (0x106256a9) "
   + `(rea-in/20261204-run-wait-rw1 q1.json 0bbdaec3, q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229, manifest 812a0cb7). ${pawnPlayAnimNoneNameSource}`;
 
 export interface PawnChannelZero {
@@ -45,6 +46,12 @@ export interface PawnMovementTick {
 
 export interface PawnMovingTick extends PawnMovementTick {
   readonly gait: LocomotionMode;
+}
+
+export interface PawnActionClipTick {
+  readonly deltaSeconds: number;
+  readonly yawRadians: number;
+  readonly moving: boolean;
 }
 
 export type PawnChannelRequest =
@@ -68,6 +75,7 @@ export interface PawnLocomotionAnimationInspection {
 export interface PawnLocomotionAnimation {
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
   tickMoving(tick: PawnMovingTick): PawnChannelRequest;
+  tickKeepingActionClip(tick: PawnActionClipTick): void;
   setCombatStance(active: boolean): void;
   setServedMoveMultiplier(moveMultiplier: unknown): void;
   selectableRunClips(profileRunClip: string): readonly string[];
@@ -148,12 +156,15 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
         tick.channel.isLoadedClip, runAnimationReasonPrefix);
       return requestLoopWhenDifferent(run, tick, rates().run, untracedTweenSeconds);
     },
+    tickKeepingActionClip(tick) {
+      elapsedMoveSeconds = tick.moving ? elapsedMoveSeconds + tick.deltaSeconds : 0; savedYawRadians = tick.yawRadians;
+    },
     setCombatStance(active) { combatStance = active; },
     setServedMoveMultiplier(served) { moveMultiplier = requireServedMoveMultiplier(served); },
     selectableRunClips: profileRunClip => selectableRunClips(profileRunClip, runFamilies()),
     selectableWalkClips: profileWalkClip => selectableWalkClips(profileWalkClip, walkFamilies()),
     inspection: () => ({ run, walk, standingWait, turn, combatStance, moveMultiplier, elapsedMoveSeconds, rates: rates(),
       namedGaps: [...(moveMultiplier === null ? [moveMultiplierUnservedGap] : []), runAnimRateUnservedGap, walkAnimRateUntracedGap,
-        ...pawnLocomotionStandingGaps], source: pawnLocomotionSelectionSource }),
+        actionClipGateUntracedGap, ...pawnLocomotionStandingGaps], source: pawnLocomotionSelectionSource }),
   };
 }

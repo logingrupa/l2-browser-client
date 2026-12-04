@@ -35,7 +35,7 @@ export interface NativeCharacterProfile {
   readonly localPlayerLocomotion?: LocalPlayerLocomotionAnimation;
 }
 
-type LocalPlayerLocomotionAnimation = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving">;
+type LocalPlayerLocomotionAnimation = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip">;
 
 interface LocalPawnMovementAnimation {
   readonly animation: LocalPlayerLocomotionAnimation;
@@ -97,18 +97,24 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.showing = displayed;
   }
   private tickPawnMovement(pawnMovement: LocalPawnMovementAnimation, deltaSeconds: number): void {
-    const shown = this.showing;
-    if (this.dead || !isPawnMovementState(shown)) return;
-    const tick = { deltaSeconds, yawRadians: pawnMovement.yawRadians(),
-      channel: { clip: this.actor.clock().clip, rate: this.actor.playRate, isLoadedClip: this.isLoadedClip } };
+    if (this.dead) return;
+    const shown = this.showing, yawRadians = pawnMovement.yawRadians();
+    if (!isPawnMovementState(shown)) {
+      pawnMovement.animation.tickKeepingActionClip({ deltaSeconds, yawRadians, moving: this.requested === "run" });
+      return;
+    }
+    const tick = { deltaSeconds, yawRadians, channel: { clip: this.actor.clock().clip, rate: this.actor.playRate, isLoadedClip: this.isLoadedClip } };
     const moving: PawnMovementState = this.locomotion === "walk" ? "walk" : "run";
     const request = shown === "idle" ? pawnMovement.animation.tickStationary({ ...tick, profileClip: this.profileClipOf("idle") })
       : pawnMovement.animation.tickMoving({ ...tick, gait: this.locomotion, profileClip: this.profileClipOf(moving) });
-    if (request.kind === "play") this.startShowing(shown === "idle" ? "idle" : moving, request.clip, "loop", request.pacing);
+    if (request.kind === "play") this.playOnChannelZero(shown === "idle" ? "idle" : moving, request.clip, "loop", request.pacing);
     else if (request.kind === "set-rate") this.actor.setPlayRate(request.rate);
   }
   private startShowing(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): void {
     this.previewClip = null; this.previewFollower = null; this.completedPreviewClock = null;
+    this.playOnChannelZero(displayed, clip, mode, pacing);
+  }
+  private playOnChannelZero(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
     this.showing = displayed; this.actor.play(clip, mode, true, pacing);
     this.startCuesOnCurrentClip();
   }
@@ -123,12 +129,11 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private finishClipPreview(completed: NativeActorClock): void {
     const follower = this.previewFollower, resumed = stateToResumeWithoutReplayingAttack(this.requested);
-    if (follower === null || resumed !== "idle") this.show(resumed);
-    else if (follower === keepSequenceAfterClip) { this.previewClip = null; this.previewFollower = null; this.showing = "heldSequence"; }
+    if (follower === null || resumed !== "idle" || this.pawnMovement) this.show(resumed);
     else {
-      this.previewClip = null; this.previewFollower = null; this.showing = "idle";
-      this.actor.play(follower.clip, "loop", true, follower);
-      this.startCuesOnCurrentClip();
+      this.previewClip = null; this.previewFollower = null;
+      if (follower === keepSequenceAfterClip) this.showing = "heldSequence";
+      else this.playOnChannelZero("idle", follower.clip, "loop", follower);
     }
     this.completedPreviewClock = completed;
   }
