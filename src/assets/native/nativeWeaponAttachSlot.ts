@@ -1,10 +1,10 @@
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
-import { equippedHandFieldItems, isWeaponHandSlot } from "./nativeWeaponAnimType";
+import { equippedHandFieldItems, isWeaponHandSlot, type EquippedHandFieldItems } from "./nativeWeaponAnimType";
 import type { WeaponHandnessOfItem, WeaponHandnessRecord } from "./weapongrpHandness";
 
 export const rightHandAttachSlot = 10;
 const weaponRecordTag = 0;
-const shieldHandness = 0;
+const handTypeHandness = 0;
 const oneHandedHandness = 1;
 const dualHandness = 3;
 const bowHandness = 5;
@@ -43,9 +43,6 @@ export interface WeaponAttachSlotGap {
 
 export type WeaponAttachSlotRead = WeaponAttachSlotRoute | WeaponAttachSlotGap;
 
-const rightHandFieldSlot: BodyPartEquipmentSlot = "body-part:7";
-const leftHandFieldSlot: BodyPartEquipmentSlot = "body-part:8";
-
 function slotGap(equipmentSlot: BodyPartEquipmentSlot, itemId: number, reason: string): WeaponAttachSlotGap {
   return { status: "gap", equipmentSlot, itemId, reason };
 }
@@ -58,10 +55,11 @@ async function readWeaponRow(equipmentSlot: BodyPartEquipmentSlot, itemId: numbe
   return read.record;
 }
 
-function otherHandFieldGap(equipmentSlot: BodyPartEquipmentSlot, itemId: number, handness: number): WeaponAttachSlotGap {
+function otherHandFieldGap(equipmentSlot: BodyPartEquipmentSlot, fields: EquippedHandFieldItems, itemId: number, handness: number): WeaponAttachSlotGap {
+  const isLeftHandField = fields.leftHand?.slot === equipmentSlot;
   if (handness === bowHandness) return slotGap(equipmentSlot, itemId, `weapon-attach-bow-slot-11-unported:${itemId}`);
-  if (equipmentSlot === leftHandFieldSlot && handness === shieldHandness) return slotGap(equipmentSlot, itemId, `weapon-attach-shield-left-arm-route-unported:${itemId}`);
-  if (equipmentSlot === leftHandFieldSlot && handness === oneHandedHandness) {
+  if (isLeftHandField && handness === handTypeHandness) return slotGap(equipmentSlot, itemId, `weapon-attach-shield-left-arm-route-unported:${itemId}`);
+  if (isLeftHandField && handness === oneHandedHandness) {
     return slotGap(equipmentSlot, itemId, `weapon-attach-left-hand-one-handed-route-unported:${itemId}`);
   }
   return slotGap(equipmentSlot, itemId, `weapon-attach-route-unverified:${equipmentSlot}:${handness}:${itemId}`);
@@ -80,8 +78,9 @@ export async function resolveWeaponAttachSlot(equipmentSlot: BodyPartEquipmentSl
     return slotGap(equipmentSlot, itemId, `weapon-attach-dual-handness-unported:${row.handness}:${itemId}`);
   }
   const fields = equippedHandFieldItems(equipment), slotTenItem = fields.rightHand ?? fields.bothHands;
-  if (slotTenItem?.slot !== equipmentSlot) return otherHandFieldGap(equipmentSlot, itemId, row.handness);
+  if (slotTenItem?.slot !== equipmentSlot) return otherHandFieldGap(equipmentSlot, fields, itemId, row.handness);
   if (row.handness === bowHandness) return slotGap(equipmentSlot, itemId, `weapon-attach-bow-slot-11-unported:${itemId}`);
-  return { status: "routed", slot: rightHandAttachSlot, equipmentSlot, field: equipmentSlot === rightHandFieldSlot ? "right-hand" : "both-hands",
-    itemId, handness: row.handness, boneProperty: "RightHandBone", meshElement: 0, rule: weaponAttachSlotRule, namedGaps: weaponAttachRouteNamedGaps };
+  const namedGaps = row.handness === handTypeHandness ? [...weaponAttachRouteNamedGaps, `weapon-attach-right-arm-slot-12-unported:${itemId}`] : weaponAttachRouteNamedGaps;
+  return { status: "routed", slot: rightHandAttachSlot, equipmentSlot, field: slotTenItem === fields.rightHand ? "right-hand" : "both-hands",
+    itemId, handness: row.handness, boneProperty: "RightHandBone", meshElement: 0, rule: weaponAttachSlotRule, namedGaps };
 }

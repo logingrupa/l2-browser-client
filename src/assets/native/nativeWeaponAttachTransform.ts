@@ -32,11 +32,8 @@ export interface WeaponAttachMatrix {
   readonly originCorrection: WeaponAttachOriginCorrection;
 }
 
-export const orthoRotationUnitsPerHalfTurn = 32768;
-export const orthoRotationHalfTurnRadians = 3.141592653589793;
-export const orthoRotationConstantsSource = "FCoords::OrthoRotation Core.dll 9462f87a 0x1014dd90 (EQ-1 q3 5f8f6931 replay): appAtan2 * [0x101d5e60] / [0x101d4558], _ftol2;"
-  + " 0x101d5e60 = 32768.0 (file offset 876128, bytes 000000000000e040) and 0x101d4558 = pi (file offset 869720, bytes 182d4454fb210940),"
-  + " read from E:/Lineage2-client/system/Core.dll whose SHA-256 9462f87a equals the reference lock";
+const orthoRotationUnitsPerHalfTurn = 32768;
+const orthoRotationHalfTurnRadians = 3.141592653589793;
 const collisionScaleReference = 207;
 
 export const weaponAttachScaleFormula = "f32(f32(sqrt(f64(CollisionRadius) * f64(CollisionHeight))) / f32(sqrt(207.0))) while pawn+0x4ec is 0"
@@ -47,7 +44,9 @@ export const weaponAttachOriginGateFields = "attachment instance +0x80 and +0x84
 export const weaponAttachTransformRule = "C = bone coords with Origin += (1,0,0).TransformVectorBy(C); translation = (P * rootInstanceCoords).Origin and"
   + " rotation = (P.Transpose() * rootInstanceCoords).OrthoRotation() with P = GMath+0x18.ApplyPivot(C); output = ScaleMatrix(scale) *"
   + " FRotationMatrix(rotation) * TranslationMatrix(translation), translation += (-meshOrigin / pawn+0x27c) * output 3x3 when the gate fields are 0;"
-  + " RotOrigin is not read (weapon-attach-bones.json displacement-zero-case and attachment-matrix via verified-equipment.md Q7; EQ-1 q3 5f8f6931;"
+  + " RotOrigin is not read; OrthoRotation angle units = _ftol2(appAtan2 * [Core 0x101d5e60] / [Core 0x101d4558]) (FCoords::OrthoRotation Core 9462f87a"
+  + " 0x1014dd90, EQ-1 q3 5f8f6931) with 0x101d4558 = pi (verified-sky-texrotator.md) and 0x101d5e60 = 32768.0 from a direct Core.dll byte read"
+  + " (file offset 876128, bytes 000000000000e040) pending REA confirmation (weapon-attach-bones.json displacement-zero-case and attachment-matrix via verified-equipment.md Q7; EQ-1 q3 5f8f6931;"
   + " EQ-1b q3 1df0ebb2: bone axes stay length 1, the root scale lives in root instance coords +0x150; live in the offline viewer MFighter bone"
   + " axes 1.0 and root axes 1.03, eq1-q3 c7147555)";
 
@@ -61,6 +60,7 @@ export const weaponAttachTransformNamedGaps: readonly string[] = [
   "weapon-mesh-texture-pairing-undecoded",
   "weapon-attach-live-render-unobserved",
   "weapon-attach-unit-x-coords-convention-inferred",
+  "orthorotation-half-turn-constant-byte-read-unconfirmed",
 ];
 
 const originCorrectionDrawScaleUnservedReason = "weapon-attach-origin-correction-draw-scale-unserved";

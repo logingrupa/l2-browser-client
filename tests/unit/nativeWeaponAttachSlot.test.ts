@@ -19,6 +19,12 @@ describe("weapon attach slot 10 route", () => {
     expect(await resolve("body-part:14", { "body-part:14": itemId })).toMatchObject({ status: "routed", slot: 10, field: "both-hands", itemId, handness });
   });
 
+  it.each([["body-part:7", { "body-part:7": 2505 }, "right-hand"], ["body-part:14", { "body-part:14": 2505 }, "both-hands"]] as const)(
+    "routes a handness 0 row in %s to slot 10 and names its slot 12 RightArmBone route as a gap", async (slot, equipment, field) => {
+      expect(await resolve(slot, equipment)).toMatchObject({ status: "routed", slot: 10, field, itemId: 2505, handness: 0,
+        namedGaps: [...weaponAttachRouteNamedGaps, "weapon-attach-right-arm-slot-12-unported:2505"] });
+    });
+
   it("keeps slot 10 on the right-hand item when the both-hands field also holds one and names the other route unverified", async () => {
     const equipment = { "body-part:7": 7826, "body-part:14": 124 };
     expect(await resolve("body-part:7", equipment)).toMatchObject({ status: "routed", field: "right-hand", itemId: 7826 });

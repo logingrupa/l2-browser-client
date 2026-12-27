@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orthoRotation, rotationMatrixAxes, weaponAttachmentMatrix, weaponAttachScale, weaponAttachTransformNamedGaps,
+import { orthoRotation, rotationMatrixAxes, weaponAttachmentMatrix, weaponAttachScale, weaponAttachTransformNamedGaps, weaponAttachTransformRule,
   type SourceCoordinateFrame, type SourceVector } from "../../src/assets/native/nativeWeaponAttachTransform";
 import { servedFFighterCollision, servedMFighterCollision } from "../fixtures/weaponAttachFixture";
 
@@ -100,6 +100,12 @@ describe("weapon attachment matrix", () => {
   it("names every unserved transform input", () => {
     expect(weaponAttachTransformNamedGaps).toEqual(["pawn-attach-scale-override-unserved", "pawn-collision-size-writer-untraced", "pawn-draw-scale-unserved",
       "gmath-unit-coords-static-only", "attachment-bone-scale-non-uniform-untested", "orthorotation-rotator-emulator-only",
-      "weapon-mesh-texture-pairing-undecoded", "weapon-attach-live-render-unobserved", "weapon-attach-unit-x-coords-convention-inferred"]);
+      "weapon-mesh-texture-pairing-undecoded", "weapon-attach-live-render-unobserved", "weapon-attach-unit-x-coords-convention-inferred",
+      "orthorotation-half-turn-constant-byte-read-unconfirmed"]);
+  });
+
+  it("states where the OrthoRotation half-turn constants come from and keeps the 32768.0 byte read pending REA confirmation", () => {
+    expect(weaponAttachTransformRule).toContain("0x101d4558 = pi (verified-sky-texrotator.md)");
+    expect(weaponAttachTransformRule).toContain("0x101d5e60 = 32768.0 from a direct Core.dll byte read (file offset 876128, bytes 000000000000e040) pending REA confirmation");
   });
 });
