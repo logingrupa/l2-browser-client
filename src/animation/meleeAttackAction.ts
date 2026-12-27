@@ -5,7 +5,7 @@ export const throwAttackPlayableClipCodeOnlyReason = "throw-attack-playable-clip
 
 export type MeleeAttackActionState =
   | { readonly process: "none"; readonly action: 0; readonly targetHeld: boolean }
-  | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 1; readonly curWeaponType: number; readonly targetHeld: true }
+  | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 1; readonly targetHeld: true }
   | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 3; readonly clip: string; readonly targetHeld: true }
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 1 | 4 | 6; readonly targetHeld: true }
   | { readonly process: "untraced"; readonly reason: string };
@@ -25,7 +25,9 @@ export const meleeAttackActionSource = "The action is pawn +0x62c, the attack st
   + "NActionStop clears action and target in that update. Every sword attack holds action 1, state 1 from the attack event, and state 1 runs in the "
   + "first update after that update's channel 0 advance: at tick 1261 NActionProcess entered with channel 0 still on AtkWait_1HS_MFighter, its frame "
   + "advanced from 0.0592 at OnAttack to 0.0606, and left with Atk03_1HS_MFighter at frame -0.0217, rate 0.978, state 3 and +0x640 1, so the drawn "
-  + "clip, its cues and its end start one update after the event. When another clip takes channel 0 between the event and that update (a targeted "
+  + "clip, its cues and its end start one update after the event. State 1 draws appRand() % 3 and then reads CurWeaponType "
+  + "(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7), so the port reads the weapon type again in that update rather than keeping the attack "
+  + "event's read. When another clip takes channel 0 between the event and that update (a targeted "
   + "skill cast, whose NActionStop 0x1049c848 sets attack state 0 in SS-2 q1, a preview or death), the port stops the action there without a draw. "
   + "SwordAttackProcess state 5 calls NActionStop at 0x10631c44 once channel 0 no longer plays its "
   + "clip, so a sword attack clears action and target together; the port runs that stop on the first tick channel 0 no longer holds the drawn clip and "
@@ -40,7 +42,7 @@ export const meleeAttackActionSource = "The action is pawn +0x62c, the attack st
 export function meleeAttackActionAfterOnAttack(onAttack: MeleeAttackOnAttackRead): MeleeAttackActionState {
   switch (onAttack.status) {
     case "gap": return { process: "untraced", reason: onAttack.reason };
-    case "sword": return { process: "SwordAttackProcess", action: 1, attackState: 1, curWeaponType: onAttack.curWeaponType, targetHeld: true };
+    case "sword": return { process: "SwordAttackProcess", action: 1, attackState: 1, targetHeld: true };
     case "throw": return onAttack.choice.status === "gap" ? { process: "untraced", reason: onAttack.choice.reason }
       : onAttack.choice.status === "play" ? { process: "untraced", reason: throwAttackPlayableClipCodeOnlyReason }
         : { process: "ThrowAttackProcess", action: 7, attackState: 1, targetHeld: true };
@@ -69,12 +71,12 @@ export interface MeleeAttackChannelZeroRead {
 }
 
 export function meleeAttackActionAfterNativeTick(state: MeleeAttackActionState, channelZero: MeleeAttackChannelZeroRead,
-  drawSwordAttackInStateOne: (curWeaponType: number) => MeleeAttackAnimationChoice): MeleeAttackActionState {
+  drawSwordAttackInStateOne: () => MeleeAttackAnimationChoice): MeleeAttackActionState {
   switch (state.process) {
     case "none": return idleMeleeAttackAction;
     case "SwordAttackProcess":
       if (state.attackState === 3) return channelZero.clip === state.clip ? state : idleMeleeAttackAction;
-      return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction : swordAttackActionAfterStateOne(drawSwordAttackInStateOne(state.curWeaponType));
+      return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction : swordAttackActionAfterStateOne(drawSwordAttackInStateOne());
     case "ThrowAttackProcess": return throwAttackActionAfterNativeTick(state);
     case "untraced": return state;
   }

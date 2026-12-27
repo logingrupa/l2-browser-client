@@ -18,14 +18,14 @@ const drawing = (draws: readonly number[]) => {
 const swordAttackChoice = (name: keyof typeof servedMFighterWeaponTypes, swordFamilies: typeof families, appRand: () => number) => {
   const onAttack = readMeleeAttackOnAttack(weaponType(name), swordFamilies);
   if (onAttack.status !== "sword") throw new Error(`${name} reads ${onAttack.status} on attack`);
-  return drawSwordAttackAnimation(onAttack.curWeaponType, swordFamilies, appRand);
+  return drawSwordAttackAnimation(swordFamilies, appRand, () => weaponType(name));
 };
 const selectedClips = (name: keyof typeof servedMFighterWeaponTypes, draws: readonly number[]) => {
   const appRand = drawing(draws);
   return draws.map(() => swordAttackChoice(name, families, appRand)).map(choice => choice.status === "play" ? choice.clip : choice.status);
 };
 const swordChannelZero = { clip: "AtkWait_1HS_MFighter", replacedSinceAttackEvent: false, isLoadedClip: () => true };
-const swordAttackStateOne = { process: "SwordAttackProcess", action: 1, attackState: 1, curWeaponType: servedMFighterWeaponTypes.WT_1HS, targetHeld: true } as const;
+const swordAttackStateOne = { process: "SwordAttackProcess", action: 1, attackState: 1, targetHeld: true } as const;
 
 describe("melee attack animation selection", () => {
   it("draws appRand() % 3 over Atk01 to Atk03AnimName[WT_1HS] on every attack, so a repeated draw repeats the clip", () => {
@@ -42,7 +42,7 @@ describe("melee attack animation selection", () => {
   it("reads WT_THROW as ThrowAttackProcess keeping the current sequence at attack state 4 and WT_1HS as SwordAttackProcess, with no draw at the attack event", () => {
     expect(readMeleeAttackOnAttack(weaponType("WT_THROW"), families)).toEqual({ status: "throw", choice: { status: "keep-current", process: "ThrowAttackProcess",
       appRandDraw: null, key: "Atk01AnimName[6]", nextState: "attack-state-4" } });
-    expect(readMeleeAttackOnAttack(weaponType("WT_1HS"), families)).toEqual({ status: "sword", curWeaponType: servedMFighterWeaponTypes.WT_1HS });
+    expect(readMeleeAttackOnAttack(weaponType("WT_1HS"), families)).toEqual({ status: "sword" });
   });
 
   it("names the untraced OnAttack action 2 for WT_BOW instead of reaching a sword attack draw", () => {
@@ -62,7 +62,7 @@ describe("melee attack animation selection", () => {
     expect(readMeleeAttackOnAttack({ status: "resolved", weaponType: 8 }, families)).toEqual({ status: "gap", reason: "melee-attack-weapon-type-unknown:8" });
     expect(readMeleeAttackOnAttack(weaponType("WT_1HS"), "melee-attack-families-unavailable:no file"))
       .toEqual({ status: "gap", reason: "melee-attack-families-unavailable:no file" });
-    expect(drawSwordAttackAnimation(servedMFighterWeaponTypes.WT_1HS, "melee-attack-families-unavailable:no file", appRand))
+    expect(drawSwordAttackAnimation("melee-attack-families-unavailable:no file", appRand, () => weaponType("WT_1HS")))
       .toEqual({ status: "gap", reason: "melee-attack-families-unavailable:no file" });
     expect(appRand).not.toHaveBeenCalled();
   });
@@ -78,6 +78,28 @@ describe("melee attack animation selection", () => {
     expect(melee.inspection().last).toMatchObject({ status: "play", appRandDraw: 2, key: "Atk03AnimName[1]" });
     expect(melee.tickNativeActionProcess({ ...swordChannelZero, clip: "Atk03_1HS_MFighter" })).toMatchObject({ action: { attackState: 3 }, clipToPlay: null });
     expect(sharedStream).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads CurWeaponType in state 1 right after the appRand() % 3 draw, so a weapon change after the attack event picks the new weapon's attack name", () => {
+    const reads: string[] = [];
+    let currentWeaponType = weaponType("WT_1HS");
+    const appRand = vi.fn(() => { reads.push("appRand"); return 0; });
+    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand,
+      weaponType: () => { reads.push("CurWeaponType"); return currentWeaponType; } });
+    melee.runOnAttack(() => true);
+    currentWeaponType = weaponType("WT_HAND");
+    reads.length = 0;
+    expect(melee.tickNativeActionProcess(swordChannelZero)).toMatchObject({ clipToPlay: "Atk01_Hand_MFighter" });
+    expect(melee.inspection().last).toMatchObject({ status: "play", appRandDraw: 0, key: `Atk01AnimName[${servedMFighterWeaponTypes.WT_HAND}]` });
+    expect(reads).toEqual(["appRand", "CurWeaponType"]);
+  });
+
+  it("names an unread or unresolved weapon type in state 1 after the draw has taken its appRand() value", () => {
+    const appRand = drawing([2, 1]);
+    expect(drawSwordAttackAnimation(families, appRand, () => null)).toEqual({ status: "gap", reason: "melee-attack-weapon-type-unread" });
+    expect(drawSwordAttackAnimation(families, appRand, () => ({ status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" })))
+      .toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
+    expect(appRand).toHaveBeenCalledTimes(2);
   });
 
   it("stops a sword attack in state 1 without a draw when another clip took channel 0 after the attack event", () => {

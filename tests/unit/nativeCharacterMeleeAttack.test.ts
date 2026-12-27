@@ -16,7 +16,7 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
-const swordAttackStateOne: MeleeAttackActionState = { process: "SwordAttackProcess", action: 1, attackState: 1, curWeaponType: 1, targetHeld: true };
+const swordAttackStateOne: MeleeAttackActionState = { process: "SwordAttackProcess", action: 1, attackState: 1, targetHeld: true };
 const untracedStep: MeleeAttackChannelZeroStep = { action: { process: "untraced", reason: "fixture-action" }, clipToPlay: null };
 const swordStateOneStep: MeleeAttackChannelZeroStep = { action: swordAttackStateOne, clipToPlay: null };
 const swordStateThreeStep = (clip: string): MeleeAttackChannelZeroStep =>

@@ -99,8 +99,8 @@ export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions)
     },
     tickNativeActionProcess(tick) {
       let clipToPlay: string | null = null;
-      action = meleeAttackActionAfterNativeTick(action, tick, curWeaponType => {
-        const drawn = loadedClipChoiceOrGap(drawSwordAttackAnimation(curWeaponType, families(), options.appRand), tick.isLoadedClip);
+      action = meleeAttackActionAfterNativeTick(action, tick, () => {
+        const drawn = loadedClipChoiceOrGap(drawSwordAttackAnimation(families(), options.appRand, options.weaponType), tick.isLoadedClip);
         last = drawn;
         if (drawn.status === "play") clipToPlay = drawn.clip;
         return drawn;

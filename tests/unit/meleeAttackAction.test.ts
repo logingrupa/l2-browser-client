@@ -7,7 +7,7 @@ import { throwEndTa1, throwEndTa1ReportCitation, type ThrowEndNativeTickRow } fr
 
 const throwKeepingCurrentSequence: MeleeAttackOnAttackRead = { status: "throw",
   choice: { status: "keep-current", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", nextState: "attack-state-4" } };
-const swordOnAttack: MeleeAttackOnAttackRead = { status: "sword", curWeaponType: 1 };
+const swordOnAttack: MeleeAttackOnAttackRead = { status: "sword" };
 const swordPlaying = (clip: string): MeleeAttackAnimationChoice =>
   ({ status: "play", process: "SwordAttackProcess", appRandDraw: 2, key: "Atk03AnimName[1]", clip, nextState: "attack-state-3" });
 const noneSwordName: MeleeAttackAnimationChoice = { status: "keep-current", process: "SwordAttackProcess", appRandDraw: 1, key: "Atk02AnimName[1]",
@@ -83,7 +83,8 @@ describe("native melee attack action process", () => {
       throwEndTa1.throwActionClear, throwEndTa1.firstNativeTickNActionProcessReturn, throwEndTa1.idleCleanupCall, throwEndTa1.idleCleanupReturn,
       throwEndTa1.swordActionStop.call, throwEndTa1.channelZeroClip, "the byte pawn +0x394", "AnimNotify_AttackShot counts shots against it only for action 1",
       "runs state 1 on the first update after it as that TickSpecial", "a None sword name holds action 1 through the first update's UpdateMovementAnimation",
-      "Every sword attack holds action 1, state 1 from the attack event", "NActionStop 0x1049c848"]) {
+      "Every sword attack holds action 1, state 1 from the attack event", "NActionStop 0x1049c848",
+      "State 1 draws appRand() % 3 and then reads CurWeaponType (rea-in/20261204-attack-anim-q2b q1.json 8e038fc7)"]) {
       expect(meleeAttackActionSource).toContain(pin);
     }
   });
