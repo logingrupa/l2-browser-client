@@ -262,7 +262,8 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     const gate = inspection.namedGaps.find(gap => gap.name === "pawn-movement-action-clip-gate-untraced")?.detail;
     for (const pin of [throwEndTa1ManifestPrefix, throwEndTa1ReportCitation("q1"), "ThrowAttackProcess state 6 clears the action",
       "for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next requested state",
-      "whose ThrowAttackProcess path is read from code only"]) expect(gate).toContain(pin);
+      "whose ThrowAttackProcess path is read from code only", "the three ticks that run states 1, 4 and 6, the first being the update after the attack event",
+      "a None sword name holds it through the first update only"]) expect(gate).toContain(pin);
     for (const retired of ["tick 8153", "tick 8154", "records neither"]) expect(gate).not.toContain(retired);
     const handnessGap = inspection.namedGaps.find(gap => gap.name === "pawn-locomotion-handness-above-one-undecoded")?.detail;
     expect(handnessGap).toContain(`bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (${liveCaptureCitation(liveCaptures.bowWeaponType)}) through CharInfo`);

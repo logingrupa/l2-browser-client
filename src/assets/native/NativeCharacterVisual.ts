@@ -91,7 +91,6 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private showSelectedMeleeAttack(meleeAttack: LocalPlayerMeleeAttack): void {
     const choice = meleeAttack.select(this.isLoadedClip);
     if (choice.status === "play") this.startShowing("attack", choice.clip, "once");
-    else if (choice.status === "keep-current" && choice.nextState === "action-stopped") this.show("idle");
     else this.keepShowingCurrentSequence("attackWithoutClip");
   }
   private tickMeleeAttackAction(meleeAttack: LocalPlayerMeleeAttack): void {

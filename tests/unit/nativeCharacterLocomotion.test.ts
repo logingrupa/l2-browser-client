@@ -34,7 +34,7 @@ const servedFamiliesWithoutAtk01HandPackage = packageWithAnimationFamilies(anima
 const nativeActionFields = (meleeAttack: MeleeAttackAnimation) => {
   const action = meleeAttack.inspection().action;
   if (action.process === "untraced") throw new Error(`untraced action ${action.reason}`);
-  return { action: action.action, attackState: action.process === "ThrowAttackProcess" ? action.attackState : 0, targetHeld: action.targetHeld };
+  return { action: action.action, attackState: "attackState" in action ? action.attackState : 0, targetHeld: action.targetHeld };
 };
 const nativeTickFields = ({ action, attackState, targetHeld }: ThrowEndNativeTickRow) => ({ action, attackState, targetHeld });
 const waitTweenSeconds = 0.20000000298023224;
@@ -221,7 +221,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["Wait_Hand_MFighter"]);
   });
 
-  it("ends the WT_THROW gate on the tick after attack state 6 with no attack clip on channel 0, so the next UpdateMovementAnimation tick owns channel 0, and clears the target one tick later", async () => {
+  it("holds the WT_THROW gate through the updates that run attack states 1, 4 and 6 with no attack clip on channel 0, so the fourth update's UpdateMovementAnimation owns channel 0 and the target clears in it", async () => {
     const meleeAttack = meleeAttackOnCurrentWeaponType();
     await create(localPlayer, undefined, meleeAttack);
     weaponTypeRead = resolved(0);
@@ -231,14 +231,14 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     weaponTypeRead = resolved(servedMFighterWeaponTypes.WT_THROW);
     const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
     visual.animation.setState("attack");
-    const [onAttackTick, stateSixTick, actionClearedTick, targetClearedTick] = throwEndTa1.throwRunsAfterEachNativeTick["throw-1"];
-    expect(nativeActionFields(meleeAttack)).toEqual(nativeTickFields(onAttackTick!));
+    const [stateFourTick, stateSixTick, actionClearedTick, targetClearedTick] = throwEndTa1.throwRunsAfterEachNativeTick["throw-1"];
+    expect(nativeActionFields(meleeAttack)).toEqual(throwEndTa1.throwOnAttackReturn);
     visual.root.rotation.y += Math.PI / 2;
-    visual.animation.update(.1);
-    expect(nativeActionFields(meleeAttack)).toEqual(nativeTickFields(stateSixTick!));
-    visual.animation.update(.1);
-    expect(nativeActionFields(meleeAttack)).toEqual(nativeTickFields(actionClearedTick!));
-    expect(locomotion.inspection()).toMatchObject({ standingWait: null, turn: null, elapsedMoveSeconds: 0 });
+    for (const heldTick of [stateFourTick, stateSixTick, actionClearedTick]) {
+      visual.animation.update(.1);
+      expect(nativeActionFields(meleeAttack)).toEqual(nativeTickFields(heldTick!));
+      expect(locomotion.inspection()).toMatchObject({ standingWait: null, turn: null, elapsedMoveSeconds: 0 });
+    }
     visual.animation.update(.1);
     expect(nativeActionFields(meleeAttack)).toEqual(nativeTickFields(targetClearedTick!));
     expect(locomotion.inspection()).toMatchObject({ standingWait: { status: "keep-current", key: "WaitAnimName[6]", cause: "none-name" }, turn: null });
@@ -260,7 +260,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(nativeActionFields(meleeAttack)).toEqual(throwEndTa1.swordActionStop.after);
   });
 
-  it("lets the next UpdateMovementAnimation tick own channel 0 when a None sword name stops the action in the OnAttack tick", async () => {
+  it("holds the gate through the first update when a None sword name stops the action there, so the second update's UpdateMovementAnimation owns channel 0", async () => {
     const meleeAttack = meleeAttackOnCurrentWeaponType(servedFamiliesWithoutAtk01HandPackage);
     await create(localPlayer, undefined, meleeAttack);
     weaponTypeRead = resolved(0);
@@ -268,7 +268,11 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.update(0);
     const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
     visual.animation.setState("attack");
-    expect(meleeAttack.inspection()).toMatchObject({ last: { status: "keep-current", nextState: "action-stopped" }, action: { process: "none", targetHeld: false } });
+    expect(meleeAttack.inspection().last).toMatchObject({ status: "keep-current", nextState: "action-stopped" });
+    expect(nativeActionFields(meleeAttack)).toEqual(throwEndTa1.swordOnAttackReturn);
+    visual.animation.update(0);
+    expect(meleeAttack.inspection().action).toEqual({ process: "none", action: 0, targetHeld: false });
+    expect(channelZeroPlays).not.toHaveBeenCalled();
     visual.animation.update(0);
     expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["Wait_Hand_MFighter"]);
   });

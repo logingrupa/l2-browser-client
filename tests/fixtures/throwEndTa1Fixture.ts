@@ -20,6 +20,9 @@ export interface ThrowEndTa1Fixture {
   readonly reports: Readonly<Record<"q1" | "q2" | "q3", string>>;
   readonly capture: { readonly file: string; readonly sha256: string };
   readonly channelZeroClip: string;
+  readonly throwOnAttackReturn: ThrowEndActionRow;
+  readonly swordOnAttackReturn: ThrowEndActionRow;
+  readonly firstNativeTickNActionProcessReturn: string;
   readonly throwRunsAfterEachNativeTick: Readonly<Record<"throw-1" | "throw-2", readonly ThrowEndNativeTickRow[]>>;
   readonly throwActionClear: string;
   readonly idleCleanupCall: string;

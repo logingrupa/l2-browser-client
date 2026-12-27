@@ -44,10 +44,12 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
   + "stationary +0x70c bit 0 path does (q2.json cff6a3a7 0x10624d26, 0x10625144, 0x106256a9). What sets +0x70c, the moving path during an action, and "
   + "whether the TickSpecial gate (+0x2f8 & 0x8000, +0x1734 & 1, 0x105d2f70) skips UpdateMovementAnimation during actions are not traced. OnAttack "
   + "0x10497900 sets the attack action whatever clip its process plays. For a WT_THROW attack whose Atk01AnimName[6] is None the port ends the gate on the tick "
-  + `ThrowAttackProcess state 6 clears the action (${throwAttackEndAnswers} q1.json 02fd00aa), so the next tick's UpdateMovementAnimation owns channel 0; `
-  + "an accepted attack that plays no clip for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next "
-  + "requested state, and a playable Atk01AnimName[6], whose ThrowAttackProcess path is read from code only, ends the gate on its last frame as a sword "
-  + "clip does." };
+  + `ThrowAttackProcess state 6 clears the action (${throwAttackEndAnswers} q1.json 02fd00aa), so the gate holds through the UpdateMovementAnimation `
+  + "of the three ticks that run states 1, 4 and 6, the first being the update after the attack event, and the fourth tick's UpdateMovementAnimation "
+  + "owns channel 0; a None sword name holds it through the first update only, whose SwordAttackProcess state 1 stops the action; an accepted "
+  + "attack that plays no clip for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next "
+  + "requested state, and a playable Atk01AnimName[6], whose ThrowAttackProcess path is read from code only, ends the gate on its last frame as a "
+  + "sword clip does." };
 
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "

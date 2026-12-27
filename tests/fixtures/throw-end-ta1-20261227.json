@@ -13,6 +13,9 @@
  },
  "capture": { "file": "dec27-throw.jsonl", "sha256": "a2cf466d02951268e5a98c4928e93043b007c3ed007c9babe9e6badbfa5f3afb" },
  "channelZeroClip": "Wait_1HS_MFighter",
+ "throwOnAttackReturn": { "action": 7, "attackState": 1, "targetHeld": true },
+ "swordOnAttackReturn": { "action": 1, "attackState": 1, "targetHeld": true },
+ "firstNativeTickNActionProcessReturn": "0x105d2fd0",
  "throwRunsAfterEachNativeTick": {
   "throw-1": [
    { "tick": 0, "action": 7, "attackState": 4, "totalShots": -1, "targetHeld": true },

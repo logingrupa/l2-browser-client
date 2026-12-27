@@ -70,7 +70,7 @@ describe("melee attack animation selection", () => {
     expect(melee.select(() => true)).toMatchObject({ status: "keep-current", nextState: "attack-state-4" });
     const inspection = melee.inspection();
     expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" },
-      action: { process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true } });
+      action: { process: "ThrowAttackProcess", action: 7, attackState: 1, targetHeld: true } });
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["melee-attack-rate-tween-unported", "attack-shot-count-unported", "melee-attack-bow-action-unported", "melee-attack-linked-pawn-unported",
       "melee-attack-stop-wait-unported", "throw-attack-forced-weapon-type-only", "throw-attack-playable-clip-code-only"]);
     expect(inspection.namedGaps.find(gap => gap.name === "throw-attack-forced-weapon-type-only")?.detail).toContain("no real WT_THROW item was equipped");
@@ -101,6 +101,7 @@ describe("melee attack animation selection", () => {
   it("advances the forced WT_THROW action one native tick per call and names the playable throw clip path as read from code only", () => {
     const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: drawing([]), weaponType: () => weaponType("WT_THROW") });
     melee.select(() => true);
+    expect(melee.tickNativeActionProcess(throwEndTa1.channelZeroClip)).toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true });
     expect(melee.tickNativeActionProcess(throwEndTa1.channelZeroClip)).toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 6, targetHeld: true });
     expect(melee.tickNativeActionProcess(throwEndTa1.channelZeroClip)).toEqual({ process: "none", action: 0, targetHeld: true });
     expect(melee.tickNativeActionProcess(throwEndTa1.channelZeroClip)).toEqual({ process: "none", action: 0, targetHeld: false });
