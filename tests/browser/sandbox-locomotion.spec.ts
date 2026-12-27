@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport } from "./browserViewports";
 import { equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
+import { servedLocalPlayerGaitClipsCarryingFootstepNotifies } from "./support/servedGaitFootstepClips";
 import { sandboxWorldReadyTimeout } from "./support/sandboxCastPicker";
 import { sandboxStartRoute } from "./nativeSandboxRoute";
 
@@ -11,7 +12,6 @@ const localPlayerId = "local-player";
 const clipSettleTimeout = 30_000;
 const servedLegArmor = { slot: "body-part:11", itemId: 1103 } as const;
 const servedFMagicProfileId = "character-9";
-const servedMFighterFootstepClipCount = 7;
 const capturedBow = { slot: "body-part:14", itemId: 13 } as const;
 const capturedSword = { slot: "body-part:7", itemId: 7826 } as const;
 const capturedShield = { slot: "body-part:8", itemId: 20 } as const;
@@ -50,7 +50,8 @@ test.describe("local player run and standing wait by CurWeaponType on the served
     await expectLocalPlayerClip(page, "Wait_Hand_MFighter");
     await expect.poll(async () => (await pawnLocomotion(page))?.namedGaps.map(gap => gap.name), { timeout: clipSettleTimeout })
       .not.toContain("pawn-construction-clip-profile-wait-index-zero");
-    expect(await page.evaluate(() => window.__nativeSlice!.snapshot().nativeAudio?.footsteps.definitions)).toBe(servedMFighterFootstepClipCount);
+    expect(await page.evaluate(() => window.__nativeSlice!.snapshot().nativeAudio?.footsteps.definitions))
+      .toBe((await servedLocalPlayerGaitClipsCarryingFootstepNotifies(page)).length);
     await setLocalPlayerAnimation(page, "run");
     await expectLocalPlayerClip(page, "Run_Hand_MFighter");
     await equipServedHandnessOneWeapon(page);

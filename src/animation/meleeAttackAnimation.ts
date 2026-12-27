@@ -1,4 +1,6 @@
-import { meleeAttackBowActionUnportedReason, selectMeleeAttackAnimation, type MeleeAttackAnimationChoice } from "../assets/native/meleeAttackAnimationSelection";
+import {
+  drawSwordAttackAnimation, meleeAttackBowActionUnportedReason, readMeleeAttackOnAttack, type MeleeAttackAnimationChoice,
+} from "../assets/native/meleeAttackAnimationSelection";
 import { memoizedAnimationFamilyClipsOrReason } from "../assets/native/nativeAnimationFamilyClips";
 import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
@@ -6,7 +8,7 @@ import type { AssetPackage } from "../assets/package/readAssetPackage";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import {
   idleMeleeAttackAction, meleeAttackActionAfterNativeTick, meleeAttackActionAfterOnAttack, meleeAttackActionSource, throwAttackEndAnswers,
-  throwAttackPlayableClipCodeOnlyReason, type MeleeAttackActionState,
+  throwAttackPlayableClipCodeOnlyReason, type MeleeAttackActionState, type MeleeAttackChannelZeroRead,
 } from "./meleeAttackAction";
 
 export const meleeAttackWeaponTypeFailedReason = "melee-attack-weapon-type-failed";
@@ -19,7 +21,8 @@ export interface MeleeAttackNamedGap {
 const meleeAttackAnimationGaps: readonly MeleeAttackNamedGap[] = [
   { name: "melee-attack-rate-tween-unported", detail: "PlayAnim takes the rate getRate[i](pawn) (0x10305e75, 0x103030c1, 0x1030be6f) scaled by pawn +0x6b0 and a tween "
     + "from the constant at 0x108a01b0; the getters are not traced to the authored Atk01 to Atk03AnimRate values and pawn +0x6b0 is not served, "
-    + "so the chosen clip plays at its source rate with no tween." },
+    + "so the chosen clip plays at its source rate with no tween and starts at frame 0 on the first update, where the sword control run read frame -0.0217 "
+    + "at rate 0.978 after PlayAnim (dec27-throw.jsonl a2cf466d tick 1261)." },
   { name: "attack-shot-count-unported", detail: "SwordAttackProcess stores GetAtkShotNum(name) 0x10312b84 at +0x640; it is not served, so every AttackShot notify of "
     + `the chosen clip fires. AnimNotify_AttackShot reads +0x640 only for action 1 (0x106bd16d, ${throwAttackEndAnswers} q3.json f2f91222).` },
   { name: meleeAttackBowActionUnportedReason, detail: "OnAttack 0x104979d4 sets action 2 for CurWeaponType 5 (WT_BOW); the process that NActionProcess runs for "
@@ -37,12 +40,12 @@ const meleeAttackAnimationGaps: readonly MeleeAttackNamedGap[] = [
   { name: throwAttackPlayableClipCodeOnlyReason, detail: "With a playable Atk01AnimName[6] ThrowAttackProcess state 4 compares the channel 0 frame with "
     + "GetAttackEffFrame or the AttackShot notify time, adds the throw item from weapon item +0x6a0 and enters state 5, which releases it past "
     + `GetAttackEndEffFrame before state 6 (${throwAttackEndAnswers} q2.json 15df3598, 0x1062e77f, 0x1062eb91). That path is read from code only, so the `
-    + "port plays such a clip once as it plays a sword clip, runs none of those states and names the action untraced." },
+    + "port plays such a clip once from the attack event, one update before a TickSpecial state 1 would, runs none of those states and names the action untraced." },
 ];
 
 const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack 0x10497900: action 1, or 2 for CurWeaponType 5, or 7 for CurWeaponType 6, and attack state 1. "
   + "SwordAttackProcess 0x10631f3b state 1 draws appRand() % 3 from the shared native stream over [Atk01, Atk02, Atk03]AnimName[CurWeaponType] and plays it on channel 0 "
-  + "without loop; success sets state 3, failure calls NActionStop. ThrowAttackProcess 0x10631f7a plays Atk01AnimName[6] and sets state 4 either way "
+  + "without loop (PlayAnim at 0x10631ab9 inside TickSpecial); success sets state 3, failure calls NActionStop. ThrowAttackProcess 0x10631f7a plays Atk01AnimName[6] and sets state 4 either way "
   + `(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7, q2.json 6d5485fa, manifest 61f0b2c9). ${pawnPlayAnimNoneNameSource} Confirmed ${liveOfflineViewerCaptures}: `
   + "six sword attacks played Atk01, Atk01, Atk03, Atk01, Atk02, Atk01_1HS_MFighter, so the clip is drawn again on every attack and can repeat (q2b-q1 42dba21d); "
   + "with the weapon type forced to 6 OnAttack set action 7, no attack clip started, AtkWait_1HS_MFighter kept playing and the action ended with no AttackShot "
@@ -56,9 +59,18 @@ export interface MeleeAttackAnimationInspection {
   readonly source: string;
 }
 
+export interface MeleeAttackChannelZeroStep {
+  readonly action: MeleeAttackActionState;
+  readonly clipToPlay: string | null;
+}
+
+export interface MeleeAttackNativeTick extends MeleeAttackChannelZeroRead {
+  readonly isLoadedClip: (clip: string) => boolean;
+}
+
 export interface MeleeAttackAnimation {
-  select(isLoadedClip: (clip: string) => boolean): MeleeAttackAnimationChoice;
-  tickNativeActionProcess(channelZeroClip: string | null): MeleeAttackActionState;
+  runOnAttack(isLoadedClip: (clip: string) => boolean): MeleeAttackChannelZeroStep;
+  tickNativeActionProcess(tick: MeleeAttackNativeTick): MeleeAttackChannelZeroStep;
   inspection(): MeleeAttackAnimationInspection;
 }
 
@@ -68,20 +80,32 @@ export interface MeleeAttackAnimationOptions {
   readonly appRand: () => number;
 }
 
+function loadedClipChoiceOrGap(choice: MeleeAttackAnimationChoice, isLoadedClip: (clip: string) => boolean): MeleeAttackAnimationChoice {
+  return choice.status === "play" && !isLoadedClip(choice.clip) ? { status: "gap", reason: `melee-attack-clip-unlisted:${choice.clip}` } : choice;
+}
+
 export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions): MeleeAttackAnimation {
   const families = memoizedAnimationFamilyClipsOrReason(options.pawnPackage, "melee-attack-families-unavailable");
   let attacks = 0, last: MeleeAttackAnimationChoice | null = null, action = idleMeleeAttackAction;
   return {
-    select(isLoadedClip) {
+    runOnAttack(isLoadedClip) {
       attacks += 1;
-      const choice = selectMeleeAttackAnimation(options.weaponType(), families(), options.appRand);
-      last = choice.status === "play" && !isLoadedClip(choice.clip) ? { status: "gap", reason: `melee-attack-clip-unlisted:${choice.clip}` } : choice;
-      action = meleeAttackActionAfterOnAttack(last);
-      return last;
+      const onAttack = readMeleeAttackOnAttack(options.weaponType(), families());
+      if (onAttack.status === "sword") { action = meleeAttackActionAfterOnAttack(onAttack); return { action, clipToPlay: null }; }
+      const choice = onAttack.status === "throw" ? loadedClipChoiceOrGap(onAttack.choice, isLoadedClip) : onAttack;
+      last = choice;
+      action = meleeAttackActionAfterOnAttack(choice.status === "gap" ? choice : { status: "throw", choice });
+      return { action, clipToPlay: choice.status === "play" ? choice.clip : null };
     },
-    tickNativeActionProcess(channelZeroClip) {
-      action = meleeAttackActionAfterNativeTick(action, channelZeroClip);
-      return action;
+    tickNativeActionProcess(tick) {
+      let clipToPlay: string | null = null;
+      action = meleeAttackActionAfterNativeTick(action, tick, () => {
+        const drawn = loadedClipChoiceOrGap(drawSwordAttackAnimation(families(), options.appRand, options.weaponType), tick.isLoadedClip);
+        last = drawn;
+        if (drawn.status === "play") clipToPlay = drawn.clip;
+        return drawn;
+      });
+      return { action, clipToPlay };
     },
     inspection: () => ({ attacks, last, action, namedGaps: meleeAttackAnimationGaps, source: meleeAttackSelectionSource }),
   };

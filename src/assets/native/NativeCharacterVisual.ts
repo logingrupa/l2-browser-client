@@ -36,7 +36,7 @@ export interface NativeCharacterProfile {
   readonly localPlayerWeaponAttach?: LocalPlayerWeaponAttachInputs;
 }
 
-type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "select" | "tickNativeActionProcess">;
+type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess">;
 
 type LocalPlayerLocomotionAnimation = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
   | "noteNonLocomotionClipTookChannelZero">;
@@ -72,6 +72,8 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private previewClip: string | null = null;
   private previewFollower: ActorClipFollower = null;
   private completedPreviewClock: NativeActorClock | null = null;
+  private channelZeroClipStarts = 0;
+  private channelZeroClipStartsAtAttackEvent = 0;
   constructor(private readonly actor: NativeActor, private readonly clips: NativeCharacterProfile["clips"],
     private readonly cuePlayers: readonly NativeActionCuePlayer[] = [], private readonly meleeAttack?: LocalPlayerMeleeAttack,
     private readonly pawnMovement?: LocalPawnMovementAnimation) { this.show("idle"); }
@@ -90,13 +92,16 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.startShowing(displayed, this.profileClipOf(displayed), state === "attack" || state === "death" ? "once" : "loop");
   }
   private showSelectedMeleeAttack(meleeAttack: LocalPlayerMeleeAttack): void {
-    const choice = meleeAttack.select(this.isLoadedClip);
-    if (choice.status === "play") this.startShowing("attack", choice.clip, "once");
+    const { clipToPlay } = meleeAttack.runOnAttack(this.isLoadedClip);
+    if (clipToPlay !== null) this.startShowing("attack", clipToPlay, "once");
     else this.keepShowingCurrentSequence("attackWithoutClip");
+    this.channelZeroClipStartsAtAttackEvent = this.channelZeroClipStarts;
   }
   private tickMeleeAttackAction(meleeAttack: LocalPlayerMeleeAttack): void {
-    const action = meleeAttack.tickNativeActionProcess(this.actor.clock().clip);
-    if (this.showing === "attackWithoutClip" && action.process === "none") this.show("idle");
+    const { action, clipToPlay } = meleeAttack.tickNativeActionProcess({ clip: this.actor.clock().clip, isLoadedClip: this.isLoadedClip,
+      replacedSinceAttackEvent: this.channelZeroClipStarts !== this.channelZeroClipStartsAtAttackEvent });
+    if (clipToPlay !== null) this.startShowing("attack", clipToPlay, "once");
+    else if (this.showing === "attackWithoutClip" && action.process === "none") this.show("idle");
   }
   private showPawnMovement(displayed: PawnMovementState): void {
     if (this.actor.clock().clip === null) this.startShowing(displayed, this.profileClipOf(displayed), "loop");
@@ -125,8 +130,11 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.playOnChannelZero(displayed, clip, mode, pacing);
   }
   private playOnChannelZero(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
-    this.showing = displayed; this.actor.play(clip, mode, true, pacing);
+    this.showing = displayed; this.startChannelZeroClip(clip, mode, pacing);
     this.startCuesOnCurrentClip();
+  }
+  private startChannelZeroClip(clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
+    this.channelZeroClipStarts += 1; this.actor.play(clip, mode, true, pacing);
   }
   private startCuesOnCurrentClip(): void { for (const cues of this.cuePlayers) cues.start(this.actor.clock()); }
   get previewing(): string | null { return this.previewClip; }
@@ -134,7 +142,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   playClipKeepingRequestedState(clip: string, request: ActorClipPlayRequest): void {
     if (this.dead) throw new Error("Revive the character to preview its clips.");
     this.pawnMovement?.animation.noteNonLocomotionClipTookChannelZero();
-    this.actor.play(clip, request.loop ? "loop" : "once", true, request);
+    this.startChannelZeroClip(clip, request.loop ? "loop" : "once", request);
     this.previewClip = clip; this.previewFollower = request.followedBy; this.completedPreviewClock = null; this.showing = "clipPreview";
     this.startCuesOnCurrentClip();
   }
@@ -173,10 +181,11 @@ class NativeActorDriver implements CharacterAnimationDriver {
   update(seconds: number): void {
     const previous = this.actor.clock();
     this.actor.update(seconds);
-    const current = this.actor.clock();
-    for (const cues of this.cuePlayers) cues.advance(previous, current);
+    const advanced = this.actor.clock();
+    for (const cues of this.cuePlayers) cues.advance(previous, advanced);
     if (this.pawnMovement) this.tickPawnMovement(this.pawnMovement, seconds);
     if (this.meleeAttack) this.tickMeleeAttackAction(this.meleeAttack);
+    const current = this.actor.clock();
     if ((this.showing === "attack" || this.showing === "specialAttack") && current.completed) this.show("idle");
     else if (this.showing === "clipPreview" && current.completed) this.finishClipPreview(current);
   }

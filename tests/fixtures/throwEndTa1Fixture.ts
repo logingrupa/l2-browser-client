@@ -14,6 +14,18 @@ interface ThrowEndActionRow {
   readonly targetHeld: boolean;
 }
 
+interface SwordChannelZeroRead {
+  readonly clip: string;
+  readonly frame: number;
+}
+
+interface SwordFirstNativeTick {
+  readonly tick: number;
+  readonly onAttackReturn: SwordChannelZeroRead;
+  readonly nActionProcessEnter: SwordChannelZeroRead & { readonly returnVA: string };
+  readonly nActionProcessLeave: ThrowEndActionRow & SwordChannelZeroRead & { readonly totalShots: number; readonly rate: number };
+}
+
 export interface ThrowEndTa1Fixture {
   readonly limit: string;
   readonly manifest: { readonly file: string; readonly sha256: string };
@@ -28,6 +40,7 @@ export interface ThrowEndTa1Fixture {
   readonly idleCleanupCall: string;
   readonly idleCleanupReturn: string;
   readonly swordActionStop: { readonly call: string; readonly return: string; readonly before: ThrowEndActionRow; readonly after: ThrowEndActionRow };
+  readonly swordFirstNativeTick: SwordFirstNativeTick;
   readonly attackShotOrHitDuringThrow: number;
   readonly attackShotOrHitDuringSword: number;
 }

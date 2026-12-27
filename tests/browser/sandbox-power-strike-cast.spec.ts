@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castPowerStrikeAt, equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
 import {
-  castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, servedSkillSoundRowCarriesJoin, withContext,
+  castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, servedSkillSoundRowCarriesJoin,
+  skipUnlessSharedOrIntegrationStore, withContext,
 } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
@@ -25,7 +26,6 @@ const servedPowerStrikeSoundRowKey = "actor-sounds:skill-sound-row:2";
 const untargetedInitRefusal = "skill-cast-init-refused:target-null";
 const untargetedPickerCastNotStartedGap = `skill-sound-cast-not-started:${untargetedInitRefusal}`;
 const servedPowerStrikeSoundRow = { key: servedPowerStrikeSoundRowKey, rowLevel: 1, levelFallback: false };
-const integrationStoreRoot = "integration";
 const targetHitSoundRoles = ["defense", "damage"];
 const endedPowerStrikeSchedule = { status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", pending: 2 },
   { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] };
@@ -91,8 +91,7 @@ async function stageTwoOfLatestCast(page: Page) {
 }
 
 test.describe("Power Strike cast in the sandbox from the shared native store", () => {
-  test.skip(process.env.NATIVE_STORE_ROOT !== undefined && process.env.NATIVE_STORE_ROOT !== integrationStoreRoot,
-    "run without NATIVE_STORE_ROOT or with NATIVE_STORE_ROOT=integration so /l2 serves a store that holds skill 3 level 1");
+  skipUnlessSharedOrIntegrationStore("skill 3 level 1");
   test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); });
 
   for (const [label, contextOptions, viewportName] of [
