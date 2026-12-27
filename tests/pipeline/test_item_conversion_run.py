@@ -13,41 +13,52 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors import item_conversion
-from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH
+from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, conversion_unit_key
 from actors.item_census import item_census, run_item_batch
 from actors.item_conversion import ItemConversionRun
-from actors.item_unit_inventory import weapon_selection
+from actors.item_requests import ARMOR_MESH_TYPE_FIELD
+from actors.item_unit_inventory import armor_column_selection, weapon_selection
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX
 from catalog_store_fixture import model_record, write_store_catalog
 from native_store.catalog_writer import read_store_catalog
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import locked_input_records
-from test_item_requests import convertible_census_units, item_sources, synthetic_weapon_row
+from test_item_requests import ARMOR_COLUMNS, armor_cell, item_sources, synthetic_armor_row, synthetic_weapon_row
 
 FIRST_CONVERTER_SHA256 = 'c' * 64
 CHANGED_CONVERTER_SHA256 = 'd' * 64
 WEAPON_ROWS = (synthetic_weapon_row(1), synthetic_weapon_row(2, meshes=('LineageWeapons.long_m00_wp',)),
                synthetic_weapon_row(3, meshes=('LineageWeapons.bow_m00_wp',)), synthetic_weapon_row(4, meshes=('LineageWeapons.axe_m00_wp',)))
+LEATHER_SHIRT_ROW = synthetic_armor_row(22, {'m_HumnFigh': (('Fighter.MFighter_m001_u',), ('MFighter.MFighter_m001_t04_u',)),
+                                             'm_HumnFigh_add': (('',), ('',))})
+LEATHER_SHIRT_PRIMARY_RECORD_ID = 'interlude:item:22:body-part:10:armor:0'
 
 
-def write_actor_unit_census(project_root, weapon_rows):
+def convertible_census_unit(unit_kind, selection):
+    return {'key': conversion_unit_key(unit_kind, selection), 'status': 'convertible', 'reason': None, 'unitKind': unit_kind, 'selection': selection}
+
+
+def write_actor_unit_census(project_root, weapon_rows, armor_rows=()):
     census_path = Path(project_root) / ACTOR_UNIT_CENSUS_RELATIVE_PATH
-    census_path.parent.mkdir(parents=True)
-    census_units = convertible_census_units(*[('weapon-mesh', weapon_selection(row)) for row in weapon_rows])
-    census_path.write_text(json.dumps({'tables': [{'table': 'weapongrp', 'rowCount': len(weapon_rows)}, {'table': 'armorgrp', 'rowCount': 0}],
-                                       'units': [{**unit, 'unitKind': 'weapon-mesh'} for unit in census_units.values()]}))
+    census_path.parent.mkdir(parents=True, exist_ok=True)
+    armor_selections = [armor_column_selection(row, column) for row in armor_rows for column in ARMOR_COLUMNS]
+    units = ([convertible_census_unit('weapon-mesh', weapon_selection(row)) for row in weapon_rows] +
+             [convertible_census_unit('armor-mesh', selection) for selection in armor_selections if any(selection['meshes'])])
+    census_path.write_text(json.dumps({'tables': [{'table': 'weapongrp', 'rowCount': len(weapon_rows)},
+                                                  {'table': 'armorgrp', 'rowCount': len(armor_rows)}], 'units': units}))
     return census_path
 
 
 class SyntheticItemRun(ItemConversionRun):
     weapon_rows = WEAPON_ROWS
+    armor_rows = ()
     itemname_ids = (1, 2, 3, 4)
 
     def __init__(self, project_root, client_root):
         client_access = SimpleNamespace(root=Path(client_root), lock=SimpleNamespace(records_by_path={}))
         converter = SimpleNamespace(output=Path(client_root).parent / 'converter-output')
         super().__init__(project_root, client_access, converter, lane_work_root(project_root, 'actors'), lane_store_root(project_root, 'actors'),
-                         item_sources(list(self.weapon_rows), [], itemname_ids=list(self.itemname_ids)))
+                         item_sources(list(self.weapon_rows), list(self.armor_rows), itemname_ids=list(self.itemname_ids)))
         self.converted_unit_keys = []
         self.converted_archive = Path(client_root).parent / 'converted.l2asset'
         self.converted_archive.write_bytes(b'synthetic converted archive')
@@ -55,6 +66,12 @@ class SyntheticItemRun(ItemConversionRun):
     def converted_model_reason(self, unit):
         self.converted_unit_keys.append(unit['unitKey'])
         return None, {'file': self.converted_archive}
+
+
+class SyntheticArmorItemRun(SyntheticItemRun):
+    weapon_rows = ()
+    armor_rows = (LEATHER_SHIRT_ROW,)
+    itemname_ids = (22,)
 
 
 class RefusingItemRun(SyntheticItemRun):
@@ -150,6 +167,27 @@ class ItemConversionRunTests(unittest.TestCase):
         outcomes = run_item_batch(run, 1, lambda: None)
         self.assertEqual([outcome['status'] for outcome in outcomes], ['gap'])
         self.assertEqual(self.catalog_model_ids(), [f'interlude:item:{item_id}:body-part:7:weapon' for item_id in (2, 3, 4)])
+
+    def catalog_models_by_id(self):
+        catalog, _ = read_store_catalog(lane_store_root(self.project_root, 'actors'))
+        return {record['id']: record for record in catalog['models']}
+
+    def test_an_armor_record_serves_its_mesh_type_cells_and_a_cached_record_without_them_is_rewritten_once(self):
+        write_actor_unit_census(self.project_root, (), (LEATHER_SHIRT_ROW,))
+        run_item_batch(SyntheticArmorItemRun(self.project_root, self.client_root), 31, lambda: None)
+        served = self.catalog_models_by_id()[LEATHER_SHIRT_PRIMARY_RECORD_ID][ARMOR_MESH_TYPE_FIELD]
+        self.assertEqual((served['meshType'], served['matrix'], served['cells']),
+                         (0, 'primary', [armor_cell(0, 'Fighter.MFighter_m001_u', 'MFighter.MFighter_m001_t04_u')]))
+        store_root = lane_store_root(self.project_root, 'actors')
+        catalog, _ = read_store_catalog(store_root)
+        write_store_catalog(store_root, {**catalog, 'models': [{field: value for field, value in record.items() if field != ARMOR_MESH_TYPE_FIELD}
+                                                               for record in catalog['models']]})
+        outcomes = run_item_batch(SyntheticArmorItemRun(self.project_root, self.client_root), 31, lambda: None)
+        self.assertEqual([outcome['cacheHit'] for outcome in outcomes], [True])
+        self.assertEqual(self.catalog_models_by_id()[LEATHER_SHIRT_PRIMARY_RECORD_ID][ARMOR_MESH_TYPE_FIELD], served)
+        self.write_store.reset_mock()
+        run_item_batch(SyntheticArmorItemRun(self.project_root, self.client_root), 31, lambda: None)
+        self.assertEqual(self.write_store.call_count, 0)
 
 
 if __name__ == '__main__':

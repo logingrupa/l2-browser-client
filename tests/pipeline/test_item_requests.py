@@ -8,8 +8,8 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_unit_inventory import conversion_unit_key
 from actors.item_conversion import ItemSources, conversion_units, grouped_item_entries
-from actors.item_requests import (ItemRequestError, build_armor_unit_requests, build_weapon_unit_request, item_gap_rows, item_model_record_id,
-                                  ungrouped_item_reason)
+from actors.item_requests import (ARMOR_COLUMN_MAP_SOURCE, ARMOR_MESH_TYPE_FIELD, ItemRequestError, armor_column_mesh_type_and_matrix,
+                                  build_armor_unit_requests, build_weapon_unit_request, item_gap_rows, item_model_record_id, ungrouped_item_reason)
 from actors.item_unit_inventory import armor_column_selection, weapon_selection
 from native_store.converted_model_store_files import converted_model_store_files_and_record
 from native_assets import verify_archive
@@ -20,8 +20,12 @@ SYNTHETIC_ARMORGRP_SHA256 = 'f' * 64
 EQUIPMENT_RECIPE_PATH = ROOT / 'recipes' / 'native-equipment.json'
 ACTORS_LANE_STORE = ROOT / 'artifacts' / 'lane-store' / 'actors' / 'l2'
 SWORD_MESH, SWORD_TEXTURE = 'LineageWeapons.small_sword_m00_wp', 'LineageWeaponsTex.small_sword_t00_wp'
-ARMOR_COLUMNS = ('m_HumnFigh', 'f_HumnFigh', 'm_DarkElf')
+ARMOR_COLUMNS = ('m_HumnFigh', 'm_HumnFigh_add', 'f_HumnFigh', 'f_HumnFigh_add', 'm_DarkElf', 'm_DarkElf_add', 'f_DarkElf', 'f_DarkElf_add',
+                 'm_Dorf', 'm_Dorf_add', 'f_Dorf', 'f_Dorf_add', 'm_Elf', 'm_Elf_add', 'f_Elf', 'f_Elf_add', 'm_HumnMyst', 'm_HumnMyst_add',
+                 'f_HumnMyst', 'f_HumnMyst_add', 'm_OrcFigh', 'm_OrcFigh_add', 'f_OrcFigh', 'f_OrcFigh_add', 'm_OrcMage', 'm_OrcMage_add',
+                 'f_OrcMage', 'f_OrcMage_add', 'Unknown_MT', 'NPC', 'AAC')
 ITEM_MODEL_RECORD_FIELDS = {'id', 'assetId', 'source', 'archive', 'archiveSha256', 'model', 'modelSha256', 'nativeSkinAdapter', 'limitations'}
+EQ2_STATIC_FIXTURE = 'rea-in/20261227-equipment-eq2/eq2-static.jsonl e22191591d2c'
 TABLE_IDENTITIES = {table: {'path': f'system/{table}.dat', 'sha256': character * 64}
                     for table, character in (('weapongrp', 'e'), ('armorgrp', 'f'), ('itemname-e', 'a'), ('etcitemgrp', 'b'))}
 
@@ -33,6 +37,14 @@ def synthetic_weapon_row(object_id, meshes=(SWORD_MESH,), textures=(SWORD_TEXTUR
 
 def synthetic_weapongrp(rows):
     return {'source': 'system/weapongrp.dat', 'sourceSha256': SYNTHETIC_WEAPONGRP_SHA256, 'data': {'item': rows}}
+
+
+def armor_cell(element, primary_mesh, primary_texture, add_mesh=None, add_texture=None):
+    return {'element': element, 'primaryMesh': primary_mesh, 'primaryTexture': primary_texture, 'addMesh': add_mesh, 'addTexture': add_texture}
+
+
+def armor_mesh_type_of_ordinal(entries, ordinal):
+    return entries[ordinal]['servedRecordFields'][ARMOR_MESH_TYPE_FIELD]
 
 
 def armor_column(meshes, textures):
@@ -90,11 +102,12 @@ class ArmorUnitRequestTests(unittest.TestCase):
         row = synthetic_armor_row(22, {'m_HumnFigh': (('Fighter.MFighter_m001_u',), ('MFighter.MFighter_m001_t04_u',)),
                                        'm_DarkElf': (('Fighter.MDarkElf_m001_u',), ('MDarkElf.MDarkElf_m001_t01_u',))})
         entries = build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS)
-        self.assertEqual([(entry['raceColumnOrdinal'], entry['raceColumn'], entry['reason']) for entry in entries],
-                         [(0, 'm_HumnFigh', None), (1, 'f_HumnFigh', 'no-mesh-in-row'), (2, 'm_DarkElf', None)])
-        self.assertIsNone(entries[1]['unitKey'])
+        self.assertEqual([(entry['raceColumnOrdinal'], entry['raceColumn'], entry['reason']) for entry in entries[:5:2]],
+                         [(0, 'm_HumnFigh', None), (2, 'f_HumnFigh', 'no-mesh-in-row'), (4, 'm_DarkElf', None)])
+        self.assertEqual(len(entries), len(ARMOR_COLUMNS))
+        self.assertIsNone(entries[2]['unitKey'])
         self.assertEqual(entries[0]['recordId'], 'interlude:item:22:body-part:10:armor:0')
-        self.assertEqual(entries[2]['request']['sourceBinding'], {
+        self.assertEqual(entries[4]['request']['sourceBinding'], {
             'table': 'armorgrp', 'sourceSha256': SYNTHETIC_ARMORGRP_SHA256,
             'meshPath': ['item', 0, 'm_DarkElf', 'var_0_', 'for_mtx_size_1_', 0, 'mtx_mesh_'],
             'texturePath': ['item', 0, 'm_DarkElf', 'var_0_', 'for_mtx_size_2_', 0, 'mtx_text_']})
@@ -103,6 +116,51 @@ class ArmorUnitRequestTests(unittest.TestCase):
     def test_two_meshes_in_a_column_are_a_pairing_gap_instead_of_a_chosen_pairing(self):
         row = synthetic_armor_row(26, {'m_HumnFigh': (('Fighter.A_l', 'Fighter.A_g'), ('MFighter.A_t_l', 'MFighter.A_t_g'))})
         self.assertEqual(build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS)[0]['reason'], 'mesh-texture-pairing-undecoded:2/2')
+
+
+class ArmorMeshTypeColumnMapTests(unittest.TestCase):
+    def test_columns_pair_as_primary_and_add_of_mesh_types_zero_to_fourteen_and_column_thirty_is_the_npc_matrix(self):
+        self.assertEqual([armor_column_mesh_type_and_matrix(ordinal) for ordinal in (0, 1, 2, 3, 10, 27, 28, 29, 30)],
+                         [(0, 'primary'), (0, 'add'), (1, 'primary'), (1, 'add'), (5, 'primary'), (13, 'add'), (14, 'primary'), (14, 'add'),
+                          (None, 'npc')])
+
+    def test_a_schema_without_exactly_thirty_one_mesh_and_texture_columns_is_refused(self):
+        armorgrp = synthetic_armorgrp([synthetic_armor_row(22, {})])
+        for columns in (ARMOR_COLUMNS[:30], ARMOR_COLUMNS + ('Extra_MT',)):
+            with self.assertRaises(ItemRequestError, msg=len(columns)):
+                build_armor_unit_requests(armorgrp, 0, columns)
+
+    def test_both_records_of_a_mesh_type_carry_its_primary_and_add_cells_and_an_empty_add_cell_is_no_mesh(self):
+        row = synthetic_armor_row(22, {'m_HumnFigh': (('Fighter.MFighter_m001_u',), ('MFighter.MFighter_m001_t04_u',)),
+                                       'm_HumnFigh_add': (('',), ('',))})
+        entries = build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS)
+        cells = [armor_cell(0, 'Fighter.MFighter_m001_u', 'MFighter.MFighter_m001_t04_u')]
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 0), {'meshType': 0, 'matrix': 'primary', 'cells': cells, 'source': ARMOR_COLUMN_MAP_SOURCE})
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 1), {'meshType': 0, 'matrix': 'add', 'cells': cells, 'source': ARMOR_COLUMN_MAP_SOURCE})
+        self.assertIn('c9d2fdc5', ARMOR_COLUMN_MAP_SOURCE)
+
+    def test_element_q_pairs_mesh_q_with_texture_q_and_a_missing_element_is_no_mesh(self):
+        row = synthetic_armor_row(60, {'f_HumnFigh': (('Fighter.F_u', 'Fighter.F_l'), ('F.t_u', 'F.t_l')),
+                                       'f_HumnFigh_add': (('', 'Fighter.F_l_ad00'), ('', 'F.t_l_ad00'))}, body_part=15)
+        mesh_type = armor_mesh_type_of_ordinal(build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS), 2)
+        self.assertEqual(mesh_type['cells'], [armor_cell(0, 'Fighter.F_u', 'F.t_u'), armor_cell(1, 'Fighter.F_l', 'F.t_l', 'Fighter.F_l_ad00', 'F.t_l_ad00')])
+        one_texture_more = synthetic_armor_row(55, {'m_OrcMage': (('Shaman.M_u',), ('M.t_u', 'M.t_extra'))})
+        self.assertEqual(armor_mesh_type_of_ordinal(build_armor_unit_requests(synthetic_armorgrp([one_texture_more]), 0, ARMOR_COLUMNS), 24)['cells'],
+                         [armor_cell(0, 'Shaman.M_u', 'M.t_u'), armor_cell(1, None, 'M.t_extra')])
+
+    def test_an_empty_cell_stays_no_mesh_instead_of_retrying_the_female_dwarf_mesh_type(self):
+        row = synthetic_armor_row(23, {'f_Dorf': (('Dwarf.FDwarf_u',), ('FDwarf.t_u',))})
+        entries = build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS)
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 0)['cells'], [])
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 10)['cells'], [armor_cell(0, 'Dwarf.FDwarf_u', 'FDwarf.t_u')])
+
+    def test_the_npc_column_names_no_mesh_type_and_carries_no_mesh_type_cells(self):
+        row = synthetic_armor_row(24, {'AAC': (('NpcArmor.a_u',), ('NpcArmorTex.a_t',))})
+        self.assertEqual(armor_mesh_type_of_ordinal(build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS), 30),
+                         {'meshType': None, 'matrix': 'npc', 'cells': None, 'source': ARMOR_COLUMN_MAP_SOURCE})
+
+    def test_a_weapon_entry_serves_no_extra_record_fields(self):
+        self.assertEqual(build_weapon_unit_request(synthetic_weapongrp([synthetic_weapon_row(1)]), 0)['servedRecordFields'], {})
 
 
 class ItemEdgeTests(unittest.TestCase):
@@ -141,7 +199,7 @@ class ItemEdgeTests(unittest.TestCase):
             (build_weapon_unit_request(sources.weapongrp, index), weapon_selection(row)) for index, row in enumerate(weapons))],
             *[('armor-mesh', armor_column_selection(armor, column)) for column in ('m_HumnFigh', 'm_DarkElf')])
         units = conversion_units(grouped_item_entries(sources), census)
-        self.assertEqual([(unit['firstItemId'], unit['entries'][0]['raceColumnOrdinal']) for unit in units], [(1, None), (22, 0), (22, 2), (30, None)])
+        self.assertEqual([(unit['firstItemId'], unit['entries'][0]['raceColumnOrdinal']) for unit in units], [(1, None), (22, 0), (22, 4), (30, None)])
         first = json.dumps([unit['request'] for unit in units], sort_keys=True)
         self.assertEqual(json.dumps([unit['request'] for unit in conversion_units(grouped_item_entries(sources), census)], sort_keys=True), first)
 
@@ -160,6 +218,56 @@ class ItemEdgeTests(unittest.TestCase):
         census = {unit_key: {'key': unit_key, 'status': 'gap', 'reason': 'skeletal-licensee-unsupported:123/31'}}
         self.assertEqual(conversion_units(grouped_item_entries(sources), census), [])
         self.assertEqual(item_gap_rows(grouped_item_entries(sources), census, {}, TABLE_IDENTITIES)[0]['reason'], 'skeletal-licensee-unsupported:123/31')
+
+
+@unittest.skipUnless((REFERENCE_CLIENT / 'system' / 'armorgrp.dat').is_file(), 'E:/Lineage2-client is absent; the armor mesh type cross-checks need it')
+class ReferenceClientArmorMeshTypeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from actors.item_unit_inventory import armorgrp_mtx_column_names
+        from native_catalog.tables import decode_table
+        cls.armorgrp = decode_table(REFERENCE_CLIENT, ALL_TABLE_LAYOUTS['armorgrp'])
+        cls.columns = armorgrp_mtx_column_names(cls.armorgrp)
+
+    def entries_of_item(self, item_id):
+        rows = self.armorgrp['data']['item']
+        row_index = next(index for index, row in enumerate(rows) if row['object_id'] == item_id)
+        return rows[row_index]['body_part'], build_armor_unit_requests(self.armorgrp, row_index, self.columns)
+
+    def test_the_schema_declares_the_thirty_one_columns_in_the_eq2_q6_file_order(self):
+        self.assertEqual(tuple(self.columns), ARMOR_COLUMNS)
+
+    def test_item_twenty_two_chest_matches_the_eq2_q6_male_and_female_fighter_cells_with_empty_add_cells(self):
+        body_part, entries = self.entries_of_item(22)
+        self.assertEqual(body_part, 10)
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 0), {'meshType': 0, 'matrix': 'primary', 'source': ARMOR_COLUMN_MAP_SOURCE,
+                                                                  'cells': [armor_cell(0, 'Fighter.MFighter_m001_u', 'MFighter.MFighter_m001_t04_u')]})
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 2), {'meshType': 1, 'matrix': 'primary', 'source': ARMOR_COLUMN_MAP_SOURCE,
+                                                                  'cells': [armor_cell(0, 'Fighter.FFighter_m001_u', 'FFighter.FFighter_m001_t04_u')]})
+
+    def test_onepiece_item_sixty_serves_the_chest_at_element_zero_and_the_legs_at_element_one_as_the_eq2_static_fixture_reads(self):
+        body_part, entries = self.entries_of_item(60)
+        self.assertEqual(body_part, 15, EQ2_STATIC_FIXTURE)
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 0)['cells'], [
+            armor_cell(0, 'Fighter.MFighter_m003_u', 'mfighter.mfighter_m003_t61_u'), armor_cell(1, 'Fighter.MFighter_m003_l', 'MFighter.MFighter_m003_t61_l')])
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 2)['cells'], [
+            armor_cell(0, 'Fighter.FFighter_m008_u', 'FFighter.FFighter_m008_t61_u'), armor_cell(1, 'Fighter.FFighter_m008_l', 'FFighter.FFighter_m008_t61_l')])
+
+    def test_alldress_item_6408_serves_chest_legs_gloves_and_boots_at_elements_zero_to_three_with_the_female_legs_add(self):
+        body_part, entries = self.entries_of_item(6408)
+        self.assertEqual(body_part, 16, EQ2_STATIC_FIXTURE)
+        self.assertEqual(armor_mesh_type_of_ordinal(entries, 3)['cells'], [
+            armor_cell(0, 'Fighter.FFighter_m013_u', 'FFighter.FFighter_m013_t2000_u'),
+            armor_cell(1, 'Fighter.FFighter_m013_l', 'FFighter.FFighter_m013_t2000_l', 'Fighter.FFighter_m013_l_ad00', 'FFighter.FFighter_m013_t2000_l_ad00'),
+            armor_cell(2, 'Fighter.FFighter_m013_g', 'FFighter.FFighter_m013_t2000_g'),
+            armor_cell(3, 'Fighter.FFighter_m013_b', 'FFighter.FFighter_m013_t2000_b')])
+        self.assertEqual([cell['addMesh'] for cell in armor_mesh_type_of_ordinal(entries, 0)['cells']], [None] * 4)
+
+    def test_every_row_reads_under_the_column_map_and_the_largest_element_count_is_the_eq2_q6_four(self):
+        rows = self.armorgrp['data']['item']
+        cell_counts = [len(armor_mesh_type_of_ordinal(build_armor_unit_requests(self.armorgrp, index, self.columns), ordinal)['cells'])
+                       for index in range(len(rows)) for ordinal in range(0, 30, 2)]
+        self.assertEqual((len(rows), max(cell_counts)), (1014, 4))
 
 
 @unittest.skipUnless((REFERENCE_CLIENT / 'system' / 'weapongrp.dat').is_file(), 'E:/Lineage2-client is absent; the item cross-checks need it')
@@ -199,9 +307,10 @@ class ConvertedItemPackageTests(unittest.TestCase):
             with self.subTest(record['id']):
                 archive_path = ACTORS_LANE_STORE / record['archive'].removeprefix('/l2/')
                 verify_archive(archive_path)
-                self.assertEqual(set(record), ITEM_MODEL_RECORD_FIELDS)
+                served_fields = {ARMOR_MESH_TYPE_FIELD} if ':armor:' in record['id'] else set()
+                self.assertEqual(set(record) - served_fields, ITEM_MODEL_RECORD_FIELDS)
                 _, rebuilt = converted_model_store_files_and_record(record['id'], archive_path)
-                self.assertEqual(rebuilt, record)
+                self.assertEqual(rebuilt, {field: value for field, value in record.items() if field not in served_fields})
 
 
 if __name__ == '__main__':

@@ -22,6 +22,15 @@ ITEM_REQUEST_LIMITATIONS = (
     'Generated from the decoded item group row: the mesh and its textures are copied from the cited fields; no recipe value is copied.',
     'Which character body part this item replaces or where it attaches is not decoded; presentation is unverified.',
 )
+ARMOR_MESH_TYPE_COUNT = 15
+ARMOR_NPC_COLUMN_ORDINAL = 2 * ARMOR_MESH_TYPE_COUNT
+ARMOR_COLUMN_COUNT = ARMOR_NPC_COLUMN_ORDINAL + 1
+PRIMARY_MATRIX, ADD_MATRIX, NPC_MATRIX = 'primary', 'add', 'npc'
+ARMOR_MESH_TYPE_FIELD = 'armorMeshType'
+ARMOR_COLUMN_MAP_SOURCE = ('REA EQ-2 q6 c9d2fdc5 (delivery manifest 300aa15e): armorgrp row Serialize 0x1044d1b0 reads column 2k as the '
+                           'primary matrix of mesh type k (mesh +0x114, texture +0x240) and column 2k+1 as its _add (mesh +0x36c, texture '
+                           '+0x498), element q at 4*(15*q+k), and column 30 as the NPC matrix (mesh +0x58c, texture +0x5a0); an empty name '
+                           'is no mesh')
 TEXTURE_LIST_INDEX_SLOT_LIMITATION = ('The item group texture list index i binds material slot i by the UE2 Skins array convention, which is not '
                                       'read from the client; the binding is unverified presentation.')
 
@@ -103,7 +112,7 @@ def selection_entry(row, unit_kind, record_kind, table_name, item_table, selecti
                if reason is None else None)
     return {'itemId': row['object_id'], 'bodyPart': row['body_part'], 'unitKind': unit_kind, 'raceColumnOrdinal': race_column_ordinal,
             'unitKey': unit_key, 'recordId': item_model_record_id(row['object_id'], row['body_part'], record_kind, race_column_ordinal),
-            'reason': reason, 'request': request}
+            'reason': reason, 'request': request, 'servedRecordFields': {}}
 
 
 def build_weapon_unit_request(weapongrp_table, row_index):
@@ -122,11 +131,45 @@ def armor_column_field_paths(row_index, column):
             lambda index: compound_path + ['for_mtx_size_2_', index, ARMOR_TEXTURE_FIELD])
 
 
+def armor_column_mesh_type_and_matrix(column_ordinal):
+    if column_ordinal == ARMOR_NPC_COLUMN_ORDINAL:
+        return None, NPC_MATRIX
+    return column_ordinal // 2, ADD_MATRIX if column_ordinal % 2 else PRIMARY_MATRIX
+
+
+def require_armor_column_count(armor_columns):
+    if len(armor_columns) != ARMOR_COLUMN_COUNT:
+        raise ItemRequestError(f'armorgrp declares {len(armor_columns)} mesh and texture columns where the EQ-2 q6 column map reads '
+                               f'{ARMOR_COLUMN_COUNT}: {list(armor_columns)!r}')
+
+
+def armor_element_name(names, element):
+    return (names[element] or None) if element < len(names) else None
+
+
+def armor_mesh_type_cells(primary_selection, add_selection):
+    element_count = max(len(names) for selection in (primary_selection, add_selection) for names in (selection['meshes'], selection['textures']))
+    return [{'element': element,
+             'primaryMesh': armor_element_name(primary_selection['meshes'], element),
+             'primaryTexture': armor_element_name(primary_selection['textures'], element),
+             'addMesh': armor_element_name(add_selection['meshes'], element),
+             'addTexture': armor_element_name(add_selection['textures'], element)}
+            for element in range(element_count)]
+
+
+def armor_mesh_type(row, armor_columns, column_ordinal):
+    mesh_type, matrix = armor_column_mesh_type_and_matrix(column_ordinal)
+    cells = None if mesh_type is None else armor_mesh_type_cells(armor_column_selection(row, armor_columns[2 * mesh_type]),
+                                                                 armor_column_selection(row, armor_columns[2 * mesh_type + 1]))
+    return {'meshType': mesh_type, 'matrix': matrix, 'cells': cells, 'source': ARMOR_COLUMN_MAP_SOURCE}
+
+
 def build_armor_unit_requests(armorgrp_table, row_index, armor_columns):
+    require_armor_column_count(armor_columns)
     row = item_row_at(armorgrp_table, row_index)
     return [{**selection_entry(row, ARMOR_MESH_UNIT_KIND, ARMOR_RECORD_KIND, ARMORGRP_TABLE_NAME, armorgrp_table,
                                armor_column_selection(row, column), armor_column_field_paths(row_index, column), ordinal),
-             'raceColumn': column}
+             'raceColumn': column, 'servedRecordFields': {ARMOR_MESH_TYPE_FIELD: armor_mesh_type(row, armor_columns, ordinal)}}
             for ordinal, column in enumerate(armor_columns)]
 
 

@@ -78,6 +78,11 @@ def conversion_units(grouped_items, census_units_by_key):
     return list(units.values())
 
 
+def entry_record_served(entry, present_records_by_id):
+    present = present_records_by_id.get(entry['recordId'])
+    return present is not None and all(present.get(field) == value for field, value in entry['servedRecordFields'].items())
+
+
 class ItemConversionRun:
     def __init__(self, project_root, client_access, converter, ledger_root, store_root, sources):
         self.project_root, self.client_access, self.converter, self.store_root = Path(project_root), client_access, converter, store_root
@@ -182,23 +187,24 @@ class ItemConversionRun:
 
     def write_item_records(self, outcomes):
         catalog, before = read_store_catalog(self.store_root)
-        present_ids = {record['id'] for record in catalog.get('models', [])}
+        present_records_by_id = {record['id']: record for record in catalog.get('models', [])}
         unchanged_catalog_bytes = json_bytes(catalog) if before is None else before
         removed_record_ids, incoming_records, catalog_changed = set(), [], False
         for outcome in outcomes:
             unit = self.units_by_key[outcome['key']]
-            record_ids = [entry['recordId'] for entry in unit['entries']]
+            entries = unit['entries']
             if outcome['status'] == GAP_STATUS:
-                catalog_changed = catalog_changed or any(record_id in present_ids for record_id in record_ids)
-                removed_record_ids.update(record_ids)
+                catalog_changed = catalog_changed or any(entry['recordId'] in present_records_by_id for entry in entries)
+                removed_record_ids.update(entry['recordId'] for entry in entries)
                 continue
-            if outcome['status'] != PASS_STATUS or (outcome['cacheHit'] and all(record_id in present_ids for record_id in record_ids)):
+            if outcome['status'] != PASS_STATUS or (outcome['cacheHit'] and all(entry_record_served(entry, present_records_by_id)
+                                                                               for entry in entries)):
                 continue
-            unit_files, unit_record = converted_model_store_files_and_record(record_ids[0],
+            unit_files, unit_record = converted_model_store_files_and_record(entries[0]['recordId'],
                                                                              self.ledger.lane_output_path(outcome['outputs'][0]['path']))
             write_store(self.store_root, unit_files, before, unchanged_catalog_bytes)
             before = unchanged_catalog_bytes
-            incoming_records.extend({**unit_record, 'id': record_id} for record_id in record_ids)
+            incoming_records.extend({**unit_record, 'id': entry['recordId'], **entry['servedRecordFields']} for entry in entries)
             catalog_changed = True
         if not catalog_changed:
             return
