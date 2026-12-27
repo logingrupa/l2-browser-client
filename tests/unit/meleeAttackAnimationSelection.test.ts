@@ -91,6 +91,8 @@ describe("melee attack animation selection", () => {
     }
     expect(melee.inspection().namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail)
       .toContain(liveCaptureCitation(liveCaptures.skillCancelsSwordAttack));
+    const forcedThrowGap = melee.inspection().namedGaps.find(gap => gap.name === "throw-attack-forced-weapon-type-only")?.detail;
+    for (const pin of [liveCaptureCitation(forcedThrowAttack), liveCaptureManifestPrefix, liveCaptures.limit]) expect(forcedThrowGap).toContain(pin);
   });
 
   it("names unreadable families once per lifetime instead of throwing on attack", () => {

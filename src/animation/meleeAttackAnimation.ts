@@ -26,8 +26,8 @@ const meleeAttackAnimationGaps: readonly MeleeAttackNamedGap[] = [
     + "cases are ported (rea-in/20261204-run-wait-rw1 q1.json 0bbdaec3), but GetCurAtkAnimName is not tied to the drawn Atk clip and the skill cast clip "
     + "replaces channel 0 in the same update. So the attack clip keeps playing until the skill cast clip replaces it, with no wait between, while "
     + `${liveOfflineViewerCaptures} channel 0 read AtkWait_1HS_MFighter when the handler returned and SpAtk01_1HS_MFighter on the next tick (ss2-q1 67d8602d).` },
-  { name: "throw-attack-forced-weapon-type-only", detail: "The WT_THROW capture forced the weapon type byte pawn +0x71d to 6 (q2b-q2 88b33846); "
-    + "no real WT_THROW item was equipped." },
+  { name: "throw-attack-forced-weapon-type-only", detail: `The WT_THROW capture ${liveOfflineViewerCaptures} forced the weapon type byte pawn +0x71d `
+    + "to 6 (q2b-q2 88b33846); no real WT_THROW item was equipped." },
 ];
 
 const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack 0x10497900: action 1, or 2 for CurWeaponType 5, or 7 for CurWeaponType 6, and attack state 1. "

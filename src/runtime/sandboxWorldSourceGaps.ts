@@ -38,6 +38,14 @@ export const pawnAttachmentBoneSourceGap: SandboxWorldSourceGap = {
     + "and no source gives a pawn its AttachmentBone or the mesh class of a pawn Base, so a pawn standing on a pawn names its foot and body volumes unresolved.",
 };
 
+export const moveTypeSetupWritersSourceGap: SandboxWorldSourceGap = {
+  gap: "move-type-setup-writers-unverified",
+  reason: "UserInfo, spawn and update initialization and object copies also write the footstep move byte +0x434 (0x10435555, 0x104973e3, 0x1049652a, "
+    + "0x1049547c, 0x10442df7, 0x103d6bc0, 0x103d739e) with unverified receivers. The capture "
+    + `${liveOfflineViewerCaptures} (fs3-q7 e218d8c2) called only OnChangeMoveType, OnMoveToLocation, OnStopMove, OnValidateLocation and `
+    + "OnTeleportToLocation, directly with fixture arguments, and ran none of these writers, so a pawn with no served move type keeps the clip gait.",
+};
+
 export const decoGrassSourceGap: SandboxWorldSourceGap = {
   gap: "deco-grass-no-tile-scoped-source",
   reason: "No tile lists a deco-grass grid, so local-pawn terrain footsteps stay silent as terrain-unresolved instead of choosing grass or default.",
@@ -53,7 +61,8 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
 }
 
 export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [
-  stepSoundBanksSourceGap, pawnAttachmentBoneSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepCameraListenerSourceGap,
+  stepSoundBanksSourceGap, pawnAttachmentBoneSourceGap, moveTypeSetupWritersSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap,
+  footstepCameraListenerSourceGap,
 ];
 
 export function sandboxWorldSourceGaps(
