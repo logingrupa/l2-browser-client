@@ -1,13 +1,15 @@
 {
   "bundles": {
     "character": {
-      "count": 0,
-      "skippedByReason": {
-        "actor-default-unresolved:WaitAnimName": 14
+      "attackVoiceGroupCount": 84,
+      "count": 14,
+      "droppedAttackVoiceGroupsByReason": {
+        "character-attack-voice-group-names-no-sound": 28
       },
+      "skippedByReason": {},
       "skippedReason": null
     },
-    "npc": 5177,
+    "npc": 5180,
     "skillSoundRow": 1398
   },
   "casterIndexedRoutes": {
@@ -187,38 +189,47 @@
     }
   },
   "perTable": {
-    "npcgrp": {
-      "empty": 2566,
+    "chargrp": {
+      "empty": 0,
       "exactIdentity": 0,
-      "uniquePackageLeafCandidate": 46080,
+      "uniquePackageLeafCandidate": 574,
+      "unresolved": 0
+    },
+    "npcgrp": {
+      "empty": 2567,
+      "exactIdentity": 0,
+      "uniquePackageLeafCandidate": 46110,
       "unresolved": 76
     },
     "skillsoundgrp": {
       "empty": 0,
       "exactIdentity": 0,
-      "uniquePackageLeafCandidate": 13070,
-      "unresolved": 3
+      "uniquePackageLeafCandidate": 13249,
+      "unresolved": 6
     }
   },
   "references": {
-    "empty": 2566,
+    "empty": 2567,
     "exactIdentity": 0,
-    "uniquePackageLeafCandidate": 59150,
-    "unresolved": 79
+    "uniquePackageLeafCandidate": 59933,
+    "unresolved": 82
   },
   "routeProof": {
-    "path": "artifacts/native-parity/research/native-sound-answers-20261107/evidence/q4-hit-sounds-verify/verify_anchors.json",
+    "path": "recipes/actors/combat-role-route-proof.json",
     "sha256": "03c3a03627d8c71527ef93c23f79cc574b34d27450b76a3b7a7d44810a4ab785"
   },
   "routeRecipe": {
     "path": "recipes/actors/combat-sound-routes.json",
-    "sha256": "c3f53ef0a1ac0923432a0fdc9d31b9e62872ff8856a81e12e7c032f26f30a8b2"
+    "sha256": "da51106650afb88f55943e2a5c3af201101db348f58fe50a9eb54fb8035f352d"
   },
   "routes": {
     "alaudio": {
       "critical": {
         "anchors": [
-          "Action_Attack"
+          "Action_Attack 0x10626bb0",
+          "AttackShot.Notify 0x106bd0c0",
+          "OnAttack 0x10497900",
+          "parser 0x10424e80"
         ],
         "fieldName": "EtcSound.CriticalSound",
         "fieldOrdinal": 36,
@@ -232,6 +243,16 @@
         ],
         "fieldName": "EtcSound.SoulShotSound",
         "fieldOrdinal": 39,
+        "openGaps": [
+          {
+            "detail": "The attacker bIsCursedWeapon, pawn+0x1820 mask 0x04 (Engine.u 4464, CursedWeaponLevel at +0x1824, exactly 7 mask writers), also selects SoulShotSound. UserInfo (op 4, 0x104342f0) and CharInfo (op 3, 0x104366f0), dispatched at 0x10421d12, set it when 1 <= the cursed level <= 19 (signed); the adapter supplies no cursed weapon level, so this branch is not reachable.",
+            "name": "cursed-weapon-level-source"
+          },
+          {
+            "detail": "The wire hit byte carries 0x10 as the soulshot bool (0x10424ee6, 0x1042516d), but inside Action_Attack the soulshot is pawn+0x634 bit 8 or the int argument [ebp+0x1c]; the hop from wire 0x10 to that argument (vt+0x68c chain) and ExAutoSoulShot vt+0x714 are not traced.",
+            "name": "soulshot-wire-argument-hop"
+          }
+        ],
         "reason": null,
         "status": "bound"
       }
@@ -310,17 +331,50 @@
             "member": 7
           }
         ],
+        "openGaps": [
+          {
+            "detail": "When RidePawn pawn+0x718 is set, pawn+0x71d is written 0 at 0x1048738f and g is read from RidePawn+0x71d; no riding state is carried, so the group of a riding pawn is not resolved.",
+            "name": "riding-weapon-type"
+          }
+        ],
         "reason": null,
         "status": "bound"
       },
       "damage": {
         "anchors": [
           "FL2CharData::Serialize 0x1044c2c0",
-          "damage sound 0x1061f9a0",
+          "APawn::GetDamageSound 0x1061f9a0",
           "Action_Attack 0x10626bb0"
         ],
+        "configSettings": {
+          "anchors": [
+            "APawn::GetDamageSound 0x1061f9a0",
+            "jg 0x1061fad9",
+            "l2.bin FConfigCacheIni vtable 0x1095bb64",
+            "Action_Attack PlaySound 0x10626f53"
+          ],
+          "file": "system/ALAudio.int",
+          "nativeDefaults": {
+            "Radius": 50.0,
+            "Random": 100,
+            "Vol": 255.0
+          },
+          "section": "CharSound",
+          "sha256": "25f4e583409d798cd10cdca79eb8620395ca383a50cdecedd2ab3d501eba803c",
+          "values": {
+            "Radius": 30.0,
+            "Random": 50,
+            "Vol": 250.0
+          }
+        },
         "fieldName": "damage_sound",
         "fieldOrdinal": 11,
+        "openGaps": [
+          {
+            "detail": "How USound::Audio vt+0x80 turns a radius into distance attenuation is not covered by the verified facts; every carried radius stays a native number without an output curve.",
+            "name": "radius-attenuation"
+          }
+        ],
         "reason": null,
         "status": "bound"
       },
@@ -403,6 +457,38 @@
         "reason": null,
         "status": "bound"
       },
+      "explosion": {
+        "anchors": [
+          "FL2SkillSoundData::Serialize 0x1044ec30",
+          "GetSkillSoundData 0x10478280",
+          "APawn::PlaySkillSound 0x104ee5a0"
+        ],
+        "members": [
+          {
+            "fieldName": "spelleffect_sound_3",
+            "fieldOrdinal": 4,
+            "member": 0
+          },
+          {
+            "fieldName": "shoteffect_sound_3",
+            "fieldOrdinal": 13,
+            "member": 1
+          },
+          {
+            "fieldName": "expeffect_sound_3",
+            "fieldOrdinal": 22,
+            "member": 2
+          }
+        ],
+        "openGaps": [
+          {
+            "detail": "The pinned answers trace the stage 1 caller SkillEffectInit 0x104fa6ad and the stage 2 caller SkillEffectShot 0x1050ceb2 but no call of APawn::PlaySkillSound 0x104ee5a0 with stage 3, so when the explosion members play is not resolved.",
+            "name": "explosion-stage-caller-untraced"
+          }
+        ],
+        "reason": null,
+        "status": "bound"
+      },
       "shot": {
         "anchors": [
           "FL2SkillSoundData::Serialize 0x1044ec30",
@@ -442,6 +528,40 @@
         "fieldName": "item_sound",
         "fieldOrdinal": 19,
         "reason": null,
+        "status": "bound"
+      },
+      "shield": {
+        "anchors": [
+          "APawn::GetShieldItemSound 0x1061f520",
+          "User::GetItemClassID",
+          "Action_Attack 0x10626bb0"
+        ],
+        "configSettings": {
+          "anchors": [
+            "APawn::GetShieldItemSound 0x1061f520"
+          ],
+          "file": "system/ALAudio.int",
+          "nativeDefaults": {
+            "Radius": 50.0,
+            "Vol": 255.0
+          },
+          "section": "ItemSound",
+          "sha256": "25f4e583409d798cd10cdca79eb8620395ca383a50cdecedd2ab3d501eba803c",
+          "values": {
+            "Radius": 40.0,
+            "Vol": 250.0
+          }
+        },
+        "fieldName": "item_sound",
+        "fieldOrdinal": 19,
+        "openGaps": [
+          {
+            "detail": "A zero shield id, a missing row, another tag or an empty list (0x1061f577, 0x1061f58d, 0x1061f597, 0x1061f5a4 to 0x1061f74b), a None name (0x1061f5dc) or a failed load (0x1061f679) falls through to 0x1061f682. With byte pawn+0x694 & 0x04 clear it picks appRand() % count from the count +0x180 and list +0x1b4 of the pawn+0x698 chargrp row (0x1061f753, the chargrp defense route member) and writes [CharSound] Vol and Radius, defaults 255.0 and 50.0 (0x1061f7c2 to 0x1061f809), with no Random roll; with the bit set it picks from the count +0x74 and list +0x78 of the Npcgrp.dat row of pawn+0x69c and writes radius +0xcc and vol +0xd0, with no chance roll. It returns null only when that list is empty, its picked name is None or its load fails (CA-1 corrected fallback lines, consolidate/shield.txt). The shield binding is per table, so this chargrp or npcgrp fallback is not routed.",
+            "name": "shield-defense-fallback"
+          }
+        ],
+        "reason": null,
+        "sharesRole": "attackItem",
         "status": "bound"
       }
     }
@@ -2922,6 +3042,7 @@
     "npc:21619",
     "npc:21620",
     "npc:21621",
+    "npc:21622",
     "npc:21623",
     "npc:21624",
     "npc:21625",
@@ -4743,6 +4864,7 @@
     "npc:31444",
     "npc:31445",
     "npc:31452",
+    "npc:31453",
     "npc:31454",
     "npc:31455",
     "npc:31456",
@@ -4796,6 +4918,7 @@
     "npc:31532",
     "npc:31536",
     "npc:31537",
+    "npc:31538",
     "npc:31539",
     "npc:31540",
     "npc:31543",
@@ -5625,6 +5748,104 @@
     "npc:35645",
     "npc:35646",
     "npc:35647",
+    "character:0",
+    "character:0:attack-voice:0",
+    "character:0:attack-voice:1",
+    "character:0:attack-voice:2",
+    "character:0:attack-voice:3",
+    "character:0:attack-voice:4",
+    "character:0:attack-voice:7",
+    "character:1",
+    "character:1:attack-voice:0",
+    "character:1:attack-voice:1",
+    "character:1:attack-voice:2",
+    "character:1:attack-voice:3",
+    "character:1:attack-voice:4",
+    "character:1:attack-voice:7",
+    "character:2",
+    "character:2:attack-voice:0",
+    "character:2:attack-voice:1",
+    "character:2:attack-voice:2",
+    "character:2:attack-voice:3",
+    "character:2:attack-voice:4",
+    "character:2:attack-voice:7",
+    "character:3",
+    "character:3:attack-voice:0",
+    "character:3:attack-voice:1",
+    "character:3:attack-voice:2",
+    "character:3:attack-voice:3",
+    "character:3:attack-voice:4",
+    "character:3:attack-voice:7",
+    "character:4",
+    "character:4:attack-voice:0",
+    "character:4:attack-voice:1",
+    "character:4:attack-voice:2",
+    "character:4:attack-voice:3",
+    "character:4:attack-voice:4",
+    "character:4:attack-voice:7",
+    "character:5",
+    "character:5:attack-voice:0",
+    "character:5:attack-voice:1",
+    "character:5:attack-voice:2",
+    "character:5:attack-voice:3",
+    "character:5:attack-voice:4",
+    "character:5:attack-voice:7",
+    "character:6",
+    "character:6:attack-voice:0",
+    "character:6:attack-voice:1",
+    "character:6:attack-voice:2",
+    "character:6:attack-voice:3",
+    "character:6:attack-voice:4",
+    "character:6:attack-voice:7",
+    "character:7",
+    "character:7:attack-voice:0",
+    "character:7:attack-voice:1",
+    "character:7:attack-voice:2",
+    "character:7:attack-voice:3",
+    "character:7:attack-voice:4",
+    "character:7:attack-voice:7",
+    "character:8",
+    "character:8:attack-voice:0",
+    "character:8:attack-voice:1",
+    "character:8:attack-voice:2",
+    "character:8:attack-voice:3",
+    "character:8:attack-voice:4",
+    "character:8:attack-voice:7",
+    "character:9",
+    "character:9:attack-voice:0",
+    "character:9:attack-voice:1",
+    "character:9:attack-voice:2",
+    "character:9:attack-voice:3",
+    "character:9:attack-voice:4",
+    "character:9:attack-voice:7",
+    "character:10",
+    "character:10:attack-voice:0",
+    "character:10:attack-voice:1",
+    "character:10:attack-voice:2",
+    "character:10:attack-voice:3",
+    "character:10:attack-voice:4",
+    "character:10:attack-voice:7",
+    "character:11",
+    "character:11:attack-voice:0",
+    "character:11:attack-voice:1",
+    "character:11:attack-voice:2",
+    "character:11:attack-voice:3",
+    "character:11:attack-voice:4",
+    "character:11:attack-voice:7",
+    "character:12",
+    "character:12:attack-voice:0",
+    "character:12:attack-voice:1",
+    "character:12:attack-voice:2",
+    "character:12:attack-voice:3",
+    "character:12:attack-voice:4",
+    "character:12:attack-voice:7",
+    "character:13",
+    "character:13:attack-voice:0",
+    "character:13:attack-voice:1",
+    "character:13:attack-voice:2",
+    "character:13:attack-voice:3",
+    "character:13:attack-voice:4",
+    "character:13:attack-voice:7",
     "skill-sound-row:0",
     "skill-sound-row:1",
     "skill-sound-row:2",
@@ -7155,33 +7376,6 @@
           }
         ],
         "reason": "skill-sound-caster-index-unresolved:shot"
-      },
-      {
-        "fields": [
-          {
-            "fieldName": "spelleffect_sound_3",
-            "fieldOrdinal": 4
-          }
-        ],
-        "reason": "skill-sound-member-unrouted:4"
-      },
-      {
-        "fields": [
-          {
-            "fieldName": "shoteffect_sound_3",
-            "fieldOrdinal": 13
-          }
-        ],
-        "reason": "skill-sound-member-unrouted:13"
-      },
-      {
-        "fields": [
-          {
-            "fieldName": "expeffect_sound_3",
-            "fieldOrdinal": 22
-          }
-        ],
-        "reason": "skill-sound-member-unrouted:22"
       }
     ]
   }
