@@ -87,13 +87,19 @@ function terrainWindowQuadIndexAt(placement: TerrainWindowPlacement, sourceX: nu
   return { windowColumn: Math.floor((sourceX - placement.origin.x) / scaleX), windowRow: Math.floor((sourceY - placement.origin.y) / scaleY) };
 }
 
-export function terrainWindowTileIdAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): string | null {
-  const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);
-  return terrainWindowVertexTile(placement, windowColumn, windowRow)?.tileId ?? null;
-}
-
 export function terrainWindowQuadCentreAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): TerrainWindowHorizontalPosition {
   const [scaleX, scaleY] = placement.mainTerrain.terrainScale;
   const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);
   return { x: placement.origin.x + (windowColumn + 0.5) * scaleX, y: placement.origin.y + (windowRow + 0.5) * scaleY };
+}
+
+export interface TerrainWindowQuadCorner extends TerrainWindowQuadIndex, TerrainWindowHorizontalPosition {}
+
+export function terrainWindowQuadCornersAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): readonly TerrainWindowQuadCorner[] {
+  const [scaleX, scaleY] = placement.mainTerrain.terrainScale;
+  const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);
+  return ([[0, 0], [1, 0], [0, 1], [1, 1]] as const).map(([columnStep, rowStep]) => {
+    const cornerColumn = windowColumn + columnStep, cornerRow = windowRow + rowStep;
+    return { windowColumn: cornerColumn, windowRow: cornerRow, x: placement.origin.x + cornerColumn * scaleX, y: placement.origin.y + cornerRow * scaleY };
+  });
 }

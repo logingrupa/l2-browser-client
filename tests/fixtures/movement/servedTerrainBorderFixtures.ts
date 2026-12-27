@@ -15,6 +15,7 @@ interface ServedTerrainBorderCellRecord {
   readonly location: CollisionSourceVector;
   readonly terrainScale: CollisionSourceVector;
   readonly heightmapSize: readonly [number, number];
+  readonly vertexRectangle: readonly [number, number, number, number];
   readonly vertices: readonly (readonly [number, number, number])[];
   readonly quads: readonly (readonly [number, number, PinnedBit, PinnedBit])[];
   readonly lastColumnEdgeTurn: readonly (readonly [number, PinnedBit])[];
@@ -30,9 +31,9 @@ interface ServedTerrainBorderDocument {
 
 export const servedTerrainBorder = JSON.parse(readFileSync(new URL("./served-terrain-border-vertices.json", import.meta.url), "utf8")) as ServedTerrainBorderDocument;
 
-function servedCellRecord(tileId: string): ServedTerrainBorderCellRecord {
-  const record = servedTerrainBorder.cells.find(candidate => candidate.tileId === tileId);
-  if (record === undefined) throw new Error(`served-terrain-border-vertices.json holds no ${tileId} cell.`);
+function servedCellRecord(tileId: string, chunkId: string): ServedTerrainBorderCellRecord {
+  const record = servedTerrainBorder.cells.find(candidate => candidate.tileId === tileId && candidate.chunkId === chunkId);
+  if (record === undefined) throw new Error(`served-terrain-border-vertices.json holds no ${tileId} ${chunkId} cell.`);
   return record;
 }
 
@@ -48,14 +49,14 @@ function pinnedBorderBit(entries: readonly (readonly [number, PinnedBit])[], til
   return entry[1];
 }
 
-export function servedTerrainBorderOwnership(tileId: string): ChunkOwnershipRectangle {
-  const { ownership, chunkId } = servedCellRecord(tileId);
+export function servedTerrainBorderOwnership(tileId: string, chunkId: string): ChunkOwnershipRectangle {
+  const { ownership } = servedCellRecord(tileId, chunkId);
   if (ownership === undefined) throw new Error(`served-terrain-border-vertices.json pins no ownership for ${tileId} ${chunkId}.`);
   return ownership;
 }
 
-export function servedTerrainBorderCell(tileId: string): CollisionCell {
-  const record = servedCellRecord(tileId), owner = `served ${tileId} ${record.chunkId}`;
+export function servedTerrainBorderCell(tileId: string, chunkId: string): CollisionCell {
+  const record = servedCellRecord(tileId, chunkId), owner = `served ${tileId} ${record.chunkId}`;
   const pinnedColumns = record.vertices.map(([column]) => column), pinnedRows = record.vertices.map(([, row]) => row);
   const firstColumn = Math.min(...pinnedColumns), firstRow = Math.min(...pinnedRows);
   const columns = Math.max(...pinnedColumns) - firstColumn + 1, rows = Math.max(...pinnedRows) - firstRow + 1;

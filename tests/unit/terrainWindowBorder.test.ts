@@ -250,7 +250,8 @@ const gateCaseQuery = (row: Sm1GateCase) => ({
 const nativeTimeDigits = 7;
 
 describe("terrain window border and corner quads on the served TERR of 15_20, 16_20, 15_21 and 16_21 (g15 lines 26-28)", () => {
-  const servedCells = () => ["15_20", "16_20", "15_21", "16_21"].map(servedTerrainBorderCell);
+  const servedCells = () => ([["15_20", "chunk-3-3"], ["16_20", "chunk-0-3"], ["15_21", "chunk-3-0"], ["16_21", "chunk-0-0"]] as const)
+    .map(([tileId, chunkId]) => servedTerrainBorderCell(tileId, chunkId));
   const g15Setup = sm1GateSetupOf("sm1-g15.jsonl"), g15MainTerrain = placementOf(g15Setup.location);
   const g15Origin = [g15Setup.toLocal[0]!, g15Setup.toLocal[1]!] as const;
   const cornerWindowColumn = 191, cornerWindowRow = 191, ownerLastTileIndex = 255, rowBorderOwnerColumn = 254;
@@ -331,7 +332,7 @@ describe("terrain window border and corner quads on the served TERR of 15_20, 16
       corner00: window.vertexAt(rowBorderWindowColumn, cornerWindowRow)!, corner10: window.vertexAt(rowBorderWindowColumn + 1, cornerWindowRow)!,
       corner01: window.vertexAt(rowBorderWindowColumn, cornerWindowRow + 1)!, corner11: window.vertexAt(rowBorderWindowColumn + 1, cornerWindowRow + 1)!,
     };
-    const ownerTerrain = servedTerrainBorderCell("15_20").terrain!, ownerBorder = ownerTerrain.windowBorderEdgeTurn;
+    const ownerTerrain = servedTerrainBorderCell("15_20", "chunk-3-3").terrain!, ownerBorder = ownerTerrain.windowBorderEdgeTurn;
     if (ownerBorder.status !== "served") throw new Error("15_20/chunk-3-3 serves no border edge bits.");
     expect(rowBorderOwnerColumn - ownerTerrain.firstColumn).not.toBe(ownerLastTileIndex - ownerTerrain.firstRow);
     const rowBorderQuad = (edgeTurn: PinnedEdgeTurn) =>
@@ -358,7 +359,7 @@ describe("terrain window rows on the served 20_21 TERR (g20 lines 17-18)", () =>
   it.each([17, 18])("g20 line %i hits a 20_21 quad at the client's time", line => {
     const row = gateCase("sm1-g20.jsonl", line);
     expect(row.ret).toBe(0);
-    const hit = singleLineCheck(gateSetupWorld(row.file, [servedTerrainBorderCell("20_21")]), gateCaseQuery(row), rules);
+    const hit = singleLineCheck(gateSetupWorld(row.file, [servedTerrainBorderCell("20_21", "chunk-1-0")]), gateCaseQuery(row), rules);
     expect(hit).toMatchObject({ source: "terrain-heightmap", primitive: { kind: "terrain", tileId: "20_21" } });
     expect(hit!.time).toBeCloseTo(row.time, nativeTimeDigits);
   });

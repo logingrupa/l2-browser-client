@@ -4,7 +4,9 @@ import { seamlessTileIdOf } from "../../shared/seamlessMapIndex";
 import { sourceDistanceToWorld, writeWorldPositionAsSource, type MutableSourcePosition } from "../../world/sourceFrame";
 import { nativeMeshBounds, type NativeSection, type NativeWorldSceneInspection } from "./nativeWorldGeometry";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
-import { createTileModelTemplates, loadResidencyChunk, type LoadedTileResidencyChunk, type TileModelTemplates } from "./loadResidencyChunk";
+import {
+  createTileModelTemplates, loadResidencyChunk, loadResidencyChunkCollision, type LoadedTileResidencyChunk, type TileModelTemplates,
+} from "./loadResidencyChunk";
 import type { CollisionCellContext } from "./movement/collisionCellContext";
 import type { CollisionLevelScope } from "./movement/core/collisionWorld";
 import { anchorOnChunkFloor, authoredAnchorPosition, collisionFloorBelow, describeTerrainChunks, tileSpawnAnchor } from "./nativeTileChunkContents";
@@ -152,6 +154,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
       scene, collisionWorld: context.world, settings: residencySettings,
       chunks: admittedChunks(), initialFocus: { x: authoredAnchor.x, y: authoredAnchor.y, z: authoredAnchor.z },
       focusPosition: () => context.focusPosition(),
+      loadChunkCollision: (chunk, chunkSignal) => loadResidencyChunkCollision(tiles.get(chunk.tileId)!, chunk, chunkSignal),
       loadChunk: (chunk, chunkSignal) => loadResidencyChunk(scene, tiles.get(chunk.tileId)!, templatesFor(chunk.tileId), chunk, chunkSignal),
     });
     residency = activeResidency;

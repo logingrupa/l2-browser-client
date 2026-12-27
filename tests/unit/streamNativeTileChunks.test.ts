@@ -23,7 +23,9 @@ import { serveStairTileStore } from "../support/servedStairTileStore";
 
 vi.mock("../../src/scene/world/nativeTileResidencyTiles", () => ({ readResidencyTile: vi.fn() }));
 vi.mock("../../src/scene/world/nativeTileChunkResidency", () => ({ createNativeTileChunkResidency: vi.fn() }));
-vi.mock("../../src/scene/world/loadResidencyChunk", () => ({ createTileModelTemplates: vi.fn(), loadResidencyChunk: vi.fn(async () => ({})) }));
+vi.mock("../../src/scene/world/loadResidencyChunk", () => ({
+  createTileModelTemplates: vi.fn(), loadResidencyChunk: vi.fn(async () => ({})), loadResidencyChunkCollision: vi.fn(async () => ({})),
+}));
 vi.mock("../../src/scene/world/attachNativeTileSystems", async importOriginal => ({
   ...await importOriginal<typeof import("../../src/scene/world/attachNativeTileSystems")>(),
   attachNativeTileSystems: vi.fn(),

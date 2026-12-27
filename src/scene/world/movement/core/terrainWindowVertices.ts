@@ -66,6 +66,16 @@ function ownedQuadBits(terrain: CollisionTerrain, tileColumn: number, tileRow: n
     : { cellQuadIndex: interiorQuadCount + rowInCell, visible: true, edgeTurned: border.lastColumn[rowInCell] === 1 };
 }
 
+export function terrainWindowVertexHasResidentCell(placement: TerrainWindowPlacement, residentCells: Iterable<CollisionCell>, admittedTileIds: ReadonlySet<string>,
+  windowColumn: number, windowRow: number): boolean {
+  const vertexTile = terrainWindowVertexTile(placement, windowColumn, windowRow);
+  if (vertexTile === null || !admittedTileIds.has(vertexTile.tileId)) return false;
+  for (const cell of residentCells) {
+    if (cell.tileId === vertexTile.tileId && cell.terrain !== null && coversVertex(cell.terrain, vertexTile.tileColumn, vertexTile.tileRow)) return true;
+  }
+  return false;
+}
+
 export function createTerrainWindowVertices(placement: TerrainWindowPlacement, residentCells: readonly CollisionCell[]): TerrainWindowVertices {
   const mainFrame = terrainFrame(placement.mainTerrain);
   const frame: TerrainFrame = { origin: { x: mainFrame.origin.x - placement.originMainColumn, y: mainFrame.origin.y - placement.originMainRow, z: mainFrame.origin.z },

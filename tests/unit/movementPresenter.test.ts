@@ -111,6 +111,18 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     expect(intents).toEqual([]);
   });
 
+  it("holds a walking pawn at the frame that would end outside every collision cell, so it stops inside the last cell footprint", () => {
+    const cellFootprintMaximumX = 4096;
+    const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0, 2048, 6144)]));
+    presenter.applyEvent(moveEvent(localPlayerId, { x: cellFootprintMaximumX - 6, y: 0, z: feetZ }, { x: 4500, y: 0, z: feetZ }));
+    advanceFrames(90);
+    const pawn = pawnOf(presenter, localPlayerId);
+    expect(pawn).toMatchObject({ heldReason: "collision-cell-absent", isMoving: true, mode: "walking", readiness: "no-collision-cell" });
+    expect(pawn.feetPosition.x).toBeGreaterThan(cellFootprintMaximumX - 6);
+    expect(pawn.feetPosition.x).toBeLessThan(cellFootprintMaximumX);
+    expect(intents.filter(entry => entry.intent.type === "cannot-move")).toEqual([]);
+  });
+
   it("holds a local pawn whose move record lacks the swim speed as speed-unresolved without reporting cannot-move", () => {
     const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(-600), waterBox([0, 0, -250], [2048, 2048, 250])]));
     presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: -300 }, { x: 0, y: 0, z: -400 }));

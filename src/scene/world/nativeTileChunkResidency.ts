@@ -21,12 +21,15 @@ export interface ResidencyChunk {
 
 export type ResidencyChunkContainer = Pick<AssetContainer, "addAllToScene" | "removeAllFromScene" | "dispose">;
 
+export interface ResidencyChunkCollision {
+  readonly collisionCell: CollisionCell;
+  readonly collisionTile: CollisionTile;
+}
+
 export interface LoadedResidencyChunk {
   readonly container: ResidencyChunkContainer;
   readonly terrainMeshes: readonly AbstractMesh[];
   readonly visualMeshes: readonly Mesh[];
-  readonly collisionCell: CollisionCell;
-  readonly collisionTile: CollisionTile;
 }
 
 export interface ResidentChunk<Loaded extends LoadedResidencyChunk> {
@@ -48,6 +51,8 @@ export interface NativeTileChunkResidencyInspection {
   readonly retainedChunkCount: number;
   readonly loadedChunkCount: number;
   readonly loadingChunkCount: number;
+  readonly collisionResidentChunkCount: number;
+  readonly collisionLoadingChunkCount: number;
   readonly disposedChunkCount: number;
   readonly retainedCellIds: readonly string[];
   readonly loadedCellIds: readonly string[];
@@ -61,6 +66,7 @@ export interface NativeTileChunkResidencyOptions<Loaded extends LoadedResidencyC
   readonly chunks: readonly ResidencyChunk[];
   readonly initialFocus: WorldPosition;
   focusPosition(): WorldPosition | null;
+  loadChunkCollision(chunk: ResidencyChunk, signal: AbortSignal): Promise<ResidencyChunkCollision>;
   loadChunk(chunk: ResidencyChunk, signal: AbortSignal): Promise<Loaded>;
 }
 
@@ -83,6 +89,11 @@ type ChunkState<Loaded> =
   | { readonly kind: "loaded"; readonly loaded: Loaded; visible: boolean }
   | { readonly kind: "failed"; readonly reason: string };
 
+type ChunkCollisionState =
+  | { readonly kind: "loading"; readonly abort: AbortController }
+  | { readonly kind: "resident" }
+  | { readonly kind: "failed"; readonly reason: string };
+
 const maximumLoadsInFlight = 3;
 const residencySettingsSource = "derived from the converted chunk edge";
 const compareCellIds = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
@@ -98,6 +109,7 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
   const settings = validateWorldResidencySettings(options.settings);
   const chunksByCellId = new Map<string, ResidencyChunk>();
   const statesByCellId = new Map<string, ChunkState<Loaded>>();
+  const collisionStatesByCellId = new Map<string, ChunkCollisionState>();
   const requiredInWorld = new Set<string>();
   let plan = emptyPlan, disposedChunkCount = 0, disposed = false;
   let initialRingCellIds: readonly string[] | null = null;
@@ -111,12 +123,13 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
   };
   const focusPoint = () => options.focusPosition() ?? options.initialFocus;
 
-  const releaseRequirement = (cellId: string) => {
-    if (!requiredInWorld.delete(cellId)) return;
-    collisionWorld.removeCell(cellId);
+  const releaseCollision = (cellId: string) => {
+    const collision = collisionStatesByCellId.get(cellId);
+    if (collision?.kind === "loading") collision.abort.abort();
+    if (collision?.kind !== "failed") collisionStatesByCellId.delete(cellId);
+    if (requiredInWorld.delete(cellId)) collisionWorld.removeCell(cellId);
   };
   const disposeLoaded = (cellId: string, loaded: Loaded) => {
-    releaseRequirement(cellId);
     announceChunkDisposed({ chunk: chunksByCellId.get(cellId)!, loaded });
     loaded.container.dispose();
     statesByCellId.delete(cellId);
@@ -127,10 +140,39 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
     if (visible) state.loaded.container.addAllToScene(); else state.loaded.container.removeAllFromScene();
     state.visible = visible;
   };
+  const chunkSettled = (cellId: string) => {
+    const kind = statesByCellId.get(cellId)?.kind;
+    return kind === "loaded" || kind === "failed" || collisionStatesByCellId.get(cellId)?.kind === "failed";
+  };
   const resolveReadyWhenInitialRingSettled = () => {
     if (initialRingCellIds === null || readyWaiters.length === 0) return;
-    if (!initialRingCellIds.every(cellId => { const kind = statesByCellId.get(cellId)?.kind; return kind === "loaded" || kind === "failed"; })) return;
+    if (!initialRingCellIds.every(chunkSettled)) return;
     for (const resolve of readyWaiters.splice(0)) resolve();
+  };
+
+  const collisionAddFailure = (chunk: ResidencyChunk, collision: ResidencyChunkCollision): string | null => {
+    try {
+      collisionWorld.addCell(chunk.cellId, collision.collisionCell);
+      if (collisionWorld.collisionTile(chunk.tileId) === null) collisionWorld.setCollisionTile(collision.collisionTile);
+      return null;
+    } catch (error) {
+      return failureReason(error);
+    }
+  };
+
+  const settleCollisionLoad = (chunk: ResidencyChunk, abort: AbortController, outcome: { collision: ResidencyChunkCollision } | { error: unknown }) => {
+    const state = collisionStatesByCellId.get(chunk.cellId);
+    if (disposed || state?.kind !== "loading" || state.abort !== abort) return;
+    const reason = "error" in outcome ? failureReason(outcome.error) : collisionAddFailure(chunk, outcome.collision);
+    collisionStatesByCellId.set(chunk.cellId, reason === null ? { kind: "resident" } : { kind: "failed", reason });
+    replan();
+  };
+
+  const startCollisionLoad = (chunk: ResidencyChunk) => {
+    const abort = new AbortController();
+    collisionStatesByCellId.set(chunk.cellId, { kind: "loading", abort });
+    options.loadChunkCollision(chunk, abort.signal)
+      .then(collision => settleCollisionLoad(chunk, abort, { collision }), (error: unknown) => settleCollisionLoad(chunk, abort, { error }));
   };
 
   const settleLoad = (chunk: ResidencyChunk, abort: AbortController, outcome: { loaded: Loaded } | { error: unknown }) => {
@@ -144,18 +186,8 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
       statesByCellId.set(chunk.cellId, { kind: "failed", reason: failureReason(outcome.error) });
     } else {
       const { loaded } = outcome;
-      try {
-        collisionWorld.addCell(chunk.cellId, loaded.collisionCell);
-        if (collisionWorld.collisionTile(chunk.tileId) === null) collisionWorld.setCollisionTile(loaded.collisionTile);
-      } catch (error) {
-        loaded.container.dispose();
-        statesByCellId.set(chunk.cellId, { kind: "failed", reason: failureReason(error) });
-        replan();
-        return;
-      }
       for (const mesh of loaded.visualMeshes) mesh.addLODLevel(settings.lodCullDistanceMetres, null);
-      const loadedState: Extract<ChunkState<Loaded>, { kind: "loaded" }> = { kind: "loaded", loaded, visible: false };
-      statesByCellId.set(chunk.cellId, loadedState);
+      statesByCellId.set(chunk.cellId, { kind: "loaded", loaded, visible: false });
       announceChunkLoaded({ chunk, loaded });
     }
     replan();
@@ -182,38 +214,40 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
       collisionWorld.requireCell(cellId, chunksByCellId.get(cellId)!.ownership);
       requiredInWorld.add(cellId);
     }
+    for (const cellId of plan.loadOrder) if (!collisionStatesByCellId.has(cellId)) startCollisionLoad(chunksByCellId.get(cellId)!);
+    for (const [cellId, collision] of [...collisionStatesByCellId]) {
+      if (collision.kind === "loading" ? !required.has(cellId) : !retained.has(cellId)) releaseCollision(cellId);
+    }
     for (const [cellId, state] of [...statesByCellId]) {
       if (state.kind === "loading" && !required.has(cellId)) {
         state.abort.abort();
         statesByCellId.delete(cellId);
-        releaseRequirement(cellId);
       } else if (state.kind === "loaded" && !retained.has(cellId)) {
         disposeLoaded(cellId, state.loaded);
       } else if (state.kind === "loaded") {
         showLoaded(state, visible.has(cellId));
-      } else if (state.kind === "failed" && !retained.has(cellId)) {
-        releaseRequirement(cellId);
       }
-    }
-    for (const cellId of [...requiredInWorld]) {
-      if (!retained.has(cellId) || (!required.has(cellId) && statesByCellId.get(cellId)?.kind !== "loaded" && statesByCellId.get(cellId)?.kind !== "failed")) releaseRequirement(cellId);
     }
     let loadsInFlight = [...statesByCellId.values()].filter(state => state.kind === "loading").length;
     for (const cellId of plan.loadOrder) {
       if (loadsInFlight >= maximumLoadsInFlight) break;
-      if (statesByCellId.has(cellId)) continue;
+      if (statesByCellId.has(cellId) || collisionStatesByCellId.get(cellId)?.kind !== "resident") continue;
       startLoad(chunksByCellId.get(cellId)!);
       loadsInFlight += 1;
     }
     resolveReadyWhenInitialRingSettled();
   }
 
-  const forgetChunk = (cellId: string) => {
+  const disposeVisualState = (cellId: string) => {
     const state = statesByCellId.get(cellId);
     if (state?.kind === "loading") state.abort.abort();
     if (state?.kind === "loaded") disposeLoaded(cellId, state.loaded);
     statesByCellId.delete(cellId);
-    releaseRequirement(cellId);
+  };
+  const forgetChunk = (cellId: string) => {
+    releaseCollision(cellId);
+    collisionStatesByCellId.delete(cellId);
+    disposeVisualState(cellId);
     chunksByCellId.delete(cellId);
   };
 
@@ -244,7 +278,7 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
         .sort(([left], [right]) => compareCellIds(left, right)).map(([cellId, state]) => ({ chunk: chunksByCellId.get(cellId)!, loaded: state.loaded }));
     },
     inspection() {
-      const states = [...statesByCellId];
+      const states = [...statesByCellId], collisionStates = [...collisionStatesByCellId];
       const loadedCellIds = states.filter(([, state]) => state.kind === "loaded").map(([cellId]) => cellId).sort(compareCellIds);
       return {
         settings: { ...settings, status: "presentation", source: residencySettingsSource },
@@ -253,8 +287,10 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
         visibleChunkCount: states.filter(([, state]) => state.kind === "loaded" && state.visible).length,
         requiredChunkCount: plan.requiredCellIds.length, retainedChunkCount: plan.retainedCellIds.length,
         loadedChunkCount: loadedCellIds.length, loadingChunkCount: states.filter(([, state]) => state.kind === "loading").length,
+        collisionResidentChunkCount: collisionStates.filter(([, collision]) => collision.kind === "resident").length,
+        collisionLoadingChunkCount: collisionStates.filter(([, collision]) => collision.kind === "loading").length,
         disposedChunkCount, retainedCellIds: plan.retainedCellIds, loadedCellIds,
-        failedChunks: states.flatMap(([cellId, state]) => state.kind === "failed" ? [{ cellId, reason: state.reason }] : [])
+        failedChunks: [...collisionStates, ...states].flatMap(([cellId, state]) => state.kind === "failed" ? [{ cellId, reason: state.reason }] : [])
           .sort((left, right) => compareCellIds(left.cellId, right.cellId)),
       };
     },
@@ -262,13 +298,10 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
       if (disposed) return;
       disposed = true;
       scene.onBeforeRenderObservable.remove(observer);
-      for (const [cellId, state] of [...statesByCellId]) {
-        if (state.kind === "loading") state.abort.abort();
-        if (state.kind === "loaded") disposeLoaded(cellId, state.loaded);
-      }
-      statesByCellId.clear();
+      for (const cellId of new Set([...collisionStatesByCellId.keys(), ...requiredInWorld])) releaseCollision(cellId);
+      collisionStatesByCellId.clear();
+      for (const cellId of [...statesByCellId.keys()]) disposeVisualState(cellId);
       chunkEventListeners.clear();
-      for (const cellId of [...requiredInWorld]) releaseRequirement(cellId);
       for (const resolve of readyWaiters.splice(0)) resolve();
     },
   };
