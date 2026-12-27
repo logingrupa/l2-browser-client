@@ -39,6 +39,8 @@ export const tileSeamNamedGaps = [
   "terrain-trace-authored-bitmap-flag-callers-unstudied",
   "terrain-zero-extent-sector-test-unstudied",
   "terrain-window-teleport-reseed-unported",
+  "terrain-trace-native-rounding-edge-turn-one-unverified",
+  "terrain-trace-native-rounding-non-vertical-unverified",
   pawnCanJumpClassDefaultUnservedGap,
 ] as const;
 

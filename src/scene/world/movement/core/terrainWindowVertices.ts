@@ -102,7 +102,7 @@ export function createTerrainWindowVertices(placement: TerrainWindowPlacement, r
     const corner00 = vertexAt(windowColumn, windowRow), corner10 = vertexAt(windowColumn + 1, windowRow);
     const corner01 = vertexAt(windowColumn, windowRow + 1), corner11 = vertexAt(windowColumn + 1, windowRow + 1);
     if (cell === undefined || bits === null || corner00 === null || corner10 === null || corner01 === null || corner11 === null) return null;
-    const triangles = terrainQuadTriangles({ corner00, corner10, corner01, corner11 }, bits.visible, bits.edgeTurned);
+    const triangles = terrainQuadTriangles({ corner00, corner10, corner01, corner11 }, frame, bits.visible, bits.edgeTurned);
     return { tileId, cellId: cell.cellId, cellQuadIndex: bits.cellQuadIndex, triangles };
   };
   return {
