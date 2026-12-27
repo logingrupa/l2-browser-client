@@ -1,6 +1,6 @@
 import type { SkillCastAnimationWiring, SkillCastStageNotice } from "../animation/skillCastAnimationWiring";
 import type { NativeSkillSoundRowJoin } from "../assets/native/nativeCatalogIndex";
-import type { SkillEffectComponentIdentity, SkillEffectDispatchPath } from "../effects/castSkillIndex";
+import { skillEffectDispatchPathGaps, type SkillEffectComponentIdentity, type SkillEffectDispatchPath } from "../effects/castSkillIndex";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { SkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
 import { failureText } from "../runtime/settledTasks";
@@ -12,17 +12,19 @@ import { skillSoundCasterMeshTypeOfClass } from "./skillSoundCasterMeshTypes";
 import { detachedNativePlaySoundGain, distanceUnitsBetween, nativePlaySoundAttenuation, nativePlaySoundGain, type NativePlaySoundGain } from "./nativePlaySoundGain";
 import type { SkillSoundRowCandidate, SkillSoundRowCatalog } from "./skillSoundRowSelection";
 import {
-  skillSoundStageCallOf, skillSoundStageRouteGaps, skillSoundStages, type SkillSoundNativeActor, type SkillSoundStage, type SkillSoundStageRoute,
+  skillSoundStageCallOf, skillSoundStageRouteSource, skillSoundStages, type SkillSoundNativeActor, type SkillSoundStage,
+  type SkillSoundStageRoute,
 } from "./skillSoundStageRoutes";
 import type { SpawnedActorSoundsOutcome } from "./spawnedActorSoundCues";
 import type { WorldAudioMixer, WorldAudioVector, WorldAudioVoice } from "./WorldAudioMixer";
 
-export const skillSoundStageGaps = ["explosion-stage-caller-untraced", ...skillSoundStageRouteGaps,
+export const skillSoundStageGaps = ["explosion-stage-caller-untraced", ...skillEffectDispatchPathGaps,
   "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
   "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] as const;
 const skillSoundListenerUnavailableGap = "skill-sound-listener-unavailable";
 const skillSoundRaceVoiceCasterMeshClassUnresolvedGap = "skill-sound-race-voice-caster-mesh-class-unresolved";
 const skillSoundRaceVoiceMeshTypeFallbackUnportedGap = "skill-sound-race-voice-mesh-type-fallback-unported:GetMeshType-5";
+const initEffectActorNotSpawnedSkip = "skill-sound-stage-skipped:init-effect-actor-not-spawned";
 
 type SkillSoundCastStatus = "loading" | "ready" | "gap" | "released";
 
@@ -90,6 +92,7 @@ export interface SkillSoundStagesInspection {
   readonly lastCast: SkillSoundCastInspection | null;
   readonly soundVolume: typeof nativeAudioSubsystemSoundVolume;
   readonly attenuation: typeof nativePlaySoundAttenuation;
+  readonly routeSource: string;
   readonly gaps: readonly string[];
 }
 
@@ -139,6 +142,7 @@ interface CastSound {
   row: SkillSoundCastInspection["row"];
   sounds: StageSounds;
   readonly firedStages: FiredStage[];
+  readonly awaitingInitEffectActor: FiredStage[];
   readonly stages: SkillSoundStageInspection[];
   readonly gaps: string[];
 }
@@ -285,19 +289,27 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       raceVoice });
   };
 
+  const playOnceInitEffectActorSpawned = (cast: CastSound, fired: FiredStage) => {
+    if (fired.nativeActor !== "init-effect-actor") { play(cast, fired); return; }
+    const spawn = fired.follow();
+    if (spawn.status === "spawn-pending") { cast.awaitingInitEffectActor.push(fired); return; }
+    if (spawn.status === "spawn-failed") { cast.gaps.push(`${initEffectActorNotSpawnedSkip}:stage-${fired.stage}:${spawn.reason}`); return; }
+    play(cast, fired);
+  };
+
   const settleBundle = (cast: CastSound, row: SkillSoundRowCandidate, outcome: SpawnedActorSoundsOutcome) => {
     if (released || current !== cast || cast.status === "gap") return;
     if (outcome.bundle === null) { cast.status = "gap"; cast.gaps.push(outcome.reason); return; }
     cast.sounds = stageSoundsOf(outcome.bundle, row.join, cast.gaps);
     cast.status = "ready";
-    for (const fired of cast.firedStages) play(cast, fired);
+    for (const fired of cast.firedStages) playOnceInitEffectActorSpawned(cast, fired);
   };
 
   const begin = (event: SkillCastEvent) => {
     if (current !== null && current.status !== "gap" && !allStagesFired(current)) superseded += 1;
     const dispatchPath = context.effectDispatchPath(event);
     const cast: CastSound = { cast: ++casts, event, route: dispatchPath.status === "unresolved" ? null : dispatchPath.status, status: "loading", row: null,
-      sounds: { members: [], raceVoices: [] }, firedStages: [], stages: [], gaps: [] };
+      sounds: { members: [], raceVoices: [] }, firedStages: [], awaitingInitEffectActor: [], stages: [], gaps: [] };
     current = cast;
     if (dispatchPath.status === "unresolved") { cast.status = "gap"; cast.gaps.push(dispatchPath.reason); return; }
     const selection = context.rows.select(event.skillId, event.level);
@@ -323,7 +335,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
     const fired: FiredStage = { stage: call.stage, trigger: call.trigger, nativeActor: call.nativeActor, firedAtSeconds: context.nowSeconds(),
       startLocation: vectorOf(context.casterLocation()), follow: call.nativeActor === "init-effect-actor" ? context.initEffectActorFollower(cast.event) : followCaster };
     cast.firedStages.push(fired);
-    if (cast.status === "ready") play(cast, fired);
+    if (cast.status === "ready") playOnceInitEffectActorSpawned(cast, fired);
   };
 
   const unsubscribeCasts = context.adapter.subscribe(event => {
@@ -336,9 +348,13 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
 
   return {
     inspection: () => ({ casts, superseded, played, dropped, lastCast: current === null ? null : castInspection(current),
-      soundVolume: nativeAudioSubsystemSoundVolume, attenuation: nativePlaySoundAttenuation, gaps: skillSoundStageGaps }),
+      soundVolume: nativeAudioSubsystemSoundVolume, attenuation: nativePlaySoundAttenuation, routeSource: skillSoundStageRouteSource, gaps: skillSoundStageGaps }),
     update() {
       if (released) return;
+      if (current !== null && current.status === "ready") {
+        const cast = current;
+        for (const fired of cast.awaitingInitEffectActor.splice(0)) playOnceInitEffectActorSpawned(cast, fired);
+      }
       const listener = context.listener();
       for (const followed of [...followedVoices]) {
         if (!followed.voice.active()) { followedVoices.delete(followed); continue; }

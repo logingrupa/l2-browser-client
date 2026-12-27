@@ -3,6 +3,7 @@ import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnima
 import { readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { selectMeleeAttackAnimation } from "../../src/assets/native/meleeAttackAnimationSelection";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterMeleeAttackReferences, servedMFighterWeaponTypes } from "./support/nativeAnimationFamiliesFixture";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences));
 const families = readNativeAnimationFamilyClips(servedFamiliesPackage);
@@ -69,7 +70,8 @@ describe("melee attack animation selection", () => {
     const inspection = melee.inspection();
     expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" } });
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["melee-attack-rate-tween-unported", "attack-shot-count-unported", "melee-attack-bow-action-unported", "melee-attack-linked-pawn-unported",
-      "melee-attack-stop-wait-unported", "melee-attack-six-draw-capture-pending", "throw-attack-capture-pending"]);
+      "melee-attack-stop-wait-unported", "throw-attack-forced-weapon-type-only"]);
+    expect(inspection.namedGaps.find(gap => gap.name === "throw-attack-forced-weapon-type-only")?.detail).toContain("no real WT_THROW item was equipped");
     const stopWaitGap = inspection.namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail;
     expect(stopWaitGap).toContain("q1.json cea2cd37");
     expect(stopWaitGap).toContain("NActionStop at 0x1049c848");
@@ -77,6 +79,18 @@ describe("melee attack animation selection", () => {
     expect(stopWaitGap).toContain("GetCurAtkAnimName is not tied to the drawn Atk clip");
     expect(inspection.source).toContain("SwordAttackProcess 0x10631f3b");
     expect(inspection.source).toContain("2 for CurWeaponType 5");
+  });
+
+  it("redraws the clip on every attack as the six live attacks Atk01, Atk01, Atk03, Atk01, Atk02, Atk01 show, and keeps the wait for a forced WT_THROW", () => {
+    const { sixSwordAttacks, forcedThrowAttack } = liveCaptures;
+    expect(selectedClips("WT_1HS", [0, 3, 2, 6, 1, 9])).toEqual(sixSwordAttacks.clips);
+    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: drawing([]), weaponType: () => ({ status: "resolved", weaponType: forcedThrowAttack.weaponType }) });
+    expect(melee.select(() => true)).toMatchObject({ status: "keep-current", process: "ThrowAttackProcess", appRandDraw: null });
+    for (const pin of [liveCaptureCitation(sixSwordAttacks), liveCaptureCitation(forcedThrowAttack), liveCaptureManifestPrefix, liveCaptures.limit, forcedThrowAttack.keptClip]) {
+      expect(melee.inspection().source).toContain(pin);
+    }
+    expect(melee.inspection().namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail)
+      .toContain(liveCaptureCitation(liveCaptures.skillCancelsSwordAttack));
   });
 
   it("names unreadable families once per lifetime instead of throwing on attack", () => {

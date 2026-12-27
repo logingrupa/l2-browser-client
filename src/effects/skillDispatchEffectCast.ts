@@ -6,7 +6,7 @@ import { locateEffectActorSpawn, locateEffectCastingLifeSeconds, type LocateEffe
 import { nativeSkillShotPlacement } from "./nativeEffectShotPlacement";
 import type { SkillEffectPlaybackLoad } from "./preparedSkillEffectPlaybacks";
 import {
-  spawnSkillDispatchEffectActor, unspawnedSkillEffectActorLocation, type SkillDispatchEffectActor, type SkillDispatchEffectActorInspection,
+  failedSkillEffectActorSpawn, pendingSkillEffectActorSpawn, spawnSkillDispatchEffectActor, type SkillDispatchEffectActor, type SkillDispatchEffectActorInspection,
   type SkillDispatchEffectActorSpawn, type SkillEffectActorLocation,
 } from "./skillDispatchEffectActor";
 import {
@@ -84,6 +84,7 @@ const castersArePawns = true;
 const casterLocationUnavailableReason = "skill-effect-caster-location-unavailable";
 const shotTargetUnavailableReason = "skill-effect-shot-target-unavailable";
 const rightHandBoneUnavailableReason = "skill-effect-anchor-unavailable:caster.RightHandBone";
+const initEffectActorNotPlacedReason = "skill-effect-init-actor-not-placed";
 const unrotated = { pitch: 0, yaw: 0, roll: 0 } as const;
 
 function placementGapNames(placement: SkillInitDispatchPlacement | SkillShotDispatchPlacement): string[] {
@@ -112,6 +113,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
   let effectActorReferences: SkillDispatchEffectActor[] = [], placements: readonly SkillDispatchActorPlacement[] | null = null;
   let locatePlacements: readonly LocateEffectPlacement[] = [];
   let loadPlayback: SkillDispatchPlaybackLoader | null = null, appliedStages = 0, released: SkillDispatchEffectCastRelease | null = null;
+  let initSpawnFailure: string | null = null;
   const addGap = (gap: string) => { if (!gaps.includes(gap)) gaps.push(gap); };
   const pawnSnapshot = (entityId: string | null): PawnSnapshot => entityId === null ? null : sources.pawnCylinder(entityId);
   const locatePawnOf = (entityId: string | null, snapshot: PawnSnapshot): LocateEffectPawn | null =>
@@ -139,6 +141,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       else spawn(read.spawn, true);
     }
   };
+  const spawnedInitActors = () => spawned.filter(actor => actor.stage === "init");
   const spawnInit = (stage: Extract<FiredStage, { kind: "init" }>) => {
     spawnLocate("init", { ...stage, castingLifeSeconds: locateEffectCastingLifeSeconds(stage.shotTimeSeconds, stage.magicType) });
     for (const { actorObject, placement } of placedInit()) {
@@ -154,6 +157,9 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
           inputs: { actorIsPawn: castersArePawns, spawnSecondActorArgumentNonNull: null, casterMagicAniStatus: null } },
         elapsedSeconds: stage.elapsedSeconds, gaps: initActorGaps(placement) }, placement.effectActorEnrollment);
     }
+    if (spawnedInitActors().length > 0) return;
+    const unplacedInit = unplaced.filter(entry => entry.stage === "init").map(entry => `${entry.actorObject}:${entry.reason}`);
+    initSpawnFailure = unplacedInit.length > 0 ? unplacedInit.join(",") : initEffectActorNotPlacedReason;
   };
   const spawnShot = (stage: Extract<FiredStage, { kind: "shot" }>) => {
     spawnLocate("shot", { ...stage, castingLifeSeconds: null });
@@ -231,9 +237,10 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       effectActorReferences = [];
     },
     initEffectActorLocation() {
-      const initActors = spawned.filter(actor => actor.stage === "init");
-      if (initActors.length === 0) return unspawnedSkillEffectActorLocation;
-      return (initActors.find(actor => actor.alive) ?? initActors[0]!).location();
+      const initActors = spawnedInitActors();
+      if (initActors.length > 0) return (initActors.find(actor => actor.alive) ?? initActors[0]!).location();
+      if (initSpawnFailure !== null) return failedSkillEffectActorSpawn(initSpawnFailure);
+      return released === null ? pendingSkillEffectActorSpawn : failedSkillEffectActorSpawn(`skill-effect-cast-${released}`);
     },
     inspection: () => ({ cast: identity.cast, skill: identity.skill, status: released ?? (placements === null ? "loading" : "placed"),
       actors: spawned.map(actor => actor.inspection()), unplaced: [...unplaced], effectActorReferences: effectActorReferences.map(actor => actor.actorObject),

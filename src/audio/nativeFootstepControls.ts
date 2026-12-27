@@ -6,7 +6,7 @@ import {
   NATIVE_FOOTSTEP_MODE_LABELS, footstepAttenuationLabel, type NativeFootstepDispatch, type NativeFootstepMode, type NativeFootstepPlayDispatch,
   type NativeFootstepPreview,
 } from "./nativeFootstepPreview";
-import { animNotifySoundRandomClassDefault } from "./nativeFootstepNotifyRule";
+import { animNotifySoundRandomClassDefault, explicitSoundNotifySource } from "./nativeFootstepNotifyRule";
 
 export interface NativeFootstepControlRow {
   readonly name: string;
@@ -31,7 +31,7 @@ const modeOrder: readonly NativeFootstepMode[] = ["auto", "manual", "off"];
 const modeChipLabels: Readonly<Record<NativeFootstepMode, string>> = { auto: "Auto", manual: "Manual", off: "Off" };
 const leaf = (reference: string | null | undefined) => reference?.split(".").at(-1) ?? "none";
 const nativeNotifyOrder = "Native notify rule (FS-1, FS-2, FS-3): Random gate, an explicit Sound plays alone and returns, boots (adds a sound), Base StepSound_1..3, foot volume (water, step volume), " +
-  "null Base silent, non-terrain Base DefaultActorWalkSound, terrain grass (local pawn, deco count of at least 2) or default.";
+  `null Base silent, non-terrain Base DefaultActorWalkSound, terrain grass (local pawn, deco count of at least 2) or default. ${explicitSoundNotifySource}.`;
 const stepPlayOf = (row: NativeFootstepDispatch | null): NativeFootstepPlayDispatch | null => row?.plays.find(play => play.layer !== "boots") ?? null;
 
 export function attachNativeFootstepControls(host: HTMLElement, preview: NativeFootstepPreview, describedSourceGaps: readonly string[],

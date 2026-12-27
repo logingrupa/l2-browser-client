@@ -3,6 +3,7 @@ import { memoizedAnimationFamilyClipsOrReason } from "../assets/native/nativeAni
 import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
+import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 
 export const meleeAttackWeaponTypeFailedReason = "melee-attack-weapon-type-failed";
 
@@ -23,15 +24,19 @@ const meleeAttackAnimationGaps: readonly MeleeAttackNamedGap[] = [
     + "a targeted skill cast stops the attack through NActionStop at 0x1049c848, whose AttackStop requests a looping wait on channel 0 when channel 0 plays "
     + "GetCurAtkAnimName(), then sets attackState 0. The wait name comes from the 0x10306ee2 call at 0x1062f8c7, GetCurWaitAnimName, whose standing and combat stance "
     + "cases are ported (rea-in/20261204-run-wait-rw1 q1.json 0bbdaec3), but GetCurAtkAnimName is not tied to the drawn Atk clip and the skill cast clip "
-    + "replaces channel 0 in the same update. So the attack clip keeps playing until the skill cast clip replaces it, with no wait between." },
-  { name: "melee-attack-six-draw-capture-pending", detail: "No live channel 0 capture of six consecutive 1HS attacks yet (q1.json unresolved)." },
-  { name: "throw-attack-capture-pending", detail: "No live WT_THROW attack capture of channel 0 before and after the refused PlayAnim yet (q2.json unresolved)." },
+    + "replaces channel 0 in the same update. So the attack clip keeps playing until the skill cast clip replaces it, with no wait between, while "
+    + `${liveOfflineViewerCaptures} channel 0 read AtkWait_1HS_MFighter when the handler returned and SpAtk01_1HS_MFighter on the next tick (ss2-q1 67d8602d).` },
+  { name: "throw-attack-forced-weapon-type-only", detail: "The WT_THROW capture forced the weapon type byte pawn +0x71d to 6 (q2b-q2 88b33846); "
+    + "no real WT_THROW item was equipped." },
 ];
 
 const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack 0x10497900: action 1, or 2 for CurWeaponType 5, or 7 for CurWeaponType 6, and attack state 1. "
   + "SwordAttackProcess 0x10631f3b state 1 draws appRand() % 3 from the shared native stream over [Atk01, Atk02, Atk03]AnimName[CurWeaponType] and plays it on channel 0 "
   + "without loop; success sets state 3, failure calls NActionStop. ThrowAttackProcess 0x10631f7a plays Atk01AnimName[6] and sets state 4 either way "
-  + `(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7, q2.json 6d5485fa, manifest 61f0b2c9). ${pawnPlayAnimNoneNameSource}`;
+  + `(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7, q2.json 6d5485fa, manifest 61f0b2c9). ${pawnPlayAnimNoneNameSource} Confirmed ${liveOfflineViewerCaptures}: `
+  + "six sword attacks played Atk01, Atk01, Atk03, Atk01, Atk02, Atk01_1HS_MFighter, so the clip is drawn again on every attack and can repeat (q2b-q1 42dba21d); "
+  + "with the weapon type forced to 6 OnAttack set action 7, no attack clip started, AtkWait_1HS_MFighter kept playing and the action ended with no AttackShot "
+  + "(q2b-q2 88b33846).";
 
 export interface MeleeAttackAnimationInspection {
   readonly attacks: number;

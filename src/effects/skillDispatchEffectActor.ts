@@ -12,9 +12,14 @@ import { boneOrthoPose, placeActorRoot, type SkillEffectActorPose } from "./skil
 export type SkillEffectActorLocation =
   | { readonly status: "following"; readonly location: WorldPosition }
   | { readonly status: "gone" }
-  | { readonly status: "unspawned" };
+  | { readonly status: "spawn-pending" }
+  | { readonly status: "spawn-failed"; readonly reason: string };
 
-export const unspawnedSkillEffectActorLocation: SkillEffectActorLocation = { status: "unspawned" };
+export const pendingSkillEffectActorSpawn: SkillEffectActorLocation = { status: "spawn-pending" };
+
+export function failedSkillEffectActorSpawn(reason: string): SkillEffectActorLocation {
+  return { status: "spawn-failed", reason };
+}
 const goneSkillEffectActorLocation: SkillEffectActorLocation = { status: "gone" };
 
 type SkillEffectActorEnd = "life-span" | "auto-destroy" | "presentation-released" | "playback-failed";

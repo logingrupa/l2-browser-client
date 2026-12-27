@@ -1,0 +1,55 @@
+{
+ "schemaVersion": 1,
+ "kind": "live-captures-20261227-fixtures",
+ "limit": "live in the offline viewer",
+ "manifest": {
+  "file": "C:/laragon/l2b-orchestration/rea-in/20261227-live-captures/manifest.json",
+  "sha256": "49fbf800b79827acf6b5fbab193c07e057df11b1dad9b1956731b6095d2235ce"
+ },
+ "reports": {
+  "rw1-q1": "5a41f52122f728874d3c00e86b06b0071116c43acbcb03d81b2fd3b83a9a6b13",
+  "q2b-q1": "42dba21db0a2cbd5bb707fac973d57890f2f2ece3830528edf3d3f27d9d2feed",
+  "q2b-q2": "88b33846f313ed0b2d125ce89a4089492d1a9c30d9178e6e91babd37cb0ca50f",
+  "ss1-q1": "65ffd6dd351f96c0bc3b7343845ad6e7d00b35e5d6643211463afcbb57f5b887",
+  "ss2-q1": "67d8602da8d5a195dc13cb33d9bb6d75e7acc63ed8abbcc03ce893d10ab45889",
+  "eq1-q1": "d118bab8d0ee43f5d2d397d01df7fd73bef8474cbe554ed29eba4a2b85013a33",
+  "fs3-q1": "d6c0827948190938af37ad3889ba45e4e646794793bcab8338d11c5bc5cd7f84",
+  "fs3-q3": "d34efd7791b732c56c6b7a4639b697cada363155a0310aa606a45b6690977467",
+  "fs3-q4": "9d79720390039b9ccd106e9f79e1bbe7fcc1f6e731cc426ab7608439f5825a5a",
+  "fs3-q7": "e218d8c2d71c699bfe3b52afa107c7e1e77c1deba1e62011fb3e6f14b0f47f30",
+  "fs3-q8": "025d5475eb952de6f8437ddcff2aecab9f13120056e6dcb6ec77ccc37741dd31"
+ },
+ "combatStanceWait": { "report": "rw1-q1", "standingWait": "Wait_1HS_MFighter", "combatStanceWait": "AtkWait_1HS_MFighter" },
+ "sixSwordAttacks": { "report": "q2b-q1", "clips": ["Atk01_1HS_MFighter", "Atk01_1HS_MFighter", "Atk03_1HS_MFighter", "Atk01_1HS_MFighter", "Atk02_1HS_MFighter", "Atk01_1HS_MFighter"] },
+ "forcedThrowAttack": { "report": "q2b-q2", "weaponType": 6, "keptClip": "AtkWait_1HS_MFighter", "actionStopCaller": "0x10631e34", "limit": "forced weapon type, no real WT_THROW item" },
+ "skillCancelsSwordAttack": { "report": "ss2-q1", "skillClip": "SpAtk01_1HS_MFighter", "skillShotSound": "power_strike_shot", "castDelayMilliseconds": 250 },
+ "skillSoundStageActors": {
+  "report": "ss1-q1",
+  "initEffectActor": "s_u002_a",
+  "initEffectActorSpawnGate": "0x104fa6a3",
+  "mainVolumeByte": 250,
+  "mainRadius": 40,
+  "iceBoltVoices": [{ "stage": 1, "sound": "M_HFighter_Element", "radius": 50 }, { "stage": 2, "sound": "M_HFighter_Throw", "radius": 50 }]
+ },
+ "shieldAloneWeaponType": { "report": "eq1-q1", "shieldItemId": 20, "field": "+0xb8", "weaponType": 1, "openPath": "UserInfo (+0x94 = 1, object IDs)" },
+ "breathCycles": { "report": "fs3-q1", "capture": "dec27-breath.jsonl", "captureSha256": "e99613885fced19b7d17e5c8d3102df4514dcf7438ee2dd6bc6c15b70292e1be", "cycles": 220, "passed": 13, "random": 5, "sound": "MHFighter_Breath_1", "volume": 250, "radius": 30,
+  "cycleDraws": [[1824,false],[28239,false],[29186,false],[17678,false],[1902,true],[32403,true],[21099,false],[2445,false],[5217,false],[5100,true],[29457,false],[32353,false],[18873,false],[24311,false],[7840,false],[10913,false],[14537,false],[20479,false],[200,true],[13312,false],[21077,false],[8062,false],[27912,false],[22643,false],[28186,false],[29575,false],[20352,false],[20887,false],[9180,false],[5833,false],[29297,false],[24531,false],[16752,false],[5668,false],[19389,false],[9738,false],[29499,false],[22457,false],[13637,false],[18218,false],[8510,false],[30234,false],[18637,false],[9541,false],[29952,false],[25080,false],[10637,false],[12135,false],[1199,false],[19289,false],[5433,false],[6068,false],[16627,false],[14110,false],[3325,false],[18638,false],[32429,false],[22443,false],[10237,false],[208,false],[20121,false],[32009,false],[3916,false],[14474,false],[10796,false],[14945,false],[27460,false],[20373,false],[21426,false],[22771,false],[24761,false],[5507,false],[15995,false],[13469,false],[24004,true],[23937,false],[9575,false],[29793,false],[7771,false],[2925,false],[2193,false],[10520,false],[5387,false],[2637,false],[16610,false],[4524,false],[8815,false],[20184,false],[471,false],[27087,false],[10983,false],[9213,false],[23200,true],[12209,false],[5965,false],[32067,false],[27086,false],[24317,false],[6452,false],[18916,false],[6881,false],[22838,false],[2306,false],[9527,false],[10483,false],[764,false],[22990,false],[16229,false],[3057,false],[20395,false],[19872,false],[19877,false],[7017,false],[25348,false],[4646,false],[2400,true],[9500,true],[29065,false],[12967,false],[13282,false],[15904,true],[9263,false],[19869,false],[27569,false],[29298,false],[17895,false],[23276,false],[18888,false],[6727,false],[7366,false],[23819,false],[15542,false],[32298,false],[32748,false],[17044,false],[19955,false],[19183,false],[898,false],[13498,false],[4035,false],[31198,false],[11013,false],[27118,false],[18283,false],[31188,false],[25689,false],[23726,false],[13985,false],[25168,false],[9657,false],[13424,false],[7500,true],[9184,false],[28232,false],[26312,false],[25638,false],[15543,false],[7458,false],[3907,false],[2202,true],[20187,false],[15919,false],[984,false],[23726,false],[2214,false],[6349,false],[16891,false],[26764,false],[15901,true],[28034,false],[21681,false],[29070,false],[23257,false],[26824,false],[25152,false],[4554,false],[10693,false],[19058,false],[7419,false],[6661,false],[28837,false],[3929,false],[18817,false],[10026,false],[28321,false],[16224,false],[27596,false],[30211,false],[2416,false],[24293,false],[29231,false],[6079,false],[6324,false],[30065,false],[11677,false],[23872,false],[31353,false],[25221,false],[18546,false],[15562,false],[21588,false],[31757,false],[21696,false],[4884,false],[15261,false],[26403,true],[6853,false],[29617,false],[32590,false],[21082,false],[11114,false],[28458,false],[16488,false],[25970,false],[20784,false],[4987,false],[27208,false],[12806,false],[26752,false],[6676,false]] },
+ "inheritedStepSoundBases": { "report": "fs3-q3", "bases": ["Mover1", "Mover24", "BlockingVolume0", "BlockingVolume23"], "steps": 23, "sound": "Stone_Hard_Walk" },
+ "staticMeshWaterSteps": { "report": "fs3-q4", "base": "StaticMeshActor3158", "volumes": ["WaterVolume5", "WaterVolume14"], "missingFloorVolume": "WaterVolume2" },
+ "moveByteWriters": { "report": "fs3-q7", "writer": "OnChangeMoveType", "unchanged": ["OnMoveToLocation", "OnStopMove", "OnValidateLocation", "OnTeleportToLocation"] },
+ "playSoundGain": {
+  "report": "fs3-q8",
+  "volumeByte": 250,
+  "radius": 30,
+  "silentAtUnits": 1500,
+  "referenceDistanceOpenAlUnits": 1.2,
+  "rolloff": 0.5,
+  "maxError": 1.1193725890645823e-8,
+  "rows": [
+   { "playerDistance": 0.16357421875, "startGain": 0.1960570514202118, "cameraDistance": 900.000014864736, "updateGain": 0.0784313753247261 },
+   { "playerDistance": 300.00004459420506, "startGain": 0.1568627506494522, "cameraDistance": 948.6833121524406, "updateGain": 0.07206754386425018 },
+   { "playerDistance": 750.0000178376831, "startGain": 0.09803921729326248, "cameraDistance": 1171.5374628054046, "updateGain": 0.04293627664446831 },
+   { "playerDistance": 1200.000011148552, "startGain": 0.03921568766236305, "cameraDistance": 1500.0000089188416, "updateGain": 0 }
+  ]
+ }
+}

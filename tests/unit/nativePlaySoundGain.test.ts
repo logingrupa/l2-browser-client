@@ -6,6 +6,7 @@ import {
 import { servedPowerStrikeRadiusUnits, servedPowerStrikeVolumeByte } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
 import { servedFootstepVolume } from "../fixtures/footstepNotifyFixture";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const optionIniSoundVolume = Math.fround(0.2);
 const powerStrikeBase = servedPowerStrikeVolumeByte / 255 * optionIniSoundVolume;
@@ -76,7 +77,7 @@ describe("native PlaySound gain", () => {
     expect(detached.gain).toBeCloseTo(powerStrikeBase * attached.linear * detached.inverse, 12);
   });
 
-  describe("FS-3 q8 rows calculated from verified code, capture pending (camera and local pawn coincide)", () => {
+  describe("FS-3 q8 rows from verified code, confirmed live in the offline viewer (fs3-q8)", () => {
     const pinned = fs3Fixture.playSoundAttenuation;
 
     it("pins the ALAudio, DefOpenAL32 and FS-3 answer hashes and the model constants", () => {
@@ -96,6 +97,24 @@ describe("native PlaySound gain", () => {
       expect(gain.linear).toBeCloseTo(row.directALGain, 12);
       expect(gain.inverse).toBeCloseTo(row.inverseFactor, pc3OpenAlPinDigits);
       expect(gain.gain / gain.base).toBeCloseTo(row.combinedRelative, pc3OpenAlPinDigits);
+    });
+
+    it.each(liveCaptures.playSoundGain.rows)("gives the live start gain at $playerDistance UU from the player and the live update gain at $cameraDistance UU from the camera",
+      row => {
+        const live = liveCaptures.playSoundGain;
+        const atPlayer = nativePlaySoundGain(live.volumeByte, live.radius, row.playerDistance);
+        const atCamera = nativePlaySoundGain(live.volumeByte, live.radius, row.cameraDistance);
+        expect(Math.abs(atPlayer.base * atPlayer.linear - row.startGain)).toBeLessThan(live.maxError * 10);
+        expect(Math.abs(atCamera.base * atCamera.linear - row.updateGain)).toBeLessThan(live.maxError * 10);
+        expect(atPlayer.outerRadiusUnits).toBe(live.silentAtUnits);
+        expect(atPlayer.referenceDistanceOpenAlUnits).toBeCloseTo(live.referenceDistanceOpenAlUnits, 6);
+        expect(nativePlaySoundAttenuation.rolloff).toBe(live.rolloff);
+      });
+
+    it("cites the live fs3-q8 capture in the attenuation source", () => {
+      for (const pin of [liveCaptureCitation(liveCaptures.playSoundGain), liveCaptureManifestPrefix, liveCaptures.limit]) {
+        expect(nativePlaySoundAttenuation.source).toContain(pin);
+      }
     });
 
     it("clamps the OpenAL distance at AL_MAX_DISTANCE 1000000", () => {

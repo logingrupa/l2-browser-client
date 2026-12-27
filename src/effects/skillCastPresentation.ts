@@ -12,7 +12,7 @@ import { loadEmitterActorPlayback } from "./particles/render/emitterActorPlaybac
 import { EmitterRecordError, parseEmitterRecord } from "./particles/sim/emitterRecords";
 import { listUnportedEmitterFeatures } from "./particles/sim/particleEmitter";
 import { createPreparedSkillEffectPlaybacks, type SkillEffectPlaybackPreparationFailure } from "./preparedSkillEffectPlaybacks";
-import { unspawnedSkillEffectActorLocation, type SkillDispatchEffectActor, type SkillEffectActorLocation } from "./skillDispatchEffectActor";
+import { failedSkillEffectActorSpawn, type SkillDispatchEffectActor, type SkillEffectActorLocation } from "./skillDispatchEffectActor";
 import {
   startSkillDispatchEffectCast, type SkillDispatchEffectCast, type SkillDispatchEffectCastInspection, type SkillDispatchEffectCastRelease,
   type SkillDispatchEffectSources,
@@ -93,6 +93,7 @@ type ActorEmitterFeatureRead =
 const skillEffectPlacementUnresolvedReason = "skill-effect-placement-unresolved";
 const skillCastSupersededReason = "skill-cast-superseded";
 const dispatchActorEmittersUnportedReason = "skill-effect-dispatch-actor-emitters-unported";
+const initEffectActorPresentationAbsentReason = "skill-effect-init-actor-presentation-absent";
 
 function unportedEmitterClassReason(emitterClass: string): string {
   return `emitter-class-unported:${emitterClass}`;
@@ -291,7 +292,10 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     },
     initEffectActorFollower(event) {
       const presentation = presentationsByCaster.get(event.casterId);
-      if (presentation?.event !== event) return () => unspawnedSkillEffectActorLocation;
+      if (presentation?.event !== event) {
+        const absent = failedSkillEffectActorSpawn(initEffectActorPresentationAbsentReason);
+        return () => absent;
+      }
       const { dispatch } = presentation;
       return () => dispatch.initEffectActorLocation();
     },

@@ -1,3 +1,5 @@
+import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
+
 export interface PawnLocomotionNamedGap {
   readonly name: string;
   readonly detail: string;
@@ -41,7 +43,9 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
   + "stationary +0x70c bit 0 path does (q2.json cff6a3a7 0x10624d26, 0x10625144, 0x106256a9). What sets +0x70c, the moving path during an action, and "
   + "whether the TickSpecial gate (+0x2f8 & 0x8000, +0x1734 & 1, 0x105d2f70) skips UpdateMovementAnimation during actions are not traced. OnAttack "
   + "0x10497900 sets the attack action whatever clip its process plays, so an accepted attack that plays no clip (WT_BOW action 2, a WT_THROW None "
-  + "name, an unresolved weapon type) holds the same gate; when that action ends is not traced, so it holds until the next requested state." };
+  + "name, an unresolved weapon type) holds the same gate until the next requested state. Only for WT_THROW with a forced weapon type, "
+  + `${liveOfflineViewerCaptures} q2b-q2 88b33846 shows action 7 ending through NActionStop (caller 0x10631e34) about 7 ms after OnAttack; `
+  + "the gate does not follow that yet." };
 
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "
@@ -69,6 +73,4 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-locomotion-handness-above-one-undecoded", detail: "A hand item of weapongrp handness above 1 leaves CurWeaponType unresolved (03-30), "
     + "so channel 0 keeps its current clip." },
   { name: "pawn-locomotion-spawned-pawns-unported", detail: "Only the local player runs UpdateMovementAnimation; spawned pawns keep their profile clips." },
-  { name: "pawn-locomotion-live-capture-pending", detail: "No live channel 0 capture of a standing 1HS pawn across combat stance start and stop yet "
-    + "(q1.json unresolved)." },
 ];

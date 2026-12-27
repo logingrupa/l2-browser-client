@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ServedNativeTableRead } from "../../src/assets/native/fetchServedNativeTable";
-import { resolveEquippedWeaponAnimType, sortedEquippedHandSlotItemIds } from "../../src/assets/native/nativeWeaponAnimType";
+import { equippedHandSlotItemsKey, resolveEquippedWeaponAnimType, sortedEquippedHandSlotItemIds } from "../../src/assets/native/nativeWeaponAnimType";
 import { createWeapongrpHandnessOfItem, weapongrpTableId, type WeaponHandnessRead } from "../../src/assets/native/weapongrpHandness";
+import { liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const manifest = "/l2/tables/6ee1dfa6c396b1f8bc969eeb48c8342028b7f551dbf8bb5ef106669937d50613/weapongrp.json";
 const servedShortSwordRow = { object_id: 1, tag: 0, body_part: 7, handness: 1, weapon_type: 1 };
@@ -11,6 +12,7 @@ const servedWillowStaffRow = { object_id: 8, tag: 0, body_part: 14, handness: 4,
 const servedItem1299DualRow = { object_id: 1299, tag: 0, body_part: 14, handness: 3, weapon_type: 8 };
 const servedItem253DualFistRow = { object_id: 253, tag: 0, body_part: 14, handness: 7, weapon_type: 5 };
 const shortSwordRowWithNonWeaponTag = { ...servedShortSwordRow, tag: 1 };
+const servedSmallShieldRow = { object_id: 20, tag: 0, body_part: 8, handness: 0, weapon_type: 0 };
 
 function servedWeapongrp(rows: readonly unknown[], recordCount = rows.length): ServedNativeTableRead {
   return { status: "converted", key: `table:${weapongrpTableId}`,
@@ -45,6 +47,16 @@ describe("equipped weapon animation type", () => {
     expect(readTable).not.toHaveBeenCalled();
     expect(await resolveEquippedWeaponAnimType({ "body-part:6": 26, "body-part:7": 7826 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 1 });
     expect(sortedEquippedHandSlotItemIds({ upper: 22, "body-part:6": 26, "body-part:14": 8, "body-part:8": 18, "body-part:7": 7826 })).toEqual([8, 18, 7826]);
+  });
+
+  it("gives family 1 for a sole handness 0 shield in the left hand field, as shield 20 at +0xb8 did live in the offline viewer through CharInfo (eq1-q1 d118bab8)", async () => {
+    const pinned = liveCaptures.shieldAloneWeaponType;
+    expect(liveCaptures.reports[pinned.report].slice(0, 8)).toBe("d118bab8");
+    const { handnessOfItem } = handnessOver([servedSmallShieldRow]);
+    expect(await resolveEquippedWeaponAnimType({ "body-part:8": pinned.shieldItemId }, handnessOfItem)).toEqual({ status: "resolved", weaponType: pinned.weaponType });
+    expect(await resolveEquippedWeaponAnimType({ "body-part:7": pinned.shieldItemId }, handnessOfItem))
+      .toEqual({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${pinned.shieldItemId}` });
+    expect(equippedHandSlotItemsKey({ "body-part:8": 20 })).not.toBe(equippedHandSlotItemsKey({ "body-part:7": 20 }));
   });
 
   it("uses handness, not weapon_type, for the club", async () => {

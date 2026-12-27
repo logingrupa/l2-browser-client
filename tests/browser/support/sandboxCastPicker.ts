@@ -7,6 +7,18 @@ export const sandboxCastNoteTimeout = 120_000;
 
 export interface SandboxSkillChoice { readonly skillId: number; readonly level: number; readonly key: string }
 
+const servedCatalogPath = "/l2/catalog.json";
+
+export async function servedSkillSoundRowCarriesJoin(page: Page, rowKey: string): Promise<boolean> {
+  const answer = await page.request.get(servedCatalogPath);
+  if (!answer.ok()) throw new Error(`The dev server answered ${answer.status()} for ${servedCatalogPath}.`);
+  const catalog = await answer.json() as { combatAudio?: { id: string; skillId?: unknown }[] };
+  if (!Array.isArray(catalog.combatAudio)) throw new Error(`The served ${servedCatalogPath} has no combatAudio list.`);
+  const row = catalog.combatAudio.find(record => record.id === rowKey);
+  if (row === undefined) throw new Error(`The served ${servedCatalogPath} has no ${rowKey} record.`);
+  return row.skillId !== undefined;
+}
+
 export async function openNativeWorld(page: Page): Promise<string[]> {
   const pageErrors: string[] = [];
   page.on("pageerror", error => pageErrors.push(error.message));

@@ -1,4 +1,5 @@
 import { playSoundVolumeArgument } from "./nativePlaySoundGain";
+import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 
 export const footstepNotifyBankProperties = [
   "DefaultWalkSound", "DefaultRunSound", "GrassWalkSound", "GrassRunSound",
@@ -31,6 +32,11 @@ export const animNotifySoundRandomClassDefault = {
   source: "AnimNotify_Sound.Random class default 100 (Engine.u 9b04ff5c row 10392 offset 2558811 bytes c8acacac; "
     + "Engine.dll 4dd2f63c 0x106be924 cmp edx,[edi+0x44]; jge; rea-in/20261204-footstep-fs3 q2 103a18d9)",
 } as const;
+
+export const explicitSoundNotifySource = "An AnimNotify_Sound row with its own Sound (Fighter.AnimNotify_Sound741 Breath_1, Random 5) gates on "
+  + "appRand() % 100 < Random and plays only that Sound through Engine.dll 0x106be924 (rea-in/20261204-footstep-fs3 q1 b598f8e5), confirmed "
+  + `${liveOfflineViewerCaptures}: 220 run cycles, 13 passes, each matching rand % 100 < 5 with one MHFighter_Breath_1 play at Volume 250 and radius 30, `
+  + "the clip driven at rate 3 (fs3-q1 d6c08279, dec27-breath.jsonl e9961388)";
 
 export const footstepNotifyGaps = {
   decoGrassCountUnresolved: "grass count unresolved",

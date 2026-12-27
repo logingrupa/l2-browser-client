@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-  bootsItemSourceGap, decoGrassSourceGap, describeSandboxWorldSourceGap, explicitSoundCaptureSourceGap, footstepCameraListenerSourceGap, footstepSourceGaps,
-  inheritedStepSoundBaseCaptureSourceGap, moveTypeCallerCensusSourceGap, pawnAttachmentBoneSourceGap, sandboxWorldSourceGaps, staticMeshWaterVolumeCaptureSourceGap, sectionFlamesSourceGap, stepSoundBanksSourceGap, stepVolumeSourceGap,
+  bootsItemSourceGap, decoGrassSourceGap, describeSandboxWorldSourceGap, footstepCameraListenerSourceGap, footstepSourceGaps, pawnAttachmentBoneSourceGap,
+  sandboxWorldSourceGaps, sectionFlamesSourceGap, stepSoundBanksSourceGap, stepVolumeSourceGap,
 } from "../../src/runtime/sandboxWorldSourceGaps";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 describe("sandbox world source gaps", () => {
   it("names the unserved footstep sources always and section flames only when the loaded section lists no flame placements", () => {
-    expect(footstepSourceGaps).toEqual([stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap,
-      staticMeshWaterVolumeCaptureSourceGap, pawnAttachmentBoneSourceGap, moveTypeCallerCensusSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepCameraListenerSourceGap]);
-    expect(footstepSourceGaps.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "explicit-sound-capture-incomplete",
-      "mover-blocking-volume-base-capture-pending", "static-mesh-water-volume-capture-pending", "pawn-attachment-bone-unresolved", "move-type-caller-census-incomplete",
+    expect(footstepSourceGaps).toEqual([stepSoundBanksSourceGap, pawnAttachmentBoneSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap,
+      footstepCameraListenerSourceGap]);
+    expect(footstepSourceGaps.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "pawn-attachment-bone-unresolved",
       "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-camera-listener-not-modelled"]);
     expect(sandboxWorldSourceGaps(true, null)).toEqual([...footstepSourceGaps, sectionFlamesSourceGap]);
     expect(sandboxWorldSourceGaps(false, null)).toEqual(footstepSourceGaps);
@@ -17,6 +17,15 @@ describe("sandbox world source gaps", () => {
       ...footstepSourceGaps,
       { gap: "tile-flames-plan-gap", reason: "static-mesh-materials-resource-absent" },
     ]);
+  });
+
+  it("keeps the camera listener a runtime gap and states the facts the live camera capture confirms", () => {
+    const { playSoundGain } = liveCaptures;
+    for (const pin of [liveCaptureCitation(playSoundGain), liveCaptureManifestPrefix, liveCaptures.limit, `0 at ${playSoundGain.silentAtUnits} UU from the camera`,
+      "every later update writes the same formula with the camera distance", "the OpenAL listener sits at the camera"]) {
+      expect(footstepCameraListenerSourceGap.reason).toContain(pin);
+    }
+    expect(footstepCameraListenerSourceGap.reason).not.toContain("outstanding");
   });
 
   it("describes a gap as its name followed by its reason", () => {

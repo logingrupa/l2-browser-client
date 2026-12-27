@@ -21,7 +21,7 @@ export interface NativeFootstepSurfaceSelection {
 }
 export const NATIVE_FOOTSTEP_WORLD_DEFAULT: NativeFootstepSurfaceSelection = Object.freeze({ mode: "auto", surface: "Default", variation: "random" });
 export const NATIVE_FOOTSTEP_MODE_LABELS: Readonly<Record<NativeFootstepMode, string>> = { auto: "Auto (native notify rule)", manual: "Manual", off: "Off" };
-export const footstepAttenuationStatus = "calculated from verified code, capture pending";
+export const footstepAttenuationStatus = "confirmed live in the offline viewer (fs3-q8 025d5475)";
 export const footstepAttenuationLabel = "ALAudio PlaySound gain shared with skill, combat and ambience sounds (SoundVolume × linear 50·R × OpenAL inverse clamped, "
   + `max 1000000), ${footstepAttenuationStatus} (FS-3 q8); the start distance is to the local pawn, the camera listener and per-update gain are not modelled `
   + "(footstep-camera-listener-not-modelled)";

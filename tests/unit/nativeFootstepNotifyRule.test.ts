@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fixtureText from "../fixtures/audio/footstep-notify-fs1.json?raw";
 import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
-import { explicitSoundCaptureSourceGap, stepVolumeSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
+import { stepVolumeSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 import {
   admitFootstepNotifyRow, animNotifySoundRandomClassDefault, footstepBankProperty, footstepNotifyBankProperties, footstepNotifyGaps, footstepSoundType,
-  pickMeshStepSound, resolveExplicitSoundNotify, resolveFootstepNotify,
+  explicitSoundNotifySource, pickMeshStepSound, resolveExplicitSoundNotify, resolveFootstepNotify,
   type FootstepBase, type FootstepBootsItem, type FootstepMeshStepSounds, type FootstepNotifyBankProperty, type FootstepNotifyContext,
   type FootstepNotifyResult, type FootstepNotifyRow, type FootstepPhysicsVolume, type FootstepSoundType,
 } from "../../src/audio/nativeFootstepNotifyRule";
@@ -210,10 +211,24 @@ describe("explicit Sound notify (FS-3 q1)", () => {
   const terrainContext = capturedContext(fixture.steps.find(step => step.branch === "terrainDefault")!);
   const bootedContext = { ...terrainContext, boots: bootsItemOf(armorRow(5590)) };
 
-  it("names the incomplete replay in the explicit Sound capture gap with the pinned branch, answer, capture and cycle counts", () => {
-    for (const pin of [pinned.branchAddresses[0]!, fs3Fixture.answers[pinned.answer]!.slice(0, 8), fs3Fixture.answers[pinned.capture]!.slice(0, 8),
-      `${pinned.cycles.length} of the ${pinned.requestedCycles} requested cycles`]) {
-      expect(explicitSoundCaptureSourceGap.reason).toContain(pin);
+  it("cites the pinned branch, the FS-3 answer and the 220-cycle live breath capture in the explicit Sound source", () => {
+    const { breathCycles } = liveCaptures;
+    for (const pin of [pinned.branchAddresses[0]!, fs3Fixture.answers[pinned.answer]!.slice(0, 8), liveCaptureCitation(breathCycles), liveCaptureManifestPrefix,
+      liveCaptures.limit, `${breathCycles.capture} ${breathCycles.captureSha256.slice(0, 8)}`, `${breathCycles.cycles} run cycles, ${breathCycles.passed} passes`]) {
+      expect(explicitSoundNotifySource).toContain(pin);
+    }
+  });
+
+  it("replays all 220 live breath cycles: each rand % 100 < 5 plays one MHFighter_Breath_1 at Volume 250 and radius 30, every other cycle plays nothing", () => {
+    const { breathCycles } = liveCaptures;
+    expect(breathCycles.cycleDraws).toHaveLength(breathCycles.cycles);
+    expect(breathCycles.cycleDraws.filter(([, passed]) => passed)).toHaveLength(breathCycles.passed);
+    expect([breathCycles.random, breathCycles.volume, breathCycles.radius]).toEqual([pinned.random, pinned.volume, pinned.radius]);
+    for (const [rand, passed] of breathCycles.cycleDraws) {
+      const result = resolveFootstepNotify(explicitRow, bootedContext, scriptedDraws([rand]));
+      expect(result.branch).toBe(passed ? "explicit-sound" : "gate-rejected");
+      expect(result.plays.map(play => [leafOf(play.name), play.volumeByte, play.radius])).toEqual(passed ? [[breathCycles.sound.toLowerCase(), breathCycles.volume,
+        breathCycles.radius]] : []);
     }
   });
 

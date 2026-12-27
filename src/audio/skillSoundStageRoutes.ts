@@ -1,5 +1,6 @@
 import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
-import { skillEffectDispatchPathGaps, type SkillEffectDispatchPath } from "../effects/castSkillIndex";
+import type { SkillEffectDispatchPath } from "../effects/castSkillIndex";
+import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 
 export type SkillSoundStage = 1 | 2;
 export type SkillSoundNativeActor = "init-effect-actor" | "caster";
@@ -15,8 +16,11 @@ interface SkillSoundStageCall {
 type SkillSoundStageCallRead = SkillSoundStageCall | { readonly unplayed: string } | null;
 
 export const skillSoundStages: readonly SkillSoundStage[] = [1, 2];
-export const skillSoundStageRouteGaps = ["skill-sound-stage-1-init-emitter-gate-unported", ...skillEffectDispatchPathGaps,
-  "skill-sound-stage-actor-live-capture-pending:0x104ee5a0:1184:1,3:1"] as const;
+export const skillSoundStageRouteSource = `PlaySkillSound 0x104ee5a0 confirmed ${liveOfflineViewerCaptures} (ss1-q1 65ffd6dd): Power Strike 3:1 on the legacy `
+  + "SkillEffectInit path plays stage 1 on the spawned effect actor s_u002_a, whose Location is copied from the caster just before the call, and skips "
+  + "the call when that actor fails to spawn (0x104fa6a3); stage 2 plays on the caster. Ice Bolt 1184:1 on the Agent path plays both stages on the "
+  + "caster, each stage followed by its voice member at radius 50 (M_HFighter_Element, then M_HFighter_Throw). Main members play at 250/255 and radius 40, "
+  + "each stage once per cast in three casts.";
 
 const legacyShotStatePending = 2;
 const pendingTwoVerifiedShotCaseSkillIds: ReadonlySet<number> = new Set([3, 30, 36, 48, 100, 120, 190, 223, 245, 255, 260]);

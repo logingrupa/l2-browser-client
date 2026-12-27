@@ -10,6 +10,7 @@ import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterRunAndWaitReferences,
   servedMFighterWeaponTypes,
 } from "./support/nativeAnimationFamiliesFixture";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
   ...servedMFighterHandCombatWaitWalkAndTurnReferences]));
@@ -247,7 +248,18 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
       "pawn-walk-rate-tween-untraced", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-npc-scale-unported", "pawn-run-rate-environment-speed-ratio-unported",
       "pawn-walk-run-start-threshold-unresolved", "pawn-wait-override-unported", "pawn-rider-animations-unported", "pawn-wait-dead-unported",
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
-      "pawn-locomotion-handness-above-one-undecoded", "pawn-locomotion-spawned-pawns-unported", "pawn-locomotion-live-capture-pending"]);
+      "pawn-locomotion-handness-above-one-undecoded", "pawn-locomotion-spawned-pawns-unported"]);
+  });
+
+  it("cites the live combat stance capture, Wait_1HS_MFighter to AtkWait_1HS_MFighter and back, and the forced WT_THROW action end in the action gate", () => {
+    const { combatStanceWait, forcedThrowAttack } = liveCaptures;
+    const inspection = locomotionWith().inspection();
+    for (const pin of [liveCaptureCitation(combatStanceWait), liveCaptureManifestPrefix, combatStanceWait.standingWait, combatStanceWait.combatStanceWait]) {
+      expect(inspection.source).toContain(pin);
+    }
+    const gate = inspection.namedGaps.find(gap => gap.name === "pawn-movement-action-clip-gate-untraced")?.detail;
+    expect(gate).toContain(liveCaptureCitation(forcedThrowAttack));
+    expect(gate).toContain(forcedThrowAttack.actionStopCaller);
   });
 
   it("keeps the current clip for the FMagic package that serves no animation families and names the families gaps", () => {

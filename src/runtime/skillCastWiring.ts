@@ -4,7 +4,7 @@ import { readSkillSoundRowCatalog } from "../audio/skillSoundRowSelection";
 import { wireSkillSoundStages, type SkillSoundStages, type SkillSoundStagesContext } from "../audio/skillSoundStages";
 import { loadSpawnedActorSounds } from "../audio/spawnedActorSoundCues";
 import { skillEffectDispatchPathWithoutIndex } from "../effects/castSkillIndex";
-import { unspawnedSkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
+import { failedSkillEffectActorSpawn } from "../effects/skillDispatchEffectActor";
 import type { SkillCastEffectsInspection, SkillCastInspection, SkillCastPresentation } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 
@@ -76,7 +76,11 @@ export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring 
   const animation = wireSkillCastAnimation(context);
   const unsubscribeEffectStages = presentation === null ? () => undefined : animation.subscribeStages(notice => presentation.observeStage(notice));
   const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, stageTransitions: animation,
-    initEffectActorFollower: event => presentation === null ? () => unspawnedSkillEffectActorLocation : presentation.initEffectActorFollower(event),
+    initEffectActorFollower: event => {
+      if (presentation !== null) return presentation.initEffectActorFollower(event);
+      const unavailable = failedSkillEffectActorSpawn(presentationFailure ?? skillCastPresentationMissingReason);
+      return () => unavailable;
+    },
     effectDispatchPath: skill => presentation === null ? skillEffectDispatchPathWithoutIndex(presentationFailure ?? skillCastPresentationMissingReason)
       : presentation.effectDispatchPath(skill) });
   return {

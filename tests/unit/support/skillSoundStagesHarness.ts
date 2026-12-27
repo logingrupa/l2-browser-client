@@ -3,7 +3,7 @@ import type { SkillCastStageNotice } from "../../../src/animation/skillCastAnima
 import type { SkillCastStageTransition } from "../../../src/animation/skillCastStageRunner";
 import type { SkillEffectDispatchPath } from "../../../src/effects/castSkillIndex";
 import type { SkillCastEvent } from "../../../src/effects/skillCastPresentation";
-import { unspawnedSkillEffectActorLocation, type SkillEffectActorLocation } from "../../../src/effects/skillDispatchEffectActor";
+import type { SkillEffectActorLocation } from "../../../src/effects/skillDispatchEffectActor";
 import type { SpawnedActorSoundsOutcome } from "../../../src/audio/spawnedActorSoundCues";
 import { readSkillSoundRowCatalog } from "../../../src/audio/skillSoundRowSelection";
 import { wireSkillSoundStages, type SkillSoundStagesContext } from "../../../src/audio/skillSoundStages";
@@ -22,6 +22,7 @@ export const shotTransition: Extract<SkillCastStageTransition, { kind: "shot" }>
 export const reviewedFighterMeshClass = "LineageWarrior.MFighter";
 export const legacyDispatchPath: SkillEffectDispatchPath = { status: "legacy", evidence: "fixture legacy SkillEffectInit route" };
 export const agentDispatchPath: SkillEffectDispatchPath = { status: "agent", evidence: "fixture Agent TriggerCasting route" };
+export const spawnedInitEffectActorAtCaster: SkillEffectActorLocation = { status: "following", location: { x: 1, y: 2, z: 3 } };
 
 export interface FakeVoice extends WorldAudioVoice {
   readonly options: WorldAudioVoiceOptions;
@@ -57,7 +58,7 @@ export function wireSounds(patch: Partial<SkillSoundStagesContext> = {}) {
   const castListeners: ((event: WorldEvent) => void)[] = [], stageListeners: ((notice: SkillCastStageNotice) => void)[] = [];
   const { mixer, voices } = fakeMixer();
   const state = { caster: { x: 1, y: 2, z: 3 } as WorldPosition | null, listener: [1, 2, 3] as WorldAudioVector | null, now: 10,
-    initEffectActor: unspawnedSkillEffectActorLocation as SkillEffectActorLocation };
+    initEffectActor: spawnedInitEffectActorAtCaster };
   const loadRowBundle = vi.fn((_entityCatalogKey: string) => Promise.resolve<SpawnedActorSoundsOutcome>({ bundle: servedPowerStrikeRowBundle(), reason: null }));
   const sounds = wireSkillSoundStages({
     adapter: { subscribe: listener => { castListeners.push(listener); return () => { castListeners.splice(castListeners.indexOf(listener), 1); }; } },

@@ -10,6 +10,7 @@ import { pawnAttachmentBoneSourceGap } from "../../src/runtime/sandboxWorldSourc
 import type { FootstepMeshStepSounds } from "../../src/audio/nativeFootstepNotifyRule";
 import { fixtureTileId } from "../fixtures/movement/movementCollisionFixtures";
 import { boxVolumeWorld, pawnRules, physicsBox, waterBox } from "../fixtures/movement/pawnWorldFixtures";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const woodSlots: FootstepMeshStepSounds = ["stepsound.Wood.wood_walk_01", "stepsound.Wood.wood_walk_02", "stepsound.Wood.Wood_Walk_03"];
 const meshStepSounds = (placementId: string) => placementId === "interlude:20_20.StaticMeshActor1910" ? woodSlots : null;
@@ -52,6 +53,14 @@ describe("footstep Base from the movement floor", () => {
     for (const base of bases) {
       expect(resolveFootstepNotify(syntheticFootstepNotifyRow(), terrainFootstepContext({ base, moveByte: 1 }), () => 0))
         .toMatchObject({ branch: "actor-default", gaps: [], plays: [{ layer: "surface", name: "StepSound.DefaultActorWalkSound.0" }] });
+    }
+  });
+
+  it("cites the live natural Base capture on two movers and two blocking volumes, whose 23 steps played the actor fallback Stone_Hard_Walk", () => {
+    const { inheritedStepSoundBases } = liveCaptures;
+    for (const pin of [liveCaptureCitation(inheritedStepSoundBases), liveCaptureManifestPrefix, liveCaptures.limit, ...inheritedStepSoundBases.bases,
+      `all ${inheritedStepSoundBases.steps} step notifies took the actor fallback and played ${inheritedStepSoundBases.sound}`]) {
+      expect(inheritedStepSoundDataSource).toContain(pin);
     }
   });
 });
@@ -107,5 +116,18 @@ describe("GetPhysicsVolume Base shortcut (FS-3 q4)", () => {
       .toMatchObject({ footVolume: { water: true }, bodyVolume: defaultPhysicsVolume });
     expect(footstepNotifyContextOfPawn({ ...inputs, floor: pawnFloor }))
       .toMatchObject({ footVolume: { water: null }, bodyVolume: { water: null } });
+  });
+
+  it("plays the actor fallback dry, the water bank with only the foot wet and nothing with foot and body wet on a static mesh Base without slots, as measured live", () => {
+    const { staticMeshWaterSteps } = liveCaptures;
+    const floor = { primitive: staticMesh, placementId: `interlude:20_20.${staticMeshWaterSteps.base}` };
+    const stepAt = (z: number) => resolveFootstepNotify(syntheticFootstepNotifyRow(), footstepNotifyContextOfPawn({ gait: "run", floor, location: { x: 0, y: 0, z },
+      collisionHeight: 39, isLocalPawn: true, meshStepSounds, world: boxVolumeWorld([water]), rules: pawnRules }), () => 0);
+    expect([200, 20, -50].map(z => stepAt(z).branch)).toEqual(["actor-default", "water", "water-silent"]);
+    expect([200, 20, -50].map(z => stepAt(z).plays.length)).toEqual([1, 1, 0]);
+    for (const pin of [liveCaptureCitation(staticMeshWaterSteps), liveCaptureManifestPrefix, staticMeshWaterSteps.base, ...staticMeshWaterSteps.volumes,
+      staticMeshWaterSteps.missingFloorVolume]) {
+      expect(physicsVolumeBaseShortcutSource).toContain(pin);
+    }
   });
 });
