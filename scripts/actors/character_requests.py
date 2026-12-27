@@ -23,6 +23,8 @@ CHARACTER_CLASS_SOURCES_RELATIVE_PATH = 'docs/parts/player-characters/character-
 CLASS_SOURCES_ROUTE = 'character-class-sources'
 ADOPTED_CLASS_SOURCES_VERDICT, NOT_DECIDED_CLASS_SOURCES_VERDICT = 'adopted', 'not-decided'
 HEAD_BONE_FIELD, RIGHT_HAND_BONE_FIELD, SUB_MESHES_FIELD, CLASS_MESH_FIELD = 'HeadBone', 'RightHandBone', 'SubMeshes', 'Mesh'
+LEFT_HAND_BONE_FIELD, RIGHT_ARM_BONE_FIELD, LEFT_ARM_BONE_FIELD = 'LeftHandBone', 'RightArmBone', 'LeftArmBone'
+ACTOR_CLASS_DEFAULT_BONE_FIELDS = (HEAD_BONE_FIELD, RIGHT_HAND_BONE_FIELD, LEFT_HAND_BONE_FIELD, RIGHT_ARM_BONE_FIELD, LEFT_ARM_BONE_FIELD)
 COLLISION_SOURCE_FIELDS = (('collisionRadius', 'CollisionRadius'), ('collisionHeight', 'CollisionHeight'))
 DRAW_SCALE_FIELD, DRAW_SCALE_3D_FIELD, PRE_PIVOT_FIELD = 'DrawScale', 'DrawScale3D', 'PrePivot'
 VECTOR_AXES = ('X', 'Y', 'Z')
@@ -348,7 +350,7 @@ def character_profile_fields(actor_class, read_class_definition, animation_famil
     presentation = presentation_from_class_chain(actor_class['class'], read_class_definition)
     class_defaults = {'class': actor_class['class'], 'classPackageSha256': actor_class['packageSha256'],
                       **{field: bone_from_class_chain(actor_class['class'], field, read_class_definition)
-                         for field in (HEAD_BONE_FIELD, RIGHT_HAND_BONE_FIELD)}}
+                         for field in ACTOR_CLASS_DEFAULT_BONE_FIELDS}}
     families_of_class = animation_families_of_class(animation_families, actor_class['class'])
     profile_values = profile_weapon_type_slot(families_of_class)['values']
     unsourced_reasons = [ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + field for field in PROFILE_REQUIRED_FAMILY_FIELDS if profile_values.get(field) is None]

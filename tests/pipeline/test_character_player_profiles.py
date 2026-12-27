@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors.character_player_profiles import (CLIP_NAME_CASE_RULE, CharacterPlayerProfileError, actor_scale, bound_family_clip,
                                               character_player_profile, clip_binding_reason, family_clip_binding)
-from actors.character_requests import character_profile_fields
+from actors.character_requests import ACTOR_CLASS_DEFAULT_BONE_FIELDS, character_profile_fields
 from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, profile_shape, stored_player_profiles,
                                             write_player_profile_pack)
 from test_character_requests import (CLASS_PACKAGE_SHA256, JOINED_CLASS, SYNTHETIC_HAND_VALUES, class_definitions, joined_actor_class,
@@ -122,20 +122,22 @@ class CharacterPlayerProfileTests(unittest.TestCase):
         self.assertFalse([line for line in limitations if 'undecoded' in line or 'unbound' in line])
 
     def test_the_source_evidence_carries_the_class_defaults_with_the_bones_the_hand_anchor_reads(self):
-        bones = {'HeadBone': 'Synthetic_Head', 'RightHandBone': 'Synthetic_R_Hand'}
+        bones = {'HeadBone': 'Synthetic_Head', 'RightHandBone': 'Synthetic_R_Hand', 'LeftHandBone': 'Synthetic_L_Hand',
+                 'RightArmBone': 'Synthetic_R_Arm', 'LeftArmBone': None}
         boned = {**ACTOR_CHAIN, JOINED_CLASS: {**ACTOR_CHAIN[JOINED_CLASS], 'properties': {**ACTOR_CHAIN[JOINED_CLASS]['properties'], **bones}}}
         profile = generated_profile(0, fields=profile_fields(boned))
         profile_shape(profile)
         self.assertEqual(profile['sourceEvidence']['actorClassDefaults'], {'class': JOINED_CLASS, 'classPackageSha256': CLASS_PACKAGE_SHA256, **bones})
         self.assertEqual(generated_profile(0)['sourceEvidence']['actorClassDefaults'],
-                         {'class': JOINED_CLASS, 'classPackageSha256': CLASS_PACKAGE_SHA256, 'HeadBone': None, 'RightHandBone': None})
+                         {'class': JOINED_CLASS, 'classPackageSha256': CLASS_PACKAGE_SHA256, **dict.fromkeys(ACTOR_CLASS_DEFAULT_BONE_FIELDS)})
 
     def test_class_defaults_with_another_shape_a_bad_identity_or_an_empty_bone_are_refused(self):
         fields = profile_fields()
         defaults = fields['actorClassDefaults']
-        for changed in ({key: value for key, value in defaults.items() if key != 'RightHandBone'}, {**defaults, 'Mesh': None},
+        for changed in ({key: value for key, value in defaults.items() if key != 'RightHandBone'},
+                        {key: value for key, value in defaults.items() if key != 'LeftHandBone'}, {**defaults, 'Mesh': None},
                         {**defaults, 'class': 'SyntheticFighter'}, {**defaults, 'classPackageSha256': 'E' * 64}, {**defaults, 'RightHandBone': ''},
-                        {**defaults, 'HeadBone': 7}, None):
+                        {**defaults, 'LeftArmBone': ''}, {**defaults, 'RightArmBone': ['Shield_R_Bone']}, {**defaults, 'HeadBone': 7}, None):
             with self.subTest(changed=changed), self.assertRaisesRegex(CharacterPlayerProfileError, 'character:0 actorClassDefaults'):
                 generated_profile(0, fields={**fields, 'actorClassDefaults': changed})
 

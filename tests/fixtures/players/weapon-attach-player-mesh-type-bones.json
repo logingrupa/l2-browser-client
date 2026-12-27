@@ -1,0 +1,152 @@
+{
+ "schemaVersion": 1,
+ "kind": "weapon-attach-player-mesh-type-bones",
+ "source": {
+  "file": "C:/laragon/l2b-orchestration/rea-in/20261113-roadmap/weapon-attach-bones.json",
+  "sha256": "5b6911bb2f1e09c9347d53105f4ce007f578c60eb2a46c874a47f1515d31b6c2",
+  "question": "Phase 3 Q7: weapon attachment bones and transforms",
+  "section": "playerMeshTypes[].boneProperties[].name"
+ },
+ "classes": [
+  {
+   "meshType": 0,
+   "class": "LineageWarrior.MFighter",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 1,
+   "class": "LineageWarrior.FFighter",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 2,
+   "class": "LineageWarrior.MDarkElf",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 3,
+   "class": "LineageWarrior.FDarkElf",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 4,
+   "class": "LineageWarrior.MDwarf",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 5,
+   "class": "LineageWarrior.FDwarf",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 6,
+   "class": "LineageWarrior.MElf",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 7,
+   "class": "LineageWarrior.FElf",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 8,
+   "class": "LineageWarrior.MMagic",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 9,
+   "class": "LineageWarrior.FMagic",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 10,
+   "class": "LineageWarrior.MOrc",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 11,
+   "class": "LineageWarrior.FOrc",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 12,
+   "class": "LineageWarrior.MShaman",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  },
+  {
+   "meshType": 13,
+   "class": "LineageWarrior.FShaman",
+   "boneProperties": {
+    "RightHandBone": "Weapon_R_Bone",
+    "LeftHandBone": "Weapon_L_Bone",
+    "RightArmBone": "Shield_R_Bone",
+    "LeftArmBone": "Shield_L_Bone"
+   }
+  }
+ ]
+}
