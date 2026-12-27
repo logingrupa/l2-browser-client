@@ -36,7 +36,7 @@ export interface SeamCrossingCheck {
   readonly ticks: readonly Sm1WalkTick[];
   readonly strip: TileSeamStrip;
   readonly bandHalfWidth: number;
-  readonly floorBandMaximum: number;
+  readonly floorGapBandWidth: number;
   readonly borderQuadEdgeBitsServed: boolean;
 }
 
@@ -88,14 +88,14 @@ export function nativeWalkingZAt(ticks: readonly Sm1WalkTick[], x: number): numb
 
 const describeX = (x: number) => x.toFixed(2);
 
-function walkingFrameFindings(frames: readonly BorderWalkFrame[], ticks: readonly Sm1WalkTick[], floorBandMaximum: number): string[] {
+function walkingFrameFindings(frames: readonly BorderWalkFrame[], ticks: readonly Sm1WalkTick[], floorGapBandWidth: number): string[] {
   return frames.flatMap(frame => {
     if (frame.mode !== "walking" || frame.floorKind !== "terrain" || frame.heldReason !== null) {
       return [`frame at X ${describeX(frame.x)} is ${frame.mode} on ${frame.floorKind ?? "no floor"}${frame.heldReason === null ? "" : `, held ${frame.heldReason}`}`];
     }
     const nativeZ = nativeWalkingZAt(ticks, frame.x);
-    if (nativeZ === null || Math.abs(frame.z - nativeZ) <= floorBandMaximum) return [];
-    return [`frame at X ${describeX(frame.x)} has Z ${frame.z.toFixed(3)}, native ${nativeZ.toFixed(3)}, outside the ${floorBandMaximum} floor band`];
+    if (nativeZ === null || Math.abs(frame.z - nativeZ) <= floorGapBandWidth) return [];
+    return [`frame at X ${describeX(frame.x)} has Z ${frame.z.toFixed(3)}, native ${nativeZ.toFixed(3)}, outside the ${floorGapBandWidth} floor gap band`];
   });
 }
 
@@ -116,7 +116,7 @@ export function seamCrossingFindings(check: SeamCrossingCheck): string[] {
   } else if (!isInsideStrip(strip, miss.location.x)) {
     findings.push(`the first floor miss at X ${describeX(miss.location.x)} lies outside the strip X ${strip.westX}..${strip.eastX}`);
   }
-  return [...findings, ...walkingFrameFindings(checkedFrames, check.ticks, check.floorBandMaximum)];
+  return [...findings, ...walkingFrameFindings(checkedFrames, check.ticks, check.floorGapBandWidth)];
 }
 
 export function tileBorderFallFindings(check: TileBorderFallCheck): string[] {

@@ -17,7 +17,7 @@ const walkingFrame = (x: number, z: number, lastFloorMiss: BorderWalkFloorMiss |
 const floorMissAt = (x: number, y = 0): BorderWalkFloorMiss => ({ location: { x, y, z: 0 }, terrainWindowOrigin: { x: -16384, y: 65536 } });
 
 function westwardCheck(frames: readonly BorderWalkFrame[], borderQuadEdgeBitsServed: boolean): SeamCrossingCheck {
-  return { frames, startFloorMiss: null, start: [500, 0], to: [-600, 0], ticks: nativeTicks, strip, bandHalfWidth: 384, floorBandMaximum: 2.4, borderQuadEdgeBitsServed };
+  return { frames, startFloorMiss: null, start: [500, 0], to: [-600, 0], ticks: nativeTicks, strip, bandHalfWidth: 384, floorGapBandWidth: 0.5, borderQuadEdgeBitsServed };
 }
 
 describe("tile border walk rules", () => {
@@ -63,7 +63,7 @@ describe("tile border walk rules", () => {
     expect(seamCrossingFindings(westwardCheck([walkingFrame(100, 140), walkingFrame(-200, 170, floorMissAt(-200))], false))).toEqual([
       "the first floor miss at X -200.00 lies outside the strip X -128..0"]);
     expect(seamCrossingFindings(westwardCheck([walkingFrame(100, 145), walkingFrame(-50, 150, floorMissAt(-50))], false))).toEqual([
-      "frame at X 100.00 has Z 145.000, native 140.000, outside the 2.4 floor band"]);
+      "frame at X 100.00 has Z 145.000, native 140.000, outside the 0.5 floor gap band"]);
   });
 
   it("requires walking on terrain over the whole band and no miss in it once the border quad bits are served", () => {

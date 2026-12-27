@@ -33,7 +33,7 @@ function movementRule(id: string): number {
   if (row === undefined) throw new Error(`movement-native-rules.json has no row ${id}`);
   return row.value;
 }
-const floorBandMaximum = movementRule("movement.floorBand.maximum");
+const floorGapBandWidth = movementRule("movement.floorBand.maximum") - movementRule("movement.floorBand.minimum");
 const seamBandQuadsEachSide = 3;
 const legTimeout = 90_000;
 const settlesPerLeg = 3;
@@ -105,11 +105,11 @@ async function walkSeamCapture(page: Page, baseUrl: string, walk: Sm1Walk, viewp
       if (legWindowFinding !== null) { findings.push(legWindowFinding); continue; }
       if (edgeBitsServed === null) continue;
       findings.push(...seamCrossingFindings({ frames: sampled.frames, startFloorMiss, start: [leg.start[0], leg.start[1]], to: leg.to, ticks: leg.ticks, strip,
-        bandHalfWidth, floorBandMaximum, borderQuadEdgeBitsServed: edgeBitsServed }).map(finding => `${leg.label}: ${finding}`));
+        bandHalfWidth, floorGapBandWidth, borderQuadEdgeBitsServed: edgeBitsServed }).map(finding => `${leg.label}: ${finding}`));
     }
   } finally {
     writeBorderWalkRecord(`${sm1WalkFileStem(walk)}-${walk.mainTileId}-${viewportName}`, { walk: walk.file, mainTileId: walk.mainTileId, westTileId, eastTileId, strip,
-      bandHalfWidth, floorBandMaximum, setupWindowOrigin: setupLevel.windowOrigin, legs: legRecords, findings });
+      bandHalfWidth, floorGapBandWidth, setupWindowOrigin: setupLevel.windowOrigin, legs: legRecords, findings });
   }
   expect(findings).toEqual([]);
   expect(pageErrors).toEqual([]);
