@@ -187,7 +187,7 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
         shutil.rmtree(self.source_root / HISTORY_FOLDER)
         with self.assertRaisesRegex(ColdArtifactsError, 'is missing and its pointer .* does not name a finished relocation'):
             self.relocate()
-        self.assertEqual(main(['--from', str(self.source_root), '--to', str(self.target_root), '--pointer', str(self.pointer)]), 1)
+        self.assertEqual(main(self.command_line()), 1)
 
     def test_a_target_folder_holding_files_this_relocation_did_not_write_is_refused(self):
         write_file(self.target_root / HISTORY_FOLDER / RESTORED_COLD_MANIFEST_NAME, b'{}')
@@ -212,10 +212,10 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
     def test_the_d_floor_refuses_a_relocation_before_any_copy_and_the_plan_shows_it(self):
         d_drive = d_drive_with_free_bytes(self, D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR + 1000)
         with patch.object(cold_file_moves, 'SSD_COLD_ROOT_DRIVES', ('D:', 'E:')):
-            plan = planned_relocation(self.source_root, D_DRIVE_TEST_ROOT, [self.pointer])
+            plan = planned_relocation(self.source_root, D_DRIVE_TEST_ROOT, [self.pointer], [LISTED_FOLDER])
             self.assertEqual((plan['freeSpace']['coldFreeBytesFloor'], plan['freeSpace']['coldFloorRefusesTheMove']), (D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, True))
             with self.assertRaisesRegex(ColdArtifactsError, 'exceed the .* free bytes of .*: ask the owner for room on an SSD'):
-                relocate_cold_root(self.source_root, D_DRIVE_TEST_ROOT, [self.pointer])
+                relocate_cold_root(self.source_root, D_DRIVE_TEST_ROOT, [self.pointer], [LISTED_FOLDER])
         self.assertEqual(d_drive.writes, [])
         self.assertTrue((self.source_root / HISTORY_FOLDER / 'actors/first.bin').is_file())
 

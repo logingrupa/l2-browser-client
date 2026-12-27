@@ -87,10 +87,14 @@ class ColdRootRelocationFixture(unittest.TestCase):
         return requested
 
     def relocate(self, pointers=None):
-        return relocate_cold_root(self.source_root, self.target_root, [self.pointer] if pointers is None else pointers)
+        return relocate_cold_root(self.source_root, self.target_root, [self.pointer] if pointers is None else pointers, [LISTED_FOLDER])
 
     def plan(self, pointers=None):
-        return planned_relocation(self.source_root, self.target_root, [self.pointer] if pointers is None else pointers)
+        return planned_relocation(self.source_root, self.target_root, [self.pointer] if pointers is None else pointers, [LISTED_FOLDER])
+
+    def command_line(self, *flags):
+        return ['--from', str(self.source_root), '--to', str(self.target_root), '--pointer', str(self.pointer),
+                '--folder-without-manifest', LISTED_FOLDER, *flags]
 
     def write_pointer(self, name, cold_folder):
         pointer = self.root / 'other-checkout' / 'artifacts' / 'cold-moves' / name

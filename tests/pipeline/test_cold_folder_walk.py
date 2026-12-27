@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store.cold_folder_walk import is_marker_leftover, remove_emptied_directories, reserved_name_of, walked_folder
+from native_store.cold_folder_walk import is_marker_leftover, remove_emptied_directories, walked_folder
+from native_store.cold_move_manifest import reserved_name_of
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError
 from support.shared_lane_fixture import write_file
 

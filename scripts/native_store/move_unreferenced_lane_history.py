@@ -18,7 +18,8 @@ from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsE
                                           plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_cold_root_on_an_ssd,
                                           require_ssd_cold_root_drive_letter)
 from native_store.cold_move_manifest import (LANE_HISTORY_MOVE_KIND, bytes_already_in_cold_folder, cold_folder_to_resume,
-                                             cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore)
+                                             cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest,
+                                             require_no_reserved_names, run_cold_folder_restore)
 from native_store.cold_move_schedule import start_cold_move_window_guard
 from native_store.converter_cache_identity import CONVERTER_IDENTITY_RULE
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, LANE_STORES_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError,
@@ -131,6 +132,7 @@ def plan_lane_history(checkout, move_linked_stale_folders=False, with_served_pru
     cold_root = None if cold_root is None else require_cold_root_on_an_ssd(cold_root)
     checkout, lane_stores_root = require_history_checkout(checkout)
     survey = survey_lane_history(checkout, lane_stores_root, lane_names_of(lane_stores_root), move_linked_stale_folders)
+    require_no_reserved_names(survey.movable)
     report = {**history_report(lane_stores_root, survey, True, cold_root, plan_runs_in_any_window), 'moveLinkedStaleFolders': move_linked_stale_folders,
               'unreferencedKeptByHolder': kept_holder_breakdown(lane_stores_root, survey.references_by_lane, survey.served, survey.kept)}
     if names_out is not None:

@@ -9,18 +9,18 @@ import shutil
 from native_store.canonical_json import canonical_json_bytes
 from native_store.cold_file_moves import (ColdArtifactsError, require_cold_root_on_an_ssd, require_ssd_cold_root_drive_letter,
                                           require_unredirected_location, surveyed_file)
-from native_store.cold_folder_walk import TEMPORARY_FILE_SUFFIX, is_marker_leftover, reserved_name_of, walked_folder
+from native_store.cold_folder_walk import is_marker_leftover, walked_folder
 from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES,
                                              LANE_HISTORY_MOVE_KIND, RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME,
-                                             RESTORED_COLD_MANIFEST_NAME, SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder,
-                                             read_cold_manifest_and_bytes)
+                                             RESTORED_COLD_MANIFEST_NAME, SERVED_PRUNE_MOVE_KIND, TEMPORARY_FILE_SUFFIX,
+                                             bytes_already_in_cold_folder, read_cold_manifest_and_bytes, reserved_name_of)
 from native_store.store_paths import is_reparse_entry
 from native_store.durable_cold_copies import sha256_of_file_from_disk
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from native_store.verified_file_writes import sha256_hex
 
 RELOCATED_FILES_LISTING_SCHEMA_VERSION = 1
-LISTING_BYTES_PER_ROW_BEYOND_ITS_NAME = 200
+LISTING_BYTES_PER_NAME_BEYOND_ITS_TEXT = 200
 COLD_MOVE_KINDS = (COLD_ARTIFACTS_MOVE_KIND, LANE_HISTORY_MOVE_KIND, SERVED_PRUNE_MOVE_KIND)
 SHA256_TEXT = re.compile(r'[0-9a-f]{64}')
 ROWS_PER_WINDOW_CHECK = 1000
@@ -46,7 +46,8 @@ class RelocatedFolder:
     def metadata_bytes(self):
         if self.manifest is not None:
             return len(self.pointer_bytes)
-        return sum(len(file.relative.encode()) + LISTING_BYTES_PER_ROW_BEYOND_ITS_NAME for file in self.surveyed)
+        listed_names = (*(file.relative for file in self.surveyed), *self.empty_directories)
+        return sum(len(name.encode()) + LISTING_BYTES_PER_NAME_BEYOND_ITS_TEXT for name in listed_names)
 
 
 def normalized(path):
@@ -122,25 +123,49 @@ def children_refusing_links(folder):
     return children
 
 
-def folders_to_relocate(source_root, target_root, pointer_paths):
+def folder_key(relative):
+    return normalized(relative).replace(os.sep, '/')
+
+
+def confirmed_folders_by_key(folders_without_manifest, pointed):
+    confirmed = {}
+    for name in folders_without_manifest:
+        parts = PureWindowsPath(name).parts
+        if len(parts) != 2 or PureWindowsPath(name).anchor or any(part.endswith(('.', ' ')) for part in parts):
+            raise ColdArtifactsError(f'--folder-without-manifest {name} is not a <checkout>/<folder> of the old cold root')
+        relative = '/'.join(parts)
+        if folder_key(relative) in pointed:
+            raise ColdArtifactsError(f'{relative} is named by --folder-without-manifest and by the pointer {pointed[folder_key(relative)][0]}')
+        confirmed[folder_key(relative)] = relative
+    return confirmed
+
+
+def folders_to_relocate(source_root, target_root, pointer_paths, folders_without_manifest):
     pointed, folders = read_pointers(pointer_paths, source_root, target_root), []
+    confirmed = confirmed_folders_by_key(folders_without_manifest, pointed)
     for checkout_folder in children_refusing_links(source_root) if source_root.is_dir() else []:
         for folder in children_refusing_links(checkout_folder) if checkout_folder.is_dir() else [checkout_folder]:
             if not folder.is_dir():
                 raise ColdArtifactsError(f'{folder} is not a cold folder at <root>/<checkout>/<folder>, so the relocation leaves nothing behind unasked')
             relative = folder.relative_to(source_root).as_posix()
-            pointer = pointed.pop(normalized(relative).replace(os.sep, '/'), None)
+            pointer, is_confirmed = pointed.pop(folder_key(relative), None), confirmed.pop(folder_key(relative), None) is not None
             if pointer is not None:
                 folders.append(RelocatedFolder(relative, folder, target_root / relative, *pointer[:3]))
             elif (folder / COLD_MANIFEST_NAME).exists():
                 raise ColdArtifactsError(f'{folder} holds a cold manifest but no --pointer names it; pass its pointer so it is rewritten too')
-            else:
+            elif (folder / RESTORED_COLD_MANIFEST_NAME).exists():
                 folders.append(RelocatedFolder(relative, folder, target_root / relative))
-                if (folder / RESTORED_COLD_MANIFEST_NAME).exists():
-                    folders[-1].state = RESTORED_LEFT_IN_PLACE
+                folders[-1].state = RESTORED_LEFT_IN_PLACE
+            elif is_confirmed or (folder / RELOCATED_FILES_LISTING_NAME).is_file():
+                folders.append(RelocatedFolder(relative, folder, target_root / relative))
+            else:
+                raise ColdArtifactsError(f'{folder} holds no cold manifest and no relocated files listing. An unfinished cold move looks like this: finish '
+                                         f'it with the move tool that started it, or delete its copies once their sources are confirmed in the checkout. '
+                                         f'Pass --folder-without-manifest {relative} only when these files are the finished result of a move by hand')
     for pointer_path, manifest, pointer_bytes, relative_parts in pointed.values():
         relative = '/'.join(relative_parts)
         folders.append(RelocatedFolder(relative, source_root / relative, target_root / relative, pointer_path, manifest, pointer_bytes))
+    folders += [RelocatedFolder(relative, source_root / relative, target_root / relative) for relative in confirmed.values()]
     return sorted(folders, key=lambda folder: normalized(folder.relative))
 
 
@@ -265,13 +290,25 @@ def interrupted_write_leftovers(folder, target_files):
     return leftovers
 
 
+def folder_levels(relative):
+    parts = relative.split('/')
+    return ['/'.join(parts[:depth]) for depth in range(1, len(parts) + 1)]
+
+
+def files_in_place_of_empty_directories(folder, target_files):
+    file_names = {os.path.normcase(path.relative_to(folder.target_folder)) for path in target_files}
+    levels = sorted({level for relative in folder.empty_directories for level in folder_levels(relative)})
+    return [f'{folder.target_folder / level} is a file where the relocation recreates an empty folder' for level in levels
+            if os.path.normcase(level) in file_names]
+
+
 def target_walk_problems(folder, require_before_next_window):
     try:
         walked = walked_folder(folder.target_folder, require_before_next_window)
     except ColdArtifactsError as error:
         return [str(error)]
     folder.target_leftovers = interrupted_write_leftovers(folder, walked.files)
-    return []
+    return files_in_place_of_empty_directories(folder, set(walked.files) - set(folder.target_leftovers))
 
 
 def target_problems(folder, require_before_next_window):
@@ -283,11 +320,11 @@ def target_problems(folder, require_before_next_window):
 
 
 def missing_source_problems(folder, require_before_next_window):
-    if folder.manifest is None or not folder_is_committed(folder):
-        return [f'{folder.source_folder} is missing and its pointer {folder.pointer_path} does not name a finished relocation to '
-                f'{folder.target_folder}']
+    if not folder_is_committed(folder):
+        record = f'its pointer {folder.pointer_path}' if folder.manifest is not None else folder.target_folder / RELOCATED_FILES_LISTING_NAME
+        return [f'{folder.source_folder} is missing and {record} does not name a finished relocation to {folder.target_folder}']
     problems = []
-    for index, (relative, row) in enumerate(folder.copy_rows().items()):
+    for index, (relative, row) in enumerate(removal_rows(folder).items()):
         if index % ROWS_PER_WINDOW_CHECK == 0:
             require_before_next_window()
         target = folder.target_folder / relative

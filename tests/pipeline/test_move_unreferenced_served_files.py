@@ -90,6 +90,12 @@ class ServedStorePruneTests(unittest.TestCase):
                                               '.': {'files': 1, 'bytesCopied': len(OLD_TEXTURE_PAYLOAD)}})
         self.assertEqual(report['freeSpace']['hotFreeBytesAfter'] - report['freeSpace']['hotFreeBytes'], len(OLD_MODEL_PAYLOAD))
 
+    def test_a_plan_refuses_a_movable_name_that_cold_folders_keep_for_themselves_and_writes_no_names_list(self):
+        reserved = write_file(self.served_root / 'models' / 'old' / 'cold-manifest.json', b'an old served file')
+        with self.assertRaisesRegex(ColdArtifactsError, 'carries the name cold-manifest.json that cold folders keep for their own files .1 such files.'):
+            plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, names_out=self.approved_names)
+        self.assertEqual((self.approved_names.exists(), reserved.read_bytes()), (False, b'an old served file'))
+
     def test_another_catalog_or_a_store_that_is_not_the_main_checkout_public_l2_is_refused(self):
         with self.assertRaisesRegex(ColdArtifactsError, 'not the expected ' + '0' * 64 + '; nothing moves$'):
             plan_served_prune(self.served_root, '0' * 64, self.script_checkout)

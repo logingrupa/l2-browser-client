@@ -169,6 +169,13 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assertEqual((report['contentFoldersMoved'], report['contentFoldersKeptWhole'], report['unreferencedNamesKept'],
                           report['servedCatalogSha256']), (1, 1, 5, sha256_hex((self.served_root / 'catalog.json').read_bytes())))
 
+    def test_a_plan_refuses_a_movable_name_that_cold_folders_keep_for_themselves_and_writes_no_names_list(self):
+        reserved = write_file(self.lane_stores / 'actors' / 'l2' / 'old' / 'cold-manifest.json', b'an old lane file')
+        names_path = self.temporary_root / 'approved' / 'refused-names.tsv'
+        with self.assertRaisesRegex(ColdArtifactsError, 'carries the name cold-manifest.json that cold folders keep for their own files .1 such files.'):
+            plan_lane_history(self.lane_checkout, names_out=names_path)
+        self.assertEqual((names_path.exists(), reserved.read_bytes()), (False, b'an old lane file'))
+
     def test_a_plan_names_the_kept_name_that_holds_each_unreferenced_file_and_the_records_that_reach_it(self):
         holders = plan_lane_history(self.lane_checkout)['unreferencedKeptByHolder']
         outside_holders = [holder for holder in holders if holder.startswith('outside the lane stores: ')]

@@ -63,7 +63,7 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
         self.assertEqual((report['bytesToCopy'], report['freeSpace']['bytesAlreadyOnColdRoot']),
                          (HISTORY_BYTES + LISTED_BYTES + len(self.pointer_bytes) + listing_bytes_bound, 0))
         self.assertEqual((self.target_root.exists(), self.pointer.read_bytes()), (False, self.pointer_bytes))
-        self.assertEqual(main(['--from', str(self.source_root), '--to', str(self.target_root), '--pointer', str(self.pointer), '--plan']), 0)
+        self.assertEqual(main(self.command_line('--plan')), 0)
 
     def test_a_copy_that_differs_from_its_manifest_refuses_only_its_folder_and_keeps_its_pointer_and_source(self):
         (self.source_root / HISTORY_FOLDER / 'world/second.bin').write_bytes(payload_of('flipped history file', 3000))
@@ -72,7 +72,7 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
         self.assertIn('not its pin', report['results'][0]['problems'][0])
         self.assertEqual((self.pointer.read_bytes(), (self.source_root / HISTORY_FOLDER / 'actors/first.bin').is_file()), (self.pointer_bytes, True))
         self.assertFalse((self.target_root / HISTORY_FOLDER / COLD_MANIFEST_NAME).exists())
-        self.assertEqual(main(['--from', str(self.source_root), '--to', str(self.target_root), '--pointer', str(self.pointer)]), 1)
+        self.assertEqual(main(self.command_line()), 1)
 
     def test_a_copy_that_reads_back_otherwise_refuses_its_folder_and_a_re_run_reuses_the_copies_that_read_back_right(self):
         disk_sha256 = durable_cold_copies.sha256_of_file_from_disk
@@ -88,7 +88,7 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
         self.assertIn('reads back from disk as 0000', report['results'][0]['problems'][0])
         self.assertEqual(self.pointer.read_bytes(), self.pointer_bytes)
         report = self.relocate()
-        self.assertEqual([(result['state'], result['reusedCopies']) for result in report['results']], [('relocated', 2)])
+        self.assertEqual([(result['state'], result.get('reusedCopies')) for result in report['results']], [('relocated', 2), ('relocated', None)])
         self.assert_history_is_on_the_target()
 
     def test_a_window_that_starts_after_the_copies_keeps_the_pointer_and_a_re_run_reuses_every_verified_copy(self):
@@ -229,7 +229,7 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
         with interrupted_removal_of(self.source_root):
             with self.assertRaises(OSError):
                 self.relocate()
-        report = relocation_command.relocate_cold_root(Path(str(self.source_root).upper()), self.target_root, [self.pointer])
+        report = relocation_command.relocate_cold_root(Path(str(self.source_root).upper()), self.target_root, [self.pointer], [LISTED_FOLDER])
         self.assertEqual([result['state'] for result in report['results']], ['relocated', 'relocated'])
         self.assertFalse(self.source_root.exists())
 
@@ -240,8 +240,8 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
 
     def test_a_finished_relocation_reports_a_pointer_whose_source_folder_is_gone_as_relocated(self):
         self.relocate()
-        self.assertEqual([result['state'] for result in self.relocate()['results']], ['relocated'])
-        self.assertEqual(main(['--from', str(self.source_root), '--to', str(self.target_root), '--pointer', str(self.pointer)]), 0)
+        self.assertEqual([result['state'] for result in self.relocate()['results']], ['relocated', 'relocated'])
+        self.assertEqual(main(self.command_line()), 0)
 
     def test_the_in_progress_marker_lives_only_until_the_commit(self):
         window = WindowAfterTheFirstCall(self, relocation_command, 'cold_copies_of')
