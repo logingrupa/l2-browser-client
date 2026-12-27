@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { CollisionCell, CollisionTerrainPlacement } from "../../src/scene/world/movement/core/collisionCell";
 import type { CollisionSweep } from "../../src/scene/world/movement/core/collisionTrace";
+import { createCollisionWorld, singleTileLevelScope } from "../../src/scene/world/movement/core/collisionWorld";
+import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import { terrainWindowGatePasses, traceTerrainWindow } from "../../src/scene/world/movement/core/terrainWindow";
 import { terrainWindowPlacement } from "../../src/scene/world/movement/core/terrainWindowPlacement";
 import { createTerrainWindowVertices, type TerrainWindowVertices } from "../../src/scene/world/movement/core/terrainWindowVertices";
-import { terrainLocalToWorld, terrainWorldToLocal } from "../../src/scene/world/movement/core/terrainTrace";
+import { terrainFrame, terrainLocalToWorld, terrainWorldToLocal } from "../../src/scene/world/movement/core/terrainTrace";
 import { chooseSeamlessRequest, seededSeamlessAnchor, SEAMLESS_LEVEL_ANCHOR_CONSTANTS } from "../../src/scene/world/seamlessLevelAnchor";
 import { committedMovementRules } from "../fixtures/movement/movementCollisionFixtures";
 import {
-  flatSm1Cell, sm1GateCases, sm1GateSetupOf, sm1HeightColumns, sm1MainTerrain, sm1Q3HeightsManifestSha256, sm1Q3HeightsSha256, sm1TerrainScale, sm1Windows,
-  terrainCellOf, type Sm1GateCase, type Sm1GateSetup,
+  flatSm1Cell, sm1FlatHeightSample, sm1GateCases, sm1GateSetupOf, sm1HeightColumns, sm1MainTerrain, sm1Q3HeightsManifestSha256, sm1Q3HeightsSha256, sm1TerrainScale,
+  sm1Windows, terrainCellOf, type Sm1GateCase, type Sm1GateSetup,
 } from "../fixtures/movement/sm1TerrainWindowFixtures";
+import { sm2Q7InteriorQuad, sm2Q7Window, sm2Q9EdgeWindow, sm2Q9FlatTestTerrainLocation } from "../fixtures/movement/sm2SeamFixtures";
 
 const rules = committedMovementRules();
 const pawnProbeExtent = { x: 9, y: 9, z: 23 };
@@ -120,6 +123,87 @@ describe("terrain window vertices from each tile's own TERR frame (SM-1 R4)", ()
       expect([westVertex.x, westVertex.y, eastVertex.x, eastVertex.y]).toEqual([-128, 65536 + row * 128, 0, 65536 + row * 128]);
       expect(westVertex.z - eastVertex.z).toBeCloseTo(difference, 6);
       expect(window.quadAt(127, row)).toBeNull();
+    }
+  });
+});
+
+describe("terrain window quad bits from the owning tile at its own index (SM-2 R7, q7)", () => {
+  const { window: windowQuad, ownerTileId, ownerQuad, world, corners, probeExtent } = sm2Q7InteriorQuad;
+  const mainTerrain = sm1MainTerrain(sm2Q7Window.mainTileId), ownerTerrain = sm1MainTerrain(ownerTileId), ownerFrame = terrainFrame(ownerTerrain);
+  const halfWindow = halfWindowOf(mainTerrain);
+  const anchor = { x: sm2Q7Window.origin[0] + halfWindow.x, y: sm2Q7Window.origin[1] + halfWindow.y };
+  const ownerSampleOf = (corner: readonly [number, number, number]) => terrainWorldToLocal(ownerFrame, { x: corner[0], y: corner[1], z: corner[2] }).z;
+  const ownerVertexWorld = (column: number, row: number) => terrainLocalToWorld(ownerFrame, { x: column, y: row, z: 0 });
+  const ownerHeightAt = (column: number, row: number) => {
+    const vertex = ownerVertexWorld(column, row), corner = corners.find(([x, y]) => x === vertex.x && y === vertex.y);
+    if (corner === undefined) throw new Error(`q7 holds no corner at ${ownerTileId} vertex ${column}, ${row}.`);
+    return Math.round(ownerSampleOf(corner));
+  };
+  const withEdgeTurn = (cell: CollisionCell, edgeTurn: 0 | 1): CollisionCell => ({ ...cell, terrain: { ...cell.terrain!, edgeTurn: Uint8Array.of(edgeTurn) } });
+  const ownerCellId = `${ownerTileId}/chunk-3-2`, mainCellId = `${sm2Q7Window.mainTileId}/chunk-1-2`;
+  const ownerCell = (edgeTurn: 0 | 1) => withEdgeTurn(terrainCellOf(ownerTileId, "chunk-3-2", ownerTerrain.location,
+    { firstColumn: ownerQuad[0], firstRow: ownerQuad[1], columns: 2, rows: 2 }, ownerHeightAt), edgeTurn);
+  const mainCellAtWindowIndex = withEdgeTurn(terrainCellOf(sm2Q7Window.mainTileId, "chunk-1-2", mainTerrain.location,
+    { firstColumn: windowQuad[0], firstRow: windowQuad[1], columns: 2, rows: 2 }, () => sm1FlatHeightSample), sm2Q7InteriorQuad.mainAuthoredEdgeTurnAtWindowIndex);
+
+  function q7World(ownerEdgeTurn: 0 | 1) {
+    const collisionWorld = createCollisionWorld();
+    const levelCells = [
+      { cellId: ownerCellId, tileId: ownerTileId, ownership: { minimumX: -8192, minimumY: 81920, maximumX: 0, maximumY: 90112 } },
+      { cellId: mainCellId, tileId: sm2Q7Window.mainTileId, ownership: { minimumX: 8192, minimumY: 81920, maximumX: 16384, maximumY: 90112 } },
+    ];
+    for (const { cellId, ownership } of levelCells) collisionWorld.requireCell(cellId, ownership);
+    collisionWorld.addCell(ownerCellId, ownerCell(ownerEdgeTurn));
+    collisionWorld.addCell(mainCellId, mainCellAtWindowIndex);
+    collisionWorld.setLevelScope({ ...singleTileLevelScope(sm2Q7Window.mainTileId, mainTerrain, anchor, levelCells), attachedTileIds: [ownerTileId] });
+    return collisionWorld;
+  }
+
+  const probeQ7Quad = (ownerEdgeTurn: 0 | 1) => singleLineCheck(q7World(ownerEdgeTurn), {
+    start: { x: world[0], y: world[1], z: -3500 }, end: { x: world[0], y: world[1], z: -3800 }, extent: { x: probeExtent[0], y: probeExtent[1], z: probeExtent[2] },
+  }, rules);
+
+  it("puts the q7 corners on the 19_20 height lattice in its own frame", () => {
+    for (const corner of corners) expect(Math.abs(ownerSampleOf(corner) - Math.round(ownerSampleOf(corner)))).toBeLessThan(1e-6);
+  });
+
+  it("reads the owner's edge bit 0 at (246, 147), not main's 1 at window (118, 147), and hits Z -3636.48 as the client does", () => {
+    expect(sm2Q7InteriorQuad).toMatchObject({ mainAuthoredEdgeTurnAtWindowIndex: 1, ownerAuthoredEdgeTurnAtOwnIndex: 0 });
+    const hit = probeQ7Quad(sm2Q7InteriorQuad.ownerAuthoredEdgeTurnAtOwnIndex);
+    expect(hit).toMatchObject({ source: "terrain-heightmap", primitive: { kind: "terrain", tileId: ownerTileId, cellId: ownerCellId, quadIndex: 0 } });
+    expect(hit!.location.z).toBeCloseTo(sm2Q7InteriorQuad.hitZAsIs, 2);
+  });
+
+  it("hits Z -3632.77 when the quad's edge bit is 1, as the client does with its window bit flipped", () => {
+    expect(probeQ7Quad(1)!.location.z).toBeCloseTo(sm2Q7InteriorQuad.hitZWithWindowEdgeTurnFlipped, 2);
+  });
+
+  it("keeps the border quad (127, 129) absent and named while TERR serves no index-255 edge bit", () => {
+    const westEdgeCell = terrainCellOf(ownerTileId, "chunk-3-2", ownerTerrain.location, { firstColumn: 254, firstRow: 129, columns: 2, rows: 2 }, () => sm1FlatHeightSample);
+    const eastEdgeCell = terrainCellOf(sm2Q7Window.mainTileId, "chunk-0-2", mainTerrain.location, { firstColumn: 0, firstRow: 129, columns: 2, rows: 2 }, () => sm1FlatHeightSample);
+    const window = windowAt(sm2Q7Window.mainTileId, mainTerrain, sm2Q7Window.origin, [westEdgeCell, eastEdgeCell]);
+    expect(window.quadAt(126, 129)).toMatchObject({ tileId: ownerTileId, cellId: `${ownerTileId}/chunk-3-2` });
+    expect(window.quadAt(127, 129)).toBeNull();
+    expect(window.quadAt(128, 129)).toMatchObject({ tileId: sm2Q7Window.mainTileId });
+    const collisionWorld = q7World(0);
+    expect(collisionWorld.inspection().gaps).toContain("terrain-window-border-quad-edge-bit-unserved");
+    expect(collisionWorld.inspection().gaps).not.toContain("terrain-window-quad-bit-source-unresolved");
+  });
+});
+
+describe("terrain window at a map edge whose +X neighbour the client lacks (SM-2 R9, q9)", () => {
+  it("keeps the window, hits up to X 196352 and misses from X 196416 on, past the R5 gate over the window's last quad", () => {
+    const { mainTileId, origin, lastTerrainHitX, firstMissX, scanStep, scanY } = sm2Q9EdgeWindow;
+    const mainTerrain: CollisionTerrainPlacement = { location: sm2Q9FlatTestTerrainLocation, terrainScale: sm1TerrainScale, heightmapWidth: 256, heightmapHeight: 256 };
+    const edgeCell = terrainCellOf(mainTileId, "chunk-3-2", sm2Q9FlatTestTerrainLocation, { firstColumn: 240, firstRow: 120, columns: 16, rows: 16 }, () => sm1FlatHeightSample);
+    const window = windowAt(mainTileId, mainTerrain, origin, [edgeCell]);
+    expect(window.placement.origin).toEqual({ x: origin[0], y: origin[1] });
+    for (let x = lastTerrainHitX - 4 * scanStep; x <= lastTerrainHitX; x += scanStep) {
+      expect(traceTerrainWindow(window, verticalProbe(x, scanY, 4000, -9000), rules), `X ${x}`).toMatchObject({ quad: { tileId: mainTileId } });
+    }
+    const tileEastEdgeX = origin[0] + 256 * 128;
+    for (let x = firstMissX; x <= tileEastEdgeX + 4 * scanStep; x += scanStep) {
+      expect(traceTerrainWindow(window, verticalProbe(x, scanY, 4000, -9000), rules), `X ${x}`).toBeNull();
     }
   });
 });

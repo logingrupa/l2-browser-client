@@ -1,7 +1,7 @@
 import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 import {
-  advanceSeamlessAnchor, chooseSeamlessRequest, seamlessCatchUpOffsets, seededSeamlessAnchor, type SeamlessAnchorState, type SeamlessHorizontalPosition,
-  type SeamlessRequestDirection,
+  advanceSeamlessAnchor, chooseSeamlessRequest, seamlessCatchUpOffsets, seamlessSlideCornerIndices, seededSeamlessAnchor, type SeamlessAnchorState,
+  type SeamlessHorizontalPosition, type SeamlessRequestDirection,
 } from "./seamlessLevelAnchor";
 import { seamlessIndexInTable, seamlessIndexTileId, seamlessMapIndexOf, type SeamlessMapIndex } from "../../shared/seamlessMapIndex";
 
@@ -70,6 +70,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
 
   const isAdmitted = (tileId: string) => admitted.has(tileId);
   const isAdmittedOrAbsent = (index: SeamlessMapIndex | null) => index === null || isAdmitted(seamlessIndexTileId(index));
+  const isAdmittedIndex = (index: SeamlessMapIndex) => seamlessIndexInTable(index) && isAdmitted(seamlessIndexTileId(index));
   const refreshAdmitted = () => { admitted = new Set([mainTileId, ...attached.map(level => level.tileId)]); changeRevision += 1; };
   const pendingTileIds = () => [anchor.primary, anchor.secondary].flatMap(index => index === null ? [] : [seamlessIndexTileId(index)]);
   const squaredDistance = (level: AttachedLevel) => (level.terrainX - currentX) ** 2 + (level.terrainY - currentY) ** 2;
@@ -80,6 +81,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
   const settlePendingWhenAdmitted = () => {
     if (anchor.primary === null && anchor.secondary === null) return;
     if (!isAdmittedOrAbsent(anchor.primary) || !isAdmittedOrAbsent(anchor.secondary)) return;
+    if (!seamlessSlideCornerIndices(anchor).every(isAdmittedIndex)) return;
     advanceSeamlessAnchor(anchor);
     changeRevision += 1;
   };

@@ -2,7 +2,7 @@ import { crossProduct, dotProduct, normalizeVector, subtractVectors, type Vector
 import type { CollisionTerrainPlacement } from "./collisionCell";
 import { negateVector } from "./collisionTrace";
 import type { MovementNativeRules } from "./movementRules";
-import type { TerrainQuadWindow } from "./terrainSweepQuadWindow";
+import type { TerrainQuadStep } from "./terrainSweepQuadWindow";
 
 export interface TerrainFrame {
   readonly origin: Vector3;
@@ -86,27 +86,43 @@ const dotWithLiftedPoint = (direction: Vector3, point: Vector3, liftHeight: numb
 const dotWithOffsetFromLiftedVertex = (direction: Vector3, point: Vector3, vertex: Vector3, liftHeight: number): number =>
   direction.x * (point.x - vertex.x) + direction.y * (point.y - vertex.y) + direction.z * (point.z - (vertex.z + liftHeight));
 
-export function sweepTerrainQuads<Quad extends TerrainSweepQuad>(quadAt: (column: number, row: number) => Quad | null, range: TerrainQuadWindow,
-  start: Vector3, end: Vector3, extent: Vector3, rules: MovementNativeRules): TerrainQuadSweepHit<Quad> | null {
+interface TerrainQuadTriangleHit {
+  readonly time: number;
+  readonly localNormal: Vector3;
+}
+
+function earliestQuadTriangleHit(quad: TerrainSweepQuad, start: Vector3, end: Vector3, extent: Vector3, rules: MovementNativeRules): TerrainQuadTriangleHit | null {
   const delta = subtractVectors(end, start);
-  let earliest: TerrainQuadSweepHit<Quad> | null = null;
-  for (let row = range.firstQuadRow; row <= range.lastQuadRow; row += 1) {
-    for (let column = range.firstQuadColumn; column <= range.lastQuadColumn; column += 1) {
+  let earliest: TerrainQuadTriangleHit | null = null;
+  for (const triangle of quad.triangles) {
+    if (!triangle.visible && rules.terrainHolesDropCollision) continue;
+    const normal = triangle.upNormal;
+    if (dotProduct(normal, delta) >= -rules.terrainMotionEpsilon) continue;
+    const liftedPlaneW = dotWithLiftedPoint(normal, triangle.vertices[0], extent.z);
+    const startDistance = dotProduct(normal, start) - liftedPlaneW, endDistance = dotProduct(normal, end) - liftedPlaneW;
+    const time = startDistance / (startDistance - endDistance);
+    if (time < 0 || time > 1 || (earliest !== null && time >= earliest.time)) continue;
+    const hitPoint = { x: start.x + delta.x * time, y: start.y + delta.y * time, z: start.z + delta.z * time };
+    const insideEdges = triangle.outwardEdgeNormals.every((edgeNormal, edgeIndex) =>
+      dotWithOffsetFromLiftedVertex(edgeNormal, hitPoint, triangle.vertices[edgeIndex]!, extent.z) <= extent.x);
+    if (insideEdges) earliest = { time, localNormal: normal };
+  }
+  return earliest;
+}
+
+export function sweepTerrainQuads<Quad extends TerrainSweepQuad>(quadAt: (column: number, row: number) => Quad | null, steps: readonly TerrainQuadStep[],
+  start: Vector3, end: Vector3, extent: Vector3, rules: MovementNativeRules): TerrainQuadSweepHit<Quad> | null {
+  const stepRadius = Math.abs(extent.x);
+  let earliest: TerrainQuadSweepHit<Quad> | null = null, firstHitStepIndex: number | null = null;
+  for (const { stepIndex, quads } of steps) {
+    if (firstHitStepIndex !== null && Math.abs(stepIndex - firstHitStepIndex) > stepRadius) break;
+    for (const { column, row } of quads) {
       const quad = quadAt(column, row);
       if (quad === null) continue;
-      for (const triangle of quad.triangles) {
-        if (!triangle.visible && rules.terrainHolesDropCollision) continue;
-        const normal = triangle.upNormal;
-        if (dotProduct(normal, delta) >= -rules.terrainMotionEpsilon) continue;
-        const liftedPlaneW = dotWithLiftedPoint(normal, triangle.vertices[0], extent.z);
-        const startDistance = dotProduct(normal, start) - liftedPlaneW, endDistance = dotProduct(normal, end) - liftedPlaneW;
-        const time = startDistance / (startDistance - endDistance);
-        if (time < 0 || time > 1 || (earliest !== null && time >= earliest.time)) continue;
-        const hitPoint = { x: start.x + delta.x * time, y: start.y + delta.y * time, z: start.z + delta.z * time };
-        const insideEdges = triangle.outwardEdgeNormals.every((edgeNormal, edgeIndex) =>
-          dotWithOffsetFromLiftedVertex(edgeNormal, hitPoint, triangle.vertices[edgeIndex]!, extent.z) <= extent.x);
-        if (insideEdges) earliest = { time, localNormal: normal, quad };
-      }
+      const hit = earliestQuadTriangleHit(quad, start, end, extent, rules);
+      if (hit === null) continue;
+      firstHitStepIndex ??= stepIndex;
+      if (earliest === null || hit.time < earliest.time) earliest = { time: hit.time, localNormal: hit.localNormal, quad };
     }
   }
   return earliest;

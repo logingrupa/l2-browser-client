@@ -5,7 +5,7 @@ import type { PawnBody } from "../../src/scene/world/movement/core/pawnBody";
 import { advancePawnSimulation, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
 import { headingOfDirection, normalYawRate, turnYawTowards, yawStepForTick } from "../../src/scene/world/movement/core/pawnRotation";
 import { calculatePawnVelocity, currentPawnSpeed, hasPawnArrived, type PawnSpeeds } from "../../src/scene/world/movement/core/pawnVelocity";
-import { walkPawn } from "../../src/scene/world/movement/core/pawnWalking";
+import { sameFloorBaseActor, walkPawn } from "../../src/scene/world/movement/core/pawnWalking";
 import type { GoldenTrace } from "../support/goldenTrace";
 import type { CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import type { CollisionPrimitive } from "../../src/scene/world/movement/core/collisionTrace";
@@ -219,6 +219,14 @@ describe("APawn::physWalking floor settle against the RM-12 flat fixtures (Engin
     }
     expect(quadIndices.size).toBeGreaterThan(1);
     expect([...new Set(heights)]).toEqual([settled.location.z]);
+  });
+
+  it("keeps Base on the main TerrainInfo when the floor quad changes tile inside the terrain window (SM-2 q7, LineCheckWithQuad 0x1072190a)", () => {
+    const westQuad: CollisionPrimitive = { kind: "terrain", tileId: "19_20", cellId: "19_20/chunk-3-2", quadIndex: 5 };
+    const eastQuad: CollisionPrimitive = { kind: "terrain", tileId: "20_20", cellId: "20_20/chunk-0-2", quadIndex: 7 };
+    expect(sameFloorBaseActor(westQuad, eastQuad)).toBe(true);
+    expect(sameFloorBaseActor({ kind: "bsp-tree", tileId: "19_20" }, { kind: "bsp-tree", tileId: "20_20" })).toBe(false);
+    expect(sameFloorBaseActor(null, eastQuad)).toBe(false);
   });
 
   it("rests a pawn on the same floor inside the band with zero velocity and does not move it", () => {

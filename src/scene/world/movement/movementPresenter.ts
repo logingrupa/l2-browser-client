@@ -19,8 +19,7 @@ import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionRep
 export type MovementIntent = Extract<WorldCommand, { readonly type: "report-position" | "cannot-move" }>;
 
 export type MovementHeldReason = "collision-not-ready" | "collision-cell-absent" | "speed-unresolved"
-  | `${typeof terrainWindowNeighbourPendingPrefix}${string}` | `${typeof terrainWindowNeighbourUnavailablePrefix}${string}`
-  | `${typeof terrainWindowCellNotRequiredPrefix}${string}`;
+  | `${typeof terrainWindowNeighbourPendingPrefix}${string}` | `${typeof terrainWindowCellNotRequiredPrefix}${string}`;
 
 export interface MovementFloorMiss {
   readonly location: Vector3;
@@ -107,11 +106,11 @@ type MoveEvent = Extract<WorldEvent, { readonly type: "move" }>;
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 
 const headingUnitsPerTurn = 65536;
-const fallsThroughDetachedNeighbour = (readiness: Exclude<CollisionReadiness, "ready">): readiness is Exclude<CollisionReadiness, "ready" | CollisionHoldReadiness> =>
-  readiness.startsWith(terrainWindowNeighbourDetachedPrefix);
+const fallsWhereNeighbourTerrainIsAbsent = (readiness: Exclude<CollisionReadiness, "ready">): readiness is Exclude<CollisionReadiness, "ready" | CollisionHoldReadiness> =>
+  readiness.startsWith(terrainWindowNeighbourDetachedPrefix) || readiness.startsWith(terrainWindowNeighbourUnavailablePrefix);
 
 function heldReasonOfReadiness(readiness: CollisionReadiness): MovementHeldReason | null {
-  if (readiness === "ready" || fallsThroughDetachedNeighbour(readiness)) return null;
+  if (readiness === "ready" || fallsWhereNeighbourTerrainIsAbsent(readiness)) return null;
   if (readiness === "cell-not-resident") return "collision-not-ready";
   if (readiness === "no-collision-cell") return "collision-cell-absent";
   return readiness;

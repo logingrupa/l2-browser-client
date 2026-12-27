@@ -1,3 +1,4 @@
+import { seamlessTileSourceRectangle } from "../../shared/seamlessMapIndex";
 import { createCollisionWorld, singleTileLevelScope, type CollisionCellFootprint, type CollisionWorld } from "./movement/core/collisionWorld";
 import type { CollisionTerrainPlacement, CollisionTile } from "./movement/core/collisionCell";
 import { loadChunkCollisionCell, loadCollisionTile } from "./movement/loadCollisionCells";
@@ -32,6 +33,12 @@ const tileCollisionResourceKind = "native-tile-collision";
 const tileIdPattern = /^\d{2}_\d{2}$/;
 const chunkOwnershipOutsideTileGapPrefix = "chunk-ownership-outside-tile:";
 
+function footprintEnclosingTile(tileId: string, chunkFootprint: CollisionCellFootprint): CollisionCellFootprint {
+  const tile = seamlessTileSourceRectangle(tileId);
+  return { minimumX: Math.min(chunkFootprint.minimumX, tile.minimumX), minimumY: Math.min(chunkFootprint.minimumY, tile.minimumY),
+    maximumX: Math.max(chunkFootprint.maximumX, tile.maximumX), maximumY: Math.max(chunkFootprint.maximumY, tile.maximumY) };
+}
+
 export async function readResidencyTile(tileId: string, lifetimeSignal: AbortSignal): Promise<ResidencyTile | null> {
   if (!tileIdPattern.test(tileId)) throw new Error(`Residency tile id ${JSON.stringify(tileId)} is not XX_YY.`);
   const pinned = await readNativeTileManifest(tileId, lifetimeSignal);
@@ -47,9 +54,11 @@ export async function readResidencyTile(tileId: string, lifetimeSignal: AbortSig
   const { location, terrainScale, heightmapWidth, heightmapHeight } = probeCell.terrain!;
   const expectedSourceFootprints = new Map(chunks.map(chunk => [chunk.chunkId, chunkSourceFootprint(grid, chunk.sectorRange)]));
   const residencyChunks = chunks.map(chunk => {
-    const ownership = chunkOwnershipRectangle(grid, chunk.sectorRange);
+    const ownership = chunkOwnershipRectangle(grid, chunk.sectorRange), ownershipInTile = ownershipLiesInTile(tileId, ownership);
+    const sourceFootprint = expectedSourceFootprints.get(chunk.chunkId)!;
     return { tileId, chunkId: chunk.chunkId, cellId: nativeTileCollisionCellId(tileId, chunk.chunkId),
-      footprint: residencyFootprintFromSource(expectedSourceFootprints.get(chunk.chunkId)!), ownership: ownershipLiesInTile(tileId, ownership) ? ownership : null };
+      footprint: residencyFootprintFromSource(ownershipInTile ? sourceFootprint : footprintEnclosingTile(tileId, sourceFootprint)),
+      ownership: ownershipInTile ? ownership : null };
   });
   const ownershipGap = residencyChunks.some(chunk => chunk.ownership === null) ? `${chunkOwnershipOutsideTileGapPrefix}${tileId}` : null;
   let collisionTileLoad: Promise<CollisionTile> | null = null;

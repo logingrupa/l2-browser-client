@@ -64,7 +64,7 @@ export function seededSeamlessAnchor(terrainLocation: SeamlessHorizontalPosition
 }
 
 const seamlessRequestPending = (state: SeamlessAnchorState) => state.primary !== null || state.secondary !== null;
-const noSeamlessCatchUpOffsets: readonly SeamlessMapIndex[] = Object.freeze([]);
+const noSeamlessMapIndices: readonly SeamlessMapIndex[] = Object.freeze([]);
 
 export function chooseSeamlessRequest(pawn: SeamlessHorizontalPosition, state: SeamlessAnchorState): boolean {
   if (seamlessRequestPending(state)) return false;
@@ -95,10 +95,17 @@ export function advanceSeamlessAnchor(state: SeamlessAnchorState): void {
   state.secondary = null;
 }
 
+export function seamlessSlideCornerIndices(state: SeamlessAnchorState): readonly SeamlessMapIndex[] {
+  if (state.direction === null || state.primary === null || state.secondary === null) return noSeamlessMapIndices;
+  const { axis, step } = ruleOf(state.direction);
+  if (phaseOf(state, otherAxis(axis)) === 0) return noSeamlessMapIndices;
+  return [state.primary, state.secondary].map(index => axis === "x" ? { x: index.x - step, y: index.y } : { x: index.x, y: index.y - step });
+}
+
 export function seamlessCatchUpOffsets(pawn: SeamlessHorizontalPosition, state: SeamlessAnchorState): readonly SeamlessMapIndex[] {
-  if (!seamlessRequestPending(state)) return noSeamlessCatchUpOffsets;
+  if (!seamlessRequestPending(state)) return noSeamlessMapIndices;
   const distanceX = Math.fround(pawn.x) - state.anchorX, distanceY = Math.fround(pawn.y) - state.anchorY;
-  if (Math.abs(distanceX) <= seamlessCatchUpMargin && Math.abs(distanceY) <= seamlessCatchUpMargin) return noSeamlessCatchUpOffsets;
+  if (Math.abs(distanceX) <= seamlessCatchUpMargin && Math.abs(distanceY) <= seamlessCatchUpMargin) return noSeamlessMapIndices;
   const signX = Math.sign(distanceX), signY = Math.sign(distanceY);
   return [
     ...(signX !== 0 ? [{ x: signX, y: 0 }] : []),

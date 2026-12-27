@@ -29,10 +29,10 @@ export const terrainWindowNeighbourDetachedPrefix = "terrain-window-neighbour-de
 export const terrainWindowCellNotRequiredPrefix = "terrain-window-cell-not-required:";
 
 export type CollisionHoldReadiness = "cell-not-resident" | "no-collision-cell"
-  | `${typeof terrainWindowNeighbourPendingPrefix}${string}` | `${typeof terrainWindowNeighbourUnavailablePrefix}${string}`
-  | `${typeof terrainWindowCellNotRequiredPrefix}${string}`;
+  | `${typeof terrainWindowNeighbourPendingPrefix}${string}` | `${typeof terrainWindowCellNotRequiredPrefix}${string}`;
 
-export type CollisionReadiness = "ready" | CollisionHoldReadiness | `${typeof terrainWindowNeighbourDetachedPrefix}${string}`;
+export type CollisionReadiness = "ready" | CollisionHoldReadiness
+  | `${typeof terrainWindowNeighbourUnavailablePrefix}${string}` | `${typeof terrainWindowNeighbourDetachedPrefix}${string}`;
 
 export interface CollisionLevelCell {
   readonly cellId: string;

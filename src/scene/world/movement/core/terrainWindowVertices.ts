@@ -1,6 +1,6 @@
 import type { Vector3 } from "../../../../shared/math/vector3";
 import type { CollisionCell, CollisionTerrain } from "./collisionCell";
-import { edgeToleranceHorizontalGrowth, type TerrainQuadGrid } from "./terrainSweepQuadWindow";
+import type { TerrainQuadGrid } from "./terrainSweepQuadWindow";
 import {
   sameTerrainFrame, terrainFrame, terrainLocalToWorld, terrainQuadTriangles, terrainWorldToLocal, type TerrainFrame, type TerrainSweepQuad,
 } from "./terrainTrace";
@@ -27,7 +27,6 @@ interface TerrainCell {
 }
 
 const frameByTerrain = new WeakMap<CollisionTerrain, TerrainFrame>();
-const edgeToleranceGrowthByTerrain = new WeakMap<CollisionTerrain, Map<string, number>>();
 
 function cachedTerrainFrame(terrain: CollisionTerrain): TerrainFrame {
   let frame = frameByTerrain.get(terrain);
@@ -36,27 +35,6 @@ function cachedTerrainFrame(terrain: CollisionTerrain): TerrainFrame {
 }
 
 const cellQuadIndexOf = (terrain: CollisionTerrain, columnInCell: number, rowInCell: number) => rowInCell * (terrain.columns - 1) + columnInCell;
-
-function terrainEdgeToleranceGrowth(terrain: CollisionTerrain, scaleRatio: Vector3): number {
-  const ratioKey = `${scaleRatio.x},${scaleRatio.y},${scaleRatio.z}`;
-  const growthByRatio = edgeToleranceGrowthByTerrain.get(terrain) ?? new Map<string, number>();
-  edgeToleranceGrowthByTerrain.set(terrain, growthByRatio);
-  const cached = growthByRatio.get(ratioKey);
-  if (cached !== undefined) return cached;
-  const scaledVertex = (column: number, row: number): Vector3 => ({ x: (terrain.firstColumn + column) * scaleRatio.x,
-    y: (terrain.firstRow + row) * scaleRatio.y, z: terrain.heights[row * terrain.columns + column]! * scaleRatio.z });
-  let growth = 0;
-  for (let row = 0; row + 1 < terrain.rows; row += 1) {
-    for (let column = 0; column + 1 < terrain.columns; column += 1) {
-      const quadIndex = cellQuadIndexOf(terrain, column, row);
-      const triangles = terrainQuadTriangles({ corner00: scaledVertex(column, row), corner10: scaledVertex(column + 1, row),
-        corner01: scaledVertex(column, row + 1), corner11: scaledVertex(column + 1, row + 1) }, terrain.quadVisibility[quadIndex] === 1, terrain.edgeTurn[quadIndex] === 1);
-      growth = Math.max(growth, edgeToleranceHorizontalGrowth(triangles[0].outwardEdgeNormals), edgeToleranceHorizontalGrowth(triangles[1].outwardEdgeNormals));
-    }
-  }
-  growthByRatio.set(ratioKey, growth);
-  return growth;
-}
 
 const coversVertex = (terrain: CollisionTerrain, tileColumn: number, tileRow: number) =>
   tileColumn >= terrain.firstColumn && tileColumn < terrain.firstColumn + terrain.columns && tileRow >= terrain.firstRow && tileRow < terrain.firstRow + terrain.rows;
@@ -70,17 +48,14 @@ export function createTerrainWindowVertices(placement: TerrainWindowPlacement, r
     scale: mainFrame.scale };
   const { heightmapWidth, heightmapHeight } = placement.mainTerrain;
   const cellsByTileId = new Map<string, TerrainCell[]>();
-  let edgeToleranceGrowth = 0;
   for (const cell of residentCells) {
     if (cell.terrain === null) continue;
     const cellFrame = cachedTerrainFrame(cell.terrain);
-    const scaleRatio = { x: cellFrame.scale.x / mainFrame.scale.x, y: cellFrame.scale.y / mainFrame.scale.y, z: cellFrame.scale.z / mainFrame.scale.z };
-    edgeToleranceGrowth = Math.max(edgeToleranceGrowth, terrainEdgeToleranceGrowth(cell.terrain, scaleRatio));
     const tileCells = cellsByTileId.get(cell.tileId) ?? [];
     tileCells.push({ cellId: cell.cellId, terrain: cell.terrain, frame: cellFrame });
     cellsByTileId.set(cell.tileId, tileCells);
   }
-  const grid: TerrainQuadGrid = { firstColumn: 0, firstRow: 0, quadColumns: heightmapWidth - 1, quadRows: heightmapHeight - 1, edgeToleranceGrowth };
+  const grid: TerrainQuadGrid = { quadColumns: heightmapWidth - 1, quadRows: heightmapHeight - 1 };
   const windowLocalVertex = (cell: TerrainCell, tileLocal: Vector3): Vector3 => sameTerrainFrame(cell.frame, mainFrame)
     ? { x: tileLocal.x - placement.originMainColumn, y: tileLocal.y - placement.originMainRow, z: tileLocal.z }
     : terrainWorldToLocal(frame, terrainLocalToWorld(cell.frame, tileLocal));

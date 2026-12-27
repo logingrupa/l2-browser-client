@@ -63,6 +63,19 @@ export function seamlessIndexOfTileId(tileId: string): SeamlessMapIndex {
   return { x: Number(match[1]), y: Number(match[2]) };
 }
 
+export interface SeamlessTileSourceRectangle {
+  readonly minimumX: number;
+  readonly minimumY: number;
+  readonly maximumX: number;
+  readonly maximumY: number;
+}
+
+export function seamlessTileSourceRectangle(tileId: string): SeamlessTileSourceRectangle {
+  const index = seamlessIndexOfTileId(tileId), tileSourceSize = 1 / scale.value;
+  const minimumX = (index.x - bias.value) * tileSourceSize - xOffset.value, minimumY = (index.y - bias.value) * tileSourceSize - yOffset.value;
+  return { minimumX, minimumY, maximumX: minimumX + tileSourceSize, maximumY: minimumY + tileSourceSize };
+}
+
 export function seamlessTileIdOf(sourceX: number, sourceY: number): string {
   return seamlessIndexTileId(seamlessMapIndexOf(sourceX, sourceY, lookupIndex));
 }

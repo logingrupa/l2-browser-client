@@ -18,6 +18,7 @@ const southEdgeChunk = { cellId: "15_20/chunk-2-3", tileId: mainTileId, ownershi
 const westOfSouthEdgeChunk = { cellId: "15_20/chunk-1-3", tileId: mainTileId, ownership: chunkOwnership(-155648, 90112) };
 const misplacedChunk = { cellId: "15_21/chunk-2-3", tileId: misplacedTileId, ownership: null };
 const insideSouthEdgeChunk = { x: -140000, y: 95000 }, insideWestTile = { x: -164000, y: 95000 }, pastMisplacedBorder = { x: -140000, y: 99000 };
+const deepInMisplacedTile = { x: -140000, y: 125000 };
 
 const emptyCell = (cellId: string, tileId: string): CollisionCell => decodeNativeTileCollisionCell(readCollisionFixturePayload(emptyChunkArrays()), { cellId, tileId });
 const emptyTile = (tileId: string) => decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays()), tileId);
@@ -70,9 +71,11 @@ describe("terrain window readiness of the pawn floor probe (plan 25 Step 1)", ()
     expect(scopedWorld({ pendingTileIds: [westTileId] }).collisionReadiness(insideWestTile)).toBe(`terrain-window-neighbour-pending:${westTileId}`);
   });
 
-  it("holds terrain-window-neighbour-unavailable for a requested tile that failed or is absent from the catalog", () => {
+  it("names terrain-window-neighbour-unavailable for a requested tile that failed or is absent from the catalog and lets the pawn fall, as the window stays put (SM-2 R9)", () => {
     const world = scopedWorld({ pendingTileIds: [westTileId], unavailableTileIds: [westTileId] });
     expect(world.collisionReadiness(insideWestTile)).toBe(`terrain-window-neighbour-unavailable:${westTileId}`);
+    expect(presentedPawnAfterFrames(world, insideWestTile, 3)).toMatchObject({ heldReason: null, mode: "falling",
+      readiness: `terrain-window-neighbour-unavailable:${westTileId}` });
   });
 
   it("names terrain-window-neighbour-detached for an evicted or purged tile and lets the pawn fall instead of holding it", () => {
@@ -95,6 +98,7 @@ describe("terrain window readiness of the pawn floor probe (plan 25 Step 1)", ()
     world.requireCell(misplacedChunk.cellId, null);
     makeResident(world, misplacedChunk.cellId, misplacedTileId);
     expect(world.collisionReadiness(pastMisplacedBorder)).toBe("ready");
+    expect(world.collisionReadiness(deepInMisplacedTile)).toBe("ready");
   });
 
   it("does not hold a pawn that falls past Y 98304 from 15_20 into 15_21 with the 15_21 BSP resident, and records its floor miss in the window", () => {
