@@ -1,5 +1,6 @@
 import type { SkillCastAnimationWiring, SkillCastStageNotice } from "../animation/skillCastAnimationWiring";
 import type { NativeSkillSoundRowJoin } from "../assets/native/nativeCatalogIndex";
+import { playerMeshTypeOfClass } from "../assets/native/playerMeshTypeOfClass";
 import { skillEffectDispatchPathGaps, type SkillEffectComponentIdentity, type SkillEffectDispatchPath } from "../effects/castSkillIndex";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { SkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
@@ -8,7 +9,6 @@ import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldPosition } from "../world/sourceFrame";
 import type { NativeCombatAudioBundle, NativeCombatSelection, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import { nativeAudioSubsystemSoundVolume } from "./nativeAudioSubsystemSoundVolume";
-import { skillSoundCasterMeshTypeOfClass } from "./skillSoundCasterMeshTypes";
 import { detachedNativePlaySoundGain, distanceUnitsBetween, nativePlaySoundAttenuation, nativePlaySoundGain, type NativePlaySoundGain } from "./nativePlaySoundGain";
 import type { SkillSoundRowCandidate, SkillSoundRowCatalog } from "./skillSoundRowSelection";
 import {
@@ -261,7 +261,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   const playRaceVoice = (cast: CastSound, fired: FiredStage, listener: WorldAudioVector | null, offsetSeconds: number): SkillSoundRaceVoiceInspection => {
     const meshClass = context.casterMeshClass;
     if (meshClass === null) return { status: "unresolved", reason: skillSoundRaceVoiceCasterMeshClassUnresolvedGap };
-    const meshType = skillSoundCasterMeshTypeOfClass.get(meshClass);
+    const meshType = playerMeshTypeOfClass.get(meshClass);
     if (meshType === undefined) return { status: "unresolved", reason: `${skillSoundRaceVoiceMeshTypeFallbackUnportedGap}:${meshClass}` };
     const raceVoice = cast.sounds.raceVoices.find(candidate => candidate.stage === fired.stage && candidate.meshType === meshType);
     if (raceVoice === undefined) return { status: "no-voice", meshType, meshClass };
