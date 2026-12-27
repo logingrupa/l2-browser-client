@@ -172,7 +172,7 @@ describe("weapon attachment matrix", () => {
   it("names every unserved transform input", () => {
     expect(weaponAttachTransformNamedGaps).toEqual(["pawn-attach-scale-override-unserved", "pawn-collision-size-source-untraced", "pawn-draw-scale-unserved",
       "gmath-unit-coords-static-only", "attachment-bone-scale-non-uniform-untested", "weapon-attach-live-offline-viewer-fixture-packets",
-      "weapon-mesh-texture-pairing-undecoded", "weapon-attach-live-render-unobserved"]);
+      "weapon-attach-live-render-unobserved"]);
   });
 
   it("cites OR1 q1 for the OrthoRotation constants and truncation and OR1 q2 for the first-column unit offset", () => {

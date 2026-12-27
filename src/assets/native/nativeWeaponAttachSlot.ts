@@ -47,6 +47,14 @@ const idModeSourceText: Readonly<Record<WeaponAttachIdMode, string>> = {
     + " and 13, shield 18 (type 0) in R on 10 and 12 in the same frame, every set on mesh element 0 (EQ-2 q1 44d01dec, q3 37a9589e, manifest 300aa15e)",
 };
 
+const weaponSlotSkinLastTextureUnportedGap = "weapon-slot-skin-last-texture-unported";
+
+const weaponSlotSkinLastTextureUnportedText = `${weaponSlotSkinLastTextureUnportedGap}: element e uses wpn_tex[e], and SetTexes 0x1061e7f0 keeps one`
+  + " skin on slots 10, 11 and 12, so each texture call overwrites the last and the row's last texture wins, while slot 13 keeps three skins by index"
+  + " 0..2 (EQ-2 q5 730c6fdc); live, type 0 row 18 in R drew its second texture round_shield_t01_sh on slots 10 and 12 (EQ-2 q3 37a9589e); our"
+  + " item records bind texture i to material slot i (OVERNIGHT-DECISIONS row 609, unverified), so on slots 10..12 material slot 0 holds the"
+  + " first texture where the client keeps the last; the converter gap mesh-texture-pairing-undecoded needs this rule on reseal";
+
 const selectorSourceText = "R = User+0xb4 (body part 7), L = User+0xb8 (body part 8), B = User+0xd0 (body part 14), type = weapongrp handness"
   + " (row+0xd8); bones from pawn+0x434 (slot 10), +0x438 (11), +0x43c (12), +0x440 (13), which differ by class (MFighter Weapon_R_Bone, Weapon_L_Bone,"
   + " Shield_R_Bone, Shield_L_Bone; the Wolf NPC Sword Bone, Bow Bone, Shield Bone, Shield Bone), read from the served profile class defaults;"
@@ -55,14 +63,14 @@ const selectorSourceText = "R = User+0xb4 (body part 7), L = User+0xb8 (body par
   + " weapon-attach-remote-pawn-class-id-path-unwired; scope: the chosen field must hold a weapon row (tag 0), a negative ID gaps every slot that"
   + " could choose it, add_bone row+0x160 gated after selection (finalMeshGate; DDF UNK_2, EQ-1 q4 f84691ad); selectorAlgorithm,"
   + " weapon-attach-bones.json 57e74460 via verified-equipment.md Q7; weapon-mesh-element-record-unserved: types 3 and 7 draw element 0 on slot 10"
-  + " with wpn_tex[0] (+0xf4) and element 1 on slot 11 with wpn_tex[1] (+0xf8), 97 of the 210 two-mesh rows have two different textures, slots"
-  + " 10..12 keep one skin so the last texture call wins and slot 13 keeps three by index (EQ-2 q5 730c6fdc); weapon-attach-dual-fist-glove-alias-unserved:"
+  + " with wpn_tex[0] (+0xf4) and element 1 on slot 11 with wpn_tex[1] (+0xf8), 97 of the 210 two-mesh rows have two different textures (EQ-2 q5"
+  + " 730c6fdc); " + weaponSlotSkinLastTextureUnportedText + "; weapon-attach-dual-fist-glove-alias-unserved:"
   + " type 7 reads the e_hand alias of the worn glove mesh (render slot 3, pawn+0x3c8), not as a transform: origin.x is the displacement along the"
   + " slot bone X (slot 10 -x, slot 11 pitch 0x8000 then +x) and origin.y / 2.9 the scale, the stored bone is ignored, MFighter default gloves"
   + " MFighter_m001_g x 0.8 y 2.3, 149 of 165 armorgrp glove meshes carry it and the other 16 keep the unit offset and scale 1 (EQ-2 q7 d59432d0,"
   + " live for item 253 on MFighter only); the worn glove mesh comes from GetPcMeshName, whose hard-coded swaps (MElf_m009_u and FElf_m006_u chests"
-  + " to MElf_m000_g and FElf_m000_g gloves, FDarkElf hair for chests m003, m006 and m009, a young-user dark elf female swap in language 0) were read in"
-  + " code, not run: get-pc-mesh-name-hard-coded-swaps-not-run (EQ-2 q6 c9d2fdc5); live in the offline viewer with fixture packets and stubs for the"
+  + " to MElf_m000_g and FElf_m000_g gloves when the glove texture does not match the chest set, FDarkElf hair for chests m003, m006 and m009,"
+  + " a young-user dark elf female swap in language 0) were read in code, not run: get-pc-mesh-name-hard-coded-swaps-not-run (EQ-2 q6 c9d2fdc5); live in the offline viewer with fixture packets and stubs for the"
   + " two UI calls (GL2Console vtable 0x6f0, engine+0x68 vtable 0x418), no server session";
 
 const weaponHideRightHandThrowUnportedText = `weapon-hide-right-hand-throw-unported: pawn+0x5c 0x100 bHideRightHandMesh stops slots 10 and 12, 0x200`
@@ -73,9 +81,9 @@ const weaponHideRightHandThrowUnportedGap = "weapon-hide-right-hand-throw-unport
 const userItemFieldWriterUnverifiedGap = "user-item-field-writer-unverified";
 
 export const weaponAttachRouteNamedGapsOfSlot: Readonly<Record<WeaponAttachRenderSlot, readonly string[]>> = {
-  10: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap],
-  11: [userItemFieldWriterUnverifiedGap],
-  12: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap],
+  10: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap, weaponSlotSkinLastTextureUnportedGap],
+  11: [userItemFieldWriterUnverifiedGap, weaponSlotSkinLastTextureUnportedGap],
+  12: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap, weaponSlotSkinLastTextureUnportedGap],
   13: [userItemFieldWriterUnverifiedGap],
 };
 

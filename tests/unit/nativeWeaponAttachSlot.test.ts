@@ -39,15 +39,23 @@ describe("weapon attach render slots 10..13", () => {
     const [ten, , , thirteen] = await resolveWeaponAttachRenderSlots({ "body-part:7": 7826, "body-part:8": 20 }, servedWeapongrpRowOfItem, "direct-class-id");
     expect(ten).toEqual({ status: "routed", slot: 10, idMode: "direct-class-id", field: "right-hand", equipmentSlot: "body-part:7", itemId: 7826, handness: 1,
       boneProperty: "RightHandBone", meshElement: 0, rule: weaponAttachSelectorRule("direct-class-id", 10),
-      namedGaps: ["user-item-field-writer-unverified", "weapon-hide-right-hand-throw-unported"] });
+      namedGaps: ["user-item-field-writer-unverified", "weapon-hide-right-hand-throw-unported", "weapon-slot-skin-last-texture-unported"] });
     expect(thirteen).toMatchObject({ status: "routed", slot: 13, field: "left-hand", equipmentSlot: "body-part:8", itemId: 20, handness: 0,
       boneProperty: "LeftArmBone", meshElement: 0 });
     const [bow] = (await resolveWeaponAttachRenderSlots({ "body-part:14": 13 }, servedWeapongrpRowOfItem, "object-id")).filter(read => read.status === "routed");
     expect(bow).toMatchObject({ slot: 11, field: "both-hands", boneProperty: "LeftHandBone", meshElement: 0,
-      namedGaps: ["user-item-field-writer-unverified"] });
-    expect(thirteen).toMatchObject({ namedGaps: weaponAttachRouteNamedGapsOfSlot[13] });
+      namedGaps: ["user-item-field-writer-unverified", "weapon-slot-skin-last-texture-unported"] });
+    expect(thirteen).toMatchObject({ namedGaps: ["user-item-field-writer-unverified"] });
+    expect(weaponAttachRouteNamedGapsOfSlot[12]).toContain("weapon-slot-skin-last-texture-unported");
     expect(Object.values(weaponAttachRouteNamedGapsOfSlot).flat()).not.toEqual(expect.arrayContaining([expect.stringMatching(
-      /^user-info-object-id-path-not-run-live$|^pawn-weapon-render-mask-unserved$|^user-left-exception-flag-unserved$/)]));
+      /^user-info-object-id-path-not-run-live$|^pawn-weapon-render-mask-unserved$|^user-left-exception-flag-unserved$|^weapon-mesh-texture-pairing-undecoded$/)]));
+    for (const slot of [10, 11, 12, 13] as const) {
+      expect(weaponAttachSelectorRule("object-id", slot)).toContain("weapon-slot-skin-last-texture-unported: element e uses wpn_tex[e], and SetTexes 0x1061e7f0"
+        + " keeps one skin on slots 10, 11 and 12, so each texture call overwrites the last and the row's last texture wins, while slot 13 keeps three skins by index 0..2");
+    }
+    expect(weaponAttachSelectorRule("object-id", 12)).toContain("type 0 row 18 in R drew its second texture round_shield_t01_sh on slots 10 and 12 (EQ-2 q3 37a9589e)");
+    expect(weaponAttachSelectorRule("direct-class-id", 11)).toContain("MElf_m009_u and FElf_m006_u chests to MElf_m000_g and FElf_m000_g gloves when the glove"
+      + " texture does not match the chest set");
     expect(weaponAttachSelectorRule("object-id", 10)).toContain("EQ-2 q1 44d01dec, q3 37a9589e, manifest 300aa15e");
     expect(weaponAttachSelectorRule("object-id", 12)).toContain("only the throw attack 0x1062e600 sets 0x100");
     expect(weaponAttachSelectorRule("object-id", 12)).toContain("the throw clip path is throw-attack-playable-clip-code-only");

@@ -87,7 +87,6 @@ export const weaponAttachTransformNamedGaps: readonly string[] = [
   "gmath-unit-coords-static-only",
   "attachment-bone-scale-non-uniform-untested",
   "weapon-attach-live-offline-viewer-fixture-packets",
-  "weapon-mesh-texture-pairing-undecoded",
   "weapon-attach-live-render-unobserved",
 ];
 
