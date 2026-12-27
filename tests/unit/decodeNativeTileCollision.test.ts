@@ -94,10 +94,36 @@ describe("decodeNativeTileCollisionCell", () => {
 
   it("decodes a chunk with no terrain patch to a null terrain", () => {
     let arrays = collisionChunkFixtureArrays();
-    for (const name of ["TERR.location", "TERR.terrainScale", "TERR.heightmapSize", "TERR.vertexRectangle", "TERR.heights", "TERR.quadVisibility", "TERR.edgeTurn"]) {
+    for (const name of ["TERR.location", "TERR.terrainScale", "TERR.heightmapSize", "TERR.vertexRectangle", "TERR.heights", "TERR.quadVisibility", "TERR.edgeTurn",
+      "TERR.lastColumnEdgeTurn", "TERR.lastRowEdgeTurn"]) {
       arrays = replaceFixtureArray(arrays, name, []);
     }
     expect(decodeCell(arrays).terrain).toBeNull();
+  });
+
+  it("keeps no last column or row edge turn bits for a chunk inside the heightmap", () => {
+    const terrain = decodeCell(collisionChunkFixtureArrays()).terrain!;
+    expect([[...terrain.lastColumnEdgeTurn], [...terrain.lastRowEdgeTurn]]).toEqual([[], []]);
+  });
+
+  it("returns the last column edge turn bits per quad row and the last row bits per quad column through the corner for a chunk on the heightmap edge", () => {
+    const arrays = replaceFixtureArrays(collisionChunkFixtureArrays(), {
+      "TERR.vertexRectangle": [2, 2, 2, 2], "TERR.lastColumnEdgeTurn": [1], "TERR.lastRowEdgeTurn": [0, 1],
+    });
+    const terrain = decodeCell(arrays).terrain!;
+    expect([[...terrain.lastColumnEdgeTurn], [...terrain.lastRowEdgeTurn]]).toEqual([[1], [0, 1]]);
+  });
+
+  it.each([
+    ["an edge chunk without its last column bits", { "TERR.vertexRectangle": [2, 1, 2, 2], "TERR.lastColumnEdgeTurn": [] },
+      /TERR\.lastColumnEdgeTurn holds 0 values; 1 are declared/],
+    ["a chunk inside the heightmap with last row bits", { "TERR.lastRowEdgeTurn": [1] }, /TERR\.lastRowEdgeTurn holds 1 values; 0 are declared/],
+    ["a last row edge turn value that is not a bit", { "TERR.vertexRectangle": [1, 2, 2, 2], "TERR.lastRowEdgeTurn": [7] },
+      /TERR\.lastRowEdgeTurn\[0\] must be 0 or 1/],
+  ])("throws CollisionWorldError for %s", (_case, replacements, message) => {
+    const decode = () => decodeCell(replaceFixtureArrays(collisionChunkFixtureArrays(), replacements));
+    expect(decode).toThrow(CollisionWorldError);
+    expect(decode).toThrow(message);
   });
 
   it("maps an unplaced static mesh index to null", () => {

@@ -30,14 +30,14 @@ from world.level_actors import level_actor_membership
 from world.static_placement_plan import (PLACEMENT_CLASS_UNSUPPORTED_REASON_PREFIX, chunk_owning_origin, chunk_rectangles,
                                          live_static_mesh_actors, static_mesh_actor_subclass_actors)
 from world.terrain_chunk_step import sealed_terrain_chunks
-from world.terrain_collision_source import read_terrain_collision
+from world.terrain_collision_source import last_column_and_row_edge_turn_arrays, read_terrain_collision
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
 from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 from world.typed_payload import write_tile_typed_payload_resource
 
-COLLISION_STEP_ALGORITHM_VERSION = 7
+COLLISION_STEP_ALGORITHM_VERSION = 8
 COLLISION_STEP_NAME = 'collision'
 COLLISION_PRODUCT_NAME = 'collision.json'
 TILE_COLLISION_FOLDER = 'native-tile-collision'
@@ -253,7 +253,8 @@ def chunk_collision_records(context, chunk_plan, placements_by_chunk, meshes_by_
         placements = sorted(placements_by_chunk.get(chunk_id, []), key=lambda placement: placement['exportIndex'])
         meshes = sorted(meshes_by_chunk.get(chunk_id, {}).values(), key=lambda mesh: mesh['index'])
         mover_slots = sorted(movers_by_chunk.get(chunk_id, []), key=lambda record: (record['exportIndex'], record['slot']))
-        arrays = [*smsh_arrays(meshes), *plac_arrays(placements), *movr_arrays(mover_slots), *terr_arrays(terrains.get(chunk_id))]
+        arrays = [*smsh_arrays(meshes), *plac_arrays(placements), *movr_arrays(mover_slots), *terr_arrays(terrains.get(chunk_id)),
+                  *last_column_and_row_edge_turn_arrays(terrains.get(chunk_id))]
         resource, written = write_tile_typed_payload_resource(context['storeRoot'], CHUNK_COLLISION_FOLDER, arrays, context['metadata'])
         outputs.extend(written)
         records[chunk_id] = {**resource, 'meshes': len(meshes), 'placements': len(placements),

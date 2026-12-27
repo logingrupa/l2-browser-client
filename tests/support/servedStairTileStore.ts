@@ -9,7 +9,8 @@ type Document = Record<string, unknown>;
 
 export type ServedChunkCollision = "absent" | "without-terrain" | "with-terrain" | "flat-terrain-on-sector-rule";
 
-const terrainArrayNames = ["TERR.location", "TERR.terrainScale", "TERR.heightmapSize", "TERR.vertexRectangle", "TERR.heights", "TERR.quadVisibility", "TERR.edgeTurn"];
+const terrainArrayNames = ["TERR.location", "TERR.terrainScale", "TERR.heightmapSize", "TERR.vertexRectangle", "TERR.heights", "TERR.quadVisibility", "TERR.edgeTurn",
+  "TERR.lastColumnEdgeTurn", "TERR.lastRowEdgeTurn"];
 const stairArchiveSha256 = "a".repeat(64);
 const firstStairExportIndex = 920, firstStairActorNumber = 1908;
 

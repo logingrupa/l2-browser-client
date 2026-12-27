@@ -28,7 +28,7 @@ from world.collision_step import COLLISION_STEP_ALGORITHM_VERSION, CollisionUnit
 from world.level_model import LevelModelLayoutError
 from world.light_actors import ClassChains
 from world.static_collision_sources import decide_placement_collision, load_collision_rules, static_mesh_collision_triangles
-from world.terrain_collision_source import read_terrain_collision
+from world.terrain_collision_source import last_column_and_row_edge_turn_arrays, read_terrain_collision
 from world.tile_manifest_step import build_tile_chunk_manifest, tile_resources
 
 RULES = load_collision_rules()
@@ -261,6 +261,31 @@ class TreeAndTerrainTests(unittest.TestCase):
         self.assertEqual(terrain['heights'], samples)
         self.assertEqual((terrain['quadVisibility'][:2], terrain['edgeTurn'][:2]), ([False, True], [True, False]))
 
+    def test_a_chunk_on_the_heightmap_edge_serves_the_edge_turn_bits_of_the_last_column_and_row_from_the_authored_bitmap(self):
+        native = synthetic_native_terrain(2, 2)
+        edge_turn_word = sum(1 << index for index in (13, 14, 18, 22, 24))
+        words = {'QuadVisibilityBitmap': [0], 'EdgeTurnBitmap': [edge_turn_word]}
+        terrain_actor = {'sourceTransform': {'Location': serialized({'X': 0.0, 'Y': 0.0, 'Z': 0.0})}}
+        terrain_record = {'terrainScale': {'X': 128.0, 'Y': 128.0, 'Z': 76.0}}
+        samples = [0] * (native['width'] * native['height'])
+        expected_by_sector = {(2, 2): ([2, 2, 3, 3], [True, False], [True, False, True]), (2, 0): ([2, 0, 3, 3], [False, False], []),
+                              (0, 2): ([0, 2, 3, 3], [], [False, False]), (0, 0): ([0, 0, 3, 3], [], [])}
+        for sector_offset, (vertex_rectangle, last_column_edge_turn, last_row_edge_turn) in expected_by_sector.items():
+            chunk = {'chunkId': f'chunk-{sector_offset[0]}-{sector_offset[1]}', 'sectorRectangle': {'minOffset': list(sector_offset), 'maxOffset': list(sector_offset)}}
+            terrain = read_terrain_collision(native, samples, words, terrain_record, terrain_actor, chunk)
+            self.assertEqual((terrain['vertexRectangle'], terrain['lastColumnEdgeTurn'], terrain['lastRowEdgeTurn']),
+                             (vertex_rectangle, last_column_edge_turn, last_row_edge_turn), sector_offset)
+        corner_chunk = {'chunkId': 'chunk-2-2', 'sectorRectangle': {'minOffset': [2, 2], 'maxOffset': [2, 2]}}
+        corner = read_terrain_collision(native, samples, words, terrain_record, terrain_actor, corner_chunk)
+        self.assertEqual(corner['edgeTurn'], [False, True, False, True])
+
+    def test_the_last_column_and_row_edge_turn_arrays_are_uint8_and_empty_for_a_chunk_without_terrain(self):
+        terrain = {'lastColumnEdgeTurn': [True, False], 'lastRowEdgeTurn': [False, True, True]}
+        self.assertEqual([(array.name, array.type, array.values) for array in last_column_and_row_edge_turn_arrays(terrain)],
+                         [('TERR.lastColumnEdgeTurn', 'uint8', (1, 0)), ('TERR.lastRowEdgeTurn', 'uint8', (0, 1, 1))])
+        self.assertEqual([(array.name, array.values) for array in last_column_and_row_edge_turn_arrays(None)],
+                         [('TERR.lastColumnEdgeTurn', ()), ('TERR.lastRowEdgeTurn', ())])
+
 
 class CollisionStepOrderTests(unittest.TestCase):
     def run_with_unsealed_bsp(self, level_model_outcome):
@@ -306,7 +331,7 @@ class CollisionManifestTests(unittest.TestCase):
         validate_tile_chunk_manifest(manifest)
         self.assertEqual(tile_resources(collision, None)[0]['kind'], 'native-tile-collision')
         self.assertIn('native-tile-collision', load_tile_manifest_vocabulary().resource_kinds)
-        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 7)
+        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 8)
 
     def test_every_rule_row_has_provenance_and_a_shared_status(self):
         document = json.loads((ROOT / 'recipes/world/collision-declaration-rules.json').read_text(encoding='utf-8'))

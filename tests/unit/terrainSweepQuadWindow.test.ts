@@ -16,6 +16,7 @@ function flatTerrain(): CollisionTerrain {
     location: [0, 0, 0], terrainScale: [1, 1, 256], heightmapWidth: 2 * quadsPerSide, heightmapHeight: 2 * quadsPerSide,
     firstColumn: 0, firstRow: 0, columns: quadsPerSide + 1, rows: quadsPerSide + 1,
     heights: new Uint32Array(vertexCount).fill(flatHeight), quadVisibility: new Uint8Array(quadCount).fill(1), edgeTurn: new Uint8Array(quadCount),
+    lastColumnEdgeTurn: new Uint8Array(0), lastRowEdgeTurn: new Uint8Array(0),
   };
 }
 

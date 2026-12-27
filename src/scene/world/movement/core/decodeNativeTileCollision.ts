@@ -219,7 +219,8 @@ function decodeTerrain(payload: TypedPayload, owner: string): CollisionTerrain |
   const location = payload.float32("TERR.location"), terrainScale = payload.float32("TERR.terrainScale");
   const heightmapSize = payload.uint32("TERR.heightmapSize"), vertexRectangle = payload.uint32("TERR.vertexRectangle");
   const heights = payload.uint32("TERR.heights"), quadVisibility = payload.uint8("TERR.quadVisibility"), edgeTurn = payload.uint8("TERR.edgeTurn");
-  const views = [location, terrainScale, heightmapSize, vertexRectangle, heights, quadVisibility, edgeTurn];
+  const lastColumnEdgeTurn = payload.uint8("TERR.lastColumnEdgeTurn"), lastRowEdgeTurn = payload.uint8("TERR.lastRowEdgeTurn");
+  const views = [location, terrainScale, heightmapSize, vertexRectangle, heights, quadVisibility, edgeTurn, lastColumnEdgeTurn, lastRowEdgeTurn];
   if (views.every(view => view.length === 0)) return null;
   requireCount(owner, "TERR.location", location, 3);
   requireCount(owner, "TERR.terrainScale", terrainScale, 3);
@@ -234,11 +235,14 @@ function decodeTerrain(payload: TypedPayload, owner: string): CollisionTerrain |
   const quadCount = Math.max(columns - 1, 0) * Math.max(rows - 1, 0);
   requireCount(owner, "TERR.quadVisibility", quadVisibility, quadCount);
   requireCount(owner, "TERR.edgeTurn", edgeTurn, quadCount);
-  quadVisibility.forEach((bit, quadIndex) => decodeBoolean(owner, "TERR.quadVisibility", bit, quadIndex));
-  edgeTurn.forEach((bit, quadIndex) => decodeBoolean(owner, "TERR.edgeTurn", bit, quadIndex));
+  const reachesLastColumn = firstColumn + columns === heightmapWidth, reachesLastRow = firstRow + rows === heightmapHeight;
+  requireCount(owner, "TERR.lastColumnEdgeTurn", lastColumnEdgeTurn, reachesLastColumn ? Math.max(rows - 1, 0) : 0);
+  requireCount(owner, "TERR.lastRowEdgeTurn", lastRowEdgeTurn, reachesLastRow ? Math.max(columns - 1, 0) + (reachesLastColumn ? 1 : 0) : 0);
+  for (const [field, view] of [["TERR.quadVisibility", quadVisibility], ["TERR.edgeTurn", edgeTurn], ["TERR.lastColumnEdgeTurn", lastColumnEdgeTurn],
+    ["TERR.lastRowEdgeTurn", lastRowEdgeTurn]] as const) view.forEach((bit, quadIndex) => decodeBoolean(owner, field, bit, quadIndex));
   return {
     location: sourceVector(location, 0), terrainScale: sourceVector(terrainScale, 0), heightmapWidth, heightmapHeight,
-    firstColumn, firstRow, columns, rows, heights, quadVisibility, edgeTurn,
+    firstColumn, firstRow, columns, rows, heights, quadVisibility, edgeTurn, lastColumnEdgeTurn, lastRowEdgeTurn,
   };
 }
 
