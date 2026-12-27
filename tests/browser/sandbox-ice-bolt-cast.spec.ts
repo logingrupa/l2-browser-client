@@ -3,7 +3,8 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import {
-  openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, servedSkillSoundRowCarriesJoin, withContext,
+  openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, servedSkillSoundRowCarriesJoin,
+  servedSkillSoundSelectionStagesNumeric, skipUnlessSharedOrIntegrationStore, withContext,
 } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
@@ -43,7 +44,7 @@ async function transitionsOnceEnded(page: Page) {
 }
 
 test.describe("Ice Bolt cast animation in the sandbox from the shared native store", () => {
-  test.skip(process.env.NATIVE_STORE_ROOT !== undefined, "run without NATIVE_STORE_ROOT so /l2 serves the shared store that holds skill 1184 level 1");
+  skipUnlessSharedOrIntegrationStore("skill 1184 level 1");
   test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); });
 
   for (const [label, contextOptions, viewportName] of [
@@ -93,17 +94,18 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
         expect(sound.stages.map(stage => [stage.stage, stage.trigger, stage.nativeActor])).toEqual([[1, "agent-trigger-casting", "caster"], [2, "agent-trigger-shot", "caster"]]);
         expect(sound.stages.map(stage => stage.members.map(member => [soundLeafOf(member.reference), member.gain.volumeByte, member.gain.radiusUnits])))
           .toEqual(liveIceBoltMainMembers.map(member => [[member.sound, liveMainMemberVolumeByte, liveMainMemberRadius]]));
+        const voiceSelectionSuffixes = liveIceBoltVoiceMembers.map(voice => `-${voice.role}-caster-mesh-type-${servedMFighterCasterMeshType}`);
+        const voiceNumericStaged = await Promise.all(voiceSelectionSuffixes.map(suffix => servedSkillSoundSelectionStagesNumeric(page, servedIceBoltSoundRowKey, suffix)));
         sound.stages.forEach((stage, index) => {
           const voice = liveIceBoltVoiceMembers[index]!, raceVoice = stage.raceVoice;
           expect(stage.stage).toBe(voice.stage);
-          if (raceVoice.status === "played") {
-            expect([soundLeafOf(raceVoice.reference), raceVoice.meshType, raceVoice.gain.radiusUnits]).toEqual([voice.sound.toLowerCase(), servedMFighterCasterMeshType, voice.radius]);
+          if (voiceNumericStaged[index]) {
+            expect(raceVoice).toMatchObject({ status: "played", meshType: servedMFighterCasterMeshType });
+            if (raceVoice.status === "played") expect([soundLeafOf(raceVoice.reference), raceVoice.gain.radiusUnits]).toEqual([voice.sound.toLowerCase(), voice.radius]);
             return;
           }
-          expect(raceVoice.status).toBe("unresolved");
-          if (raceVoice.status === "unresolved") {
-            expect(raceVoice.reason).toMatch(new RegExp(`^skill-sound-member-numeric-unstaged:.*-${voice.role}-caster-mesh-type-${servedMFighterCasterMeshType}$`));
-          }
+          expect(raceVoice).toMatchObject({ status: "unresolved",
+            reason: expect.stringMatching(new RegExp(`^skill-sound-member-numeric-unstaged:.*${voiceSelectionSuffixes[index]!}$`)) });
         });
         expect(pageErrors).toEqual([]);
       });
