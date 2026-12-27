@@ -35,11 +35,15 @@ function jointWorldFrameAtIdentityRoot(boneCoords: SourceCoordinateFrame): Sourc
   return { origin: boneCoords.origin, xAxis: [xAxis[0], yAxis[0], zAxis[0]], yAxis: [xAxis[1], yAxis[1], zAxis[1]], zAxis: [xAxis[2], yAxis[2], zAxis[2]] };
 }
 
-function yawRootFittedToComposedXAxis(transposedXAxis: SourceVector, composedXAxis: SourceVector): (vector: SourceVector) => SourceVector {
-  const [a, b] = transposedXAxis, [p, q] = composedXAxis, squaredLength = a * a + b * b;
-  const cosine = (a * p + b * q) / squaredLength, sine = (b * p - a * q) / squaredLength;
-  return vector => [vector[0] * cosine + vector[1] * sine, vector[1] * cosine - vector[0] * sine, vector[2]];
+function scaledYawRootFittedToComposedXAxis(transposedXAxis: SourceVector, composedXAxis: SourceVector, rootScale: number): (vector: SourceVector) => SourceVector {
+  const [transposedX, transposedY] = transposedXAxis, [composedX, composedY] = [composedXAxis[0] / rootScale, composedXAxis[1] / rootScale];
+  const transposedSquaredLength = transposedX * transposedX + transposedY * transposedY;
+  const cosine = (transposedX * composedX + transposedY * composedY) / transposedSquaredLength;
+  const sine = (transposedY * composedX - transposedX * composedY) / transposedSquaredLength;
+  return vector => [rootScale * (vector[0] * cosine + vector[1] * sine), rootScale * (vector[1] * cosine - vector[0] * sine), rootScale * vector[2]];
 }
+
+const dot = (first: SourceVector, second: SourceVector) => first[0] * second[0] + first[1] * second[1] + first[2] * second[2];
 
 const orthoRotationOr1Q1Edges = [
   { input: "X = (-1, +0, 0)", xAxis: [-1, 0, 0], yAxis: [0, -1, 0], zAxis: [0, 0, 1], rotator: { pitch: 0, yaw: 32768, roll: 0 } },
@@ -119,22 +123,31 @@ describe("weapon attachment matrix", () => {
     for (const axis of female.axes) expect(length(axis)).toBeCloseTo(0.953001856803894, 6);
   });
 
-  it("offsets the live MFighter sword bone by the first column of its stored coords, not the stored XAxis row (OR1 q2)", () => {
+  it("offsets by the joint world frame xAxis row, which at an identity root is the OR1 q2 first column of the live MFighter sword bone coords", () => {
     const { boneCoords, offsetMeshSpace } = orthoRotationOr1Q2LiveMFighterSwordBone;
     const matrix = weaponAttachmentMatrix(jointWorldFrameAtIdentityRoot(boneCoords), 1, [0, 0, 0]);
     const offset = matrix.translation.map((component, index) => component - boneCoords.origin[index]!);
     offset.forEach((component, index) => expect(component).toBeCloseTo(offsetMeshSpace[index]!, 5));
-    expect(offset[1]).not.toBeCloseTo(boneCoords.xAxis[1], 1);
-    expect(offset[2]).not.toBeCloseTo(boneCoords.xAxis[2], 1);
   });
 
-  it("gives the OR1 q2 rotator 2812/20008/16204 for the live MFighter sword bone under the unit-scale root", () => {
-    const { boneCoords, unitRootComposedXAxis, rotator } = orthoRotationOr1Q2LiveMFighterSwordBone;
-    const transposed = jointWorldFrameAtIdentityRoot(boneCoords), throughRoot = yawRootFittedToComposedXAxis(transposed.xAxis, unitRootComposedXAxis);
-    const composed = { xAxis: throughRoot(transposed.xAxis), yAxis: throughRoot(transposed.yAxis), zAxis: throughRoot(transposed.zAxis) };
-    composed.xAxis.forEach((component, index) => expect(component).toBeCloseTo(unitRootComposedXAxis[index]!, 6));
-    expect(orthoRotation(composed)).toEqual(rotator);
-  });
+  it.each(orthoRotationOr1Q2LiveMFighterSwordBone.rootScaleCases)(
+    "lands the live MFighter sword bone offset $rootScale world units along the forward X its OR1 q2 rotator 2812/20008/16204 reads at root scale $rootScale",
+    ({ rootScale, composedXAxis, forwardDotWorldOffset }) => {
+      const { boneCoords, attachmentForwardRow, rotator } = orthoRotationOr1Q2LiveMFighterSwordBone;
+      const transposed = jointWorldFrameAtIdentityRoot(boneCoords);
+      const throughRoot = scaledYawRootFittedToComposedXAxis(transposed.xAxis, composedXAxis, rootScale);
+      const jointWorldFrame = { origin: throughRoot(boneCoords.origin), xAxis: throughRoot(transposed.xAxis), yAxis: throughRoot(transposed.yAxis),
+        zAxis: throughRoot(transposed.zAxis) };
+      jointWorldFrame.xAxis.forEach((component, index) => expect(component).toBeCloseTo(composedXAxis[index]!, 6));
+      const matrix = weaponAttachmentMatrix(jointWorldFrame, 1, [0, 0, 0]);
+      expect(matrix.rotator).toEqual(rotator);
+      const [forward] = matrix.axes;
+      forward.forEach((component, index) => expect(component).toBeCloseTo(attachmentForwardRow[index]!, 6));
+      const worldOffset: SourceVector = [matrix.translation[0] - jointWorldFrame.origin[0], matrix.translation[1] - jointWorldFrame.origin[1],
+        matrix.translation[2] - jointWorldFrame.origin[2]];
+      expect(length(worldOffset)).toBeCloseTo(rootScale, 5);
+      expect(dot(worldOffset, forward) / (length(worldOffset) * length(forward))).toBeCloseTo(forwardDotWorldOffset, 5);
+    });
 
   it("applies the mesh-origin correction because the attachment gate fields are 0, which adds nothing for a zero weapon mesh origin", () => {
     const bone = boneFrame(eq1bScaleCaseRotators[0], 1.03);
