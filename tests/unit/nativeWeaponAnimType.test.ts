@@ -13,6 +13,7 @@ const servedItem1299DualRow = { object_id: 1299, tag: 0, body_part: 14, handness
 const servedItem253DualFistRow = { object_id: 253, tag: 0, body_part: 14, handness: 7, weapon_type: 5 };
 const shortSwordRowWithNonWeaponTag = { ...servedShortSwordRow, tag: 1 };
 const servedSmallShieldRow = { object_id: 20, tag: 0, body_part: 8, handness: 0, weapon_type: 0 };
+const servedItem13BowRow = { object_id: 13, tag: 0, body_part: 14, handness: 5, weapon_type: 6 };
 
 function servedWeapongrp(rows: readonly unknown[], recordCount = rows.length): ServedNativeTableRead {
   return { status: "converted", key: `table:${weapongrpTableId}`,
@@ -57,6 +58,36 @@ describe("equipped weapon animation type", () => {
     expect(await resolveEquippedWeaponAnimType({ "body-part:7": pinned.shieldItemId }, handnessOfItem))
       .toEqual({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${pinned.shieldItemId}` });
     expect(equippedHandSlotItemsKey({ "body-part:8": 20 })).not.toBe(equippedHandSlotItemsKey({ "body-part:7": 20 }));
+  });
+
+  it("gives WT_BOW 5 for a sole handness 5 bow in the both-hands field, as bow 13 at +0xd0 did live in the offline viewer through CharInfo (eq1-q1 d118bab8)", async () => {
+    const pinned = liveCaptures.bowWeaponType;
+    expect(liveCaptures.reports[pinned.report].slice(0, 8)).toBe("d118bab8");
+    const { handnessOfItem } = handnessOver([servedItem13BowRow]);
+    expect(await resolveEquippedWeaponAnimType({ "body-part:14": pinned.bowItemId }, handnessOfItem)).toEqual({ status: "resolved", weaponType: pinned.weaponType });
+    expect(await resolveEquippedWeaponAnimType({ "body-part:7": pinned.bowItemId }, handnessOfItem))
+      .toEqual({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${pinned.bowItemId}` });
+    expect(await resolveEquippedWeaponAnimType({ "body-part:8": pinned.bowItemId }, handnessOfItem))
+      .toEqual({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${pinned.bowItemId}` });
+  });
+
+  it("gives WT_1HS 1 for a handness 1 sword in the right hand field beside a handness 0 shield in the left, as 7826 at +0xb4 with 20 at +0xb8 did live (eq1-q1 d118bab8)", async () => {
+    const pinned = liveCaptures.swordWithShieldWeaponType;
+    const { readTable, handnessOfItem } = handnessOver([servedItem7826Row, servedSmallShieldRow]);
+    expect(await resolveEquippedWeaponAnimType({ "body-part:7": pinned.swordItemId, "body-part:8": pinned.shieldItemId }, handnessOfItem))
+      .toEqual({ status: "resolved", weaponType: pinned.weaponType });
+    expect(readTable).toHaveBeenCalledOnce();
+    expect(await resolveEquippedWeaponAnimType({ "body-part:14": pinned.swordItemId, "body-part:8": pinned.shieldItemId }, handnessOfItem))
+      .toEqual({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${pinned.shieldItemId},${pinned.swordItemId}` });
+  });
+
+  it.each([
+    ["a bow beside a shield", { "body-part:14": 13, "body-part:8": 20 }, "13,20"],
+    ["a bow beside a sword", { "body-part:14": 13, "body-part:7": 7826 }, "13,7826"],
+    ["two handness 1 swords", { "body-part:7": 1, "body-part:8": 7826 }, "1,7826"],
+  ])("names the undecoded hand slots for %s, a combination the eq1-q1 capture does not show", async (_label, equipment, itemIds) => {
+    const { handnessOfItem } = handnessOver([servedShortSwordRow, servedItem7826Row, servedSmallShieldRow, servedItem13BowRow]);
+    expect(await resolveEquippedWeaponAnimType(equipment, handnessOfItem)).toEqual({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${itemIds}` });
   });
 
   it("uses handness, not weapon_type, for the club", async () => {

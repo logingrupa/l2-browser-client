@@ -1,20 +1,46 @@
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import { equippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
 import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
-import type { WeaponHandnessOfItem, WeaponHandnessRecord } from "./weapongrpHandness";
+import type { WeaponHandnessOfItem } from "./weapongrpHandness";
 
 const handWeaponType = 0;
-const weaponRecordTag = 0;
-const handnessGivingOneHandedTypeInEveryHandSlot = 1;
-const shieldHandness = 0;
 const oneHandedWeaponType = 1;
+const bowWeaponType = 5;
+const weaponRecordTag = 0;
+const shieldHandness = 0;
+const oneHandedHandness = 1;
+const bowHandness = 5;
+const rightHandSlot: BodyPartEquipmentSlot = "body-part:7";
 const leftHandSlot: BodyPartEquipmentSlot = "body-part:8";
-const weaponHandSlots: ReadonlySet<BodyPartEquipmentSlot> = new Set(["body-part:7", leftHandSlot, "body-part:14"]);
+const bothHandsSlot: BodyPartEquipmentSlot = "body-part:14";
+const weaponHandSlots: ReadonlySet<BodyPartEquipmentSlot> = new Set([rightHandSlot, leftHandSlot, bothHandsSlot]);
 
 interface EquippedHandSlotItem {
   readonly slot: BodyPartEquipmentSlot;
   readonly itemId: number;
 }
+
+type HandSlotHandness = readonly [slot: BodyPartEquipmentSlot, handness: number];
+
+interface DecodedHandSlotCombination {
+  readonly handnessBySlot: readonly HandSlotHandness[];
+  readonly weaponType: number;
+}
+
+function handSlotHandnessKey(handnessBySlot: readonly HandSlotHandness[]): string {
+  return [...handnessBySlot].sort(([firstSlot], [secondSlot]) => firstSlot.localeCompare(secondSlot))
+    .map(([slot, handness]) => `${slot}=${handness}`).join(",");
+}
+
+const decodedHandSlotCombinations: readonly DecodedHandSlotCombination[] = [
+  ...[...weaponHandSlots].map(slot => ({ handnessBySlot: [[slot, oneHandedHandness]] as const, weaponType: oneHandedWeaponType })),
+  { handnessBySlot: [[leftHandSlot, shieldHandness]], weaponType: oneHandedWeaponType },
+  { handnessBySlot: [[bothHandsSlot, bowHandness]], weaponType: bowWeaponType },
+  { handnessBySlot: [[rightHandSlot, oneHandedHandness], [leftHandSlot, shieldHandness]], weaponType: oneHandedWeaponType },
+];
+
+const weaponTypeOfHandSlotHandness: ReadonlyMap<string, number> = new Map(decodedHandSlotCombinations
+  .map(combination => [handSlotHandnessKey(combination.handnessBySlot), combination.weaponType]));
 
 function equippedHandSlotItems(equipment: WorldEntity["equipment"]): readonly EquippedHandSlotItem[] {
   return [...equippedBodyPartItemIds(equipment)].filter(([slot]) => weaponHandSlots.has(slot)).map(([slot, itemId]) => ({ slot, itemId }))
@@ -33,19 +59,16 @@ function handSlotUndecodedReason(itemIds: readonly number[]): WeaponAnimTypeRead
   return { status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${itemIds.join(",")}` };
 }
 
-function givesOneHandedWeaponType(item: EquippedHandSlotItem, record: WeaponHandnessRecord): boolean {
-  if (record.tag !== weaponRecordTag) return false;
-  if (record.handness === handnessGivingOneHandedTypeInEveryHandSlot) return true;
-  return item.slot === leftHandSlot && record.handness === shieldHandness;
-}
-
 export async function resolveEquippedWeaponAnimType(equipment: WorldEntity["equipment"], handnessOfItem: WeaponHandnessOfItem): Promise<WeaponAnimTypeRead> {
   const items = equippedHandSlotItems(equipment), itemIds = items.map(item => item.itemId);
-  const [soleItem] = items;
-  if (soleItem === undefined) return { status: "resolved", weaponType: handWeaponType };
-  if (items.length > 1) return handSlotUndecodedReason(itemIds);
-  const handness = await handnessOfItem(soleItem.itemId);
-  if (handness.status === "unresolved") return handness;
-  if (handness.status === "unlisted" || !givesOneHandedWeaponType(soleItem, handness.record)) return handSlotUndecodedReason(itemIds);
-  return { status: "resolved", weaponType: oneHandedWeaponType };
+  if (items.length === 0) return { status: "resolved", weaponType: handWeaponType };
+  const handnessBySlot: HandSlotHandness[] = [];
+  for (const item of items) {
+    const handness = await handnessOfItem(item.itemId);
+    if (handness.status === "unresolved") return handness;
+    if (handness.status === "unlisted" || handness.record.tag !== weaponRecordTag) return handSlotUndecodedReason(itemIds);
+    handnessBySlot.push([item.slot, handness.record.handness]);
+  }
+  const weaponType = weaponTypeOfHandSlotHandness.get(handSlotHandnessKey(handnessBySlot));
+  return weaponType === undefined ? handSlotUndecodedReason(itemIds) : { status: "resolved", weaponType };
 }

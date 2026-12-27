@@ -10,6 +10,7 @@ import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterRunAndWaitReferences,
   servedMFighterWeaponTypes,
 } from "./support/nativeAnimationFamiliesFixture";
+import { liveOfflineViewerCaptures } from "../../src/shared/liveOfflineViewerCaptures";
 import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
@@ -259,7 +260,11 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     }
     const gate = inspection.namedGaps.find(gap => gap.name === "pawn-movement-action-clip-gate-untraced")?.detail;
     expect(gate).toContain(liveCaptureCitation(forcedThrowAttack));
-    expect(gate).toContain(forcedThrowAttack.actionStopCaller);
+    for (const pin of [forcedThrowAttack.actionStopCaller, forcedThrowAttack.swordActionStopCaller, `tick ${forcedThrowAttack.onAttackTick}`,
+      `tick ${forcedThrowAttack.actionStopTick}`]) expect(gate).toContain(pin);
+    expect(gate).toContain("records neither the ThrowAttackProcess state nor the condition");
+    expect(inspection.namedGaps.find(gap => gap.name === "pawn-locomotion-handness-above-one-undecoded")?.detail)
+      .toContain(`bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (${liveCaptureCitation(liveCaptures.bowWeaponType)})`);
   });
 
   it("keeps the current clip for the FMagic package that serves no animation families and names the families gaps", () => {

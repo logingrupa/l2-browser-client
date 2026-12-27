@@ -9,6 +9,7 @@ import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import type { WorldAudioPlaybackReceipt, WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "../../src/runtime/spawnedActorSoundWiring";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import { liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 import { installMiniDom } from "./support/miniDom";
 import { attachSandboxSheetWithFakes, fakeCatalogIndexOver } from "./support/sandboxCommandSheetFakes";
 
@@ -417,16 +418,28 @@ describe("local player and combat sounds through the spawned actor sound wiring"
       expect(texts(sounds)[0]).toMatch(/; attack voice group 1: actor-sounds:character:0:attack-voice:1 loaded$/);
     });
 
-    it("leaves the attack voice of two hand items unresolved without reading their handness, and drops the group bundle", async () => {
+    it("leaves the attack voice of a weapon beside a left hand item weapongrp does not list unresolved, and drops the group bundle", async () => {
       const handnessOfItem = vi.fn(handnessOneWeapon);
       const { emit, sounds, mixer } = wiredWithFakes([localPlayer], [], new Map(), handnessOfItem);
       await settle();
       emit(armed({ "body-part:7": servedHandnessOneItemId, "body-part:8": shieldItemId }));
       await settle();
-      expect(handnessOfItem).not.toHaveBeenCalled();
+      expect(handnessOfItem.mock.calls.map(call => call[0])).toEqual([shieldItemId]);
       expect(texts(sounds)[0]).toMatch(new RegExp(`; attack voice skill-anim-hand-slot-undecoded:${shieldItemId},${servedHandnessOneItemId}$`));
       expect(mixer.release).toHaveBeenCalledWith(voiceKey);
       expect(loadedCatalogKeys).toEqual(["character:0", "character:0:attack-voice:0"]);
+    });
+
+    it("loads attack voice group 1 for the sword in the right hand beside a handness 0 shield in the left, as eq1-q1 shows", async () => {
+      const pinned = liveCaptures.swordWithShieldWeaponType;
+      const swordBesideShield: WeaponHandnessOfItem = itemId => Promise.resolve(itemId === pinned.swordItemId ? { status: "listed", record: { tag: 0, handness: 1 } }
+        : itemId === pinned.shieldItemId ? { status: "listed", record: { tag: 0, handness: 0 } } : { status: "unlisted" });
+      const { emit, sounds } = wiredWithFakes([localPlayer], [], new Map(), swordBesideShield);
+      await settle();
+      emit(armed({ "body-part:7": pinned.swordItemId, "body-part:8": pinned.shieldItemId }));
+      await settle();
+      expect(loadedCatalogKeys).toEqual(["character:0", "character:0:attack-voice:0", "character:0:attack-voice:1"]);
+      expect(texts(sounds)[0]).toMatch(/; attack voice group 1: actor-sounds:character:0:attack-voice:1 loaded$/);
     });
 
     it("drops a weapon type resolve that the next equipment change superseded", async () => {
