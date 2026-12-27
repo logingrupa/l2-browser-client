@@ -187,6 +187,9 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       case "attack":
         if (player) this.attack(player, command);
         break;
+      case "set-auto-attack":
+        if (player && typeof command.active === "boolean") this.emit({ type: command.active ? "auto-attack-start" : "auto-attack-stop", entityId: player.id });
+        break;
       case "set-animation": {
         const entity = this.entities.get(command.entityId ?? "local-player");
         if (entity) {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ServedNativeTableRead } from "../../src/assets/native/fetchServedNativeTable";
-import { resolveEquippedWeaponAnimType } from "../../src/assets/native/nativeWeaponAnimType";
+import { resolveEquippedWeaponAnimType, sortedEquippedHandSlotItemIds } from "../../src/assets/native/nativeWeaponAnimType";
 import { createWeapongrpHandnessOfItem, weapongrpTableId, type WeaponHandnessRead } from "../../src/assets/native/weapongrpHandness";
 
 const manifest = "/l2/tables/6ee1dfa6c396b1f8bc969eeb48c8342028b7f551dbf8bb5ef106669937d50613/weapongrp.json";
@@ -37,6 +37,14 @@ describe("equipped weapon animation type", () => {
     expect(await resolveEquippedWeaponAnimType({ "body-part:7": 1 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 1 });
     expect(readTable).toHaveBeenCalledOnce();
     expect(readTable).toHaveBeenCalledWith(weapongrpTableId, expect.any(AbortSignal));
+  });
+
+  it("reads only the right, left and both-hands slots, body parts 7, 8 and 14, so a head armor keeps WT_HAND bare and WT_1HS beside 7826", async () => {
+    const { readTable, handnessOfItem } = handnessOver([servedItem7826Row]);
+    expect(await resolveEquippedWeaponAnimType({ "body-part:6": 26 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 0 });
+    expect(readTable).not.toHaveBeenCalled();
+    expect(await resolveEquippedWeaponAnimType({ "body-part:6": 26, "body-part:7": 7826 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 1 });
+    expect(sortedEquippedHandSlotItemIds({ upper: 22, "body-part:6": 26, "body-part:14": 8, "body-part:8": 18, "body-part:7": 7826 })).toEqual([8, 18, 7826]);
   });
 
   it("uses handness, not weapon_type, for the club", async () => {

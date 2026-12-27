@@ -3,12 +3,11 @@ import { storedPackage } from "./assetPackageFixture";
 
 export const nativeVisualClips = { idle: "Native_Wait", run: "Native_Run", attack: "Native_Attack", death: "Native_Death" } as const;
 
-/** Original embedded geometry with optional independent rigs and vertical keys.
- * The default keeps the simple mesh-node clips used by presentation tests. */
 export async function nativeVisualFixture(options: {
   material?: string; parts?: string[]; omitDeath?: boolean; height?: number; minimumY?: number; skinned?: boolean;
   verticalMotion?: Partial<Record<keyof typeof nativeVisualClips, readonly [number, number]>>;
   nativeParentTranslation?: readonly [number, number, number];
+  additionalClipNames?: readonly string[];
 } = {}) {
   const parts = options.parts ?? ["Upper", "Lower"], material = options.material ?? "base", height = options.height ?? 2;
   const minimumY = options.minimumY ?? 0, maximumY = minimumY + height;
@@ -37,13 +36,14 @@ export async function nativeVisualFixture(options: {
       roots.push(node + 1); targets.push(node + 2); skins.push({ joints: [node + 1, node + 2], skeleton: node + 1 });
     } else targets.push(node);
   }
+  const clipAnimation = (name: string, output: number) => ({ name, extras: { nativeDurationSeconds: 2 },
+    samplers: [{ input: times, output, interpolation: "LINEAR" }], channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) });
   const animations = (Object.entries(nativeVisualClips) as [keyof typeof nativeVisualClips, string][])
     .filter(([state]) => !(state === "death" && options.omitDeath)).map(([state, name]) => {
       const vertical = options.verticalMotion?.[state];
-      const output = accessor(new Float32Array(vertical ? [0, vertical[0], 0, 0, vertical[1], 0] : [0, 0, 0, 0, .1, 0]), "VEC3", 3);
-      return { name, extras: { nativeDurationSeconds: 2 }, samplers: [{ input: times, output, interpolation: "LINEAR" }],
-        channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) };
+      return clipAnimation(name, accessor(new Float32Array(vertical ? [0, vertical[0], 0, 0, vertical[1], 0] : [0, 0, 0, 0, .1, 0]), "VEC3", 3));
     });
+  for (const name of options.additionalClipNames ?? []) animations.push(clipAnimation(name, accessor(new Float32Array([0, 0, 0, 0, .1, 0]), "VEC3", 3)));
   const binary = new Uint8Array(bytes);
   if (options.nativeParentTranslation) {
     const parent = nodes.length;

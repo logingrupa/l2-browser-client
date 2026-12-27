@@ -16,8 +16,8 @@ const bareHandedSkillAnimationGap = { status: "gap", reason: "skill-anim-family-
 const servedOneHandedWaitClip = "Wait_1HS_MFighter";
 const oneHandedSkillAnimationSelection = { status: "selected", slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip: servedOneHandedSkillClip }],
   flexibleSlice: null, weaponTypeName: "WT_1HS",
-  postWait: { status: "selected", clip: servedOneHandedWaitClip, key: "WaitAnimName[1]", gaps: ["skill-anim-post-wait-combat-flag-unstaged",
-    "skill-anim-post-wait-rate-unresolved:pawn+0x6b4", "skill-anim-post-wait-start-untraced:UpdateMovementAnimation"] } };
+  postWait: { status: "selected", clip: servedOneHandedWaitClip, key: "WaitAnimName[1]", gaps: [
+    "skill-anim-post-wait-only-without-movement-tick:pawn-locomotion-spawned-pawns-unported"] } };
 const liveCapturePlayAnimRate = 1.0492424965;
 const verifiedMagicSpeed = 1.0492425;
 const servedAttackShot167ClipSeconds = 0.5893617 * 47 / 30;

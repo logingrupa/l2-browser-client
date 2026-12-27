@@ -1,5 +1,4 @@
-import { sortedEquippedBodyPartItemIds } from "../assets/native/nativeEquippedBodyPartItems";
-import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
+import { resolveEquippedWeaponAnimType, sortedEquippedHandSlotItemIds } from "../assets/native/nativeWeaponAnimType";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
@@ -17,7 +16,7 @@ export function createEquippedWeaponAnimTypeFollower(handnessOfItem: WeaponHandn
   let requestedHandSlotItemIds: string | null = null, read: WeaponAnimTypeRead | null = null, stopped = false;
   return {
     follow(equipment) {
-      const handSlotItemIds = sortedEquippedBodyPartItemIds(equipment).join(",");
+      const handSlotItemIds = sortedEquippedHandSlotItemIds(equipment).join(",");
       if (stopped || requestedHandSlotItemIds === handSlotItemIds) return false;
       requestedHandSlotItemIds = handSlotItemIds; read = null;
       const settle = (settled: WeaponAnimTypeRead) => {

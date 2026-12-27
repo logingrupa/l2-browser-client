@@ -30,6 +30,7 @@ export interface WorldEntity {
   readonly characterTemplateIndex?: number;
   readonly requestedClip?: { readonly clipName: string; readonly requestSequence: number };
   readonly equipment?: Readonly<Partial<Record<EquipmentSlot, number>>>;
+  readonly moveMultiplier?: number;
 }
 
 export interface WorldEntry {
@@ -53,6 +54,8 @@ export type WorldEvent =
       readonly targetId?: string;
     }
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
+  | { readonly type: "auto-attack-start"; readonly entityId: string }
+  | { readonly type: "auto-attack-stop"; readonly entityId: string }
   | { readonly type: "command-rejected"; readonly commandType: WorldCommand["type"]; readonly reason: string }
   | { readonly type: "server-time"; readonly gameMinutes: number }
   | { readonly type: "environment-ssq-info"; readonly first: number; readonly second: number }
@@ -86,6 +89,7 @@ export type WorldCommand =
   | { readonly type: "cast-skill"; readonly skillId: number; readonly level: number; readonly targetId?: string }
   | { readonly type: "set-health"; readonly entityId: string; readonly health: number }
   | { readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
+  | { readonly type: "set-auto-attack"; readonly active: boolean }
   | { readonly type: "report-position"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "cannot-move"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }

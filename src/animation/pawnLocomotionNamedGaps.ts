@@ -1,0 +1,74 @@
+export interface PawnLocomotionNamedGap {
+  readonly name: string;
+  readonly detail: string;
+}
+
+const runWaitAnswers = "rea-in/20261204-run-wait-rw1 (manifest 812a0cb7, Engine.dll 4dd2f63c)";
+
+export const pawnWeaponTypeUnreadGap: PawnLocomotionNamedGap = { name: "pawn-weapon-type-unread", detail: "Every ordinary ground clip is a "
+  + "family entry indexed by CurWeaponType, which is read from the served hand slots; until the first read the weapon type is unknown, so "
+  + "UpdateMovementAnimation selects nothing and channel 0 keeps its current clip." };
+
+const locomotionFamiliesUnavailableReason = /^([a-z]+-anim-families-unavailable):(.*)$/s;
+
+export function locomotionFamiliesUnavailableGap(reason: string): PawnLocomotionNamedGap {
+  const parsed = locomotionFamiliesUnavailableReason.exec(reason);
+  if (parsed === null) throw new Error(`Locomotion families reason ${reason} does not name an unavailable family table.`);
+  return { name: parsed[1]!, detail: `${parsed[2]!.trim()} The pawn package serves no RunAnimName, WalkAnimName, WaitAnimName or TurnAnimName `
+    + "families, so the selection plays nothing and channel 0 keeps its current clip." };
+}
+
+export const constructionClipProfileWaitIndexZeroGap: PawnLocomotionNamedGap = { name: "pawn-construction-clip-profile-wait-index-zero",
+  detail: "From construction until UpdateMovementAnimation selects the clip channel 0 holds or plays another, or an attack, skill, preview or death "
+    + "clip takes channel 0, channel 0 holds the served player profile's idle alias. "
+    + "The profile binds that alias to WaitAnimName[0], the hand family (aliasEvidence key WaitAnimName[0], APawn::GetWaitAnimName 0x103416e0), "
+    + "not to WaitAnimName[CurWeaponType]; what channel 0 holds when a pawn is created before its weapon type is known is not traced." };
+
+export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: "move-multiplier-unserved", detail: "Every ordinary ground PlayAnim rate "
+  + "multiplies pawn +0x6b4, which UserInfo copies from User +0x1c4 as a float (0x104973b0, 0x104964ff, 0x10435525; q3.json 09f3c723). No server has "
+  + "sent moveMultiplier for the local player, so run, walk, wait and turn clips play at their source rate." };
+
+export const runAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn-run-anim-rate-unserved", detail: "GetRunAnimRate 0x1061fe20 reads "
+  + "RunAnimRate[CurWeaponType] at pawn +0x1180 (1 when 0); the served animation families carry clip names only, so the run rate stays unserved, "
+  + `and the Run[w] PlayAnim tween is not decoded (${runWaitAnswers} q3.json 09f3c723).` };
+
+export const walkAnimRateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-walk-rate-tween-untraced", detail: "The Walk[w] PlayAnim at 0x106255e4 "
+  + "passes GetWalkAnimRate() 0x1030f65a times pawn +0x6b4 as the rate and the float at 0x108a53f0 as the tween; neither the getter nor the constant "
+  + "is decoded, so Walk[w] plays at its source rate with no tween (q4.json a0868229)." };
+
+export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-movement-action-clip-gate-untraced", detail: "While an attack or "
+  + "skill clip holds channel 0 the port plays no movement clip and only saves the yaw and resets elapsed move time, or adds to it while moving, as the "
+  + "stationary +0x70c bit 0 path does (q2.json cff6a3a7 0x10624d26, 0x10625144, 0x106256a9). What sets +0x70c, the moving path during an action, and "
+  + "whether the TickSpecial gate (+0x2f8 & 0x8000, +0x1734 & 1, 0x105d2f70) skips UpdateMovementAnimation during actions are not traced. OnAttack "
+  + "0x10497900 sets the attack action whatever clip its process plays, so an accepted attack that plays no clip (WT_BOW action 2, a WT_THROW None "
+  + "name, an unresolved weapon type) holds the same gate; when that action ends is not traced, so it holds until the next requested state." };
+
+export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
+  { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "
+    + "only the local player is ported." },
+  { name: "pawn-run-rate-environment-speed-ratio-unported", detail: "GetRunAnimRate multiplies speed +0x1554 / +0x1550 when envType +0x778 is 1 "
+    + "(q3.json 09f3c723); the environment type is not served." },
+  { name: "pawn-walk-run-start-threshold-unresolved", detail: "On the moving ground path the pawn runs only when offline and not replaying, or when "
+    + "controller +0x434 is 1 and the pawn is an NPC, Walk[w] is missing (0x10303f85) or elapsed move time +0x6c0 exceeds int +0x6cc over the double at "
+    + "0x1089d2f0 (q4.json a0868229). That threshold and the offline flags are not served, so the run gait runs from the first moving tick." },
+  { name: "pawn-wait-override-unported", detail: "GetCurWaitAnimName 0x10617200 returns the override name +0x17f0 first when flag +0x17ec bit 0 is set "
+    + "(q1.json 0bbdaec3); no override is served." },
+  { name: "pawn-rider-animations-unported", detail: "A rider (flag +0x714 bit 0) waits on RiderWait, RiderDeathWait when dead, and turns on family "
+    + "+0x1070[byte +0x71c] (q1.json 0bbdaec3, q4.json a0868229); no mount is served." },
+  { name: "pawn-wait-dead-unported", detail: "Controller flag +0x41c bit 0 (dead) selects DeathWait (q1.json 0bbdaec3); the local player shows its death "
+    + "clip once instead." },
+  { name: "pawn-wait-abnormal-states-unported", detail: "Abnormal state 0x40 selects AtkWait[w], 0x20000 SwimDeathWaitAnimName[w] (+0x110c) and 0x40000 "
+    + "the NPC field +0x108c or +0x103c (q1.json 0bbdaec3); abnormal states are not served." },
+  { name: "pawn-wait-fishing-unported", detail: "While fishing the wait is FishingWait or FishingControl by fishing state (q1.json 0bbdaec3); fishing is "
+    + "not served." },
+  { name: "pawn-wait-pose-unported", detail: "Controller pose byte +0x435 0 selects SitWaitAnimName[w] (+0x8cc), 2 DeathWait and 4 ChairWaitAnimName[w] "
+    + "(+0x94c) (q1.json 0bbdaec3); the pose is not served, so the pawn stands (pose 1)." },
+  { name: "pawn-swim-and-physics-0x12-paths-unported", detail: "Wet pawns (physics 3, flag +0x77c bit 0 clear) wait on SwimAttackWaitAnimName[w] "
+    + "(+0x112c) in combat stance and SwimWaitAnimName[w] (+0x10ec) in pose 1, and UpdateMovementAnimation has separate swimming and physics 0x12 paths "
+    + "(q1.json 0bbdaec3, q2.json cff6a3a7); the client has no water physics, so the ground paths run." },
+  { name: "pawn-locomotion-handness-above-one-undecoded", detail: "A hand item of weapongrp handness above 1 leaves CurWeaponType unresolved (03-30), "
+    + "so channel 0 keeps its current clip." },
+  { name: "pawn-locomotion-spawned-pawns-unported", detail: "Only the local player runs UpdateMovementAnimation; spawned pawns keep their profile clips." },
+  { name: "pawn-locomotion-live-capture-pending", detail: "No live channel 0 capture of a standing 1HS pawn across combat stance start and stop yet "
+    + "(q1.json unresolved)." },
+];

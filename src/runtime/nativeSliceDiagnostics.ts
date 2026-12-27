@@ -45,6 +45,7 @@ import type { FrameVariant, FrameVariantCapture } from "./frameVariantProbe";
 import { recordSkillCasts, type SkillCastRecordInspection } from "./skillCastRecord";
 import type { SkillCastAnimationInspection, SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
 import type { MeleeAttackAnimation, MeleeAttackAnimationInspection } from "../animation/meleeAttackAnimation";
+import type { PawnLocomotionAnimation, PawnLocomotionAnimationInspection } from "../animation/pawnLocomotionAnimation";
 import type { SkillSoundStages, SkillSoundStagesInspection } from "../audio/skillSoundStages";
 import type { SkillCastEffectsOutcome, SkillCastWiring } from "./skillCastWiring";
 import { createCastClockHolds, type CastClockHoldRequest, type HeldCastFrame } from "./castClockHold";
@@ -71,6 +72,7 @@ export interface NativeSliceDiagnosticInputs {
   localSurfaceContact: () => WorldGroundContact | null;
   combatSounds: Pick<SpawnedActorSounds, "combatInspection">;
   meleeAttack: Pick<MeleeAttackAnimation, "inspection">;
+  pawnLocomotion: Pick<PawnLocomotionAnimation, "inspection">;
   effects: NativeSliceEffects;
   skillCast: { readonly animation: Pick<SkillCastAnimationWiring, "inspection" | "holdClock" | "releaseClock" | "clockStopReached">; readonly sound: Pick<SkillSoundStages, "inspection">;
     readonly effects: SkillCastWiring["effects"] };
@@ -98,7 +100,7 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
     specialAttackPreview: { ...inputs.specialAttackPreview, policy: "source-animation-preview" as const, nativeSkillVerified: false as const },
     effectComponents: effects.effectComponents?.snapshot() ?? null, effectComponentFailure: effects.effectComponentFailure,
     nativeInitEffect: effects.initEffect?.snapshot() ?? null,
-    locomotion: { mode: adapter.locomotionMode, ...inputs.locomotionClips, speed: adapter.speedProfile, clipRate: 1, nativeSpeedVerified: false as const },
+    locomotion: { mode: adapter.locomotionMode, ...inputs.locomotionClips, speed: adapter.speedProfile, nativeSpeedVerified: false as const },
     collisionCells: inputs.movement.inspection().collisionCells, movement: inputs.movement.inspection(), environment: inputs.environment.inspection(),
     groundContact: inspectNativeGroundContact(scene, inputs.localSurfaceContact(), section),
     doors: doors ? { manifestSha256: world.movers!.manifestSha256, ...doors.inspection() } : null,
@@ -111,7 +113,7 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
       nativeParity: "unverified", footstepPlacementSounds: worldAudio.footstepPlacementSounds?.inspection() ?? null,
       worldAudio: { failure: worldAudio.failure, loading: worldAudio.loading, ambience: worldAudio.ambience?.inspection() ?? null, music: worldAudio.music?.inspection() ?? null },
       combat: inputs.combatSounds.combatInspection() },
-    meleeAttack: inputs.meleeAttack.inspection(),
+    meleeAttack: inputs.meleeAttack.inspection(), pawnLocomotion: inputs.pawnLocomotion.inspection(),
     devSheet: inputs.ui.sheet.inspect(),
     flameReplay: flames.clock ? { ...flames.clock.inspect(), billboardTarget: "browser camera position proxy; native viewport actor equality unverified" } : null,
     nativeTerrain: section ? "source-section-loaded" : "not-loaded-in-actor-scene", phase2Networking: false,
@@ -203,7 +205,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   effectComponents?: ReturnType<NativeEffectComponentPreview["snapshot"]> | null; effectComponentFailure?: string | null;
   nativeInitEffect?: ReturnType<NativeEffectInitPreview["snapshot"]> | null;
   locomotion?: { mode: "walk" | "run"; walkClip: string | null; runClip: string; reason: string | null; speed: NativeSliceSpeedProfile;
-    clipRate: number; nativeSpeedVerified: false };
+    nativeSpeedVerified: false };
   collisionCells?: WorldMovementCollisionCells; movement?: WorldMovementInspection; environment?: WorldEnvironmentInspection;
   groundContact?: ReturnType<typeof inspectNativeGroundContact>;
   doors?: (ReturnType<ReturnType<typeof createNativeDoorInteractions>["inspection"]> & { manifestSha256: string }) | null;
@@ -217,6 +219,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
     worldAudio?: { failure: string | null; loading?: boolean; ambience: ReturnType<WorldAmbience["inspection"]> | null; music: ReturnType<WorldMusic["inspection"]> | null };
     combat?: SpawnedActorCombatSoundsInspection };
   meleeAttack?: MeleeAttackAnimationInspection;
+  pawnLocomotion?: PawnLocomotionAnimationInspection;
   skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection; sound: SkillSoundStagesInspection;
     effects: SkillCastEffectsOutcome };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;

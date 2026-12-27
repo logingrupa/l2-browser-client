@@ -2,6 +2,7 @@ import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify } from "../assets/native/nativeClipNotifies";
 import { sortedEquippedBodyPartItemIds } from "../assets/native/nativeEquippedBodyPartItems";
+import { sortedEquippedHandSlotItemIds } from "../assets/native/nativeWeaponAnimType";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
 import { createClipCueCursor, type ClipCueCursor } from "./clipCueCursor";
@@ -164,7 +165,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
 
   const attackItemSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
     const pawnId = attacker.entity.id;
-    const handSlotItemIds = sortedEquippedBodyPartItemIds(attacker.entity.equipment);
+    const handSlotItemIds = sortedEquippedHandSlotItemIds(attacker.entity.equipment);
     if (handSlotItemIds.length > 0) {
       const detail = attacker.weaponType?.status === "resolved" ? "equipped-item-bundles-not-built:weapongrp/attackItem"
         : `attack-item-hand-slot-undecoded:${handSlotItemIds.join(",")}`;
@@ -214,9 +215,9 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     if (target.equipment?.upper !== undefined) {
       remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: "equipped-item-bundles-not-built:armorgrp/defense" }); return;
     }
-    const handSlotItemIds = sortedEquippedBodyPartItemIds(target.equipment);
-    if (handSlotItemIds.length > 0) {
-      remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: `defense-armor-slot-undecoded:${handSlotItemIds.join(",")}` }); return;
+    const bodyPartItemIds = sortedEquippedBodyPartItemIds(target.equipment);
+    if (bodyPartItemIds.length > 0) {
+      remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: `defense-armor-slot-undecoded:${bodyPartItemIds.join(",")}` }); return;
     }
     const soundSet = roleSoundSet(targetBundle, "defense");
     if ("reason" in soundSet) { remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: soundSet.reason }); return; }

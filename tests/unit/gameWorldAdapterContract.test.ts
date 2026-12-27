@@ -19,7 +19,7 @@ describe("GameWorldAdapter contract", () => {
   it("enumerates the full sandbox command set and the spawn-character and play-clip shapes", () => {
     expectTypeOf<WorldCommand["type"]>().toEqualTypeOf<
       | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc"
-      | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "set-health" | "attack" | "spawn-character" | "play-clip"
+      | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "set-health" | "attack" | "set-auto-attack" | "spawn-character" | "play-clip"
       | "report-position" | "cannot-move" | "teleport-local" | "set-server-time" | "set-environment-ssq-info" | "set-environment-red-sky"
     >();
     expectTypeOf<Extract<WorldCommand, { readonly type: "teleport-local" }>>()
@@ -34,13 +34,14 @@ describe("GameWorldAdapter contract", () => {
       .toEqualTypeOf<{ readonly type: "spawn-character"; readonly characterTemplateIndex: number }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "attack" }>>()
       .toEqualTypeOf<{ readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "set-auto-attack" }>>().toEqualTypeOf<{ readonly type: "set-auto-attack"; readonly active: boolean }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "play-clip" }>>()
       .toEqualTypeOf<{ readonly type: "play-clip"; readonly entityId: string; readonly clipName: string }>();
   });
 
   it("enumerates the full event set", () => {
     expectTypeOf<WorldEvent["type"]>().toEqualTypeOf<
-      | "spawn" | "update" | "despawn" | "skill-cast" | "attack"
+      | "spawn" | "update" | "despawn" | "skill-cast" | "attack" | "auto-attack-start" | "auto-attack-stop"
       | "command-rejected" | "server-time" | "environment-ssq-info" | "environment-red-sky" | "move" | "stop" | "correct" | "teleport"
     >();
   });
@@ -48,6 +49,23 @@ describe("GameWorldAdapter contract", () => {
   it("carries the attack record with attacker, target, flags byte and soulshot only", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "attack" }>>()
       .toEqualTypeOf<{ readonly type: "attack"; readonly attackerId: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }>();
+  });
+
+  it("carries AutoAttackStart and AutoAttackStop with the attacker only, and the served moveMultiplier on the entity", () => {
+    expectTypeOf<Extract<WorldEvent, { readonly type: "auto-attack-start" }>>().toEqualTypeOf<{ readonly type: "auto-attack-start"; readonly entityId: string }>();
+    expectTypeOf<Extract<WorldEvent, { readonly type: "auto-attack-stop" }>>().toEqualTypeOf<{ readonly type: "auto-attack-stop"; readonly entityId: string }>();
+    expectTypeOf<WorldEntity["moveMultiplier"]>().toEqualTypeOf<number | undefined>();
+  });
+
+  it("NativeSliceAdapter emits AutoAttackStart and AutoAttackStop for the local player from set-auto-attack and ignores a non-boolean request", () => {
+    const adapter = createNativeSliceAdapter(), receivedEvents: WorldEvent[] = [];
+    adapter.subscribe(event => receivedEvents.push(event));
+    adapter.dispatch({ type: "set-auto-attack", active: true });
+    adapter.dispatch({ type: "set-auto-attack", active: "yes" } as unknown as WorldCommand);
+    adapter.dispatch({ type: "set-auto-attack", active: false });
+    expect(receivedEvents).toEqual([{ type: "auto-attack-start", entityId: "local-player" }, { type: "auto-attack-stop", entityId: "local-player" }]);
+    expect(adapter.getInitialState().find(entity => entity.id === "local-player")?.moveMultiplier).toBeUndefined();
+    adapter.dispose();
   });
 
   it("carries the source collision cylinder, or null when unresolved, on every spawn", () => {

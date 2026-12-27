@@ -406,6 +406,17 @@ describe("local player and combat sounds through the spawned actor sound wiring"
         ["defense", "played", npcDefenseObject], ["damage", "played", npcDamageObject]]);
     });
 
+    it("keeps attack voice group 1 when a head armor is worn beside the handness 1 weapon, reading only the weapon's handness", async () => {
+      const handnessOfItem = vi.fn(handnessOneWeapon);
+      const { emit, sounds } = wiredWithFakes([localPlayer], [], new Map(), handnessOfItem);
+      await settle();
+      emit(armed({ "body-part:6": 26, "body-part:7": servedHandnessOneItemId }));
+      await settle();
+      expect(handnessOfItem.mock.calls.map(call => call[0])).toEqual([servedHandnessOneItemId]);
+      expect(loadedCatalogKeys).toEqual(["character:0", "character:0:attack-voice:0", "character:0:attack-voice:1"]);
+      expect(texts(sounds)[0]).toMatch(/; attack voice group 1: actor-sounds:character:0:attack-voice:1 loaded$/);
+    });
+
     it("leaves the attack voice of two hand items unresolved without reading their handness, and drops the group bundle", async () => {
       const handnessOfItem = vi.fn(handnessOneWeapon);
       const { emit, sounds, mixer } = wiredWithFakes([localPlayer], [], new Map(), handnessOfItem);

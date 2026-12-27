@@ -1,5 +1,5 @@
 import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
-import { pawnPlayAnimSequenceOfKey } from "./pawnPlayAnimSequence";
+import { standingWaitSequence } from "./pawnLocomotionAnimationSelection";
 
 interface SkillAnimationTokenSlices {
   readonly fields: readonly string[];
@@ -10,13 +10,8 @@ const skillAnimationSlicesOfToken: ReadonlyMap<string, SkillAnimationTokenSlices
   ["S", { fields: ["SpAtk01AnimName"], flexibleSlice: null }],
   ["f", { fields: ["CastMidAnimName", "CastEndAnimName", "MagicThrowAnimName"], flexibleSlice: 1 }],
 ]);
-const waitAnimationField = "WaitAnimName";
 const skillAnimationReasonPrefix = "skill-anim";
-const postWaitGaps = [
-  "skill-anim-post-wait-combat-flag-unstaged",
-  "skill-anim-post-wait-rate-unresolved:pawn+0x6b4",
-  "skill-anim-post-wait-start-untraced:UpdateMovementAnimation",
-] as const;
+const postWaitGaps = ["skill-anim-post-wait-only-without-movement-tick:pawn-locomotion-spawned-pawns-unported"] as const;
 
 export type WeaponAnimTypeRead =
   | { readonly status: "resolved"; readonly weaponType: number }
@@ -55,7 +50,7 @@ function familyClipOrGap(key: string, families: NativeAnimationFamilyClips): { r
 }
 
 function selectPostWait(weaponType: number, families: NativeAnimationFamilyClips): SkillAnimationPostWait {
-  const sequence = pawnPlayAnimSequenceOfKey(families, `${waitAnimationField}[${weaponType}]`, skillAnimationReasonPrefix);
+  const sequence = standingWaitSequence(weaponType, families, skillAnimationReasonPrefix);
   if (sequence.status === "gap") return { status: "gap", reason: sequence.reason };
   if (sequence.status === "keep-current") return { status: "keep-current", key: sequence.key };
   return { status: "selected", clip: sequence.clip, key: sequence.key, gaps: postWaitGaps };

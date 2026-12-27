@@ -1,0 +1,101 @@
+import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
+import { pawnPlayAnimSequenceOfKey, type PawnPlayAnimSequence } from "./pawnPlayAnimSequence";
+import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
+
+const runAnimationField = "RunAnimName";
+const walkAnimationField = "WalkAnimName";
+const turnAnimationField = "TurnAnimName";
+const waitAnimationField = "WaitAnimName";
+const combatWaitAnimationField = "AtkWaitAnimName";
+export const runAnimationReasonPrefix = "run-anim";
+export const walkAnimationReasonPrefix = "walk-anim";
+export const turnAnimationReasonPrefix = "turn-anim";
+export const standingWaitAnimationReasonPrefix = "wait-anim";
+
+export type PawnLocomotionAnimationChoice =
+  | { readonly status: "play"; readonly key: string; readonly clip: string }
+  | { readonly status: "keep-current"; readonly key: string; readonly cause: "channel-sequence-already-playing" | "none-name" }
+  | { readonly status: "gap"; readonly reason: string };
+
+type CurrentWeaponTypeFamilies = { readonly weaponType: number; readonly families: NativeAnimationFamilyClips } | { readonly reason: string };
+
+function readCurrentWeaponTypeFamilies(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string,
+  reasonPrefix: string): CurrentWeaponTypeFamilies {
+  if (weaponType === null) return { reason: `${reasonPrefix}-weapon-type-unread` };
+  if (weaponType.status === "unresolved") return { reason: weaponType.reason };
+  if (typeof families === "string") return { reason: families };
+  if (families.weaponTypeName(weaponType.weaponType) === null) return { reason: `${reasonPrefix}-weapon-type-unknown:${weaponType.weaponType}` };
+  return { weaponType: weaponType.weaponType, families };
+}
+
+function runSequence(weaponType: number, families: NativeAnimationFamilyClips): PawnPlayAnimSequence {
+  return pawnPlayAnimSequenceOfKey(families, `${runAnimationField}[${weaponType}]`, runAnimationReasonPrefix);
+}
+
+function walkSequence(weaponType: number, families: NativeAnimationFamilyClips): PawnPlayAnimSequence {
+  return pawnPlayAnimSequenceOfKey(families, `${walkAnimationField}[${weaponType}]`, walkAnimationReasonPrefix);
+}
+
+export function standingWaitSequence(weaponType: number, families: NativeAnimationFamilyClips, reasonPrefix: string): PawnPlayAnimSequence {
+  return pawnPlayAnimSequenceOfKey(families, `${waitAnimationField}[${weaponType}]`, reasonPrefix);
+}
+
+function selectWeaponTypeSequence(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string, reasonPrefix: string,
+  sequenceOf: (weaponType: number, families: NativeAnimationFamilyClips) => PawnPlayAnimSequence): PawnLocomotionAnimationChoice {
+  const current = readCurrentWeaponTypeFamilies(weaponType, families, reasonPrefix);
+  if ("reason" in current) return { status: "gap", reason: current.reason };
+  const sequence = sequenceOf(current.weaponType, current.families);
+  if (sequence.status === "gap") return { status: "gap", reason: sequence.reason };
+  if (sequence.status === "keep-current") return { status: "keep-current", key: sequence.key, cause: "none-name" };
+  return { status: "play", key: sequence.key, clip: sequence.clip };
+}
+
+function keepChannelSequenceWhenSame(choice: PawnLocomotionAnimationChoice, currentClip: string | null): PawnLocomotionAnimationChoice {
+  return choice.status === "play" && choice.clip === currentClip ? { status: "keep-current", key: choice.key, cause: "channel-sequence-already-playing" } : choice;
+}
+
+export function selectRunAnimation(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string,
+  currentClip: string | null): PawnLocomotionAnimationChoice {
+  return keepChannelSequenceWhenSame(selectWeaponTypeSequence(weaponType, families, runAnimationReasonPrefix, runSequence), currentClip);
+}
+
+export function selectWalkAnimation(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string,
+  currentClip: string | null): PawnLocomotionAnimationChoice {
+  return keepChannelSequenceWhenSame(selectWeaponTypeSequence(weaponType, families, walkAnimationReasonPrefix, walkSequence), currentClip);
+}
+
+export function selectTurnAnimation(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string,
+  currentClip: string | null): PawnLocomotionAnimationChoice {
+  return keepChannelSequenceWhenSame(selectWeaponTypeSequence(weaponType, families, turnAnimationReasonPrefix, (current, read) =>
+    pawnPlayAnimSequenceOfKey(read, `${turnAnimationField}[${current}]`, turnAnimationReasonPrefix)), currentClip);
+}
+
+export function selectCurrentWaitAnimation(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string,
+  combatStance: boolean): PawnLocomotionAnimationChoice {
+  return selectWeaponTypeSequence(weaponType, families, standingWaitAnimationReasonPrefix, (current, read) => combatStance
+    ? pawnPlayAnimSequenceOfKey(read, `${combatWaitAnimationField}[${current}]`, standingWaitAnimationReasonPrefix)
+    : standingWaitSequence(current, read, standingWaitAnimationReasonPrefix));
+}
+
+export function refuseUnlistedLocomotionClip(choice: PawnLocomotionAnimationChoice, isLoadedClip: (clip: string) => boolean,
+  reasonPrefix: string): PawnLocomotionAnimationChoice {
+  return choice.status === "play" && !isLoadedClip(choice.clip) ? { status: "gap", reason: `${reasonPrefix}-clip-unlisted:${choice.clip}` } : choice;
+}
+
+function selectableClipsOfFamily(profileClip: string, families: NativeAnimationFamilyClips | string,
+  sequenceOf: (weaponType: number, families: NativeAnimationFamilyClips) => PawnPlayAnimSequence): readonly string[] {
+  if (typeof families === "string") return [profileClip];
+  const familyClips = families.weaponTypes().flatMap(weaponType => {
+    const sequence = sequenceOf(weaponType, families);
+    return sequence.status === "play" ? [sequence.clip] : [];
+  });
+  return [...new Set([profileClip, ...familyClips])];
+}
+
+export function selectableRunClips(profileRunClip: string, families: NativeAnimationFamilyClips | string): readonly string[] {
+  return selectableClipsOfFamily(profileRunClip, families, runSequence);
+}
+
+export function selectableWalkClips(profileWalkClip: string, families: NativeAnimationFamilyClips | string): readonly string[] {
+  return selectableClipsOfFamily(profileWalkClip, families, walkSequence);
+}
