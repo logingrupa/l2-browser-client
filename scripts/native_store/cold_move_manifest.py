@@ -119,6 +119,13 @@ def require_cold_folder_not_relocated(cold_folder):
     return cold_folder
 
 
+def require_no_marker_names_at_the_top_level(files):
+    reserved = [file.path for file in files if file.relative.split('/')[0].lower() in FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES]
+    if reserved:
+        raise ColdArtifactsError(f'{reserved[0]} carries a top-level name that a cold folder keeps for its own files, so its copy would be overwritten; '
+                                 f'rename it first')
+
+
 def unfinished_cold_folders(cold_checkout_folder, prefix, pointer_folder):
     return sorted(folder for folder in (cold_checkout_folder.glob(prefix + '*') if cold_checkout_folder.is_dir() else [])
                   if folder.is_dir() and not any((folder / marker_name).exists() for marker_name in FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES)
@@ -156,7 +163,9 @@ def bytes_already_in_cold_folder(cold_folder, files, require_before_next_window)
 
 def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_path, groups, pinned_sha256_by_source_file, require_sources_unchanged,
                               require_before_next_window, removal_stop_advice):
-    copies = cold_copies_of(cold_folder, [file for group in groups for file in group], pinned_sha256_by_source_file, require_before_next_window)
+    files = [file for group in groups for file in group]
+    require_no_marker_names_at_the_top_level(files)
+    copies = cold_copies_of(cold_folder, files, pinned_sha256_by_source_file, require_before_next_window)
     refused_indexes = groups_refused_by_copies(groups, copies.refusal_by_source_file)
     moving_groups = [group for index, group in enumerate(groups) if index not in refused_indexes]
     try:

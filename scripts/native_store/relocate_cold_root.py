@@ -17,22 +17,24 @@ from native_store.cold_move_manifest import (COLD_MANIFEST_NAME, RELOCATED_FILES
 from native_store.cold_move_schedule import start_cold_move_window_guard
 from native_store.cold_folder_walk import is_marker_leftover, remove_emptied_directories
 from native_store.cold_root_relocation_survey import (RELOCATED, RELOCATED_FILES_LISTING_SCHEMA_VERSION, REMOVAL_PENDING, TO_COPY, earlier_listing_matches_this_one,
-                                                      folder_report, folders_to_relocate, relocation_roots, removal_rows, require_unredirected_roots,
-                                                      survey_relocated_folder)
-from native_store.durable_cold_copies import sha256_of_file_from_disk, write_durable_bytes
+                                                      folder_levels, folder_report, folders_to_relocate, relocation_roots, removal_rows,
+                                                      require_unredirected_roots, survey_relocated_folder)
+from native_store.durable_cold_copies import flush_folders_of, sha256_of_file_from_disk, write_durable_bytes
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.unit_ledger import run_at_below_normal_priority
 
 NAMES_REMOVED_PER_BATCH = 1000
 RELOCATION_DESCRIPTION = ('Move every cold folder of a cold root (<root>/<checkout>/<folder>) to a cold root on the SSD D: or E:. Each file is hashed '
                           'from disk, checked against its manifest SHA-256 where a --pointer names the folder, copied with fsync and re-read from '
-                          'disk. Then the manifest and its pointer are rewritten durably with the new cold folder (a folder without a manifest gets a '
-                          'relocated-files.json listing), and only then are the source names removed. A re-run reuses verified copies and finishes '
-                          'an interrupted removal after re-hashing each source name and its copy. --plan writes nothing.')
+                          'disk. Then the manifest and its pointer are rewritten durably with the new cold folder (a folder without a manifest, '
+                          'which --folder-without-manifest must name, gets a relocated-files.json listing), and only then are the source names '
+                          'removed. A re-run reuses verified copies and finishes an interrupted removal after re-hashing each source name and its '
+                          'copy. --plan writes nothing.')
 
 
-def surveyed_relocation(source_root, target_root, pointer_paths, require_before_next_window):
-    folders = [survey_relocated_folder(folder, require_before_next_window) for folder in folders_to_relocate(source_root, target_root, pointer_paths)]
+def surveyed_relocation(source_root, target_root, pointer_paths, folders_without_manifest, require_before_next_window):
+    folders = [survey_relocated_folder(folder, require_before_next_window)
+               for folder in folders_to_relocate(source_root, target_root, pointer_paths, folders_without_manifest)]
     bytes_to_copy = sum(sum(file.byte_count for file in folder.surveyed) + folder.metadata_bytes() for folder in folders if folder.state == TO_COPY)
     bytes_on_target = sum(folder.bytes_on_target for folder in folders)
     require_before_next_window()
@@ -55,11 +57,11 @@ def guard_of_both_drives(source_root, target_root, run_name):
     return require_before_next_window
 
 
-def planned_relocation(source_root, target_root, pointer_paths):
+def planned_relocation(source_root, target_root, pointer_paths, folders_without_manifest=()):
     source_root, target_root = relocation_roots(source_root, target_root)
     require_before_next_window = guard_of_both_drives(source_root, target_root, 'cold root relocation plan')
     require_unredirected_roots(source_root, target_root)
-    return surveyed_relocation(source_root, target_root, pointer_paths, require_before_next_window)[1]
+    return surveyed_relocation(source_root, target_root, pointer_paths, folders_without_manifest, require_before_next_window)[1]
 
 
 def recreated_empty_directories(folder, require_before_next_window):
@@ -67,6 +69,8 @@ def recreated_empty_directories(folder, require_before_next_window):
         if index % NAMES_REMOVED_PER_BATCH == 0:
             require_before_next_window()
         (folder.target_folder / relative).mkdir(parents=True, exist_ok=True)
+    flush_folders_of([folder.target_folder / level for relative in folder.empty_directories for level in folder_levels(relative)],
+                     require_before_next_window)
 
 
 def removed_target_leftovers(folder, require_before_next_window):
@@ -170,11 +174,11 @@ def relocated_folder_result(folder, require_before_next_window):
             'reusedCopies': reused_copies, 'sourceNamesLeft': refusals[:REPORTED_PROBLEM_COUNT], 'sourceNamesLeftCount': len(refusals)}
 
 
-def relocate_cold_root(source_root, target_root, pointer_paths):
+def relocate_cold_root(source_root, target_root, pointer_paths, folders_without_manifest=()):
     source_root, target_root = relocation_roots(source_root, target_root)
     require_before_next_window = guard_of_both_drives(source_root, target_root, 'cold root relocation')
     require_unredirected_roots(source_root, target_root)
-    folders, report = surveyed_relocation(source_root, target_root, pointer_paths, require_before_next_window)
+    folders, report = surveyed_relocation(source_root, target_root, pointer_paths, folders_without_manifest, require_before_next_window)
     problems = [problem for folder in folders for problem in folder.problems]
     if problems:
         raise ColdArtifactsError(f'the relocation is refused before any copy, {len(problems)} problems: '
@@ -193,14 +197,13 @@ def main(argv=None):
     parser.add_argument('--from', dest='source_root', type=Path, required=True)
     parser.add_argument('--to', dest='target_root', type=Path, required=True)
     parser.add_argument('--pointer', dest='pointer_paths', type=Path, action='append', default=[])
+    parser.add_argument('--folder-without-manifest', dest='folders_without_manifest', action='append', default=[], metavar='CHECKOUT/FOLDER')
     parser.add_argument('--plan', action='store_true')
     arguments = parser.parse_args(argv)
     try:
         run_at_below_normal_priority()
-        if arguments.plan:
-            report = planned_relocation(arguments.source_root, arguments.target_root, arguments.pointer_paths)
-        else:
-            report = relocate_cold_root(arguments.source_root, arguments.target_root, arguments.pointer_paths)
+        relocation = planned_relocation if arguments.plan else relocate_cold_root
+        report = relocation(arguments.source_root, arguments.target_root, arguments.pointer_paths, arguments.folders_without_manifest)
     except (ValueError, OSError) as error:
         print(f'Cold root relocation refused: {error}', file=sys.stderr)
         return 1

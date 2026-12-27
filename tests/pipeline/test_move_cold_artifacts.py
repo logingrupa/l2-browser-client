@@ -130,6 +130,22 @@ class ColdArtifactsTests(unittest.TestCase):
                 marker.unlink()
         self.assertEqual((relocated.read_bytes(), self.first.read_bytes()), (b'the only copy after a relocation', FIRST_PAYLOAD))
 
+    def test_a_top_level_name_that_a_cold_folder_keeps_for_itself_is_refused_before_any_copy_by_the_move_and_its_plan(self):
+        self.simulate_a_cold_volume()
+        for relative in ('Cold-Manifest.json', 'relocated-files.json', 'relocation-in-progress.json/inner.bin'):
+            with self.subTest(relative=relative):
+                reserved = write_file(self.folder / relative, b'the only bytes of the owner')
+                with self.assertRaisesRegex(ColdArtifactsError, 'carries a top-level name that a cold folder keeps for its own files'):
+                    move_cold_folder(self.folder, self.cold_root)
+                with self.assertRaisesRegex(ColdArtifactsError, 'carries a top-level name that a cold folder keeps for its own files'):
+                    planned_cold_folder_report(self.folder, None)
+                self.assertEqual((reserved.read_bytes(), self.cold_root.exists()), (b'the only bytes of the owner', False))
+                reserved.unlink()
+        write_file(self.folder / 'nested' / 'cold-manifest.json', b'a nested one is an ordinary file')
+        move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual((self.cold_root / self.lane_checkout.name / self.folder.name / 'nested' / 'cold-manifest.json').read_bytes(),
+                         b'a nested one is an ordinary file')
+
     def test_a_cold_root_on_the_hot_drive_or_on_the_source_volume_is_refused(self):
         with self.assertRaisesRegex(ColdArtifactsError, 'a cold root lives only on the SSDs D:, E:, never on the hot drive C:'):
             move_cold_folder(self.folder, self.cold_root)

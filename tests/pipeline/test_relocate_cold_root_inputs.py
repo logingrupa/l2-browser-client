@@ -162,8 +162,7 @@ class RelocateColdRootInputTests(ColdRootRelocationFixture):
 
     def test_a_plan_with_problems_exits_one(self):
         write_file(self.source_root / HISTORY_FOLDER / 'actors/stray.bin', b'stray')
-        arguments = ['--from', str(self.source_root), '--to', str(self.target_root), '--pointer', str(self.pointer), '--plan']
-        self.assertEqual(main(arguments), 1)
+        self.assertEqual(main(self.command_line('--plan')), 1)
 
     def test_a_finished_relocation_whose_target_copy_has_another_size_is_refused(self):
         self.relocate()
