@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import type { MovementWalkTrace } from "../../../src/scene/world/movement/movementPresenter";
+import type { MovementHeldReason, MovementWalkTrace } from "../../../src/scene/world/movement/movementPresenter";
 import type { NativeTileSpawnAnchor } from "../../../src/scene/world/loadNativeTileChunks";
 import type { CollisionLoadStatus } from "../../../src/runtime/worldMovementWiring";
 import type { LoadCheckStatus } from "./loadCheckRecordFile";
@@ -16,7 +16,7 @@ export interface ObservedTileWalk {
 
 export type TileWalkFailureClass =
   | "tile-did-not-start" | "no-world-section" | "bsp-mesh-count" | "collision-not-resident"
-  | "held-collision-not-ready" | "held-collision-cell-absent" | "held-speed-unresolved" | "cannot-move"
+  | `held-${MovementHeldReason}` | "cannot-move"
   | "fell-to-level-bottom" | "ended-without-floor" | "walk-did-not-settle" | "other";
 
 export interface TileWalkTrace extends ObservedTileWalk {

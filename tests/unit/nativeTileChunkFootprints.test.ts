@@ -27,7 +27,7 @@ describe("chunk footprints from the tile terrain grid", () => {
   it("derives the quads per sector and the chunk edge from a probe cell and reproduces its decoded footprint", () => {
     const cell = decodeCell(mixedChunkArrays());
     const grid = tileTerrainGridFromProbeCell(cell, singleSector);
-    expect(grid).toMatchObject({ quadsPerSector: 3, heightmapWidth: 4, heightmapHeight: 4, chunkEdgeSourceUnits: 1536 });
+    expect(grid).toMatchObject({ quadsPerSector: 3, heightmapWidth: 8, heightmapHeight: 8, chunkEdgeSourceUnits: 1536 });
     expect(chunkSourceFootprint(grid, singleSector)).toEqual(collisionCellTerrainFootprint(cell));
   });
 

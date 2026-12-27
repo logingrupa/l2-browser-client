@@ -1,43 +1,63 @@
-import { dotProduct, type Vector3 } from "../../../../shared/math/vector3";
-
 export interface TerrainQuadGrid {
-  readonly firstColumn: number;
-  readonly firstRow: number;
   readonly quadColumns: number;
   readonly quadRows: number;
-  readonly edgeToleranceGrowth: number;
 }
 
-export interface TerrainQuadWindow {
-  readonly firstQuadColumn: number;
-  readonly lastQuadColumn: number;
-  readonly firstQuadRow: number;
-  readonly lastQuadRow: number;
+export interface TerrainWindowHorizontalPoint {
+  readonly x: number;
+  readonly y: number;
 }
 
-const roundingPaddingQuads = 1;
-
-function cornerHorizontalGrowth(firstEdgeNormal: Vector3, secondEdgeNormal: Vector3): number {
-  const firstSquared = dotProduct(firstEdgeNormal, firstEdgeNormal), secondSquared = dotProduct(secondEdgeNormal, secondEdgeNormal);
-  const shared = dotProduct(firstEdgeNormal, secondEdgeNormal), determinant = firstSquared * secondSquared - shared * shared;
-  const firstWeight = (secondSquared - shared) / determinant, secondWeight = (firstSquared - shared) / determinant;
-  return Math.hypot(firstWeight * firstEdgeNormal.x + secondWeight * secondEdgeNormal.x, firstWeight * firstEdgeNormal.y + secondWeight * secondEdgeNormal.y);
+export interface TerrainQuadPosition {
+  readonly column: number;
+  readonly row: number;
 }
 
-export function edgeToleranceHorizontalGrowth(outwardEdgeNormals: readonly [Vector3, Vector3, Vector3]): number {
-  const [edge0, edge1, edge2] = outwardEdgeNormals;
-  return Math.max(cornerHorizontalGrowth(edge0, edge1), cornerHorizontalGrowth(edge1, edge2), cornerHorizontalGrowth(edge2, edge0));
+export interface TerrainQuadStep {
+  readonly stepIndex: number;
+  readonly quads: readonly TerrainQuadPosition[];
 }
 
-export function sweptQuadWindow(grid: TerrainQuadGrid, start: Vector3, delta: Vector3, edgeTolerance: number): TerrainQuadWindow {
-  const margin = edgeTolerance * grid.edgeToleranceGrowth + roundingPaddingQuads;
-  const endX = start.x + delta.x, endY = start.y + delta.y;
-  const lowColumn = Math.min(start.x, endX) - margin - grid.firstColumn, highColumn = Math.max(start.x, endX) + margin - grid.firstColumn;
-  const lowRow = Math.min(start.y, endY) - margin - grid.firstRow, highRow = Math.max(start.y, endY) + margin - grid.firstRow;
-  return {
-    firstQuadColumn: Math.max(0, Math.ceil(lowColumn) - 1),
-    lastQuadColumn: Math.min(grid.quadColumns - 1, Math.floor(highColumn)),
-    firstQuadRow: Math.max(0, Math.ceil(lowRow) - 1),
-    lastQuadRow: Math.min(grid.quadRows - 1, Math.floor(highRow)),
-  };
+type HorizontalAxis = "x" | "y";
+
+interface CrossAxisRange {
+  readonly minimum: number;
+  readonly maximum: number;
+}
+
+const clampedQuadIndex = (localCoordinate: number, lastQuadIndex: number) => Math.min(Math.max(Math.trunc(localCoordinate), 0), lastQuadIndex);
+
+function crossAxisRangeInsideStep(start: TerrainWindowHorizontalPoint, end: TerrainWindowHorizontalPoint, alongAxis: HorizontalAxis, stepIndex: number,
+  isFirstStep: boolean, isLastStep: boolean): CrossAxisRange {
+  const crossAxis: HorizontalAxis = alongAxis === "x" ? "y" : "x";
+  const alongDelta = end[alongAxis] - start[alongAxis];
+  const timeAt = (alongCoordinate: number) => (alongCoordinate - start[alongAxis]) / alongDelta;
+  const stepEdgeTimes = [timeAt(stepIndex), timeAt(stepIndex + 1)];
+  const clampedTime = (time: number) => Math.min(Math.max(time, 0), 1);
+  const entryTime = isFirstStep ? 0 : clampedTime(Math.min(...stepEdgeTimes)), exitTime = isLastStep ? 1 : clampedTime(Math.max(...stepEdgeTimes));
+  const crossAt = (time: number) => start[crossAxis] + (end[crossAxis] - start[crossAxis]) * time;
+  const entryCross = crossAt(entryTime), exitCross = crossAt(exitTime);
+  return { minimum: Math.min(entryCross, exitCross), maximum: Math.max(entryCross, exitCross) };
+}
+
+export function terrainQuadSteps(grid: TerrainQuadGrid, start: TerrainWindowHorizontalPoint, end: TerrainWindowHorizontalPoint, radius: number): TerrainQuadStep[] {
+  const lastQuadColumn = grid.quadColumns - 1, lastQuadRow = grid.quadRows - 1;
+  const startQuad = { column: clampedQuadIndex(start.x, lastQuadColumn), row: clampedQuadIndex(start.y, lastQuadRow) };
+  const endQuad = { column: clampedQuadIndex(end.x, lastQuadColumn), row: clampedQuadIndex(end.y, lastQuadRow) };
+  if (startQuad.column === endQuad.column && startQuad.row === endQuad.row) return [{ stepIndex: startQuad.column, quads: [startQuad] }];
+  const alongAxis: HorizontalAxis = startQuad.column !== endQuad.column ? "x" : "y";
+  const firstStepIndex = alongAxis === "x" ? startQuad.column : startQuad.row, lastStepIndex = alongAxis === "x" ? endQuad.column : endQuad.row;
+  const lastCrossIndex = alongAxis === "x" ? lastQuadRow : lastQuadColumn, stepDirection = Math.sign(lastStepIndex - firstStepIndex);
+  const steps: TerrainQuadStep[] = [];
+  for (let stepOffset = 0; stepOffset <= Math.abs(lastStepIndex - firstStepIndex); stepOffset += 1) {
+    const stepIndex = firstStepIndex + stepOffset * stepDirection;
+    const crossRange = crossAxisRangeInsideStep(start, end, alongAxis, stepIndex, stepIndex === firstStepIndex, stepIndex === lastStepIndex);
+    const quads: TerrainQuadPosition[] = [];
+    const lastCrossInStep = clampedQuadIndex(crossRange.maximum + radius, lastCrossIndex);
+    for (let crossIndex = clampedQuadIndex(crossRange.minimum - radius, lastCrossIndex); crossIndex <= lastCrossInStep; crossIndex += 1) {
+      quads.push(alongAxis === "x" ? { column: stepIndex, row: crossIndex } : { column: crossIndex, row: stepIndex });
+    }
+    steps.push({ stepIndex, quads });
+  }
+  return steps;
 }

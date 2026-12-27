@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
-import { createCollisionWorld, type CollisionWorld } from "../../../src/scene/world/movement/core/collisionWorld";
+import { createCollisionWorld, singleTileLevelScope, type CollisionWorld } from "../../../src/scene/world/movement/core/collisionWorld";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { parseMovementNativeRules, type MovementNativeRules } from "../../../src/scene/world/movement/core/movementRules";
 import { compareFloat32ByUlp, readGoldenTrace, writeGoldenTrace, type GoldenTrace } from "../../support/goldenTrace";
@@ -14,6 +14,8 @@ import type { TypedPayloadFixtureArray } from "../../support/typedPayloadFixture
 export const fixtureTileId = "90_90";
 export const fixtureCellId = "90_90/chunk-0-0";
 const fixtureFootprint = { minimumX: -4096, minimumY: -4096, maximumX: 4096, maximumY: 4096 };
+const fixtureTerrainLocation = [3072, -1024, 0] as const;
+const fixtureHeightmapSize = [8, 8] as const;
 const movementRulesPath = fileURLToPath(new URL("../../../recipes/world/movement-native-rules.json", import.meta.url));
 
 export function readCommittedMovementRulesDocument(): unknown {
@@ -104,9 +106,9 @@ function emptyTreeArrays(): TypedPayloadFixtureArray[] {
 
 export function flatTerrainChunkArrays(floorZ: number): TypedPayloadFixtureArray[] {
   const terrainArrays: TypedPayloadFixtureArray[] = [
-    { name: "TERR.location", type: "float32", values: [2048, -2048, 0] },
+    { name: "TERR.location", type: "float32", values: [...fixtureTerrainLocation] },
     { name: "TERR.terrainScale", type: "float32", values: [512, 512, 256] },
-    { name: "TERR.heightmapSize", type: "uint32", values: [4, 4] },
+    { name: "TERR.heightmapSize", type: "uint32", values: [...fixtureHeightmapSize] },
     { name: "TERR.vertexRectangle", type: "uint32", values: [0, 0, 4, 4] },
     { name: "TERR.heights", type: "uint32", values: Array.from({ length: 16 }, () => terrainHeightOrigin + floorZ) },
     { name: "TERR.quadVisibility", type: "uint8", values: Array.from({ length: 9 }, () => 1) },
@@ -212,9 +214,9 @@ export function mixedChunkArrays(options: MixedChunkOptions = { turnedQuad: fals
     { name: "MOVR.mesh", type: "int32", values: [0] },
     { name: "MOVR.closedMatrix", type: "float32", values: translatedRows(moverClosedTranslation) },
     { name: "MOVR.openMatrix", type: "float32", values: translatedRows(moverOpenTranslation) },
-    { name: "TERR.location", type: "float32", values: [2048, -2048, 0] },
+    { name: "TERR.location", type: "float32", values: [...fixtureTerrainLocation] },
     { name: "TERR.terrainScale", type: "float32", values: [512, 512, 256] },
-    { name: "TERR.heightmapSize", type: "uint32", values: [4, 4] },
+    { name: "TERR.heightmapSize", type: "uint32", values: [...fixtureHeightmapSize] },
     { name: "TERR.vertexRectangle", type: "uint32", values: [0, 0, 4, 4] },
     { name: "TERR.heights", type: "uint32", values: terrainHeights() },
     { name: "TERR.quadVisibility", type: "uint8", values: quadVisibility },
@@ -230,7 +232,12 @@ export function collisionWorldFromFixtures(chunkArrays: readonly TypedPayloadFix
   volumes: readonly BoxVolumeDeclaration[] = []): CollisionWorld {
   const world = createCollisionWorld();
   world.requireCell(fixtureCellId, fixtureFootprint);
-  world.addCell(fixtureCellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(chunkArrays), { cellId: fixtureCellId, tileId: fixtureTileId }));
+  const cell = decodeNativeTileCollisionCell(readCollisionFixturePayload(chunkArrays), { cellId: fixtureCellId, tileId: fixtureTileId });
+  world.addCell(fixtureCellId, cell);
+  if (cell.terrain !== null) {
+    world.setLevelScope(singleTileLevelScope(fixtureTileId, cell.terrain, { x: cell.terrain.location[0], y: cell.terrain.location[1] },
+      [{ cellId: fixtureCellId, tileId: fixtureTileId, ownership: fixtureFootprint }]));
+  }
   world.setCollisionTile(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(treeArrays ?? emptyTreeArrays(), volumes)), fixtureTileId));
   return world;
 }

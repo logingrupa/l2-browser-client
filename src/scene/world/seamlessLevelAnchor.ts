@@ -54,12 +54,17 @@ const phaseOf = (state: SeamlessAnchorState, axis: "x" | "y") => axis === "x" ? 
 const anchorOf = (state: SeamlessAnchorState, axis: "x" | "y") => axis === "x" ? state.anchorX : state.anchorY;
 const ruleOf = (direction: SeamlessRequestDirection) => seamlessRequestRules.find(rule => rule.direction === direction)!;
 
+export function seededAnchorPosition(terrainLocation: SeamlessHorizontalPosition): SeamlessHorizontalPosition {
+  return { x: Math.fround(terrainLocation.x), y: Math.fround(terrainLocation.y) };
+}
+
 export function seededSeamlessAnchor(terrainLocation: SeamlessHorizontalPosition): SeamlessAnchorState {
-  return { anchorX: Math.fround(terrainLocation.x), anchorY: Math.fround(terrainLocation.y), phaseX: 0, phaseY: 0, direction: null, primary: null, secondary: null };
+  const seeded = seededAnchorPosition(terrainLocation);
+  return { anchorX: seeded.x, anchorY: seeded.y, phaseX: 0, phaseY: 0, direction: null, primary: null, secondary: null };
 }
 
 const seamlessRequestPending = (state: SeamlessAnchorState) => state.primary !== null || state.secondary !== null;
-const noSeamlessCatchUpOffsets: readonly SeamlessMapIndex[] = Object.freeze([]);
+const noSeamlessMapIndices: readonly SeamlessMapIndex[] = Object.freeze([]);
 
 export function chooseSeamlessRequest(pawn: SeamlessHorizontalPosition, state: SeamlessAnchorState): boolean {
   if (seamlessRequestPending(state)) return false;
@@ -85,15 +90,26 @@ export function advanceSeamlessAnchor(state: SeamlessAnchorState): void {
   const advancedAnchor = Math.fround(anchorOf(state, axis) + step * anchorStep.value);
   if (axis === "x") { state.anchorX = advancedAnchor; state.phaseX = advancedPhase; }
   else { state.anchorY = advancedAnchor; state.phaseY = advancedPhase; }
+  clearSeamlessRequest(state);
+}
+
+export function clearSeamlessRequest(state: SeamlessAnchorState): void {
   state.direction = null;
   state.primary = null;
   state.secondary = null;
 }
 
+export function seamlessSlideCornerIndices(state: SeamlessAnchorState): readonly SeamlessMapIndex[] {
+  if (state.direction === null || state.primary === null || state.secondary === null) return noSeamlessMapIndices;
+  const { axis, step } = ruleOf(state.direction);
+  if (phaseOf(state, otherAxis(axis)) === 0) return noSeamlessMapIndices;
+  return [state.primary, state.secondary].map(index => axis === "x" ? { x: index.x - step, y: index.y } : { x: index.x, y: index.y - step });
+}
+
 export function seamlessCatchUpOffsets(pawn: SeamlessHorizontalPosition, state: SeamlessAnchorState): readonly SeamlessMapIndex[] {
-  if (!seamlessRequestPending(state)) return noSeamlessCatchUpOffsets;
+  if (!seamlessRequestPending(state)) return noSeamlessMapIndices;
   const distanceX = Math.fround(pawn.x) - state.anchorX, distanceY = Math.fround(pawn.y) - state.anchorY;
-  if (Math.abs(distanceX) <= seamlessCatchUpMargin && Math.abs(distanceY) <= seamlessCatchUpMargin) return noSeamlessCatchUpOffsets;
+  if (Math.abs(distanceX) <= seamlessCatchUpMargin && Math.abs(distanceY) <= seamlessCatchUpMargin) return noSeamlessMapIndices;
   const signX = Math.sign(distanceX), signY = Math.sign(distanceY);
   return [
     ...(signX !== 0 ? [{ x: signX, y: 0 }] : []),

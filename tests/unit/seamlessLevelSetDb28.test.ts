@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SEAMLESS_LEVEL_ANCHOR_CONSTANTS } from "../../src/scene/world/seamlessLevelAnchor";
 import { createSeamlessLevelSet, SEAMLESS_LEVEL_SET_CONSTANTS } from "../../src/scene/world/seamlessLevelSet";
 import { float32BitsOf, float32OfBits } from "../support/db27Fixtures";
 import { db28Streaming, signedInt32OfBits } from "../support/db28Fixtures";
@@ -57,13 +58,25 @@ describe("seamless level set (DB-28 Tick, AddSWLevel, CheckPurgeLevel)", () => {
     expect(levelSet.mainTileId).toBe("20_20");
   });
 
-  it("keeps a failed request pending and names the stall as a gap", () => {
+  it("clears a request whose tile failed as the AdjustTerrain abort does, keeps the anchor and the gap, and takes the next axis slide the pawn reaches (SM-2 R9, q9)", () => {
     const levelSet = mainAt20_20();
-    levelSet.advance(pawnOf(db28Streaming.chooserAtEdge.pawnXY));
+    const centre = terrainOf("20_20"), edge = 32768, anchorStep = SEAMLESS_LEVEL_ANCHOR_CONSTANTS.anchorStep.value;
+    const pastEastStepLine = pawnOf(db28Streaming.chooserAtEdge.pawnXY);
+    levelSet.advance(pastEastStepLine);
     levelSet.tileFailed("21_20");
-    levelSet.advance(pawnOf(db28Streaming.chooserAtEdge.pawnXY));
-    expect(levelSet.requestedTileIds()).toEqual(["21_20"]);
-    expect(levelSet.inspection()).toMatchObject({ attachedTileIds: [], pending: { primaryTileId: "21_20" }, gaps: ["seamless-level-load-failure-unresolved:21_20"] });
+    const failedRevision = levelSet.revision();
+    levelSet.advance(pastEastStepLine);
+    expect(levelSet.revision()).toBeGreaterThan(failedRevision);
+    expect(levelSet.inspection()).toMatchObject({ attachedTileIds: [], anchor: centre, pending: null,
+      gaps: ["seamless-level-load-failure-unresolved:21_20"] });
+    const abortedRevision = levelSet.revision();
+    levelSet.advance(pastEastStepLine);
+    expect([levelSet.revision(), levelSet.inspection().pending]).toEqual([abortedRevision, null]);
+    levelSet.advance({ x: centre.x, y: centre.y + anchorStep + 1 });
+    expect(levelSet.inspection().pending).toEqual({ direction: 0x20, primaryTileId: "20_21", secondaryTileId: "20_21" });
+    levelSet.tileReady("20_21", { x: centre.x, y: centre.y + edge });
+    expect(levelSet.anchor()).toEqual({ x: centre.x, y: centre.y + anchorStep });
+    expect(levelSet.inspection().gaps).toEqual(["seamless-level-load-failure-unresolved:21_20"]);
   });
 
   it("moves its revision only when a request, an attach, a settled anchor or a purge changes, so an idle frame reads nothing new", () => {
@@ -88,5 +101,36 @@ describe("seamless level set (DB-28 Tick, AddSWLevel, CheckPurgeLevel)", () => {
     const centre = terrainOf("20_20");
     levelSet.advance({ x: centre.x + 14849, y: centre.y + 14849 });
     expect(levelSet.requestedTileIds()).toEqual(["20_21", "21_20", "21_21"]);
+  });
+
+  it("keeps the old window and clears the request on a two-axis slide whose corner tile is missing instead of the native AdjustTerrain corner stall, so another axis can slide (SM-2 R8, q8)", () => {
+    const centre = terrainOf("20_20"), edge = 32768, anchorStep = SEAMLESS_LEVEL_ANCHOR_CONSTANTS.anchorStep.value;
+    const afterYSlideRequest = (pawnY: number) => {
+      const levelSet = mainAt20_20();
+      levelSet.advance({ x: centre.x + anchorStep + 1, y: centre.y });
+      levelSet.tileReady("21_20", { x: centre.x + edge, y: centre.y });
+      expect([levelSet.anchor(), levelSet.inspection().phase.x]).toEqual([{ x: centre.x + anchorStep, y: centre.y }, -1]);
+      levelSet.advance({ x: centre.x + anchorStep, y: pawnY });
+      expect(levelSet.inspection().pending).toEqual({ direction: 0x20, primaryTileId: "20_21", secondaryTileId: "21_21" });
+      levelSet.tileReady("20_21", { x: centre.x, y: centre.y + edge });
+      levelSet.tileReady("21_21", { x: centre.x + edge, y: centre.y + edge });
+      return levelSet;
+    };
+    const withCorner = afterYSlideRequest(centre.y + anchorStep + 1);
+    expect(withCorner.anchor()).toEqual({ x: centre.x + anchorStep, y: centre.y + anchorStep });
+    const cornerPurged = afterYSlideRequest(centre.y + SEAMLESS_LEVEL_SET_CONSTANTS.purgeDistance.value + 1);
+    expect(cornerPurged.attachedTileIds()).not.toContain("21_20");
+    expect(cornerPurged.anchor()).toEqual({ x: centre.x + anchorStep, y: centre.y });
+    expect(cornerPurged.inspection().pending).toBeNull();
+    expect(cornerPurged.requestedTileIds()).not.toContain("20_21");
+    expect(cornerPurged.requestedTileIds()).not.toContain("21_21");
+    const abortedRevision = cornerPurged.revision();
+    cornerPurged.advance({ x: centre.x + anchorStep, y: centre.y + SEAMLESS_LEVEL_SET_CONSTANTS.purgeDistance.value + 1 });
+    expect([cornerPurged.revision(), cornerPurged.anchor(), cornerPurged.inspection().pending]).toEqual([abortedRevision, { x: centre.x + anchorStep, y: centre.y }, null]);
+    const westOfStepLine = { x: centre.x - 1, y: centre.y + SEAMLESS_LEVEL_SET_CONSTANTS.purgeDistance.value + 1 };
+    cornerPurged.advance(westOfStepLine);
+    expect(cornerPurged.anchor()).toEqual({ x: centre.x, y: centre.y });
+    cornerPurged.advance(westOfStepLine);
+    expect(cornerPurged.anchor()).toEqual({ x: centre.x, y: centre.y + anchorStep });
   });
 });

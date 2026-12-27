@@ -1,7 +1,7 @@
 import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 import {
-  advanceSeamlessAnchor, chooseSeamlessRequest, seamlessCatchUpOffsets, seededSeamlessAnchor, type SeamlessAnchorState, type SeamlessHorizontalPosition,
-  type SeamlessRequestDirection,
+  advanceSeamlessAnchor, chooseSeamlessRequest, clearSeamlessRequest, seamlessCatchUpOffsets, seamlessSlideCornerIndices, seededSeamlessAnchor, type SeamlessAnchorState,
+  type SeamlessHorizontalPosition, type SeamlessRequestDirection,
 } from "./seamlessLevelAnchor";
 import { seamlessIndexInTable, seamlessIndexTileId, seamlessMapIndexOf, type SeamlessMapIndex } from "../../shared/seamlessMapIndex";
 
@@ -31,6 +31,7 @@ export interface SeamlessLevelSet {
   attachedTileIds(): readonly string[];
   admittedTileIds(): ReadonlySet<string>;
   requestedTileIds(): readonly string[];
+  anchor(): SeamlessHorizontalPosition;
   revision(): number;
   advance(pawn: SeamlessHorizontalPosition): void;
   tileReady(tileId: string, terrainLocation: SeamlessHorizontalPosition): void;
@@ -69,6 +70,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
 
   const isAdmitted = (tileId: string) => admitted.has(tileId);
   const isAdmittedOrAbsent = (index: SeamlessMapIndex | null) => index === null || isAdmitted(seamlessIndexTileId(index));
+  const isAdmittedIndex = (index: SeamlessMapIndex) => seamlessIndexInTable(index) && isAdmitted(seamlessIndexTileId(index));
   const refreshAdmitted = () => { admitted = new Set([mainTileId, ...attached.map(level => level.tileId)]); changeRevision += 1; };
   const pendingTileIds = () => [anchor.primary, anchor.secondary].flatMap(index => index === null ? [] : [seamlessIndexTileId(index)]);
   const squaredDistance = (level: AttachedLevel) => (level.terrainX - currentX) ** 2 + (level.terrainY - currentY) ** 2;
@@ -76,11 +78,14 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
     Math.abs(currentX - level.terrainX) > purgeDistance.value || Math.abs(currentY - level.terrainY) > purgeDistance.value;
   const isWithinPurgeDistance = (level: AttachedLevel) => !isBeyondPurgeDistance(level);
 
-  const settlePendingWhenAdmitted = () => {
-    if (anchor.primary === null && anchor.secondary === null) return;
-    if (!isAdmittedOrAbsent(anchor.primary) || !isAdmittedOrAbsent(anchor.secondary)) return;
-    advanceSeamlessAnchor(anchor);
-    changeRevision += 1;
+  const isFailedIndex = (index: SeamlessMapIndex | null) => index !== null && failedTileIds.has(seamlessIndexTileId(index));
+  const settlePendingRequest = (): boolean => {
+    if (anchor.primary === null && anchor.secondary === null) return false;
+    if (isFailedIndex(anchor.primary) || isFailedIndex(anchor.secondary)) { clearSeamlessRequest(anchor); return true; }
+    if (!isAdmittedOrAbsent(anchor.primary) || !isAdmittedOrAbsent(anchor.secondary)) return false;
+    if (seamlessSlideCornerIndices(anchor).every(isAdmittedIndex)) advanceSeamlessAnchor(anchor);
+    else clearSeamlessRequest(anchor);
+    return true;
   };
   const purgeDistantLevels = () => {
     if (!attached.some(isBeyondPurgeDistance)) return;
@@ -98,6 +103,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
       changeRevision += 1;
     }
   };
+  const anchorPosition = (): SeamlessHorizontalPosition => ({ x: anchor.anchorX, y: anchor.anchorY });
   const requestedTileIds = () => [...new Set([...pendingTileIds(), ...catchUpTileIds])].filter(tileId => !isAdmitted(tileId)).sort();
 
   return {
@@ -105,6 +111,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
     attachedTileIds: () => attached.map(level => level.tileId),
     admittedTileIds: () => admitted,
     requestedTileIds,
+    anchor: anchorPosition,
     revision: () => changeRevision,
     advance(pawn) {
       currentX = Math.fround(pawn.x);
@@ -113,8 +120,10 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
       pawnPosition.y = currentY;
       purgeDistantLevels();
       seamlessMapIndexOf(currentX, currentY, pawnIndex);
-      if (chooseSeamlessRequest(pawnPosition, anchor)) changeRevision += 1;
-      settlePendingWhenAdmitted();
+      const directionBefore = anchor.direction, anchorXBefore = anchor.anchorX, anchorYBefore = anchor.anchorY;
+      chooseSeamlessRequest(pawnPosition, anchor);
+      settlePendingRequest();
+      if (anchor.direction !== directionBefore || anchor.anchorX !== anchorXBefore || anchor.anchorY !== anchorYBefore) changeRevision += 1;
       requestCatchUpTiles();
     },
     tileReady(tileId, terrainLocation) {
@@ -125,7 +134,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
           .sort((left, right) => squaredDistance(left) - squaredDistance(right)).slice(0, attachedLimit.value);
         refreshAdmitted();
       }
-      settlePendingWhenAdmitted();
+      if (settlePendingRequest()) changeRevision += 1;
     },
     tileFailed(tileId) {
       failedTileIds.add(tileId);
@@ -135,8 +144,8 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
         : { direction: anchor.direction, primaryTileId: seamlessIndexTileId(anchor.primary), secondaryTileId: seamlessIndexTileId(anchor.secondary) };
       return {
         mainTileId, attachedTileIds: attached.map(level => level.tileId), requestedTileIds: requestedTileIds(),
-        anchor: { x: anchor.anchorX, y: anchor.anchorY }, phase: { x: anchor.phaseX, y: anchor.phaseY }, pending,
-        gaps: [...failedTileIds].filter(tileId => requestedTileIds().includes(tileId)).sort().map(tileId => `${seamlessLevelLoadFailureGapPrefix}${tileId}`),
+        anchor: anchorPosition(), phase: { x: anchor.phaseX, y: anchor.phaseY }, pending,
+        gaps: [...failedTileIds].sort().map(tileId => `${seamlessLevelLoadFailureGapPrefix}${tileId}`),
       };
     },
   };

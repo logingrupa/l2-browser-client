@@ -2,7 +2,10 @@ import { float32Vector, type Vector3 } from "../../../shared/math/vector3";
 import { worldPositionToSource, worldYawToSourceHeading, type SourcePosition } from "../../../world/sourceFrame";
 import type { SourceCollisionCylinder, WorldCommand, WorldEvent } from "../../../world/worldTypes";
 import type { CollisionPrimitive } from "./core/collisionTrace";
-import type { CollisionPointBounds, CollisionReadiness, CollisionWorld } from "./core/collisionWorld";
+import {
+  terrainWindowCellNotRequiredPrefix, terrainWindowNeighbourDetachedPrefix, terrainWindowNeighbourPendingPrefix, terrainWindowNeighbourUnavailablePrefix,
+  type CollisionHoldReadiness, type CollisionPointBounds, type CollisionReadiness, type CollisionWorld,
+} from "./core/collisionWorld";
 import { restsOnLevelBottom } from "../collisionLevelBounds";
 import type { MovementNativeRules } from "./core/movementRules";
 import { singleLineCheck } from "./core/lineCheck";
@@ -15,7 +18,13 @@ import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionRep
 
 export type MovementIntent = Extract<WorldCommand, { readonly type: "report-position" | "cannot-move" }>;
 
-export type MovementHeldReason = "collision-not-ready" | "collision-cell-absent" | "speed-unresolved";
+export type MovementHeldReason = "collision-not-ready" | "collision-cell-absent" | "speed-unresolved"
+  | `${typeof terrainWindowNeighbourPendingPrefix}${string}` | `${typeof terrainWindowCellNotRequiredPrefix}${string}`;
+
+export interface MovementFloorMiss {
+  readonly location: Vector3;
+  readonly terrainWindowOrigin: { readonly x: number; readonly y: number } | null;
+}
 
 export interface MovementPresenterOptions {
   readonly collisionWorld: CollisionWorld;
@@ -34,6 +43,8 @@ export interface MovementPawnInspection {
   readonly floor: CollisionPrimitive | null;
   readonly isMoving: boolean;
   readonly heldReason: MovementHeldReason | null;
+  readonly readiness: CollisionReadiness | null;
+  readonly lastFloorMiss: MovementFloorMiss | null;
 }
 
 export interface MovementPresenterInspection {
@@ -87,16 +98,23 @@ interface PresentedPawn {
   readonly lastMoveResult: MovementMoveResult | null;
   readonly fallStartPosition: SourcePosition | null;
   readonly unplacedSpawnPosition: SourcePosition | null;
+  readonly readiness: CollisionReadiness | null;
+  readonly lastFloorMiss: MovementFloorMiss | null;
 }
 
 type MoveEvent = Extract<WorldEvent, { readonly type: "move" }>;
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 
 const headingUnitsPerTurn = 65536;
-const heldReasonByCollisionReadiness: Readonly<Record<Exclude<CollisionReadiness, "ready">, MovementHeldReason>> = {
-  "cell-not-resident": "collision-not-ready",
-  "no-collision-cell": "collision-cell-absent",
-};
+const fallsWhereNeighbourTerrainIsAbsent = (readiness: Exclude<CollisionReadiness, "ready">): readiness is Exclude<CollisionReadiness, "ready" | CollisionHoldReadiness> =>
+  readiness.startsWith(terrainWindowNeighbourDetachedPrefix) || readiness.startsWith(terrainWindowNeighbourUnavailablePrefix);
+
+function heldReasonOfReadiness(readiness: CollisionReadiness): MovementHeldReason | null {
+  if (readiness === "ready" || fallsWhereNeighbourTerrainIsAbsent(readiness)) return null;
+  if (readiness === "cell-not-resident") return "collision-not-ready";
+  if (readiness === "no-collision-cell") return "collision-cell-absent";
+  return readiness;
+}
 const optionalSpeedKeys = ["swimWalk", "swimRun", "flyWalk", "flyRun"] as const;
 
 function requirePosition(position: SourcePosition, label: string): void {
@@ -203,6 +221,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   });
   const presentedPawn = (simulation: PawnSimulation, unplacedSpawnPosition: SourcePosition | null): PresentedPawn => ({
     simulation, reports: INITIAL_POSITION_REPORT_STATE, heldReason: null, lastMoveResult: null, fallStartPosition: null, unplacedSpawnPosition,
+    readiness: null, lastFloorMiss: null,
   });
 
   function applySpawn(event: SpawnEvent): void {
@@ -293,7 +312,10 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
 
   function withFallStart(previous: PresentedPawn, advanced: PresentedPawn): PresentedPawn {
     const startsFalling = advanced.simulation.body.mode === "falling" && previous.simulation.body.mode !== "falling";
-    return startsFalling ? { ...advanced, fallStartPosition: feetOf(previous.simulation) } : advanced;
+    if (!startsFalling) return advanced;
+    const lastFloorMiss = previous.simulation.body.mode === "walking"
+      ? { location: advanced.simulation.body.location, terrainWindowOrigin: collisionWorld.terrainWindowPlacement()?.origin ?? null } : advanced.lastFloorMiss;
+    return { ...advanced, fallStartPosition: feetOf(previous.simulation), lastFloorMiss };
   }
 
   function skillCastTurnOf(entityId: string, simulation: PawnSimulation): PawnSkillCastTurn | null {
@@ -306,8 +328,9 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   function advancePawn(entityId: string, presented: PresentedPawn, frameSeconds: number): PresentedPawn {
     const { location } = presented.simulation.body;
     const readiness = collisionWorld.collisionReadiness({ x: location.x, y: location.y });
-    if (readiness !== "ready") return holdPawn(presented, heldReasonByCollisionReadiness[readiness]);
-    const pawn = withSpawnPlaced(presented);
+    const heldReason = heldReasonOfReadiness(readiness);
+    if (heldReason !== null) return holdPawn({ ...presented, readiness }, heldReason);
+    const pawn = withSpawnPlaced({ ...presented, readiness });
     const traits = pawnTraits(entityId);
     const turning = { ...pawn.simulation, skillCastTurn: skillCastTurnOf(entityId, pawn.simulation) };
     const simulation = advancePawnSimulation(context, turning, traits, frameSeconds);
@@ -350,6 +373,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
           entityId, location: pawn.simulation.body.location, feetPosition: feetOf(pawn.simulation), collisionRadius: pawn.simulation.body.collisionRadius,
           heading: pawn.simulation.yaw,
           mode: pawn.simulation.body.mode, floor: pawn.simulation.body.floor, isMoving: pawn.simulation.goal !== null, heldReason: pawn.heldReason,
+          readiness: pawn.readiness, lastFloorMiss: pawn.lastFloorMiss,
         })),
       };
     },

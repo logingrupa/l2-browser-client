@@ -1,9 +1,10 @@
 import { readTileChunkManifests } from "../scene/world/nativeTileChunkContents";
 import { readNativeTileManifest } from "../scene/world/nativeTileManifest";
-import type { CollisionWorld } from "../scene/world/movement/core/collisionWorld";
+import { singleTileLevelScope, type CollisionWorld } from "../scene/world/movement/core/collisionWorld";
 import { loadChunkCollisionCell, loadCollisionTile } from "../scene/world/movement/loadCollisionCells";
 import { collisionCellOwnership } from "../scene/world/nativeTileChunkFootprints";
 import { staticPlacementIdsByExportIndex } from "../scene/world/nativeTileStaticPlacements";
+import { seededAnchorPosition } from "../scene/world/seamlessLevelAnchor";
 
 export interface TileCollisionChunkGap {
   readonly chunkId: string;
@@ -40,11 +41,16 @@ export async function loadTileCollisionCells(world: CollisionWorld, tileId: stri
   signal.throwIfAborted();
   const ownedCells = decodedChunks.flatMap(({ chunkId, cell }) => {
     const ownership = collisionCellOwnership(cell);
-    if (ownership === null) { chunkGaps.push({ chunkId, reason: cellTerrainAbsentReason }); return []; }
-    return [{ cell, ownership }];
+    if (ownership === null || cell.terrain === null) { chunkGaps.push({ chunkId, reason: cellTerrainAbsentReason }); return []; }
+    return [{ cell, terrain: cell.terrain, ownership }];
   });
   for (const { cell, ownership } of ownedCells) world.requireCell(cell.cellId, ownership);
   for (const { cell } of ownedCells) world.addCell(cell.cellId, cell);
-  if (ownedCells.length > 0) world.setCollisionTile(collisionTile);
+  const mainTerrain = ownedCells[0]?.terrain;
+  if (mainTerrain !== undefined) {
+    world.setCollisionTile(collisionTile);
+    world.setLevelScope(singleTileLevelScope(tileId, mainTerrain, seededAnchorPosition({ x: mainTerrain.location[0], y: mainTerrain.location[1] }),
+      ownedCells.map(({ cell, ownership }) => ({ cellId: cell.cellId, tileId, ownership }))));
+  }
   return { tileId, residentCellIds: ownedCells.map(({ cell }) => cell.cellId), chunkGaps, placementIdByExportIndex: staticPlacementIdsByExportIndex(tileId, chunks) };
 }

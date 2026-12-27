@@ -16,8 +16,9 @@ interface FloorSettlement {
 function floorBaseActorKey(floor: CollisionPrimitive): string {
   switch (floor.kind) {
     case "bsp-tree":
-    case "terrain":
       return `${floor.kind} ${floor.tileId}`;
+    case "terrain":
+      return floor.kind;
     case "volume":
     case "static-mesh":
     case "cross-tile-static":
@@ -28,7 +29,7 @@ function floorBaseActorKey(floor: CollisionPrimitive): string {
   }
 }
 
-const sameFloorBaseActor = (previous: CollisionPrimitive | null, next: CollisionPrimitive) =>
+export const sameFloorBaseActor = (previous: CollisionPrimitive | null, next: CollisionPrimitive) =>
   previous !== null && floorBaseActorKey(previous) === floorBaseActorKey(next);
 
 function probeFloor(context: PawnPhysicsContext, body: PawnBody, location: Vector3): LineCheckHit | null {

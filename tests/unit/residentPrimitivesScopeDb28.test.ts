@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CollisionCell, CollisionTile } from "../../src/scene/world/movement/core/collisionCell";
-import { createCollisionWorld, terrainTraceSlidingTerrainGap, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import { createCollisionWorld, singleTileLevelScope, type CollisionLevelScope, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import { tileSeamNamedGaps } from "../../src/scene/world/movement/core/terrainWindowPlacement";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { residentPrimitives, type ResidentPrimitive, type ResidentTraceCoverage } from "../../src/scene/world/movement/core/residentPrimitives";
 import { collisionTileArrays, committedMovementRules, mixedChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
@@ -23,6 +24,11 @@ const partsByTileId = new Map<string, ResidentTileParts>([mainTileId, attachedTi
   tile: decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(wallTreeArrays())), tileId),
 }]));
 
+const fixtureTerrain = partsByTileId.get(mainTileId)!.cell.terrain!;
+const scopeWithAttached = (ownerTileId: string): CollisionLevelScope => ({
+  ...singleTileLevelScope(ownerTileId, fixtureTerrain, { x: fixtureTerrain.location[0], y: fixtureTerrain.location[1] }, []), attachedTileIds: [attachedTileId],
+});
+
 function worldOf(tileIds: readonly string[]): CollisionWorld {
   const world = createCollisionWorld();
   for (const tileId of tileIds) {
@@ -40,13 +46,13 @@ const cachedPrimitives = (world: CollisionWorld, coverage: ResidentTraceCoverage
 
 describe("DB-28 walk across X 32768: trace coverage by level (movement.json)", () => {
   const world = worldOf([mainTileId, attachedTileId, tableOnlyTileId]);
-  world.setLevelScope({ ownerTileId: tileIdOfHandle.get(db28Movement.afterAcceptedStep.XLevel)!, attachedTileIds: [attachedTileId] });
+  world.setLevelScope(scopeWithAttached(tileIdOfHandle.get(db28Movement.afterAcceptedStep.XLevel)!));
 
   it("lands the one-unit step exactly on 32768 and keeps the owning level at main 20_20", () => {
     const { before, afterAcceptedStep, deltaXBits } = db28Movement;
     expect(float32BitsOf(Math.fround(float32OfBits(before.xBits) + float32OfBits(deltaXBits)))).toBe(afterAcceptedStep.xBits);
     expect([tileIdOfHandle.get(before.XLevel), tileIdOfHandle.get(afterAcceptedStep.XLevel)]).toEqual([mainTileId, mainTileId]);
-    expect(world.levelScope()).toEqual({ ownerTileId: mainTileId, attachedTileIds: [attachedTileId] });
+    expect(world.levelScope()).toMatchObject({ ownerTileId: mainTileId, attachedTileIds: [attachedTileId] });
   });
 
   it("traces the BSP and actor hash primitives of main and attached in a line check and never the table-only 20_21", () => {
@@ -67,9 +73,9 @@ describe("DB-28 walk across X 32768: trace coverage by level (movement.json)", (
     }
   });
 
-  it("keeps terrain per resident tile under a named gap, since native traces the owner's sliding zone terrains", () => {
-    for (const coverage of ["line", "point"] as const) expect(cachedPrimitives(world, coverage, "terrain-heightmap"), coverage).toHaveLength(3);
-    expect(world.inspection().gaps).toEqual([terrainTraceSlidingTerrainGap]);
+  it("traces one terrain window on the owner's TerrainInfo in line and point checks and names the tile seam gaps (SM-1 R1)", () => {
+    for (const coverage of ["line", "point"] as const) expect(cachedPrimitives(world, coverage, "terrain-heightmap"), coverage).toHaveLength(1);
+    expect(world.inspection().gaps).toEqual([...tileSeamNamedGaps]);
   });
 
   it("decodes a draw-rejected author-slot static into the tile's cross-tile statics and traces it with its author level's scope", () => {
@@ -84,7 +90,7 @@ describe("DB-28 walk across X 32768: trace coverage by level (movement.json)", (
       scoped.addCell(cell.cellId, cell);
       scoped.setCollisionTile(tileId === attachedTileId ? authorTile : partsByTileId.get(tileId)!.tile);
     }
-    scoped.setLevelScope({ ownerTileId: mainTileId, attachedTileIds: [attachedTileId] });
+    scoped.setLevelScope(scopeWithAttached(mainTileId));
     const slotCount = (coverage: ResidentTraceCoverage) => residentPrimitives(scoped, {}, rules, coverage).filter(primitive => primitive.source === "static-mesh-slots").length;
     expect([slotCount("line"), slotCount("point")]).toEqual([3, 1]);
     const crossTileHit = residentPrimitives(scoped, {}, rules, "line").map(primitive => primitive.overlappedBy({ x: 1500 + 128, y: -2500 + 128, z: 40 }, { x: 1, y: 1, z: 1 }))
