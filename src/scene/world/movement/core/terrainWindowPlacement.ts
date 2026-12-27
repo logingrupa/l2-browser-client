@@ -77,8 +77,23 @@ export function terrainWindowVertexTile(placement: TerrainWindowPlacement, windo
   return { tileId: seamlessIndexTileId(tileIndex), tileColumn: mainColumn - tileOffsetX * heightmapWidth, tileRow: mainRow - tileOffsetY * heightmapHeight };
 }
 
-export function terrainWindowTileIdAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): string | null {
+interface TerrainWindowQuadIndex {
+  readonly windowColumn: number;
+  readonly windowRow: number;
+}
+
+function terrainWindowQuadIndexAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): TerrainWindowQuadIndex {
   const [scaleX, scaleY] = placement.mainTerrain.terrainScale;
-  const windowColumn = Math.floor((sourceX - placement.origin.x) / scaleX), windowRow = Math.floor((sourceY - placement.origin.y) / scaleY);
+  return { windowColumn: Math.floor((sourceX - placement.origin.x) / scaleX), windowRow: Math.floor((sourceY - placement.origin.y) / scaleY) };
+}
+
+export function terrainWindowTileIdAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): string | null {
+  const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);
   return terrainWindowVertexTile(placement, windowColumn, windowRow)?.tileId ?? null;
+}
+
+export function terrainWindowQuadCentreAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): TerrainWindowHorizontalPosition {
+  const [scaleX, scaleY] = placement.mainTerrain.terrainScale;
+  const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);
+  return { x: placement.origin.x + (windowColumn + 0.5) * scaleX, y: placement.origin.y + (windowRow + 0.5) * scaleY };
 }

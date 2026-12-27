@@ -3,7 +3,8 @@ import { seamlessTileIdOf } from "../../../../shared/seamlessMapIndex";
 import type { CollisionBspTree, CollisionCell, CollisionTerrainPlacement, CollisionTile } from "./collisionCell";
 import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./collisionCellOwnership";
 import {
-  terrainWindowBorderQuadEdgeBitUnservedGap, terrainWindowPlacement, terrainWindowTileIdAt, tileSeamNamedGaps, type TerrainWindowPlacement,
+  terrainWindowBorderQuadEdgeBitUnservedGap, terrainWindowPlacement, terrainWindowQuadCentreAt, terrainWindowTileIdAt, tileSeamNamedGaps,
+  type TerrainWindowPlacement,
 } from "./terrainWindowPlacement";
 
 export class CollisionWorldError extends Error {
@@ -171,6 +172,7 @@ export function createCollisionWorld(): CollisionWorld {
     const quadTileId = terrainWindowTileIdAt(windowPlacement, position.x, position.y);
     const neighbour = quadTileId === null || admittedTileIds.has(quadTileId) ? null : neighbourReadiness(levelScope, quadTileId);
     if (neighbour !== null) return neighbour;
+    if (requiredCellReadiness(terrainWindowQuadCentreAt(windowPlacement, position.x, position.y)) === "cell-not-resident") return "cell-not-resident";
     const required = requiredCellReadiness(position);
     if (required !== null) return required;
     const levelCell = levelScope.levelCells.find(cell => chunkOwnsPosition(cell.ownership, position.x, position.y));
