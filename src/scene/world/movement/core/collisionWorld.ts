@@ -2,7 +2,9 @@ import type { Vector3 } from "../../../../shared/math/vector3";
 import { seamlessTileIdOf } from "../../../../shared/seamlessMapIndex";
 import type { CollisionBspTree, CollisionCell, CollisionTerrainPlacement, CollisionTile } from "./collisionCell";
 import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./collisionCellOwnership";
-import { terrainWindowPlacement, terrainWindowTileIdAt, tileSeamNamedGaps, type TerrainWindowPlacement } from "./terrainWindowPlacement";
+import {
+  terrainWindowBorderQuadEdgeBitUnservedGap, terrainWindowPlacement, terrainWindowTileIdAt, tileSeamNamedGaps, type TerrainWindowPlacement,
+} from "./terrainWindowPlacement";
 
 export class CollisionWorldError extends Error {
   constructor(message: string) {
@@ -242,8 +244,12 @@ export function createCollisionWorld(): CollisionWorld {
     },
     inspection() {
       const missingCellIds = [...ownershipsByCellId.keys()].filter(cellId => !cellsByCellId.has(cellId)).sort(compareIdentifiers);
+      const windowBorderUnservedGaps = [...cellsByCellId.keys()].sort(compareIdentifiers)
+        .filter(cellId => cellsByCellId.get(cellId)!.terrain?.windowBorderEdgeTurn.status === "unserved")
+        .map(cellId => `${terrainWindowBorderQuadEdgeBitUnservedGap}:${cellId}`);
       return { requiredCellCount: ownershipsByCellId.size, residentCellCount: cellsByCellId.size, missingCellIds, revision, levelScope: scope,
-        gaps: scope === null ? [] : [...tileSeamNamedGaps, ...scope.detachedTileIds.map(tileId => `${terrainWindowNeighbourDetachedPrefix}${tileId}`)] };
+        gaps: [...(scope === null ? [] : [...tileSeamNamedGaps, ...scope.detachedTileIds.map(tileId => `${terrainWindowNeighbourDetachedPrefix}${tileId}`)]),
+          ...windowBorderUnservedGaps] };
     },
     clear() {
       if (ownershipsByCellId.size === 0) return;

@@ -37,7 +37,7 @@ from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 from world.typed_payload import write_tile_typed_payload_resource
 
-COLLISION_STEP_ALGORITHM_VERSION = 7
+COLLISION_STEP_ALGORITHM_VERSION = 8
 COLLISION_STEP_NAME = 'collision'
 COLLISION_PRODUCT_NAME = 'collision.json'
 TILE_COLLISION_FOLDER = 'native-tile-collision'

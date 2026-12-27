@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadNativeActorCatalog } from "../../src/assets/native/loadNativeCatalog";
 import { loadNativeNpcProfiles, maximumNpcProfileBundles, maximumProfilesPerBundle } from "../../src/assets/native/loadNativeNpcProfiles";
+import { pawnCanJumpClassDefaultUnservedGap, tileSeamNamedGaps } from "../../src/scene/world/movement/core/terrainWindowPlacement";
 import { fixturePlayerProfile, modelArchiveFixture, serveStoreFiles } from "../support/nativeActorCatalogFixtures";
 import { musverenProfile as profile, npcProfileManifest, playerProfileManifest } from "../support/nativeCatalogIndexFixtures";
 
@@ -83,6 +84,39 @@ describe("source-backed native NPC profile loading", () => {
     const { bytes, record } = await npcProfileManifest(profiles);
     vi.stubGlobal("fetch", async () => new Response(bytes.slice()));
     await expect(loadNativeNpcProfiles([record], new AbortController().signal)).rejects.toThrow();
+  });
+
+  describe("pawn canJump flag", () => {
+    const withoutCanJump = Object.fromEntries(Object.entries(profile).filter(([field]) => field !== "canJump"));
+    const servedCanJumpGap = { field: "canJump", reason: "No bCanJump default." };
+    async function loadSingleProfile(served: object) {
+      const { bytes, record } = await npcProfileManifest([served]);
+      vi.stubGlobal("fetch", async () => new Response(bytes.slice()));
+      return loadNativeNpcProfiles([record], new AbortController().signal);
+    }
+
+    it.each([true, false])("uses a served canJump %s", async canJump => {
+      const loaded = (await loadSingleProfile({ ...profile, canJump })).get("npc:21622");
+      expect(loaded).toMatchObject({ canJump, unsupportedFields: profile.unsupportedFields });
+    });
+
+    it("keeps the served canJump gap when the class chain authors no bCanJump", async () => {
+      const loaded = (await loadSingleProfile({ ...withoutCanJump, unsupportedFields: [...profile.unsupportedFields, servedCanJumpGap] })).get("npc:21622");
+      expect(loaded).not.toHaveProperty("canJump");
+      expect(loaded?.unsupportedFields).toEqual([...profile.unsupportedFields, servedCanJumpGap]);
+    });
+
+    it("names the class default gap, the one the collision inspection lists, for a served profile without canJump or a canJump gap", async () => {
+      const loaded = (await loadSingleProfile(withoutCanJump)).get("npc:21622");
+      expect(loaded).not.toHaveProperty("canJump");
+      expect(loaded?.unsupportedFields).toEqual([...profile.unsupportedFields, { field: "canJump", reason: "pawn-bcanjump-class-default-unserved" }]);
+      expect(pawnCanJumpClassDefaultUnservedGap).toBe("pawn-bcanjump-class-default-unserved");
+      expect(tileSeamNamedGaps).toContain(pawnCanJumpClassDefaultUnservedGap);
+    });
+
+    it.each([1, "true", null])("refuses a non-boolean canJump %s", async canJump => {
+      await expect(loadSingleProfile({ ...profile, canJump })).rejects.toThrow("canJump flag is invalid");
+    });
   });
 
   it("does not return metadata after its lifetime ends", async () => {

@@ -113,8 +113,11 @@ def terr_arrays(terrain):
     if terrain is None:
         return [array(f'TERR.{name}', kind, []) for name, kind in (('location', 'float32'), ('terrainScale', 'float32'), ('heightmapSize', 'uint32'),
                                                                    ('vertexRectangle', 'uint32'), ('heights', 'uint32'), ('quadVisibility', 'uint8'),
-                                                                   ('edgeTurn', 'uint8'))]
+                                                                   ('edgeTurn', 'uint8'), ('lastColumnEdgeTurn', 'uint8'),
+                                                                   ('lastRowEdgeTurn', 'uint8'))]
     return [array('TERR.location', 'float32', terrain['location']), array('TERR.terrainScale', 'float32', terrain['terrainScale']),
             array('TERR.heightmapSize', 'uint32', terrain['heightmapSize']), array('TERR.vertexRectangle', 'uint32', terrain['vertexRectangle']),
             array('TERR.heights', 'uint32', terrain['heights']), array('TERR.quadVisibility', 'uint8', [int(bit) for bit in terrain['quadVisibility']]),
-            array('TERR.edgeTurn', 'uint8', [int(bit) for bit in terrain['edgeTurn']])]
+            array('TERR.edgeTurn', 'uint8', [int(bit) for bit in terrain['edgeTurn']]),
+            array('TERR.lastColumnEdgeTurn', 'uint8', [int(bit) for bit in terrain['lastColumnEdgeTurn']]),
+            array('TERR.lastRowEdgeTurn', 'uint8', [int(bit) for bit in terrain['lastRowEdgeTurn']])]

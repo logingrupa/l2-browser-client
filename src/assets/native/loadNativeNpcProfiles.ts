@@ -1,3 +1,4 @@
+import { pawnCanJumpClassDefaultUnservedGap } from "../../scene/world/movement/core/terrainWindowPlacement";
 import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
 
 export interface NativeNpcProfile {
@@ -12,6 +13,7 @@ export interface NativeNpcProfile {
   readonly collisionHeight: number;
   readonly sourceUnitsPerMetre: 100;
   readonly prePivot?: readonly [number, number, number];
+  readonly canJump?: boolean;
   readonly modelCatalogId?: string;
   readonly unsupportedFields: readonly { field: string; reason: string }[];
 }
@@ -37,6 +39,16 @@ function optionalModelCatalogId(value: unknown, profileId: string, recordId: str
   }
   if (typeof value !== "string" || !npcModelCatalogIdPattern.test(value)) throw new Error("Native NPC profile model catalog id is invalid.");
   return { modelCatalogId: value };
+}
+type NativeNpcUnsupportedField = NativeNpcProfile["unsupportedFields"][number];
+function canJumpWithUnsupportedFields(value: unknown, servedUnsupportedFields: readonly NativeNpcUnsupportedField[]):
+  { readonly canJump?: boolean; readonly unsupportedFields: readonly NativeNpcUnsupportedField[] } {
+  if (value === undefined) {
+    if (servedUnsupportedFields.some(gap => gap.field === "canJump")) return { unsupportedFields: servedUnsupportedFields };
+    return { unsupportedFields: [...servedUnsupportedFields, { field: "canJump", reason: pawnCanJumpClassDefaultUnservedGap }] };
+  }
+  if (typeof value !== "boolean") throw new Error("Native NPC profile canJump flag is invalid.");
+  return { canJump: value, unsupportedFields: servedUnsupportedFields };
 }
 function positive(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new Error("Native NPC profile dimension is invalid.");
@@ -79,7 +91,8 @@ export async function loadNativeNpcProfiles(records: unknown, signal: AbortSigna
       result.set(row.id as string, { id: row.id as string, npcId: row.npcId as number, name: row.name,
         mesh: row.mesh, actorClass: row.actorClass, drawScale: positive(row.drawScale), drawScale3D,
         collisionRadius: positive(row.collisionRadius), collisionHeight: positive(row.collisionHeight),
-        sourceUnitsPerMetre: 100, unsupportedFields, ...(prePivot ? { prePivot } : {}), ...optionalModelCatalogId(row.modelCatalogId, row.id as string, record.id) });
+        sourceUnitsPerMetre: 100, ...(prePivot ? { prePivot } : {}), ...canJumpWithUnsupportedFields(row.canJump, unsupportedFields),
+        ...optionalModelCatalogId(row.modelCatalogId, row.id as string, record.id) });
     }
   }
   signal.throwIfAborted();

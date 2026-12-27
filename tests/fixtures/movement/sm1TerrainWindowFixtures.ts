@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { CollisionCell, CollisionSourceVector, CollisionTerrainPlacement } from "../../../src/scene/world/movement/core/collisionCell";
+import { windowBorderEdgeTurnBitCounts } from "../../../src/scene/world/movement/core/decodeNativeTileCollision";
 
 type SourcePair = readonly [number, number];
 type SourceTriple = readonly [number, number, number];
@@ -107,10 +108,13 @@ export function terrainCellOf(tileId: string, chunkId: string, location: Collisi
   heightAt: (column: number, row: number) => number): CollisionCell {
   const { firstColumn, firstRow, columns, rows } = rectangle, quadCount = (columns - 1) * (rows - 1);
   const heights = Uint32Array.from({ length: columns * rows }, (_, index) => heightAt(firstColumn + index % columns, firstRow + Math.floor(index / columns)));
+  const terrainRectangle = { heightmapWidth: 256, heightmapHeight: 256, firstColumn, firstRow, columns, rows };
+  const { lastColumnBitCount, lastRowBitCount } = windowBorderEdgeTurnBitCounts(terrainRectangle);
   return {
     cellId: `${tileId}/${chunkId}`, tileId, staticMeshes: [], placements: [], movers: [],
-    terrain: { location, terrainScale: sm1TerrainScale, heightmapWidth: 256, heightmapHeight: 256, firstColumn, firstRow, columns, rows, heights,
-      quadVisibility: new Uint8Array(quadCount).fill(1), edgeTurn: new Uint8Array(quadCount) },
+    terrain: { location, terrainScale: sm1TerrainScale, ...terrainRectangle, heights,
+      quadVisibility: new Uint8Array(quadCount).fill(1), edgeTurn: new Uint8Array(quadCount),
+      windowBorderEdgeTurn: { status: "served", lastColumn: new Uint8Array(lastColumnBitCount), lastRow: new Uint8Array(lastRowBitCount) } },
   };
 }
 

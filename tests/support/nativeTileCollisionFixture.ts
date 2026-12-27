@@ -87,6 +87,8 @@ export function collisionChunkFixtureArrays(): TypedPayloadFixtureArray[] {
     { name: "TERR.heights", type: "uint32", values: [32768, 32800, 32832, 32864] },
     { name: "TERR.quadVisibility", type: "uint8", values: [1] },
     { name: "TERR.edgeTurn", type: "uint8", values: [0] },
+    { name: "TERR.lastColumnEdgeTurn", type: "uint8", values: [] },
+    { name: "TERR.lastRowEdgeTurn", type: "uint8", values: [] },
   ];
 }
 
@@ -144,7 +146,7 @@ export function flatCollisionTerrainArrays(): TypedPayloadFixtureArray[] {
   const terrainArrays: readonly [string, readonly number[]][] = [
     ["TERR.location", [fixtureAnchorX, fixtureAnchorY, 0]], ["TERR.terrainScale", [128, 128, 256]], ["TERR.heightmapSize", [4, 4]], ["TERR.vertexRectangle", [0, 0, 4, 4]],
     ["TERR.heights", Array.from({ length: 16 }, () => terrainHeightOrigin)], ["TERR.quadVisibility", Array.from({ length: 9 }, () => 1)],
-    ["TERR.edgeTurn", Array.from({ length: 9 }, () => 0)],
+    ["TERR.edgeTurn", Array.from({ length: 9 }, () => 0)], ["TERR.lastColumnEdgeTurn", [0, 0, 0]], ["TERR.lastRowEdgeTurn", [0, 0, 0, 0]],
   ];
   return terrainArrays.reduce((arrays, [name, values]) => replaceFixtureArray(arrays, name, values), emptyChunkArrays());
 }

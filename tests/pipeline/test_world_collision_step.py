@@ -22,7 +22,7 @@ from support.water_volume_fixture import (BLOCKING_VOLUME_CLASS, MUSIC_VOLUME_CL
                                           synthetic_volume_actor, synthetic_volume_context, synthetic_volume_map)
 from synthetic_terrain_fixture import synthetic_native_terrain
 from world.blocking_volume_geometry import read_volume
-from world.collision_payload_groups import bspt_arrays, plac_arrays, vols_arrays
+from world.collision_payload_groups import bspt_arrays, plac_arrays, terr_arrays, vols_arrays
 from world import collision_step
 from world.collision_step import COLLISION_STEP_ALGORITHM_VERSION, CollisionUnit, gap_reason_of, run_collision_step, unsupported_placement_class_records, volume_records
 from world.level_model import LevelModelLayoutError
@@ -261,6 +261,34 @@ class TreeAndTerrainTests(unittest.TestCase):
         self.assertEqual(terrain['heights'], samples)
         self.assertEqual((terrain['quadVisibility'][:2], terrain['edgeTurn'][:2]), ([False, True], [True, False]))
 
+    def test_a_chunk_on_the_heightmap_edge_serves_the_edge_turn_bits_of_the_last_column_and_row_from_the_authored_bitmap(self):
+        native = synthetic_native_terrain(2, 2)
+        edge_turn_word = sum(1 << index for index in (13, 14, 18, 22, 24))
+        words = {'QuadVisibilityBitmap': [0], 'EdgeTurnBitmap': [edge_turn_word]}
+        terrain_actor = {'sourceTransform': {'Location': serialized({'X': 0.0, 'Y': 0.0, 'Z': 0.0})}}
+        terrain_record = {'terrainScale': {'X': 128.0, 'Y': 128.0, 'Z': 76.0}}
+        samples = [0] * (native['width'] * native['height'])
+        expected_by_sector = {(2, 2): ([2, 2, 3, 3], [True, False], [True, False, True]), (2, 0): ([2, 0, 3, 3], [False, False], []),
+                              (0, 2): ([0, 2, 3, 3], [], [False, False]), (0, 0): ([0, 0, 3, 3], [], [])}
+        for sector_offset, (vertex_rectangle, last_column_edge_turn, last_row_edge_turn) in expected_by_sector.items():
+            chunk = {'chunkId': f'chunk-{sector_offset[0]}-{sector_offset[1]}', 'sectorRectangle': {'minOffset': list(sector_offset), 'maxOffset': list(sector_offset)}}
+            terrain = read_terrain_collision(native, samples, words, terrain_record, terrain_actor, chunk)
+            self.assertEqual((terrain['vertexRectangle'], terrain['lastColumnEdgeTurn'], terrain['lastRowEdgeTurn']),
+                             (vertex_rectangle, last_column_edge_turn, last_row_edge_turn), sector_offset)
+        corner_chunk = {'chunkId': 'chunk-2-2', 'sectorRectangle': {'minOffset': [2, 2], 'maxOffset': [2, 2]}}
+        corner = read_terrain_collision(native, samples, words, terrain_record, terrain_actor, corner_chunk)
+        self.assertEqual(corner['edgeTurn'], [False, True, False, True])
+
+    def test_the_terr_arrays_end_with_uint8_last_column_and_row_edge_turn_arrays_that_are_empty_for_a_chunk_without_terrain(self):
+        terrain = {'location': [0.0, 0.0, 0.0], 'terrainScale': [128.0, 128.0, 76.0], 'heightmapSize': [3, 3], 'vertexRectangle': [0, 0, 3, 3],
+                   'heights': [0] * 9, 'quadVisibility': [True] * 4, 'edgeTurn': [False] * 4,
+                   'lastColumnEdgeTurn': [True, False], 'lastRowEdgeTurn': [False, True, True]}
+        self.assertEqual([(array.name, array.type, array.values) for array in terr_arrays(terrain)[-2:]],
+                         [('TERR.lastColumnEdgeTurn', 'uint8', (1, 0)), ('TERR.lastRowEdgeTurn', 'uint8', (0, 1, 1))])
+        self.assertEqual([array.name for array in terr_arrays(terrain)], [array.name for array in terr_arrays(None)])
+        self.assertEqual([(array.name, array.type, array.values) for array in terr_arrays(None)[-2:]],
+                         [('TERR.lastColumnEdgeTurn', 'uint8', ()), ('TERR.lastRowEdgeTurn', 'uint8', ())])
+
 
 class CollisionStepOrderTests(unittest.TestCase):
     def run_with_unsealed_bsp(self, level_model_outcome):
@@ -306,7 +334,7 @@ class CollisionManifestTests(unittest.TestCase):
         validate_tile_chunk_manifest(manifest)
         self.assertEqual(tile_resources(collision, None)[0]['kind'], 'native-tile-collision')
         self.assertIn('native-tile-collision', load_tile_manifest_vocabulary().resource_kinds)
-        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 7)
+        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 8)
 
     def test_every_rule_row_has_provenance_and_a_shared_status(self):
         document = json.loads((ROOT / 'recipes/world/collision-declaration-rules.json').read_text(encoding='utf-8'))

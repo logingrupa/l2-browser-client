@@ -28,16 +28,19 @@ export class TerrainWindowError extends Error {
   }
 }
 
+export const terrainWindowBorderQuadEdgeBitUnservedGap = "terrain-window-border-quad-edge-bit-unserved";
+export const pawnCanJumpClassDefaultUnservedGap = "pawn-bcanjump-class-default-unserved";
+
 export const tileSeamNamedGaps = [
   "terrain-window-neighbour-attach-timing-unmeasured",
   "native-adjust-terrain-corner-stall-not-reproduced",
   "terrain-window-absent-neighbour-other-sides-unverified",
   "terrain-window-multi-quad-loop-static-only",
-  "terrain-window-border-quad-edge-bit-unserved",
+  terrainWindowBorderQuadEdgeBitUnservedGap,
   "terrain-trace-authored-bitmap-flag-callers-unstudied",
   "terrain-zero-extent-sector-test-unstudied",
   "terrain-window-teleport-reseed-unported",
-  "pawn-bcanjump-class-default-unserved",
+  pawnCanJumpClassDefaultUnservedGap,
 ] as const;
 
 const heightmapColumnOfTerrainOrigin = (location: number, scale: number, size: number) => Math.fround(-location / scale) + Math.floor(size / 2);

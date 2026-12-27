@@ -17,12 +17,28 @@ def chunk_vertex_rectangle(native, chunk):
     return first_column, first_row, last_column - first_column + 1, last_row - first_row + 1
 
 
+def quad_origins_through_heightmap_edge(first_vertex, vertex_count, heightmap_size):
+    last_vertex = first_vertex + vertex_count - 1
+    return range(first_vertex, last_vertex + 1 if last_vertex == heightmap_size - 1 else last_vertex)
+
+
+def last_column_and_row_edge_turn(edge_turn_words, width, height, vertex_rectangle):
+    first_column, first_row, columns, rows = vertex_rectangle
+    last_column, last_row = width - 1, height - 1
+    last_column_bits = ([bit(edge_turn_words, width, last_column, row) for row in range(first_row, first_row + rows - 1)]
+                        if first_column + columns - 1 == last_column else [])
+    last_row_bits = ([bit(edge_turn_words, width, column, last_row) for column in quad_origins_through_heightmap_edge(first_column, columns, width)]
+                     if first_row + rows - 1 == last_row else [])
+    return {'lastColumnEdgeTurn': last_column_bits, 'lastRowEdgeTurn': last_row_bits}
+
+
 def read_terrain_collision(native, samples, words, terrain_record, terrain_actor, chunk):
-    width = native['width']
+    width, height = native['width'], native['height']
     first_column, first_row, columns, rows = chunk_vertex_rectangle(native, chunk)
     heights = [samples[row * width + column] for row in range(first_row, first_row + rows) for column in range(first_column, first_column + columns)]
     quads = [(column, row) for row in range(first_row, first_row + rows - 1) for column in range(first_column, first_column + columns - 1)]
     return {'location': xyz(terrain_actor['sourceTransform']['Location']['value']), 'terrainScale': xyz(terrain_record['terrainScale']),
-            'heightmapSize': [width, native['height']], 'vertexRectangle': [first_column, first_row, columns, rows], 'heights': heights,
+            'heightmapSize': [width, height], 'vertexRectangle': [first_column, first_row, columns, rows], 'heights': heights,
             'quadVisibility': [bit(words[QUAD_VISIBILITY_BITMAP], width, column, row) for column, row in quads],
-            'edgeTurn': [bit(words[EDGE_TURN_BITMAP], width, column, row) for column, row in quads]}
+            'edgeTurn': [bit(words[EDGE_TURN_BITMAP], width, column, row) for column, row in quads],
+            **last_column_and_row_edge_turn(words[EDGE_TURN_BITMAP], width, height, (first_column, first_row, columns, rows))}

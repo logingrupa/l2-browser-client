@@ -13,7 +13,9 @@ const decodeTree = (arrays: readonly TypedPayloadFixtureArray[]) => decodeTile(a
 const fixtureValues = (arrays: readonly TypedPayloadFixtureArray[], name: string) => arrays.find(array => array.name === name)!.values;
 const replaceFixtureArrays = (arrays: readonly TypedPayloadFixtureArray[], replacements: Readonly<Record<string, readonly number[]>>) =>
   Object.entries(replacements).reduce((replaced, [name, values]) => replaceFixtureArray(replaced, name, values), [...arrays]);
-const volumeNodeArrays = ["VOLS.planes", "VOLS.front", "VOLS.back", "VOLS.nodeFlags", "VOLS.vertexStart", "VOLS.vertexCount", "VOLS.vertices"];
+const windowBorderEdgeTurnArrayNames = ["TERR.lastColumnEdgeTurn", "TERR.lastRowEdgeTurn"];
+const withoutFixtureArrays = (arrays: readonly TypedPayloadFixtureArray[], names: readonly string[]) => arrays.filter(array => !names.includes(array.name));
+const volumeNodeArrays =["VOLS.planes", "VOLS.front", "VOLS.back", "VOLS.nodeFlags", "VOLS.vertexStart", "VOLS.vertexCount", "VOLS.vertices"];
 const hullBoxWords = float32Words([0, 0, 0, 512, 512, 0]);
 
 describe("decodeNativeTileCollision volumes", () => {
@@ -94,10 +96,64 @@ describe("decodeNativeTileCollisionCell", () => {
 
   it("decodes a chunk with no terrain patch to a null terrain", () => {
     let arrays = collisionChunkFixtureArrays();
-    for (const name of ["TERR.location", "TERR.terrainScale", "TERR.heightmapSize", "TERR.vertexRectangle", "TERR.heights", "TERR.quadVisibility", "TERR.edgeTurn"]) {
+    for (const name of ["TERR.location", "TERR.terrainScale", "TERR.heightmapSize", "TERR.vertexRectangle", "TERR.heights", "TERR.quadVisibility", "TERR.edgeTurn",
+      "TERR.lastColumnEdgeTurn", "TERR.lastRowEdgeTurn"]) {
       arrays = replaceFixtureArray(arrays, name, []);
     }
     expect(decodeCell(arrays).terrain).toBeNull();
+  });
+
+  it("serves no last column or row edge turn bits for a chunk inside the heightmap", () => {
+    const { windowBorderEdgeTurn } = decodeCell(collisionChunkFixtureArrays()).terrain!;
+    expect(windowBorderEdgeTurn).toEqual({ status: "served", lastColumn: new Uint8Array(0), lastRow: new Uint8Array(0) });
+  });
+
+  it("returns the last column edge turn bits per quad row and the last row bits per quad column through the corner for a chunk on the heightmap edge", () => {
+    const arrays = replaceFixtureArrays(collisionChunkFixtureArrays(), {
+      "TERR.vertexRectangle": [2, 2, 2, 2], "TERR.lastColumnEdgeTurn": [1], "TERR.lastRowEdgeTurn": [0, 1],
+    });
+    const { windowBorderEdgeTurn } = decodeCell(arrays).terrain!;
+    expect(windowBorderEdgeTurn).toEqual({ status: "served", lastColumn: Uint8Array.from([1]), lastRow: Uint8Array.from([0, 1]) });
+  });
+
+  it("marks the window border edge turn bits unserved for an edge chunk whose payload predates them", () => {
+    const arrays = withoutFixtureArrays(replaceFixtureArray(collisionChunkFixtureArrays(), "TERR.vertexRectangle", [2, 2, 2, 2]), windowBorderEdgeTurnArrayNames);
+    expect(decodeCell(arrays).terrain!.windowBorderEdgeTurn).toEqual({ status: "unserved" });
+  });
+
+  it("serves no window border edge turn bits for a chunk inside the heightmap whose payload predates them, as it needs none", () => {
+    const { windowBorderEdgeTurn } = decodeCell(withoutFixtureArrays(collisionChunkFixtureArrays(), windowBorderEdgeTurnArrayNames)).terrain!;
+    expect(windowBorderEdgeTurn).toEqual({ status: "served", lastColumn: new Uint8Array(0), lastRow: new Uint8Array(0) });
+  });
+
+  it("decodes a chunk with no terrain patch to a null terrain when its payload predates the window border edge turn bits", () => {
+    const arrays = withoutFixtureArrays(collisionChunkFixtureArrays(), windowBorderEdgeTurnArrayNames);
+    const withoutTerrain = ["TERR.location", "TERR.terrainScale", "TERR.heightmapSize", "TERR.vertexRectangle", "TERR.heights", "TERR.quadVisibility", "TERR.edgeTurn"]
+      .reduce((replaced, name) => replaceFixtureArray(replaced, name, []), arrays);
+    expect(decodeCell(withoutTerrain).terrain).toBeNull();
+  });
+
+  it.each([
+    ["an edge chunk without its last column bits", { "TERR.vertexRectangle": [2, 1, 2, 2], "TERR.lastColumnEdgeTurn": [] },
+      /TERR\.lastColumnEdgeTurn holds 0 values; 1 are declared/],
+    ["a chunk inside the heightmap with last row bits", { "TERR.lastRowEdgeTurn": [1] }, /TERR\.lastRowEdgeTurn holds 1 values; 0 are declared/],
+    ["a last row edge turn value that is not a bit", { "TERR.vertexRectangle": [1, 2, 2, 2], "TERR.lastRowEdgeTurn": [7] },
+      /TERR\.lastRowEdgeTurn\[0\] must be 0 or 1/],
+    ["a last column edge turn value that is not a bit", { "TERR.vertexRectangle": [2, 1, 2, 2], "TERR.lastColumnEdgeTurn": [2] },
+      /TERR\.lastColumnEdgeTurn\[0\] must be 0 or 1/],
+  ])("throws CollisionWorldError for %s", (_case, replacements, message) => {
+    const decode = () => decodeCell(replaceFixtureArrays(collisionChunkFixtureArrays(), replacements));
+    expect(decode).toThrow(CollisionWorldError);
+    expect(decode).toThrow(message);
+  });
+
+  it.each([
+    ["TERR.lastRowEdgeTurn", /TERR\.lastRowEdgeTurn is not in the payload while TERR\.lastColumnEdgeTurn is/],
+    ["TERR.lastColumnEdgeTurn", /TERR\.lastColumnEdgeTurn is not in the payload while TERR\.lastRowEdgeTurn is/],
+  ])("throws CollisionWorldError for a payload that lists only one window border edge turn array, without %s", (missingName, message) => {
+    const decode = () => decodeCell(withoutFixtureArrays(collisionChunkFixtureArrays(), [missingName]));
+    expect(decode).toThrow(CollisionWorldError);
+    expect(decode).toThrow(message);
   });
 
   it("maps an unplaced static mesh index to null", () => {

@@ -11,7 +11,7 @@ export const nativeCoveragePath = "/l2/coverage.json";
 
 export const musverenProfile = { id: "npc:21622", npcId: 21622, name: "Greater Musveren", mesh: "LineageMonsters.field_stalker_m00",
   actorClass: "LineageMonster.field_stalker_20_bi", drawScale: 1.2, drawScale3D: [1, 1, 1], collisionRadius: 18,
-  collisionHeight: 36, sourceUnitsPerMetre: 100, unsupportedFields: [{ field: "prePivot", reason: "Unverified." }] };
+  collisionHeight: 36, sourceUnitsPerMetre: 100, canJump: true, unsupportedFields: [{ field: "prePivot", reason: "Unverified." }] };
 export const unconvertedProfile = { ...musverenProfile, id: "npc:20001", npcId: 20001, mesh: "LineageMonsters.unconverted_m00" };
 
 async function profileManifest(kind: string, directory: string, fields: Record<string, unknown>) {
