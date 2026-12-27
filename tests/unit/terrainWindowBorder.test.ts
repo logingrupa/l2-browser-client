@@ -5,7 +5,7 @@ import { createCollisionWorld, singleTileLevelScope } from "../../src/scene/worl
 import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import { traceTerrainWindow } from "../../src/scene/world/movement/core/terrainWindow";
 import { terrainWindowBorderQuadEdgeBitUnservedGap, tileSeamNamedGaps } from "../../src/scene/world/movement/core/terrainWindowPlacement";
-import { terrainFrame, terrainLocalToWorld } from "../../src/scene/world/movement/core/terrainTrace";
+import { terrainFrame, terrainLocalToWorld, terrainQuadTriangles } from "../../src/scene/world/movement/core/terrainTrace";
 import { committedMovementRules } from "../fixtures/movement/movementCollisionFixtures";
 import { servedTerrainBorder, servedTerrainBorderCell } from "../fixtures/movement/servedTerrainBorderFixtures";
 import {
@@ -29,19 +29,21 @@ const placementOf = (location: CollisionTerrainPlacement["location"]): Collision
 const q3ColumnCell = (tileId: string, column: number, location: CollisionTerrainPlacement["location"], samples: readonly number[]) =>
   terrainCellOf(tileId, `column-${column}`, location, { firstColumn: column, firstRow: 0, columns: 1, rows: samples.length }, (_, row) => samples[row]!);
 
-function withOwnerBorderEdgeTurn(cell: CollisionCell, row: number, edgeTurn: PinnedEdgeTurn): CollisionCell {
+type BorderEdgeTurnList = "lastColumn" | "lastRow";
+
+function withOwnerBorderEdgeTurn(cell: CollisionCell, list: BorderEdgeTurnList, tileIndex: number, edgeTurn: PinnedEdgeTurn): CollisionCell {
   const terrain = cell.terrain!, border = terrain.windowBorderEdgeTurn;
   if (border.status !== "served") throw new Error(`${cell.cellId} serves no border edge bits to flip.`);
-  const lastColumn = Uint8Array.from(border.lastColumn);
-  lastColumn[row - terrain.firstRow] = edgeTurn;
-  return { ...cell, terrain: { ...terrain, windowBorderEdgeTurn: { ...border, lastColumn } } };
+  const flipped = Uint8Array.from(border[list]);
+  flipped[tileIndex - (list === "lastColumn" ? terrain.firstRow : terrain.firstColumn)] = edgeTurn;
+  return { ...cell, terrain: { ...terrain, windowBorderEdgeTurn: { ...border, [list]: flipped } } };
 }
 
 const withUnservedBorder = (cell: CollisionCell): CollisionCell => ({ ...cell, terrain: { ...cell.terrain!, windowBorderEdgeTurn: { status: "unserved" } } });
 
 const q3WestCell = (edgeTurnAtRow: { readonly row: number; readonly edgeTurn: PinnedEdgeTurn } | null = null) => {
   const cell = q3ColumnCell("19_20", westOwnerColumn, sm1HeightColumns.west.location, sm1HeightColumns.westColumn255);
-  return edgeTurnAtRow === null ? cell : withOwnerBorderEdgeTurn(cell, edgeTurnAtRow.row, edgeTurnAtRow.edgeTurn);
+  return edgeTurnAtRow === null ? cell : withOwnerBorderEdgeTurn(cell, "lastColumn", edgeTurnAtRow.row, edgeTurnAtRow.edgeTurn);
 };
 const q3EastCell = () => q3ColumnCell("20_20", eastNeighbourColumn, sm1HeightColumns.east.location, sm1HeightColumns.eastColumn0);
 
@@ -215,21 +217,17 @@ const gateCaseQuery = (row: Sm1GateCase) => ({
   extent: { x: row.extent[0], y: row.extent[1], z: row.extent[2] },
 });
 
-const nativeTimeDigits = 7, seamCliffNativeTimeDigits = 5;
+const nativeTimeDigits = 7, seamCliffTimeDigitsWhileOpen = 5;
 
 describe("terrain window border and corner quads on the served TERR of 15_20, 16_20, 15_21 and 16_21 (g15 lines 26-28)", () => {
   const servedCells = () => ["15_20", "16_20", "15_21", "16_21"].map(servedTerrainBorderCell);
   const g15Setup = sm1GateSetupOf("sm1-g15.jsonl"), g15MainTerrain = placementOf(g15Setup.location);
   const g15Origin = [g15Setup.toLocal[0]!, g15Setup.toLocal[1]!] as const;
-  const cornerWindowColumn = 191, cornerWindowRow = 191;
+  const cornerWindowColumn = 191, cornerWindowRow = 191, ownerLastTileIndex = 255, rowBorderOwnerColumn = 254;
 
-  function withCornerEdgeTurn(cell: CollisionCell, edgeTurn: PinnedEdgeTurn): CollisionCell {
-    const terrain = cell.terrain!, border = terrain.windowBorderEdgeTurn;
-    if (border.status !== "served") throw new Error(`${cell.cellId} serves no corner edge bit to flip.`);
-    const lastRow = Uint8Array.from(border.lastRow);
-    lastRow[lastRow.length - 1] = edgeTurn;
-    return { ...cell, terrain: { ...terrain, windowBorderEdgeTurn: { ...border, lastRow } } };
-  }
+  const servedCellsWithOwnerLastRowEdgeTurn = (tileColumn: number, edgeTurn: PinnedEdgeTurn) =>
+    servedCells().map(cell => cell.tileId === "15_20" ? withOwnerBorderEdgeTurn(cell, "lastRow", tileColumn, edgeTurn) : cell);
+  const g15Window = (cells: readonly CollisionCell[]) => terrainWindowAtOrigin(g15Setup.mainTileId, g15MainTerrain, g15Origin, cells);
 
   it("pins collision_step.py:8 cells with their payload sha256 from the integration store", () => {
     expect(servedTerrainBorder.catalogSha256).toMatch(/^[0-9a-f]{64}$/);
@@ -240,33 +238,49 @@ describe("terrain window border and corner quads on the served TERR of 15_20, 16
     }
   });
 
-  it.each([26, 28])("g15 line %i hits 15_20's border quad at the client's time within 5e-6, the client's float32 plane rounding scaled by 1 / normal Z on the 1140-unit seam cliff", line => {
+  it.each([26, 28])("g15 line %i hits 15_20's border quad within 5e-6 of the client's time, open as terrain-window-seam-cliff-time until REA SM-3", line => {
     const row = gateCase("sm1-g15.jsonl", line);
     expect(row).toMatchObject({ check: "full-trace", ret: 0 });
     const hit = singleLineCheck(gateSetupWorld(row.file, servedCells()), gateCaseQuery(row), rules);
     expect(hit).toMatchObject({ source: "terrain-heightmap", primitive: { kind: "terrain", tileId: "15_20", cellId: "15_20/chunk-3-3" } });
-    expect(hit!.time).toBeCloseTo(row.time, seamCliffNativeTimeDigits);
+    expect(hit!.time).toBeCloseTo(row.time, seamCliffTimeDigitsWhileOpen);
   });
 
   it("g15 line 27 misses: the 15_20 row 255 border quad reaches 15_21 row 0 at Y 65536", () => {
     const row = gateCase("sm1-g15.jsonl", 27);
     expect(row).toMatchObject({ check: "full-trace", ret: 1 });
-    const window = terrainWindowAtOrigin(g15Setup.mainTileId, g15MainTerrain, g15Origin, servedCells());
+    const window = g15Window(servedCells());
     expect(window.quadAt(cornerWindowColumn - 1, cornerWindowRow)).toMatchObject({ tileId: "15_20" });
     expect(terrainLocalToWorld(window.frame, window.vertexAt(cornerWindowColumn - 1, cornerWindowRow + 1)!).y).toBe(65536);
     expect(singleLineCheck(gateSetupWorld(row.file, servedCells()), gateCaseQuery(row), rules)).toBeNull();
   });
 
+  it("builds the (254, 255) row 255 border quad on the 15_20 last row's column 254 entry, indexed after the interior and last-column bits", () => {
+    const rowBorderWindowColumn = cornerWindowColumn - 1, window = g15Window(servedCells());
+    const corners = {
+      corner00: window.vertexAt(rowBorderWindowColumn, cornerWindowRow)!, corner10: window.vertexAt(rowBorderWindowColumn + 1, cornerWindowRow)!,
+      corner01: window.vertexAt(rowBorderWindowColumn, cornerWindowRow + 1)!, corner11: window.vertexAt(rowBorderWindowColumn + 1, cornerWindowRow + 1)!,
+    };
+    const ownerTerrain = servedTerrainBorderCell("15_20").terrain!, ownerBorder = ownerTerrain.windowBorderEdgeTurn;
+    if (ownerBorder.status !== "served") throw new Error("15_20/chunk-3-3 serves no border edge bits.");
+    expect(rowBorderOwnerColumn - ownerTerrain.firstColumn).not.toBe(ownerLastTileIndex - ownerTerrain.firstRow);
+    const rowBorderQuad = (edgeTurn: PinnedEdgeTurn) =>
+      g15Window(servedCellsWithOwnerLastRowEdgeTurn(rowBorderOwnerColumn, edgeTurn)).quadAt(rowBorderWindowColumn, cornerWindowRow)!;
+    expect(rowBorderQuad(0)).toMatchObject({ tileId: "15_20", cellId: "15_20/chunk-3-3",
+      cellQuadIndex: ownerTerrain.edgeTurn.length + ownerBorder.lastColumn.length + rowBorderOwnerColumn - ownerTerrain.firstColumn });
+    expect(rowBorderQuad(0).triangles).toEqual(terrainQuadTriangles(corners, true, false));
+    expect(rowBorderQuad(1).triangles).toEqual(terrainQuadTriangles(corners, true, true));
+    expect(rowBorderQuad(1).triangles).not.toEqual(rowBorderQuad(0).triangles);
+  });
+
   it("builds the corner quad (255, 255) only from all four cells, with its edge bit at the 15_20 last row's last entry", () => {
-    const window = terrainWindowAtOrigin(g15Setup.mainTileId, g15MainTerrain, g15Origin, servedCells());
-    expect(window.quadAt(cornerWindowColumn, cornerWindowRow)).toMatchObject({ tileId: "15_20", cellId: "15_20/chunk-3-3", cellQuadIndex: 3 });
+    expect(g15Window(servedCells()).quadAt(cornerWindowColumn, cornerWindowRow)).toMatchObject({ tileId: "15_20", cellId: "15_20/chunk-3-3", cellQuadIndex: 3 });
     for (const missingTileId of ["16_20", "15_21", "16_21"]) {
       const cells = servedCells().filter(cell => cell.tileId !== missingTileId);
-      expect(terrainWindowAtOrigin(g15Setup.mainTileId, g15MainTerrain, g15Origin, cells).quadAt(cornerWindowColumn, cornerWindowRow), missingTileId).toBeNull();
+      expect(g15Window(cells).quadAt(cornerWindowColumn, cornerWindowRow), missingTileId).toBeNull();
     }
     const row = gateCase("sm1-g15.jsonl", 28);
-    const turnedCornerCells = servedCells().map(cell => cell.tileId === "15_20" ? withCornerEdgeTurn(cell, 1) : cell);
-    expect(singleLineCheck(gateSetupWorld(row.file, turnedCornerCells), gateCaseQuery(row), rules)).toBeNull();
+    expect(singleLineCheck(gateSetupWorld(row.file, servedCellsWithOwnerLastRowEdgeTurn(ownerLastTileIndex, 1)), gateCaseQuery(row), rules)).toBeNull();
   });
 });
 
