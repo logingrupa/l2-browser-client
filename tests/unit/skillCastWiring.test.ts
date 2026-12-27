@@ -4,7 +4,7 @@ import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection
 import { servedSkillSoundRows, skillEffectPreloadTriggerSandboxPickerGap, wireSkillCast } from "../../src/runtime/skillCastWiring";
 import type { SkillEffectDispatchPath } from "../../src/effects/castSkillIndex";
 import type { SkillCastInspection } from "../../src/effects/skillCastPresentation";
-import { unspawnedSkillEffectActorLocation } from "../../src/effects/skillDispatchEffectActor";
+import { pendingSkillEffectActorSpawn } from "../../src/effects/skillDispatchEffectActor";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import { catalogWith, serveFiles } from "../support/nativeCatalogIndexFixtures";
@@ -25,9 +25,9 @@ function wireWithAdapter(presentationAvailable = true) {
   const wiring = wireSkillCast({
     adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
-    tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
+    tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext(),
-    presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation, effectDispatchPath,
+    presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => pendingSkillEffectActorSpawn, effectDispatchPath,
       effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }),
       advance } : null,
     presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",

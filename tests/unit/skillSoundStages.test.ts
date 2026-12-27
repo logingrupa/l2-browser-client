@@ -6,7 +6,7 @@ import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import type { SpawnedActorSoundsOutcome } from "../../src/audio/spawnedActorSoundCues";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
 import { skillSoundStageGaps, type SkillSoundStagesContext } from "../../src/audio/skillSoundStages";
-import { unspawnedSkillEffectActorLocation } from "../../src/effects/skillDispatchEffectActor";
+import { failedSkillEffectActorSpawn, pendingSkillEffectActorSpawn } from "../../src/effects/skillDispatchEffectActor";
 import { wireSkillCast } from "../../src/runtime/skillCastWiring";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
@@ -20,8 +20,9 @@ import { servedPowerStrikeRow } from "./support/servedSkillgrpFixture";
 import { sandboxCasterContext } from "./support/skillCastCasterFixture";
 import {
   agentDispatchPath, fakeMixer, initTransition, legacyDispatchPath, localPlayerId, powerStrikeCast, reviewedFighterMeshClass, settle, shotTransition,
-  untargetedPowerStrikeCast, wireSounds,
+  spawnedInitEffectActorAtCaster, untargetedPowerStrikeCast, wireSounds,
 } from "./support/skillSoundStagesHarness";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const powerStrikeGain = 250 / 255 * Math.fround(0.2);
 const fixtureMemberOneKey = "native-combat:fixture-cast-member-1";
@@ -72,11 +73,64 @@ describe("skill sound stages", () => {
     expect(lastCast.stages.map(fired => fired.raceVoice)).toEqual([{ status: "no-voice", meshType: 0, meshClass: reviewedFighterMeshClass },
       { status: "no-voice", meshType: 0, meshClass: reviewedFighterMeshClass }]);
     expect(sounds.inspection()).toMatchObject({ casts: 1, played: 2, dropped: 0, soundVolume: { value: Math.fround(0.2) },
-      gaps: ["explosion-stage-caller-untraced", "skill-sound-stage-1-init-emitter-gate-unported", "skill-effect-agent-assignment-untraced:pawn+0x4f0",
-        "skill-sound-stage-actor-live-capture-pending:0x104ee5a0:1184:1,3:1", "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
+      gaps: ["explosion-stage-caller-untraced", "skill-effect-agent-assignment-untraced:pawn+0x4f0",
+        "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
         "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] });
     expect(skillSoundStageGaps).not.toContain("skill-sound-stage-1-actor-unwired");
     expect(skillSoundStageGaps).not.toContain("skill-sound-stage-member-use-unverified");
+  });
+
+  it("cites the live PlaySkillSound capture of both routes and the s_u002_a spawn gate in the route source", () => {
+    const pinned = liveCaptures.skillSoundStageActors;
+    const { sounds } = wireSounds();
+    for (const pin of [liveCaptureCitation(pinned), liveCaptureManifestPrefix, liveCaptures.limit, pinned.initEffectActor, pinned.initEffectActorSpawnGate,
+      `${pinned.mainVolumeByte}/255 and radius ${pinned.mainRadius}`, ...pinned.iceBoltVoices.map(voice => voice.sound), `radius ${pinned.iceBoltVoices[0]!.radius}`]) {
+      expect(sounds.inspection().routeSource).toContain(pin);
+    }
+  });
+
+  it("skips legacy stage 1 when the init effect actor fails to spawn, as SkillEffectInit 0x104fa6a3 skips the call, and still plays stage 2 on the caster", async () => {
+    const { sounds, voices, state, cast, stage } = wireSounds();
+    state.initEffectActor = failedSkillEffectActorSpawn("lineageeffect.s_u002_a:skill-effect-anchor-unavailable:caster.RightHandBone");
+    cast();
+    await settle();
+    stage(initTransition);
+    stage(shotTransition);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeShotSoundKey]);
+    expect(sounds.inspection().lastCast).toMatchObject({ firedStages: [1, 2], gaps: [
+      "skill-sound-stage-skipped:init-effect-actor-not-spawned:stage-1:lineageeffect.s_u002_a:skill-effect-anchor-unavailable:caster.RightHandBone"] });
+    expect(sounds.inspection().lastCast?.stages.map(fired => fired.stage)).toEqual([2]);
+  });
+
+  it("holds legacy stage 1 while the init effect actor spawn is pending and plays it once the actor spawned, offset by the elapsed time", async () => {
+    const { sounds, voices, state, cast, stage } = wireSounds();
+    state.initEffectActor = pendingSkillEffectActorSpawn;
+    cast();
+    await settle();
+    stage(initTransition);
+    sounds.update();
+    expect(voices).toEqual([]);
+    state.now = 10.25;
+    state.initEffectActor = spawnedInitEffectActorAtCaster;
+    sounds.update();
+    expect(voices.map(voice => [voice.key, voice.options.offsetSeconds, voice.options.position])).toEqual([[servedPowerStrikeCastSoundKey, .25, [1, 2, 3]]]);
+    sounds.update();
+    expect(voices).toHaveLength(1);
+  });
+
+  it("drops a stage 1 still waiting for its init effect actor when the next cast supersedes it", async () => {
+    const { voices, state, cast, stage, sounds } = wireSounds();
+    state.initEffectActor = pendingSkillEffectActorSpawn;
+    cast();
+    await settle();
+    stage(initTransition);
+    const nextCast = { ...powerStrikeCast, level: 2 };
+    cast(nextCast);
+    await settle();
+    state.initEffectActor = spawnedInitEffectActorAtCaster;
+    sounds.update();
+    expect(voices).toEqual([]);
+    expect(sounds.inspection()).toMatchObject({ superseded: 1, lastCast: { skill: "3:2", firedStages: [] } });
   });
 
   it("plays every resolved member of a stage in file order at its own row volume and radius, then the caster mesh type voice", async () => {
@@ -164,7 +218,7 @@ describe("skill sound stages", () => {
   });
 
   it("plays Agent stage 1 on the caster once per zero-elapsed init, even when no casting action spawns an effect actor", async () => {
-    const initEffectActorFollower = vi.fn(() => () => unspawnedSkillEffectActorLocation);
+    const initEffectActorFollower = vi.fn(() => () => pendingSkillEffectActorSpawn);
     const { sounds, voices, state, cast, stage } = wireAgentSounds({ initEffectActorFollower });
     cast(iceBoltCast);
     await settle();
@@ -382,10 +436,10 @@ describe("skill sound stages", () => {
       adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
       casterId: localPlayerId, casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => ({ "body-part:7": 7826 }),
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
-        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
+        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
       clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext(),
       presentation: { prepare: vi.fn(), present: vi.fn(() => new Promise<never>(() => undefined)), observeStage: vi.fn(), advance: vi.fn(),
-        initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation, effectDispatchPath: () => legacyDispatchPath,
+        initEffectActorFollower: () => () => spawnedInitEffectActorAtCaster, effectDispatchPath: () => legacyDispatchPath,
         effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }) },
       presentationFailure: null,
       sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),

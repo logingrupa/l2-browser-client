@@ -52,6 +52,18 @@ export const servedMFighterMeleeAttackReferences = [
   servedMeleeAttackReference("Atk03AnimName[1]", 54, 35, "Atk03_1HS_MFighter"),
 ];
 
+export const servedMFighterBowReferences = [
+  servedCaseOnlyReference("TurnAnimName[5]", 255, "walk_Bow_MFighter", 41, "Walk_Bow_MFighter"),
+  servedCaseOnlyReference("WalkAnimName[5]", 256, "walk_Bow_MFighter", 41, "Walk_Bow_MFighter"),
+  servedCaseOnlyReference("RunAnimName[5]", 257, "run_Bow_MFighter", 46, "Run_Bow_MFighter"),
+  servedCaseOnlyReference("WaitAnimName[5]", 258, "wait_Bow_MFighter", 106, "Wait_Bow_MFighter"),
+  servedCaseOnlyReference("AtkWaitAnimName[5]", 259, "atkWait_Bow_MFighter", 95, "AtkWait_Bow_MFighter"),
+  servedMeleeAttackReference("Atk01AnimName[5]", 260, 113, "Atk01_Bow_MFighter"),
+  servedMeleeAttackReference("Atk02AnimName[5]", 261, 113, "Atk01_Bow_MFighter"),
+  servedMeleeAttackReference("Atk03AnimName[5]", 262, 113, "Atk01_Bow_MFighter"),
+  servedCaseOnlyReference("SpAtk01AnimName[5]", 278, "spatk01_Bow_MFighter", 112, "SpAtk01_Bow_MFighter"),
+];
+
 export function animationFamiliesDocument(references: readonly unknown[] = [...servedMFighterSpecialAttackReferences, ...servedMFighterWaitReferences]) {
   return { schemaVersion: 1, section: "MFighter", weaponTypes: servedMFighterWeaponTypes,
     clipResolution: { schemaVersion: 1, clipCount: 114, referenceCount: references.length, references } };

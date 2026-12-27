@@ -5,7 +5,7 @@ import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 
 const servedHandnessOneItemId = 7826;
 const handnessOneWeapon: WeaponHandnessOfItem = itemId => Promise.resolve(itemId === servedHandnessOneItemId
-  ? { status: "listed", record: { tag: 0, handness: 1 } } : { status: "unlisted" });
+  ? { status: "listed", record: { tag: 0, handness: 1, addBone: 0 } } : { status: "unlisted" });
 const oneHanded: WorldEntity["equipment"] = { "body-part:7": servedHandnessOneItemId };
 const localPlayer: WorldEntity = { id: "local-player", kind: "local-player", displayName: "Fixture", health: 100, maximumHealth: 100,
   position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
@@ -40,7 +40,7 @@ describe("equipped weapon anim type follower", () => {
   it("drops a superseded or stopped read and names a failed read with its prefix", async () => {
     let releaseSlowRead!: () => void;
     const slowThenFailing: WeaponHandnessOfItem = itemId => itemId === servedHandnessOneItemId
-      ? new Promise(resolve => { releaseSlowRead = () => resolve({ status: "listed", record: { tag: 0, handness: 1 } }); })
+      ? new Promise(resolve => { releaseSlowRead = () => resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }); })
       : Promise.reject(new Error("weapongrp unavailable"));
     const follower = createEquippedWeaponAnimTypeFollower(slowThenFailing, "fixture-failed");
     follower.follow(oneHanded);

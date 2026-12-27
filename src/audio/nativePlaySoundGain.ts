@@ -1,6 +1,7 @@
 import { worldDistanceToSource } from "../world/sourceFrame";
 import { nativeAudioSubsystemSoundVolume } from "./nativeAudioSubsystemSoundVolume";
 import type { WorldAudioVector } from "./WorldAudioMixer";
+import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 
 export const nativePlaySoundAttenuation = {
   volumeByteDivisor: 255,
@@ -15,7 +16,10 @@ export const nativePlaySoundAttenuation = {
     + "x OpenAL inverse clamped ref / (ref + 0.5 (clamp(dAL, ref, 1000000) - ref)) with ref f32(max(r, 1) x 0.03999999910593033), dAL dUU x 0.04, l2.ini RollOff 0.5 "
     + "and AL_MAX_DISTANCE never set (default 1000000) (rea-in/20261130-skill-cast-pc3-verify Q3 al-distance; pc1-verify Q7); playback start takes dUU to the local "
     + "pawn, each update to the camera ViewOrigin where the OpenAL listener sits (ALAudio 1a589f91 0x1000aac0, 0x1000e1dc; DefOpenAL32 96ec36c0 0x100072b8; "
-    + "rea-in/20261204-footstep-fs3 q8 8c30284a)",
+    + "rea-in/20261204-footstep-fs3 q8 8c30284a); confirmed for a CharInfo remote pawn "
+    + `${liveOfflineViewerCaptures} (fs3-q8 025d5475): start gain SoundVolume x Volume/255 x (1 - player distance / 1500) at 0 to 1200 UU, every later `
+    + "update the same with the camera distance, reference distance 1.2 and rolloff 0.5, largest error 1.1e-08; the level after the OpenAL distance model "
+    + "was not recorded",
 } as const;
 
 export interface NativePlaySoundGain {

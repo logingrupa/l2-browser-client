@@ -4,9 +4,11 @@ import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationS
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { attackHitBranch } from "../../src/audio/spawnedActorCombatRoutes";
 import { createSpawnedActorCombatSounds, type SkillCastEvent } from "../../src/audio/spawnedActorCombatSounds";
+import type { WorldEntity } from "../../src/world/worldTypes";
 import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
   servedOneHandedAttackClip, servedOneHandedAttackEvents, servedOneHandedAttackVoiceSeconds, soundSet } from "./support/spawnedActorCombatScene";
 import { servedAttackShot167Record } from "./support/servedSpecialAttackClipFixture";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const servedHandnessOneItemId = 7826;
 
@@ -110,6 +112,11 @@ describe("player combat sounds on a supplied attack", () => {
     expect(stopDetail).toContain("q1.json cea2cd37, manifest 1af05ad0");
     expect(stopDetail).toContain("NActionStop(caster) at 0x1049c848 before SetMagicInfo");
     expect(stopDetail).toContain("zeroes totalShots and completedShots");
+    const { skillCancelsSwordAttack } = liveCaptures;
+    for (const pin of [liveCaptureCitation(skillCancelsSwordAttack), liveCaptureManifestPrefix, liveCaptures.limit, skillCancelsSwordAttack.skillClip,
+      skillCancelsSwordAttack.skillShotSound, `${skillCancelsSwordAttack.castDelayMilliseconds} ms into a sword attack`]) {
+      expect(stopDetail).toContain(pin);
+    }
     expect(inspection.namedGaps.map(gap => gap.name)).not.toContain("skill-cast-pending-attack-drop-untraced");
   });
 
@@ -128,7 +135,6 @@ describe("player combat sounds on a supplied attack", () => {
       "non-targeted-skill-cast-pending-attack-drop-untraced: skill-effect-shot-upstream-gates-unaudited or agent-trigger-shot-action-attack-unported"]]);
     const gaps = scene.combat.inspection().namedGaps;
     expect(gaps.find(gap => gap.name === "non-targeted-skill-cast-pending-attack-drop-untraced")?.detail).toContain("traces only the accepted targeted");
-    expect(gaps.find(gap => gap.name === "skill-cast-attack-overlap-live-capture-pending")?.detail).toContain("next AttackShot capture");
   });
 
   it("admits the player damage sound at appRand() % 100 = Random 50 and rejects it at 51, from the target bundle config", () => {
@@ -285,15 +291,17 @@ describe("player combat sounds on a supplied attack", () => {
       ["defense", "listed", "equipped-item-bundles-not-built:armorgrp/defense"], ["damage", "played", ""]]);
   });
 
-  it("lists the unbuilt weapongrp attackItem bundle of an attacker whose sole hand item decodes to a weapon type, and the hand slot ids while it does not", () => {
-    const records = (fighterWeaponType: WeaponAnimTypeRead | undefined) => {
-      const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment: { "body-part:7": servedHandnessOneItemId } },
+  it("lists the unbuilt weapongrp attackItem bundle of an attacker whose hand items decode to a weapon type, WT_BOW included, and the hand slot ids while they do not", () => {
+    const records = (fighterWeaponType: WeaponAnimTypeRead | undefined, equipment: NonNullable<WorldEntity["equipment"]> = { "body-part:7": servedHandnessOneItemId }) => {
+      const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment },
         ...(fighterWeaponType ? { fighterWeaponType } : {}) });
       scene.attack(0);
       scene.advanceTo(.5);
       return scene.records().filter(([role]) => role === "attackItem");
     };
     expect(records({ status: "resolved", weaponType: 1 })).toEqual([["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"]]);
+    expect(records({ status: "resolved", weaponType: liveCaptures.bowWeaponType.weaponType }, { "body-part:14": liveCaptures.bowWeaponType.bowItemId }))
+      .toEqual([["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"]]);
     expect(records({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${servedHandnessOneItemId}` }))
       .toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
     expect(records(undefined)).toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
@@ -340,8 +348,8 @@ describe("player combat sounds on a supplied attack", () => {
     const gapNames = scene.combat.inspection().namedGaps.map(gap => gap.name);
     expect(gapNames).toEqual(["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
       "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported", "agent-trigger-shot-action-attack-unported",
-      "non-targeted-skill-cast-pending-attack-drop-untraced", "skill-cast-attack-overlap-live-capture-pending", "attack-miss-live-capture-pending"]);
-    for (const retiredGap of ["skill-cast-pending-attack-drop-untraced", "attack-miss-sound-route-unverified", "attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
+      "non-targeted-skill-cast-pending-attack-drop-untraced", "attack-miss-live-capture-pending"]);
+    for (const retiredGap of ["skill-cast-pending-attack-drop-untraced", "skill-cast-attack-overlap-live-capture-pending", "attack-miss-sound-route-unverified", "attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
       "npc-attack-item-branch-unverified", "npcgrp-sound-radius-column-binding"]) {
       expect(gapNames).not.toContain(retiredGap);
     }

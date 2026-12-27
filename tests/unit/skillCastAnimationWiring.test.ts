@@ -14,7 +14,7 @@ import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import { recordedCasterTurn, sandboxCasterContext } from "./support/skillCastCasterFixture";
 
 const localPlayerId = "local-player";
-const servedItem7826Handness: WeaponHandnessRead = { status: "listed", record: { tag: 0, handness: 1 } };
+const servedItem7826Handness: WeaponHandnessRead = { status: "listed", record: { tag: 0, handness: 1, addBone: 0 } };
 const untargetedPowerStrikeCast: WorldEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
 const powerStrikeCast: WorldEvent = { ...untargetedPowerStrikeCast, targetId: "native-musveren" };
 const casterListing: ActorClipListing = { clips: [servedSpecialAttackClip(), { name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] };

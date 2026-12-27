@@ -8,6 +8,7 @@ export async function nativeVisualFixture(options: {
   verticalMotion?: Partial<Record<keyof typeof nativeVisualClips, readonly [number, number]>>;
   nativeParentTranslation?: readonly [number, number, number];
   additionalClipNames?: readonly string[];
+  provenanceMetadata?: Readonly<Record<string, unknown>>;
 } = {}) {
   const parts = options.parts ?? ["Upper", "Lower"], material = options.material ?? "base", height = options.height ?? 2;
   const minimumY = options.minimumY ?? 0, maximumY = minimumY + height;
@@ -60,13 +61,16 @@ export async function nativeVisualFixture(options: {
   view.setUint32(0, 0x46546c67, true); view.setUint32(4, 2, true); view.setUint32(8, glb.length, true);
   view.setUint32(12, padded, true); view.setUint32(16, 0x4e4f534a, true); glb.fill(32, 20, 20 + padded); glb.set(json, 20);
   view.setUint32(20 + padded, binary.byteLength, true); view.setUint32(24 + padded, 0x004e4942, true); glb.set(new Uint8Array(binary.buffer), 28 + padded);
+  const provenance = options.provenanceMetadata ? new TextEncoder().encode(JSON.stringify({ metadata: options.provenanceMetadata })) : null;
   const sourceObject = parts.length === 1 ? `Fixture.${parts[0]}` : "Fixture.Assembly";
   const manifest: AssetPackageManifest = { schemaVersion: 1, id: `fixture:${material}`, name: material, kind: "model",
     source: { edition: "interlude", package: "Fixture", object: sourceObject, sha256: "a".repeat(64),
       ...parts.length > 1 ? { assembly: parts.map(part => `Fixture.${part}`) } : {} },
     model: { file: "model.glb", unit: "metre", sourceUnitsPerMetre: 100, sourceToGltf: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
-    files: [{ path: "model.glb", bytes: glb.length, sha256: await sha256(glb), mime: "model/gltf-binary" }],
+    files: [{ path: "model.glb", bytes: glb.length, sha256: await sha256(glb), mime: "model/gltf-binary" },
+      ...provenance ? [{ path: "provenance.json", bytes: provenance.length, sha256: await sha256(provenance), mime: "application/json" }] : []],
     limitations: ["Original synthetic test geometry."],
   };
-  return readAssetPackage(storedPackage([{ name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "model.glb", bytes: glb }]));
+  return readAssetPackage(storedPackage([{ name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "model.glb", bytes: glb },
+    ...provenance ? [{ name: "provenance.json", bytes: provenance }] : []]));
 }

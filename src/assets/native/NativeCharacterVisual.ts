@@ -13,7 +13,7 @@ import { keepSequenceAfterClip, listActorClips, sourcePacedClipPlay, type ActorC
   type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 import type { PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
-import { presentEquippedItem, type HandAnchorProfile } from "./nativeEquippedItemPresentation";
+import { presentEquippedItem, type HandAnchorProfile, type LocalPlayerWeaponAttachInputs } from "./nativeEquippedItemPresentation";
 import { NativeEquippedBodyPartItems, type EquippedItemPresenter } from "./nativeEquippedBodyPartItems";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
 import type { ActorMaterialPrograms } from "./actorMaterialPrograms";
@@ -31,9 +31,12 @@ export interface NativeCharacterProfile {
   readonly actorScale?: Vector3;
   readonly boneAnchors?: readonly { id: string; sourceObject: string; boneName: string }[];
   readonly handAnchorProfile?: HandAnchorProfile;
-  readonly localPlayerMeleeAttack?: Pick<MeleeAttackAnimation, "select">;
+  readonly localPlayerMeleeAttack?: LocalPlayerMeleeAttack;
   readonly localPlayerLocomotion?: LocalPlayerLocomotionAnimation;
+  readonly localPlayerWeaponAttach?: LocalPlayerWeaponAttachInputs;
 }
+
+type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "select" | "tickNativeActionProcess">;
 
 type LocalPlayerLocomotionAnimation = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
   | "noteNonLocomotionClipTookChannelZero">;
@@ -70,7 +73,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private previewFollower: ActorClipFollower = null;
   private completedPreviewClock: NativeActorClock | null = null;
   constructor(private readonly actor: NativeActor, private readonly clips: NativeCharacterProfile["clips"],
-    private readonly cuePlayers: readonly NativeActionCuePlayer[] = [], private readonly meleeAttack?: Pick<MeleeAttackAnimation, "select">,
+    private readonly cuePlayers: readonly NativeActionCuePlayer[] = [], private readonly meleeAttack?: LocalPlayerMeleeAttack,
     private readonly pawnMovement?: LocalPawnMovementAnimation) { this.show("idle"); }
   private readonly isLoadedClip = (clip: string): boolean => this.actor.clips.some(loaded => loaded.name === clip);
   private profileClipOf(displayed: ShownState): string {
@@ -86,10 +89,14 @@ class NativeActorDriver implements CharacterAnimationDriver {
     if (this.pawnMovement && isPawnMovementState(displayed)) { this.showPawnMovement(displayed); return; }
     this.startShowing(displayed, this.profileClipOf(displayed), state === "attack" || state === "death" ? "once" : "loop");
   }
-  private showSelectedMeleeAttack(meleeAttack: Pick<MeleeAttackAnimation, "select">): void {
+  private showSelectedMeleeAttack(meleeAttack: LocalPlayerMeleeAttack): void {
     const choice = meleeAttack.select(this.isLoadedClip);
     if (choice.status === "play") this.startShowing("attack", choice.clip, "once");
     else this.keepShowingCurrentSequence("attackWithoutClip");
+  }
+  private tickMeleeAttackAction(meleeAttack: LocalPlayerMeleeAttack): void {
+    const action = meleeAttack.tickNativeActionProcess(this.actor.clock().clip);
+    if (this.showing === "attackWithoutClip" && action.process === "none") this.show("idle");
   }
   private showPawnMovement(displayed: PawnMovementState): void {
     if (this.actor.clock().clip === null) this.startShowing(displayed, this.profileClipOf(displayed), "loop");
@@ -169,6 +176,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     const current = this.actor.clock();
     for (const cues of this.cuePlayers) cues.advance(previous, current);
     if (this.pawnMovement) this.tickPawnMovement(this.pawnMovement, seconds);
+    if (this.meleeAttack) this.tickMeleeAttackAction(this.meleeAttack);
     if ((this.showing === "attack" || this.showing === "specialAttack") && current.completed) this.show("idle");
     else if (this.showing === "clipPreview" && current.completed) this.finishClipPreview(current);
   }
@@ -205,8 +213,10 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       labelHeight: .6, selectionRadius: .25 };
     const profile = profiles.get(initial.appearanceId ?? "");
     const bodyPartItems = new NativeEquippedBodyPartItems(equippedItemSource, lifetime.signal, message => status?.(message));
-    const presentBodyPartItem: EquippedItemPresenter = (slot, lookup) => presentEquippedItem(slot, lookup,
-      { asset: characterAsset!, ...(profile?.handAnchorProfile ? { handAnchorProfile: profile.handAnchorProfile } : {}) });
+    const localPlayerWeaponAttach = initial.kind === "local-player" ? profile?.localPlayerWeaponAttach : undefined;
+    const presentBodyPartItem: EquippedItemPresenter = (slot, lookup, equipment) => presentEquippedItem(slot, lookup, equipment,
+      { asset: characterAsset!, ...(profile?.handAnchorProfile ? { handAnchorProfile: profile.handAnchorProfile } : {}),
+        ...(localPlayerWeaponAttach ? { localPlayerWeaponAttach } : {}) });
     const updateBodyPartItems = () => { if (actor && initialized && !disposed) bodyPartItems.update(actor, current.equipment, presentBodyPartItem); };
     const tagMeshes = (owner: NativeActor) => {
       for (const mesh of owner.ownedMeshes()) { mesh.isPickable = mesh.getTotalVertices() > 0; mesh.metadata = { ...mesh.metadata, clientEntityId: initial.id }; }

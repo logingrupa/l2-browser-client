@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import {
-  openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext,
+  openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, servedSkillSoundRowCarriesJoin, withContext,
 } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
@@ -13,6 +13,13 @@ const verifiedIceBoltAniDuesSeconds = [1.92994344, 2.34660983, 3.87994313];
 const verifiedIceBoltShotTimeSeconds = 2.84660983;
 const verifiedIceBoltRate = 1;
 const f32Digits = 6;
+const servedIceBoltSoundRowKey = "actor-sounds:skill-sound-row:331";
+const liveIceBoltMainMembers = [{ stage: 1, sound: "ice_bolt_cast" }, { stage: 2, sound: "ice_bolt_shot" }];
+const liveMainMemberVolumeByte = 250;
+const liveMainMemberRadius = 40;
+const liveIceBoltVoiceMembers = [{ stage: 1, role: "cast", sound: "M_HFighter_Element", radius: 50 }, { stage: 2, role: "shot", sound: "M_HFighter_Throw", radius: 50 }];
+const servedMFighterCasterMeshType = 0;
+const soundLeafOf = (reference: string) => reference.split(".").at(-1)!.toLowerCase();
 
 async function iceBoltScheduleOfFirstCast(page: Page) {
   await expect.poll(() => page.evaluate(() => {
@@ -64,6 +71,40 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
         await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip),
           { timeout: sandboxCastNoteTimeout }).toBe(servedBareHandedWaitClip);
         if (viewportName === "932x430") await expectNoHorizontalScrollOnPortraitPhone(page);
+        expect(pageErrors).toEqual([]);
+      });
+    });
+
+    test(`plays ice_bolt_cast then M_HFighter_Element at stage 1 and ice_bolt_shot then M_HFighter_Throw at stage 2 on the caster, the voices at radius 50 as captured live in the offline viewer (ss1-q1 65ffd6dd), or names the unserved row join at ${label}`, async ({ browser }) => {
+      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
+      await withContext(browser, contextOptions, async page => {
+        const pageErrors = await openSandboxTab(page);
+        const rowJoined = await servedSkillSoundRowCarriesJoin(page, servedIceBoltSoundRowKey);
+        const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
+        await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId }), greaterMusverenEntityId);
+        await transitionsOnceEnded(page);
+        const sound = await page.evaluate(() => window.__nativeSlice!.snapshot().skillCast!.sound.lastCast!);
+        if (!rowJoined) {
+          expect(sound).toMatchObject({ skill: "1184:1", route: "agent", status: "gap", row: null, firedStages: [], gaps: ["skill-sound-row-join-unstaged"] });
+          expect(pageErrors).toEqual([]);
+          return;
+        }
+        expect(sound).toMatchObject({ skill: "1184:1", route: "agent", status: "ready", firedStages: [1, 2] });
+        expect(sound.stages.map(stage => [stage.stage, stage.trigger, stage.nativeActor])).toEqual([[1, "agent-trigger-casting", "caster"], [2, "agent-trigger-shot", "caster"]]);
+        expect(sound.stages.map(stage => stage.members.map(member => [soundLeafOf(member.reference), member.gain.volumeByte, member.gain.radiusUnits])))
+          .toEqual(liveIceBoltMainMembers.map(member => [[member.sound, liveMainMemberVolumeByte, liveMainMemberRadius]]));
+        sound.stages.forEach((stage, index) => {
+          const voice = liveIceBoltVoiceMembers[index]!, raceVoice = stage.raceVoice;
+          expect(stage.stage).toBe(voice.stage);
+          if (raceVoice.status === "played") {
+            expect([soundLeafOf(raceVoice.reference), raceVoice.meshType, raceVoice.gain.radiusUnits]).toEqual([voice.sound.toLowerCase(), servedMFighterCasterMeshType, voice.radius]);
+            return;
+          }
+          expect(raceVoice.status).toBe("unresolved");
+          if (raceVoice.status === "unresolved") {
+            expect(raceVoice.reason).toMatch(new RegExp(`^skill-sound-member-numeric-unstaged:.*-${voice.role}-caster-mesh-type-${servedMFighterCasterMeshType}$`));
+          }
+        });
         expect(pageErrors).toEqual([]);
       });
     });

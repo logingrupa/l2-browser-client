@@ -3,6 +3,7 @@ import { reviewedPowerStrikeSkill, type SkillEffectComponentIdentity } from "../
 import type { WorldEntity } from "../world/worldTypes";
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSelection, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import { nativeCombatConfigNumberName } from "./nativeCombatConfigNumbers";
+import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 
 export interface CombatPlaySoundSettings {
   readonly volume: number;
@@ -51,7 +52,10 @@ const targetedSkillCastStopsPendingAttackRoute: CombatNamedRoute = { name: "targ
   detail: `${skillAttackDropSource}: OnReceiveMagicSkillUse on an accepted targeted cast calls NActionStop(caster) at 0x1049c848 before SetMagicInfo, `
     + "and installs action 5 and the skill target only if InitSkillProcess succeeds. NActionStop with action 1 runs AttackStop, clears MagicInfo, sets action 0 "
     + "and target null, empties the extra hits and zeroes totalShots and completedShots. A later AttackShot.Notify with action 5 only marks skillShotState "
-    + "and returns at the action 1 gate, so the stopped attack's AttackShot plays no hit sound." };
+    + `and returns at the action 1 gate, so the stopped attack's AttackShot plays no hit sound. Confirmed ${liveOfflineViewerCaptures} (ss2-q1 67d8602d): `
+    + "Power Strike 250 ms into a sword attack moved action 1 to 5 and cleared the attack counters in the handler call, the sword AttackShot never fired, the only "
+    + "later AttackShot came from SpAtk01_1HS_MFighter and played power_strike_shot with no combat hit or target sound, and nothing resumed the attack; the fixture "
+    + "cleared the local-player bit +0x438 during the handler call and the nested NActionStop is read from the state before and after it." };
 
 export const spawnedActorCombatVerifiedSilentRoutes: readonly CombatNamedRoute[] = [attackMissNoImpactSoundRoute, skillShotHitSoundRoute,
   targetedSkillCastStopsPendingAttackRoute];
@@ -69,10 +73,6 @@ const nonTargetedSkillCastPendingAttackDropGap: CombatNamedRoute = { name: "non-
   detail: `A skill cast without a target drops the caster's pending attack as a port rule, not a native trace: ${skillAttackDropSource} traces only the `
     + "accepted targeted OnReceiveMagicSkillUse path to NActionStop, so how a cast without a target handles a stored attack stays open." };
 
-const skillCastAttackOverlapCaptureGap: CombatNamedRoute = { name: "skill-cast-attack-overlap-live-capture-pending",
-  detail: `The targeted stop is the static ${skillAttackDropSource} answer; a live attack, skill, next AttackShot capture with clip, action, attackState, `
-    + "shot counters and combat hit audio is pending (q1 unresolved)." };
-
 export const spawnedActorCombatNamedGaps: readonly CombatNamedRoute[] = [
   { name: "cursed-weapon-level-source", detail: "The attacker bIsCursedWeapon (pawn+0x1820 mask 4) also selects SoulShotSound; the adapter supplies no cursed weapon level, so that branch is never taken." },
   { name: "riding-weapon-type", detail: "With RidePawn +0x718 set g is read from RidePawn+0x71d; the adapter supplies no riding state, so g is computed for an unmounted pawn." },
@@ -85,7 +85,6 @@ export const spawnedActorCombatNamedGaps: readonly CombatNamedRoute[] = [
     + "projectile hits play no defense sound here." },
   agentTriggerShotActionAttackGap,
   nonTargetedSkillCastPendingAttackDropGap,
-  skillCastAttackOverlapCaptureGap,
   { name: "attack-miss-live-capture-pending", detail: "The miss rule is the static SS-1 q4 answer (q4.json 5d89523c); a live miss breakpoint capture is pending." },
 ];
 

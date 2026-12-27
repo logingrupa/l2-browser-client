@@ -3,7 +3,8 @@ import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { CharacterAnimator } from "../animation/CharacterAnimator";
 import type { WorldEntity } from "../world/worldTypes";
-import type { NativeActorClock, NativeBoneAnchorInspection, NativeBoneAnchorView } from "./native/NativeActor";
+import type { NativeActorClock, NativeBoneAnchorView } from "./native/NativeActor";
+import type { EquippedBodyPartItemAnchorSnapshot } from "./native/nativeEquippedBodyPartItems";
 
 export interface CharacterBounds {
   readonly minimum: Vector3;
@@ -21,7 +22,7 @@ export interface CharacterVisual {
   readonly ready: Promise<void>;
   readonly forwardDirection: Vector3 | null;
   readonly missingAssetDiagnostic: string | null;
-  attachmentSnapshot(): readonly (NativeBoneAnchorInspection & { id: string })[];
+  attachmentSnapshot(): readonly EquippedBodyPartItemAnchorSnapshot[];
   attachmentAnchor(id: string): NativeBoneAnchorView | null;
   sourceClock(): NativeActorClock | null;
   setEntity(entity: WorldEntity): void;

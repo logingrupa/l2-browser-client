@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { servedFootstepGaitOf, servedMoveTypeSource } from "../../src/runtime/servedFootstepGait";
-import { moveTypeCallerCensusSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
+import { moveTypeSetupWritersSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
 import { footstepNotifyContextOfPawn } from "../../src/runtime/footstepNotifyContext";
 import { committedMoveTypes, sourcedHumanFighterSpeed, boxVolumeWorld, pawnRules } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
+import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const pinned = fs3Fixture.servedMoveType;
 const adapters: NativeSliceAdapter[] = [];
@@ -23,12 +24,22 @@ function servedWorld(walkSupported = true) {
 }
 
 describe("footstep gait from the served move type (FS-3 q7)", () => {
-  it("cites OnChangeMoveType, its packet caller and the FS-3 answer, and keeps the other +0x434 writers as a named gap", () => {
-    for (const pin of [pinned.onChangeMoveType, pinned.engineSlot, pinned.packetCaller, pinned.moveByte, fs3Fixture.answers[pinned.answer]!.slice(0, 8)]) {
+  it("cites OnChangeMoveType, its packet caller, the FS-3 answer and the live capture in which only OnChangeMoveType wrote the byte", () => {
+    const { moveByteWriters } = liveCaptures;
+    for (const pin of [pinned.onChangeMoveType, pinned.engineSlot, pinned.packetCaller, pinned.moveByte, fs3Fixture.answers[pinned.answer]!.slice(0, 8),
+      liveCaptureCitation(moveByteWriters), liveCaptureManifestPrefix, liveCaptures.limit, `only ${moveByteWriters.writer} changed the byte`,
+      ...moveByteWriters.unchanged]) {
       expect(servedMoveTypeSource).toContain(pin);
     }
-    for (const writer of pinned.otherWriters) expect(moveTypeCallerCensusSourceGap.reason).toContain(writer);
     expect(pinned.speedTripletTypes).toEqual([committedMoveTypes.walk, committedMoveTypes.run]);
+  });
+
+  it("keeps the setup-time +0x434 writers the live capture did not run as a named gap with the clip gait fallback", () => {
+    const { moveByteWriters } = liveCaptures;
+    for (const pin of [...pinned.otherWriters, "with unverified receivers", liveCaptureCitation(moveByteWriters), liveCaptureManifestPrefix, liveCaptures.limit,
+      moveByteWriters.writer, ...moveByteWriters.unchanged, "directly with fixture arguments", "a pawn with no served move type keeps the clip gait"]) {
+      expect(moveTypeSetupWritersSourceGap.reason).toContain(pin);
+    }
   });
 
   it("follows the locomotion the GameWorldAdapter update events serve, not local moves, and publishes no update for an unchanged type", () => {

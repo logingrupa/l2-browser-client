@@ -1,3 +1,6 @@
+import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
+import { throwAttackEndAnswers } from "./meleeAttackAction";
+
 export interface PawnLocomotionNamedGap {
   readonly name: string;
   readonly detail: string;
@@ -40,8 +43,13 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
   + "skill clip holds channel 0 the port plays no movement clip and only saves the yaw and resets elapsed move time, or adds to it while moving, as the "
   + "stationary +0x70c bit 0 path does (q2.json cff6a3a7 0x10624d26, 0x10625144, 0x106256a9). What sets +0x70c, the moving path during an action, and "
   + "whether the TickSpecial gate (+0x2f8 & 0x8000, +0x1734 & 1, 0x105d2f70) skips UpdateMovementAnimation during actions are not traced. OnAttack "
-  + "0x10497900 sets the attack action whatever clip its process plays, so an accepted attack that plays no clip (WT_BOW action 2, a WT_THROW None "
-  + "name, an unresolved weapon type) holds the same gate; when that action ends is not traced, so it holds until the next requested state." };
+  + "0x10497900 sets the attack action whatever clip its process plays. For a WT_THROW attack whose Atk01AnimName[6] is None the port ends the gate on the tick "
+  + `ThrowAttackProcess state 6 clears the action (${throwAttackEndAnswers} q1.json 02fd00aa), so the gate holds through the UpdateMovementAnimation `
+  + "of the three ticks that run states 1, 4 and 6, the first being the update after the attack event, and the fourth tick's UpdateMovementAnimation "
+  + "owns channel 0; a None sword name holds it through the first update only, whose SwordAttackProcess state 1 stops the action; an accepted "
+  + "attack that plays no clip for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next "
+  + "requested state, and a playable Atk01AnimName[6], whose ThrowAttackProcess path is read from code only, ends the gate on its last frame as a "
+  + "sword clip does." };
 
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "
@@ -67,8 +75,7 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "(+0x112c) in combat stance and SwimWaitAnimName[w] (+0x10ec) in pose 1, and UpdateMovementAnimation has separate swimming and physics 0x12 paths "
     + "(q1.json 0bbdaec3, q2.json cff6a3a7); the client has no water physics, so the ground paths run." },
   { name: "pawn-locomotion-handness-above-one-undecoded", detail: "A hand item of weapongrp handness above 1 leaves CurWeaponType unresolved (03-30), "
-    + "so channel 0 keeps its current clip." },
+    + `except a sole handness 5 bow in the both-hands field, which gives WT_BOW 5 as bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (eq1-q1 d118bab8) `
+    + "through CharInfo class IDs, and the UserInfo (+0x94 = 1, object IDs) path was not run live; so channel 0 keeps its current clip." },
   { name: "pawn-locomotion-spawned-pawns-unported", detail: "Only the local player runs UpdateMovementAnimation; spawned pawns keep their profile clips." },
-  { name: "pawn-locomotion-live-capture-pending", detail: "No live channel 0 capture of a standing 1HS pawn across combat stance start and stop yet "
-    + "(q1.json unresolved)." },
 ];

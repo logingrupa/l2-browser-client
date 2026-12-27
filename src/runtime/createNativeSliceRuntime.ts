@@ -177,7 +177,9 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     profiles.set(appearanceId, { ...configuredPlayer, clips: { ...configuredPlayer.clips,
       ...(locomotionClips.walkClip ? { walk: locomotionClips.walkClip } : {}),
       ...(specialAttackPreview.clip ? { specialAttack: specialAttackPreview.clip } : {}),
-    }, boneAnchors: handAnchor.binding ? [handAnchor.binding] : [], localPlayerMeleeAttack: meleeAttack, localPlayerLocomotion });
+    }, boneAnchors: handAnchor.binding ? [handAnchor.binding] : [], localPlayerMeleeAttack: meleeAttack, localPlayerLocomotion,
+      localPlayerWeaponAttach: { rowOfItem: skillCastTables.handnessOfItem,
+        collision: { collisionRadius: playerProfile.collisionRadius, collisionHeight: playerProfile.collisionHeight } } });
     validateLifetime();
     const adapter = new NativeSliceAdapter(origin, { displayName: playerProfile.name, appearanceId,
       ...(playerProfile.chargrpIndex === undefined ? {} : { characterTemplateIndex: playerProfile.chargrpIndex }) }, { walkSupported: locomotionClips.walkClip !== null,

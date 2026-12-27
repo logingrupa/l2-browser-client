@@ -5,6 +5,44 @@ import type { VariableInfo } from "../ui/devSheet/types";
 import { PRESENTATION_CHOICE, type NativeSliceSheetTools } from "./nativeSliceSheet";
 import { nativeSandboxSettingVariables } from "./presentationConfigurationVariables";
 import type { NativeSliceSheetContext } from "./attachNativeSliceSheet";
+import type { NativeWeaponAttachInspection } from "../assets/native/nativeWeaponAttachPose";
+
+const localPlayerId = "local-player";
+const diagnosticSeparator = "; ";
+const weaponAttachGapMarkers = ["weapon-attach-", "weapon-archive-"];
+
+function localPlayerWeaponAttach(context: NativeSliceSheetContext): NativeWeaponAttachInspection | null {
+  return context.registry.attachmentSnapshot(localPlayerId).flatMap(anchor => anchor.weaponAttach ? [anchor.weaponAttach] : [])[0] ?? null;
+}
+
+function localPlayerWeaponAttachGaps(context: NativeSliceSheetContext): readonly string[] {
+  return (context.registry.missingAssetDiagnostic(localPlayerId)?.split(diagnosticSeparator) ?? [])
+    .filter(diagnostic => weaponAttachGapMarkers.some(marker => diagnostic.includes(marker)));
+}
+
+function weaponAttachVariables(context: NativeSliceSheetContext): VariableInfo[] {
+  const attach = () => localPlayerWeaponAttach(context);
+  const scaleOf = (inspection: NativeWeaponAttachInspection) =>
+    `${inspection.scale.value} = f(${inspection.scale.collisionRadius} x ${inspection.scale.collisionHeight})`;
+  const correctionOf = (inspection: NativeWeaponAttachInspection) => {
+    const correction = inspection.matrix?.originCorrection;
+    return !correction ? "-" : correction.status === "applied" ? `applied ${correction.vector.join("/")} (mesh origin ${correction.meshOrigin.join("/")})` : correction.reason;
+  };
+  return [
+    { name: "weapon.slot", value: () => { const inspection = attach(); return inspection ? `${inspection.slot} · ${inspection.field} · item ${inspection.itemId}` : "none"; },
+      values: "10 (R +0xb4 else B +0xd0) | none", source: attach()?.rule ?? "selectorAlgorithm, verified-equipment.md Q7", status: "native" },
+    { name: "weapon.bone", value: () => { const inspection = attach(); return inspection ? `${inspection.boneProperty} ${inspection.boneName}` : "-"; },
+      values: "RightHandBone of the served class defaults", source: "player profile sourceEvidence.actorClassDefaults", status: "native" },
+    { name: "weapon.scale", value: () => { const inspection = attach(); return inspection ? scaleOf(inspection) : "-"; },
+      values: "uniform attach scale = f32(sqrt(CollisionRadius x CollisionHeight)) / f32(sqrt(207))", source: attach()?.scale.formula ?? "-", status: "native" },
+    { name: "weapon.originCorrection", value: () => { const inspection = attach(); return inspection ? correctionOf(inspection) : "-"; },
+      values: "applied when attachment +0x80/+0x84 are 0", source: attach()?.matrix?.originCorrection.gateFields ?? "-", status: "native" },
+    { name: "weapon.rotator", value: () => { const rotator = attach()?.matrix?.rotator; return rotator ? `${rotator.pitch}/${rotator.yaw}/${rotator.roll}` : "-"; },
+      values: "OrthoRotation pitch/yaw/roll units", source: attach()?.transformRule ?? "-", status: "native" },
+    { name: "weapon.namedGaps", value: () => [...attach()?.namedGaps ?? [], ...localPlayerWeaponAttachGaps(context)].join(", ") || "-",
+      values: "every unserved or unported input", source: "nativeWeaponAttachSlot and nativeWeaponAttachTransform", status: "unverified" },
+  ];
+}
 
 function attachEquipmentGroup(section: DevSection, context: NativeSliceSheetContext): void {
   const { registry, playerProfile, playerChoices } = context;
@@ -22,6 +60,12 @@ function attachEquipmentGroup(section: DevSection, context: NativeSliceSheetCont
       variables: equipmentVariables,
       onChange: id => { const url = new URL(window.location.href); url.searchParams.set("character", id); window.location.assign(url.href); } });
   }
+  appearanceGroup.readout({ label: "Weapon attach", testId: "native-weapon-attach", value: () => {
+    const inspection = localPlayerWeaponAttach(context), gaps = localPlayerWeaponAttachGaps(context);
+    if (inspection) return `slot ${inspection.slot} · ${inspection.boneName} · scale ${inspection.scale.value}`;
+    return gaps.length ? gaps.join(", ") : "no weapon";
+  }, hint: "Slot 10 route, bone, attach scale with its collision inputs, mesh-origin correction and every named gap of the local player weapon.",
+  variables: () => weaponAttachVariables(context) });
 }
 
 function attachAnimationAliasGroup(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): void {

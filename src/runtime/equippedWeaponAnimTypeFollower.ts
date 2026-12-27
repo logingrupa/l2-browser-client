@@ -1,4 +1,4 @@
-import { resolveEquippedWeaponAnimType, sortedEquippedHandSlotItemIds } from "../assets/native/nativeWeaponAnimType";
+import { equippedHandSlotItemsKey, resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
@@ -13,14 +13,14 @@ export interface EquippedWeaponAnimTypeFollower {
 
 export function createEquippedWeaponAnimTypeFollower(handnessOfItem: WeaponHandnessOfItem, failureReasonPrefix: string,
   onRead: (read: WeaponAnimTypeRead) => void = () => undefined): EquippedWeaponAnimTypeFollower {
-  let requestedHandSlotItemIds: string | null = null, read: WeaponAnimTypeRead | null = null, stopped = false;
+  let requestedHandSlotItems: string | null = null, read: WeaponAnimTypeRead | null = null, stopped = false;
   return {
     follow(equipment) {
-      const handSlotItemIds = sortedEquippedHandSlotItemIds(equipment).join(",");
-      if (stopped || requestedHandSlotItemIds === handSlotItemIds) return false;
-      requestedHandSlotItemIds = handSlotItemIds; read = null;
+      const handSlotItems = equippedHandSlotItemsKey(equipment);
+      if (stopped || requestedHandSlotItems === handSlotItems) return false;
+      requestedHandSlotItems = handSlotItems; read = null;
       const settle = (settled: WeaponAnimTypeRead) => {
-        if (stopped || requestedHandSlotItemIds !== handSlotItemIds) return;
+        if (stopped || requestedHandSlotItems !== handSlotItems) return;
         read = settled; onRead(settled);
       };
       void resolveEquippedWeaponAnimType(equipment, handnessOfItem).then(settle,

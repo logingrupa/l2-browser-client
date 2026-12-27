@@ -4,14 +4,70 @@ import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "./weapongrpHandness";
 
 const handWeaponType = 0;
-const weaponRecordTag = 0;
-const handnessGivingOneHandedTypeInEveryHandSlot = 1;
 const oneHandedWeaponType = 1;
-const weaponHandSlots: ReadonlySet<BodyPartEquipmentSlot> = new Set(["body-part:7", "body-part:8", "body-part:14"]);
+const bowWeaponType = 5;
+const weaponRecordTag = 0;
+const shieldHandness = 0;
+const oneHandedHandness = 1;
+const bowHandness = 5;
+const rightHandSlot: BodyPartEquipmentSlot = "body-part:7";
+const leftHandSlot: BodyPartEquipmentSlot = "body-part:8";
+const bothHandsSlot: BodyPartEquipmentSlot = "body-part:14";
+const weaponHandSlots: ReadonlySet<BodyPartEquipmentSlot> = new Set([rightHandSlot, leftHandSlot, bothHandsSlot]);
+
+export interface EquippedHandSlotItem {
+  readonly slot: BodyPartEquipmentSlot;
+  readonly itemId: number;
+}
+
+type HandSlotHandness = readonly [slot: BodyPartEquipmentSlot, handness: number];
+
+interface DecodedHandSlotCombination {
+  readonly handnessBySlot: readonly HandSlotHandness[];
+  readonly weaponType: number;
+}
+
+function handSlotHandnessKey(handnessBySlot: readonly HandSlotHandness[]): string {
+  return [...handnessBySlot].sort(([firstSlot], [secondSlot]) => firstSlot.localeCompare(secondSlot))
+    .map(([slot, handness]) => `${slot}=${handness}`).join(",");
+}
+
+const decodedHandSlotCombinations: readonly DecodedHandSlotCombination[] = [
+  ...[...weaponHandSlots].map(slot => ({ handnessBySlot: [[slot, oneHandedHandness]] as const, weaponType: oneHandedWeaponType })),
+  { handnessBySlot: [[leftHandSlot, shieldHandness]], weaponType: oneHandedWeaponType },
+  { handnessBySlot: [[bothHandsSlot, bowHandness]], weaponType: bowWeaponType },
+  { handnessBySlot: [[rightHandSlot, oneHandedHandness], [leftHandSlot, shieldHandness]], weaponType: oneHandedWeaponType },
+];
+
+const weaponTypeOfHandSlotHandness: ReadonlyMap<string, number> = new Map(decodedHandSlotCombinations
+  .map(combination => [handSlotHandnessKey(combination.handnessBySlot), combination.weaponType]));
+
+function equippedHandSlotItems(equipment: WorldEntity["equipment"]): readonly EquippedHandSlotItem[] {
+  return [...equippedBodyPartItemIds(equipment)].filter(([slot]) => weaponHandSlots.has(slot)).map(([slot, itemId]) => ({ slot, itemId }))
+    .sort((first, second) => first.itemId - second.itemId);
+}
+
+export interface EquippedHandFieldItems {
+  readonly rightHand: EquippedHandSlotItem | null;
+  readonly leftHand: EquippedHandSlotItem | null;
+  readonly bothHands: EquippedHandSlotItem | null;
+}
+
+export function equippedHandFieldItems(equipment: WorldEntity["equipment"]): EquippedHandFieldItems {
+  const items = equippedHandSlotItems(equipment), itemIn = (slot: BodyPartEquipmentSlot) => items.find(item => item.slot === slot) ?? null;
+  return { rightHand: itemIn(rightHandSlot), leftHand: itemIn(leftHandSlot), bothHands: itemIn(bothHandsSlot) };
+}
+
+export function isWeaponHandSlot(slot: BodyPartEquipmentSlot): boolean {
+  return weaponHandSlots.has(slot);
+}
 
 export function sortedEquippedHandSlotItemIds(equipment: WorldEntity["equipment"]): readonly number[] {
-  return [...equippedBodyPartItemIds(equipment)].filter(([slot]) => weaponHandSlots.has(slot)).map(([, itemId]) => itemId)
-    .sort((first, second) => first - second);
+  return equippedHandSlotItems(equipment).map(item => item.itemId);
+}
+
+export function equippedHandSlotItemsKey(equipment: WorldEntity["equipment"]): string {
+  return equippedHandSlotItems(equipment).map(item => `${item.slot}=${item.itemId}`).join(",");
 }
 
 function handSlotUndecodedReason(itemIds: readonly number[]): WeaponAnimTypeRead {
@@ -19,14 +75,15 @@ function handSlotUndecodedReason(itemIds: readonly number[]): WeaponAnimTypeRead
 }
 
 export async function resolveEquippedWeaponAnimType(equipment: WorldEntity["equipment"], handnessOfItem: WeaponHandnessOfItem): Promise<WeaponAnimTypeRead> {
-  const itemIds = sortedEquippedHandSlotItemIds(equipment);
-  const [soleItemId] = itemIds;
-  if (soleItemId === undefined) return { status: "resolved", weaponType: handWeaponType };
-  if (itemIds.length > 1) return handSlotUndecodedReason(itemIds);
-  const handness = await handnessOfItem(soleItemId);
-  if (handness.status === "unresolved") return handness;
-  if (handness.status === "unlisted" || handness.record.tag !== weaponRecordTag || handness.record.handness !== handnessGivingOneHandedTypeInEveryHandSlot) {
-    return handSlotUndecodedReason(itemIds);
+  const items = equippedHandSlotItems(equipment), itemIds = items.map(item => item.itemId);
+  if (items.length === 0) return { status: "resolved", weaponType: handWeaponType };
+  const handnessBySlot: HandSlotHandness[] = [];
+  for (const item of items) {
+    const handness = await handnessOfItem(item.itemId);
+    if (handness.status === "unresolved") return handness;
+    if (handness.status === "unlisted" || handness.record.tag !== weaponRecordTag) return handSlotUndecodedReason(itemIds);
+    handnessBySlot.push([item.slot, handness.record.handness]);
   }
-  return { status: "resolved", weaponType: oneHandedWeaponType };
+  const weaponType = weaponTypeOfHandSlotHandness.get(handSlotHandnessKey(handnessBySlot));
+  return weaponType === undefined ? handSlotUndecodedReason(itemIds) : { status: "resolved", weaponType };
 }

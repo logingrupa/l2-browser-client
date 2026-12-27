@@ -89,6 +89,14 @@ export class EntityRegistry {
     return this.isDisposed ? null : this.entities.get(entityId)?.visual.attachmentAnchor(anchorId) ?? null;
   }
 
+  missingAssetDiagnostic(entityId: string): string | null {
+    return this.isDisposed ? null : this.entities.get(entityId)?.visual.missingAssetDiagnostic ?? null;
+  }
+
+  attachmentSnapshot(entityId: string) {
+    return this.isDisposed ? [] : this.entities.get(entityId)?.visual.attachmentSnapshot() ?? [];
+  }
+
   sourceClock(entityId: string) {
     return this.isDisposed ? null : this.entities.get(entityId)?.visual.sourceClock() ?? null;
   }

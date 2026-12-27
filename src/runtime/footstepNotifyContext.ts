@@ -8,6 +8,7 @@ import type {
 import type { FootstepGait } from "../audio/footstepSurfaces";
 import type { MovementStandingFloor } from "./worldMovementWiring";
 import { physicsVolumeQueryOf } from "./physicsVolumeBaseShortcut";
+import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 
 export const footstepContextGaps = {
   staticMeshPlacementUnresolved: "static-mesh-placement-unresolved",
@@ -16,7 +17,9 @@ export const footstepContextGaps = {
 
 export const inheritedStepSoundDataSource = "Only StaticMeshActor overrides GetStepSoundData (vtable +0x134 at 0x10865260); LevelInfo, Mover, "
   + "BlockingVolume, Volume, Pawn and TerrainInfo inherit AActor 0x1030fbaf -> 0x10327700 xor eax,eax, and the notify call at 0x106bec65 falls through on null "
-  + "(Engine.dll 4dd2f63c; rea-in/20261204-footstep-fs3 q3 8feb3e76)";
+  + "(Engine.dll 4dd2f63c; rea-in/20261204-footstep-fs3 q3 8feb3e76). Confirmed with natural Bases "
+  + `${liveOfflineViewerCaptures} (fs3-q3 d34efd77): standing on Mover1, Mover24, BlockingVolume0 and BlockingVolume23 made that actor the Base, and `
+  + "all 23 step notifies took the actor fallback and played Stone_Hard_Walk; the other Base classes stay static-only";
 
 const levelInfoBaseActor = "LevelInfo";
 const terrainBaseActor = "TerrainInfo";

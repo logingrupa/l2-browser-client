@@ -12,6 +12,9 @@ const clipSettleTimeout = 30_000;
 const servedLegArmor = { slot: "body-part:11", itemId: 1103 } as const;
 const servedFMagicProfileId = "character-9";
 const servedMFighterFootstepClipCount = 7;
+const capturedBow = { slot: "body-part:14", itemId: 13 } as const;
+const capturedSword = { slot: "body-part:7", itemId: 7826 } as const;
+const capturedShield = { slot: "body-part:8", itemId: 20 } as const;
 
 async function openWorld(page: Page, route: string): Promise<string[]> {
   const pageErrors: string[] = [];
@@ -26,6 +29,9 @@ const localPlayerActiveClip = (page: Page) => page.evaluate(id =>
 const pawnLocomotion = (page: Page) => page.evaluate(() => window.__nativeSlice!.snapshot().pawnLocomotion ?? null);
 const setLocalPlayerAnimation = (page: Page, animation: "idle" | "run") =>
   page.evaluate(state => window.__nativeSlice!.dispatch({ type: "set-animation", animation: state }), animation);
+type HandSlotItem = { readonly slot: "body-part:7" | "body-part:8" | "body-part:14"; readonly itemId: number | null };
+const equipLocalPlayerItems = (page: Page, items: readonly HandSlotItem[]) =>
+  page.evaluate(equipped => { for (const item of equipped) window.__nativeSlice!.dispatch({ type: "equip-item", ...item }); }, items);
 const setLocalPlayerAutoAttack = (page: Page, active: boolean) =>
   page.evaluate(isActive => window.__nativeSlice!.dispatch({ type: "set-auto-attack", active: isActive }), active);
 
@@ -72,6 +78,23 @@ test.describe("local player run and standing wait by CurWeaponType on the served
     await page.screenshot({ path: resolve(evidenceDirectory, "atk-wait-1hs-1440x900.png") });
     await setLocalPlayerAutoAttack(page, false);
     await expectLocalPlayerClip(page, "Wait_1HS_MFighter");
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("waits on Wait_Bow_MFighter with bow 13 in the both-hands field and switches straight to Wait_1HS_MFighter with sword 7826 beside shield 20, "
+    + "as eq1-q1 shows", async ({ page }) => {
+    test.setTimeout(sandboxWorldReadyTimeout + clipSettleTimeout * 3);
+    const pageErrors = await openWorld(page, sandboxStartRoute);
+    await expectLocalPlayerClip(page, "Wait_Hand_MFighter");
+    await equipLocalPlayerItems(page, [capturedBow]);
+    await expectLocalPlayerClip(page, "Wait_Bow_MFighter");
+    expect(await pawnLocomotion(page)).toMatchObject({ lastPlayed: { standingWait: { key: "WaitAnimName[5]", clip: "Wait_Bow_MFighter" } } });
+    await page.screenshot({ path: resolve(evidenceDirectory, "wait-bow-1440x900.png") });
+    await equipLocalPlayerItems(page, [{ slot: capturedBow.slot, itemId: null }, capturedSword, capturedShield]);
+    await expectLocalPlayerClip(page, "Wait_1HS_MFighter");
+    expect(await pawnLocomotion(page)).toMatchObject({ standingWait: { key: "WaitAnimName[1]" },
+      lastPlayed: { standingWait: { key: "WaitAnimName[1]", clip: "Wait_1HS_MFighter" } } });
+    expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).not.toContain("pawn-weapon-type-unread");
     expect(pageErrors).toEqual([]);
   });
 

@@ -13,7 +13,8 @@ import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effe
 import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
-import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast, wireSounds } from "./support/skillSoundStagesHarness";
+import { initTransition, powerStrikeCast, settle, shotTransition, untargetedPowerStrikeCast, wireSounds } from "./support/skillSoundStagesHarness";
+import { servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey } from "./support/servedPowerStrikeSkillSoundRowFixture";
 
 const servedManifestSha256 = "909dd1150cd5caa109723f86f9f7ebe054d5b55795f6b22b27a47dbb02cfc6dd";
 const servedManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedManifestSha256}/manifest.json`, "utf8")));
@@ -424,5 +425,37 @@ describe("skill cast dispatch effects", () => {
     hand.position.set(4, 4, 4);
     sounds.update();
     expect(castVoice!.positions.at(-1)).toEqual(lastFollowed);
+  });
+
+  it("skips the stage 1 sound when s_u002_a does not spawn on a caster without a right hand bone, and plays stage 2 on the caster", async () => {
+    const { presentation, stage } = presentedPowerStrike();
+    const handlessCast: SkillCastEvent = { ...powerStrikeCast, casterId: "native-musveren", targetId: "local-player" };
+    const { sounds, voices, cast, stage: soundStage } = wireSounds({ casterId: handlessCast.casterId,
+      initEffectActorFollower: event => presentation.initEffectActorFollower(event) });
+    cast(handlessCast);
+    await presentation.present(handlessCast);
+    await settle();
+    stage(initTransition, handlessCast);
+    soundStage(initTransition, handlessCast);
+    soundStage(shotTransition, handlessCast);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeShotSoundKey]);
+    expect(sounds.inspection().lastCast?.gaps).toEqual([
+      `skill-sound-stage-skipped:init-effect-actor-not-spawned:stage-1:${initActorObject}:skill-effect-anchor-unavailable:caster.RightHandBone`]);
+  });
+
+  it("holds the stage 1 sound until the placements are ready and s_u002_a spawns, and names an absent presentation as a failed spawn", async () => {
+    const { presentation, stage } = presentedPowerStrike();
+    const { voices, cast, stage: soundStage, sounds } = wireSounds({ initEffectActorFollower: event => presentation.initEffectActorFollower(event) });
+    cast();
+    const presented = presentation.present(powerStrikeCast);
+    stage(initTransition);
+    soundStage(initTransition);
+    expect(presentation.initEffectActorFollower(powerStrikeCast)()).toEqual({ status: "spawn-pending" });
+    await presented;
+    await settle();
+    sounds.update();
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
+    expect(presentation.initEffectActorFollower({ ...powerStrikeCast, level: 2 })())
+      .toEqual({ status: "spawn-failed", reason: "skill-effect-init-actor-presentation-absent" });
   });
 });

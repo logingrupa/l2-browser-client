@@ -5,11 +5,12 @@ import { Scene } from "@babylonjs/core/scene";
 import { NativeActor } from "../../src/assets/native/NativeActor";
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { NativeEquippedBodyPartItems, type EquippedItemPresenter } from "../../src/assets/native/nativeEquippedBodyPartItems";
-import { presentEquippedItem, type HandAnchorProfile } from "../../src/assets/native/nativeEquippedItemPresentation";
+import { presentEquippedItem, type HandAnchorProfile, type LocalPlayerWeaponAttachInputs } from "../../src/assets/native/nativeEquippedItemPresentation";
 import type { NativeEquippedItemSource } from "../../src/assets/native/nativeEquippedItemSource";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { servedBastardSwordMeshTransform, servedMFighterCollision } from "../fixtures/weaponAttachFixture";
 
 interface Deferred<Value> {
   readonly promise: Promise<Value>;
@@ -27,6 +28,8 @@ const convertedWeapon = (itemId: number): NativeCatalogLookup => ({ status: "con
   record: { itemId, slot: "body-part:7", catalogIds: [weaponCatalogId(itemId)], playerProfileIds: [] } });
 const handAnchorProfile: HandAnchorProfile = { sourceObject: "Fixture.Upper", sourceEvidence: { actorClassDefaults: {
   class: "LineageWarrior.Fixture", classPackageSha256: "b".repeat(64), HeadBone: "NativeRoot", RightHandBone: "NativeBone" } } };
+const oneHandedWeaponRows: LocalPlayerWeaponAttachInputs = { collision: servedMFighterCollision,
+  rowOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) };
 
 function drainPendingCallbacks(): Promise<void> {
   return new Promise(resolve => setImmediate(resolve));
@@ -41,9 +44,11 @@ async function fixture() {
   releases.push(() => { lifetime.abort(); scene.dispose(); engine.dispose(); });
   const characterAsset = await nativeVisualFixture({ skinned: true });
   const character = await NativeActor.create(scene, characterAsset, unlistedActorMaterialPrograms, lifetime.signal);
-  const presentAtProfileHand: EquippedItemPresenter = (slot, lookup) => presentEquippedItem(slot, lookup, { asset: characterAsset, handAnchorProfile });
+  const presentAtProfileHand: EquippedItemPresenter = (slot, lookup, equipment) => presentEquippedItem(slot, lookup, equipment,
+    { asset: characterAsset, handAnchorProfile, localPlayerWeaponAttach: oneHandedWeaponRows });
   releases.push(() => character.dispose());
-  const weapon = await nativeVisualFixture({ skinned: true, parts: ["Sword"], material: "sword" });
+  const weapon = await nativeVisualFixture({ skinned: true, parts: ["Sword"], material: "sword",
+    provenanceMetadata: { nativeMeshTransform: servedBastardSwordMeshTransform } });
   const pendingLookups = new Map<number, Deferred<NativeCatalogLookup>>(), pendingModels = new Map<string, Deferred<AssetPackage>>();
   const lookupRequests: number[] = [], modelRequests: string[] = [];
   const source: NativeEquippedItemSource = {
@@ -65,7 +70,7 @@ async function fixture() {
   const modelCreationsSettled = async () => { await Promise.allSettled(createdModels.mock.results.map(result => result.value)); await drainPendingCallbacks(); };
   const baseline = { meshes: scene.meshes.length, transformNodes: scene.transformNodes.length };
   return { scene, lifetime, character, weapon, source, items, diagnostics, pendingLookups, pendingModels, lookupRequests, modelRequests,
-    modelCreationsSettled, baseline, equip: (equipment: Partial<Record<"body-part:6" | "body-part:7", number>>) => items.update(character, equipment, presentAtProfileHand) };
+    modelCreationsSettled, baseline, equip: (equipment: Partial<Record<"body-part:6" | "body-part:7" | "body-part:14", number>>) => items.update(character, equipment, presentAtProfileHand) };
 }
 
 describe("native equipped body-part item lifecycle", () => {
@@ -130,6 +135,37 @@ describe("native equipped body-part item lifecycle", () => {
     expect(f.items.diagnostic).toBe("item:26 not in catalog; item:5 gap: no-mesh-in-row");
     f.equip({ "body-part:7": 5 });
     expect(f.items.diagnostic).toBe("item:5 gap: no-mesh-in-row");
+  });
+
+  it("names a weapon archive without a native mesh transform and attaches nothing", async () => {
+    const f = await fixture();
+    f.equip({ "body-part:7": 1 });
+    f.pendingLookups.get(1)!.resolve(convertedWeapon(1));
+    await vi.waitFor(() => expect(f.modelRequests).toEqual([weaponCatalogId(1)]));
+    f.pendingModels.get(weaponCatalogId(1))!.resolve(await nativeVisualFixture({ skinned: true, parts: ["Sword"], material: "sword" }));
+    await vi.waitFor(() => expect(f.diagnostics).toEqual(["item:1 gap: weapon-archive-mesh-transform-missing:fixture:sword"]));
+    expect(f.items.anchorSnapshots()).toEqual([]);
+    expect({ meshes: f.scene.meshes.length, transformNodes: f.scene.transformNodes.length }).toEqual(f.baseline);
+  });
+
+  it("names the unserved pawn DrawScale for a weapon archive whose mesh origin is not zero and attaches nothing", async () => {
+    const f = await fixture();
+    f.equip({ "body-part:7": 1 });
+    f.pendingLookups.get(1)!.resolve(convertedWeapon(1));
+    await vi.waitFor(() => expect(f.modelRequests).toEqual([weaponCatalogId(1)]));
+    f.pendingModels.get(weaponCatalogId(1))!.resolve(await nativeVisualFixture({ skinned: true, parts: ["Sword"], material: "sword",
+      provenanceMetadata: { nativeMeshTransform: { ...servedBastardSwordMeshTransform, MeshOrigin: [0, 0, 4] } } }));
+    await vi.waitFor(() => expect(f.diagnostics).toEqual(["item:1 gap: weapon-attach-origin-correction-draw-scale-unserved"]));
+    expect(f.items.anchorSnapshots()).toEqual([]);
+  });
+
+  it("presents a hand slot item again when another hand field changes and keeps it when armor changes", async () => {
+    const f = await fixture();
+    f.equip({ "body-part:7": 1 });
+    f.equip({ "body-part:7": 1, "body-part:6": 26 });
+    expect(f.lookupRequests).toEqual([1, 26]);
+    f.equip({ "body-part:7": 1, "body-part:6": 26, "body-part:14": 124 });
+    expect(f.lookupRequests).toEqual([1, 26, 1, 124]);
   });
 
   it("drops a model that finishes loading after the character is disposed", async () => {

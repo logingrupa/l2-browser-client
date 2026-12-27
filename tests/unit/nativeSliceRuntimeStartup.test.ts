@@ -166,9 +166,8 @@ describe("native slice runtime startup", () => {
     mockSourceSectionWithRealTerrain();
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     const snapshot = window.__nativeSlice!.snapshot();
-    expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "explicit-sound-capture-incomplete",
-      "mover-blocking-volume-base-capture-pending", "static-mesh-water-volume-capture-pending", "pawn-attachment-bone-unresolved", "move-type-caller-census-incomplete",
-      "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-camera-listener-not-modelled", "section-flames-no-tile-scoped-source"]);
+    expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "pawn-attachment-bone-unresolved",
+      "move-type-setup-writers-unverified", "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-camera-listener-not-modelled", "section-flames-no-tile-scoped-source"]);
     expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(true, null));
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-world-source-gaps")).toBe(true);
   });
