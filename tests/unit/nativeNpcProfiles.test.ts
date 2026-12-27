@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadNativeActorCatalog } from "../../src/assets/native/loadNativeCatalog";
-import { loadNativeNpcProfiles, maximumNpcProfileBundles, maximumProfilesPerBundle } from "../../src/assets/native/loadNativeNpcProfiles";
+import { loadNativeNpcProfiles, maximumNpcProfileBundles, maximumProfilesPerBundle, pawnCanJumpClassDefaultUnservedGap } from "../../src/assets/native/loadNativeNpcProfiles";
 import { fixturePlayerProfile, modelArchiveFixture, serveStoreFiles } from "../support/nativeActorCatalogFixtures";
 import { musverenProfile as profile, npcProfileManifest, playerProfileManifest } from "../support/nativeCatalogIndexFixtures";
 
@@ -85,22 +85,36 @@ describe("source-backed native NPC profile loading", () => {
     await expect(loadNativeNpcProfiles([record], new AbortController().signal)).rejects.toThrow();
   });
 
-  it("carries the class-chain bCanJump flag and requires a named canJump gap when the chain serves none", async () => {
+  describe("pawn canJump flag", () => {
     const withoutCanJump = Object.fromEntries(Object.entries(profile).filter(([field]) => field !== "canJump"));
-    const gapped = { ...withoutCanJump, unsupportedFields: [...profile.unsupportedFields, { field: "canJump", reason: "No bCanJump default." }] };
-    for (const [served, expected] of [[profile, { canJump: true }], [{ ...profile, canJump: false }, { canJump: false }]] as const) {
+    const servedCanJumpGap = { field: "canJump", reason: "No bCanJump default." };
+    async function loadSingleProfile(served: object) {
       const { bytes, record } = await npcProfileManifest([served]);
       vi.stubGlobal("fetch", async () => new Response(bytes.slice()));
-      expect((await loadNativeNpcProfiles([record], new AbortController().signal)).get("npc:21622")).toMatchObject(expected);
+      return loadNativeNpcProfiles([record], new AbortController().signal);
     }
-    const gappedManifest = await npcProfileManifest([gapped]);
-    vi.stubGlobal("fetch", async () => new Response(gappedManifest.bytes.slice()));
-    expect((await loadNativeNpcProfiles([gappedManifest.record], new AbortController().signal)).get("npc:21622")).not.toHaveProperty("canJump");
-    for (const [refused, message] of [[withoutCanJump, "bCanJump default must be explicit"], [{ ...profile, canJump: 1 }, "canJump flag is invalid"]] as const) {
-      const { bytes, record } = await npcProfileManifest([refused]);
-      vi.stubGlobal("fetch", async () => new Response(bytes.slice()));
-      await expect(loadNativeNpcProfiles([record], new AbortController().signal)).rejects.toThrow(message);
-    }
+
+    it.each([true, false])("uses a served canJump %s", async canJump => {
+      const loaded = (await loadSingleProfile({ ...profile, canJump })).get("npc:21622");
+      expect(loaded).toMatchObject({ canJump, unsupportedFields: profile.unsupportedFields });
+    });
+
+    it("keeps the served canJump gap when the class chain authors no bCanJump", async () => {
+      const loaded = (await loadSingleProfile({ ...withoutCanJump, unsupportedFields: [...profile.unsupportedFields, servedCanJumpGap] })).get("npc:21622");
+      expect(loaded).not.toHaveProperty("canJump");
+      expect(loaded?.unsupportedFields).toEqual([...profile.unsupportedFields, servedCanJumpGap]);
+    });
+
+    it("names the class default gap for a served profile without canJump or a canJump gap", async () => {
+      const loaded = (await loadSingleProfile(withoutCanJump)).get("npc:21622");
+      expect(loaded).not.toHaveProperty("canJump");
+      expect(loaded?.unsupportedFields).toEqual([...profile.unsupportedFields, { field: "canJump", reason: "pawn-bcanjump-class-default-unserved" }]);
+      expect(pawnCanJumpClassDefaultUnservedGap).toBe("pawn-bcanjump-class-default-unserved");
+    });
+
+    it.each([1, "true", null])("refuses a non-boolean canJump %s", async canJump => {
+      await expect(loadSingleProfile({ ...profile, canJump })).rejects.toThrow("canJump flag is invalid");
+    });
   });
 
   it("does not return metadata after its lifetime ends", async () => {
