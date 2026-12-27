@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { orthoRotation, rotationMatrixAxes, weaponAttachmentMatrix, weaponAttachScale, weaponAttachTransformNamedGaps, weaponAttachTransformRule,
   type SourceCoordinateFrame, type SourceVector } from "../../src/assets/native/nativeWeaponAttachTransform";
-import { servedFFighterCollision, servedMFighterCollision } from "../fixtures/weaponAttachFixture";
+import { orthoRotationOr1Q2LiveMFighterSwordBone, servedFFighterCollision, servedMFighterCollision } from "../fixtures/weaponAttachFixture";
 
 const rotatorUnitsPerHalfTurn = 32768;
 const offsetFromTruncationBoundaryUnits = 0.37;
@@ -30,6 +30,24 @@ function boneFrame([pitch, yaw, roll]: readonly [number, number, number], rootSc
 
 const length = (vector: SourceVector) => Math.hypot(vector[0], vector[1], vector[2]);
 
+function jointWorldFrameAtIdentityRoot(boneCoords: SourceCoordinateFrame): SourceCoordinateFrame {
+  const { xAxis, yAxis, zAxis } = boneCoords;
+  return { origin: boneCoords.origin, xAxis: [xAxis[0], yAxis[0], zAxis[0]], yAxis: [xAxis[1], yAxis[1], zAxis[1]], zAxis: [xAxis[2], yAxis[2], zAxis[2]] };
+}
+
+function yawRootFittedToComposedXAxis(transposedXAxis: SourceVector, composedXAxis: SourceVector): (vector: SourceVector) => SourceVector {
+  const [a, b] = transposedXAxis, [p, q] = composedXAxis, squaredLength = a * a + b * b;
+  const cosine = (a * p + b * q) / squaredLength, sine = (b * p - a * q) / squaredLength;
+  return vector => [vector[0] * cosine + vector[1] * sine, vector[1] * cosine - vector[0] * sine, vector[2]];
+}
+
+const orthoRotationOr1Q1Edges = [
+  { input: "X = (-1, +0, 0)", xAxis: [-1, 0, 0], yAxis: [0, -1, 0], zAxis: [0, 0, 1], rotator: { pitch: 0, yaw: 32768, roll: 0 } },
+  { input: "X = (-1, -0, 0)", xAxis: [-1, -0, 0], yAxis: [0, -1, 0], zAxis: [0, 0, 1], rotator: { pitch: 0, yaw: -32768, roll: 0 } },
+  { input: "X = (1, -1e-4, 0)", xAxis: [1, -1e-4, 0], yAxis: [1e-4, 1, 0], zAxis: [0, 0, 1], rotator: { pitch: 0, yaw: -1, roll: 0 } },
+  { input: "X = (0, 0, 1)", xAxis: [0, 0, 1], yAxis: [0, 1, 0], zAxis: [-1, 0, 0], rotator: { pitch: 16384, yaw: 0, roll: 0 } },
+] as const;
+
 describe("weapon attach scale from the served collision cylinder", () => {
   it("gives world scale 1 for MFighter 9/23 and 0.95300 for FFighter 8/23.5 through f32(sqrt(r*h))/f32(sqrt(207))", () => {
     expect(weaponAttachScale(servedMFighterCollision)).toMatchObject({ value: 1, collisionRadius: 9, collisionHeight: 23 });
@@ -57,6 +75,26 @@ describe("OrthoRotation of the composed bone axes", () => {
     expect(Math.abs(atUnitScale.roll - roll)).toBeLessThanOrEqual(rotatorUnitsPerSineTableEntry);
   });
 
+  it.each(orthoRotationOr1Q1Edges)("gives OR1 q1 edge $input as pitch/yaw/roll $rotator.pitch/$rotator.yaw/$rotator.roll", ({ xAxis, yAxis, zAxis, rotator }) => {
+    const { pitch, yaw, roll } = orthoRotation({ xAxis, yAxis, zAxis });
+    expect([pitch, yaw, roll + 0]).toEqual([rotator.pitch, rotator.yaw, rotator.roll]);
+  });
+
+  it("truncates atan2 * 32768.0 / pi toward zero instead of rounding to nearest or flooring", () => {
+    const yawOfUnits = (units: number) => orthoRotation({ xAxis: [Math.cos(units * Math.PI / rotatorUnitsPerHalfTurn), Math.sin(units * Math.PI / rotatorUnitsPerHalfTurn), 0],
+      yAxis: [0, 1, 0], zAxis: [0, 0, 1] }).yaw;
+    expect(yawOfUnits(1.9)).toBe(1);
+    expect(yawOfUnits(-1.9)).toBe(-1);
+    expect(yawOfUnits(-0.6) + 0).toBe(0);
+  });
+
+  it("drops the low 2 bits of each angle through the (angle >> 2) & 0x3fff sine table index", () => {
+    const { rotator } = orthoRotationOr1Q2LiveMFighterSwordBone;
+    const lowBitsSet = { pitch: rotator.pitch + 3, yaw: rotator.yaw + 3, roll: rotator.roll + 3 };
+    expect(rotationMatrixAxes(lowBitsSet)).toEqual(rotationMatrixAxes(rotator));
+    expect(rotationMatrixAxes({ ...rotator, yaw: rotator.yaw + 4 })).not.toEqual(rotationMatrixAxes(rotator));
+  });
+
   it("rebuilds the rotation matrix rows from the GMath sine table as float32 elements", () => {
     const axes = rotationMatrixAxes({ pitch: 0, yaw: 16384, roll: 0 });
     const expectedQuarterTurnYawAxes = [[0, 1, 0], [-1, 0, 0], [0, 0, 1]];
@@ -81,6 +119,23 @@ describe("weapon attachment matrix", () => {
     for (const axis of female.axes) expect(length(axis)).toBeCloseTo(0.953001856803894, 6);
   });
 
+  it("offsets the live MFighter sword bone by the first column of its stored coords, not the stored XAxis row (OR1 q2)", () => {
+    const { boneCoords, offsetMeshSpace } = orthoRotationOr1Q2LiveMFighterSwordBone;
+    const matrix = weaponAttachmentMatrix(jointWorldFrameAtIdentityRoot(boneCoords), 1, [0, 0, 0]);
+    const offset = matrix.translation.map((component, index) => component - boneCoords.origin[index]!);
+    offset.forEach((component, index) => expect(component).toBeCloseTo(offsetMeshSpace[index]!, 5));
+    expect(offset[1]).not.toBeCloseTo(boneCoords.xAxis[1], 1);
+    expect(offset[2]).not.toBeCloseTo(boneCoords.xAxis[2], 1);
+  });
+
+  it("gives the OR1 q2 rotator 2812/20008/16204 for the live MFighter sword bone under the unit-scale root", () => {
+    const { boneCoords, unitRootComposedXAxis, rotator } = orthoRotationOr1Q2LiveMFighterSwordBone;
+    const transposed = jointWorldFrameAtIdentityRoot(boneCoords), throughRoot = yawRootFittedToComposedXAxis(transposed.xAxis, unitRootComposedXAxis);
+    const composed = { xAxis: throughRoot(transposed.xAxis), yAxis: throughRoot(transposed.yAxis), zAxis: throughRoot(transposed.zAxis) };
+    composed.xAxis.forEach((component, index) => expect(component).toBeCloseTo(unitRootComposedXAxis[index]!, 6));
+    expect(orthoRotation(composed)).toEqual(rotator);
+  });
+
   it("applies the mesh-origin correction because the attachment gate fields are 0, which adds nothing for a zero weapon mesh origin", () => {
     const bone = boneFrame(eq1bScaleCaseRotators[0], 1.03);
     const matrix = weaponAttachmentMatrix(bone, 1, [0, 0, 0]);
@@ -99,13 +154,15 @@ describe("weapon attachment matrix", () => {
 
   it("names every unserved transform input", () => {
     expect(weaponAttachTransformNamedGaps).toEqual(["pawn-attach-scale-override-unserved", "pawn-collision-size-writer-untraced", "pawn-draw-scale-unserved",
-      "gmath-unit-coords-static-only", "attachment-bone-scale-non-uniform-untested", "orthorotation-rotator-emulator-only",
-      "weapon-mesh-texture-pairing-undecoded", "weapon-attach-live-render-unobserved", "weapon-attach-unit-x-coords-convention-inferred",
-      "orthorotation-half-turn-constant-byte-read-unconfirmed"]);
+      "gmath-unit-coords-static-only", "attachment-bone-scale-non-uniform-untested", "weapon-attach-matrix-emulator-only",
+      "weapon-mesh-texture-pairing-undecoded", "weapon-attach-live-render-unobserved"]);
   });
 
-  it("states where the OrthoRotation half-turn constants come from and keeps the 32768.0 byte read pending REA confirmation", () => {
-    expect(weaponAttachTransformRule).toContain("0x101d4558 = pi (verified-sky-texrotator.md)");
-    expect(weaponAttachTransformRule).toContain("0x101d5e60 = 32768.0 from a direct Core.dll byte read (file offset 876128, bytes 000000000000e040) pending REA confirmation");
+  it("cites OR1 q1 for the OrthoRotation constants and truncation and OR1 q2 for the first-column unit offset", () => {
+    expect(weaponAttachTransformRule).toContain("fmul [0x101d5e60] = 32768.0 at 0x1014ddc1 (yaw), 0x1014de10 (pitch), 0x1014deb5 (roll) before fdiv [0x101d4558] = pi");
+    expect(weaponAttachTransformRule).toContain("OR1 q1 16bf6316");
+    expect(weaponAttachTransformRule).toContain("= C.Transpose().XAxis, the first column, not the stored XAxis row");
+    expect(weaponAttachTransformRule).toContain("OR1 q2 2dc5a515");
+    expect(weaponAttachTransformRule).not.toContain("direct Core.dll byte read");
   });
 });

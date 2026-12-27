@@ -30,3 +30,16 @@ export const servedBastardSwordMeshTransform = {
 
 export const servedMFighterBakedParentMatrix = [-1.8920793046826606e-16, 0, -1.03, 0, 0, 1.03, 0, 0, 1.03, -0, -1.8920793046826606e-16, 0,
   -0, -0.25956, -0, 1] as const;
+
+export const orthoRotationOr1Q2LiveMFighterSwordBone = {
+  source: "OR1 q2 2dc5a515 replay dec27-main.jsonl 8689d91e row 4 and q2-cases.jsonl 027d09e9 rows 0-1 (Core 9462f87a operators in an emulator)",
+  boneCoords: {
+    origin: [-7.5145263671875, -5.315545082092285, 23.065208435058594],
+    xAxis: [-0.6462064385414124, -0.19137915968894958, -0.7387768626213074],
+    yAxis: [0.715146005153656, 0.18610027432441711, -0.6737453937530518],
+    zAxis: [0.26642733812332153, -0.9637119174003601, 0.016604723408818245],
+  },
+  offsetMeshSpace: [-0.6462064385414124, 0.715146005153656, 0.26642733812332153],
+  unitRootComposedXAxis: [-0.3282126784324646, 0.9062521457672119, 0.26642733812332153],
+  rotator: { pitch: 2812, yaw: 20008, roll: 16204 },
+} as const;

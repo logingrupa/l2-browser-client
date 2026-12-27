@@ -41,14 +41,22 @@ export const weaponAttachScaleFormula = "f32(f32(sqrt(f64(CollisionRadius) * f64
   + " weapon mesh Scale through SetScale";
 export const weaponAttachOriginGateFields = "attachment instance +0x80 and +0x84 both 0 on sword, bow and shield, live in the offline viewer"
   + " (eq1-q2 e1842c6d, manifest 49fbf800, fixture-supplied User record, no server session)";
-export const weaponAttachTransformRule = "C = bone coords with Origin += (1,0,0).TransformVectorBy(C); translation = (P * rootInstanceCoords).Origin and"
-  + " rotation = (P.Transpose() * rootInstanceCoords).OrthoRotation() with P = GMath+0x18.ApplyPivot(C); output = ScaleMatrix(scale) *"
+export const weaponAttachTransformRule = "C = bone coords (instance +0xdc) * extraRotation, which slot 10 leaves zero (only the dual-fist slot 11 adds"
+  + " FRotator(32768,0,0), verified-equipment.md Q7); FCoords stores Origin, XAxis, YAxis, ZAxis and TransformVectorBy dots with each stored axis, so the"
+  + " unit offset (1,0,0).TransformVectorBy(C) = (C.XAxis.x, C.YAxis.x, C.ZAxis.x) = C.Transpose().XAxis, the first column, not the stored XAxis row;"
+  + " displacement 0 keeps it and a nonzero displacement multiplies it, sign included; C.Origin = bone origin + offset in mesh space;"
+  + " translation = (P * rootInstanceCoords).Origin and rotation = (P.Transpose() * rootInstanceCoords).OrthoRotation() with P = GMath+0x18.ApplyPivot(C),"
+  + " rootInstanceCoords +0x150 carrying the 1.03, so the offset lands 1.03 world units along the attachment's own forward X (OR1 q2 2dc5a515, Engine"
+  + " 4dd2f63c 0x106c16a4, 0x106c16c5, 0x106c16ec, 0x106c1706, 0x106c177e, 0x106c17a4); the port reads the joint world frame, whose rows are the"
+  + " (C.Transpose() * rootInstanceCoords) axes, so its xAxis row is that first column through the root; output = ScaleMatrix(scale) *"
   + " FRotationMatrix(rotation) * TranslationMatrix(translation), translation += (-meshOrigin / pawn+0x27c) * output 3x3 when the gate fields are 0;"
-  + " RotOrigin is not read; OrthoRotation angle units = _ftol2(appAtan2 * [Core 0x101d5e60] / [Core 0x101d4558]) (FCoords::OrthoRotation Core 9462f87a"
-  + " 0x1014dd90, EQ-1 q3 5f8f6931) with 0x101d4558 = pi (verified-sky-texrotator.md) and 0x101d5e60 = 32768.0 from a direct Core.dll byte read"
-  + " (file offset 876128, bytes 000000000000e040) pending REA confirmation (weapon-attach-bones.json displacement-zero-case and attachment-matrix via verified-equipment.md Q7; EQ-1 q3 5f8f6931;"
-  + " EQ-1b q3 1df0ebb2: bone axes stay length 1, the root scale lives in root instance coords +0x150; live in the offline viewer MFighter bone"
-  + " axes 1.0 and root axes 1.03, eq1-q3 c7147555)";
+  + " RotOrigin is not read; OrthoRotation angle units = int32 truncation toward zero of atan2(...) * 32768.0 / pi, fmul [0x101d5e60] = 32768.0 at"
+  + " 0x1014ddc1 (yaw), 0x1014de10 (pitch), 0x1014deb5 (roll) before fdiv [0x101d4558] = pi at 0x1014ddc7, 0x1014de19, 0x1014debe, helper 0x1017b700"
+  + " truncating on its SSE2 and x87 paths, no rounding and no mask, range -32768..32768 with both ends reachable (FCoords::OrthoRotation Core 9462f87a"
+  + " 0x1014dd90, OR1 q1 16bf6316); FRotationMatrix (Engine 0x105263f0) reads the GMath sine table at (angle >> 2) & 0x3fff and cosine at"
+  + " ((angle + 0x4000) >> 2) & 0x3fff, so the low 2 bits of each angle drop out (OR1 q1; rotator.ts fx.sine-table, native dump gmath-sin-cw027f.bin"
+  + " 9893d14b); weapon-attach-bones.json displacement-zero-case and attachment-matrix via verified-equipment.md Q7; EQ-1b q3 1df0ebb2: bone axes stay"
+  + " length 1, the root scale lives in root instance coords +0x150; live in the offline viewer MFighter bone axes 1.0 and root axes 1.03, eq1-q3 c7147555";
 
 export const weaponAttachTransformNamedGaps: readonly string[] = [
   "pawn-attach-scale-override-unserved",
@@ -56,11 +64,9 @@ export const weaponAttachTransformNamedGaps: readonly string[] = [
   "pawn-draw-scale-unserved",
   "gmath-unit-coords-static-only",
   "attachment-bone-scale-non-uniform-untested",
-  "orthorotation-rotator-emulator-only",
+  "weapon-attach-matrix-emulator-only",
   "weapon-mesh-texture-pairing-undecoded",
   "weapon-attach-live-render-unobserved",
-  "weapon-attach-unit-x-coords-convention-inferred",
-  "orthorotation-half-turn-constant-byte-read-unconfirmed",
 ];
 
 const originCorrectionDrawScaleUnservedReason = "weapon-attach-origin-correction-draw-scale-unserved";
@@ -101,8 +107,9 @@ export function rotationMatrixAxes(rotator: RotatorUnits): readonly [SourceVecto
   return [stored(forward), stored(right), stored(up)];
 }
 
-function attachmentOrigin(bone: SourceCoordinateFrame): SourceVector {
-  return [Math.fround(bone.origin[0] + bone.xAxis[0]), Math.fround(bone.origin[1] + bone.xAxis[1]), Math.fround(bone.origin[2] + bone.xAxis[2])];
+function jointOriginPlusUnitXOffset(jointWorldFrame: SourceCoordinateFrame): SourceVector {
+  const { origin, xAxis } = jointWorldFrame;
+  return [Math.fround(origin[0] + xAxis[0]), Math.fround(origin[1] + xAxis[1]), Math.fround(origin[2] + xAxis[2])];
 }
 
 function scaledAxis(axis: SourceVector, scale: number): SourceVector {
@@ -127,12 +134,12 @@ function originCorrection(meshOrigin: SourceVector, axes: readonly [SourceVector
   return { status: "applied", gateFields: weaponAttachOriginGateFields, meshOrigin, vector: rowVectorTimesAxes(negatedZeroMeshOriginOverAnyDrawScale, axes) };
 }
 
-export function weaponAttachmentMatrix(bone: SourceCoordinateFrame, scale: number, meshOrigin: SourceVector): WeaponAttachMatrix {
+export function weaponAttachmentMatrix(jointWorldFrame: SourceCoordinateFrame, scale: number, meshOrigin: SourceVector): WeaponAttachMatrix {
   requirePositiveFinite(scale, "scale");
-  const rotator = orthoRotation(bone);
+  const rotator = orthoRotation(jointWorldFrame);
   const [forward, right, up] = rotationMatrixAxes(rotator);
   const axes = [scaledAxis(forward, scale), scaledAxis(right, scale), scaledAxis(up, scale)] as const;
-  const origin = attachmentOrigin(bone), correction = originCorrection(meshOrigin, axes);
+  const origin = jointOriginPlusUnitXOffset(jointWorldFrame), correction = originCorrection(meshOrigin, axes);
   const translation: SourceVector = correction.status === "applied"
     ? [Math.fround(origin[0] + correction.vector[0]), Math.fround(origin[1] + correction.vector[1]), Math.fround(origin[2] + correction.vector[2])] : origin;
   return { rotator, scale, translation, axes, originCorrection: correction };

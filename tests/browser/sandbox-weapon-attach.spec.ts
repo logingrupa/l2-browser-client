@@ -64,7 +64,9 @@ test.describe("local player weapon attach on slot 10 on the served store", () =>
       expect(attachment.weaponAttach).toMatchObject({ slot: 10, field: "right-hand", itemId: 7826, handness: 1, boneProperty: "RightHandBone",
         boneName: rightHandBone, scale: { value: 1, collisionRadius: 9, collisionHeight: 23 },
         matrix: { originCorrection: { status: "applied", meshOrigin: [0, 0, 0] } } });
-      expect(attachment.weaponAttach?.namedGaps).toEqual(expect.arrayContaining(["pawn-attach-scale-override-unserved", "user-info-object-id-path-not-run-live"]));
+      expect(attachment.weaponAttach?.namedGaps).toEqual(expect.arrayContaining(["pawn-attach-scale-override-unserved", "user-info-object-id-path-not-run-live",
+        "weapon-attach-matrix-emulator-only"]));
+      expect(attachment.weaponAttach?.namedGaps).not.toEqual(expect.arrayContaining([expect.stringMatching(/^orthorotation-|^weapon-attach-unit-x-/)]));
       expect(firstRowLength(attachment.anchorWorldMatrix)).toBeCloseTo(1, 4);
       expect(firstRowLength(attachment.linkedJointWorldMatrix)).toBeCloseTo(servedMFighterRootScale, 4);
       expect((await localPlayer(page)).missingAssetDiagnostic).toBeNull();
