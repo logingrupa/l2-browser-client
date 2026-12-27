@@ -30,7 +30,7 @@ ARMOR_MESH_TYPE_FIELD = 'armorMeshType'
 ARMOR_COLUMN_MAP_SOURCE = ('REA EQ-2 q6 c9d2fdc5 (delivery manifest 300aa15e): armorgrp row Serialize 0x1044d1b0 reads column 2k as the '
                            'primary matrix of mesh type k (mesh +0x114, texture +0x240) and column 2k+1 as its _add (mesh +0x36c, texture '
                            '+0x498), element q at 4*(15*q+k), and column 30 as the NPC matrix (mesh +0x58c, texture +0x5a0); an empty name '
-                           'is no mesh')
+                           'is no mesh, and the mesh of element q takes the texture of element q')
 TEXTURE_LIST_INDEX_SLOT_LIMITATION = ('The item group texture list index i binds material slot i by the UE2 Skins array convention, which is not '
                                       'read from the client; the binding is unverified presentation.')
 
@@ -73,42 +73,57 @@ def unqualified_reference_field(references_by_field):
                  for reference in references if reference and not PACKAGE_QUALIFIED_REFERENCE_PATTERN.fullmatch(reference)), None)
 
 
-def selection_gap_reason(selection, mesh_field, texture_field):
+def first_mesh_index(selection):
+    return next(index for index, mesh in enumerate(selection['meshes']) if mesh)
+
+
+def texture_list_indices_by_slot(selection, mesh_index):
+    return list(range(len(selection['textures'])))
+
+
+def mesh_element_texture_indices(selection, mesh_index):
+    return [mesh_index] if mesh_index < len(selection['textures']) else []
+
+
+def selection_gap_reason(selection, mesh_field, texture_field, texture_indices_of_selection):
     meshes = [mesh for mesh in selection['meshes'] if mesh]
     if not meshes:
         return NO_MESH_IN_ROW_REASON
     field = unqualified_reference_field(((mesh_field, selection['meshes']), (texture_field, selection['textures'])))
     if field:
         return ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + field
-    if len(meshes) != 1 or not selection['textures']:
+    if len(meshes) != 1 or not texture_indices_of_selection(selection, first_mesh_index(selection)):
         return f'{MESH_TEXTURE_PAIRING_UNDECODED_REASON_PREFIX}{len(meshes)}/{len(selection["textures"])}'
     return None
 
 
-def texture_binding_and_materials(textures, texture_paths):
-    if len(textures) == 1:
-        return {'texturePath': texture_paths[0]}, [f'0={textures[0]}'] if textures[0] else []
-    slot_bindings = [{'slot': slot, 'texturePath': path} for slot, path in enumerate(texture_paths)]
-    return {'slotBindings': slot_bindings}, [f'{slot}={texture}' for slot, texture in enumerate(textures) if texture]
+def texture_binding_and_materials(textures, texture_indices, texture_path_of_index):
+    if len(texture_indices) == 1:
+        texture = textures[texture_indices[0]]
+        return {'texturePath': texture_path_of_index(texture_indices[0])}, [f'0={texture}'] if texture else []
+    slot_bindings = [{'slot': slot, 'texturePath': texture_path_of_index(index)} for slot, index in enumerate(texture_indices)]
+    return {'slotBindings': slot_bindings}, [f'{slot}={textures[index]}' for slot, index in enumerate(texture_indices) if textures[index]]
 
 
-def selection_model_request(unit_key, table_name, item_table, selection, mesh_path_of_index, texture_path_of_index):
-    mesh_index, mesh = next((index, mesh) for index, mesh in enumerate(selection['meshes']) if mesh)
-    package_name, object_name = mesh.split('.', 1)
-    texture_paths = [texture_path_of_index(index) for index in range(len(selection['textures']))]
-    binding, materials = texture_binding_and_materials(selection['textures'], texture_paths)
-    limitations = list(ITEM_REQUEST_LIMITATIONS) + ([TEXTURE_LIST_INDEX_SLOT_LIMITATION] if len(selection['textures']) > 1 else [])
+def selection_model_request(unit_key, table_name, item_table, selection, field_paths, texture_indices_of_selection):
+    _, _, mesh_path_of_index, texture_path_of_index = field_paths
+    mesh_index = first_mesh_index(selection)
+    package_name, object_name = selection['meshes'][mesh_index].split('.', 1)
+    texture_indices = texture_indices_of_selection(selection, mesh_index)
+    binding, materials = texture_binding_and_materials(selection['textures'], texture_indices, texture_path_of_index)
+    limitations = list(ITEM_REQUEST_LIMITATIONS) + ([TEXTURE_LIST_INDEX_SLOT_LIMITATION] if len(texture_indices) > 1 else [])
     return {'kind': 'model', 'name': unit_key.replace(':', '-'), 'package': package_name, 'object': object_name, 'materials': materials,
             'sourceBinding': {'table': table_name, 'sourceSha256': item_table['sourceSha256'], 'meshPath': mesh_path_of_index(mesh_index),
                               **binding},
             'limitations': limitations}
 
 
-def selection_entry(row, unit_kind, record_kind, table_name, item_table, selection, field_paths, race_column_ordinal=None):
-    mesh_field, texture_field, mesh_path_of_index, texture_path_of_index = field_paths
-    reason = selection_gap_reason(selection, mesh_field, texture_field)
+def selection_entry(row, unit_kind, record_kind, table_name, item_table, selection, field_paths, texture_indices_of_selection,
+                    race_column_ordinal=None):
+    mesh_field, texture_field, _, _ = field_paths
+    reason = selection_gap_reason(selection, mesh_field, texture_field, texture_indices_of_selection)
     unit_key = conversion_unit_key(unit_kind, selection) if reason != NO_MESH_IN_ROW_REASON else None
-    request = (selection_model_request(unit_key, table_name, item_table, selection, mesh_path_of_index, texture_path_of_index)
+    request = (selection_model_request(unit_key, table_name, item_table, selection, field_paths, texture_indices_of_selection)
                if reason is None else None)
     return {'itemId': row['object_id'], 'bodyPart': row['body_part'], 'unitKind': unit_kind, 'raceColumnOrdinal': race_column_ordinal,
             'unitKey': unit_key, 'recordId': item_model_record_id(row['object_id'], row['body_part'], record_kind, race_column_ordinal),
@@ -121,7 +136,7 @@ def build_weapon_unit_request(weapongrp_table, row_index):
                    lambda index: [ITEM_ROW_COLLECTION, row_index, 'wp_mesh', 'mesh_0_', index, WEAPON_MESH_FIELD],
                    lambda index: [ITEM_ROW_COLLECTION, row_index, 'texture', index, WEAPON_TEXTURE_FIELD])
     return selection_entry(row, WEAPON_MESH_UNIT_KIND, WEAPON_RECORD_KIND, WEAPONGRP_TABLE_NAME, weapongrp_table, weapon_selection(row),
-                           field_paths)
+                           field_paths, texture_list_indices_by_slot)
 
 
 def armor_column_field_paths(row_index, column):
@@ -168,7 +183,8 @@ def build_armor_unit_requests(armorgrp_table, row_index, armor_columns):
     require_armor_column_count(armor_columns)
     row = item_row_at(armorgrp_table, row_index)
     return [{**selection_entry(row, ARMOR_MESH_UNIT_KIND, ARMOR_RECORD_KIND, ARMORGRP_TABLE_NAME, armorgrp_table,
-                               armor_column_selection(row, column), armor_column_field_paths(row_index, column), ordinal),
+                               armor_column_selection(row, column), armor_column_field_paths(row_index, column), mesh_element_texture_indices,
+                               ordinal),
              'raceColumn': column, 'servedRecordFields': {ARMOR_MESH_TYPE_FIELD: armor_mesh_type(row, armor_columns, ordinal)}}
             for ordinal, column in enumerate(armor_columns)]
 

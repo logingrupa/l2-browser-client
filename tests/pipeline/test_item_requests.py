@@ -8,7 +8,8 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_unit_inventory import conversion_unit_key
 from actors.item_conversion import ItemSources, conversion_units, grouped_item_entries
-from actors.item_requests import (ARMOR_COLUMN_MAP_SOURCE, ARMOR_MESH_TYPE_FIELD, ItemRequestError, armor_column_mesh_type_and_matrix,
+from actors.item_requests import (ARMOR_COLUMN_MAP_SOURCE, ARMOR_MESH_TYPE_FIELD, TEXTURE_LIST_INDEX_SLOT_LIMITATION, ItemRequestError,
+                                  armor_column_mesh_type_and_matrix,
                                   build_armor_unit_requests, build_weapon_unit_request, item_gap_rows, item_model_record_id, ungrouped_item_reason)
 from actors.item_unit_inventory import armor_column_selection, weapon_selection
 from native_store.converted_model_store_files import converted_model_store_files_and_record
@@ -116,6 +117,26 @@ class ArmorUnitRequestTests(unittest.TestCase):
     def test_two_meshes_in_a_column_are_a_pairing_gap_instead_of_a_chosen_pairing(self):
         row = synthetic_armor_row(26, {'m_HumnFigh': (('Fighter.A_l', 'Fighter.A_g'), ('MFighter.A_t_l', 'MFighter.A_t_g'))})
         self.assertEqual(build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS)[0]['reason'], 'mesh-texture-pairing-undecoded:2/2')
+
+    def test_a_single_mesh_at_element_q_binds_only_the_texture_of_element_q_as_its_one_texture(self):
+        row = synthetic_armor_row(6408, {'f_HumnFigh_add': (('', 'Fighter.F_l_ad00', '', ''), ('', 'F.t_l_ad00', '', '')),
+                                         'f_HumnMyst': (('Fighter.M_u', ''), ('M.t_u', 'M.t_u'))}, body_part=16)
+        entries = build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS)
+        add_request, primary_request = entries[3]['request'], entries[18]['request']
+        self.assertEqual((add_request['object'], add_request['materials']), ('F_l_ad00', ['0=F.t_l_ad00']))
+        self.assertEqual(add_request['sourceBinding'], {
+            'table': 'armorgrp', 'sourceSha256': SYNTHETIC_ARMORGRP_SHA256,
+            'meshPath': ['item', 0, 'f_HumnFigh_add', 'var_0_', 'for_mtx_size_1_', 1, 'mtx_mesh_'],
+            'texturePath': ['item', 0, 'f_HumnFigh_add', 'var_0_', 'for_mtx_size_2_', 1, 'mtx_text_']})
+        self.assertEqual(primary_request['materials'], ['0=M.t_u'])
+        self.assertEqual(primary_request['sourceBinding']['texturePath'], ['item', 0, 'f_HumnMyst', 'var_0_', 'for_mtx_size_2_', 0, 'mtx_text_'])
+        for request in (add_request, primary_request):
+            self.assertNotIn('slotBindings', request['sourceBinding'])
+            self.assertNotIn(TEXTURE_LIST_INDEX_SLOT_LIMITATION, request['limitations'])
+
+    def test_a_single_mesh_whose_element_has_no_texture_entry_is_a_pairing_gap(self):
+        row = synthetic_armor_row(61, {'m_HumnFigh': (('', 'Fighter.A_l'), ('MFighter.A_t_u',))})
+        self.assertEqual(build_armor_unit_requests(synthetic_armorgrp([row]), 0, ARMOR_COLUMNS)[0]['reason'], 'mesh-texture-pairing-undecoded:1/1')
 
 
 class ArmorMeshTypeColumnMapTests(unittest.TestCase):
@@ -262,6 +283,19 @@ class ReferenceClientArmorMeshTypeTests(unittest.TestCase):
             armor_cell(2, 'Fighter.FFighter_m013_g', 'FFighter.FFighter_m013_t2000_g'),
             armor_cell(3, 'Fighter.FFighter_m013_b', 'FFighter.FFighter_m013_t2000_b')])
         self.assertEqual([cell['addMesh'] for cell in armor_mesh_type_of_ordinal(entries, 0)['cells']], [None] * 4)
+
+    def test_alldress_item_6408_female_fighter_add_unit_binds_its_legs_add_mesh_to_the_element_one_texture_only(self):
+        _, entries = self.entries_of_item(6408)
+        row_index = next(index for index, row in enumerate(self.armorgrp['data']['item']) if row['object_id'] == 6408)
+        entry = entries[3]
+        self.assertEqual((entry['raceColumn'], entry['reason']), ('f_HumnFigh_add', None), EQ2_STATIC_FIXTURE)
+        request = entry['request']
+        self.assertEqual((request['package'], request['object'], request['materials']),
+                         ('Fighter', 'FFighter_m013_l_ad00', ['0=FFighter.FFighter_m013_t2000_l_ad00']))
+        self.assertEqual(request['sourceBinding'], {
+            'table': 'armorgrp', 'sourceSha256': self.armorgrp['sourceSha256'],
+            'meshPath': ['item', row_index, 'f_HumnFigh_add', 'var_0_', 'for_mtx_size_1_', 1, 'mtx_mesh_'],
+            'texturePath': ['item', row_index, 'f_HumnFigh_add', 'var_0_', 'for_mtx_size_2_', 1, 'mtx_text_']})
 
     def test_every_row_reads_under_the_column_map_and_the_largest_element_count_is_the_eq2_q6_four(self):
         rows = self.armorgrp['data']['item']
