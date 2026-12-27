@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { selectMeleeAttackAnimation } from "../../src/assets/native/meleeAttackAnimationSelection";
+import { describe, expect, it } from "vitest";
+import { readMeleeAttackOnAttack } from "../../src/assets/native/meleeAttackAnimationSelection";
 import { readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { resolveEquippedWeaponAnimType } from "../../src/assets/native/nativeWeaponAnimType";
 import { selectCurrentWaitAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation } from "../../src/assets/native/pawnLocomotionAnimationSelection";
@@ -32,9 +32,7 @@ describe("WT_BOW from bow 13 in the both-hands field through every CurWeaponType
   });
 
   it("keeps the untraced OnAttack action 2 gap for the bow attack instead of drawing Atk01_Bow_MFighter", async () => {
-    const appRand = vi.fn(() => 0);
-    expect(selectMeleeAttackAnimation(await resolvedBowWeaponType(), families, appRand)).toEqual({ status: "gap", reason: "melee-attack-bow-action-unported" });
-    expect(appRand).not.toHaveBeenCalled();
+    expect(readMeleeAttackOnAttack(await resolvedBowWeaponType(), families)).toEqual({ status: "gap", reason: "melee-attack-bow-action-unported" });
   });
 
   it("selects SpAtk01_Bow_MFighter for the S token with the Wait_Bow_MFighter post-wait", async () => {
