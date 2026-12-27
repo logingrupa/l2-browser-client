@@ -15,7 +15,8 @@ from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsE
                                           plan_runs_in_any_window, remove_emptied_folders, require_cold_free_bytes, require_cold_root,
                                           require_cold_root_on_an_ssd, require_ssd_cold_root_drive_letter)
 from native_store.cold_move_manifest import (SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder, cold_folder_to_resume,
-                                             cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore)
+                                             cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest,
+                                             require_no_reserved_names, run_cold_folder_restore)
 from native_store.cold_move_schedule import start_cold_move_window_guard
 from native_store.interprocess_lock import ARTIFACTS_FOLDER_NAME, InterprocessLockError, shared_store_publish_lock
 from native_store.merge_lane_store import (SCRIPT_CHECKOUT_ROOT, require_integration_checkout, require_main_checkout,
@@ -40,6 +41,7 @@ def plan_served_prune(served_root, expected_catalog_sha256, pinning_checkout, co
     served_root = require_served_store_root(served_root)
     catalog_bytes = require_expected_served_catalog(served_root, expected_catalog_sha256)
     survey = survey_served_prune(served_root, catalog_bytes, repository_pins(pinning_checkout))
+    require_no_reserved_names(survey.movable)
     report = served_prune_report(survey)
     resume_folder = None if cold_root is None else cold_folder_to_resume(Path(cold_root) / served_root.parents[1].name, SERVED_PRUNE_FOLDER_PREFIX,
                                                                           served_root.parents[1] / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME)
