@@ -43,11 +43,13 @@ const entityOf = (page: Page, id: string) => page.evaluate(entityId => {
   return entity;
 }, id);
 
-const servedClassDefaultBone = (page: Page, boneProperty: BoneProperty) => page.evaluate(property => {
-  const classDefaults = window.__nativeSlice!.snapshot().playerProfile?.sourceEvidence.actorClassDefaults;
-  const bone = typeof classDefaults === "object" && classDefaults !== null ? (classDefaults as Record<string, unknown>)[property] : undefined;
+function classDefaultBoneOf(actorClassDefaults: unknown, boneProperty: BoneProperty): string | null {
+  const bone = typeof actorClassDefaults === "object" && actorClassDefaults !== null ? (actorClassDefaults as Record<string, unknown>)[boneProperty] : undefined;
   return typeof bone === "string" && bone ? bone : null;
-}, boneProperty);
+}
+
+const servedClassDefaultBone = async (page: Page, boneProperty: BoneProperty) => classDefaultBoneOf(
+  await page.evaluate(() => window.__nativeSlice!.snapshot().playerProfile?.sourceEvidence.actorClassDefaults), boneProperty);
 
 async function requiredServedBone(page: Page, boneProperty: BoneProperty): Promise<string> {
   const bone = await servedClassDefaultBone(page, boneProperty);
@@ -58,7 +60,8 @@ async function requiredServedBone(page: Page, boneProperty: BoneProperty): Promi
 const servedFFighterProfile = (page: Page) => page.evaluate(className => {
   const profile = window.__nativeSlice!.snapshot().servedPlayerProfiles?.find(candidate => candidate.name === className && candidate.chargrpIndex !== undefined);
   if (!profile) throw new Error(`The served player profiles hold no ${className} with a chargrp index.`);
-  return { chargrpIndex: profile.chargrpIndex!, collisionRadius: profile.collisionRadius, collisionHeight: profile.collisionHeight };
+  return { chargrpIndex: profile.chargrpIndex!, collisionRadius: profile.collisionRadius, collisionHeight: profile.collisionHeight,
+    actorClassDefaults: profile.sourceEvidence.actorClassDefaults };
 }, ffighterClassName);
 
 async function spawnCharacter(page: Page, chargrpIndex: number): Promise<string> {
@@ -162,10 +165,11 @@ test.describe("weapon attach render slots 10..13 on the served store", () => {
             collisionHeight: ffighter.collisionHeight } });
       expect((await renderSlotAttachment(page, 10, remoteId))!.weaponAttach!.scale.value.toFixed(5)).toBe(plan14FFighterAttachScale);
       expect((await entityOf(page, remoteId)).missingAssetDiagnostic ?? "").not.toContain("weapon-attach-remote-pawn-class-id-path-unwired");
-      if (await servedClassDefaultBone(page, "LeftArmBone") === null) {
+      const ffighterLeftArmBone = classDefaultBoneOf(ffighter.actorClassDefaults, "LeftArmBone");
+      if (ffighterLeftArmBone === null) {
         await expectDiagnosticGaps(page, ["slot 13 item:20 gap: actor-default-unresolved:LeftArmBone"], remoteId);
       } else {
-        await expectRenderSlotUnderBone(page, 13, await requiredServedBone(page, "LeftArmBone"), remoteId);
+        await expectRenderSlotUnderBone(page, 13, ffighterLeftArmBone, remoteId);
         await page.screenshot({ path: resolve(evidenceDirectory, "weapon-attach-remote-sword-shield-1440x900.png") });
       }
       expect(pageErrors).toEqual([]);

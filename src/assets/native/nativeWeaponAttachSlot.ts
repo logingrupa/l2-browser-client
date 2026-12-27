@@ -113,7 +113,8 @@ function fieldsSlotCouldChoose(slot: WeaponAttachRenderSlot, idMode: WeaponAttac
 }
 
 async function readHandField(field: WeaponAttachField, item: EquippedHandSlotItem | null, rowOfItem: WeaponHandnessOfItem): Promise<HandFieldRead | null> {
-  if (item === null || item.itemId <= 0) return null;
+  if (item === null || item.itemId === 0) return null;
+  if (item.itemId < 0) return { scope: "outside", item, reason: `weapon-attach-row-outside-selector-scope:${item.itemId}` };
   const read = await rowOfItem(item.itemId);
   if (read.status === "unresolved") return { scope: "outside", item, reason: read.reason };
   if (read.status === "unlisted" || read.record.tag !== weaponRecordTag) {

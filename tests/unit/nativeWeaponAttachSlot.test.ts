@@ -84,6 +84,8 @@ describe("weapon attach render slots 10..13", () => {
       `weapon-attach-row-outside-selector-scope:${nonWeaponItemId}`, [10, 11, 12], [13]],
     ["an unlisted item in L beside a sword in R", { "body-part:7": 7826, "body-part:8": 99999 }, 99999, "weapon-attach-row-outside-selector-scope:99999", [11, 13], [10, 12]],
     ["an unresolved row in L beside a sword in R", { "body-part:7": 7826, "body-part:8": unresolvedItemId }, unresolvedItemId, "weapongrp-not-in-catalog", [11, 13], [10, 12]],
+    ["a negative item in R beside a sword in B", { "body-part:7": -5, "body-part:14": 7826 }, -5, "weapon-attach-row-outside-selector-scope:-5", [10, 11, 12], [13]],
+    ["a negative item in L beside a sword in R", { "body-part:7": 7826, "body-part:8": -5 }, -5, "weapon-attach-row-outside-selector-scope:-5", [11, 13], [10, 12]],
     ["an unlisted item in B beside a shield in L", { "body-part:8": 20, "body-part:14": 99999 }, 99999, "weapon-attach-row-outside-selector-scope:99999", [10, 11, 12], [13]],
   ] as const)("gives %s the scope gap on every render slot that could choose it, never the next field", async (_label, equipment, itemId, reason, gapSlots, otherSlots) => {
     for (const idMode of idModes) {
