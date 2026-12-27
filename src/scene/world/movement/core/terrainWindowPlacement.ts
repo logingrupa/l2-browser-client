@@ -97,3 +97,14 @@ export function terrainWindowQuadCentreAt(placement: TerrainWindowPlacement, sou
   const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);
   return { x: placement.origin.x + (windowColumn + 0.5) * scaleX, y: placement.origin.y + (windowRow + 0.5) * scaleY };
 }
+
+export interface TerrainWindowQuadCorner extends TerrainWindowQuadIndex, TerrainWindowHorizontalPosition {}
+
+export function terrainWindowQuadCornersAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): readonly TerrainWindowQuadCorner[] {
+  const [scaleX, scaleY] = placement.mainTerrain.terrainScale;
+  const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);
+  return ([[0, 0], [1, 0], [0, 1], [1, 1]] as const).map(([columnStep, rowStep]) => {
+    const cornerColumn = windowColumn + columnStep, cornerRow = windowRow + rowStep;
+    return { windowColumn: cornerColumn, windowRow: cornerRow, x: placement.origin.x + cornerColumn * scaleX, y: placement.origin.y + cornerRow * scaleY };
+  });
+}

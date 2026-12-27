@@ -3,9 +3,10 @@ import { seamlessTileIdOf } from "../../../../shared/seamlessMapIndex";
 import type { CollisionBspTree, CollisionCell, CollisionTerrainPlacement, CollisionTile } from "./collisionCell";
 import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./collisionCellOwnership";
 import {
-  terrainWindowBorderQuadEdgeBitUnservedGap, terrainWindowPlacement, terrainWindowQuadCentreAt, terrainWindowTileIdAt, tileSeamNamedGaps,
-  type TerrainWindowPlacement,
+  terrainWindowBorderQuadEdgeBitUnservedGap, terrainWindowPlacement, terrainWindowQuadCentreAt, terrainWindowQuadCornersAt, terrainWindowTileIdAt,
+  tileSeamNamedGaps, type TerrainWindowPlacement,
 } from "./terrainWindowPlacement";
+import { terrainWindowVertexHasResidentCell } from "./terrainWindowVertices";
 
 export class CollisionWorldError extends Error {
   constructor(message: string) {
@@ -173,6 +174,9 @@ export function createCollisionWorld(): CollisionWorld {
     const neighbour = quadTileId === null || admittedTileIds.has(quadTileId) ? null : neighbourReadiness(levelScope, quadTileId);
     if (neighbour !== null) return neighbour;
     if (requiredCellReadiness(terrainWindowQuadCentreAt(windowPlacement, position.x, position.y)) === "cell-not-resident") return "cell-not-resident";
+    const cornerAwaitsRequiredCell = terrainWindowQuadCornersAt(windowPlacement, position.x, position.y).some(corner => requiredCellReadiness(corner) === "cell-not-resident"
+      && !terrainWindowVertexHasResidentCell(windowPlacement, cellsByCellId.values(), admittedTileIds, corner.windowColumn, corner.windowRow));
+    if (cornerAwaitsRequiredCell) return "cell-not-resident";
     const required = requiredCellReadiness(position);
     if (required !== null) return required;
     const levelCell = levelScope.levelCells.find(cell => chunkOwnsPosition(cell.ownership, position.x, position.y));
