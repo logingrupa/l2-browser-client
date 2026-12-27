@@ -6,7 +6,9 @@ import { createCollisionWorld, singleTileLevelScope } from "../../src/scene/worl
 import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import { traceTerrainWindow } from "../../src/scene/world/movement/core/terrainWindow";
 import { terrainWindowBorderQuadEdgeBitUnservedGap, tileSeamNamedGaps } from "../../src/scene/world/movement/core/terrainWindowPlacement";
-import { terrainFrame, terrainLocalToWorld, terrainQuadTriangles, terrainTrianglePlaneHit } from "../../src/scene/world/movement/core/terrainTrace";
+import {
+  float32SquaredDistanceFromSweepStart, pulledBackTerrainHitLocation, terrainFrame, terrainLocalToWorld, terrainQuadTriangles, terrainTrianglePlaneHit,
+} from "../../src/scene/world/movement/core/terrainTrace";
 import { committedMovementRules } from "../fixtures/movement/movementCollisionFixtures";
 import { servedTerrainBorder, servedTerrainBorderCell } from "../fixtures/movement/servedTerrainBorderFixtures";
 import {
@@ -77,7 +79,7 @@ function linearFloorZ(seamRow: Q3SeamRow, x: number): number {
   return westZ + (x - seamWestX) / seamQuadWidth * (eastZ - westZ);
 }
 
-const rowEdgeSweepExtent = { x: sm2Q7BorderQuad.probeExtent[0], y: sm2Q7BorderQuad.probeExtent[1], z: 0 };
+const q7ProbeHorizontalExtent = { x: sm2Q7BorderQuad.probeExtent[0], y: sm2Q7BorderQuad.probeExtent[1], z: 0 };
 
 const float32StepAt = (magnitude: number) => 2 ** (Math.floor(Math.log2(magnitude)) - 23);
 
@@ -92,6 +94,16 @@ function linearFloorTime(seamRow: Q3SeamRow, sweep: CollisionSweep): number {
   const gapChange = (sweep.end.z - sweep.start.z) - slope * (sweep.end.x - sweep.start.x);
   return -startGap / gapChange;
 }
+
+function rowEdgeSweeps(seamRow: Q3SeamRow, extent: Vector3): readonly CollisionSweep[] {
+  const floorAtMiddle = linearFloorZ(seamRow, seamWestX + seamQuadWidth / 2), y = rowY(seamRow.row);
+  const eastward: CollisionSweep = { start: { x: seamWestX + 8, y, z: floorAtMiddle + 150 }, end: { x: seamWestX + 120, y, z: floorAtMiddle - 150 }, extent };
+  const westward: CollisionSweep = { start: { ...eastward.end, z: floorAtMiddle + 150 }, end: { ...eastward.start, z: floorAtMiddle - 150 }, extent };
+  return [eastward, westward];
+}
+
+const rowEdgeTrace = (seamRow: Q3SeamRow, mainTileId: string, edgeTurn: PinnedEdgeTurn, sweep: CollisionSweep) =>
+  traceTerrainWindow(q3SeamWindow(mainTileId, [q3WestCell({ row: seamRow.row, edgeTurn }), q3EastCell()]), sweep, rules);
 
 describe("terrain window border quad from each tile's own TERR (plan 25 Step 2, q3)", () => {
   it(`samples 19_20 column 255 and 20_20 column 0 in their own 32767 frames, Y 81920 within ${sm1Q3ReissueSource.vertexHeightTolerance} of q3`, () => {
@@ -124,20 +136,22 @@ describe("terrain window border quad from each tile's own TERR (plan 25 Step 2, 
     }
   });
 
-  it.each(q3SeamRows)("hits the row $row floor eastward and westward within SM-3's float32 plane storage of one time, with main 20_20 and main 19_20, whatever the owner's edge bit", seamRow => {
-    const floorAtMiddle = linearFloorZ(seamRow, seamWestX + seamQuadWidth / 2), y = rowY(seamRow.row);
-    const eastward: CollisionSweep = {
-      start: { x: seamWestX + 8, y, z: floorAtMiddle + 150 }, end: { x: seamWestX + 120, y, z: floorAtMiddle - 150 }, extent: rowEdgeSweepExtent,
-    };
-    const westward: CollisionSweep = { start: { ...eastward.end, z: floorAtMiddle + 150 }, end: { ...eastward.start, z: floorAtMiddle - 150 }, extent: rowEdgeSweepExtent };
-    for (const sweep of [eastward, westward]) {
-      const hits = q3SeamMains.flatMap(mainTileId => ([0, 1] as const).map(edgeTurn =>
-        traceTerrainWindow(q3SeamWindow(mainTileId, [q3WestCell({ row: seamRow.row, edgeTurn }), q3EastCell()]), sweep, rules)));
-      for (const hit of hits) {
-        expect(hit).not.toBeNull();
-        expect(Math.abs(hit!.time - linearFloorTime(seamRow, sweep))).toBeLessThanOrEqual(float32PlaneStorageTimeBound(sweep, hit!.normal));
-      }
+  it.each(q3SeamRows)("hits the row $row floor eastward and westward with the q7 probe's horizontal extent within SM-3's float32 plane storage of one time, with main 20_20 and main 19_20, whatever the owner's edge bit", seamRow => {
+    for (const sweep of rowEdgeSweeps(seamRow, q7ProbeHorizontalExtent)) for (const mainTileId of q3SeamMains) for (const edgeTurn of [0, 1] as const) {
+      const hit = rowEdgeTrace(seamRow, mainTileId, edgeTurn, sweep);
+      expect(hit, `${mainTileId} edge bit ${edgeTurn}`).not.toBeNull();
+      expect(Math.abs(hit!.time - linearFloorTime(seamRow, sweep))).toBeLessThanOrEqual(float32PlaneStorageTimeBound(sweep, hit!.normal));
     }
+  });
+
+  it.each(q3SeamRows)("misses the zero-extent row $row ray along the row edge on edge bit 0 and hits it on edge bit 1, open as terrain-trace-native-rounding-non-vertical-unverified until a native capture", seamRow => {
+    for (const sweep of rowEdgeSweeps(seamRow, zeroExtent)) for (const mainTileId of q3SeamMains) {
+      expect(rowEdgeTrace(seamRow, mainTileId, 0, sweep), `${mainTileId} edge bit 0`).toBeNull();
+      const edgeTurnOneHit = rowEdgeTrace(seamRow, mainTileId, 1, sweep);
+      expect(edgeTurnOneHit, `${mainTileId} edge bit 1`).not.toBeNull();
+      expect(Math.abs(edgeTurnOneHit!.time - linearFloorTime(seamRow, sweep))).toBeLessThanOrEqual(float32PlaneStorageTimeBound(sweep, edgeTurnOneHit!.normal));
+    }
+    expect(tileSeamNamedGaps).toContain("terrain-trace-native-rounding-non-vertical-unverified");
   });
 });
 
@@ -260,7 +274,7 @@ describe("terrain window border and corner quads on the served TERR of 15_20, 16
     expect(float32HexWord(row.time)).toBe(steps.timeAfterPullback);
     const hitTriangle = g15Window(servedCells()).quadAt(steps.windowQuad[0], steps.windowQuad[1])!.triangles[0];
     expect(hitTriangle.worldVertices.map(vertex => [vertex.x, vertex.y, vertex.z].map(float32HexWord))).toEqual(steps.hitTriangleWorldVertices);
-    const planeHit = terrainTrianglePlaneHit(hitTriangle.worldVertices, sweep, rules)!;
+    const planeHit = terrainTrianglePlaneHit(hitTriangle, sweep, rules)!;
     const hit = singleLineCheck(gateSetupWorld(row.file, servedCells()), sweep, rules);
     expect(hit).toMatchObject({ source: "terrain-heightmap", primitive: { kind: "terrain", tileId: "15_20", cellId: "15_20/chunk-3-3" } });
     const portWords: Record<keyof typeof sm3Source.stepAddresses, string | readonly string[]> = {
@@ -276,10 +290,30 @@ describe("terrain window border and corner quads on the served TERR of 15_20, 16
     expect(float32HexWord(hit!.time)).not.toBe(steps.exactPlaneTimeOfEarlierPort);
   });
 
+  it.each(sm3SeamPlaneSteps)("g15 line $g15Line runs the second triangle in the client's operand order and rejects it as the capture does", steps => {
+    const row = gateCase("sm1-g15.jsonl", steps.g15Line), sweep = gateCaseQuery(row), expected = steps.secondTriangle;
+    const [firstTriangle, secondTriangle] = g15Window(servedCells()).quadAt(steps.windowQuad[0], steps.windowQuad[1])!.triangles;
+    const raisedWords = (vertex: Vector3) => [vertex.x, vertex.y, Math.fround(vertex.z + sweep.extent.z)].map(float32HexWord);
+    expect(secondTriangle.worldVertices.map(raisedWords), sm3Source.secondTriangleStepAddresses.raisedCrossVertices).toEqual(expected.raisedCrossVertices);
+    const secondPlaneHit = terrainTrianglePlaneHit(secondTriangle, sweep, rules);
+    if (expected.outcome === "skipped-by-motion-epsilon") {
+      expect(secondPlaneHit, sm3Source.secondTriangleStepAddresses.motionEpsilonSkip).toBeNull();
+      return;
+    }
+    expect(raisedWords(secondTriangle.worldPlaneAnchor), sm3Source.secondTriangleStepAddresses.raisedPlaneAnchor).toEqual(expected.raisedPlaneAnchor);
+    expect([secondPlaneHit!.normal.x, secondPlaneHit!.normal.y, secondPlaneHit!.normal.z].map(float32HexWord)).toEqual(expected.normal);
+    expect(float32HexWord(secondPlaneHit!.planeDistance), sm3Source.secondTriangleStepAddresses.planeDistance).toBe(expected.planeDistance);
+    expect(float32HexWord(secondPlaneHit!.planePoint.z)).toBe(expected.planePointZ);
+    const firstHitLocation = pulledBackTerrainHitLocation(terrainTrianglePlaneHit(firstTriangle, sweep, rules)!, sweep, rules);
+    expect([float32SquaredDistanceFromSweepStart(secondPlaneHit!.planePoint, sweep), float32SquaredDistanceFromSweepStart(firstHitLocation, sweep)]
+      .map(float32HexWord), sm3Source.secondTriangleStepAddresses.squaredDistances).toEqual([expected.squaredDistanceOfPlanePoint, expected.squaredDistanceOfFirstHit]);
+  });
+
   it("retires terrain-window-seam-cliff-time and names the SM-3 envelope, edgeTurn 0 vertical traces, in the inspection gaps", () => {
     const gaps = gateSetupWorld("sm1-g15.jsonl", servedCells()).inspection().gaps;
     expect(gaps).not.toContain("terrain-window-seam-cliff-time");
-    expect(gaps).toEqual(expect.arrayContaining(["terrain-trace-native-rounding-edge-turn-one-unverified", "terrain-trace-native-rounding-non-vertical-unverified"]));
+    expect(gaps).toEqual(expect.arrayContaining(["terrain-trace-native-rounding-edge-turn-one-unverified", "terrain-trace-native-rounding-non-vertical-unverified",
+      "terrain-trace-second-triangle-accept-path-unverified"]));
   });
 
   it("g15 line 27 misses: the 15_20 row 255 border quad reaches 15_21 row 0 at Y 65536", () => {

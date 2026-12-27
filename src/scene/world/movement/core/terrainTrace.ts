@@ -1,9 +1,10 @@
 import {
-  crossProduct, dotProduct, float32Difference, float32Scaled, float32Sum, float32Vector, normalizeVector, subtractVectors, type Vector3,
+  crossProduct, dotProduct, float32Difference, float32Scaled, float32Sum, float32Vector, float32VectorSize, float32VectorSizeSquared, normalizeVector,
+  subtractVectors, type Vector3,
 } from "../../../../shared/math/vector3";
 import type { CollisionTerrainPlacement } from "./collisionCell";
-import { negateVector, type CollisionSweep } from "./collisionTrace";
-import type { MovementNativeRules } from "./movementRules";
+import { float32PointAlongSweep, float32SweepDelta, negateVector, type CollisionSweep } from "./collisionTrace";
+import { hitTimeAfterBackoff, type MovementNativeRules } from "./movementRules";
 import { safeNormal } from "./pawnBody";
 import type { TerrainQuadStep } from "./terrainSweepQuadWindow";
 
@@ -13,13 +14,17 @@ export interface TerrainFrame {
 }
 
 type TriangleVertices = readonly [Vector3, Vector3, Vector3];
+type TriangleVertexIndex = 0 | 1 | 2;
 
 export interface TerrainTriangle {
   readonly visible: boolean;
   readonly vertices: TriangleVertices;
   readonly worldVertices: TriangleVertices;
+  readonly worldPlaneAnchor: Vector3;
   readonly outwardEdgeNormals: readonly [Vector3, Vector3, Vector3];
 }
+
+export type TerrainTrianglePlane = Pick<TerrainTriangle, "worldVertices" | "worldPlaneAnchor">;
 
 export type TerrainQuadTriangles = readonly [TerrainTriangle, TerrainTriangle];
 
@@ -79,7 +84,7 @@ export const terrainLocalToWorld = (frame: TerrainFrame, local: Vector3): Vector
 export const terrainWorldToLocal = (frame: TerrainFrame, point: Vector3): Vector3 =>
   ({ x: point.x / frame.scale.x + frame.origin.x, y: point.y / frame.scale.y + frame.origin.y, z: point.z / frame.scale.z + frame.origin.z });
 
-function terrainTriangle(frame: TerrainFrame, visible: boolean, vertices: TriangleVertices): TerrainTriangle {
+function terrainTriangle(frame: TerrainFrame, visible: boolean, vertices: TriangleVertices, planeAnchorIndex: TriangleVertexIndex): TerrainTriangle {
   const faceNormal = normalizeVector(crossProduct(subtractVectors(vertices[1], vertices[0]), subtractVectors(vertices[2], vertices[0])));
   const upNormal = faceNormal.z < 0 ? negateVector(faceNormal) : faceNormal;
   const outwardEdgeNormal = (edgeIndex: number) => {
@@ -88,8 +93,9 @@ function terrainTriangle(frame: TerrainFrame, visible: boolean, vertices: Triang
     return dotProduct(edgeNormal, subtractVectors(oppositeVertex, edgeStart)) > 0 ? negateVector(edgeNormal) : edgeNormal;
   };
   const worldVertex = (vertex: Vector3) => float32Vector(terrainLocalToWorld(frame, vertex));
+  const worldVertices: TriangleVertices = [worldVertex(vertices[0]), worldVertex(vertices[1]), worldVertex(vertices[2])];
   return {
-    visible, vertices, worldVertices: [worldVertex(vertices[0]), worldVertex(vertices[1]), worldVertex(vertices[2])],
+    visible, vertices, worldVertices, worldPlaneAnchor: worldVertices[planeAnchorIndex],
     outwardEdgeNormals: [outwardEdgeNormal(0), outwardEdgeNormal(1), outwardEdgeNormal(2)],
   };
 }
@@ -97,18 +103,19 @@ function terrainTriangle(frame: TerrainFrame, visible: boolean, vertices: Triang
 export function terrainQuadTriangles(corners: TerrainQuadCorners, frame: TerrainFrame, visible: boolean, edgeTurned: boolean): TerrainQuadTriangles {
   const { corner00, corner10, corner01, corner11 } = corners;
   return edgeTurned
-    ? [terrainTriangle(frame, visible, [corner00, corner10, corner01]), terrainTriangle(frame, visible, [corner01, corner10, corner11])]
-    : [terrainTriangle(frame, visible, [corner00, corner10, corner11]), terrainTriangle(frame, visible, [corner11, corner01, corner00])];
+    ? [terrainTriangle(frame, visible, [corner00, corner10, corner01], 0), terrainTriangle(frame, visible, [corner01, corner10, corner11], 0)]
+    : [terrainTriangle(frame, visible, [corner00, corner10, corner11], 0), terrainTriangle(frame, visible, [corner00, corner11, corner01], 1)];
 }
 
-export function terrainTrianglePlaneHit(worldVertices: TriangleVertices, sweep: CollisionSweep, rules: MovementNativeRules): TerrainTrianglePlaneHit | null {
-  const { start, end, extent } = sweep;
+export function terrainTrianglePlaneHit(triangle: TerrainTrianglePlane, sweep: CollisionSweep, rules: MovementNativeRules): TerrainTrianglePlaneHit | null {
+  const { start, end, extent } = sweep, { worldVertices } = triangle;
   const raisedByExtent = (vertex: Vector3): Vector3 => ({ x: vertex.x, y: vertex.y, z: Math.fround(vertex.z + extent.z) });
   const first = raisedByExtent(worldVertices[0]), second = raisedByExtent(worldVertices[1]), third = raisedByExtent(worldVertices[2]);
   const normal = safeNormal(float32Vector(crossProduct(float32Difference(second, first), float32Difference(third, first))), rules);
   const direction = float32Difference(end, start);
   if (Math.fround(dotProduct(direction, normal)) >= -Math.fround(rules.terrainMotionEpsilon)) return null;
-  const planeDistance = Math.fround(normal.y * first.y + normal.x * first.x + normal.z * first.z);
+  const anchor = raisedByExtent(triangle.worldPlaneAnchor);
+  const planeDistance = Math.fround(normal.y * anchor.y + normal.x * anchor.x + normal.z * anchor.z);
   const line = float32Difference(start, end);
   const endAlongNormal = Math.fround(dotProduct(end, normal)), lineAlongNormal = Math.fround(dotProduct(normal, line));
   const timeFromEnd = Math.fround((planeDistance - endAlongNormal) / lineAlongNormal);
@@ -120,21 +127,34 @@ export function terrainTrianglePlaneHit(worldVertices: TriangleVertices, sweep: 
 const dotWithOffsetFromLiftedVertex = (direction: Vector3, point: Vector3, vertex: Vector3, liftHeight: number): number =>
   direction.x * (point.x - vertex.x) + direction.y * (point.y - vertex.y) + direction.z * (point.z - (vertex.z + liftHeight));
 
+const collidingTrianglePlaneHit = (triangle: TerrainTriangle, sweep: CollisionSweep, rules: MovementNativeRules) =>
+  triangle.visible || !rules.terrainHolesDropCollision ? terrainTrianglePlaneHit(triangle, sweep, rules) : null;
+
+function acceptedTriangleHit(triangle: TerrainTriangle, planeHit: TerrainTrianglePlaneHit | null, local: TerrainLocalSweepFrame): TerrainTrianglePlaneHit | null {
+  if (planeHit === null || planeHit.time < 0 || planeHit.time > 1) return null;
+  const hitPoint = terrainWorldToLocal(local.frame, planeHit.planePoint);
+  const insideEdges = triangle.outwardEdgeNormals.every((edgeNormal, edgeIndex) =>
+    dotWithOffsetFromLiftedVertex(edgeNormal, hitPoint, triangle.vertices[edgeIndex]!, local.extent.z) <= local.extent.x);
+  return insideEdges ? planeHit : null;
+}
+
+export function pulledBackTerrainHitLocation(hit: TerrainTrianglePlaneHit, sweep: CollisionSweep, rules: MovementNativeRules): Vector3 {
+  const traceLength = float32VectorSize(float32SweepDelta(sweep));
+  return float32PointAlongSweep(sweep, hitTimeAfterBackoff(rules.backoff.terrain, hit.time, traceLength));
+}
+
+export const float32SquaredDistanceFromSweepStart = (point: Vector3, sweep: CollisionSweep) => float32VectorSizeSquared(float32Difference(point, sweep.start));
+
 function earliestQuadTriangleHit(quad: TerrainSweepQuad, local: TerrainLocalSweepFrame, sweep: CollisionSweep,
   rules: MovementNativeRules): TerrainTrianglePlaneHit | null {
-  let earliest: TerrainTrianglePlaneHit | null = null;
-  for (const triangle of quad.triangles) {
-    if (!triangle.visible && rules.terrainHolesDropCollision) continue;
-    const planeHit = terrainTrianglePlaneHit(triangle.worldVertices, sweep, rules);
-    if (planeHit === null) continue;
-    const { time } = planeHit;
-    if (time < 0 || time > 1 || (earliest !== null && time >= earliest.time)) continue;
-    const hitPoint = terrainWorldToLocal(local.frame, planeHit.planePoint);
-    const insideEdges = triangle.outwardEdgeNormals.every((edgeNormal, edgeIndex) =>
-      dotWithOffsetFromLiftedVertex(edgeNormal, hitPoint, triangle.vertices[edgeIndex]!, local.extent.z) <= local.extent.x);
-    if (insideEdges) earliest = planeHit;
-  }
-  return earliest;
+  const [firstTriangle, secondTriangle] = quad.triangles;
+  const firstHit = acceptedTriangleHit(firstTriangle, collidingTrianglePlaneHit(firstTriangle, sweep, rules), local);
+  const secondPlaneHit = collidingTrianglePlaneHit(secondTriangle, sweep, rules);
+  if (firstHit === null) return acceptedTriangleHit(secondTriangle, secondPlaneHit, local);
+  if (secondPlaneHit === null) return firstHit;
+  const firstHitDistance = float32SquaredDistanceFromSweepStart(pulledBackTerrainHitLocation(firstHit, sweep, rules), sweep);
+  if (float32SquaredDistanceFromSweepStart(secondPlaneHit.planePoint, sweep) >= firstHitDistance) return firstHit;
+  return acceptedTriangleHit(secondTriangle, secondPlaneHit, local) ?? firstHit;
 }
 
 export function sweepTerrainQuads<Quad extends TerrainSweepQuad>(quadAt: (column: number, row: number) => Quad | null, steps: readonly TerrainQuadStep[],
