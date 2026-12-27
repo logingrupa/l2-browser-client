@@ -8,7 +8,7 @@ import { loadChunkCollisionCell } from "./movement/loadCollisionCells";
 import { loadChunkBsp, loadChunkTerrain, loadTileModelTemplate, type LoadedChunkTerrain } from "./nativeTileChunkContents";
 import { collisionCellTerrainFootprint, sameCollisionFootprint } from "./nativeTileChunkFootprints";
 import { instantiateNativeModelPlacements, type NativeModelInstance } from "./nativeModelPlacements";
-import type { LoadedResidencyChunk, ResidencyChunk, ResidencyChunkContainer } from "./nativeTileChunkResidency";
+import type { LoadedResidencyChunk, ResidencyChunk, ResidencyChunkCollision, ResidencyChunkContainer } from "./nativeTileChunkResidency";
 import type { NativeTileChunkManifest, NativeTileChunkModel, NativeTileChunkPlacement } from "./nativeTileChunkManifest";
 import type { ResidencyTile } from "./nativeTileResidencyTiles";
 
@@ -79,21 +79,31 @@ function chunkContainer(parts: readonly AssetContainer[]): ResidencyChunkContain
 
 const drawnMeshes = (meshes: readonly AbstractMesh[]) => meshes.filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0);
 
-export async function loadResidencyChunk(scene: Scene, tile: ResidencyTile, templates: TileModelTemplates, chunk: ResidencyChunk,
-  signal: AbortSignal): Promise<LoadedTileResidencyChunk> {
+function residencyChunkManifest(tile: ResidencyTile, chunk: ResidencyChunk): NativeTileChunkManifest {
   const chunkManifest = tile.chunkManifestsById.get(chunk.chunkId);
   if (chunkManifest === undefined) throw new Error(`Native tile ${tile.tileId} lists no chunk ${chunk.chunkId}.`);
+  return chunkManifest;
+}
+
+export async function loadResidencyChunkCollision(tile: ResidencyTile, chunk: ResidencyChunk, signal: AbortSignal): Promise<ResidencyChunkCollision> {
+  const chunkManifest = residencyChunkManifest(tile, chunk);
   if (chunkManifest.collision === null) {
     throw new Error(chunkManifest.gaps.find(row => row.step === "collision")?.reason ?? chunkCollisionAbsentReason);
   }
+  const [collisionCell, collisionTile] = await Promise.all([loadChunkCollisionCell(chunkManifest, signal), tile.collisionTile()]);
+  signal.throwIfAborted();
+  const decodedFootprint = collisionCellTerrainFootprint(collisionCell);
+  if (decodedFootprint !== null && !sameCollisionFootprint(decodedFootprint, tile.expectedSourceFootprints.get(chunk.chunkId)!)) {
+    throw new Error(`Native tile chunk ${chunk.cellId} collision terrain differs from its sector range footprint.`);
+  }
+  return { collisionCell, collisionTile };
+}
+
+export async function loadResidencyChunk(scene: Scene, tile: ResidencyTile, templates: TileModelTemplates, chunk: ResidencyChunk,
+  signal: AbortSignal): Promise<LoadedTileResidencyChunk> {
+  const chunkManifest = residencyChunkManifest(tile, chunk);
   const parts: AssetContainer[] = [];
   try {
-    const [cell, collisionTile] = await Promise.all([loadChunkCollisionCell(chunkManifest, signal), tile.collisionTile()]);
-    signal.throwIfAborted();
-    const decodedFootprint = collisionCellTerrainFootprint(cell);
-    if (decodedFootprint !== null && !sameCollisionFootprint(decodedFootprint, tile.expectedSourceFootprints.get(chunk.chunkId)!)) {
-      throw new Error(`Native tile chunk ${chunk.cellId} collision terrain differs from its sector range footprint.`);
-    }
     const terrain = chunkManifest.terrain === null ? null : await loadChunkTerrain(scene, chunkManifest, chunkManifest.terrain, signal);
     if (terrain !== null) parts.push(terrain.container);
     const bsp = chunkManifest.bsp === null ? null : await loadChunkBsp(scene, tile.tileId, chunk.chunkId, chunkManifest.bsp, signal);
@@ -106,7 +116,7 @@ export async function loadResidencyChunk(scene: Scene, tile: ResidencyTile, temp
     const instanceMeshes = instances.flatMap(instance => instance.root.getChildMeshes());
     return {
       container: chunkContainer(parts), terrainMeshes: terrain?.meshes ?? [], visualMeshes: [...drawnMeshes(bsp?.chunk.meshes ?? []), ...drawnMeshes(instanceMeshes)],
-      collisionCell: cell, collisionTile, chunkManifest, terrain, bspChunk: bsp?.chunk ?? null, instances,
+      chunkManifest, terrain, bspChunk: bsp?.chunk ?? null, instances,
     };
   } catch (error) {
     for (const part of parts) part.dispose();

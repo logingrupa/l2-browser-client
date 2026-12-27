@@ -7,7 +7,7 @@ import { servedTerrainBorder, servedTerrainBorderCell, servedTerrainBorderOwners
 import { sm1MainTerrain } from "../fixtures/movement/sm1TerrainWindowFixtures";
 import { sm1BorderWalks } from "../fixtures/movement/sm1BorderWalkFixtures";
 
-const mainTileId = "20_20", westTileId = "19_20";
+const mainTileId = "20_20", westTileId = "19_20", eastChunkId = "chunk-0-2", westChunkId = "chunk-3-2";
 const windowOneAnchor = { x: 8192, y: 90112 };
 const seamRowY = 82100;
 const lastWalkingFrameBeforeStrip = { x: 32.40556335449219, z: -3582.249755859375 };
@@ -18,14 +18,15 @@ const framesToMiss = 3;
 const localPlayerId = "local-player";
 const walkSpeeds = { walk: 80, run: 115 };
 
-const eastCell = servedTerrainBorderCell(mainTileId), westCell = servedTerrainBorderCell(westTileId);
+const eastCell = servedTerrainBorderCell(mainTileId, eastChunkId), westCell = servedTerrainBorderCell(westTileId, westChunkId);
+const eastOwnership = servedTerrainBorderOwnership(mainTileId, eastChunkId), westOwnership = servedTerrainBorderOwnership(westTileId, westChunkId);
 
 function seamWorld(): CollisionWorld {
   const world = createCollisionWorld();
-  world.requireCell(eastCell.cellId, servedTerrainBorderOwnership(mainTileId));
+  world.requireCell(eastCell.cellId, eastOwnership);
   world.addCell(eastCell.cellId, eastCell);
-  world.requireCell(westCell.cellId, servedTerrainBorderOwnership(westTileId));
-  const levelCells = [eastCell, westCell].map(cell => ({ cellId: cell.cellId, tileId: cell.tileId, ownership: servedTerrainBorderOwnership(cell.tileId) }));
+  world.requireCell(westCell.cellId, westOwnership);
+  const levelCells = [{ cellId: eastCell.cellId, tileId: mainTileId, ownership: eastOwnership }, { cellId: westCell.cellId, tileId: westTileId, ownership: westOwnership }];
   world.setLevelScope({ ...singleTileLevelScope(mainTileId, sm1MainTerrain(mainTileId), windowOneAnchor, levelCells), attachedTileIds: [westTileId] });
   return world;
 }
@@ -45,8 +46,8 @@ function westwardPawn(world: CollisionWorld, startX: number) {
 describe("seam owner cell readiness on the w3 east to west leg (world-tile-border Step 2 integration run)", () => {
   it("replays the served 19_20 and 20_20 seam cells of the integration store on window (-8192, 73728)", () => {
     expect(servedTerrainBorder.catalogSha256).toMatch(/^75c84c6e/);
-    expect(servedTerrainBorder.cells.filter(cell => cell.tileId === westTileId || cell.tileId === mainTileId).map(cell => [cell.tileId, cell.payloadSha256.slice(0, 8)]))
-      .toEqual([[westTileId, "307fd9b0"], [mainTileId, "208f2b13"]]);
+    expect(servedTerrainBorder.cells.filter(cell => [westChunkId, eastChunkId].includes(cell.chunkId) && [westTileId, mainTileId].includes(cell.tileId))
+      .map(cell => [cell.tileId, cell.payloadSha256.slice(0, 8)])).toEqual([[westTileId, "307fd9b0"], [mainTileId, "208f2b13"]]);
     expect(seamWorld().terrainWindowPlacement()!.origin).toEqual({ x: -8192, y: 73728 });
     const leg = sm1BorderWalks.walks.find(walk => walk.file === "sm1-w3.jsonl")!.legs.find(candidate => candidate.label === "east to west")!;
     expect([leg.start[1], leg.to[1]]).toEqual([seamRowY, seamRowY]);

@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { AssetContainer } from "@babylonjs/core/assetContainer";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
-import { createTileModelTemplates, loadResidencyChunk } from "../../src/scene/world/loadResidencyChunk";
+import { createTileModelTemplates, loadResidencyChunk, loadResidencyChunkCollision } from "../../src/scene/world/loadResidencyChunk";
 import type { CollisionCell } from "../../src/scene/world/movement/core/collisionCell";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { loadChunkCollisionCell } from "../../src/scene/world/movement/loadCollisionCells";
@@ -84,18 +84,30 @@ describe("residency chunk loading", () => {
     return container;
   }
 
+  const residencyChunk: ResidencyChunk = { tileId, chunkId, cellId, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 }, ownership: null };
   const startLoad = (manifest: NativeTileChunkManifest, expectedCell: CollisionCell, signal = new AbortController().signal) =>
-    loadResidencyChunk(scene, residencyTile(manifest, expectedCell), createTileModelTemplates(scene, signal),
-      { tileId, chunkId, cellId, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 }, ownership: null }, signal);
+    loadResidencyChunk(scene, residencyTile(manifest, expectedCell), createTileModelTemplates(scene, signal), residencyChunk, signal);
+  const startCollisionLoad = (manifest: NativeTileChunkManifest, expectedCell: CollisionCell, signal = new AbortController().signal) =>
+    loadResidencyChunkCollision(residencyTile(manifest, expectedCell), residencyChunk, signal);
 
-  it("builds terrain, decoded collision and model instances, and lists only the instance meshes as visual", async () => {
+  it("loads the decoded collision cell with its tile tree and nothing visual", async () => {
     const manifest = chunkManifest(), cell = decodeCell(mixedChunkArrays());
     vi.mocked(loadChunkCollisionCell).mockResolvedValue(cell);
+    const collision = await startCollisionLoad(manifest, cell);
+    expect(collision.collisionCell).toBe(cell);
+    expect(collision.collisionTile.tileId).toBe(tileId);
+    expect(loadChunkTerrain).not.toHaveBeenCalled();
+    expect(loadChunkBsp).not.toHaveBeenCalled();
+    expect(loadTileModelTemplate).not.toHaveBeenCalled();
+  });
+
+  it("builds terrain and model instances without the collision payload, and lists only the instance meshes as visual", async () => {
+    const manifest = chunkManifest(), cell = decodeCell(mixedChunkArrays());
     const terrain = terrainPart(manifest);
     vi.mocked(loadChunkTerrain).mockResolvedValue(terrain);
     vi.mocked(loadTileModelTemplate).mockResolvedValue(modelTemplate());
     const loaded = await startLoad(manifest, cell);
-    expect(loaded.collisionCell).toBe(cell);
+    expect(loadChunkCollisionCell).not.toHaveBeenCalled();
     expect(loaded.terrainMeshes).toEqual(terrain.meshes);
     expect(loaded.instances.map(instance => instance.source.id)).toEqual(["interlude:00_00.StaticMeshActor1"]);
     expect(loaded.visualMeshes).toHaveLength(1);
@@ -108,31 +120,33 @@ describe("residency chunk loading", () => {
   it("refuses a chunk without collision with its collision gap reason and fetches nothing", async () => {
     const manifest = chunkManifest({ collision: null,
       gaps: [{ key: "collision", part: "world", step: "collision", status: "gap", reason: "collision-volume-unsupported" }] });
-    await expect(startLoad(manifest, decodeCell(mixedChunkArrays()))).rejects.toThrow("collision-volume-unsupported");
-    await expect(startLoad(chunkManifest({ collision: null }), decodeCell(mixedChunkArrays()))).rejects.toThrow("chunk-collision-resource-absent");
+    await expect(startCollisionLoad(manifest, decodeCell(mixedChunkArrays()))).rejects.toThrow("collision-volume-unsupported");
+    await expect(startCollisionLoad(chunkManifest({ collision: null }), decodeCell(mixedChunkArrays()))).rejects.toThrow("chunk-collision-resource-absent");
     expect(loadChunkCollisionCell).not.toHaveBeenCalled();
   });
 
-  it("refuses a collision cell whose terrain footprint differs from the sector range footprint before loading terrain", async () => {
+  it("refuses a collision cell whose terrain footprint differs from the sector range footprint", async () => {
     const manifest = chunkManifest();
     vi.mocked(loadChunkCollisionCell).mockResolvedValue(decodeCell(mixedChunkArrays()));
     const shifted = decodeCell(mixedChunkArrays());
     const expected: CollisionCell = { ...shifted, terrain: { ...shifted.terrain!, firstColumn: shifted.terrain!.firstColumn + 1 } };
-    await expect(startLoad(manifest, expected)).rejects.toThrow(`Native tile chunk ${cellId} collision terrain differs from its sector range footprint.`);
-    expect(loadChunkTerrain).not.toHaveBeenCalled();
+    await expect(startCollisionLoad(manifest, expected)).rejects.toThrow(`Native tile chunk ${cellId} collision terrain differs from its sector range footprint.`);
   });
 
   it("accepts a collision cell without terrain against any sector range footprint", async () => {
-    const manifest = chunkManifest({ terrain: null, models: [] });
-    vi.mocked(loadChunkCollisionCell).mockResolvedValue(decodeCell(emptyChunkArrays()));
-    const loaded = await startLoad(manifest, decodeCell(mixedChunkArrays()));
+    const emptyCell = decodeCell(emptyChunkArrays());
+    vi.mocked(loadChunkCollisionCell).mockResolvedValue(emptyCell);
+    expect((await startCollisionLoad(chunkManifest({ terrain: null, models: [] }), decodeCell(mixedChunkArrays()))).collisionCell).toBe(emptyCell);
+  });
+
+  it("builds a chunk without terrain with no terrain part", async () => {
+    const loaded = await startLoad(chunkManifest({ terrain: null, models: [] }), decodeCell(mixedChunkArrays()));
     expect(loaded.terrain).toBeNull();
     loaded.container.dispose();
   });
 
   it("disposes the terrain already built when a model template fails", async () => {
     const manifest = chunkManifest(), cell = decodeCell(mixedChunkArrays());
-    vi.mocked(loadChunkCollisionCell).mockResolvedValue(cell);
     const terrain = terrainPart(manifest);
     vi.mocked(loadChunkTerrain).mockResolvedValue(terrain);
     vi.mocked(loadTileModelTemplate).mockRejectedValue(new Error("model archive absent"));
@@ -142,7 +156,6 @@ describe("residency chunk loading", () => {
 
   it("disposes the terrain already built and instantiates nothing when the load is aborted while templates load", async () => {
     const manifest = chunkManifest(), cell = decodeCell(mixedChunkArrays()), abort = new AbortController();
-    vi.mocked(loadChunkCollisionCell).mockResolvedValue(cell);
     const terrain = terrainPart(manifest);
     vi.mocked(loadChunkTerrain).mockResolvedValue(terrain);
     vi.mocked(loadTileModelTemplate).mockImplementation(async () => { abort.abort(); return modelTemplate(); });
