@@ -63,8 +63,8 @@ interface Sm1HeightColumns {
   readonly eastColumn0: readonly number[];
   readonly west: { readonly location: SourceTriple; readonly scale: SourceTriple };
   readonly east: { readonly location: SourceTriple; readonly scale: SourceTriple };
-  readonly largestDifference: { readonly row: number; readonly difference: number };
-  readonly atY81920: { readonly row: number; readonly westZ: number; readonly eastZ: number; readonly difference: number };
+  readonly largestDifference: { readonly row: number; readonly west: number; readonly east: number; readonly difference: number };
+  readonly atY81920: { readonly row: number; readonly west: number; readonly east: number; readonly westZ: number; readonly eastZ: number; readonly difference: number };
 }
 
 const fixtureUrl = (fileName: string) => new URL(`./${fileName}`, import.meta.url);

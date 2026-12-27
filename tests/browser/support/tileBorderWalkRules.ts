@@ -1,4 +1,4 @@
-import type { tileSeamNamedGaps } from "../../../src/scene/world/movement/core/terrainWindowPlacement";
+import type { terrainWindowBorderQuadEdgeBitUnservedGap } from "../../../src/scene/world/movement/core/terrainWindowPlacement";
 import type { Sm1WalkTick } from "../../fixtures/movement/sm1BorderWalkFixtures";
 
 type SourcePair = readonly [number, number];
@@ -49,7 +49,7 @@ export interface TileBorderFallCheck {
 }
 
 export const unrealPhysicsWalking = 1;
-export const borderQuadEdgeBitUnservedGap: (typeof tileSeamNamedGaps)[number] = "terrain-window-border-quad-edge-bit-unserved";
+export const borderQuadEdgeBitUnservedGap: typeof terrainWindowBorderQuadEdgeBitUnservedGap = "terrain-window-border-quad-edge-bit-unserved";
 
 export const firstVertexCoordinate = (location: number, scale: number, size: number) => location - Math.floor(size / 2) * scale;
 export const lastVertexCoordinate = (location: number, scale: number, size: number) => location + (size - 1 - Math.floor(size / 2)) * scale;
@@ -63,7 +63,7 @@ export function tileSeamStrip(westLocationX: number, eastLocationX: number, scal
 export const isInsideStrip = (strip: TileSeamStrip, x: number) => x >= strip.westX && x < strip.eastX;
 
 export function borderQuadEdgeBitsServed(gaps: readonly string[], stripOwnerCellId: string): boolean {
-  return !gaps.includes(borderQuadEdgeBitUnservedGap) && !gaps.includes(`${borderQuadEdgeBitUnservedGap}:${stripOwnerCellId}`);
+  return !gaps.includes(`${borderQuadEdgeBitUnservedGap}:${stripOwnerCellId}`);
 }
 
 const sameFloorMiss = (left: BorderWalkFloorMiss | null, right: BorderWalkFloorMiss | null) => JSON.stringify(left) === JSON.stringify(right);

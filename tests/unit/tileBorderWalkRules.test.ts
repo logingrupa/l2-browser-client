@@ -79,9 +79,9 @@ describe("tile border walk rules", () => {
     expect(seamCrossingFindings(westwardCheck([walkingFrame(500, 100)], true))).toEqual(["no sampled frame lies in the seam band X -384..384"]);
   });
 
-  it("switches the border quad bits on only when the page names neither the strip gap nor the strip owner cell gap", () => {
-    expect(tileSeamNamedGaps).toContain(borderQuadEdgeBitUnservedGap);
-    expect(borderQuadEdgeBitsServed([borderQuadEdgeBitUnservedGap], "19_20/chunk-3-2")).toBe(false);
+  it("switches the border quad bits on exactly when the page does not name the strip owner cell gap", () => {
+    expect(tileSeamNamedGaps).not.toContain(borderQuadEdgeBitUnservedGap);
+    expect(borderQuadEdgeBitsServed([...tileSeamNamedGaps], "19_20/chunk-3-2")).toBe(true);
     expect(borderQuadEdgeBitsServed([`${borderQuadEdgeBitUnservedGap}:19_20/chunk-3-2`], "19_20/chunk-3-2")).toBe(false);
     expect(borderQuadEdgeBitsServed([`${borderQuadEdgeBitUnservedGap}:19_20/chunk-3-1`], "19_20/chunk-3-2")).toBe(true);
   });

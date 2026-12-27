@@ -1,0 +1,310 @@
+{
+  "schemaVersion": 1,
+  "kind": "served-terrain-border-vertices",
+  "storeRoot": "C:/Users/rolan/.t3/worktrees/l2-browser-client/autonomous-roadmap/artifacts/lane-store/integration",
+  "catalog": "/l2/catalog.json",
+  "catalogSha256": "75c84c6e64ef0ed4875cbce3b26a34454be7d0ad61b855dec3b3b68f34d14378",
+  "catalogSha256Source": "reseal-20261227/world-publish.out union integration step",
+  "readBy": "C:/laragon/l2b-orchestration/autonomous-roadmap/skill-cast/read_served_border_vertices.mjs, read-only, exact paths through the catalog",
+  "cells": [
+    {
+      "tileId": "15_20",
+      "chunkId": "chunk-3-3",
+      "catalogTileManifest": "/l2/tiles/0a7798914ab19370f33f1b58e2983bcba492cab28181142e372eb2ed7cc32464/tile.json",
+      "tileManifestSha256": "0a7798914ab19370f33f1b58e2983bcba492cab28181142e372eb2ed7cc32464",
+      "chunkManifest": "/l2/maps/22640fb25243a8c8c3a7ff8b82cef7228a0d40ec6709cc81fcf3bb41c2b462da/native-tile-chunk-runtime/manifest.json",
+      "chunkManifestSha256": "22640fb25243a8c8c3a7ff8b82cef7228a0d40ec6709cc81fcf3bb41c2b462da",
+      "collisionAsset": "/l2/maps/f9fa75c7eaef5a04313cfe3b4292b32060eed0e3e0344756ae0c5853790205df/native-tile-chunk-collision/asset.json",
+      "collisionAssetSha256": "f9fa75c7eaef5a04313cfe3b4292b32060eed0e3e0344756ae0c5853790205df",
+      "payload": "/l2/maps/f9fa75c7eaef5a04313cfe3b4292b32060eed0e3e0344756ae0c5853790205df/native-tile-chunk-collision/payload.bin",
+      "payloadSha256": "8ef7f873b8eb894c64cd7748eae302c2498458c57ede8981064c8acc6b397659",
+      "converterVersion": "collision_step.py:8",
+      "location": [
+        -147456,
+        81920,
+        -160.65130615234375
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ],
+      "vertexRectangle": [
+        192,
+        192,
+        64,
+        64
+      ],
+      "vertices": [
+        [
+          254,
+          254,
+          16384
+        ],
+        [
+          255,
+          254,
+          16384
+        ],
+        [
+          254,
+          255,
+          16384
+        ],
+        [
+          255,
+          255,
+          16384
+        ]
+      ],
+      "quads": [
+        [
+          254,
+          254,
+          1,
+          0
+        ]
+      ],
+      "lastColumnEdgeTurn": [
+        [
+          254,
+          0
+        ]
+      ],
+      "lastRowEdgeTurn": [
+        [
+          254,
+          0
+        ],
+        [
+          255,
+          0
+        ]
+      ]
+    },
+    {
+      "tileId": "16_20",
+      "chunkId": "chunk-0-3",
+      "catalogTileManifest": "/l2/tiles/556232c2614a3201b260090d55f2e25695d737cfdeec0d9618d196bda2b24cf3/tile.json",
+      "tileManifestSha256": "556232c2614a3201b260090d55f2e25695d737cfdeec0d9618d196bda2b24cf3",
+      "chunkManifest": "/l2/maps/3a70a534e17f1e9f803edc521c697650111708dee33974234493d1a4153ad484/native-tile-chunk-runtime/manifest.json",
+      "chunkManifestSha256": "3a70a534e17f1e9f803edc521c697650111708dee33974234493d1a4153ad484",
+      "collisionAsset": "/l2/maps/cdf0bdffb9662c8c6f5b9517dc533b924803fb010dcd3dba7a638f76ab3b19e8/native-tile-chunk-collision/asset.json",
+      "collisionAssetSha256": "cdf0bdffb9662c8c6f5b9517dc533b924803fb010dcd3dba7a638f76ab3b19e8",
+      "payload": "/l2/maps/cdf0bdffb9662c8c6f5b9517dc533b924803fb010dcd3dba7a638f76ab3b19e8/native-tile-chunk-collision/payload.bin",
+      "payloadSha256": "50a41ce602d67a1aee9a0e1c1a22a830dd57f9178cb1051d28f84e83f308436a",
+      "converterVersion": "collision_step.py:8",
+      "location": [
+        -114688,
+        81920,
+        -160.65127563476562
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ],
+      "vertexRectangle": [
+        0,
+        192,
+        65,
+        64
+      ],
+      "vertices": [
+        [
+          0,
+          254,
+          20224
+        ],
+        [
+          0,
+          255,
+          20224
+        ]
+      ],
+      "quads": [],
+      "lastColumnEdgeTurn": [],
+      "lastRowEdgeTurn": []
+    },
+    {
+      "tileId": "15_21",
+      "chunkId": "chunk-3-0",
+      "catalogTileManifest": "/l2/tiles/da66f9ab76a1b9935f640dd7b1e4d8146252dab60d6d3a4768402b514ad32366/tile.json",
+      "tileManifestSha256": "da66f9ab76a1b9935f640dd7b1e4d8146252dab60d6d3a4768402b514ad32366",
+      "chunkManifest": "/l2/maps/e5e6269daf3fe92c41b130557c234eb13ff8ab8872945a33998a2a6093eb9014/native-tile-chunk-runtime/manifest.json",
+      "chunkManifestSha256": "e5e6269daf3fe92c41b130557c234eb13ff8ab8872945a33998a2a6093eb9014",
+      "collisionAsset": "/l2/maps/59f8c8cd9f352bc88cb0fb82d3450c71b1308ff2e5c7c0d9d587bc8304536d29/native-tile-chunk-collision/asset.json",
+      "collisionAssetSha256": "59f8c8cd9f352bc88cb0fb82d3450c71b1308ff2e5c7c0d9d587bc8304536d29",
+      "payload": "/l2/maps/59f8c8cd9f352bc88cb0fb82d3450c71b1308ff2e5c7c0d9d587bc8304536d29/native-tile-chunk-collision/payload.bin",
+      "payloadSha256": "eb79b7f7c42f7c90713a38f84061afda33aa3cc5370c145debc04ec83dcbf1f9",
+      "converterVersion": "collision_step.py:8",
+      "location": [
+        -147456,
+        81920,
+        -160.65130615234375
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ],
+      "vertexRectangle": [
+        192,
+        0,
+        64,
+        65
+      ],
+      "vertices": [
+        [
+          254,
+          0,
+          16384
+        ],
+        [
+          255,
+          0,
+          16384
+        ]
+      ],
+      "quads": [],
+      "lastColumnEdgeTurn": [],
+      "lastRowEdgeTurn": []
+    },
+    {
+      "tileId": "16_21",
+      "chunkId": "chunk-0-0",
+      "catalogTileManifest": "/l2/tiles/8d3ed30abd444468a927a57a9927318a100ee8c4052cf8083e98fc660aeebf37/tile.json",
+      "tileManifestSha256": "8d3ed30abd444468a927a57a9927318a100ee8c4052cf8083e98fc660aeebf37",
+      "chunkManifest": "/l2/maps/828c9ac6d5e2e6f4852e8687c034a891ff7e6455f9baa760085d1c45e257479d/native-tile-chunk-runtime/manifest.json",
+      "chunkManifestSha256": "828c9ac6d5e2e6f4852e8687c034a891ff7e6455f9baa760085d1c45e257479d",
+      "collisionAsset": "/l2/maps/f103f432a5238e0d4bdd18db9dea36e3cc9cb1e32f0b52a35c5f368c81e78d37/native-tile-chunk-collision/asset.json",
+      "collisionAssetSha256": "f103f432a5238e0d4bdd18db9dea36e3cc9cb1e32f0b52a35c5f368c81e78d37",
+      "payload": "/l2/maps/f103f432a5238e0d4bdd18db9dea36e3cc9cb1e32f0b52a35c5f368c81e78d37/native-tile-chunk-collision/payload.bin",
+      "payloadSha256": "0b8c50a18693190b287533df5e6d5a5383d571d9f9985c38f1535574dc43d483",
+      "converterVersion": "collision_step.py:8",
+      "location": [
+        -114688,
+        114688,
+        160.65127563476562
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ],
+      "vertexRectangle": [
+        0,
+        0,
+        65,
+        65
+      ],
+      "vertices": [
+        [
+          0,
+          0,
+          20224
+        ]
+      ],
+      "quads": [],
+      "lastColumnEdgeTurn": [],
+      "lastRowEdgeTurn": []
+    },
+    {
+      "tileId": "20_21",
+      "chunkId": "chunk-1-0",
+      "catalogTileManifest": "/l2/tiles/ce42633feb666bf57518d03925d3c14d570f237b3146b59a3b6df582a15bec55/tile.json",
+      "tileManifestSha256": "ce42633feb666bf57518d03925d3c14d570f237b3146b59a3b6df582a15bec55",
+      "chunkManifest": "/l2/maps/81b97690bf7a9f2ae14b977907d3f01ffbc4920f8f214175edc1b79edc9ab9da/native-tile-chunk-runtime/manifest.json",
+      "chunkManifestSha256": "81b97690bf7a9f2ae14b977907d3f01ffbc4920f8f214175edc1b79edc9ab9da",
+      "collisionAsset": "/l2/maps/3bcbfa99421232801b34f1c91f43f8913a7bbd411b3c8e5a5462552c2d09e65c/native-tile-chunk-collision/asset.json",
+      "collisionAssetSha256": "3bcbfa99421232801b34f1c91f43f8913a7bbd411b3c8e5a5462552c2d09e65c",
+      "payload": "/l2/maps/3bcbfa99421232801b34f1c91f43f8913a7bbd411b3c8e5a5462552c2d09e65c/native-tile-chunk-collision/payload.bin",
+      "payloadSha256": "7c177f12a8025af93262de83001e6c6c0cc11db351d17c07f5f5014e87d12257",
+      "converterVersion": "collision_step.py:8",
+      "location": [
+        16384,
+        114688,
+        160.65127563476562
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ],
+      "vertexRectangle": [
+        64,
+        0,
+        65,
+        65
+      ],
+      "vertices": [
+        [
+          100,
+          61,
+          19690
+        ],
+        [
+          101,
+          61,
+          19614
+        ],
+        [
+          100,
+          62,
+          19606
+        ],
+        [
+          101,
+          62,
+          19594
+        ],
+        [
+          100,
+          63,
+          19567
+        ],
+        [
+          101,
+          63,
+          19518
+        ]
+      ],
+      "quads": [
+        [
+          100,
+          61,
+          1,
+          1
+        ],
+        [
+          100,
+          62,
+          1,
+          1
+        ]
+      ],
+      "lastColumnEdgeTurn": [],
+      "lastRowEdgeTurn": []
+    }
+  ]
+}

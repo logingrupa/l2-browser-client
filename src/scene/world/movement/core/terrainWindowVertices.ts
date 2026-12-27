@@ -39,8 +39,32 @@ const cellQuadIndexOf = (terrain: CollisionTerrain, columnInCell: number, rowInC
 const coversVertex = (terrain: CollisionTerrain, tileColumn: number, tileRow: number) =>
   tileColumn >= terrain.firstColumn && tileColumn < terrain.firstColumn + terrain.columns && tileRow >= terrain.firstRow && tileRow < terrain.firstRow + terrain.rows;
 
-const coversQuad = (terrain: CollisionTerrain, tileColumn: number, tileRow: number) =>
-  tileColumn >= terrain.firstColumn && tileColumn < terrain.firstColumn + terrain.columns - 1 && tileRow >= terrain.firstRow && tileRow < terrain.firstRow + terrain.rows - 1;
+const ownsQuadOnAxis = (firstVertex: number, vertexCount: number, quadIndex: number, heightmapSize: number) =>
+  quadIndex >= firstVertex && (quadIndex < firstVertex + vertexCount - 1 || (quadIndex === heightmapSize - 1 && quadIndex === firstVertex + vertexCount - 1));
+
+const ownsQuad = (terrain: CollisionTerrain, tileColumn: number, tileRow: number) =>
+  ownsQuadOnAxis(terrain.firstColumn, terrain.columns, tileColumn, terrain.heightmapWidth) && ownsQuadOnAxis(terrain.firstRow, terrain.rows, tileRow, terrain.heightmapHeight);
+
+interface OwnedQuadBits {
+  readonly cellQuadIndex: number;
+  readonly visible: boolean;
+  readonly edgeTurned: boolean;
+}
+
+function ownedQuadBits(terrain: CollisionTerrain, tileColumn: number, tileRow: number): OwnedQuadBits | null {
+  const columnInCell = tileColumn - terrain.firstColumn, rowInCell = tileRow - terrain.firstRow;
+  const onLastColumn = tileColumn === terrain.heightmapWidth - 1, onLastRow = tileRow === terrain.heightmapHeight - 1;
+  if (!onLastColumn && !onLastRow) {
+    const cellQuadIndex = cellQuadIndexOf(terrain, columnInCell, rowInCell);
+    return { cellQuadIndex, visible: terrain.quadVisibility[cellQuadIndex] === 1, edgeTurned: terrain.edgeTurn[cellQuadIndex] === 1 };
+  }
+  const border = terrain.windowBorderEdgeTurn;
+  if (border.status === "unserved") return null;
+  const interiorQuadCount = terrain.edgeTurn.length;
+  return onLastRow
+    ? { cellQuadIndex: interiorQuadCount + border.lastColumn.length + columnInCell, visible: true, edgeTurned: border.lastRow[columnInCell] === 1 }
+    : { cellQuadIndex: interiorQuadCount + rowInCell, visible: true, edgeTurned: border.lastColumn[rowInCell] === 1 };
+}
 
 export function createTerrainWindowVertices(placement: TerrainWindowPlacement, residentCells: readonly CollisionCell[]): TerrainWindowVertices {
   const mainFrame = terrainFrame(placement.mainTerrain);
@@ -73,15 +97,13 @@ export function createTerrainWindowVertices(placement: TerrainWindowPlacement, r
     const vertexTile = terrainWindowVertexTile(placement, windowColumn, windowRow);
     if (vertexTile === null) return null;
     const { tileId, tileColumn, tileRow } = vertexTile;
-    if (tileColumn === heightmapWidth - 1 || tileRow === heightmapHeight - 1) return null;
-    const cell = cellsByTileId.get(tileId)?.find(candidate => coversQuad(candidate.terrain, tileColumn, tileRow));
+    const cell = cellsByTileId.get(tileId)?.find(candidate => ownsQuad(candidate.terrain, tileColumn, tileRow));
+    const bits = cell === undefined ? null : ownedQuadBits(cell.terrain, tileColumn, tileRow);
     const corner00 = vertexAt(windowColumn, windowRow), corner10 = vertexAt(windowColumn + 1, windowRow);
     const corner01 = vertexAt(windowColumn, windowRow + 1), corner11 = vertexAt(windowColumn + 1, windowRow + 1);
-    if (cell === undefined || corner00 === null || corner10 === null || corner01 === null || corner11 === null) return null;
-    const { terrain } = cell;
-    const cellQuadIndex = cellQuadIndexOf(terrain, tileColumn - terrain.firstColumn, tileRow - terrain.firstRow);
-    const triangles = terrainQuadTriangles({ corner00, corner10, corner01, corner11 }, terrain.quadVisibility[cellQuadIndex] === 1, terrain.edgeTurn[cellQuadIndex] === 1);
-    return { tileId, cellId: cell.cellId, cellQuadIndex, triangles };
+    if (cell === undefined || bits === null || corner00 === null || corner10 === null || corner01 === null || corner11 === null) return null;
+    const triangles = terrainQuadTriangles({ corner00, corner10, corner01, corner11 }, bits.visible, bits.edgeTurned);
+    return { tileId, cellId: cell.cellId, cellQuadIndex: bits.cellQuadIndex, triangles };
   };
   return {
     placement, frame, grid, vertexAt,

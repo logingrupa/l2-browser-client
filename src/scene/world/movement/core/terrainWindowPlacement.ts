@@ -36,7 +36,6 @@ export const tileSeamNamedGaps = [
   "native-adjust-terrain-corner-stall-not-reproduced",
   "terrain-window-absent-neighbour-other-sides-unverified",
   "terrain-window-multi-quad-loop-static-only",
-  terrainWindowBorderQuadEdgeBitUnservedGap,
   "terrain-trace-authored-bitmap-flag-callers-unstudied",
   "terrain-zero-extent-sector-test-unstudied",
   "terrain-window-teleport-reseed-unported",
