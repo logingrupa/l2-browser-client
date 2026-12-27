@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createCollisionWorld, singleTileLevelScope, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import {
+  createCollisionWorld, singleTileLevelScope, terrainWindowNeighbourDetachedPrefix, terrainWindowNeighbourPendingPrefix, terrainWindowNeighbourUnavailablePrefix,
+  type CollisionLevelCell, type CollisionWorld,
+} from "../../src/scene/world/movement/core/collisionWorld";
 import { createTerrainWindowVertices } from "../../src/scene/world/movement/core/terrainWindowVertices";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import type { WorldEvent } from "../../src/world/worldTypes";
@@ -85,13 +88,33 @@ describe("border quad corner readiness on the w4 west to east leg, main 19_20 (w
   const mobileFrameSourceUnits = integrationFloorMiss.x - lastWalkingFrame.x;
   const borderQuad = { windowColumn: 191, windowRow: 129 };
 
-  function w4World(): CollisionWorld {
+  const westLevelCell: CollisionLevelCell = { cellId: westCell.cellId, tileId: w4MainTileId, ownership: westOwnership };
+  const eastLevelCell: CollisionLevelCell = { cellId: eastCell.cellId, tileId: w4EastTileId, ownership: eastOwnership };
+  const neighbourListPrefixes = [
+    ["pendingTileIds", terrainWindowNeighbourPendingPrefix], ["unavailableTileIds", terrainWindowNeighbourUnavailablePrefix], ["detachedTileIds", terrainWindowNeighbourDetachedPrefix],
+  ] as const;
+
+  function admitEastTile(world: CollisionWorld): void {
+    world.requireCell(eastCell.cellId, eastOwnership);
+    world.setLevelScope({ ...singleTileLevelScope(w4MainTileId, sm1MainTerrain(w4MainTileId), w4WindowAnchor, [westLevelCell, eastLevelCell]), attachedTileIds: [w4EastTileId] });
+  }
+
+  function worldWithResidentWestCell(): CollisionWorld {
     const world = createCollisionWorld();
     world.requireCell(westCell.cellId, westOwnership);
     world.addCell(westCell.cellId, westCell);
-    world.requireCell(eastCell.cellId, eastOwnership);
-    const levelCells = [{ cellId: westCell.cellId, tileId: w4MainTileId, ownership: westOwnership }, { cellId: eastCell.cellId, tileId: w4EastTileId, ownership: eastOwnership }];
-    world.setLevelScope({ ...singleTileLevelScope(w4MainTileId, sm1MainTerrain(w4MainTileId), w4WindowAnchor, levelCells), attachedTileIds: [w4EastTileId] });
+    return world;
+  }
+
+  function w4World(): CollisionWorld {
+    const world = worldWithResidentWestCell();
+    admitEastTile(world);
+    return world;
+  }
+
+  function w4WorldWithEastTileNotAdmitted(neighbourList: (typeof neighbourListPrefixes)[number][0]): CollisionWorld {
+    const world = worldWithResidentWestCell();
+    world.setLevelScope({ ...singleTileLevelScope(w4MainTileId, sm1MainTerrain(w4MainTileId), w4WindowAnchor, [westLevelCell]), [neighbourList]: [w4EastTileId] });
     return world;
   }
 
@@ -136,6 +159,26 @@ describe("border quad corner readiness on the w4 west to east leg, main 19_20 (w
     expect(frames.every(frame => frame.heldReason === null && frame.mode === "walking" && frame.floor?.kind === "terrain")).toBe(true);
     const onBorderQuad = frames.find(frame => frame.location.x > -128 && frame.location.x < 0);
     expect(onBorderQuad).toMatchObject({ floor: { cellId: westCell.cellId } });
+  });
+
+  it.each(neighbourListPrefixes)("reports the 20_20 corner tile from %s at the floor miss X -112.84 of the 19_20 border quad, whose own tile is admitted", (neighbourList, prefix) => {
+    const world = w4WorldWithEastTileNotAdmitted(neighbourList);
+    expect(createTerrainWindowVertices(world.terrainWindowPlacement()!, world.residentCells()).quadAt(borderQuad.windowColumn, borderQuad.windowRow)).toBeNull();
+    expect(world.collisionReadiness({ x: lastWalkingFrame.x, y: seamRowY })).toBe("ready");
+    expect(world.collisionReadiness({ x: integrationFloorMiss.x, y: seamRowY })).toBe(`${prefix}${w4EastTileId}`);
+  });
+
+  it("holds the mobile frame that would end over the border quad while 20_20 is pending, then crosses it once 20_20 is admitted and its cell is resident", () => {
+    const world = w4WorldWithEastTileNotAdmitted("pendingTileIds");
+    const frameOf = eastwardPawn(world);
+    const pendingReadiness = `${terrainWindowNeighbourPendingPrefix}${w4EastTileId}`;
+    expect(frameOf()).toMatchObject({ heldReason: pendingReadiness, readiness: pendingReadiness, mode: "walking", lastFloorMiss: null, location: { x: lastWalkingFrame.x } });
+    admitEastTile(world);
+    world.addCell(eastCell.cellId, eastCell);
+    const frames = Array.from({ length: 4 }, () => frameOf());
+    expect(frames.map(frame => frame.lastFloorMiss)).toEqual([null, null, null, null]);
+    expect(frames.every(frame => frame.heldReason === null && frame.mode === "walking" && frame.floor?.kind === "terrain")).toBe(true);
+    expect(frames.find(frame => frame.location.x > -128 && frame.location.x < 0)).toMatchObject({ floor: { cellId: westCell.cellId } });
   });
 
   it("does not hold on a quad whose corner grid point another required cell owns while a resident cell of the same tile holds that vertex, as at every chunk edge", () => {

@@ -87,11 +87,6 @@ function terrainWindowQuadIndexAt(placement: TerrainWindowPlacement, sourceX: nu
   return { windowColumn: Math.floor((sourceX - placement.origin.x) / scaleX), windowRow: Math.floor((sourceY - placement.origin.y) / scaleY) };
 }
 
-export function terrainWindowTileIdAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): string | null {
-  const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);
-  return terrainWindowVertexTile(placement, windowColumn, windowRow)?.tileId ?? null;
-}
-
 export function terrainWindowQuadCentreAt(placement: TerrainWindowPlacement, sourceX: number, sourceY: number): TerrainWindowHorizontalPosition {
   const [scaleX, scaleY] = placement.mainTerrain.terrainScale;
   const { windowColumn, windowRow } = terrainWindowQuadIndexAt(placement, sourceX, sourceY);

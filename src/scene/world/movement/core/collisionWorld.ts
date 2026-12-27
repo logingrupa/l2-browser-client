@@ -3,7 +3,7 @@ import { seamlessTileIdOf } from "../../../../shared/seamlessMapIndex";
 import type { CollisionBspTree, CollisionCell, CollisionTerrainPlacement, CollisionTile } from "./collisionCell";
 import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./collisionCellOwnership";
 import {
-  terrainWindowBorderQuadEdgeBitUnservedGap, terrainWindowPlacement, terrainWindowQuadCentreAt, terrainWindowQuadCornersAt, terrainWindowTileIdAt,
+  terrainWindowBorderQuadEdgeBitUnservedGap, terrainWindowPlacement, terrainWindowQuadCentreAt, terrainWindowQuadCornersAt, terrainWindowVertexTile,
   tileSeamNamedGaps, type TerrainWindowPlacement,
 } from "./terrainWindowPlacement";
 import { terrainWindowVertexHasResidentCell } from "./terrainWindowVertices";
@@ -170,11 +170,14 @@ export function createCollisionWorld(): CollisionWorld {
     if (admittedTileIds.has(positionTileId) && levelScope.terrainOutsideTileIds.includes(positionTileId)) {
       return tilesByTileId.has(positionTileId) ? "ready" : "cell-not-resident";
     }
-    const quadTileId = terrainWindowTileIdAt(windowPlacement, position.x, position.y);
-    const neighbour = quadTileId === null || admittedTileIds.has(quadTileId) ? null : neighbourReadiness(levelScope, quadTileId);
-    if (neighbour !== null) return neighbour;
+    const quadCorners = terrainWindowQuadCornersAt(windowPlacement, position.x, position.y);
+    for (const corner of quadCorners) {
+      const vertexTileId = terrainWindowVertexTile(windowPlacement, corner.windowColumn, corner.windowRow)?.tileId;
+      const neighbour = vertexTileId === undefined || admittedTileIds.has(vertexTileId) ? null : neighbourReadiness(levelScope, vertexTileId);
+      if (neighbour !== null) return neighbour;
+    }
     if (requiredCellReadiness(terrainWindowQuadCentreAt(windowPlacement, position.x, position.y)) === "cell-not-resident") return "cell-not-resident";
-    const cornerAwaitsRequiredCell = terrainWindowQuadCornersAt(windowPlacement, position.x, position.y).some(corner => requiredCellReadiness(corner) === "cell-not-resident"
+    const cornerAwaitsRequiredCell = quadCorners.some(corner => requiredCellReadiness(corner) === "cell-not-resident"
       && !terrainWindowVertexHasResidentCell(windowPlacement, cellsByCellId.values(), admittedTileIds, corner.windowColumn, corner.windowRow));
     if (cornerAwaitsRequiredCell) return "cell-not-resident";
     const required = requiredCellReadiness(position);
