@@ -1,7 +1,7 @@
 import type { TypedPayload } from "../../../../shared/typedPayload";
 import type {
   CollisionBspTree, CollisionCell, CollisionMover, CollisionMoverSource, CollisionPhysicsFieldProvenance, CollisionPlacement, CollisionPlacementDecision,
-  CollisionSourceVector, CollisionStaticMesh, CollisionTerrain, CollisionTile, CollisionTransformProvenance, CollisionVolume, CollisionVolumeDecision, CollisionVolumeKind,
+  CollisionSourceVector, CollisionStaticMesh, CollisionTerrain, CollisionTerrainWindowBorderEdgeTurn, CollisionTile, CollisionTransformProvenance, CollisionVolume, CollisionVolumeDecision, CollisionVolumeKind,
   CollisionVolumeNode, CollisionVolumePhysicsFieldProvenance,
 } from "./collisionCell";
 import { CollisionWorldError } from "./collisionWorld";
@@ -24,6 +24,7 @@ const volumeTransformFieldCount = 5;
 const matrixElementCount = 16;
 const noIndex = -1;
 const leafHullBoxWordCount = 6;
+const lastColumnEdgeTurnField = "TERR.lastColumnEdgeTurn", lastRowEdgeTurnField = "TERR.lastRowEdgeTurn";
 
 export function leafHullBoxFloats(leafHulls: Int32Array, boxStart: number): Float32Array {
   return new Float32Array(Int32Array.from(leafHulls.subarray(boxStart, boxStart + leafHullBoxWordCount)).buffer);
@@ -215,12 +216,42 @@ function decodeMovers(payload: TypedPayload, owner: string, staticMeshCount: num
   }));
 }
 
+function requireBits(owner: string, field: string, view: Uint8Array): void {
+  view.forEach((bit, index) => decodeBoolean(owner, field, bit, index));
+}
+
+interface ListedWindowBorderEdgeTurn {
+  readonly lastColumn: Uint8Array;
+  readonly lastRow: Uint8Array;
+}
+
+function listedWindowBorderEdgeTurn(payload: TypedPayload, owner: string): ListedWindowBorderEdgeTurn | null {
+  const listed = new Set(payload.names());
+  const lastColumnListed = listed.has(lastColumnEdgeTurnField), lastRowListed = listed.has(lastRowEdgeTurnField);
+  requireCollision(lastColumnListed === lastRowListed, owner, lastColumnListed ? lastRowEdgeTurnField : lastColumnEdgeTurnField,
+    `is not in the payload while ${lastColumnListed ? lastColumnEdgeTurnField : lastRowEdgeTurnField} is.`);
+  return lastColumnListed ? { lastColumn: payload.uint8(lastColumnEdgeTurnField), lastRow: payload.uint8(lastRowEdgeTurnField) } : null;
+}
+
+function decodeWindowBorderEdgeTurn(owner: string, listed: ListedWindowBorderEdgeTurn | null, lastColumnBitCount: number,
+  lastRowBitCount: number): CollisionTerrainWindowBorderEdgeTurn {
+  if (listed === null) {
+    return lastColumnBitCount + lastRowBitCount === 0 ? { status: "served", lastColumn: new Uint8Array(0), lastRow: new Uint8Array(0) } : { status: "unserved" };
+  }
+  requireCount(owner, lastColumnEdgeTurnField, listed.lastColumn, lastColumnBitCount);
+  requireCount(owner, lastRowEdgeTurnField, listed.lastRow, lastRowBitCount);
+  requireBits(owner, lastColumnEdgeTurnField, listed.lastColumn);
+  requireBits(owner, lastRowEdgeTurnField, listed.lastRow);
+  return { status: "served", lastColumn: listed.lastColumn, lastRow: listed.lastRow };
+}
+
 function decodeTerrain(payload: TypedPayload, owner: string): CollisionTerrain | null {
   const location = payload.float32("TERR.location"), terrainScale = payload.float32("TERR.terrainScale");
   const heightmapSize = payload.uint32("TERR.heightmapSize"), vertexRectangle = payload.uint32("TERR.vertexRectangle");
   const heights = payload.uint32("TERR.heights"), quadVisibility = payload.uint8("TERR.quadVisibility"), edgeTurn = payload.uint8("TERR.edgeTurn");
-  const lastColumnEdgeTurn = payload.uint8("TERR.lastColumnEdgeTurn"), lastRowEdgeTurn = payload.uint8("TERR.lastRowEdgeTurn");
-  const views = [location, terrainScale, heightmapSize, vertexRectangle, heights, quadVisibility, edgeTurn, lastColumnEdgeTurn, lastRowEdgeTurn];
+  const listedBorder = listedWindowBorderEdgeTurn(payload, owner);
+  const views = [location, terrainScale, heightmapSize, vertexRectangle, heights, quadVisibility, edgeTurn,
+    ...(listedBorder === null ? [] : [listedBorder.lastColumn, listedBorder.lastRow])];
   if (views.every(view => view.length === 0)) return null;
   requireCount(owner, "TERR.location", location, 3);
   requireCount(owner, "TERR.terrainScale", terrainScale, 3);
@@ -235,14 +266,15 @@ function decodeTerrain(payload: TypedPayload, owner: string): CollisionTerrain |
   const quadCount = Math.max(columns - 1, 0) * Math.max(rows - 1, 0);
   requireCount(owner, "TERR.quadVisibility", quadVisibility, quadCount);
   requireCount(owner, "TERR.edgeTurn", edgeTurn, quadCount);
+  requireBits(owner, "TERR.quadVisibility", quadVisibility);
+  requireBits(owner, "TERR.edgeTurn", edgeTurn);
   const reachesLastColumn = firstColumn + columns === heightmapWidth, reachesLastRow = firstRow + rows === heightmapHeight;
-  requireCount(owner, "TERR.lastColumnEdgeTurn", lastColumnEdgeTurn, reachesLastColumn ? Math.max(rows - 1, 0) : 0);
-  requireCount(owner, "TERR.lastRowEdgeTurn", lastRowEdgeTurn, reachesLastRow ? Math.max(columns - 1, 0) + (reachesLastColumn ? 1 : 0) : 0);
-  for (const [field, view] of [["TERR.quadVisibility", quadVisibility], ["TERR.edgeTurn", edgeTurn], ["TERR.lastColumnEdgeTurn", lastColumnEdgeTurn],
-    ["TERR.lastRowEdgeTurn", lastRowEdgeTurn]] as const) view.forEach((bit, quadIndex) => decodeBoolean(owner, field, bit, quadIndex));
+  const lastColumnBitCount = reachesLastColumn ? Math.max(rows - 1, 0) : 0;
+  const lastRowBitCount = reachesLastRow ? Math.max(columns - 1, 0) + (reachesLastColumn ? 1 : 0) : 0;
   return {
     location: sourceVector(location, 0), terrainScale: sourceVector(terrainScale, 0), heightmapWidth, heightmapHeight,
-    firstColumn, firstRow, columns, rows, heights, quadVisibility, edgeTurn, lastColumnEdgeTurn, lastRowEdgeTurn,
+    firstColumn, firstRow, columns, rows, heights, quadVisibility, edgeTurn,
+    windowBorderEdgeTurn: decodeWindowBorderEdgeTurn(owner, listedBorder, lastColumnBitCount, lastRowBitCount),
   };
 }
 

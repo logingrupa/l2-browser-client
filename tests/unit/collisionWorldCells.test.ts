@@ -4,9 +4,11 @@ import type { ChunkOwnershipRectangle } from "../../src/scene/world/movement/cor
 import {
   CollisionWorldError, createCollisionWorld, enclosingPointBounds, singleTileLevelScope, type CollisionWorld,
 } from "../../src/scene/world/movement/core/collisionWorld";
-import { tileSeamNamedGaps } from "../../src/scene/world/movement/core/terrainWindowPlacement";
+import { terrainWindowBorderQuadEdgeBitUnservedGap, tileSeamNamedGaps } from "../../src/scene/world/movement/core/terrainWindowPlacement";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
-import { collisionChunkFixtureArrays, collisionTileFixtureArrays, readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
+import {
+  collisionChunkFixtureArrays, collisionTileFixtureArrays, readCollisionFixturePayload, replaceFixtureArray,
+} from "../support/nativeTileCollisionFixture";
 import { collisionWorldFromFixtures, subtractiveHallSpan, subtractiveHallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 
 const firstCellId = "20_21/chunk-0-0";
@@ -94,6 +96,22 @@ describe("collision world cells", () => {
     expect(world.collisionReadiness({ x: 16384, y: 114688 })).toBe("no-collision-cell");
     expect(world.inspection()).toMatchObject({ levelScope: { ownerTileId: "20_20", attachedTileIds: ["21_20"] }, gaps: [...tileSeamNamedGaps] });
     expect(() => world.requireCell("15_21/chunk-0-0", firstFootprint)).toThrow(/already required with a different ownership/);
+  });
+
+  it("names the unserved window border edge turn gap for each resident edge cell whose payload predates the bits, and drops it with the cell", () => {
+    const world = createCollisionWorld(), servedCellId = "20_21/chunk-1-1", predatingCellId = "20_21/chunk-0-1";
+    const edgeChunkArrays = replaceFixtureArray(collisionChunkFixtureArrays(), "TERR.vertexRectangle", [2, 2, 2, 2]);
+    const servedArrays = replaceFixtureArray(replaceFixtureArray(edgeChunkArrays, "TERR.lastColumnEdgeTurn", [0]), "TERR.lastRowEdgeTurn", [1, 0]);
+    const predatingArrays = edgeChunkArrays.filter(array => array.name !== "TERR.lastColumnEdgeTurn" && array.name !== "TERR.lastRowEdgeTurn");
+    for (const [cellId, arrays] of [[servedCellId, servedArrays], [predatingCellId, predatingArrays], [firstCellId, collisionChunkFixtureArrays()]] as const) {
+      world.requireCell(cellId, null);
+      world.addCell(cellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(arrays), { cellId, tileId: "20_21" }));
+    }
+    expect(world.inspection().gaps).toEqual([`${terrainWindowBorderQuadEdgeBitUnservedGap}:${predatingCellId}`]);
+    world.setLevelScope(singleTileLevelScope("20_20", mainTerrain2020, { x: 16384, y: 81920 }, [centreChunk2020]));
+    expect(world.inspection().gaps).toEqual([...tileSeamNamedGaps, `${terrainWindowBorderQuadEdgeBitUnservedGap}:${predatingCellId}`]);
+    world.removeCell(predatingCellId);
+    expect(world.inspection().gaps).toEqual([...tileSeamNamedGaps]);
   });
 
   it.each([

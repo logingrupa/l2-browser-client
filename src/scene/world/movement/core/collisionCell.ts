@@ -71,6 +71,10 @@ export interface CollisionMover {
   readonly openMatrix: Float32Array;
 }
 
+export type CollisionTerrainWindowBorderEdgeTurn =
+  | { readonly status: "served"; readonly lastColumn: Uint8Array; readonly lastRow: Uint8Array }
+  | { readonly status: "unserved" };
+
 export interface CollisionTerrain {
   readonly location: CollisionSourceVector;
   readonly terrainScale: CollisionSourceVector;
@@ -83,8 +87,7 @@ export interface CollisionTerrain {
   readonly heights: Uint32Array;
   readonly quadVisibility: Uint8Array;
   readonly edgeTurn: Uint8Array;
-  readonly lastColumnEdgeTurn: Uint8Array;
-  readonly lastRowEdgeTurn: Uint8Array;
+  readonly windowBorderEdgeTurn: CollisionTerrainWindowBorderEdgeTurn;
 }
 
 export type CollisionTerrainPlacement = Pick<CollisionTerrain, "location" | "terrainScale" | "heightmapWidth" | "heightmapHeight">;
