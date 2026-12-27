@@ -10,7 +10,7 @@ import { terrainFrame, terrainLocalToWorld, terrainWorldToLocal } from "../../sr
 import { chooseSeamlessRequest, seededSeamlessAnchor, SEAMLESS_LEVEL_ANCHOR_CONSTANTS } from "../../src/scene/world/seamlessLevelAnchor";
 import { committedMovementRules } from "../fixtures/movement/movementCollisionFixtures";
 import {
-  flatSm1Cell, sm1FlatHeightSample, sm1GateCases, sm1GateSetupOf, sm1HeightColumns, sm1MainTerrain, sm1Q3HeightsManifestSha256, sm1Q3HeightsSha256, sm1TerrainScale,
+  flatSm1Cell, sm1FlatHeightSample, sm1GateCases, sm1GateSetupOf, sm1HeightColumns, sm1MainTerrain, sm1Q3HeightsSha256, sm1Q3ReissueSource, sm1TerrainScale,
   sm1Windows, terrainCellOf, type Sm1GateCase, type Sm1GateSetup,
 } from "../fixtures/movement/sm1TerrainWindowFixtures";
 import { sm2Q7InteriorQuad, sm2Q7Window, sm2Q9EdgeWindow, sm2Q9FlatTestTerrainLocation } from "../fixtures/movement/sm2SeamFixtures";
@@ -42,8 +42,8 @@ const sweepOfCase = (row: Sm1GateCase): CollisionSweep => ({
 const gateCase = (file: string, line: number) => sm1GateCases.cases.find(row => row.file === file && row.line === line)!;
 
 describe("terrain window placement on the seamless anchor (SM-1 R1, R5)", () => {
-  it("holds q3-heights.json verbatim as the SM-1 manifest pins it", () => {
-    expect(sm1Q3HeightsSha256()).toBe(sm1Q3HeightsManifestSha256);
+  it(`holds q3-heights.json verbatim as ${sm1Q3ReissueSource.batchManifest} pins it`, () => {
+    expect(sm1Q3HeightsSha256()).toBe(sm1Q3ReissueSource.q3HeightsSha256);
   });
 
   it.each(sm1Windows.windows)("puts the $file line $line window at anchor - 128 * floor(HX / 2), the anchor on the 8192 step from the main TerrainInfo", row => {
@@ -59,7 +59,7 @@ describe("terrain window placement on the seamless anchor (SM-1 R1, R5)", () => 
     const { frame } = gateSetupWindow(setup);
     const localOrigin = terrainLocalToWorld(frame, { x: 0, y: 0, z: 0 });
     expect([localOrigin.x, localOrigin.y]).toEqual([setup.toLocal[0], setup.toLocal[1]]);
-    expect(localOrigin.z).toBeCloseTo(setup.toLocal[2]!, 2);
+    expect(Math.fround(localOrigin.z)).toBe(setup.toLocal[2]);
     expect([1 / frame.scale.x, 1 / frame.scale.y]).toEqual([setup.toLocal[3], setup.toLocal[7]]);
     expect(1 / frame.scale.z).toBeCloseTo(setup.toLocal[11]!, 6);
   });
@@ -112,18 +112,29 @@ describe("terrain window vertices from each tile's own TERR frame (SM-1 R4)", ()
     expect(traceTerrainWindow(window, sweepOfCase(borderRow), rules)).toBeNull();
   });
 
-  it("samples the 19_20 column 255 and 20_20 column 0 vertices of q3 in their own frames, with only their sample differences, and keeps the border quad absent", () => {
-    const { west, east, westColumn255, eastColumn0, largestDifference, atY81920 } = sm1HeightColumns;
-    const columnCell = (tileId: string, column: number, location: CollisionTerrainPlacement["location"], samples: readonly number[]) =>
-      terrainCellOf(tileId, `column-${column}`, location, { firstColumn: column, firstRow: 0, columns: 1, rows: samples.length }, (_, row) => samples[row]!);
-    const westCell = columnCell("19_20", 255, west.location, westColumn255), eastCell = columnCell("20_20", 0, east.location, eastColumn0);
-    const window = windowAt("20_20", sm1MainTerrain("20_20"), [-16384, 65536], [westCell, eastCell]);
+  const q3ColumnCell = (tileId: string, column: number, location: CollisionTerrainPlacement["location"], samples: readonly number[]) =>
+    terrainCellOf(tileId, `column-${column}`, location, { firstColumn: column, firstRow: 0, columns: 1, rows: samples.length }, (_, row) => samples[row]!);
+  const q3SeamWindow = () => windowAt("20_20", sm1MainTerrain("20_20"), [-16384, 65536], [
+    q3ColumnCell("19_20", 255, sm1HeightColumns.west.location, sm1HeightColumns.westColumn255),
+    q3ColumnCell("20_20", 0, sm1HeightColumns.east.location, sm1HeightColumns.eastColumn0),
+  ]);
+
+  it("samples the 19_20 column 255 and 20_20 column 0 vertices of q3 in their own frames at q3's sample differences, and keeps the border quad absent", () => {
+    const { largestDifference, atY81920 } = sm1HeightColumns, window = q3SeamWindow();
     for (const { row, difference } of [largestDifference, atY81920]) {
       const westVertex = terrainLocalToWorld(window.frame, window.vertexAt(127, row)!), eastVertex = terrainLocalToWorld(window.frame, window.vertexAt(128, row)!);
       expect([westVertex.x, westVertex.y, eastVertex.x, eastVertex.y]).toEqual([-128, 65536 + row * 128, 0, 65536 + row * 128]);
       expect(westVertex.z - eastVertex.z).toBeCloseTo(difference, 6);
       expect(window.quadAt(127, row)).toBeNull();
     }
+  });
+
+  it("puts the q3 Y 81920 vertices at q3's absolute heights, westZ -3606.0987 and eastZ -3614.4112, through each tile's own frame", () => {
+    const { atY81920 } = sm1HeightColumns, window = q3SeamWindow();
+    const westVertex = terrainLocalToWorld(window.frame, window.vertexAt(127, atY81920.row)!), eastVertex = terrainLocalToWorld(window.frame, window.vertexAt(128, atY81920.row)!);
+    expect(westVertex.y).toBe(81920);
+    expect(Math.abs(westVertex.z - atY81920.westZ)).toBeLessThanOrEqual(sm1Q3ReissueSource.vertexHeightTolerance);
+    expect(Math.abs(eastVertex.z - atY81920.eastZ)).toBeLessThanOrEqual(sm1Q3ReissueSource.vertexHeightTolerance);
   });
 });
 

@@ -63,13 +63,17 @@ interface Sm1HeightColumns {
   readonly west: { readonly location: SourceTriple; readonly scale: SourceTriple };
   readonly east: { readonly location: SourceTriple; readonly scale: SourceTriple };
   readonly largestDifference: { readonly row: number; readonly difference: number };
-  readonly atY81920: { readonly row: number; readonly difference: number };
+  readonly atY81920: { readonly row: number; readonly westZ: number; readonly eastZ: number; readonly difference: number };
 }
 
 const fixtureUrl = (fileName: string) => new URL(`./${fileName}`, import.meta.url);
 const readFixture = <Document>(fileName: string) => JSON.parse(readFileSync(fixtureUrl(fileName), "utf8")) as Document;
 
-export const sm1Q3HeightsManifestSha256 = "2a83eca659682d9dd9b72ef5235fd79eb5d9939611d6e222e28323e6ea52f47d";
+export const sm1Q3ReissueSource = {
+  batchManifest: "rea-in/20261227-seam-sm1-q3r manifest 91ecbd56",
+  q3HeightsSha256: "bce5c83a53097b379ec7cd1a0ec3681393b15043071df6b558a98dfffa4ded44",
+  vertexHeightTolerance: 0.001,
+} as const;
 export const sm1Q3HeightsSha256 = () => createHash("sha256").update(readFileSync(fileURLToPath(fixtureUrl("sm1-q3-heights.json")))).digest("hex");
 
 export const sm1GateCases = readFixture<Sm1GateCasesDocument>("sm1-gate-cases.json");
