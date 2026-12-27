@@ -1,0 +1,596 @@
+{
+ "schemaVersion": 1,
+ "kind": "weapon-attach-eq2-live-equipment",
+ "limit": "live in the offline viewer, MFighter pawn on map 20_20, fixture-built UserInfo packets with +0x94 = 1, UI stubs for GL2Console vtable 0x6f0 and engine+0x68 vtable 0x418, one standing pose frame per set, no server session",
+ "manifest": {
+  "file": "C:/laragon/l2b-orchestration/rea-in/20261227-equipment-eq2/manifest.json",
+  "sha256": "300aa15e12dd5088ce95d21c967ebb19920028dd50a926978956ba83b5e79fd1"
+ },
+ "reports": {
+  "q1": "44d01dec76f7b67a009cdf0fc1edf6d521530dbf492849cd6092cea740485608",
+  "q2": "9904d5c34b0d9464c47b32ac7e51057993bf91441c18ecebb53d032058c79d5c",
+  "q3": "37a9589ee657bdb7346022f42d98386ce940a2d0a8f0d432ca3adb65d66dc954",
+  "q7": "d59432d0826dca7e592a63cc442956dba1310a76100d9826337946cf46a3d042"
+ },
+ "capture": {
+  "file": "eq2-live.jsonl",
+  "sha256": "7f5d087ffaaed4dec13e83795760ea6caaee1fe30c6bf1101f5257d5158f5afc"
+ },
+ "nativeTolerance": {
+  "origin": 0,
+  "axis": 0.0003
+ },
+ "mfighterDefaultGloveAlias": {
+  "mesh": "Fighter.MFighter_m001_g",
+  "x": 0.800000011920929,
+  "y": 2.299999952316284
+ },
+ "equipmentSets": [
+  {
+   "captureRow": 3,
+   "label": "nothing",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 0,
+    "leftHand": 0,
+    "bothHands": 0
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 5,
+   "label": "sword 2 in R",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 2,
+    "leftHand": 0,
+    "bothHands": 0
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 2,
+     "mesh": "LineageWeapons.long_sword_m00_wp",
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 8,
+   "label": "bow 13 in LR",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 0,
+    "leftHand": 0,
+    "bothHands": 13
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 13,
+     "mesh": "LineageWeapons.Short_bow_m00_wp",
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 11,
+   "label": "shield 18 in L",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 0,
+    "leftHand": 18,
+    "bothHands": 0
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 18,
+     "mesh": "LineageWeapons.leather_shield_m00_sh",
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 14,
+   "label": "item 5802 in L",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 0,
+    "leftHand": 5802,
+    "bothHands": 0
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 5802,
+     "mesh": "LineageWeapons.dawnn_book_m00_wp",
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 17,
+   "label": "sword 2 + shield 18",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 2,
+    "leftHand": 18,
+    "bothHands": 0
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 2,
+     "mesh": "LineageWeapons.long_sword_m00_wp",
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 18,
+     "mesh": "LineageWeapons.leather_shield_m00_sh",
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 21,
+   "label": "type 0 row 18 in R",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 18,
+    "leftHand": 0,
+    "bothHands": 0
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 18,
+     "mesh": "LineageWeapons.leather_shield_m00_sh",
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 18,
+     "mesh": "LineageWeapons.leather_shield_m00_sh",
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 25,
+   "label": "dual 2517 in LR",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 0,
+    "leftHand": 0,
+    "bothHands": 2517
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 2517,
+     "mesh": "LineageWeapons.saber_m00_wp",
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 2517,
+     "mesh": "LineageWeapons.bastard_sword_m00_wp",
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 29,
+   "label": "dual fist 253 in LR",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 0,
+    "leftHand": 0,
+    "bothHands": 253
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 253,
+     "mesh": "LineageWeapons.spike_glove_m00_wp",
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 253,
+     "mesh": "LineageWeapons.spike_glove_m00_wp",
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_L_Bone"
+    }
+   }
+  },
+  {
+   "captureRow": 33,
+   "label": "bow 13 in LR + arrow in L",
+   "idMode94": 1,
+   "flag8": 0,
+   "classIdsByField": {
+    "rightHand": 0,
+    "leftHand": 17,
+    "bothHands": 13
+   },
+   "renderSlots": {
+    "10": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Weapon_R_Bone"
+    },
+    "11": {
+     "classId": 13,
+     "mesh": "LineageWeapons.Short_bow_m00_wp",
+     "bone": "Weapon_L_Bone"
+    },
+    "12": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_R_Bone"
+    },
+    "13": {
+     "classId": 0,
+     "mesh": null,
+     "bone": "Shield_L_Bone"
+    }
+   }
+  }
+ ],
+ "matrices": [
+  {
+   "captureRow": 6,
+   "label": "sword 2 in R",
+   "slot": 10,
+   "mesh": "LineageWeapons.long_sword_m00_wp",
+   "matrixWords": ["3f61f166", "3e87f185", "bec6a6d6", "00000000", "bed3dcb7", "3d404454", "bf68beb4", "00000000", "be648a06", "3f7684c6", "3e1aed9c", "00000000", "46248112", "47b9a093", "c5568e0a", "3f800000"],
+   "boneCoords": [-6.671484470367432, -8.38981819152832, 22.58682632446289, -0.2657545506954193, -0.04689357057213783, -0.9628996253013611, 0.8825545310974121, -0.4137343466281891, -0.2234310507774353, -0.38790711760520935, -0.9091891646385193, 0.15133805572986603],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [-4155, 3050, 14664]
+  },
+  {
+   "captureRow": 9,
+   "label": "bow 13 in LR",
+   "slot": 11,
+   "mesh": "LineageWeapons.Short_bow_m00_wp",
+   "matrixWords": ["3f5ae05f", "3f0003e4", "3e0cec4a", "00000000", "3e1b1102", "3c569095", "bf7d0688", "00000000", "befdfa73", "3f5dab1b", "bd842753", "00000000", "4624b03c", "47b99af4", "c5567b20", "3f800000"],
+   "boneCoords": [4.475086688995361, 3.085446834564209, 23.209110260009766, -0.5003427863121033, -0.012960169464349747, -0.865730345249176, 0.8548160791397095, 0.1515646129846573, -0.49630382657051086, 0.13764622807502747, -0.9883623123168945, -0.06475555896759033],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [1440, 5523, 17065]
+  },
+  {
+   "captureRow": 12,
+   "label": "shield 18 in L",
+   "slot": 13,
+   "mesh": "LineageWeapons.leather_shield_m00_sh",
+   "matrixWords": ["bf628290", "becb19ce", "be7a55cb", "00000000", "bedf9959", "3f638ff7", "3e0d8c64", "00000000", "3e26608e", "3e6a917a", "bf75b26f", "00000000", "4624aad1", "47b998ee", "c5565f20", "3f800000"],
+   "boneCoords": [7.510672092437744, 3.509373664855957, 25.290084838867188, 0.39661961793899536, -0.8889304399490356, -0.22911891341209412, -0.8848727345466614, -0.43664315342903137, 0.16230502724647522, -0.24432118237018585, 0.1383676528930664, -0.9597715735435486],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [-2574, -28372, -31274]
+  },
+  {
+   "captureRow": 15,
+   "label": "item 5802 in L",
+   "slot": 11,
+   "mesh": "LineageWeapons.dawnn_book_m00_wp",
+   "matrixWords": ["3f539349", "3f05dd6d", "3e559e58", "00000000", "3e499607", "3da13e4b", "bf7a2e0a", "00000000", "bf0706b4", "3f59474a", "bd1b1f00", "00000000", "4624b233", "47b99ae7", "c5567afe", "3f800000"],
+   "boneCoords": [4.59623384475708, 3.5906028747558594, 23.145896911621094, -0.5231149792671204, -0.07863481342792511, -0.8486268520355225, 0.8262670040130615, 0.19725744426250458, -0.5276099443435669, 0.20888665318489075, -0.9771929979324341, -0.03821529448032379],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [2194, 5886, 16791]
+  },
+  {
+   "captureRow": 18,
+   "label": "sword 2 + shield 18",
+   "slot": 10,
+   "mesh": "LineageWeapons.long_sword_m00_wp",
+   "matrixWords": ["3f4177c5", "3edc5fbc", "befcb49b", "00000000", "bf040bb2", "bd95d15d", "bf5a8416", "00000000", "bece97b4", "3f665027", "3e2aba65", "00000000", "462477b6", "47b9a056", "c5568c14", "3f800000"],
+   "boneCoords": [-6.049263000488281, -10.535057067871094, 22.81157684326172, -0.43043333292007446, 0.07350587844848633, -0.8996245265007019, 0.7556766867637634, -0.5157321691513062, -0.4036993980407715, -0.49363943934440613, -0.8535908460617065, 0.1664416491985321],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [-5384, 5400, 14375]
+  },
+  {
+   "captureRow": 19,
+   "label": "sword 2 + shield 18",
+   "slot": 13,
+   "mesh": "LineageWeapons.leather_shield_m00_sh",
+   "matrixWords": ["bf627106", "bedf68be", "be28defc", "00000000", "bee82c10", "3f6322cc", "3dad4e9b", "00000000", "3de00a2a", "3e193987", "bf7b9057", "00000000", "4624a9e6", "47b998a1", "c5565977", "3f800000"],
+   "boneCoords": [8.049777030944824, 3.286651134490967, 25.554039001464844, 0.436368852853775, -0.8872537612915039, -0.14954230189323425, -0.8845343589782715, -0.4534681737422943, 0.10938726365566254, -0.16486704349517822, 0.08454219251871109, -0.982685923576355],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [-1727, -27987, -31872]
+  },
+  {
+   "captureRow": 22,
+   "label": "type 0 row 18 in R",
+   "slot": 10,
+   "mesh": "LineageWeapons.leather_shield_m00_sh",
+   "matrixWords": ["3f47775e", "3f0e51a7", "3e943ffb", "00000000", "3e6af623", "3e3526e6", "bf7504ff", "00000000", "bf1553e5", "3f4feb43", "3c2863be", "00000000", "462490d5", "47b9a13c", "c556798e", "3f800000"],
+   "boneCoords": [-7.666073799133301, -4.460637092590332, 23.152454376220703, -0.5561575889587402, -0.17690561711788177, -0.8120302557945251, 0.7789836525917053, 0.22952306270599365, -0.5835267901420593, 0.2896088659763336, -0.957091212272644, 0.010156013071537018],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [3064, 6467, 16272]
+  },
+  {
+   "captureRow": 23,
+   "label": "type 0 row 18 in R",
+   "slot": 12,
+   "mesh": "LineageWeapons.leather_shield_m00_sh",
+   "matrixWords": ["3f47775e", "3f0e51a7", "3e943ffb", "00000000", "3f19e305", "bf4b2b7f", "bdc023d6", "00000000", "3e35e744", "3e7d1622", "bf73da8f", "00000000", "46248410", "47b9a1d0", "c55657e5", "3f800000"],
+   "boneCoords": [-8.783258438110352, -7.5607523918151855, 25.194894790649414, -0.5561577081680298, 0.7935217618942261, -0.24700547754764557, 0.7789838314056396, 0.6013104915618896, 0.1777913123369217, 0.2896082401275635, -0.09353369474411011, -0.9525640606880188],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [3064, 6467, 31746]
+  },
+  {
+   "captureRow": 26,
+   "label": "dual 2517 in LR",
+   "slot": 10,
+   "mesh": "LineageWeapons.saber_m00_wp",
+   "matrixWords": ["3ee75176", "3f4489ae", "bee8a72e", "00000000", "bee37983", "be7e054c", "bf5c6107", "00000000", "bf460c25", "3f173f82", "3e6a82ef", "00000000", "46247c41", "47b9a08b", "c5569b0f", "3f800000"],
+   "boneCoords": [-6.106629371643066, -9.128776550292969, 21.86347770690918, -0.7677851319313049, 0.24825744330883026, -0.5906558036804199, 0.4516907036304474, -0.4440845847129822, -0.7737987041473389, -0.45440247654914856, -0.8609046936035156, 0.22882626950740814],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [-4920, 10837, 13674]
+  },
+  {
+   "captureRow": 27,
+   "label": "dual 2517 in LR",
+   "slot": 11,
+   "mesh": "LineageWeapons.bastard_sword_m00_wp",
+   "matrixWords": ["3f6698d9", "3d5a26fc", "bedcae7c", "00000000", "becdc66e", "be8c38ab", "bf5faf2a", "00000000", "be288794", "3f75d5a0", "be66b1fb", "00000000", "4624ac6b", "47b99a21", "c5569660", "3f800000"],
+   "boneCoords": [5.630749225616455, 2.1127262115478516, 22.12428092956543, -0.05350298061966896, 0.2740878760814667, -0.9602152109146118, 0.9007429480552673, -0.401837021112442, -0.1648910790681839, -0.4310448169708252, -0.8737291693687439, -0.22538314759731293],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [-4648, 618, 19018]
+  },
+  {
+   "captureRow": 30,
+   "label": "dual fist 253 in LR",
+   "slot": 10,
+   "mesh": "LineageWeapons.spike_glove_m00_wp",
+   "matrixWords": ["3f1e3288", "3ee1bf4f", "3e6b27b0", "00000000", "3e3a5947", "3e0fac17", "bf425368", "00000000", "beecdd59", "3f24e6b9", "3c058ce6", "00000000", "46248b0f", "47b9a0b8", "c5568223", "3f800000"],
+   "boneCoords": [-7.666194915771484, -4.459856033325195, 23.153032302856445, -0.5560621619224548, -0.17688843607902527, -0.8120993971824646, 0.7790424823760986, 0.22956770658493042, -0.583430826663971, 0.28963395953178406, -0.9570837020874023, 0.010149791836738586],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [0.7931033968925476, 0.7931033968925476, 0.7931033968925476],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [3064, 6465, 16272]
+  },
+  {
+   "captureRow": 31,
+   "label": "dual fist 253 in LR",
+   "slot": 11,
+   "mesh": "LineageWeapons.spike_glove_m00_wp",
+   "matrixWords": ["bf33d8c8", "be98b87d", "be5cce88", "00000000", "3e5da015", "3d281604", "bf430baa", "00000000", "3e986c88", "bf3bd596", "3d3884f8", "00000000", "4624aae8", "47b999e8", "c5567dd3", "3f800000"],
+   "boneCoords": [5.70613431930542, 3.3557989597320557, 23.400171279907227, -0.37621617317199707, -0.05183166638016701, -0.9250809550285339, 0.8858190774917603, 0.27259424328804016, -0.37552207708358765, 0.2716355323791504, -0.9607319235801697, -0.056640736758708954],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [0.7931033968925476, 0.7931033968925476, 0.7931033968925476],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [-2869, -28578, 15770]
+  },
+  {
+   "captureRow": 34,
+   "label": "bow 13 in LR + arrow in L",
+   "slot": 11,
+   "mesh": "LineageWeapons.Short_bow_m00_wp",
+   "matrixWords": ["3f5ae35a", "3f0005a2", "3e0c88b6", "00000000", "3e1abb3c", "3c536deb", "bf7d09fa", "00000000", "befdfd40", "3f5daa49", "bd842920", "00000000", "4624b03e", "47b99af4", "c5567b1f", "3f800000"],
+   "boneCoords": [4.4757843017578125, 3.0873498916625977, 23.209455490112305, -0.5003432035446167, -0.012734643183648586, -0.8657334446907043, 0.8548462986946106, 0.15147550404071808, -0.4962790012359619, 0.13745743036270142, -0.9883789420127869, -0.06490322202444077],
+   "rootCoords": [92266.0234375, -10229.126953125, 3355.08984375, 0, 1.0299999713897705, 0, -1.0299999713897705, 0, 0, 0, 0, 1.0299999713897705],
+   "flag80": 0,
+   "flag84": 0,
+   "meshScale": [1, 1, 1],
+   "meshOrigin": [0, 0, 0],
+   "pawnScale4ec": 0,
+   "drawScale": 1,
+   "radius": 9,
+   "height": 23,
+   "rotator": [1438, 5523, 17067]
+  }
+ ]
+}

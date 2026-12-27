@@ -2,6 +2,9 @@ import type { WeaponHandnessOfItem, WeaponHandnessRecord } from "../../src/asset
 
 export const servedWeapongrpRowsByItem: ReadonlyMap<number, WeaponHandnessRecord> = new Map([
   [7826, { tag: 0, handness: 1, addBone: 0 }],
+  [2, { tag: 0, handness: 1, addBone: 0 }],
+  [18, { tag: 0, handness: 0, addBone: 0 }],
+  [2517, { tag: 0, handness: 3, addBone: 0 }],
   [1, { tag: 0, handness: 1, addBone: 0 }],
   [124, { tag: 0, handness: 2, addBone: 0 }],
   [8, { tag: 0, handness: 4, addBone: 0 }],

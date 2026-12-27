@@ -6,7 +6,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import type { NativeBoneAnchor } from "../../src/assets/native/NativeActor";
 import { createNativeWeaponAttachPose } from "../../src/assets/native/nativeWeaponAttachPose";
-import { resolveWeaponAttachRenderSlots, weaponAttachRouteNamedGapsOfIdMode, type WeaponAttachRenderSlotRoute } from "../../src/assets/native/nativeWeaponAttachSlot";
+import { resolveWeaponAttachRenderSlots, weaponAttachRouteNamedGapsOfSlot, type WeaponAttachRenderSlotRoute } from "../../src/assets/native/nativeWeaponAttachSlot";
 import { weaponAttachScale, weaponAttachTransformNamedGaps } from "../../src/assets/native/nativeWeaponAttachTransform";
 import type { WeaponArchiveMeshTransform } from "../../src/assets/native/nativeWeaponArchiveMeshTransform";
 import { sourceFromWorldMatrixColumns } from "../../src/world/sourceFrame";
@@ -76,7 +76,7 @@ describe("native weapon attach pose", () => {
     const inspection = pose.inspection();
     expect(inspection).toMatchObject({ slot: 10, idMode: "object-id", field: "right-hand", itemId: 7826, boneProperty: "RightHandBone", boneName: "Weapon_R_Bone",
       scale: { value: 1, collisionRadius: 9, collisionHeight: 23 }, matrix: { originCorrection: { status: "applied", meshOrigin: [0, 0, 0] } } });
-    expect(inspection.namedGaps).toEqual([...weaponAttachRouteNamedGapsOfIdMode["object-id"], ...weaponAttachTransformNamedGaps]);
+    expect(inspection.namedGaps).toEqual([...weaponAttachRouteNamedGapsOfSlot[10], ...weaponAttachTransformNamedGaps]);
   });
 
   it("gives the FFighter weapon world scale 0.95300 from its served collision", async () => {

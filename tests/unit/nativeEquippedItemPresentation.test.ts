@@ -13,7 +13,7 @@ import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisual
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import { servedPlayerCharacterProfile } from "../../src/runtime/sandboxCharacterAppearances";
-import { weaponAttachRouteNamedGapsOfIdMode, weaponAttachSelectorRule } from "../../src/assets/native/nativeWeaponAttachSlot";
+import { weaponAttachRouteNamedGapsOfSlot, weaponAttachSelectorRule } from "../../src/assets/native/nativeWeaponAttachSlot";
 import { weaponAttachScale, weaponAttachScaleFormula } from "../../src/assets/native/nativeWeaponAttachTransform";
 import { servedBastardSwordMeshTransform, servedFFighterCollision, servedMFighterCollision, servedWeapongrpRowOfItem } from "../fixtures/weaponAttachFixture";
 
@@ -57,7 +57,7 @@ describe("weapon render slot presentation", () => {
       new Map([[1, weaponLookup]]))).toEqual([{ slot: 10, presentation: { kind: "weapon-attach", catalogId: weaponRecordId(1, "body-part:7"),
       sourceObject: "Fixture.Upper", boneName: "NativeBone",
       route: { status: "routed", slot: 10, idMode: "object-id", field: "right-hand", equipmentSlot: "body-part:7", itemId: 1, handness: 1,
-        boneProperty: "RightHandBone", meshElement: 0, rule: weaponAttachSelectorRule("object-id", 10), namedGaps: weaponAttachRouteNamedGapsOfIdMode["object-id"] },
+        boneProperty: "RightHandBone", meshElement: 0, rule: weaponAttachSelectorRule("object-id", 10), namedGaps: weaponAttachRouteNamedGapsOfSlot[10] },
       scale: { value: 1, formula: weaponAttachScaleFormula, collisionRadius: 9, collisionHeight: 23 } } }]);
   });
 
@@ -180,7 +180,7 @@ describe("weapon render slots on a native character visual", () => {
     const ffighterScale = weaponAttachScale(servedFFighterCollision).value;
     expect(visual.attachmentSnapshot().map(anchor => anchor.weaponAttach)).toMatchObject([
       { slot: 10, idMode: "direct-class-id", itemId: 1, scale: { value: ffighterScale, collisionRadius: 8, collisionHeight: 23.5 },
-        namedGaps: expect.not.arrayContaining(["user-info-object-id-path-not-run-live"]) },
+        namedGaps: expect.arrayContaining([...weaponAttachRouteNamedGapsOfSlot[10]]) },
       { slot: 13, idMode: "direct-class-id", itemId: 20, boneProperty: "LeftArmBone", scale: { value: ffighterScale } }]);
     expect(visual.missingAssetDiagnostic).toBeNull();
   });

@@ -6,8 +6,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import { sourceFromWorldMatrixColumns } from "../../world/sourceFrame";
 import type { NativeBoneAnchor } from "./NativeActor";
 import type { WeaponArchiveMeshTransform } from "./nativeWeaponArchiveMeshTransform";
-import { weaponAttachmentMatrix, weaponAttachTransformNamedGaps, weaponAttachTransformRule, type SourceCoordinateFrame, type WeaponAttachMatrix,
-  type WeaponAttachScale } from "./nativeWeaponAttachTransform";
+import { unitCoords, unitXBoneShift, weaponAttachmentMatrix, weaponAttachTransformNamedGaps, weaponAttachTransformRule, type SourceCoordinateFrame,
+  type WeaponAttachMatrix, type WeaponAttachScale } from "./nativeWeaponAttachTransform";
 import type { WeaponAttachRenderSlotRoute } from "./nativeWeaponAttachSlot";
 
 export interface NativeWeaponAttachInspection {
@@ -43,9 +43,9 @@ function computeWorldMatricesFromTopAncestor(node: Node): void {
   for (const member of chain) member.computeWorldMatrix(true);
 }
 
-function sourceFrameOf(sourceMatrix: Matrix): SourceCoordinateFrame {
-  const m = sourceMatrix.m;
-  return { xAxis: [m[0]!, m[1]!, m[2]!], yAxis: [m[4]!, m[5]!, m[6]!], zAxis: [m[8]!, m[9]!, m[10]!], origin: [m[12]!, m[13]!, m[14]!] };
+function boneCoordsOfJointSourceMatrix(jointSourceMatrix: Matrix): SourceCoordinateFrame {
+  const m = jointSourceMatrix.m;
+  return { xAxis: [m[0]!, m[4]!, m[8]!], yAxis: [m[1]!, m[5]!, m[9]!], zAxis: [m[2]!, m[6]!, m[10]!], origin: [m[12]!, m[13]!, m[14]!] };
 }
 
 function sourceMatrixOf(matrix: WeaponAttachMatrix): Matrix {
@@ -75,7 +75,8 @@ export function createNativeWeaponAttachPose(inputs: NativeWeaponAttachPoseInput
     computeWorldMatricesFromTopAncestor(linkedJoint);
     const jointWorld = linkedJoint.getWorldMatrix();
     const boneSource = worldFromSource.multiply(jointWorld).multiply(sourceFromWorld);
-    matrix = weaponAttachmentMatrix(sourceFrameOf(boneSource), inputs.scale.value, weaponMeshTransform.meshOrigin);
+    matrix = weaponAttachmentMatrix({ boneCoords: boneCoordsOfJointSourceMatrix(boneSource), rootCoords: unitCoords, scale: inputs.scale.value,
+      meshOrigin: weaponMeshTransform.meshOrigin, boneShift: unitXBoneShift });
     const weaponRootWorld = cancelledWeaponBakedParent.multiply(sourceFromWorld).multiply(sourceMatrixOf(matrix)).multiply(worldFromSource);
     weaponRootWorld.multiply(jointWorld.clone().invert()).decompose(scaling, rotation, position);
     anchor.root.scaling.copyFrom(scaling);

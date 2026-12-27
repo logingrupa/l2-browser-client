@@ -1,3 +1,4 @@
+import { throwAttackPlayableClipCodeOnlyReason } from "../../animation/meleeAttackAction";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import type { ActorClassDefaultBoneProperty } from "./nativeCharacterBoneAnchor";
 import { equippedHandFieldItems, type EquippedHandSlotItem } from "./nativeWeaponAnimType";
@@ -15,7 +16,6 @@ const oneHandedHandness = 1;
 const dualHandness = 3;
 const bowHandness = 5;
 const dualFistHandness = 7;
-const leftExceptionHandnesses: ReadonlySet<number> = new Set([dualHandness, bowHandness, dualFistHandness]);
 const twoMeshHandnesses: ReadonlySet<number> = new Set([dualHandness, dualFistHandness]);
 
 const bonePropertyOfRenderSlot: Readonly<Record<WeaponAttachRenderSlot, ActorClassDefaultBoneProperty>> = {
@@ -40,26 +40,53 @@ const selectorAlgorithmTextOfIdMode: Readonly<Record<WeaponAttachIdMode, Readonl
 };
 
 const idModeSourceText: Readonly<Record<WeaponAttachIdMode, string>> = {
-  "direct-class-id": "directClassIDMode (User+0x94 = 0, CharInfo 0x104366f0, EQ-1 q1 194ffb7b)",
-  "object-id": "objectIDMode (User+0x94 = 1, UserInfo 0x104342f0, EQ-1 q1 194ffb7b)",
+  "direct-class-id": "directClassIDMode (User+0x94 = 0, CharInfo 0x104366f0, EQ-1 q1 194ffb7b); live through CharInfo class IDs: sword 7826 at +0xb4 on"
+    + " render slot 10, bow 13 at +0xd0 on 11, shield 20 at +0xb8 on 13, sword+shield on 10 and 13 (eq1-q1 d118bab8, manifest 49fbf800)",
+  "object-id": "objectIDMode (User+0x94 = 1, UserInfo 0x104342f0, EQ-1 q1 194ffb7b); live through UserInfo object IDs resolved to class IDs: sword 2"
+    + " in R on render slot 10, bow 13 in B on 11 with or without arrow 17 in L, shield 18 in L on 13, book 5802 in L on 11, sword 2 + shield 18 on 10"
+    + " and 13, shield 18 (type 0) in R on 10 and 12 in the same frame, every set on mesh element 0 (EQ-2 q1 44d01dec, q3 37a9589e, manifest 300aa15e)",
 };
 
 const selectorSourceText = "R = User+0xb4 (body part 7), L = User+0xb8 (body part 8), B = User+0xd0 (body part 14), type = weapongrp handness"
-  + " (row+0xd8); element 1 on slot 11 for type 3 and 7 (weapon-mesh-element); scope: positive IDs of weapon rows (tag 0), add_bone row+0x160 gated"
-  + " after selection (finalMeshGate; DDF UNK_2, EQ-1 q4 f84691ad); selectorAlgorithm, weapon-attach-bones.json 57e74460 via verified-equipment.md Q7;"
-  + " live through CharInfo class IDs in the offline viewer: sword 7826 at +0xb4 on render slot 10, bow 13 at +0xd0 on 11, shield 20 at +0xb8 on 13,"
-  + " sword+shield on 10 and 13 (eq1-q1 d118bab8, manifest 49fbf800)";
+  + " (row+0xd8); bones from pawn+0x434 (slot 10), +0x438 (11), +0x43c (12), +0x440 (13), which differ by class (MFighter Weapon_R_Bone, Weapon_L_Bone,"
+  + " Shield_R_Bone, Shield_L_Bone; the Wolf NPC Sword Bone, Bow Bone, Shield Bone, Shield Bone), read from the served profile class defaults;"
+  + " User+8 is the is-NPC flag (UserInfo, CharInfo and the User constructor write 0, NpcInfo, PetInfo, ServerObjectInfo and MonRaceInfo write 1,"
+  + " copied to pawn+0x694 mask 4; EQ-2 q4 3e1a3d81), so a player pawn takes only type 1 from L in both ID modes and NPC pawns stay"
+  + " weapon-attach-remote-pawn-class-id-path-unwired; scope: the chosen field must hold a weapon row (tag 0), a negative ID gaps every slot that"
+  + " could choose it, add_bone row+0x160 gated after selection (finalMeshGate; DDF UNK_2, EQ-1 q4 f84691ad); selectorAlgorithm,"
+  + " weapon-attach-bones.json 57e74460 via verified-equipment.md Q7; weapon-mesh-element-record-unserved: types 3 and 7 draw element 0 on slot 10"
+  + " with wpn_tex[0] (+0xf4) and element 1 on slot 11 with wpn_tex[1] (+0xf8), 97 of the 210 two-mesh rows have two different textures, slots"
+  + " 10..12 keep one skin so the last texture call wins and slot 13 keeps three by index (EQ-2 q5 730c6fdc); weapon-attach-dual-fist-glove-alias-unserved:"
+  + " type 7 reads the e_hand alias of the worn glove mesh (render slot 3, pawn+0x3c8), not as a transform: origin.x is the displacement along the"
+  + " slot bone X (slot 10 -x, slot 11 pitch 0x8000 then +x) and origin.y / 2.9 the scale, the stored bone is ignored, MFighter default gloves"
+  + " MFighter_m001_g x 0.8 y 2.3, 149 of 165 armorgrp glove meshes carry it and the other 16 keep the unit offset and scale 1 (EQ-2 q7 d59432d0,"
+  + " live for item 253 on MFighter only); the worn glove mesh comes from GetPcMeshName, whose hard-coded swaps (MElf_m009_u and FElf_m006_u chests"
+  + " to MElf_m000_g and FElf_m000_g gloves, FDarkElf hair for chests m003, m006 and m009, a young-user dark elf female swap in language 0) were read in"
+  + " code, not run: get-pc-mesh-name-hard-coded-swaps-not-run (EQ-2 q6 c9d2fdc5); live in the offline viewer with fixture packets and stubs for the"
+  + " two UI calls (GL2Console vtable 0x6f0, engine+0x68 vtable 0x418), no server session";
 
-export function weaponAttachSelectorRule(idMode: WeaponAttachIdMode, slot: WeaponAttachRenderSlot): string {
-  return `slot ${slot}: ${selectorAlgorithmTextOfIdMode[idMode][slot]} ${idModeSourceText[idMode]}; ${selectorSourceText}`;
+const weaponHideRightHandThrowUnportedText = `weapon-hide-right-hand-throw-unported: pawn+0x5c 0x100 bHideRightHandMesh stops slots 10 and 12, 0x200`
+  + ` bHideLeftHandMesh stops 11 and 13; only the throw attack 0x1062e600 sets 0x100 when the weapon leaves the hand (0x1062ea6f), APawn::PlayAnim`
+  + ` and Pawn.AnimEnd clear both, nothing sets 0x200 (EQ-2 q8 7e7f1f06); the throw clip path is ${throwAttackPlayableClipCodeOnlyReason}`;
+
+const weaponHideRightHandThrowUnportedGap = "weapon-hide-right-hand-throw-unported";
+const userItemFieldWriterUnverifiedGap = "user-item-field-writer-unverified";
+
+export const weaponAttachRouteNamedGapsOfSlot: Readonly<Record<WeaponAttachRenderSlot, readonly string[]>> = {
+  10: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap],
+  11: [userItemFieldWriterUnverifiedGap],
+  12: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap],
+  13: [userItemFieldWriterUnverifiedGap],
+};
+
+function hideFlagTextOfSlot(slot: WeaponAttachRenderSlot): string {
+  return weaponAttachRouteNamedGapsOfSlot[slot].includes(weaponHideRightHandThrowUnportedGap) ? `; ${weaponHideRightHandThrowUnportedText}`
+    : "; pawn+0x5c 0x200 bHideLeftHandMesh stops this slot and nothing sets it (EQ-2 q8 7e7f1f06)";
 }
 
-const weaponAttachRouteNamedGapsOfBothIdModes: readonly string[] = ["user-item-field-writer-unverified", "pawn-weapon-render-mask-unserved"];
-
-export const weaponAttachRouteNamedGapsOfIdMode: Readonly<Record<WeaponAttachIdMode, readonly string[]>> = {
-  "direct-class-id": weaponAttachRouteNamedGapsOfBothIdModes,
-  "object-id": [...weaponAttachRouteNamedGapsOfBothIdModes, "user-info-object-id-path-not-run-live"],
-};
+export function weaponAttachSelectorRule(idMode: WeaponAttachIdMode, slot: WeaponAttachRenderSlot): string {
+  return `slot ${slot}: ${selectorAlgorithmTextOfIdMode[idMode][slot]} ${idModeSourceText[idMode]}; ${selectorSourceText}${hideFlagTextOfSlot(slot)}`;
+}
 
 export interface WeaponAttachRenderSlotRoute {
   readonly status: "routed";
@@ -91,19 +118,18 @@ export type WeaponAttachRenderSlotRead = WeaponAttachRenderSlotRoute | WeaponAtt
 
 type HandFieldRead =
   | { readonly scope: "inside"; readonly field: WeaponAttachField; readonly item: EquippedHandSlotItem; readonly record: WeaponHandnessRecord }
-  | { readonly scope: "outside"; readonly item: EquippedHandSlotItem; readonly reason: string };
+  | { readonly scope: "outside"; readonly field: WeaponAttachField; readonly item: EquippedHandSlotItem; readonly reason: string };
 
-type InScopeHandField = Extract<HandFieldRead, { readonly scope: "inside" }>;
 type HandFieldReads = Readonly<Record<WeaponAttachField, HandFieldRead | null>>;
-type InScopeHandFields = Readonly<Record<WeaponAttachField, InScopeHandField | null>>;
-type SlotAcceptance = { readonly meshElement: WeaponAttachMeshElement } | { readonly gapReason: string } | null;
+type MeshElementOfHandness = (handness: number) => WeaponAttachMeshElement | null;
 
 interface SlotChoice {
-  readonly chosen: InScopeHandField;
-  readonly acceptance: SlotAcceptance;
+  readonly chosen: HandFieldRead;
+  readonly meshElementOf: MeshElementOfHandness;
 }
 
-const elementZero: SlotAcceptance = { meshElement: 0 };
+const elementZeroWhen = (accepted: (handness: number) => boolean): MeshElementOfHandness => handness => accepted(handness) ? 0 : null;
+const elementZeroForBow = elementZeroWhen(handness => handness === bowHandness);
 
 function fieldsSlotCouldChoose(slot: WeaponAttachRenderSlot, idMode: WeaponAttachIdMode): readonly WeaponAttachField[] {
   if (slot === 10) return ["right-hand", "both-hands"];
@@ -114,76 +140,51 @@ function fieldsSlotCouldChoose(slot: WeaponAttachRenderSlot, idMode: WeaponAttac
 
 async function readHandField(field: WeaponAttachField, item: EquippedHandSlotItem | null, rowOfItem: WeaponHandnessOfItem): Promise<HandFieldRead | null> {
   if (item === null || item.itemId === 0) return null;
-  if (item.itemId < 0) return { scope: "outside", item, reason: `weapon-attach-row-outside-selector-scope:${item.itemId}` };
+  const outsideScope = (reason: string): HandFieldRead => ({ scope: "outside", field, item, reason });
+  if (item.itemId < 0) return outsideScope(`weapon-attach-row-outside-selector-scope:${item.itemId}`);
   const read = await rowOfItem(item.itemId);
-  if (read.status === "unresolved") return { scope: "outside", item, reason: read.reason };
-  if (read.status === "unlisted" || read.record.tag !== weaponRecordTag) {
-    return { scope: "outside", item, reason: `weapon-attach-row-outside-selector-scope:${item.itemId}` };
-  }
+  if (read.status === "unresolved") return outsideScope(read.reason);
+  if (read.status === "unlisted" || read.record.tag !== weaponRecordTag) return outsideScope(`weapon-attach-row-outside-selector-scope:${item.itemId}`);
   return { scope: "inside", field, item, record: read.record };
 }
 
-function insideScope(read: HandFieldRead | null): InScopeHandField | null {
-  return read?.scope === "inside" ? read : null;
+function bothHandsSlotElevenMeshElement(handness: number): WeaponAttachMeshElement | null {
+  if (twoMeshHandnesses.has(handness)) return 1;
+  return elementZeroForBow(handness);
 }
 
-function insideScopeFields(fields: HandFieldReads): InScopeHandFields {
-  return { "right-hand": insideScope(fields["right-hand"]), "left-hand": insideScope(fields["left-hand"]), "both-hands": insideScope(fields["both-hands"]) };
-}
-
-function acceptedWhen(condition: boolean): SlotAcceptance {
-  return condition ? elementZero : null;
-}
-
-function chooseSlotTen(fields: InScopeHandFields): SlotChoice | null {
-  const chosen = fields["right-hand"] ?? fields["both-hands"];
-  return chosen && { chosen, acceptance: acceptedWhen(chosen.record.handness !== bowHandness) };
-}
-
-function leftHandAcceptance(chosen: InScopeHandField, idMode: WeaponAttachIdMode): SlotAcceptance {
-  if (chosen.record.handness === oneHandedHandness) return elementZero;
-  if (idMode === "direct-class-id" && leftExceptionHandnesses.has(chosen.record.handness)) {
-    return { gapReason: `user-left-exception-flag-unserved:${chosen.item.itemId}` };
-  }
-  return null;
-}
-
-function bothHandsSlotElevenAcceptance(chosen: InScopeHandField): SlotAcceptance {
-  if (twoMeshHandnesses.has(chosen.record.handness)) return { meshElement: 1 };
-  return acceptedWhen(chosen.record.handness === bowHandness);
-}
-
-function chooseSlotEleven(fields: InScopeHandFields, idMode: WeaponAttachIdMode): SlotChoice | null {
+function chooseSlotEleven(fields: HandFieldReads): SlotChoice | null {
   const { "right-hand": rightHand, "left-hand": leftHand, "both-hands": bothHands } = fields;
-  if (bothHands && leftHand) return { chosen: bothHands, acceptance: acceptedWhen(bothHands.record.handness === bowHandness) };
-  if (leftHand) return { chosen: leftHand, acceptance: leftHandAcceptance(leftHand, idMode) };
-  if (bothHands) return { chosen: bothHands, acceptance: bothHandsSlotElevenAcceptance(bothHands) };
-  return rightHand && { chosen: rightHand, acceptance: acceptedWhen(rightHand.record.handness === bowHandness) };
+  if (bothHands && leftHand) return { chosen: bothHands, meshElementOf: elementZeroForBow };
+  if (leftHand) return { chosen: leftHand, meshElementOf: elementZeroWhen(handness => handness === oneHandedHandness) };
+  if (bothHands) return { chosen: bothHands, meshElementOf: bothHandsSlotElevenMeshElement };
+  return rightHand && { chosen: rightHand, meshElementOf: elementZeroForBow };
 }
 
-function chooseFirstHandTypeField(fields: InScopeHandFields, order: readonly WeaponAttachField[]): SlotChoice | null {
+function chooseFirstPresentField(fields: HandFieldReads, order: readonly WeaponAttachField[], meshElementOf: MeshElementOfHandness): SlotChoice | null {
   const chosen = order.map(field => fields[field]).find(read => read !== null) ?? null;
-  return chosen && { chosen, acceptance: acceptedWhen(chosen.record.handness === handTypeHandness) };
+  return chosen && { chosen, meshElementOf };
 }
 
-function chooseSlotField(slot: WeaponAttachRenderSlot, fields: InScopeHandFields, idMode: WeaponAttachIdMode): SlotChoice | null {
-  if (slot === 10) return chooseSlotTen(fields);
-  if (slot === 11) return chooseSlotEleven(fields, idMode);
-  return chooseFirstHandTypeField(fields, fieldsSlotCouldChoose(slot, idMode));
+function chooseSlotField(slot: WeaponAttachRenderSlot, fields: HandFieldReads, idMode: WeaponAttachIdMode): SlotChoice | null {
+  if (slot === 10) return chooseFirstPresentField(fields, fieldsSlotCouldChoose(slot, idMode), elementZeroWhen(handness => handness !== bowHandness));
+  if (slot === 11) return chooseSlotEleven(fields);
+  return chooseFirstPresentField(fields, fieldsSlotCouldChoose(slot, idMode), elementZeroWhen(handness => handness === handTypeHandness));
 }
 
 function readRenderSlot(slot: WeaponAttachRenderSlot, fields: HandFieldReads, idMode: WeaponAttachIdMode): WeaponAttachRenderSlotRead {
-  const outsideScope = fieldsSlotCouldChoose(slot, idMode).map(field => fields[field]).find(read => read?.scope === "outside");
-  if (outsideScope?.scope === "outside") return { status: "gap", slot, itemId: outsideScope.item.itemId, reason: outsideScope.reason };
-  const choice = chooseSlotField(slot, insideScopeFields(fields), idMode);
-  if (choice === null || choice.acceptance === null) return { status: "empty", slot };
-  const { chosen, acceptance } = choice, itemId = chosen.item.itemId;
-  if ("gapReason" in acceptance) return { status: "gap", slot, itemId, reason: acceptance.gapReason };
+  const negativeField = fieldsSlotCouldChoose(slot, idMode).map(field => fields[field]).find(read => read !== null && read.item.itemId < 0);
+  if (negativeField?.scope === "outside") return { status: "gap", slot, itemId: negativeField.item.itemId, reason: negativeField.reason };
+  const choice = chooseSlotField(slot, fields, idMode);
+  if (choice === null) return { status: "empty", slot };
+  const { chosen, meshElementOf } = choice, itemId = chosen.item.itemId;
+  if (chosen.scope === "outside") return { status: "gap", slot, itemId, reason: chosen.reason };
+  const meshElement = meshElementOf(chosen.record.handness);
+  if (meshElement === null) return { status: "empty", slot };
   if (chosen.record.addBone !== 0) return { status: "gap", slot, itemId, reason: `weapon-attach-add-bone-route-unported:${itemId}` };
   if (chosen.record.handness === dualFistHandness) return { status: "gap", slot, itemId, reason: `weapon-attach-dual-fist-glove-alias-unserved:${itemId}` };
   return { status: "routed", slot, idMode, field: chosen.field, equipmentSlot: chosen.item.slot, itemId, handness: chosen.record.handness,
-    boneProperty: bonePropertyOfRenderSlot[slot], meshElement: acceptance.meshElement, rule: weaponAttachSelectorRule(idMode, slot),
-    namedGaps: weaponAttachRouteNamedGapsOfIdMode[idMode] };
+    boneProperty: bonePropertyOfRenderSlot[slot], meshElement, rule: weaponAttachSelectorRule(idMode, slot), namedGaps: weaponAttachRouteNamedGapsOfSlot[slot] };
 }
 
 export async function resolveWeaponAttachRenderSlots(equipment: WorldEntity["equipment"], rowOfItem: WeaponHandnessOfItem,

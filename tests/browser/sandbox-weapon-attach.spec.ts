@@ -114,8 +114,10 @@ test.describe("weapon attach render slots 10..13 on the served store", () => {
       expect(attachment.weaponAttach).toMatchObject({ slot: 10, idMode: "object-id", field: "right-hand", itemId: 7826, handness: 1,
         boneProperty: "RightHandBone", boneName: rightHandBone, meshElement: 0, scale: { value: 1, collisionRadius: 9, collisionHeight: 23 },
         matrix: { originCorrection: { status: "applied", meshOrigin: [0, 0, 0] } } });
-      expect(attachment.weaponAttach?.namedGaps).toEqual(expect.arrayContaining(["pawn-attach-scale-override-unserved", "user-info-object-id-path-not-run-live",
-        "pawn-weapon-render-mask-unserved", "pawn-collision-size-source-untraced", "weapon-attach-matrix-emulator-only"]));
+      expect(attachment.weaponAttach?.namedGaps).toEqual(expect.arrayContaining(["pawn-attach-scale-override-unserved",
+        "weapon-hide-right-hand-throw-unported", "pawn-collision-size-source-untraced", "weapon-attach-live-offline-viewer-fixture-packets"]));
+      expect(attachment.weaponAttach?.namedGaps).not.toEqual(expect.arrayContaining(["user-info-object-id-path-not-run-live", "pawn-weapon-render-mask-unserved",
+        "weapon-attach-matrix-emulator-only"]));
       expect(attachment.weaponAttach?.namedGaps).not.toEqual(expect.arrayContaining([expect.stringMatching(/^orthorotation-|^weapon-attach-unit-x-/)]));
       expect(firstRowLength(attachment.anchorWorldMatrix)).toBeCloseTo(1, 4);
       expect(firstRowLength(attachment.linkedJointWorldMatrix)).toBeCloseTo(servedMFighterRootScale, 4);

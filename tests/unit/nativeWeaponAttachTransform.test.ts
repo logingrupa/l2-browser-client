@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { orthoRotation, rotationMatrixAxes, weaponAttachmentMatrix, weaponAttachScale, weaponAttachTransformNamedGaps, weaponAttachTransformRule,
-  type SourceCoordinateFrame, type SourceVector } from "../../src/assets/native/nativeWeaponAttachTransform";
+import { orthoRotation, rotationMatrixAxes, unitCoords, unitXBoneShift, weaponAttachmentMatrix, weaponAttachScale, weaponAttachTransformNamedGaps,
+  weaponAttachTransformRule, type SourceCoordinateFrame, type SourceVector, type WeaponAttachMatrix } from "../../src/assets/native/nativeWeaponAttachTransform";
 import { orthoRotationOr1Q2LiveMFighterSwordBone, servedFFighterCollision, servedMFighterCollision } from "../fixtures/weaponAttachFixture";
 
 const rotatorUnitsPerHalfTurn = 32768;
@@ -30,9 +30,13 @@ function boneFrame([pitch, yaw, roll]: readonly [number, number, number], rootSc
 
 const length = (vector: SourceVector) => Math.hypot(vector[0], vector[1], vector[2]);
 
-function jointWorldFrameAtIdentityRoot(boneCoords: SourceCoordinateFrame): SourceCoordinateFrame {
-  const { xAxis, yAxis, zAxis } = boneCoords;
-  return { origin: boneCoords.origin, xAxis: [xAxis[0], yAxis[0], zAxis[0]], yAxis: [xAxis[1], yAxis[1], zAxis[1]], zAxis: [xAxis[2], yAxis[2], zAxis[2]] };
+function transposedAxes(frame: SourceCoordinateFrame): SourceCoordinateFrame {
+  const { xAxis, yAxis, zAxis } = frame;
+  return { origin: frame.origin, xAxis: [xAxis[0], yAxis[0], zAxis[0]], yAxis: [xAxis[1], yAxis[1], zAxis[1]], zAxis: [xAxis[2], yAxis[2], zAxis[2]] };
+}
+
+function matrixOfJointWorldFrame(jointWorldFrame: SourceCoordinateFrame, scale: number, meshOrigin: SourceVector): WeaponAttachMatrix {
+  return weaponAttachmentMatrix({ boneCoords: transposedAxes(jointWorldFrame), rootCoords: unitCoords, scale, meshOrigin, boneShift: unitXBoneShift });
 }
 
 function scaledYawRootFittedToComposedXAxis(transposedXAxis: SourceVector, composedXAxis: SourceVector, rootScale: number): (vector: SourceVector) => SourceVector {
@@ -113,19 +117,19 @@ describe("weapon attachment matrix", () => {
   it("drops the root scale from the rotation, sizes the axes by the attach scale alone and keeps the root scale in the position", () => {
     for (const rootScale of [1, 1.03, 1.2]) {
       const bone = boneFrame(eq1bScaleCaseRotators[0], rootScale);
-      const matrix = weaponAttachmentMatrix(bone, weaponAttachScale(servedMFighterCollision).value, [0, 0, 0]);
+      const matrix = matrixOfJointWorldFrame(bone, weaponAttachScale(servedMFighterCollision).value, [0, 0, 0]);
       for (const axis of matrix.axes) expect(length(axis)).toBeCloseTo(1, 6);
       const offset: SourceVector = [matrix.translation[0] - bone.origin[0], matrix.translation[1] - bone.origin[1], matrix.translation[2] - bone.origin[2]];
       expect(length(offset)).toBeCloseTo(rootScale, 5);
       expect(offset[0] / length(offset)).toBeCloseTo(bone.xAxis[0] / length(bone.xAxis), 5);
     }
-    const female = weaponAttachmentMatrix(boneFrame(eq1bScaleCaseRotators[1], 1.03), weaponAttachScale(servedFFighterCollision).value, [0, 0, 0]);
+    const female = matrixOfJointWorldFrame(boneFrame(eq1bScaleCaseRotators[1], 1.03), weaponAttachScale(servedFFighterCollision).value, [0, 0, 0]);
     for (const axis of female.axes) expect(length(axis)).toBeCloseTo(0.953001856803894, 6);
   });
 
-  it("offsets by the joint world frame xAxis row, which at an identity root is the OR1 q2 first column of the live MFighter sword bone coords", () => {
+  it("offsets by the OR1 q2 first column of the live MFighter sword bone coords at unit root coords", () => {
     const { boneCoords, offsetMeshSpace } = orthoRotationOr1Q2LiveMFighterSwordBone;
-    const matrix = weaponAttachmentMatrix(jointWorldFrameAtIdentityRoot(boneCoords), 1, [0, 0, 0]);
+    const matrix = weaponAttachmentMatrix({ boneCoords, rootCoords: unitCoords, scale: 1, meshOrigin: [0, 0, 0], boneShift: unitXBoneShift });
     const offset = matrix.translation.map((component, index) => component - boneCoords.origin[index]!);
     offset.forEach((component, index) => expect(component).toBeCloseTo(offsetMeshSpace[index]!, 5));
   });
@@ -134,12 +138,12 @@ describe("weapon attachment matrix", () => {
     "lands the live MFighter sword bone offset $rootScale world units along the forward X its OR1 q2 rotator 2812/20008/16204 reads at root scale $rootScale",
     ({ rootScale, composedXAxis, forwardDotWorldOffset }) => {
       const { boneCoords, attachmentForwardRow, rotator } = orthoRotationOr1Q2LiveMFighterSwordBone;
-      const transposed = jointWorldFrameAtIdentityRoot(boneCoords);
+      const transposed = transposedAxes(boneCoords);
       const throughRoot = scaledYawRootFittedToComposedXAxis(transposed.xAxis, composedXAxis, rootScale);
       const jointWorldFrame = { origin: throughRoot(boneCoords.origin), xAxis: throughRoot(transposed.xAxis), yAxis: throughRoot(transposed.yAxis),
         zAxis: throughRoot(transposed.zAxis) };
       jointWorldFrame.xAxis.forEach((component, index) => expect(component).toBeCloseTo(composedXAxis[index]!, 6));
-      const matrix = weaponAttachmentMatrix(jointWorldFrame, 1, [0, 0, 0]);
+      const matrix = matrixOfJointWorldFrame(jointWorldFrame, 1, [0, 0, 0]);
       expect(matrix.rotator).toEqual(rotator);
       const [forward] = matrix.axes;
       forward.forEach((component, index) => expect(component).toBeCloseTo(attachmentForwardRow[index]!, 6));
@@ -151,23 +155,23 @@ describe("weapon attachment matrix", () => {
 
   it("applies the mesh-origin correction because the attachment gate fields are 0, which adds nothing for a zero weapon mesh origin", () => {
     const bone = boneFrame(eq1bScaleCaseRotators[0], 1.03);
-    const matrix = weaponAttachmentMatrix(bone, 1, [0, 0, 0]);
+    const matrix = matrixOfJointWorldFrame(bone, 1, [0, 0, 0]);
     expect(matrix.originCorrection).toMatchObject({ status: "applied", meshOrigin: [0, 0, 0] });
     if (matrix.originCorrection.status !== "applied") throw new Error("The origin correction did not run.");
     expect(matrix.originCorrection.vector.every(component => component === 0)).toBe(true);
-    expect(matrix.originCorrection.gateFields).toContain("eq1-q2 e1842c6d");
+    expect(matrix.originCorrection.gateFields).toContain("EQ-2 q2 9904d5c3");
     expect(matrix.translation).toEqual([Math.fround(bone.origin[0] + bone.xAxis[0]), Math.fround(bone.origin[1] + bone.xAxis[1]),
       Math.fround(bone.origin[2] + bone.xAxis[2])]);
   });
 
   it("names the unserved pawn DrawScale for a weapon whose mesh origin is not zero and leaves the translation uncorrected", () => {
-    const matrix = weaponAttachmentMatrix(boneFrame(eq1bScaleCaseRotators[0], 1.03), 1, [0, 0, 4]);
+    const matrix = matrixOfJointWorldFrame(boneFrame(eq1bScaleCaseRotators[0], 1.03), 1, [0, 0, 4]);
     expect(matrix.originCorrection).toMatchObject({ status: "gap", reason: "weapon-attach-origin-correction-draw-scale-unserved", meshOrigin: [0, 0, 4] });
   });
 
   it("names every unserved transform input", () => {
     expect(weaponAttachTransformNamedGaps).toEqual(["pawn-attach-scale-override-unserved", "pawn-collision-size-source-untraced", "pawn-draw-scale-unserved",
-      "gmath-unit-coords-static-only", "attachment-bone-scale-non-uniform-untested", "weapon-attach-matrix-emulator-only",
+      "gmath-unit-coords-static-only", "attachment-bone-scale-non-uniform-untested", "weapon-attach-live-offline-viewer-fixture-packets",
       "weapon-mesh-texture-pairing-undecoded", "weapon-attach-live-render-unobserved"]);
   });
 
