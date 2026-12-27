@@ -34,6 +34,12 @@ export const pawnCanJumpClassDefaultUnservedGap = "pawn-bcanjump-class-default-u
 export const tileSeamNamedGaps = [
   "terrain-window-neighbour-attach-timing-unmeasured",
   "native-adjust-terrain-corner-stall-not-reproduced",
+  "native-purge-detaches-by-terrain-tile-not-reproduced",
+  "seamless-slide-settle-one-call-earlier",
+  "seamless-slide-corner-x-step-positive-phase-y-untested-live",
+  "seamless-slide-corner-y-minus-negative-phase-x-untested-live",
+  "seamless-slide-corner-y-plus-positive-phase-x-untested-live",
+  "seamless-slide-anchor-tile-miss-untested-live",
   "terrain-window-absent-neighbour-other-sides-unverified",
   "terrain-window-multi-quad-loop-static-only",
   "terrain-trace-authored-bitmap-flag-callers-unstudied",
