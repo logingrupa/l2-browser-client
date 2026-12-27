@@ -1,4 +1,5 @@
 import type { AssetPackage } from "../package/readAssetPackage";
+import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeArmorRenderSlots";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import { describeNativeCatalogLookup, parseItemModelRecordId, type NativeCatalogLookup } from "./nativeCatalogIndex";
 import { resolveNativeCharacterBoneAnchor, type BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
@@ -28,7 +29,6 @@ export type WeaponRenderSlotStep =
   | { readonly kind: "present"; readonly route: WeaponAttachRenderSlotRoute; readonly scale: WeaponAttachScale }
   | { readonly kind: "gap"; readonly diagnostic: string };
 
-const equipmentSlotMeaningUndecodedReasonPrefix = "equipment-slot-meaning-undecoded:";
 const weaponBodyPartRouteUndecodedReasonPrefix = "weapon-attach-body-part-route-undecoded:";
 const npcPawnWeaponAttachReason = "weapon-attach-remote-pawn-class-id-path-unwired";
 

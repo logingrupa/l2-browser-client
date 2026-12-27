@@ -78,7 +78,7 @@ const weaponHideRightHandThrowUnportedText = `weapon-hide-right-hand-throw-unpor
   + ` and Pawn.AnimEnd clear both, nothing sets 0x200 (EQ-2 q8 7e7f1f06); the throw clip path is ${throwAttackPlayableClipCodeOnlyReason}`;
 
 const weaponHideRightHandThrowUnportedGap = "weapon-hide-right-hand-throw-unported";
-const userItemFieldWriterUnverifiedGap = "user-item-field-writer-unverified";
+export const userItemFieldWriterUnverifiedGap = "user-item-field-writer-unverified";
 
 export const weaponAttachRouteNamedGapsOfSlot: Readonly<Record<WeaponAttachRenderSlot, readonly string[]>> = {
   10: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap, weaponSlotSkinLastTextureUnportedGap],
