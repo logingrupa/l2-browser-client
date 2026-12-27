@@ -4,6 +4,7 @@ import { loadNativeModelPackages } from "../assets/native/loadNativeCatalog";
 import { validateNativePlayerAssets, type NativePlayerProfile } from "../assets/native/loadNativePlayerProfiles";
 import type { NativeCatalog } from "../assets/native/readNativeCatalog";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
+import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { SandboxAppearanceOfCharacterRecord } from "./sandboxCharacterVisual";
 
 export interface SandboxCharacterAppearanceSources {
@@ -11,6 +12,7 @@ export interface SandboxCharacterAppearanceSources {
   readonly playerProfiles: ReadonlyMap<string, NativePlayerProfile>;
   readonly loadedAppearanceByProfile: ReadonlyMap<string, string>;
   readonly characterProfiles: Map<string, NativeCharacterProfile>;
+  readonly weaponRowOfItem: WeaponHandnessOfItem;
 }
 
 export function servedPlayerAppearanceId(profileId: string): string {
@@ -23,8 +25,10 @@ export async function loadServedPlayerModel(catalog: NativeCatalog, profile: Nat
   return assets.get(profile.catalogId)!;
 }
 
-export function servedPlayerCharacterProfile(profile: NativePlayerProfile, asset: NativeCharacterProfile["asset"]): NativeCharacterProfile {
-  return { asset, clips: profile.clips, actorScale: Vector3.FromArray(profile.actorScale), handAnchorProfile: profile };
+export function servedPlayerCharacterProfile(profile: NativePlayerProfile, asset: NativeCharacterProfile["asset"],
+  weaponRowOfItem: WeaponHandnessOfItem): NativeCharacterProfile {
+  return { asset, clips: profile.clips, actorScale: Vector3.FromArray(profile.actorScale), boneAnchorProfile: profile,
+    weaponAttach: { rowOfItem: weaponRowOfItem, collision: { collisionRadius: profile.collisionRadius, collisionHeight: profile.collisionHeight } } };
 }
 
 export function sandboxCharacterAppearances(sources: SandboxCharacterAppearanceSources): SandboxAppearanceOfCharacterRecord {
@@ -35,7 +39,8 @@ export function sandboxCharacterAppearances(sources: SandboxCharacterAppearanceS
     if (profile === undefined) return { unavailableReason: `player profile ${record.playerProfileId} is not in the served player profiles` };
     const appearanceId = servedPlayerAppearanceId(profile.id);
     if (!sources.characterProfiles.has(appearanceId)) {
-      sources.characterProfiles.set(appearanceId, servedPlayerCharacterProfile(profile, signal => loadServedPlayerModel(sources.catalog, profile, signal)));
+      sources.characterProfiles.set(appearanceId, servedPlayerCharacterProfile(profile, signal => loadServedPlayerModel(sources.catalog, profile, signal),
+        sources.weaponRowOfItem));
     }
     return { appearanceId };
   };

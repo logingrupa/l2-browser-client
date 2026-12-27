@@ -32,5 +32,5 @@ Source migration of the skill 3 level 1 effect classes that reviewed Engine.dll 
 
 ## Pointers
 
-- Code: `src/effects/`, `src/assets/native/nativeSpecialAttackPreview.ts`, `src/assets/native/nativeCharacterHandAnchor.ts`.
+- Code: `src/effects/`, `src/assets/native/nativeSpecialAttackPreview.ts`, `src/assets/native/nativeCharacterBoneAnchor.ts`.
 - Related: [NATIVE_AUDIO.md](NATIVE_AUDIO.md), [skills evidence](parts/skills-effects/EVIDENCE.md), [research index](research/INDEX.md).

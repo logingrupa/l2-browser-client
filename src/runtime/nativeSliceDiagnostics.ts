@@ -26,7 +26,7 @@ import type { WorldMusic } from "../audio/worldMusic";
 import type { SpawnedActorCombatSoundsInspection } from "../audio/spawnedActorCombatSounds";
 import type { NativeEffectComponentPreview } from "../effects/nativeEffectComponentPreview";
 import type { NativeEffectInitPreview } from "../effects/nativeEffectInitPreview";
-import type { NativeHandAnchorSelection } from "../assets/native/nativeCharacterHandAnchor";
+import type { NativeBoneAnchorSelection } from "../assets/native/nativeCharacterBoneAnchor";
 import type { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import type { createWorldPerformanceProbe } from "../engine/worldPerformanceProbe";
 import type { NativeFlameReplayClock, NativeSliceWorld } from "./loadNativeSliceWorld";
@@ -60,10 +60,11 @@ export interface NativeSliceDiagnosticInputs {
   adapter: NativeSliceAdapter;
   ui: WorldInterface;
   playerProfile: NativePlayerProfile;
+  playerChoices: ReadonlyMap<string, NativePlayerProfile>;
   sandboxTarget: SandboxTargetSpawn;
   sandboxTargetProfile: NativeNpcProfile | null;
   worldSourceGaps: readonly SandboxWorldSourceGap[];
-  handAnchor: NativeHandAnchorSelection;
+  rightHandBoneAnchor: NativeBoneAnchorSelection;
   specialAttackPreview: { clip: string | null; reason: string | null };
   locomotionClips: ReturnType<typeof resolveNativeLocomotionClips>;
   world: NativeSliceWorld;
@@ -95,8 +96,8 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
   const { scene, camera, registry, adapter, playerProfile, world, audio, effects, doors } = inputs;
   const { section, flames, origin } = world;
   const worldAudio = audio.worldAudio;
-  return { entities: registry.snapshot(), playerProfile,
-    handAnchor: { ...inputs.handAnchor, policy: "converted-source-rig" as const, nativeCompositionVerified: false as const },
+  return { entities: registry.snapshot(), playerProfile, servedPlayerProfiles: [...inputs.playerChoices.values()],
+    rightHandBoneAnchor: { ...inputs.rightHandBoneAnchor, policy: "converted-source-rig" as const, nativeCompositionVerified: false as const },
     specialAttackPreview: { ...inputs.specialAttackPreview, policy: "source-animation-preview" as const, nativeSkillVerified: false as const },
     effectComponents: effects.effectComponents?.snapshot() ?? null, effectComponentFailure: effects.effectComponentFailure,
     nativeInitEffect: effects.initEffect?.snapshot() ?? null,
@@ -200,7 +201,8 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
 declare global { interface Window { __nativeSlice?: { snapshot(): { entities: ReturnType<EntityRegistry["snapshot"]>; skinMeshes: unknown[];
   attackRecords?: AttackRecord[];
   playerProfile?: NativePlayerProfile;
-  handAnchor?: NativeHandAnchorSelection & { policy: "converted-source-rig"; nativeCompositionVerified: false };
+  servedPlayerProfiles?: readonly NativePlayerProfile[];
+  rightHandBoneAnchor?: NativeBoneAnchorSelection & { policy: "converted-source-rig"; nativeCompositionVerified: false };
   specialAttackPreview?: { clip: string | null; reason: string | null; policy: "source-animation-preview"; nativeSkillVerified: false };
   effectComponents?: ReturnType<NativeEffectComponentPreview["snapshot"]> | null; effectComponentFailure?: string | null;
   nativeInitEffect?: ReturnType<NativeEffectInitPreview["snapshot"]> | null;

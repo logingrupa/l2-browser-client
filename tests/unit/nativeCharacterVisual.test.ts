@@ -16,6 +16,7 @@ import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSource
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { nativeNpcCharacterProfile } from "../../src/runtime/sandboxNpcAppearances";
 import { servedPlayerCharacterProfile } from "../../src/runtime/sandboxCharacterAppearances";
+import { servedWeapongrpRowOfItem } from "../fixtures/weaponAttachFixture";
 import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import type { NativeNpcProfile } from "../../src/assets/native/loadNativeNpcProfiles";
 import { musverenProfile } from "../support/nativeCatalogIndexFixtures";
@@ -185,7 +186,7 @@ describe("native character presentation boundary", () => {
     scene.useRightHandedSystem = true;
     const asset = await nativeVisualFixture();
     const npcProfile = { ...nativeNpcCharacterProfile({ ...musverenProfile, drawScale: 1 } as unknown as NativeNpcProfile, asset), clips: nativeVisualClips };
-    const playerProfile = { ...servedPlayerCharacterProfile(servedCharacterZeroPlayerProfile, asset), clips: nativeVisualClips };
+    const playerProfile = { ...servedPlayerCharacterProfile(servedCharacterZeroPlayerProfile, asset, servedWeapongrpRowOfItem), clips: nativeVisualClips };
     for (const profile of [npcProfile, playerProfile]) {
       const { visual } = await create(profile);
       await visual.ready;

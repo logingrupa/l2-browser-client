@@ -38,11 +38,13 @@ export interface CasterRightHandBoneBinding {
   readonly boneName: string;
 }
 
+export const casterRightHandAnchorId = "right-hand";
+
 export function registryRightHandBone(registry: Pick<EntityRegistry, "attachmentAnchor">,
   binding: CasterRightHandBoneBinding | null): SkillDispatchEffectSources["rightHandBone"] {
   return casterId => {
     if (binding === null || casterId !== binding.entityId) return null;
-    const anchor = registry.attachmentAnchor(casterId, "right-hand");
+    const anchor = registry.attachmentAnchor(casterId, casterRightHandAnchorId);
     return anchor === null ? null : { boneName: binding.boneName, anchor };
   };
 }
@@ -69,13 +71,13 @@ export async function createNativeSliceEffects(inputs: NativeSliceEffectInputs):
     inputs.validateLifetime();
     if (!effectBundle) return effects;
     const effectComponents = createNativeEffectComponentPreview(scene, effectBundle,
-      () => registry.attachmentAnchor("local-player", "right-hand"), localPlayerAlive(registry), signal);
+      () => registry.attachmentAnchor("local-player", casterRightHandAnchorId), localPlayerAlive(registry), signal);
     effects.effectComponents = effectComponents;
     addRelease(() => effectComponents.dispose());
     if (specialAttackClip) {
       const initEffect = createNativeEffectInitPreview(scene, effectBundle, specialAttackClip, () => {
         const player = registry.localPlayer;
-        return { anchor: registry.attachmentAnchor("local-player", "right-hand"), clock: registry.sourceClock("local-player"),
+        return { anchor: registry.attachmentAnchor("local-player", casterRightHandAnchorId), clock: registry.sourceClock("local-player"),
           sequence: player?.animationSequence ?? 0, action: player?.actionPreview ?? null,
           animation: player?.animation ?? "idle", alive: (player?.health ?? 0) > 0 };
       }, signal);

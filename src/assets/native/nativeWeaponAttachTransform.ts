@@ -41,8 +41,8 @@ export const weaponAttachScaleFormula = "f32(f32(sqrt(f64(CollisionRadius) * f64
   + " weapon mesh Scale through SetScale";
 export const weaponAttachOriginGateFields = "attachment instance +0x80 and +0x84 both 0 on sword, bow and shield, live in the offline viewer"
   + " (eq1-q2 e1842c6d, manifest 49fbf800, fixture-supplied User record, no server session)";
-export const weaponAttachTransformRule = "C = bone coords (instance +0xdc) * extraRotation, which slot 10 leaves zero (only the dual-fist slot 11 adds"
-  + " FRotator(32768,0,0), verified-equipment.md Q7); FCoords stores Origin, XAxis, YAxis, ZAxis and TransformVectorBy dots with each stored axis, so the"
+export const weaponAttachTransformRule = "C = bone coords (instance +0xdc) * extraRotation; slots 10..13 keep extraRotation zero, only the dual-fist slot 11"
+  + " adds FRotator(32768,0,0) (verified-equipment.md Q7); FCoords stores Origin, XAxis, YAxis, ZAxis and TransformVectorBy dots with each stored axis, so the"
   + " unit offset (1,0,0).TransformVectorBy(C) = (C.XAxis.x, C.YAxis.x, C.ZAxis.x) = C.Transpose().XAxis, the first column, not the stored XAxis row;"
   + " displacement 0 keeps it and a nonzero displacement multiplies it, sign included; C.Origin = bone origin + offset in mesh space;"
   + " translation = (P * rootInstanceCoords).Origin and rotation = (P.Transpose() * rootInstanceCoords).OrthoRotation() with P = GMath+0x18.ApplyPivot(C),"
@@ -60,7 +60,7 @@ export const weaponAttachTransformRule = "C = bone coords (instance +0xdc) * ext
 
 export const weaponAttachTransformNamedGaps: readonly string[] = [
   "pawn-attach-scale-override-unserved",
-  "pawn-collision-size-writer-untraced",
+  "pawn-collision-size-source-untraced",
   "pawn-draw-scale-unserved",
   "gmath-unit-coords-static-only",
   "attachment-bone-scale-non-uniform-untested",

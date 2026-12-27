@@ -1,6 +1,7 @@
 import { validatePackageModel, type AssetPackage } from "../package/readAssetPackage";
 import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
 import { isConvertedActorForwardAxis } from "./convertedActorForwardAxis";
+import { actorClassDefaultBoneProperties } from "./nativeCharacterBoneAnchor";
 import {
   boundAliasStatuses, isNativeAnimationAlias, requiredNativeAliases, unboundAliasStatuses,
   type NativeAliasEvidence, type NativeAliasEvidenceRow, type NativeAliasStatus, type NativePlayerClips,
@@ -129,6 +130,16 @@ function parseAliasEvidence(value: unknown, clips: NativePlayerClips): NativeAli
   return { generator: string(row.generator), report: string(row.report), reportSha256: string(row.reportSha256, hash),
     family: string(row.family), familySource: string(row.familySource), familySourceSha256: string(row.familySourceSha256, hash), rows };
 }
+function refuseMalformedActorClassDefaultBones(classDefaults: unknown): void {
+  if (typeof classDefaults !== "object" || classDefaults === null || Array.isArray(classDefaults)) return;
+  for (const boneProperty of actorClassDefaultBoneProperties) {
+    if (!Object.hasOwn(classDefaults, boneProperty)) continue;
+    const boneName: unknown = (classDefaults as Record<string, unknown>)[boneProperty];
+    if (boneName !== null && (typeof boneName !== "string" || !boneName || boneName.length > 512)) {
+      throw new Error(`Native player profile actorClassDefaults ${boneProperty} must be a bone name or null.`);
+    }
+  }
+}
 function parseProfile(value: unknown): ParsedNativePlayerProfile {
   const row = object(value);
   if (Object.keys(row).some(key => !profileFields.has(key))) throw new Error("Native player profile has unknown fields.");
@@ -150,6 +161,7 @@ function parseProfile(value: unknown): ParsedNativePlayerProfile {
   });
   const sourceEvidence = object(row.sourceEvidence);
   if (!Object.keys(sourceEvidence).length) throw new Error("Native player profile source evidence is missing.");
+  refuseMalformedActorClassDefaultBones(sourceEvidence.actorClassDefaults);
   const profileIdentity = { id: string(row.id, identity), name: string(row.name), catalogId: string(row.catalogId, identity),
     assetId: string(row.assetId), sourceObject: string(row.sourceObject, qualified), sourceSha256: string(row.sourceSha256, hash),
     clips, ...(row.aliasEvidence !== undefined ? { aliasEvidence: parseAliasEvidence(row.aliasEvidence, clips) } : {}),

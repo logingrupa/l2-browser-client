@@ -6,7 +6,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import type { NativeBoneAnchor } from "../../src/assets/native/NativeActor";
 import { createNativeWeaponAttachPose } from "../../src/assets/native/nativeWeaponAttachPose";
-import { resolveWeaponAttachSlot, type WeaponAttachSlotRoute } from "../../src/assets/native/nativeWeaponAttachSlot";
+import { resolveWeaponAttachRenderSlots, weaponAttachRouteNamedGapsOfIdMode, type WeaponAttachRenderSlotRoute } from "../../src/assets/native/nativeWeaponAttachSlot";
 import { weaponAttachScale, weaponAttachTransformNamedGaps } from "../../src/assets/native/nativeWeaponAttachTransform";
 import type { WeaponArchiveMeshTransform } from "../../src/assets/native/nativeWeaponArchiveMeshTransform";
 import { sourceFromWorldMatrixColumns } from "../../src/world/sourceFrame";
@@ -21,9 +21,9 @@ const worldFromSource = sourceFromWorld.clone().invert();
 const servedSwordTransform: WeaponArchiveMeshTransform = { meshOrigin: [0, 0, 0], meshScale: [1, 1, 1], rotOrigin: [0, 0, 0],
   bakedParentMatrix: servedBastardSwordMeshTransform.gltfParentMatrix };
 
-async function swordRoute(): Promise<WeaponAttachSlotRoute> {
-  const route = await resolveWeaponAttachSlot("body-part:7", { "body-part:7": 7826 }, servedWeapongrpRowOfItem);
-  if (route.status !== "routed") throw new Error(route.reason);
+async function swordRoute(): Promise<WeaponAttachRenderSlotRoute> {
+  const [route] = await resolveWeaponAttachRenderSlots({ "body-part:7": 7826 }, servedWeapongrpRowOfItem, "object-id");
+  if (route?.status !== "routed") throw new Error("sword 7826 in R does not route to render slot 10");
   return route;
 }
 
@@ -74,9 +74,9 @@ describe("native weapon attach pose", () => {
     expect(Vector3.Dot(offset.normalizeToNew(), bone.xAxis.normalizeToNew())).toBeCloseTo(1, 5);
     expect(Math.abs(Quaternion.Dot(weaponWorld.rotation, jointWorld.rotation))).toBeCloseTo(1, 5);
     const inspection = pose.inspection();
-    expect(inspection).toMatchObject({ slot: 10, field: "right-hand", itemId: 7826, boneProperty: "RightHandBone", boneName: "Weapon_R_Bone",
+    expect(inspection).toMatchObject({ slot: 10, idMode: "object-id", field: "right-hand", itemId: 7826, boneProperty: "RightHandBone", boneName: "Weapon_R_Bone",
       scale: { value: 1, collisionRadius: 9, collisionHeight: 23 }, matrix: { originCorrection: { status: "applied", meshOrigin: [0, 0, 0] } } });
-    expect(inspection.namedGaps).toEqual(["user-item-field-writer-unverified", "user-info-object-id-path-not-run-live", ...weaponAttachTransformNamedGaps]);
+    expect(inspection.namedGaps).toEqual([...weaponAttachRouteNamedGapsOfIdMode["object-id"], ...weaponAttachTransformNamedGaps]);
   });
 
   it("gives the FFighter weapon world scale 0.95300 from its served collision", async () => {

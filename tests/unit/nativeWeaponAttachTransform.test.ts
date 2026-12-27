@@ -166,7 +166,7 @@ describe("weapon attachment matrix", () => {
   });
 
   it("names every unserved transform input", () => {
-    expect(weaponAttachTransformNamedGaps).toEqual(["pawn-attach-scale-override-unserved", "pawn-collision-size-writer-untraced", "pawn-draw-scale-unserved",
+    expect(weaponAttachTransformNamedGaps).toEqual(["pawn-attach-scale-override-unserved", "pawn-collision-size-source-untraced", "pawn-draw-scale-unserved",
       "gmath-unit-coords-static-only", "attachment-bone-scale-non-uniform-untested", "weapon-attach-matrix-emulator-only",
       "weapon-mesh-texture-pairing-undecoded", "weapon-attach-live-render-unobserved"]);
   });
@@ -177,5 +177,10 @@ describe("weapon attachment matrix", () => {
     expect(weaponAttachTransformRule).toContain("= C.Transpose().XAxis, the first column, not the stored XAxis row");
     expect(weaponAttachTransformRule).toContain("OR1 q2 2dc5a515");
     expect(weaponAttachTransformRule).not.toContain("direct Core.dll byte read");
+  });
+
+  it("keeps extraRotation zero on slots 10..13 and names the dual-fist slot 11 turn as the only exception", () => {
+    expect(weaponAttachTransformRule).toContain("slots 10..13 keep extraRotation zero, only the dual-fist slot 11 adds FRotator(32768,0,0)");
+    expect(weaponAttachTransformRule).not.toContain("which slot 10 leaves zero");
   });
 });

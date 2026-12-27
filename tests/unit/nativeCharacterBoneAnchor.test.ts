@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
-import { resolveNativeCharacterHandAnchor } from "../../src/assets/native/nativeCharacterHandAnchor";
+import { resolveNativeCharacterBoneAnchor } from "../../src/assets/native/nativeCharacterBoneAnchor";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import type { WorldEntity } from "../../src/world/worldTypes";
@@ -14,32 +14,36 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
 
-describe("generated character hand anchor from class defaults", () => {
-  const classDefaults = { class: "LineageWarrior.Fixture", classPackageSha256: "b".repeat(64), HeadBone: "NativeRoot", RightHandBone: "NativeBone" };
+describe("generated character bone anchor from class defaults", () => {
+  const classDefaults = { class: "LineageWarrior.Fixture", classPackageSha256: "b".repeat(64), HeadBone: "NativeRoot", RightHandBone: "NativeBone",
+    LeftHandBone: "NativeRoot", RightArmBone: null };
   const profile = (actorClassDefaults: unknown) => ({ sourceObject: "Fixture.Upper", sourceEvidence: actorClassDefaults === undefined ? {} : { actorClassDefaults } });
 
-  it("binds the right hand to the RightHandBone joint the class defaults name when the model skin holds it", async () => {
-    const asset = await nativeVisualFixture({ skinned: true });
-    expect(resolveNativeCharacterHandAnchor(profile(classDefaults), asset)).toEqual({ binding: { id: "right-hand", sourceObject: "Fixture.Upper",
-      boneName: "NativeBone" }, reason: null, sourceClass: "LineageWarrior.Fixture", modelSha256: asset.manifest.files[0]!.sha256 });
-  });
+  it.each([["RightHandBone", "NativeBone"], ["LeftHandBone", "NativeRoot"]] as const)(
+    "binds %s to the joint the class defaults name when the model skin holds it", async (boneProperty, boneName) => {
+      const asset = await nativeVisualFixture({ skinned: true });
+      expect(resolveNativeCharacterBoneAnchor(profile(classDefaults), asset, boneProperty)).toEqual({ binding: { boneProperty, sourceObject: "Fixture.Upper",
+        boneName }, reason: null, sourceClass: "LineageWarrior.Fixture", modelSha256: asset.manifest.files[0]!.sha256 });
+    });
 
   it.each([
-    ["a profile without actorClassDefaults", undefined, "actor-default-unresolved:RightHandBone"],
-    ["class defaults that are not a record", "LineageWarrior.Fixture", "class-template-mapping-undecoded"],
-    ["class defaults without a class", { ...classDefaults, class: null }, "class-template-mapping-undecoded"],
-    ["a null RightHandBone", { ...classDefaults, RightHandBone: null }, "actor-default-unresolved:RightHandBone"],
-    ["an empty RightHandBone", { ...classDefaults, RightHandBone: "" }, "actor-default-unresolved:RightHandBone"],
-    ["a joint absent from the skin", { ...classDefaults, RightHandBone: "Weapon_R_Bone" }, "actor-default-unresolved:RightHandBone"],
-    ["a joint name differing only in case", { ...classDefaults, RightHandBone: "nativebone" }, "actor-default-unresolved:RightHandBone"],
-  ])("gives a null binding for %s and never picks a joint by name pattern or index", async (_label, actorClassDefaults, reason) => {
+    ["a profile without actorClassDefaults", undefined, "RightHandBone", "actor-default-unresolved:RightHandBone"],
+    ["class defaults that are not a record", "LineageWarrior.Fixture", "RightHandBone", "class-template-mapping-undecoded"],
+    ["class defaults without a class", { ...classDefaults, class: null }, "RightHandBone", "class-template-mapping-undecoded"],
+    ["a null RightHandBone", { ...classDefaults, RightHandBone: null }, "RightHandBone", "actor-default-unresolved:RightHandBone"],
+    ["a null RightArmBone", classDefaults, "RightArmBone", "actor-default-unresolved:RightArmBone"],
+    ["an absent LeftArmBone, as in today's served pack", classDefaults, "LeftArmBone", "actor-default-unresolved:LeftArmBone"],
+    ["an empty RightHandBone", { ...classDefaults, RightHandBone: "" }, "RightHandBone", "actor-default-unresolved:RightHandBone"],
+    ["a joint absent from the skin", { ...classDefaults, LeftHandBone: "AbsentBone" }, "LeftHandBone", "actor-default-unresolved:LeftHandBone"],
+    ["a joint name differing only in case", { ...classDefaults, RightHandBone: "nativebone" }, "RightHandBone", "actor-default-unresolved:RightHandBone"],
+  ] as const)("gives a null binding for %s and never picks a joint by name pattern or index", async (_label, actorClassDefaults, boneProperty, reason) => {
     const asset = await nativeVisualFixture({ skinned: true });
-    expect(resolveNativeCharacterHandAnchor(profile(actorClassDefaults), asset)).toEqual({ binding: null, reason, sourceClass: null, modelSha256: null });
+    expect(resolveNativeCharacterBoneAnchor(profile(actorClassDefaults), asset, boneProperty)).toEqual({ binding: null, reason, sourceClass: null, modelSha256: null });
   });
 
-  it("names the RightHandBone gap for an actor that has no generated profile", async () => {
+  it("names the bone gap for an actor that has no generated profile", async () => {
     const asset = await nativeVisualFixture({ skinned: true });
-    expect(resolveNativeCharacterHandAnchor(undefined, asset)).toEqual({ binding: null, reason: "actor-default-unresolved:RightHandBone",
+    expect(resolveNativeCharacterBoneAnchor(undefined, asset, "LeftHandBone")).toEqual({ binding: null, reason: "actor-default-unresolved:LeftHandBone",
       sourceClass: null, modelSha256: null });
   });
 });

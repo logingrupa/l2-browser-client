@@ -73,6 +73,22 @@ describe("native player profile loading and source boundaries", () => {
     const input = await manifest([{ ...profile, chargrpIndex }]); serve(new Map([[input.record.manifest, input.bytes]]));
     await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow("Native player profile chargrpIndex is invalid.");
   });
+  it("keeps actorClassDefaults bones that are bone names or null and leaves absent ones absent", async () => {
+    const actorClassDefaults = { class: "LineageWarrior.Fixture", RightHandBone: "NativeBone", LeftHandBone: null };
+    const input = await manifest([{ ...profile, sourceEvidence: { ...profile.sourceEvidence, actorClassDefaults } }]);
+    serve(new Map([[input.record.manifest, input.bytes]]));
+    const { profiles } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
+    expect(profiles.get(profile.id)!.sourceEvidence.actorClassDefaults).toEqual(actorClassDefaults);
+  });
+  it.each([
+    ["LeftHandBone", ""], ["RightArmBone", 7], ["LeftArmBone", ["NativeBone"]], ["RightHandBone", { name: "bone" }],
+  ] as const)("refuses a present actorClassDefaults %s of %j", async (boneProperty, boneName) => {
+    const input = await manifest([{ ...profile, sourceEvidence: { ...profile.sourceEvidence,
+      actorClassDefaults: { class: "LineageWarrior.Fixture", [boneProperty]: boneName } } }]);
+    serve(new Map([[input.record.manifest, input.bytes]]));
+    await expect(loadNativePlayerProfiles([input.record], new AbortController().signal))
+      .rejects.toThrow(`Native player profile actorClassDefaults ${boneProperty} must be a bone name or null.`);
+  });
   it("refuses duplicate profile identities", async () => {
     const input = await manifest([profile, profile]); serve(new Map([[input.record.manifest, input.bytes]]));
     await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow("duplicated");

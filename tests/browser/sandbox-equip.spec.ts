@@ -23,6 +23,7 @@ const evidenceDirectory = resolve("artifacts/item-evidence");
 const worldReadyTimeout = 240_000;
 const itemLoadTimeout = 90_000;
 const weaponItemId = 1;
+const rightHandRenderSlotAttachmentId = "render-slot:10";
 const itemModelRecordIdPattern = /^interlude:item:(\d+):body-part:(\d+):(weapon|armor:\d+)$/;
 const characterCatalogKeyPattern = /^character:(0|[1-9]\d*)$/;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
@@ -106,10 +107,10 @@ async function servedPlayerProfileRightHandBone(page: Page): Promise<string> {
   return rightHandBone;
 }
 
-async function expectWeaponUnderHandAnchor(page: Page, weapon: EquippableItem): Promise<void> {
+async function expectWeaponUnderHandAnchor(page: Page): Promise<void> {
   const rightHandBone = await servedPlayerProfileRightHandBone(page);
   await expect.poll(async () => {
-    const attachment = (await entity(page, "local-player")).attachments.find(candidate => candidate.id === weapon.slot);
+    const attachment = (await entity(page, "local-player")).attachments.find(candidate => candidate.id === rightHandRenderSlotAttachmentId);
     return attachment ? { status: attachment.status, boneName: attachment.boneName, meshes: attachment.attachedMeshNames.length > 0 } : null;
   }, { timeout: itemLoadTimeout }).toEqual({ status: "ready", boneName: rightHandBone, meshes: true });
 }
@@ -117,7 +118,7 @@ async function expectWeaponUnderHandAnchor(page: Page, weapon: EquippableItem): 
 async function equipWeaponAndArmorOnTheLocalPlayer(page: Page): Promise<EquippableItem> {
   const weapon = weaponItem(weaponItemId), armor = firstBodyPartArmorItem();
   await equip(page, weapon);
-  await expectWeaponUnderHandAnchor(page, weapon);
+  await expectWeaponUnderHandAnchor(page);
   await equip(page, armor);
   await expect.poll(async () => (await entity(page, "local-player")).missingAssetDiagnostic, { timeout: itemLoadTimeout })
     .toBe(`item:${armor.itemId} gap: equipment-slot-meaning-undecoded:${armor.bodyPart}`);
@@ -133,7 +134,7 @@ test.describe("equip by item id on the native route at 1440 x 900", () => {
     const pageErrors = await openNativeRoute(page);
     const weapon = weaponItem(weaponItemId);
     await equip(page, weapon);
-    await expectWeaponUnderHandAnchor(page, weapon);
+    await expectWeaponUnderHandAnchor(page);
     expect((await entity(page, "local-player")).missingAssetDiagnostic).toBeNull();
     expect(pageErrors).toEqual([]);
     const outcome = await checkHarnessLoadKey(page, `item:${weaponItemId}`);

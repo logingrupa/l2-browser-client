@@ -18,6 +18,7 @@ import { installMiniDom, type FakeElement, type MiniDom } from "./support/miniDo
 import { fixturePlayerProfile, modelArchiveFixture, serveStoreFiles } from "../support/nativeActorCatalogFixtures";
 import { catalogWith } from "../support/nativeCatalogIndexFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
+import { servedWeapongrpRowOfItem } from "../fixtures/weaponAttachFixture";
 
 const loadedProfileId = "character-0";
 const loadedAppearanceId = `native-player:${loadedProfileId}`;
@@ -26,7 +27,8 @@ const characterOneProfile = { ...fixturePlayerProfile, id: "character-1", chargr
 
 function characterAppearanceSources(catalog = catalogWith({})) {
   return { catalog, playerProfiles: new Map([[characterOneProfile.id, characterOneProfile]]),
-    loadedAppearanceByProfile: new Map([[loadedProfileId, loadedAppearanceId]]), characterProfiles: new Map<string, NativeCharacterProfile>() };
+    loadedAppearanceByProfile: new Map([[loadedProfileId, loadedAppearanceId]]), characterProfiles: new Map<string, NativeCharacterProfile>(),
+    weaponRowOfItem: servedWeapongrpRowOfItem };
 }
 
 const appearanceOfCharacterRecord = sandboxCharacterAppearances(characterAppearanceSources());
@@ -101,7 +103,9 @@ describe("spawn-character presentation through the catalog index", () => {
     expect([...sources.characterProfiles.keys()]).toEqual(["native-player:character-1"]);
     expect(registered.clips).toEqual(characterOneProfile.clips);
     expect(registered.actorScale?.asArray()).toEqual([1, 2, 3]);
-    expect(registered.handAnchorProfile).toBe(characterOneProfile);
+    expect(registered.boneAnchorProfile).toBe(characterOneProfile);
+    expect(registered.weaponAttach).toEqual({ rowOfItem: servedWeapongrpRowOfItem,
+      collision: { collisionRadius: characterOneProfile.collisionRadius, collisionHeight: characterOneProfile.collisionHeight } });
     expect(typeof registered.asset).toBe("function");
   });
 
