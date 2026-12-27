@@ -1,12 +1,9 @@
 from native_catalog.ue2 import FormatError
 from world.native_terrain_sectors import bit
 from world.terrain_coordinates import xyz
-from world.typed_payload import TypedPayloadArray
 
 QUAD_VISIBILITY_BITMAP = 'QuadVisibilityBitmap'
 EDGE_TURN_BITMAP = 'EdgeTurnBitmap'
-LAST_COLUMN_EDGE_TURN_FIELD = 'lastColumnEdgeTurn'
-LAST_ROW_EDGE_TURN_FIELD = 'lastRowEdgeTurn'
 
 
 def chunk_vertex_rectangle(native, chunk):
@@ -32,12 +29,7 @@ def last_column_and_row_edge_turn(edge_turn_words, width, height, vertex_rectang
                         if first_column + columns - 1 == last_column else [])
     last_row_bits = ([bit(edge_turn_words, width, column, last_row) for column in quad_origins_through_heightmap_edge(first_column, columns, width)]
                      if first_row + rows - 1 == last_row else [])
-    return {LAST_COLUMN_EDGE_TURN_FIELD: last_column_bits, LAST_ROW_EDGE_TURN_FIELD: last_row_bits}
-
-
-def last_column_and_row_edge_turn_arrays(terrain):
-    return [TypedPayloadArray(f'TERR.{field}', 'uint8', tuple(int(edge_turn) for edge_turn in (terrain[field] if terrain else [])))
-            for field in (LAST_COLUMN_EDGE_TURN_FIELD, LAST_ROW_EDGE_TURN_FIELD)]
+    return {'lastColumnEdgeTurn': last_column_bits, 'lastRowEdgeTurn': last_row_bits}
 
 
 def read_terrain_collision(native, samples, words, terrain_record, terrain_actor, chunk):

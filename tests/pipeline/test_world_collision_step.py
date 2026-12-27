@@ -22,13 +22,13 @@ from support.water_volume_fixture import (BLOCKING_VOLUME_CLASS, MUSIC_VOLUME_CL
                                           synthetic_volume_actor, synthetic_volume_context, synthetic_volume_map)
 from synthetic_terrain_fixture import synthetic_native_terrain
 from world.blocking_volume_geometry import read_volume
-from world.collision_payload_groups import bspt_arrays, plac_arrays, vols_arrays
+from world.collision_payload_groups import bspt_arrays, plac_arrays, terr_arrays, vols_arrays
 from world import collision_step
 from world.collision_step import COLLISION_STEP_ALGORITHM_VERSION, CollisionUnit, gap_reason_of, run_collision_step, unsupported_placement_class_records, volume_records
 from world.level_model import LevelModelLayoutError
 from world.light_actors import ClassChains
 from world.static_collision_sources import decide_placement_collision, load_collision_rules, static_mesh_collision_triangles
-from world.terrain_collision_source import last_column_and_row_edge_turn_arrays, read_terrain_collision
+from world.terrain_collision_source import read_terrain_collision
 from world.tile_manifest_step import build_tile_chunk_manifest, tile_resources
 
 RULES = load_collision_rules()
@@ -279,12 +279,15 @@ class TreeAndTerrainTests(unittest.TestCase):
         corner = read_terrain_collision(native, samples, words, terrain_record, terrain_actor, corner_chunk)
         self.assertEqual(corner['edgeTurn'], [False, True, False, True])
 
-    def test_the_last_column_and_row_edge_turn_arrays_are_uint8_and_empty_for_a_chunk_without_terrain(self):
-        terrain = {'lastColumnEdgeTurn': [True, False], 'lastRowEdgeTurn': [False, True, True]}
-        self.assertEqual([(array.name, array.type, array.values) for array in last_column_and_row_edge_turn_arrays(terrain)],
+    def test_the_terr_arrays_end_with_uint8_last_column_and_row_edge_turn_arrays_that_are_empty_for_a_chunk_without_terrain(self):
+        terrain = {'location': [0.0, 0.0, 0.0], 'terrainScale': [128.0, 128.0, 76.0], 'heightmapSize': [3, 3], 'vertexRectangle': [0, 0, 3, 3],
+                   'heights': [0] * 9, 'quadVisibility': [True] * 4, 'edgeTurn': [False] * 4,
+                   'lastColumnEdgeTurn': [True, False], 'lastRowEdgeTurn': [False, True, True]}
+        self.assertEqual([(array.name, array.type, array.values) for array in terr_arrays(terrain)[-2:]],
                          [('TERR.lastColumnEdgeTurn', 'uint8', (1, 0)), ('TERR.lastRowEdgeTurn', 'uint8', (0, 1, 1))])
-        self.assertEqual([(array.name, array.values) for array in last_column_and_row_edge_turn_arrays(None)],
-                         [('TERR.lastColumnEdgeTurn', ()), ('TERR.lastRowEdgeTurn', ())])
+        self.assertEqual([array.name for array in terr_arrays(terrain)], [array.name for array in terr_arrays(None)])
+        self.assertEqual([(array.name, array.type, array.values) for array in terr_arrays(None)[-2:]],
+                         [('TERR.lastColumnEdgeTurn', 'uint8', ()), ('TERR.lastRowEdgeTurn', 'uint8', ())])
 
 
 class CollisionStepOrderTests(unittest.TestCase):
