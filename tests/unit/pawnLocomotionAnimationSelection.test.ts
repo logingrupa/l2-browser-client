@@ -262,9 +262,12 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(gate).toContain(liveCaptureCitation(forcedThrowAttack));
     for (const pin of [forcedThrowAttack.actionStopCaller, forcedThrowAttack.swordActionStopCaller, `tick ${forcedThrowAttack.onAttackTick}`,
       `tick ${forcedThrowAttack.actionStopTick}`]) expect(gate).toContain(pin);
-    expect(gate).toContain("records neither the ThrowAttackProcess state nor the condition");
-    expect(inspection.namedGaps.find(gap => gap.name === "pawn-locomotion-handness-above-one-undecoded")?.detail)
-      .toContain(`bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (${liveCaptureCitation(liveCaptures.bowWeaponType)})`);
+    expect(gate).toContain(`the action already 0 on the tick ${forcedThrowAttack.actionStopTick} state row, cleared before NActionStop from caller `
+      + forcedThrowAttack.actionStopCaller);
+    expect(gate).toContain("records neither what clears the action between the tick 8152 and tick 8154 rows, nor the ThrowAttackProcess state, nor the condition");
+    const handnessGap = inspection.namedGaps.find(gap => gap.name === "pawn-locomotion-handness-above-one-undecoded")?.detail;
+    expect(handnessGap).toContain(`bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (${liveCaptureCitation(liveCaptures.bowWeaponType)}) through CharInfo`);
+    expect(handnessGap).toContain(`${liveCaptures.shieldAloneWeaponType.openPath} path was not run live`);
   });
 
   it("keeps the current clip for the FMagic package that serves no animation families and names the families gaps", () => {

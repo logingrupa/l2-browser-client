@@ -45,9 +45,10 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
   + "0x10497900 sets the attack action whatever clip its process plays, so an accepted attack that plays no clip (WT_BOW action 2, a WT_THROW None "
   + "name, an unresolved weapon type) holds the same gate until the next requested state. Only for WT_THROW with a forced weapon type, "
   + `${liveOfflineViewerCaptures} q2b-q2 88b33846 shows OnAttack setting action 7 on tick 8151, the s640 field turning -1 by tick 8152 with action 7 `
-  + "still set, and NActionStop from caller 0x10631e34 on tick 8154, not from the sword attack end caller 0x10631c49; the capture records neither the "
-  + "ThrowAttackProcess state nor the condition behind that call, so the gate does not end there yet, and WT_BOW and unresolved weapon types are not "
-  + "captured at all." };
+  + "still set, and the action already 0 on the tick 8154 state row, cleared before NActionStop from caller 0x10631e34 on tick 8154, which resets s640 and "
+  + "the target and is not the sword attack end caller 0x10631c49; tick 8153 is not logged, and the capture records neither what clears the action "
+  + "between the tick 8152 and tick 8154 rows, nor the ThrowAttackProcess state, nor the condition behind that call, so the gate does not end there yet, "
+  + "and WT_BOW and unresolved weapon types are not captured at all." };
 
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "
@@ -73,7 +74,7 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "(+0x112c) in combat stance and SwimWaitAnimName[w] (+0x10ec) in pose 1, and UpdateMovementAnimation has separate swimming and physics 0x12 paths "
     + "(q1.json 0bbdaec3, q2.json cff6a3a7); the client has no water physics, so the ground paths run." },
   { name: "pawn-locomotion-handness-above-one-undecoded", detail: "A hand item of weapongrp handness above 1 leaves CurWeaponType unresolved (03-30), "
-    + `except a sole handness 5 bow in the both-hands field, which gives WT_BOW 5 as bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (eq1-q1 d118bab8); `
-    + "so channel 0 keeps its current clip." },
+    + `except a sole handness 5 bow in the both-hands field, which gives WT_BOW 5 as bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (eq1-q1 d118bab8) `
+    + "through CharInfo class IDs, and the UserInfo (+0x94 = 1, object IDs) path was not run live; so channel 0 keeps its current clip." },
   { name: "pawn-locomotion-spawned-pawns-unported", detail: "Only the local player runs UpdateMovementAnimation; spawned pawns keep their profile clips." },
 ];
