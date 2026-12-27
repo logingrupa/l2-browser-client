@@ -4,6 +4,7 @@ import { formerlyEditorAuthoredStatusLabel } from "../../src/scene/presentationC
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { footstepBaseLabel } from "../../src/audio/nativeFootstepNotifyRule";
 import { defaultPhysicsVolume } from "../../src/runtime/footstepNotifyContext";
+import { weaponAttachSelectorRule } from "../../src/assets/native/nativeWeaponAttachSlot";
 
 describe("native slice runtime developer sheet", () => {
   const harness = useNativeSliceRuntimeHarness();
@@ -49,6 +50,22 @@ describe("native slice runtime developer sheet", () => {
     expect(groundValues.get("ground.footVolume")).toContain(defaultPhysicsVolume.name);
     expect(groundValues.get("ground.bodyVolume")).toContain(defaultPhysicsVolume.name);
     expect(groundValues.get("ground.servedGait")).toBe("not served");
+  });
+
+  it("lists one weapon attach line per render slot 10..13 with the drawn slot, the slot gap or empty", async () => {
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    const readout = runtimeBoundaryMocks.sheetReadouts.get("native-weapon-attach")!;
+    expect(readout.value()).toBe("slot 10 · empty | slot 11 · empty | slot 12 · empty | slot 13 · empty");
+    const [registry] = runtimeBoundaryMocks.registries;
+    registry!.attachmentSnapshot.mockReturnValue([{ id: "render-slot:10", weaponAttach: { slot: 10, boneName: "NativeBone", boneProperty: "RightHandBone",
+      itemId: 7826, meshElement: 0, scale: { value: 1, collisionRadius: 9, collisionHeight: 23 }, namedGaps: ["weapon-hide-right-hand-throw-unported"], matrix: null } }]);
+    registry!.missingAssetDiagnostic.mockReturnValue("item:1103 gap: equipment-slot-meaning-undecoded:11; slot 13 item:20 gap: actor-default-unresolved:LeftArmBone");
+    expect(readout.value()).toBe("slot 10 · NativeBone · scale 1 · RightHandBone · item 7826 · element 0 | slot 11 · empty | slot 12 · empty"
+      + " | slot 13 · item:20 gap: actor-default-unresolved:LeftArmBone");
+    const variables = new Map(readout.variables!().map(variable => [variable.name, variable]));
+    expect([...variables.keys()].filter(name => name.startsWith("weapon.slot"))).toEqual(["weapon.slot10", "weapon.slot11", "weapon.slot12", "weapon.slot13"]);
+    expect(variables.get("weapon.slot11")!.source).toBe(weaponAttachSelectorRule("object-id", 11));
+    expect(variables.get("weapon.namedGaps")!.value()).toBe("weapon-hide-right-hand-throw-unported");
   });
 
   it("adds no catalog index note when the index builds", async () => {

@@ -17,7 +17,8 @@ const runtimeBoundaryMocks = vi.hoisted(() => ({
   assetImport: vi.fn(), detachAssetImport: vi.fn(), audioControls: vi.fn(), factory: vi.fn(), effectBundle: vi.fn(), readCatalog: vi.fn(),
   sandboxWindowLayer: vi.fn(), releaseSandboxWindowLayer: vi.fn(),
   uis: [] as { adapter: NativeSliceAdapter; dispose: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; showStatus: ReturnType<typeof vi.fn> }[],
-  registries: [] as { dispose: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> }[],
+  registries: [] as { dispose: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; attachmentSnapshot: ReturnType<typeof vi.fn>;
+    missingAssetDiagnostic: ReturnType<typeof vi.fn> }[],
   sheetGroups: new Map<string, { variables?: () => VariableInfo[] }>(),
   sheetButtons: new Map<string, () => void>(),
   sheetReadouts: new Map<string, { value: () => string; variables?: () => VariableInfo[] }>(),
@@ -78,6 +79,7 @@ vi.mock("../../src/ui/WorldInterface", () => ({ WorldInterface: class {
 } }));
 vi.mock("../../src/entities/EntityRegistry", () => ({ EntityRegistry: class {
   readonly dispose = vi.fn(); readonly update = vi.fn(); readonly snapshot = () => []; readonly entity = () => null;
+  readonly attachmentSnapshot = vi.fn(() => []); readonly missingAssetDiagnostic = vi.fn(() => null);
   readonly whenReady = runtimeBoundaryMocks.assembly;
   constructor() { runtimeBoundaryMocks.registries.push(this); }
 } }));

@@ -6,41 +6,56 @@ import { PRESENTATION_CHOICE, type NativeSliceSheetTools } from "./nativeSliceSh
 import { nativeSandboxSettingVariables } from "./presentationConfigurationVariables";
 import type { NativeSliceSheetContext } from "./attachNativeSliceSheet";
 import type { NativeWeaponAttachInspection } from "../assets/native/nativeWeaponAttachPose";
+import { weaponRenderSlotAttachmentId } from "../assets/native/nativeEquippedBodyPartItems";
+import { weaponRenderSlotDiagnosticOf } from "../assets/native/nativeEquippedItemPresentation";
+import { weaponAttachRenderSlots, weaponAttachSelectorRule, type WeaponAttachRenderSlot } from "../assets/native/nativeWeaponAttachSlot";
 
 const localPlayerId = "local-player";
 const diagnosticSeparator = "; ";
-const weaponAttachGapMarkers = ["weapon-attach-", "weapon-archive-"];
 
-function localPlayerWeaponAttach(context: NativeSliceSheetContext): NativeWeaponAttachInspection | null {
-  return context.registry.attachmentSnapshot(localPlayerId).flatMap(anchor => anchor.weaponAttach ? [anchor.weaponAttach] : [])[0] ?? null;
+interface WeaponRenderSlotReadout {
+  readonly slot: WeaponAttachRenderSlot;
+  readonly inspection: NativeWeaponAttachInspection | null;
+  readonly gap: string | null;
 }
 
-function localPlayerWeaponAttachGaps(context: NativeSliceSheetContext): readonly string[] {
-  return (context.registry.missingAssetDiagnostic(localPlayerId)?.split(diagnosticSeparator) ?? [])
-    .filter(diagnostic => weaponAttachGapMarkers.some(marker => diagnostic.includes(marker)));
+function localPlayerWeaponRenderSlots(context: NativeSliceSheetContext): readonly WeaponRenderSlotReadout[] {
+  const attachments = context.registry.attachmentSnapshot(localPlayerId);
+  const diagnostics = context.registry.missingAssetDiagnostic(localPlayerId)?.split(diagnosticSeparator) ?? [];
+  return weaponAttachRenderSlots.map(slot => ({ slot,
+    inspection: attachments.find(attachment => attachment.id === weaponRenderSlotAttachmentId(slot))?.weaponAttach ?? null,
+    gap: weaponRenderSlotDiagnosticOf(diagnostics, slot) }));
+}
+
+function weaponRenderSlotLine(readout: WeaponRenderSlotReadout): string {
+  const { slot, inspection, gap } = readout;
+  if (inspection) return `slot ${slot} · ${inspection.boneName} · scale ${inspection.scale.value} · ${inspection.boneProperty} · item ${inspection.itemId}`
+    + ` · element ${inspection.meshElement}`;
+  return gap ? `slot ${slot} · ${gap}` : `slot ${slot} · empty`;
 }
 
 function weaponAttachVariables(context: NativeSliceSheetContext): VariableInfo[] {
-  const attach = () => localPlayerWeaponAttach(context);
-  const scaleOf = (inspection: NativeWeaponAttachInspection) =>
-    `${inspection.scale.value} = f(${inspection.scale.collisionRadius} x ${inspection.scale.collisionHeight})`;
+  const readouts = () => localPlayerWeaponRenderSlots(context);
+  const drawn = () => readouts().flatMap(readout => readout.inspection ? [readout.inspection] : []);
   const correctionOf = (inspection: NativeWeaponAttachInspection) => {
     const correction = inspection.matrix?.originCorrection;
     return !correction ? "-" : correction.status === "applied" ? `applied ${correction.vector.join("/")} (mesh origin ${correction.meshOrigin.join("/")})` : correction.reason;
   };
   return [
-    { name: "weapon.slot", value: () => { const inspection = attach(); return inspection ? `${inspection.slot} · ${inspection.field} · item ${inspection.itemId}` : "none"; },
-      values: "10 (R +0xb4 else B +0xd0) | none", source: attach()?.rule ?? "selectorAlgorithm, verified-equipment.md Q7", status: "native" },
-    { name: "weapon.bone", value: () => { const inspection = attach(); return inspection ? `${inspection.boneProperty} ${inspection.boneName}` : "-"; },
-      values: "RightHandBone of the served class defaults", source: "player profile sourceEvidence.actorClassDefaults", status: "native" },
-    { name: "weapon.scale", value: () => { const inspection = attach(); return inspection ? scaleOf(inspection) : "-"; },
-      values: "uniform attach scale = f32(sqrt(CollisionRadius x CollisionHeight)) / f32(sqrt(207))", source: attach()?.scale.formula ?? "-", status: "native" },
-    { name: "weapon.originCorrection", value: () => { const inspection = attach(); return inspection ? correctionOf(inspection) : "-"; },
-      values: "applied when attachment +0x80/+0x84 are 0", source: attach()?.matrix?.originCorrection.gateFields ?? "-", status: "native" },
-    { name: "weapon.rotator", value: () => { const rotator = attach()?.matrix?.rotator; return rotator ? `${rotator.pitch}/${rotator.yaw}/${rotator.roll}` : "-"; },
-      values: "OrthoRotation pitch/yaw/roll units", source: attach()?.transformRule ?? "-", status: "native" },
-    { name: "weapon.namedGaps", value: () => [...attach()?.namedGaps ?? [], ...localPlayerWeaponAttachGaps(context)].join(", ") || "-",
-      values: "every unserved or unported input", source: "nativeWeaponAttachSlot and nativeWeaponAttachTransform", status: "unverified" },
+    ...weaponAttachRenderSlots.map((slot): VariableInfo => ({ name: `weapon.slot${slot}`,
+      value: () => weaponRenderSlotLine(readouts().find(readout => readout.slot === slot)!),
+      values: "bone, attach scale, bone property, item and mesh element | named gap | empty",
+      source: weaponAttachSelectorRule("object-id", slot), status: "native" })),
+    { name: "weapon.scale", value: () => { const [inspection] = drawn(); return inspection
+      ? `${inspection.scale.value} = f(${inspection.scale.collisionRadius} x ${inspection.scale.collisionHeight})` : "-"; },
+      values: "uniform attach scale = f32(sqrt(CollisionRadius x CollisionHeight)) / f32(sqrt(207))", source: drawn()[0]?.scale.formula ?? "-", status: "native" },
+    { name: "weapon.originCorrection", value: () => drawn().map(inspection => `${inspection.slot} ${correctionOf(inspection)}`).join(", ") || "-",
+      values: "applied when attachment +0x80/+0x84 are 0", source: drawn()[0]?.matrix?.originCorrection.gateFields ?? "-", status: "native" },
+    { name: "weapon.rotator", value: () => drawn().flatMap(inspection => inspection.matrix
+      ? [`${inspection.slot} ${inspection.matrix.rotator.pitch}/${inspection.matrix.rotator.yaw}/${inspection.matrix.rotator.roll}`] : []).join(", ") || "-",
+      values: "OrthoRotation pitch/yaw/roll units per render slot", source: drawn()[0]?.transformRule ?? "-", status: "native" },
+    { name: "weapon.namedGaps", value: () => [...new Set(drawn().flatMap(inspection => inspection.namedGaps))].join(", ") || "-",
+      values: "every unserved or unported input of the drawn render slots", source: "nativeWeaponAttachSlot and nativeWeaponAttachTransform", status: "unverified" },
   ];
 }
 
@@ -60,11 +75,9 @@ function attachEquipmentGroup(section: DevSection, context: NativeSliceSheetCont
       variables: equipmentVariables,
       onChange: id => { const url = new URL(window.location.href); url.searchParams.set("character", id); window.location.assign(url.href); } });
   }
-  appearanceGroup.readout({ label: "Weapon attach", testId: "native-weapon-attach", value: () => {
-    const inspection = localPlayerWeaponAttach(context), gaps = localPlayerWeaponAttachGaps(context);
-    if (inspection) return `slot ${inspection.slot} · ${inspection.boneName} · scale ${inspection.scale.value}`;
-    return gaps.length ? gaps.join(", ") : "no weapon";
-  }, hint: "Slot 10 route, bone, attach scale with its collision inputs, mesh-origin correction and every named gap of the local player weapon.",
+  appearanceGroup.readout({ label: "Weapon attach", testId: "native-weapon-attach",
+    value: () => localPlayerWeaponRenderSlots(context).map(weaponRenderSlotLine).join(" | "),
+    hint: "One line per render slot 10..13 of the local player: bone, attach scale, bone property, item and mesh element, or its named gap, or empty.",
   variables: () => weaponAttachVariables(context) });
 }
 

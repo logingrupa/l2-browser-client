@@ -6,19 +6,20 @@ import type { Scene } from "@babylonjs/core/scene";
 import { sourceFromWorldMatrixColumns } from "../../world/sourceFrame";
 import type { NativeBoneAnchor } from "./NativeActor";
 import type { WeaponArchiveMeshTransform } from "./nativeWeaponArchiveMeshTransform";
-import { weaponAttachmentMatrix, weaponAttachTransformNamedGaps, weaponAttachTransformRule, type SourceCoordinateFrame, type WeaponAttachMatrix,
-  type WeaponAttachScale } from "./nativeWeaponAttachTransform";
-import type { WeaponAttachSlotRoute } from "./nativeWeaponAttachSlot";
+import { unitCoords, unitXBoneShift, weaponAttachmentMatrix, weaponAttachTransformNamedGaps, weaponAttachTransformRule, type SourceCoordinateFrame,
+  type WeaponAttachMatrix, type WeaponAttachScale } from "./nativeWeaponAttachTransform";
+import type { WeaponAttachRenderSlotRoute } from "./nativeWeaponAttachSlot";
 
 export interface NativeWeaponAttachInspection {
-  readonly slot: WeaponAttachSlotRoute["slot"];
-  readonly field: WeaponAttachSlotRoute["field"];
-  readonly equipmentSlot: WeaponAttachSlotRoute["equipmentSlot"];
+  readonly slot: WeaponAttachRenderSlotRoute["slot"];
+  readonly idMode: WeaponAttachRenderSlotRoute["idMode"];
+  readonly field: WeaponAttachRenderSlotRoute["field"];
+  readonly equipmentSlot: WeaponAttachRenderSlotRoute["equipmentSlot"];
   readonly itemId: number;
   readonly handness: number;
-  readonly boneProperty: WeaponAttachSlotRoute["boneProperty"];
+  readonly boneProperty: WeaponAttachRenderSlotRoute["boneProperty"];
   readonly boneName: string;
-  readonly meshElement: WeaponAttachSlotRoute["meshElement"];
+  readonly meshElement: WeaponAttachRenderSlotRoute["meshElement"];
   readonly rule: string;
   readonly transformRule: string;
   readonly scale: WeaponAttachScale;
@@ -42,9 +43,9 @@ function computeWorldMatricesFromTopAncestor(node: Node): void {
   for (const member of chain) member.computeWorldMatrix(true);
 }
 
-function sourceFrameOf(sourceMatrix: Matrix): SourceCoordinateFrame {
-  const m = sourceMatrix.m;
-  return { xAxis: [m[0]!, m[1]!, m[2]!], yAxis: [m[4]!, m[5]!, m[6]!], zAxis: [m[8]!, m[9]!, m[10]!], origin: [m[12]!, m[13]!, m[14]!] };
+function boneCoordsOfJointSourceMatrix(jointSourceMatrix: Matrix): SourceCoordinateFrame {
+  const m = jointSourceMatrix.m;
+  return { xAxis: [m[0]!, m[4]!, m[8]!], yAxis: [m[1]!, m[5]!, m[9]!], zAxis: [m[2]!, m[6]!, m[10]!], origin: [m[12]!, m[13]!, m[14]!] };
 }
 
 function sourceMatrixOf(matrix: WeaponAttachMatrix): Matrix {
@@ -55,7 +56,7 @@ function sourceMatrixOf(matrix: WeaponAttachMatrix): Matrix {
 
 export interface NativeWeaponAttachPoseInputs {
   readonly anchor: NativeBoneAnchor;
-  readonly route: WeaponAttachSlotRoute;
+  readonly route: WeaponAttachRenderSlotRoute;
   readonly boneName: string;
   readonly scale: WeaponAttachScale;
   readonly weaponMeshTransform: WeaponArchiveMeshTransform;
@@ -74,7 +75,8 @@ export function createNativeWeaponAttachPose(inputs: NativeWeaponAttachPoseInput
     computeWorldMatricesFromTopAncestor(linkedJoint);
     const jointWorld = linkedJoint.getWorldMatrix();
     const boneSource = worldFromSource.multiply(jointWorld).multiply(sourceFromWorld);
-    matrix = weaponAttachmentMatrix(sourceFrameOf(boneSource), inputs.scale.value, weaponMeshTransform.meshOrigin);
+    matrix = weaponAttachmentMatrix({ boneCoords: boneCoordsOfJointSourceMatrix(boneSource), rootCoords: unitCoords, scale: inputs.scale.value,
+      meshOrigin: weaponMeshTransform.meshOrigin, boneShift: unitXBoneShift });
     const weaponRootWorld = cancelledWeaponBakedParent.multiply(sourceFromWorld).multiply(sourceMatrixOf(matrix)).multiply(worldFromSource);
     weaponRootWorld.multiply(jointWorld.clone().invert()).decompose(scaling, rotation, position);
     anchor.root.scaling.copyFrom(scaling);
@@ -85,7 +87,7 @@ export function createNativeWeaponAttachPose(inputs: NativeWeaponAttachPoseInput
   follow();
   return {
     follow,
-    inspection: () => ({ slot: route.slot, field: route.field, equipmentSlot: route.equipmentSlot, itemId: route.itemId, handness: route.handness,
+    inspection: () => ({ slot: route.slot, idMode: route.idMode, field: route.field, equipmentSlot: route.equipmentSlot, itemId: route.itemId, handness: route.handness,
       boneProperty: route.boneProperty, boneName: inputs.boneName, meshElement: route.meshElement, rule: route.rule, transformRule: weaponAttachTransformRule,
       scale: inputs.scale, weaponMeshTransform, matrix, namedGaps: [...route.namedGaps, ...weaponAttachTransformNamedGaps] }),
     dispose() { if (observer) scene.onBeforeActiveMeshesEvaluationObservable.remove(observer); observer = null; },

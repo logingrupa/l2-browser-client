@@ -28,7 +28,9 @@ describe("native slice runtime player profiles", () => {
     expect(actor.clips.idle).toBe("Wait_Hand_MFighter");
     expect(actor.actorScale.asArray()).toEqual([...servedCharacterZeroPlayerProfile.actorScale]);
     expect(actor.upperItems.size).toBe(0);
-    expect(actor.handAnchorProfile).toBe(servedCharacterZeroPlayerProfile);
+    expect(actor.boneAnchorProfile).toBe(servedCharacterZeroPlayerProfile);
+    expect(actor.weaponAttach.collision).toEqual({ collisionRadius: servedCharacterZeroPlayerProfile.collisionRadius,
+      collisionHeight: servedCharacterZeroPlayerProfile.collisionHeight });
     const player = runtimeBoundaryMocks.uis[0]!.adapter.getInitialState().find(entity => entity.id === "local-player")!;
     expect(player).toMatchObject({ appearanceId: "native-player:character-0", displayName: "LineageWarrior.MFighter" });
     expect(player.equipment).toBeUndefined();
@@ -45,6 +47,7 @@ describe("native slice runtime player profiles", () => {
     expect(actor.clips).toEqual(servedCharacterOnePlayerProfile.clips); expect(actor.asset).toBe(servedCharacterOneModel);
     expect(profiles.has("native-player:character-0")).toBe(false);
     expect(window.__nativeSlice!.snapshot().playerProfile).toEqual(servedCharacterOnePlayerProfile);
+    expect(window.__nativeSlice!.snapshot().servedPlayerProfiles).toContainEqual(servedCharacterOnePlayerProfile);
     expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState().find(entity => entity.id === "local-player"))
       .toMatchObject({ appearanceId: "native-player:character-1", displayName: "LineageWarrior.FFighter" });
     expect(runtimeBoundaryMocks.uis[0]!.adapter.speedProfile.isSourced).toBe(true);

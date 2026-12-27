@@ -1,53 +1,93 @@
 import type { AssetPackage } from "../package/readAssetPackage";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import { describeNativeCatalogLookup, parseItemModelRecordId, type NativeCatalogLookup } from "./nativeCatalogIndex";
-import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
-import { resolveNativeCharacterHandAnchor } from "./nativeCharacterHandAnchor";
-import { resolveWeaponAttachSlot, type WeaponAttachSlotRoute } from "./nativeWeaponAttachSlot";
+import { resolveNativeCharacterBoneAnchor, type BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
+import { sortedEquippedHandSlotItemIds } from "./nativeWeaponAnimType";
+import { resolveWeaponAttachRenderSlots, type WeaponAttachIdMode, type WeaponAttachRenderSlot,
+  type WeaponAttachRenderSlotRoute } from "./nativeWeaponAttachSlot";
 import { weaponAttachScale, type WeaponAttachScale, type WeaponAttachScaleInputs } from "./nativeWeaponAttachTransform";
 import type { WeaponHandnessOfItem } from "./weapongrpHandness";
 
 export type EquippedItemPresentation =
   | { readonly kind: "weapon-attach"; readonly catalogId: string; readonly sourceObject: string; readonly boneName: string;
-    readonly route: WeaponAttachSlotRoute; readonly scale: WeaponAttachScale }
+    readonly route: WeaponAttachRenderSlotRoute; readonly scale: WeaponAttachScale }
   | { readonly kind: "gap"; readonly reason: string };
 
-export type HandAnchorProfile = Pick<NativePlayerProfile, "sourceObject" | "sourceEvidence">;
-
-export interface LocalPlayerWeaponAttachInputs {
+export interface PawnWeaponAttachInputs {
   readonly rowOfItem: WeaponHandnessOfItem;
   readonly collision: WeaponAttachScaleInputs;
 }
 
 export interface EquippedItemCharacter {
   readonly asset: AssetPackage;
-  readonly handAnchorProfile?: HandAnchorProfile;
-  readonly localPlayerWeaponAttach?: LocalPlayerWeaponAttachInputs;
+  readonly boneAnchorProfile?: BoneAnchorProfile;
+  readonly weaponAttach?: PawnWeaponAttachInputs & { readonly idMode: WeaponAttachIdMode };
 }
 
+export type WeaponRenderSlotStep =
+  | { readonly kind: "present"; readonly route: WeaponAttachRenderSlotRoute; readonly scale: WeaponAttachScale }
+  | { readonly kind: "gap"; readonly diagnostic: string };
+
 const equipmentSlotMeaningUndecodedReasonPrefix = "equipment-slot-meaning-undecoded:";
-const remotePawnWeaponAttachReason = "weapon-attach-remote-pawn-class-id-path-unwired";
+const weaponBodyPartRouteUndecodedReasonPrefix = "weapon-attach-body-part-route-undecoded:";
+const npcPawnWeaponAttachReason = "weapon-attach-remote-pawn-class-id-path-unwired";
+
+export function weaponRenderSlotDiagnostic(slot: WeaponAttachRenderSlot, diagnostic: string): string {
+  return `slot ${slot} ${diagnostic}`;
+}
+
+export function weaponRenderSlotDiagnosticOf(diagnostics: readonly string[], slot: WeaponAttachRenderSlot): string | null {
+  const prefix = weaponRenderSlotDiagnostic(slot, "");
+  return diagnostics.find(diagnostic => diagnostic.startsWith(prefix))?.slice(prefix.length) ?? null;
+}
 
 function gap(reason: string): EquippedItemPresentation {
   return { kind: "gap", reason };
 }
 
-export async function presentEquippedItem(slot: BodyPartEquipmentSlot, lookup: NativeCatalogLookup, equipment: WorldEntity["equipment"],
-  character: EquippedItemCharacter): Promise<EquippedItemPresentation> {
-  if (lookup.status !== "converted") return gap(describeNativeCatalogLookup(lookup));
+type ItemModelRecordRead = { readonly catalogId: string; readonly isArmor: boolean; readonly bodyPart: number } | { readonly gapReason: string };
+
+function readItemModelRecord(slot: BodyPartEquipmentSlot, lookup: NativeCatalogLookup): ItemModelRecordRead {
+  if (lookup.status !== "converted") return { gapReason: describeNativeCatalogLookup(lookup) };
   const record = lookup.record;
-  if (!("itemId" in record) || !("catalogIds" in record)) return gap(`${lookup.key} does not hold an item catalog record`);
-  if (record.slot !== slot) return gap(`${lookup.key} converted for ${record.slot}, not ${slot}`);
+  if (!("itemId" in record) || !("catalogIds" in record)) return { gapReason: `${lookup.key} does not hold an item catalog record` };
+  if (record.slot !== slot) return { gapReason: `${lookup.key} converted for ${record.slot}, not ${slot}` };
   const catalogId = record.catalogIds[0];
   const identity = catalogId === undefined ? null : parseItemModelRecordId(catalogId);
-  if (catalogId === undefined || identity === null) return gap(`${lookup.key} names no item model record`);
-  if (identity.unitKind === "armor") return gap(`${lookup.key} gap: ${equipmentSlotMeaningUndecodedReasonPrefix}${identity.bodyPart}`);
-  const weaponAttach = character.localPlayerWeaponAttach;
-  if (!weaponAttach) return gap(`${lookup.key} gap: ${remotePawnWeaponAttachReason}`);
-  const route = await resolveWeaponAttachSlot(slot, equipment, weaponAttach.rowOfItem);
-  if (route.status === "gap") return gap(`${lookup.key} gap: ${route.reason}`);
-  const handAnchor = resolveNativeCharacterHandAnchor(character.handAnchorProfile, character.asset);
-  if (!handAnchor.binding) return gap(`${lookup.key} gap: ${handAnchor.reason}`);
-  return { kind: "weapon-attach", catalogId, sourceObject: handAnchor.binding.sourceObject, boneName: handAnchor.binding.boneName,
-    route, scale: weaponAttachScale(weaponAttach.collision) };
+  if (catalogId === undefined || identity === null) return { gapReason: `${lookup.key} names no item model record` };
+  return { catalogId, isArmor: identity.unitKind === "armor", bodyPart: identity.bodyPart };
+}
+
+export function bodyPartItemGapReason(slot: BodyPartEquipmentSlot, lookup: NativeCatalogLookup): string {
+  const read = readItemModelRecord(slot, lookup);
+  if ("gapReason" in read) return read.gapReason;
+  const reasonPrefix = read.isArmor ? equipmentSlotMeaningUndecodedReasonPrefix : weaponBodyPartRouteUndecodedReasonPrefix;
+  return `${lookup.key} gap: ${reasonPrefix}${read.bodyPart}`;
+}
+
+export async function weaponRenderSlotSteps(equipment: WorldEntity["equipment"], character: EquippedItemCharacter): Promise<readonly WeaponRenderSlotStep[]> {
+  const weaponAttach = character.weaponAttach;
+  if (!weaponAttach) {
+    return sortedEquippedHandSlotItemIds(equipment).map(itemId => ({ kind: "gap", diagnostic: `item:${itemId} gap: ${npcPawnWeaponAttachReason}` }));
+  }
+  const reads = await resolveWeaponAttachRenderSlots(equipment, weaponAttach.rowOfItem, weaponAttach.idMode);
+  const scale = weaponAttachScale(weaponAttach.collision);
+  return reads.flatMap((read): WeaponRenderSlotStep[] => {
+    if (read.status === "empty") return [];
+    if (read.status === "gap") return [{ kind: "gap", diagnostic: weaponRenderSlotDiagnostic(read.slot, `item:${read.itemId} gap: ${read.reason}`) }];
+    return [{ kind: "present", route: read, scale }];
+  });
+}
+
+export function presentWeaponAttachRoute(step: Extract<WeaponRenderSlotStep, { readonly kind: "present" }>, lookup: NativeCatalogLookup,
+  character: Pick<EquippedItemCharacter, "asset" | "boneAnchorProfile">): EquippedItemPresentation {
+  const { route, scale } = step;
+  const read = readItemModelRecord(route.equipmentSlot, lookup);
+  if ("gapReason" in read) return gap(read.gapReason);
+  if (read.isArmor) return gap(`${lookup.key} gap: ${equipmentSlotMeaningUndecodedReasonPrefix}${read.bodyPart}`);
+  if (route.meshElement !== 0) return gap(`${lookup.key} gap: weapon-mesh-element-record-unserved:${route.itemId}:${route.meshElement}`);
+  const boneAnchor = resolveNativeCharacterBoneAnchor(character.boneAnchorProfile, character.asset, route.boneProperty);
+  if (!boneAnchor.binding) return gap(`${lookup.key} gap: ${boneAnchor.reason}`);
+  return { kind: "weapon-attach", catalogId: read.catalogId, sourceObject: boneAnchor.binding.sourceObject, boneName: boneAnchor.binding.boneName,
+    route, scale };
 }

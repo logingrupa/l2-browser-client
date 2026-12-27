@@ -13,8 +13,10 @@ import { keepSequenceAfterClip, listActorClips, sourcePacedClipPlay, type ActorC
   type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 import type { PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
-import { presentEquippedItem, type HandAnchorProfile, type LocalPlayerWeaponAttachInputs } from "./nativeEquippedItemPresentation";
-import { NativeEquippedBodyPartItems, type EquippedItemPresenter } from "./nativeEquippedBodyPartItems";
+import type { EquippedItemCharacter, PawnWeaponAttachInputs } from "./nativeEquippedItemPresentation";
+import { NativeEquippedBodyPartItems } from "./nativeEquippedBodyPartItems";
+import type { BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
+import type { WeaponAttachIdMode } from "./nativeWeaponAttachSlot";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
 import type { ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { convertedActorForwardAxis } from "./convertedActorForwardAxis";
@@ -30,11 +32,15 @@ export interface NativeCharacterProfile {
   readonly upperItems?: ReadonlyMap<number, AssetPackage>;
   readonly actorScale?: Vector3;
   readonly boneAnchors?: readonly { id: string; sourceObject: string; boneName: string }[];
-  readonly handAnchorProfile?: HandAnchorProfile;
+  readonly boneAnchorProfile?: BoneAnchorProfile;
   readonly localPlayerMeleeAttack?: LocalPlayerMeleeAttack;
   readonly localPlayerLocomotion?: LocalPlayerLocomotionAnimation;
-  readonly localPlayerWeaponAttach?: LocalPlayerWeaponAttachInputs;
+  readonly weaponAttach?: PawnWeaponAttachInputs;
 }
+
+const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"], WeaponAttachIdMode>>> = {
+  "local-player": "object-id", "remote-player": "direct-class-id",
+};
 
 type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess">;
 
@@ -222,11 +228,13 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       labelHeight: .6, selectionRadius: .25 };
     const profile = profiles.get(initial.appearanceId ?? "");
     const bodyPartItems = new NativeEquippedBodyPartItems(equippedItemSource, lifetime.signal, message => status?.(message));
-    const localPlayerWeaponAttach = initial.kind === "local-player" ? profile?.localPlayerWeaponAttach : undefined;
-    const presentBodyPartItem: EquippedItemPresenter = (slot, lookup, equipment) => presentEquippedItem(slot, lookup, equipment,
-      { asset: characterAsset!, ...(profile?.handAnchorProfile ? { handAnchorProfile: profile.handAnchorProfile } : {}),
-        ...(localPlayerWeaponAttach ? { localPlayerWeaponAttach } : {}) });
-    const updateBodyPartItems = () => { if (actor && initialized && !disposed) bodyPartItems.update(actor, current.equipment, presentBodyPartItem); };
+    const weaponAttachIdMode = weaponAttachIdModeOfEntityKind[initial.kind];
+    const weaponAttach = profile?.weaponAttach && weaponAttachIdMode ? { ...profile.weaponAttach, idMode: weaponAttachIdMode } : undefined;
+    const equippedItemCharacter = (asset: AssetPackage): EquippedItemCharacter => ({ asset,
+      ...(profile?.boneAnchorProfile ? { boneAnchorProfile: profile.boneAnchorProfile } : {}), ...(weaponAttach ? { weaponAttach } : {}) });
+    const updateBodyPartItems = () => {
+      if (actor && characterAsset && initialized && !disposed) bodyPartItems.update(actor, current.equipment, equippedItemCharacter(characterAsset));
+    };
     const tagMeshes = (owner: NativeActor) => {
       for (const mesh of owner.ownedMeshes()) { mesh.isPickable = mesh.getTotalVertices() > 0; mesh.metadata = { ...mesh.metadata, clientEntityId: initial.id }; }
     };
