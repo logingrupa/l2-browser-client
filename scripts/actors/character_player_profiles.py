@@ -6,7 +6,7 @@ import string
 import struct
 import zipfile
 
-from actors.character_requests import (CHARGRP_ROW_COLLECTION, HEAD_BONE_FIELD, PROFILE_WEAPON_TYPE, RIGHT_HAND_BONE_FIELD,
+from actors.character_requests import (ACTOR_CLASS_DEFAULT_BONE_FIELDS, CHARGRP_ROW_COLLECTION, PROFILE_WEAPON_TYPE,
                                        profile_weapon_type_slot)
 from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, QUALIFIED_OBJECT_PATTERN, REQUIRED_ALIASES,
                                             SOCIAL_ANIMATION_FIELD, stored_player_profiles, write_player_profile_pack)
@@ -25,7 +25,6 @@ IDENTIFIER_PATTERN = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
 ASCII_UPPERCASE_TO_LOWERCASE = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 GLB_MAGIC, GLB_JSON_CHUNK_KIND = 0x46546c67, 0x4e4f534a
 ALIAS_FIELD_BY_ALIAS = dict(PLAYER_ALIAS_FIELDS)
-ACTOR_CLASS_DEFAULT_BONE_FIELDS = (HEAD_BONE_FIELD, RIGHT_HAND_BONE_FIELD)
 ACTOR_CLASS_DEFAULT_FIELDS = frozenset(('class', 'classPackageSha256') + ACTOR_CLASS_DEFAULT_BONE_FIELDS)
 SOCIAL_ALIAS_PREFIX = 'social'
 CLIP_NAME_CASE_RULE = ('Clip names match their native sequence ASCII case-insensitively: Engine GetAnimNamed 0x106b3b70 compares FName indices, '
