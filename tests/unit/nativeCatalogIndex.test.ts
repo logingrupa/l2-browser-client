@@ -113,11 +113,27 @@ describe("native catalog L2-ID index", () => {
     ["a missing source", { meshType: 0, matrix: "primary", cells: [servedChestCell] }],
     ["an extra field", { ...armorMeshType(0, "primary", [servedChestCell]), bodyPart: 10 }],
     ["a null armorMeshType", null],
+    ["a duplicate element", armorMeshType(0, "primary", [servedChestCell, servedChestCell])],
+    ["a skipped element", armorMeshType(0, "primary", [{ ...servedChestCell, element: 3 }])],
   ])("refuses an armor item model record whose armorMeshType has %s", async (_variant, malformed) => {
     serveFiles(new Map());
     const record = armorRecord(0, "Fighter.MFighter_m001_u", malformed);
     await expect(buildNativeCatalogIndex(catalogWith({ models: [record] }), new AbortController().signal))
       .rejects.toThrow(`Native catalog item model ${record.id} has an invalid armorMeshType`);
+  });
+
+  it.each([
+    ["column 0 serving mesh type 1", 0, armorMeshType(1, "primary", [servedChestCell])],
+    ["column 1 serving the primary matrix", 1, armorMeshType(0, "primary", [servedChestCell])],
+    ["column 0 serving the NPC shape", 0, { meshType: null, matrix: "npc", cells: null, source: armorColumnMapSource }],
+    ["column 30 serving a primary shape", 30, armorMeshType(14, "primary", [servedChestCell])],
+    ["column 31 serving an add shape", 31, armorMeshType(14, "add", [servedChestCell])],
+    ["column 31 serving the NPC shape", 31, { meshType: null, matrix: "npc", cells: null, source: armorColumnMapSource }],
+  ])("refuses an armor item model record whose armorMeshType disagrees with its race column: %s", async (_variant, raceColumnOrdinal, mismatched) => {
+    serveFiles(new Map());
+    const record = armorRecord(raceColumnOrdinal, "Fighter.MFighter_m001_u", mismatched);
+    await expect(buildNativeCatalogIndex(catalogWith({ models: [record] }), new AbortController().signal))
+      .rejects.toThrow(`Native catalog item model ${record.id} has an invalid armorMeshType: race column ${raceColumnOrdinal} `);
   });
 
   it("refuses a weapon item model record that carries an armorMeshType", async () => {

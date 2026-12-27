@@ -1,6 +1,7 @@
 export const armorMeshTypeUnservedReason = "armor-mesh-type-unserved";
 
 const armorMeshTypeCount = 15;
+const armorNpcColumnOrdinal = 2 * armorMeshTypeCount;
 const armorMeshTypeFields = ["meshType", "matrix", "cells", "source"] as const;
 const armorMeshTypeCellFields = ["element", "primaryMesh", "primaryTexture", "addMesh", "addTexture"] as const;
 const armorMeshTypeCellNameFields = ["primaryMesh", "primaryTexture", "addMesh", "addTexture"] as const;
@@ -41,19 +42,37 @@ function isCharacterMeshType(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) < armorMeshTypeCount;
 }
 
+function isArmorMeshTypeCellList(value: unknown): value is NativeArmorMeshTypeCell[] {
+  return Array.isArray(value) && value.every((cell, index) => isArmorMeshTypeCell(cell) && cell.element === index);
+}
+
 function isArmorMeshType(value: unknown): value is NativeArmorMeshType {
   if (!isPlainObject(value) || !hasExactlyFields(value, armorMeshTypeFields)) return false;
   const { meshType, matrix, cells, source } = value;
   if (typeof source !== "string" || source.length === 0) return false;
   if (matrix === "npc") return meshType === null && cells === null;
-  return (matrix === "primary" || matrix === "add") && isCharacterMeshType(meshType) && Array.isArray(cells) && cells.every(isArmorMeshTypeCell);
+  return (matrix === "primary" || matrix === "add") && isCharacterMeshType(meshType) && isArmorMeshTypeCellList(cells);
 }
 
-export function readNativeArmorMeshType(modelRecordId: string, armorMeshType: unknown): NativeArmorMeshTypeRead {
+function raceColumnMeshTypeAndMatrix(raceColumnOrdinal: number): Pick<NativeArmorMeshType, "meshType" | "matrix"> | null {
+  if (raceColumnOrdinal === armorNpcColumnOrdinal) return { meshType: null, matrix: "npc" };
+  if (raceColumnOrdinal > armorNpcColumnOrdinal) return null;
+  return { meshType: Math.floor(raceColumnOrdinal / 2), matrix: raceColumnOrdinal % 2 === 1 ? "add" : "primary" };
+}
+
+export function readNativeArmorMeshType(modelRecordId: string, raceColumnOrdinal: number, armorMeshType: unknown): NativeArmorMeshTypeRead {
   if (armorMeshType === undefined) return { status: "gap", reason: armorMeshTypeUnservedReason };
   if (!isArmorMeshType(armorMeshType)) {
     throw new Error(`Native catalog item model ${modelRecordId} has an invalid armorMeshType: it must hold exactly meshType 0 to 14 with matrix primary or add `
-      + "and a cells list of element, primaryMesh, primaryTexture, addMesh and addTexture, or meshType null with matrix npc and cells null, and a nonempty source.");
+      + "and a cells list of element, primaryMesh, primaryTexture, addMesh and addTexture numbered 0 upward in order, or meshType null with matrix npc and cells null, and a nonempty source.");
+  }
+  const raceColumn = raceColumnMeshTypeAndMatrix(raceColumnOrdinal);
+  if (!raceColumn) {
+    throw new Error(`Native catalog item model ${modelRecordId} has an invalid armorMeshType: race column ${raceColumnOrdinal} is past the last armorgrp column ${armorNpcColumnOrdinal}.`);
+  }
+  if (armorMeshType.meshType !== raceColumn.meshType || armorMeshType.matrix !== raceColumn.matrix) {
+    throw new Error(`Native catalog item model ${modelRecordId} has an invalid armorMeshType: race column ${raceColumnOrdinal} must serve `
+      + `meshType ${raceColumn.meshType} with matrix ${raceColumn.matrix}.`);
   }
   return { status: "served", armorMeshType };
 }

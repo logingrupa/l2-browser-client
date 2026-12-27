@@ -160,7 +160,7 @@ export function parseItemModelRecordId(id: string): NativeItemModelRecordIdentit
 }
 
 function readItemModelArmorMeshType(model: Record<string, unknown> & { id: string }, identity: NativeItemModelRecordIdentity): NativeArmorMeshTypeRead | null {
-  if (identity.unitKind === "armor") return readNativeArmorMeshType(model.id, model.armorMeshType);
+  if (identity.unitKind === "armor" && identity.raceColumnOrdinal !== null) return readNativeArmorMeshType(model.id, identity.raceColumnOrdinal, model.armorMeshType);
   if (model.armorMeshType !== undefined) throw new Error(`Native catalog weapon item model ${model.id} must not carry an armorMeshType.`);
   return null;
 }
