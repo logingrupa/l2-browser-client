@@ -233,8 +233,24 @@ function listedWindowBorderEdgeTurn(payload: TypedPayload, owner: string): Liste
   return lastColumnListed ? { lastColumn: payload.uint8(lastColumnEdgeTurnField), lastRow: payload.uint8(lastRowEdgeTurnField) } : null;
 }
 
-function decodeWindowBorderEdgeTurn(owner: string, listed: ListedWindowBorderEdgeTurn | null, lastColumnBitCount: number,
-  lastRowBitCount: number): CollisionTerrainWindowBorderEdgeTurn {
+export interface WindowBorderEdgeTurnBitCounts {
+  readonly lastColumnBitCount: number;
+  readonly lastRowBitCount: number;
+}
+
+export function windowBorderEdgeTurnBitCounts(
+  terrain: Pick<CollisionTerrain, "heightmapWidth" | "heightmapHeight" | "firstColumn" | "firstRow" | "columns" | "rows">,
+): WindowBorderEdgeTurnBitCounts {
+  const { heightmapWidth, heightmapHeight, firstColumn, firstRow, columns, rows } = terrain;
+  const reachesLastColumn = firstColumn + columns === heightmapWidth, reachesLastRow = firstRow + rows === heightmapHeight;
+  return {
+    lastColumnBitCount: reachesLastColumn ? Math.max(rows - 1, 0) : 0,
+    lastRowBitCount: reachesLastRow ? Math.max(columns - 1, 0) + (reachesLastColumn ? 1 : 0) : 0,
+  };
+}
+
+function decodeWindowBorderEdgeTurn(owner: string, listed: ListedWindowBorderEdgeTurn | null,
+  { lastColumnBitCount, lastRowBitCount }: WindowBorderEdgeTurnBitCounts): CollisionTerrainWindowBorderEdgeTurn {
   if (listed === null) {
     return lastColumnBitCount + lastRowBitCount === 0 ? { status: "served", lastColumn: new Uint8Array(0), lastRow: new Uint8Array(0) } : { status: "unserved" };
   }
@@ -268,13 +284,10 @@ function decodeTerrain(payload: TypedPayload, owner: string): CollisionTerrain |
   requireCount(owner, "TERR.edgeTurn", edgeTurn, quadCount);
   requireBits(owner, "TERR.quadVisibility", quadVisibility);
   requireBits(owner, "TERR.edgeTurn", edgeTurn);
-  const reachesLastColumn = firstColumn + columns === heightmapWidth, reachesLastRow = firstRow + rows === heightmapHeight;
-  const lastColumnBitCount = reachesLastColumn ? Math.max(rows - 1, 0) : 0;
-  const lastRowBitCount = reachesLastRow ? Math.max(columns - 1, 0) + (reachesLastColumn ? 1 : 0) : 0;
+  const rectangle = { heightmapWidth, heightmapHeight, firstColumn, firstRow, columns, rows };
   return {
-    location: sourceVector(location, 0), terrainScale: sourceVector(terrainScale, 0), heightmapWidth, heightmapHeight,
-    firstColumn, firstRow, columns, rows, heights, quadVisibility, edgeTurn,
-    windowBorderEdgeTurn: decodeWindowBorderEdgeTurn(owner, listedBorder, lastColumnBitCount, lastRowBitCount),
+    location: sourceVector(location, 0), terrainScale: sourceVector(terrainScale, 0), ...rectangle, heights, quadVisibility, edgeTurn,
+    windowBorderEdgeTurn: decodeWindowBorderEdgeTurn(owner, listedBorder, windowBorderEdgeTurnBitCounts(rectangle)),
   };
 }
 
