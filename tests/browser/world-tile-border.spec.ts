@@ -11,7 +11,7 @@ import {
   walkLeg, type SampledLeg, type ServedBorderTile, type SettledLevel,
 } from "./support/tileBorderWalkPage";
 import {
-  borderQuadEdgeBitsServed, lastVertexCoordinate, seamCrossingFindings, tileBorderFallFindings, tileSeamStrip, windowFinding, type BorderWalkFloorMiss,
+  borderQuadEdgeBitsServed, lastVertexCoordinate, reachedLegEnd, seamCrossingFindings, tileBorderFallFindings, tileSeamStrip, windowFinding, type BorderWalkFloorMiss,
 } from "./support/tileBorderWalkRules";
 
 interface MovementRuleRow { readonly id: string; readonly value: number }
@@ -21,6 +21,7 @@ interface BorderWalkLegRecord {
   readonly sourceLines: { readonly start: number; readonly end: number };
   readonly windowOrigin: { readonly x: number; readonly y: number };
   readonly capturedWindow: readonly [number, number];
+  readonly capturedWindowCompared: boolean;
   readonly borderQuadEdgeBitsServed: boolean | null;
   readonly startFloorMiss: BorderWalkFloorMiss | null;
   readonly sampled: SampledLeg;
@@ -63,9 +64,9 @@ function servedTileOrSkip(servedTiles: ReadonlyMap<string, ServedBorderTile>, ti
   return servedTile!;
 }
 
-function legRecord(leg: Sm1WalkLeg, level: SettledLevel, capturedWindow: readonly [number, number], startFloorMiss: BorderWalkFloorMiss | null,
-  sampled: SampledLeg, edgeBitsServed: boolean | null): BorderWalkLegRecord {
-  return { label: leg.label, sourceLines: { start: leg.startLine, end: leg.endLine }, windowOrigin: level.windowOrigin, capturedWindow,
+function legRecord(leg: Sm1WalkLeg, level: SettledLevel, capturedWindow: readonly [number, number], capturedWindowCompared: boolean,
+  startFloorMiss: BorderWalkFloorMiss | null, sampled: SampledLeg, edgeBitsServed: boolean | null): BorderWalkLegRecord {
+  return { label: leg.label, sourceLines: { start: leg.startLine, end: leg.endLine }, windowOrigin: level.windowOrigin, capturedWindow, capturedWindowCompared,
     borderQuadEdgeBitsServed: edgeBitsServed, startFloorMiss, sampled };
 }
 
@@ -97,9 +98,10 @@ async function walkSeamCapture(page: Page, baseUrl: string, walk: Sm1Walk, viewp
       const capturedWindow = sm1LegEndWindow(walk, leg);
       const stripOwnerCellId = crossesSeam ? cellOwningPosition(endLevel.levelScope, westTileId, (strip.westX + strip.eastX) / 2, leg.start[1]) : null;
       const edgeBitsServed = stripOwnerCellId === null ? null : borderQuadEdgeBitsServed(endLevel.gaps, stripOwnerCellId);
-      legRecords.push(legRecord(leg, endLevel, capturedWindow, startFloorMiss, sampled, edgeBitsServed));
+      const capturedWindowCompared = reachedLegEnd(sampled.frames, startFloorMiss, sampled.timedOut);
+      legRecords.push(legRecord(leg, endLevel, capturedWindow, capturedWindowCompared, startFloorMiss, sampled, edgeBitsServed));
       if (sampled.timedOut) findings.push(`${leg.label} did not end within ${legTimeout} ms`);
-      const legWindowFinding = windowFinding(`${walk.file} ${leg.label}`, endLevel.windowOrigin, capturedWindow);
+      const legWindowFinding = capturedWindowCompared ? windowFinding(`${walk.file} ${leg.label}`, endLevel.windowOrigin, capturedWindow) : null;
       if (legWindowFinding !== null) { findings.push(legWindowFinding); continue; }
       if (edgeBitsServed === null) continue;
       findings.push(...seamCrossingFindings({ frames: sampled.frames, startFloorMiss, start: [leg.start[0], leg.start[1]], to: leg.to, ticks: leg.ticks, strip,

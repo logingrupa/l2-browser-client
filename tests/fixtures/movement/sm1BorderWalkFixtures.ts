@@ -4,7 +4,7 @@ import { sm1Windows } from "./sm1TerrainWindowFixtures";
 type SourcePair = readonly [number, number];
 type SourceTriple = readonly [number, number, number];
 
-export type Sm1WalkTick = readonly [x: number, y: number, z: number, physics: number];
+export type Sm1WalkTick = readonly [tick: number, x: number, y: number, z: number, physics: number];
 
 export interface Sm1WalkLeg {
   readonly label: string;

@@ -73,10 +73,13 @@ export function firstFloorMissFrameIndex(frames: readonly BorderWalkFrame[], sta
   return index === -1 ? null : index;
 }
 
+export const reachedLegEnd = (frames: readonly BorderWalkFrame[], startFloorMiss: BorderWalkFloorMiss | null, timedOut: boolean) =>
+  !timedOut && frames.length > 0 && firstFloorMissFrameIndex(frames, startFloorMiss) === null;
+
 export function nativeWalkingZAt(ticks: readonly Sm1WalkTick[], x: number): number | null {
   for (let tickIndex = 1; tickIndex < ticks.length; tickIndex += 1) {
-    const [fromX, , fromZ, fromPhysics] = ticks[tickIndex - 1]!, [toX, , toZ, toPhysics] = ticks[tickIndex]!;
-    if (fromPhysics !== unrealPhysicsWalking || toPhysics !== unrealPhysicsWalking) continue;
+    const [fromTick, fromX, , fromZ, fromPhysics] = ticks[tickIndex - 1]!, [toTick, toX, , toZ, toPhysics] = ticks[tickIndex]!;
+    if (toTick - fromTick !== 1 || fromPhysics !== unrealPhysicsWalking || toPhysics !== unrealPhysicsWalking) continue;
     if (x < Math.min(fromX, toX) || x > Math.max(fromX, toX)) continue;
     return fromX === toX ? fromZ : fromZ + (toZ - fromZ) * (x - fromX) / (toX - fromX);
   }

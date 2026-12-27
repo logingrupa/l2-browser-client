@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  borderQuadEdgeBitsServed, borderQuadEdgeBitUnservedGap, lastVertexCoordinate, nativeWalkingZAt, seamCrossingFindings, tileBorderFallFindings, tileSeamStrip,
+  borderQuadEdgeBitsServed, borderQuadEdgeBitUnservedGap, lastVertexCoordinate, nativeWalkingZAt, reachedLegEnd, seamCrossingFindings, tileBorderFallFindings, tileSeamStrip,
   unrealPhysicsWalking, windowFinding, type BorderWalkFloorMiss, type BorderWalkFrame, type SeamCrossingCheck,
 } from "../browser/support/tileBorderWalkRules";
 import { seamlessTileIdOf, seamlessTileSourceRectangle } from "../../src/shared/seamlessMapIndex";
@@ -10,7 +10,7 @@ import { sm1MainTerrain } from "../fixtures/movement/sm1TerrainWindowFixtures";
 
 const swimmingPhysics = 3;
 const strip = tileSeamStrip(-16384, 16384, 128, 256);
-const nativeTicks: readonly Sm1WalkTick[] = [[500, 0, 100, unrealPhysicsWalking], [0, 0, 150, unrealPhysicsWalking], [-500, 0, 200, unrealPhysicsWalking]];
+const nativeTicks: readonly Sm1WalkTick[] = [[10, 500, 0, 100, unrealPhysicsWalking], [11, 0, 0, 150, unrealPhysicsWalking], [12, -500, 0, 200, unrealPhysicsWalking]];
 
 const walkingFrame = (x: number, z: number, lastFloorMiss: BorderWalkFloorMiss | null = null): BorderWalkFrame =>
   ({ x, y: 0, z, mode: "walking", floorKind: "terrain", heldReason: null, readiness: "ready", isMoving: true, lastFloorMiss });
@@ -26,10 +26,29 @@ describe("tile border walk rules", () => {
     expect(() => tileSeamStrip(-16384, 16512, 128, 256)).toThrow(/not one 128 quad apart/);
   });
 
-  it("interpolates the native Z between walking ticks only", () => {
+  it("interpolates the native Z between consecutive walking ticks only", () => {
     expect(nativeWalkingZAt(nativeTicks, 250)).toBe(125);
-    expect(nativeWalkingZAt([[0, 0, 10, unrealPhysicsWalking], [-100, 0, 20, swimmingPhysics]], -50)).toBeNull();
+    expect(nativeWalkingZAt([[1, 0, 0, 10, unrealPhysicsWalking], [2, -100, 0, 20, swimmingPhysics]], -50)).toBeNull();
     expect(nativeWalkingZAt(nativeTicks, 600)).toBeNull();
+  });
+
+  it("gives no native Z across the uncaptured gap between a leg start and its first captured tick", () => {
+    const legStartGapTicks: readonly Sm1WalkTick[] = [[1241, 500, 0, 100, unrealPhysicsWalking], [1242, 500, 0, 100, unrealPhysicsWalking],
+      [1835, 35.5, 0, 150, unrealPhysicsWalking], [1836, 34.5, 0, 151, unrealPhysicsWalking]];
+    expect(nativeWalkingZAt(legStartGapTicks, 300)).toBeNull();
+    expect(nativeWalkingZAt(legStartGapTicks, 35)).toBe(150.5);
+    expect(seamCrossingFindings({ ...westwardCheck([walkingFrame(300, 999), walkingFrame(-20, 150, floorMissAt(-20))], false), ticks: legStartGapTicks })).toEqual([]);
+    expect(seamCrossingFindings({ ...westwardCheck([{ ...walkingFrame(300, 999), heldReason: "collision-not-ready" }, walkingFrame(-20, 150, floorMissAt(-20))], false),
+      ticks: legStartGapTicks })).toEqual(["frame at X 300.00 is walking on terrain, held collision-not-ready"]);
+  });
+
+  it("gives no native Z midway across any uncaptured tick gap of the SM-1 seam legs", () => {
+    const uncapturedGapMidpoints = sm1SeamWalks().flatMap(walk => walk.legs.flatMap(leg => leg.ticks.slice(1).flatMap((tick, index) => {
+      const previousTick = leg.ticks[index]!;
+      return tick[0] - previousTick[0] > 1 && tick[1] !== previousTick[1] ? [{ ticks: leg.ticks, x: (tick[1] + previousTick[1]) / 2 }] : [];
+    })));
+    expect(uncapturedGapMidpoints.length).toBeGreaterThan(0);
+    for (const { ticks, x } of uncapturedGapMidpoints) expect(nativeWalkingZAt(ticks, x)).toBeNull();
   });
 
   it("accepts a westward walk that holds the native Z before the strip and misses inside it while the border quad bits are unserved", () => {
@@ -65,6 +84,15 @@ describe("tile border walk rules", () => {
     expect(borderQuadEdgeBitsServed([borderQuadEdgeBitUnservedGap], "19_20/chunk-3-2")).toBe(false);
     expect(borderQuadEdgeBitsServed([`${borderQuadEdgeBitUnservedGap}:19_20/chunk-3-2`], "19_20/chunk-3-2")).toBe(false);
     expect(borderQuadEdgeBitsServed([`${borderQuadEdgeBitUnservedGap}:19_20/chunk-3-1`], "19_20/chunk-3-2")).toBe(true);
+  });
+
+  it("counts a leg as reaching its captured end only when it ends without a new floor miss and in time", () => {
+    const earlierMiss = floorMissAt(-500);
+    expect(reachedLegEnd([walkingFrame(100, 140), walkingFrame(-600, 200)], null, false)).toBe(true);
+    expect(reachedLegEnd([walkingFrame(100, 140, earlierMiss), walkingFrame(-600, 200, earlierMiss)], earlierMiss, false)).toBe(true);
+    expect(reachedLegEnd([walkingFrame(100, 140), { ...walkingFrame(-20, 150, floorMissAt(-20)), mode: "falling", floorKind: null }], null, false)).toBe(false);
+    expect(reachedLegEnd([walkingFrame(100, 140)], null, true)).toBe(false);
+    expect(reachedLegEnd([], null, false)).toBe(false);
   });
 
   it("states a window mismatch as a window finding", () => {
