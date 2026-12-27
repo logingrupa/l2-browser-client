@@ -1,3 +1,4 @@
+import { pawnCanJumpClassDefaultUnservedGap } from "../../scene/world/movement/core/terrainWindowPlacement";
 import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
 
 export interface NativeNpcProfile {
@@ -39,7 +40,6 @@ function optionalModelCatalogId(value: unknown, profileId: string, recordId: str
   if (typeof value !== "string" || !npcModelCatalogIdPattern.test(value)) throw new Error("Native NPC profile model catalog id is invalid.");
   return { modelCatalogId: value };
 }
-export const pawnCanJumpClassDefaultUnservedGap = "pawn-bcanjump-class-default-unserved";
 type NativeNpcUnsupportedField = NativeNpcProfile["unsupportedFields"][number];
 function canJumpWithUnsupportedFields(value: unknown, servedUnsupportedFields: readonly NativeNpcUnsupportedField[]):
   { readonly canJump?: boolean; readonly unsupportedFields: readonly NativeNpcUnsupportedField[] } {
