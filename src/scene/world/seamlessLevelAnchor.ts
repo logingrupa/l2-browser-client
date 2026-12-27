@@ -54,8 +54,13 @@ const phaseOf = (state: SeamlessAnchorState, axis: "x" | "y") => axis === "x" ? 
 const anchorOf = (state: SeamlessAnchorState, axis: "x" | "y") => axis === "x" ? state.anchorX : state.anchorY;
 const ruleOf = (direction: SeamlessRequestDirection) => seamlessRequestRules.find(rule => rule.direction === direction)!;
 
+export function seededAnchorPosition(terrainLocation: SeamlessHorizontalPosition): SeamlessHorizontalPosition {
+  return { x: Math.fround(terrainLocation.x), y: Math.fround(terrainLocation.y) };
+}
+
 export function seededSeamlessAnchor(terrainLocation: SeamlessHorizontalPosition): SeamlessAnchorState {
-  return { anchorX: Math.fround(terrainLocation.x), anchorY: Math.fround(terrainLocation.y), phaseX: 0, phaseY: 0, direction: null, primary: null, secondary: null };
+  const seeded = seededAnchorPosition(terrainLocation);
+  return { anchorX: seeded.x, anchorY: seeded.y, phaseX: 0, phaseY: 0, direction: null, primary: null, secondary: null };
 }
 
 const seamlessRequestPending = (state: SeamlessAnchorState) => state.primary !== null || state.secondary !== null;

@@ -58,6 +58,7 @@ function residencyTile(manifest: NativeTileChunkManifest, expectedCell: Collisio
     chunks: [manifest], chunkManifestsById: new Map([[chunkId, manifest]]), staticPlacementIdByExportIndex: staticPlacementIdsByExportIndex(tileId, [manifest]),
     tileCollision: { kind: "native-tile-collision", manifest: `/l2/maps/${sha256}/native-tile-collision/asset.json`, manifestSha256: sha256, manifestBytes: 1 },
     grid: { locationX: 0, locationY: 0, scaleX: 1, scaleY: 1, heightmapWidth: 4, heightmapHeight: 4, quadsPerSector: 3, chunkEdgeSourceUnits: 3 },
+    terrainPlacement: { location: [0, 0, 0], terrainScale: [1, 1, 256], heightmapWidth: 4, heightmapHeight: 4 },
     residencyChunks: [chunk], expectedSourceFootprints: new Map([[chunkId, footprint]]), ownershipGap: null,
     collisionTile: () => Promise.resolve(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(wallTreeArrays())), tileId)) };
 }

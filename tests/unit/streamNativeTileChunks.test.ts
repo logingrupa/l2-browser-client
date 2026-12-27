@@ -52,6 +52,7 @@ function residencyTile(tileId: string, chunkIds: readonly string[], anchorLocati
   const [locationX, locationY] = terrainLocations[tileId]!;
   const tile = { tileId, manifest: { tileId, anchor: { location: anchorLocation, playerStart: "Fixture.PlayerStart0" }, gaps: [], resources: [], chunks: [] },
     manifestSha256: "b".repeat(64), chunks: chunkIds.map(chunkId => ({ chunkId })), grid: { chunkEdgeSourceUnits, locationX, locationY },
+    terrainPlacement: { location: [locationX, locationY, 0], terrainScale: [128, 128, 76], heightmapWidth: 256, heightmapHeight: 256 },
     residencyChunks: chunkIds.map(chunkId => residencyChunk(tileId, chunkId)), ownershipGap: null };
   return tile as unknown as ResidencyTile;
 }
@@ -251,6 +252,7 @@ describe("streamed native tile chunks", () => {
     ]);
     expect(section.inspection().residency!.levelSet).toMatchObject({ mainTileId: selectedTileId, attachedTileIds: [], requestedTileIds: [unreadableNeighbourTileId],
       gaps: [`seamless-level-load-failure-unresolved:${unreadableNeighbourTileId}`] });
+    expect(setLevelScope).toHaveBeenLastCalledWith(expect.objectContaining({ pendingTileIds: [], unavailableTileIds: [unreadableNeighbourTileId], detachedTileIds: [] }));
     expect(residencyOptions!.chunks.map(chunk => chunk.cellId)).toEqual([`${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`]);
     section.dispose();
   });
@@ -265,6 +267,8 @@ describe("streamed native tile chunks", () => {
     const section = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0")]);
     expect(section.inspection().streamedTiles!.map(({ tileId, gap }) => ({ tileId, gap })))
       .toEqual([{ tileId: selectedTileId, gap: `chunk-ownership-outside-tile:${selectedTileId}` }]);
+    expect(setLevelScope).toHaveBeenLastCalledWith(expect.objectContaining({ terrainOutsideTileIds: [selectedTileId],
+      levelCells: [residencyChunk(selectedTileId, "chunk-0-0"), residencyChunk(selectedTileId, "chunk-3-0")] }));
     section.dispose();
   });
 
@@ -280,14 +284,15 @@ describe("streamed native tile chunks", () => {
     for (let frame = 0; frame < 3; frame += 1) renderFrame();
     await vi.waitFor(() => expect(setChunkCalls).toHaveLength(1));
     expect(setChunkCalls[0]!.map(chunk => chunk.cellId)).toEqual([`${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`, `${readableNeighbourTileId}:chunk-0-0`]);
-    expect(setLevelScope).toHaveBeenLastCalledWith({ ownerTileId: selectedTileId, attachedTileIds: [readableNeighbourTileId], anchor: { x: 24576, y: 81920 } });
+    expect(setLevelScope).toHaveBeenLastCalledWith(expect.objectContaining({ ownerTileId: selectedTileId, attachedTileIds: [readableNeighbourTileId], anchor: { x: 24576, y: 81920 } }));
     expect(vi.mocked(readResidencyTile).mock.calls.map(([tileId]) => tileId)).toEqual([selectedTileId, readableNeighbourTileId]);
     expect(section.inspection().residency).toMatchObject({ focusTileId: selectedTileId, levelSet: { anchor: { x: 24576, y: 81920 }, phase: { x: -1, y: 0 } } });
     focus = worldAtSource(14151, 81920);
     renderFrame();
     expect(setChunkCalls).toHaveLength(2);
     expect(setChunkCalls[1]!.map(chunk => chunk.cellId)).toEqual([`${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`]);
-    expect(setLevelScope).toHaveBeenLastCalledWith({ ownerTileId: selectedTileId, attachedTileIds: [], anchor: { x: 16384, y: 81920 } });
+    expect(setLevelScope).toHaveBeenLastCalledWith(expect.objectContaining({ ownerTileId: selectedTileId, attachedTileIds: [], anchor: { x: 16384, y: 81920 },
+      pendingTileIds: [], detachedTileIds: [readableNeighbourTileId] }));
     section.dispose();
     expect(setLevelScope).toHaveBeenLastCalledWith(null);
   });
@@ -299,12 +304,12 @@ describe("streamed native tile chunks", () => {
     focus = worldAtSource(24700, 81920);
     renderFrame();
     await vi.waitFor(() => expect(setChunkCalls).toHaveLength(1));
-    expect(setLevelScope).toHaveBeenLastCalledWith({ ownerTileId: selectedTileId, attachedTileIds: [readableNeighbourTileId], anchor: { x: 24576, y: 81920 } });
+    expect(setLevelScope).toHaveBeenLastCalledWith(expect.objectContaining({ ownerTileId: selectedTileId, attachedTileIds: [readableNeighbourTileId], anchor: { x: 24576, y: 81920 } }));
     const scopeCallsBeforeStep = setLevelScope.mock.calls.length;
     focus = worldAtSource(32770, 81920);
     renderFrame();
     expect(setLevelScope.mock.calls.length).toBe(scopeCallsBeforeStep + 1);
-    expect(setLevelScope).toHaveBeenLastCalledWith({ ownerTileId: selectedTileId, attachedTileIds: [readableNeighbourTileId], anchor: { x: 32768, y: 81920 } });
+    expect(setLevelScope).toHaveBeenLastCalledWith(expect.objectContaining({ ownerTileId: selectedTileId, attachedTileIds: [readableNeighbourTileId], anchor: { x: 32768, y: 81920 } }));
     expect(setChunkCalls).toHaveLength(1);
     expect(section.inspection().residency).toMatchObject({ levelSet: { anchor: { x: 32768, y: 81920 }, attachedTileIds: [readableNeighbourTileId] } });
     section.dispose();

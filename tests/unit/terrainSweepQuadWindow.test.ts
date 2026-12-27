@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { CollisionTerrain } from "../../src/scene/world/movement/core/collisionCell";
-import { traceTerrain } from "../../src/scene/world/movement/core/terrainTrace";
+import type { CollisionCell, CollisionTerrain } from "../../src/scene/world/movement/core/collisionCell";
+import { traceTerrainWindow } from "../../src/scene/world/movement/core/terrainWindow";
+import { terrainWindowPlacement } from "../../src/scene/world/movement/core/terrainWindowPlacement";
+import { createTerrainWindowVertices } from "../../src/scene/world/movement/core/terrainWindowVertices";
 import { edgeToleranceHorizontalGrowth, sweptQuadWindow, type TerrainQuadGrid } from "../../src/scene/world/movement/core/terrainSweepQuadWindow";
 import { committedMovementRules } from "../fixtures/movement/movementCollisionFixtures";
 
@@ -17,6 +19,12 @@ function flatTerrain(): CollisionTerrain {
     firstColumn: 0, firstRow: 0, columns: quadsPerSide + 1, rows: quadsPerSide + 1,
     heights: new Uint32Array(vertexCount).fill(flatHeight), quadVisibility: new Uint8Array(quadCount).fill(1), edgeTurn: new Uint8Array(quadCount),
   };
+}
+
+function flatTerrainWindow() {
+  const terrain = flatTerrain();
+  const cell: CollisionCell = { cellId: "90_90/chunk-0-0", tileId: "90_90", staticMeshes: [], placements: [], terrain, movers: [] };
+  return createTerrainWindowVertices(terrainWindowPlacement("90_90", { x: terrain.location[0], y: terrain.location[1] }, terrain), [cell]);
 }
 
 describe("terrain sweep quad window", () => {
@@ -42,8 +50,8 @@ describe("terrain sweep quad window", () => {
   });
 
   it("keeps the first quad in scan order whose widened triangle holds a box sweep outside the sweep's own footprint", () => {
-    const hit = traceTerrain(flatTerrain(), { start: { x: -3.5, y: -3.5, z: 10 }, end: { x: -3.5, y: -3.5, z: -10 }, extent: { x: 1.5, y: 1.5, z: 0 } },
+    const hit = traceTerrainWindow(flatTerrainWindow(), { start: { x: -3.5, y: -3.5, z: 10 }, end: { x: -3.5, y: -3.5, z: -10 }, extent: { x: 1.5, y: 1.5, z: 0 } },
       committedMovementRules());
-    expect(hit).toEqual({ time: 0.5, normal: { x: 0, y: 0, z: 1 }, quadIndex: quadsPerSide + 2 });
+    expect(hit).toMatchObject({ time: 0.5, normal: { x: 0, y: 0, z: 1 }, quad: { tileId: "90_90", cellId: "90_90/chunk-0-0", cellQuadIndex: quadsPerSide + 2 } });
   });
 });

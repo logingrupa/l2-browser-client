@@ -6,6 +6,7 @@ import { nativeMeshBounds, type NativeSection, type NativeWorldSceneInspection }
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import { createTileModelTemplates, loadResidencyChunk, type LoadedTileResidencyChunk, type TileModelTemplates } from "./loadResidencyChunk";
 import type { CollisionCellContext } from "./movement/collisionCellContext";
+import type { CollisionLevelScope } from "./movement/core/collisionWorld";
 import { anchorOnChunkFloor, authoredAnchorPosition, collisionFloorBelow, describeTerrainChunks, tileSpawnAnchor } from "./nativeTileChunkContents";
 import {
   createNativeTileChunkResidency, type NativeTileChunkResidency, type NativeTileChunkResidencyInspection, type ResidentChunk,
@@ -93,14 +94,27 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     };
     const admittedChunks = () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => tiles.get(admittedTileId)?.residencyChunks ?? []);
     const admittedReadKey = () => [...levelSet.admittedTileIds()].filter(admittedTileId => tiles.has(admittedTileId)).sort().join("|");
-    let publishedScopeRevision: number | null = null, publishedAdmittedKey: string | null = null;
+    const everAttachedTileIds = new Set<string>();
+    const levelScope = (): CollisionLevelScope => {
+      const admittedTileIds = [...levelSet.admittedTileIds()].sort(), requestedTileIds = levelSet.requestedTileIds();
+      for (const attachedTileId of levelSet.attachedTileIds()) everAttachedTileIds.add(attachedTileId);
+      const pendingTileIds = requestedTileIds.filter(requestedTileId => !failedTileIds.has(requestedTileId));
+      const unavailableTileIds = requestedTileIds.filter(requestedTileId => failedTileIds.has(requestedTileId));
+      const detachedTileIds = [...everAttachedTileIds].filter(attachedTileId => !admittedTileIds.includes(attachedTileId) && !requestedTileIds.includes(attachedTileId)).sort();
+      return { ownerTileId: tileId, attachedTileIds: levelSet.attachedTileIds(), anchor: levelSet.anchor(), mainTerrain: selected.terrainPlacement,
+        pendingTileIds, unavailableTileIds, detachedTileIds,
+        terrainOutsideTileIds: admittedTileIds.filter(admittedTileId => (tiles.get(admittedTileId)?.ownershipGap ?? null) !== null),
+        levelCells: admittedChunks() };
+    };
+    const levelScopeKey = () => `${levelSet.revision()}|${failedTileIds.size}`;
+    let publishedScopeKey: string | null = null, publishedAdmittedKey: string | null = null;
     const publishLevelScope = () => {
-      publishedScopeRevision = levelSet.revision();
-      context.world.setLevelScope({ ownerTileId: tileId, attachedTileIds: levelSet.attachedTileIds(), anchor: levelSet.anchor() });
+      publishedScopeKey = levelScopeKey();
+      context.world.setLevelScope(levelScope());
     };
     const publishLevelSetChanges = () => {
       if (residency === null) return;
-      if (levelSet.revision() !== publishedScopeRevision) publishLevelScope();
+      if (levelScopeKey() !== publishedScopeKey) publishLevelScope();
       const nextKey = admittedReadKey();
       if (nextKey === publishedAdmittedKey) return;
       publishedAdmittedKey = nextKey;

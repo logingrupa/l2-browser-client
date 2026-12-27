@@ -1,5 +1,5 @@
-import { createCollisionWorld, type CollisionCellFootprint, type CollisionWorld } from "./movement/core/collisionWorld";
-import type { CollisionTile } from "./movement/core/collisionCell";
+import { createCollisionWorld, singleTileLevelScope, type CollisionCellFootprint, type CollisionWorld } from "./movement/core/collisionWorld";
+import type { CollisionTerrainPlacement, CollisionTile } from "./movement/core/collisionCell";
 import { loadChunkCollisionCell, loadCollisionTile } from "./movement/loadCollisionCells";
 import { nativeTileCollisionCellId } from "./movement/nativeTileCollisionCellId";
 import { readTileChunkManifests } from "./nativeTileChunkContents";
@@ -10,6 +10,7 @@ import type { NativeTileChunkManifest } from "./nativeTileChunkManifest";
 import { readNativeTileManifest, type NativeTileManifest, type NativeTileResource } from "./nativeTileManifest";
 import type { ResidencyChunk } from "./nativeTileChunkResidency";
 import { staticPlacementIdsByExportIndex } from "./nativeTileStaticPlacements";
+import { seededAnchorPosition } from "./seamlessLevelAnchor";
 
 export interface ResidencyTile {
   readonly tileId: string;
@@ -20,6 +21,7 @@ export interface ResidencyTile {
   readonly staticPlacementIdByExportIndex: ReadonlyMap<number, string>;
   readonly tileCollision: NativeTileResource;
   readonly grid: TileTerrainGrid;
+  readonly terrainPlacement: CollisionTerrainPlacement;
   readonly residencyChunks: readonly ResidencyChunk[];
   readonly expectedSourceFootprints: ReadonlyMap<string, CollisionCellFootprint>;
   readonly ownershipGap: string | null;
@@ -40,7 +42,9 @@ export async function readResidencyTile(tileId: string, lifetimeSignal: AbortSig
   const chunks = await readTileChunkManifests(manifest, lifetimeSignal);
   const probeChunk = chunks.find(chunk => chunk.collision !== null);
   if (probeChunk === undefined) throw new Error(`Native tile ${tileId} has no chunk collision resource to derive its chunk footprints.`);
-  const grid = tileTerrainGridFromProbeCell(await loadChunkCollisionCell(probeChunk, lifetimeSignal), probeChunk.sectorRange);
+  const probeCell = await loadChunkCollisionCell(probeChunk, lifetimeSignal);
+  const grid = tileTerrainGridFromProbeCell(probeCell, probeChunk.sectorRange);
+  const { location, terrainScale, heightmapWidth, heightmapHeight } = probeCell.terrain!;
   const expectedSourceFootprints = new Map(chunks.map(chunk => [chunk.chunkId, chunkSourceFootprint(grid, chunk.sectorRange)]));
   const residencyChunks = chunks.map(chunk => {
     const ownership = chunkOwnershipRectangle(grid, chunk.sectorRange);
@@ -51,7 +55,7 @@ export async function readResidencyTile(tileId: string, lifetimeSignal: AbortSig
   let collisionTileLoad: Promise<CollisionTile> | null = null;
   return { tileId, manifest, manifestSha256: pinned.manifestSha256, chunks, chunkManifestsById: new Map(chunks.map(chunk => [chunk.chunkId, chunk])),
     staticPlacementIdByExportIndex: staticPlacementIdsByExportIndex(tileId, chunks),
-    tileCollision, grid, residencyChunks, expectedSourceFootprints, ownershipGap,
+    tileCollision, grid, terrainPlacement: { location, terrainScale, heightmapWidth, heightmapHeight }, residencyChunks, expectedSourceFootprints, ownershipGap,
     collisionTile: () => collisionTileLoad ??= loadCollisionTile(tileId, tileCollision, lifetimeSignal) };
 }
 
@@ -63,6 +67,10 @@ export async function loadResidencyTileCollisionWorld(tile: ResidencyTile, signa
   const ownershipByChunkId = new Map(tile.residencyChunks.map(chunk => [chunk.chunkId, chunk.ownership]));
   cells.forEach((cell, index) => world.requireCell(cell.cellId, ownershipByChunkId.get(collisionChunks[index]!.chunkId) ?? null));
   for (const cell of cells) world.addCell(cell.cellId, cell);
-  if (cells.length > 0) world.setCollisionTile(collisionTile);
+  if (cells.length === 0) return world;
+  const { location } = tile.terrainPlacement;
+  world.setCollisionTile(collisionTile);
+  world.setLevelScope(singleTileLevelScope(tile.tileId, tile.terrainPlacement, seededAnchorPosition({ x: location[0], y: location[1] }),
+    tile.residencyChunks));
   return world;
 }

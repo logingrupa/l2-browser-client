@@ -55,6 +55,14 @@ export function seamlessIndexTileId(index: SeamlessMapIndex): string {
   return tileIdsBySlot[index.x * tableSide.value + index.y] ??= tileIdOfGrid(index.x, index.y);
 }
 
+const tileIdPattern = /^(\d{2})_(\d{2})$/;
+
+export function seamlessIndexOfTileId(tileId: string): SeamlessMapIndex {
+  const match = tileIdPattern.exec(tileId);
+  if (match === null) throw new RangeError(`Tile id ${JSON.stringify(tileId)} is not XX_YY.`);
+  return { x: Number(match[1]), y: Number(match[2]) };
+}
+
 export function seamlessTileIdOf(sourceX: number, sourceY: number): string {
   return seamlessIndexTileId(seamlessMapIndexOf(sourceX, sourceY, lookupIndex));
 }

@@ -85,6 +85,8 @@ export interface CollisionTerrain {
   readonly edgeTurn: Uint8Array;
 }
 
+export type CollisionTerrainPlacement = Pick<CollisionTerrain, "location" | "terrainScale" | "heightmapWidth" | "heightmapHeight">;
+
 export interface CollisionCell {
   readonly cellId: string;
   readonly tileId: string;

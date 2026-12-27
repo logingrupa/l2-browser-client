@@ -1,7 +1,8 @@
 import type { Vector3 } from "../../../../shared/math/vector3";
 import { seamlessTileIdOf } from "../../../../shared/seamlessMapIndex";
-import type { CollisionBspTree, CollisionCell, CollisionTile } from "./collisionCell";
+import type { CollisionBspTree, CollisionCell, CollisionTerrainPlacement, CollisionTile } from "./collisionCell";
 import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./collisionCellOwnership";
+import { terrainWindowPlacement, terrainWindowTileIdAt, tileSeamNamedGaps, type TerrainWindowPlacement } from "./terrainWindowPlacement";
 
 export class CollisionWorldError extends Error {
   constructor(message: string) {
@@ -22,12 +23,33 @@ export interface CollisionHorizontalPosition {
   readonly y: number;
 }
 
-export type CollisionReadiness = "ready" | "cell-not-resident" | "no-collision-cell";
+export const terrainWindowNeighbourPendingPrefix = "terrain-window-neighbour-pending:";
+export const terrainWindowNeighbourUnavailablePrefix = "terrain-window-neighbour-unavailable:";
+export const terrainWindowNeighbourDetachedPrefix = "terrain-window-neighbour-detached:";
+export const terrainWindowCellNotRequiredPrefix = "terrain-window-cell-not-required:";
+
+export type CollisionHoldReadiness = "cell-not-resident" | "no-collision-cell"
+  | `${typeof terrainWindowNeighbourPendingPrefix}${string}` | `${typeof terrainWindowNeighbourUnavailablePrefix}${string}`
+  | `${typeof terrainWindowCellNotRequiredPrefix}${string}`;
+
+export type CollisionReadiness = "ready" | CollisionHoldReadiness | `${typeof terrainWindowNeighbourDetachedPrefix}${string}`;
+
+export interface CollisionLevelCell {
+  readonly cellId: string;
+  readonly tileId: string;
+  readonly ownership: ChunkOwnershipRectangle | null;
+}
 
 export interface CollisionLevelScope {
   readonly ownerTileId: string;
   readonly attachedTileIds: readonly string[];
   readonly anchor: CollisionHorizontalPosition;
+  readonly mainTerrain: CollisionTerrainPlacement;
+  readonly pendingTileIds: readonly string[];
+  readonly unavailableTileIds: readonly string[];
+  readonly detachedTileIds: readonly string[];
+  readonly terrainOutsideTileIds: readonly string[];
+  readonly levelCells: readonly CollisionLevelCell[];
 }
 
 export interface CollisionPointBounds {
@@ -52,6 +74,8 @@ export interface CollisionWorld {
   levelScope(): CollisionLevelScope | null;
   levelScopeTileIds(): ReadonlySet<string> | null;
   levelOwnerTileIds(): ReadonlySet<string> | null;
+  terrainWindowPlacement(): TerrainWindowPlacement | null;
+  revision(): number;
   collisionReadiness(position: CollisionHorizontalPosition): CollisionReadiness;
   setCollisionTile(tile: CollisionTile): void;
   collisionTile(tileId: string): CollisionTile | null;
@@ -62,7 +86,11 @@ export interface CollisionWorld {
   clear(): void;
 }
 
-export const terrainTraceSlidingTerrainGap = "terrain-trace-sliding-terrain-unported";
+export function singleTileLevelScope(tileId: string, mainTerrain: CollisionTerrainPlacement, anchor: CollisionHorizontalPosition,
+  levelCells: readonly CollisionLevelCell[]): CollisionLevelScope {
+  return { ownerTileId: tileId, attachedTileIds: [], anchor, mainTerrain, pendingTileIds: [], unavailableTileIds: [], detachedTileIds: [],
+    terrainOutsideTileIds: levelCells.some(cell => cell.ownership === null) ? [tileId] : [], levelCells };
+}
 
 const compareIdentifiers = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
 const pointBoundsByBspTree = new WeakMap<CollisionBspTree, CollisionPointBounds | null>();
@@ -103,6 +131,12 @@ function validOwnership(cellId: string, ownership: ChunkOwnershipRectangle | nul
   return { minimumX, minimumY, maximumX, maximumY };
 }
 
+const copiedLevelScope = (scope: CollisionLevelScope): CollisionLevelScope => ({
+  ownerTileId: scope.ownerTileId, attachedTileIds: [...scope.attachedTileIds], anchor: { x: scope.anchor.x, y: scope.anchor.y }, mainTerrain: scope.mainTerrain,
+  pendingTileIds: [...scope.pendingTileIds], unavailableTileIds: [...scope.unavailableTileIds], detachedTileIds: [...scope.detachedTileIds],
+  terrainOutsideTileIds: [...scope.terrainOutsideTileIds], levelCells: [...scope.levelCells],
+});
+
 const sameOwnership = (left: ChunkOwnershipRectangle | null, right: ChunkOwnershipRectangle | null) => left === null || right === null ? left === right
   : left.minimumX === right.minimumX && left.minimumY === right.minimumY && left.maximumX === right.maximumX && left.maximumY === right.maximumY;
 
@@ -110,10 +144,36 @@ export function createCollisionWorld(): CollisionWorld {
   const ownershipsByCellId = new Map<string, ChunkOwnershipRectangle | null>();
   const cellsByCellId = new Map<string, CollisionCell>();
   const tilesByTileId = new Map<string, CollisionTile>();
-  let revision = 0, scope: CollisionLevelScope | null = null;
+  let revision = 0, scope: CollisionLevelScope | null = null, placement: TerrainWindowPlacement | null = null;
   let scopeTileIds: ReadonlySet<string> | null = null, ownerTileIds: ReadonlySet<string> | null = null;
 
   const tileHasResidentCell = (tileId: string) => [...cellsByCellId.values()].some(cell => cell.tileId === tileId);
+  const requiredCellReadiness = (position: CollisionHorizontalPosition): CollisionReadiness | null => {
+    for (const [cellId, ownership] of ownershipsByCellId) {
+      if (chunkOwnsPosition(ownership, position.x, position.y)) return cellsByCellId.has(cellId) ? "ready" : "cell-not-resident";
+    }
+    return null;
+  };
+  const neighbourReadiness = (levelScope: CollisionLevelScope, tileId: string): CollisionReadiness | null => {
+    if (levelScope.unavailableTileIds.includes(tileId)) return `${terrainWindowNeighbourUnavailablePrefix}${tileId}`;
+    if (levelScope.pendingTileIds.includes(tileId)) return `${terrainWindowNeighbourPendingPrefix}${tileId}`;
+    if (levelScope.detachedTileIds.includes(tileId)) return `${terrainWindowNeighbourDetachedPrefix}${tileId}`;
+    return null;
+  };
+  const levelReadiness = (levelScope: CollisionLevelScope, admittedTileIds: ReadonlySet<string>, windowPlacement: TerrainWindowPlacement,
+    position: CollisionHorizontalPosition): CollisionReadiness => {
+    const positionTileId = seamlessTileIdOf(position.x, position.y);
+    if (admittedTileIds.has(positionTileId) && levelScope.terrainOutsideTileIds.includes(positionTileId)) {
+      return tilesByTileId.has(positionTileId) ? "ready" : "cell-not-resident";
+    }
+    const quadTileId = terrainWindowTileIdAt(windowPlacement, position.x, position.y);
+    const neighbour = quadTileId === null || admittedTileIds.has(quadTileId) ? null : neighbourReadiness(levelScope, quadTileId);
+    if (neighbour !== null) return neighbour;
+    const required = requiredCellReadiness(position);
+    if (required !== null) return required;
+    const levelCell = levelScope.levelCells.find(cell => chunkOwnsPosition(cell.ownership, position.x, position.y));
+    return levelCell === undefined ? "no-collision-cell" : `${terrainWindowCellNotRequiredPrefix}${levelCell.cellId}`;
+  };
 
   return {
     requireCell(cellId, ownership) {
@@ -144,8 +204,8 @@ export function createCollisionWorld(): CollisionWorld {
       revision += 1;
     },
     setLevelScope(nextScope) {
-      scope = nextScope === null ? null
-        : { ownerTileId: nextScope.ownerTileId, attachedTileIds: [...nextScope.attachedTileIds], anchor: { x: nextScope.anchor.x, y: nextScope.anchor.y } };
+      scope = nextScope === null ? null : copiedLevelScope(nextScope);
+      placement = scope === null ? null : terrainWindowPlacement(scope.ownerTileId, scope.anchor, scope.mainTerrain);
       scopeTileIds = scope === null ? null : new Set([scope.ownerTileId, ...scope.attachedTileIds]);
       ownerTileIds = scope === null ? null : new Set([scope.ownerTileId]);
       revision += 1;
@@ -153,12 +213,12 @@ export function createCollisionWorld(): CollisionWorld {
     levelScope: () => scope,
     levelScopeTileIds: () => scopeTileIds,
     levelOwnerTileIds: () => ownerTileIds,
+    terrainWindowPlacement: () => placement,
+    revision: () => revision,
     collisionReadiness(position) {
       if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) throw new CollisionWorldError("collisionReadiness needs a finite source-unit position.");
-      for (const [cellId, ownership] of ownershipsByCellId) {
-        if (chunkOwnsPosition(ownership, position.x, position.y)) return cellsByCellId.has(cellId) ? "ready" : "cell-not-resident";
-      }
-      return scopeTileIds !== null && scopeTileIds.has(seamlessTileIdOf(position.x, position.y)) ? "cell-not-resident" : "no-collision-cell";
+      if (scope === null || scopeTileIds === null || placement === null) return requiredCellReadiness(position) ?? "no-collision-cell";
+      return levelReadiness(scope, scopeTileIds, placement, position);
     },
     setCollisionTile(tile) {
       const { tileId } = tile;
@@ -183,7 +243,7 @@ export function createCollisionWorld(): CollisionWorld {
     inspection() {
       const missingCellIds = [...ownershipsByCellId.keys()].filter(cellId => !cellsByCellId.has(cellId)).sort(compareIdentifiers);
       return { requiredCellCount: ownershipsByCellId.size, residentCellCount: cellsByCellId.size, missingCellIds, revision, levelScope: scope,
-        gaps: scope === null ? [] : [terrainTraceSlidingTerrainGap] };
+        gaps: scope === null ? [] : [...tileSeamNamedGaps, ...scope.detachedTileIds.map(tileId => `${terrainWindowNeighbourDetachedPrefix}${tileId}`)] };
     },
     clear() {
       if (ownershipsByCellId.size === 0) return;

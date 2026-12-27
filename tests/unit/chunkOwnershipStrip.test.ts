@@ -1,7 +1,7 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { describe, expect, it } from "vitest";
 import { chunkOwnsPosition } from "../../src/scene/world/movement/core/collisionCellOwnership";
-import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import { createCollisionWorld, singleTileLevelScope } from "../../src/scene/world/movement/core/collisionWorld";
 import { decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { anchorOnChunkFloor, tileAnchorOutsideChunkFootprints } from "../../src/scene/world/nativeTileChunkContents";
 import { chunkOwnershipRectangle, chunkSourceFootprint, ownershipLiesInTile, type TileTerrainGrid } from "../../src/scene/world/nativeTileChunkFootprints";
@@ -11,6 +11,7 @@ import { collisionChunkFixtureArrays, readCollisionFixturePayload } from "../sup
 import { float32OfBits } from "../support/db27Fixtures";
 
 const tileEdge = 32768, chunksPerTileEdge = 4, sectorsPerChunkEdge = 4;
+const mainTerrain2020 = { location: [16384, 81920, 160.65126037597656], terrainScale: [128, 128, 76], heightmapWidth: 256, heightmapHeight: 256 } as const;
 const gridOfTile = (locationX: number, locationY: number): TileTerrainGrid =>
   ({ locationX, locationY, scaleX: 128, scaleY: 128, heightmapWidth: 256, heightmapHeight: 256, quadsPerSector: 16, chunkEdgeSourceUnits: 8192 });
 const tileGrids: Readonly<Record<string, TileTerrainGrid>> = {
@@ -54,7 +55,7 @@ describe("chunk ownership of the 128 UU edge strip (DB-28)", () => {
   it("reports the pawn ready in the strip once the edge chunk cell is resident", () => {
     const world = createCollisionWorld(), edge = chunks.find(chunk => chunk.cellId === "20_20/chunk-3-2")!;
     world.requireCell(edge.cellId, edge.ownership);
-    world.setLevelScope({ ownerTileId: "20_20", attachedTileIds: [], anchor: { x: 16384, y: 81920 } });
+    world.setLevelScope(singleTileLevelScope("20_20", mainTerrain2020, { x: 16384, y: 81920 }, [edge]));
     expect(world.collisionReadiness({ x: 32704, y: 81920 })).toBe("cell-not-resident");
     world.addCell(edge.cellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(collisionChunkFixtureArrays()), { cellId: edge.cellId, tileId: "20_20" }));
     expect(world.collisionReadiness({ x: 32704, y: 81920 })).toBe("ready");

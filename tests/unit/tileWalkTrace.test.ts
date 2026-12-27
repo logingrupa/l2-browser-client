@@ -99,7 +99,7 @@ const flatTerrainHeightOfSourceZeroZ = 32767;
 
 function flatTerrainWorld(): CollisionWorld {
   const terrainArrays: readonly [string, readonly number[]][] = [
-    ["TERR.location", [0, 0, 0]], ["TERR.terrainScale", [1024, 1024, 256]], ["TERR.heightmapSize", [4, 4]], ["TERR.vertexRectangle", [0, 0, 4, 4]],
+    ["TERR.location", [2048, 2048, 0]], ["TERR.terrainScale", [1024, 1024, 256]], ["TERR.heightmapSize", [8, 8]], ["TERR.vertexRectangle", [0, 0, 4, 4]],
     ["TERR.heights", Array.from({ length: 16 }, () => flatTerrainHeightOfSourceZeroZ)], ["TERR.quadVisibility", Array.from({ length: 9 }, () => 1)],
     ["TERR.edgeTurn", Array.from({ length: 9 }, () => 0)],
   ];

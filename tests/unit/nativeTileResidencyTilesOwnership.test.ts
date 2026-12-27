@@ -8,7 +8,8 @@ import { readResidencyTile } from "../../src/scene/world/nativeTileResidencyTile
 vi.mock("../../src/scene/world/nativeTileManifest", () => ({ readNativeTileManifest: vi.fn() }));
 vi.mock("../../src/scene/world/nativeTileChunkContents", () => ({ readTileChunkManifests: vi.fn() }));
 vi.mock("../../src/scene/world/movement/loadCollisionCells", async importOriginal => ({
-  ...await importOriginal<typeof import("../../src/scene/world/movement/loadCollisionCells")>(), loadChunkCollisionCell: vi.fn(async () => ({})),
+  ...await importOriginal<typeof import("../../src/scene/world/movement/loadCollisionCells")>(),
+  loadChunkCollisionCell: vi.fn(async () => ({ terrain: { location: [16384, 81920, 160.65126037597656], terrainScale: [128, 128, 76], heightmapWidth: 256, heightmapHeight: 256 } })),
 }));
 vi.mock("../../src/scene/world/nativeTileChunkFootprints", async importOriginal => ({
   ...await importOriginal<typeof import("../../src/scene/world/nativeTileChunkFootprints")>(), tileTerrainGridFromProbeCell: vi.fn(),
@@ -35,6 +36,7 @@ describe("residency tile chunk ownership (DB-28)", () => {
     expect(tile.residencyChunks.map(chunk => chunk.ownership)).toEqual([
       { minimumX: 0, minimumY: 65536, maximumX: 8192, maximumY: 73728 }, { minimumX: 24576, minimumY: 65536, maximumX: 32768, maximumY: 73728 }]);
     expect(tile.ownershipGap).toBeNull();
+    expect(tile.terrainPlacement).toEqual({ location: [16384, 81920, 160.65126037597656], terrainScale: [128, 128, 76], heightmapWidth: 256, heightmapHeight: 256 });
   });
 
   it("drops the ownership of a chunk whose rectangle crosses into the next tile and names chunk-ownership-outside-tile for the tile", async () => {

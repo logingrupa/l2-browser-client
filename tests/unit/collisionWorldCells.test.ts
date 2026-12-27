@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { CollisionCell } from "../../src/scene/world/movement/core/collisionCell";
 import type { ChunkOwnershipRectangle } from "../../src/scene/world/movement/core/collisionCellOwnership";
 import {
-  CollisionWorldError, createCollisionWorld, enclosingPointBounds, terrainTraceSlidingTerrainGap, type CollisionWorld,
+  CollisionWorldError, createCollisionWorld, enclosingPointBounds, singleTileLevelScope, type CollisionWorld,
 } from "../../src/scene/world/movement/core/collisionWorld";
+import { tileSeamNamedGaps } from "../../src/scene/world/movement/core/terrainWindowPlacement";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { collisionChunkFixtureArrays, collisionTileFixtureArrays, readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 import { collisionWorldFromFixtures, subtractiveHallSpan, subtractiveHallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
@@ -11,6 +12,8 @@ import { collisionWorldFromFixtures, subtractiveHallSpan, subtractiveHallTreeArr
 const firstCellId = "20_21/chunk-0-0";
 const firstFootprint: ChunkOwnershipRectangle = { minimumX: 0, minimumY: 0, maximumX: 4096, maximumY: 4096 };
 const insideFirstCell = { x: 2048, y: 1024 };
+const mainTerrain2020 = { location: [16384, 81920, 160.65126037597656], terrainScale: [128, 128, 76], heightmapWidth: 256, heightmapHeight: 256 } as const;
+const centreChunk2020 = { cellId: "20_20/chunk-2-2", tileId: "20_20", ownership: { minimumX: 16384, minimumY: 81920, maximumX: 24576, maximumY: 90112 } };
 
 const decodedCell = (cellId: string, tileId = "20_21"): CollisionCell =>
   decodeNativeTileCollisionCell(readCollisionFixturePayload(collisionChunkFixtureArrays()), { cellId, tileId });
@@ -80,16 +83,16 @@ describe("collision world cells", () => {
     expect(world.inspection().revision).toBe(1);
   });
 
-  it("requires a cell that owns no position, and inside the level scope holds an unowned position as not resident instead of absent", () => {
+  it("requires a cell that owns no position, and inside the level scope names an unrequired level cell instead of holding it as not resident", () => {
     const world = createCollisionWorld();
     world.requireCell("15_21/chunk-0-0", null);
     world.addCell("15_21/chunk-0-0", decodedCell("15_21/chunk-0-0", "15_21"));
     expect(world.collisionReadiness({ x: 16384, y: 81920 })).toBe("no-collision-cell");
-    world.setLevelScope({ ownerTileId: "20_20", attachedTileIds: ["21_20"], anchor: { x: 16384, y: 81920 } });
-    expect(world.collisionReadiness({ x: 16384, y: 81920 })).toBe("cell-not-resident");
-    expect(world.collisionReadiness({ x: 49152, y: 81920 })).toBe("cell-not-resident");
+    world.setLevelScope({ ...singleTileLevelScope("20_20", mainTerrain2020, { x: 16384, y: 81920 }, [centreChunk2020]), attachedTileIds: ["21_20"] });
+    expect(world.collisionReadiness({ x: 16384, y: 81920 })).toBe("terrain-window-cell-not-required:20_20/chunk-2-2");
+    expect(world.collisionReadiness({ x: 49152, y: 81920 })).toBe("no-collision-cell");
     expect(world.collisionReadiness({ x: 16384, y: 114688 })).toBe("no-collision-cell");
-    expect(world.inspection()).toMatchObject({ levelScope: { ownerTileId: "20_20", attachedTileIds: ["21_20"] }, gaps: [terrainTraceSlidingTerrainGap] });
+    expect(world.inspection()).toMatchObject({ levelScope: { ownerTileId: "20_20", attachedTileIds: ["21_20"] }, gaps: [...tileSeamNamedGaps] });
     expect(() => world.requireCell("15_21/chunk-0-0", firstFootprint)).toThrow(/already required with a different ownership/);
   });
 

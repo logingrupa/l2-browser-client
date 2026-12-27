@@ -1,0 +1,583 @@
+{
+  "schemaVersion": 1,
+  "kind": "sm1-terrain-windows",
+  "sourceRoot": "C:/laragon/l2b-orchestration/rea-in/20261227-seam-sm1",
+  "manifestSha256Prefix": "6aa292bc",
+  "sources": [
+    {
+      "file": "sm1-w2.jsonl",
+      "sha256": "6eafaf87e7ce5f5c974ddc2124f59dd270657e2b5289cdd56a954a379271b6e0"
+    },
+    {
+      "file": "sm1-w3.jsonl",
+      "sha256": "10e8cc7ad5880078927f8cbae1cb9bacba68048119aa4e8b0332ccd1f3baa9f3"
+    },
+    {
+      "file": "sm1-w4.jsonl",
+      "sha256": "bceba3d8e424631186420ae22e99056e8dd8cc91de6c5acecc42dd69046ce19d"
+    },
+    {
+      "file": "sm1-w7.jsonl",
+      "sha256": "4dafe409e41f74da6fa113a771bff3bbb0fc9e73e3ecb563d476b0f9c11b67d8"
+    },
+    {
+      "file": "sm1-a20.jsonl",
+      "sha256": "7eadfbba75ca9cb6d8f08af8c03a5de03f0fc9fcdc6ee290445ed13d7eeceeb8"
+    },
+    {
+      "file": "sm1-a21.jsonl",
+      "sha256": "8c90229eae55346faa96dfe8b8deacaac61fe645d1270e098067d2eaf603923f"
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "sha256": "508831ae2cf697d961a32ea0f00c323c9d4bd7607cad895dacd2a501678c90c1"
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "sha256": "751e85f733cfffae3ba1905b29e108cdc243ddcc87c2979366edfcdd99871a09"
+    }
+  ],
+  "mainTerrains": {
+    "15_20": {
+      "location": [
+        -147456,
+        81920,
+        -160.65130615234375
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ]
+    },
+    "15_21": {
+      "location": [
+        -147456,
+        81920,
+        -160.65130615234375
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ]
+    },
+    "20_20": {
+      "location": [
+        16384,
+        81920,
+        160.65126037597656
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ]
+    },
+    "19_20": {
+      "location": [
+        -16384,
+        81920,
+        160.65126037597656
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ]
+    }
+  },
+  "windows": [
+    {
+      "file": "sm1-w2.jsonl",
+      "line": 875,
+      "kind": "legEnd",
+      "label": "local north to south",
+      "pawn": "MFighter0",
+      "mainTileId": "15_20",
+      "position": [
+        -140000,
+        98821.28125
+      ],
+      "window": [
+        -155648,
+        81920
+      ],
+      "physics": 2,
+      "base": null,
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w2.jsonl",
+      "line": 880,
+      "kind": "legEnd",
+      "label": "remote north to south",
+      "pawn": "MFighter1",
+      "mainTileId": "15_20",
+      "position": [
+        -141000,
+        97950
+      ],
+      "window": [
+        -155648,
+        81920
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w3.jsonl",
+      "line": 6,
+      "kind": "legEnd",
+      "label": "warm-up",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        608.2872314453125,
+        82100
+      ],
+      "window": [
+        -8192,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w3.jsonl",
+      "line": 213,
+      "kind": "legEnd",
+      "label": "east to west",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        -591.3164672851562,
+        82100
+      ],
+      "window": [
+        -16384,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w3.jsonl",
+      "line": 419,
+      "kind": "legEnd",
+      "label": "west to east",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        591.41552734375,
+        82100
+      ],
+      "window": [
+        -16384,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w4.jsonl",
+      "line": 6,
+      "kind": "legEnd",
+      "label": "warm-up",
+      "pawn": "MFighter0",
+      "mainTileId": "19_20",
+      "position": [
+        -1768.95361328125,
+        82100
+      ],
+      "window": [
+        -24576,
+        65536
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w4.jsonl",
+      "line": 197,
+      "kind": "legEnd",
+      "label": "west to east, main 19_20",
+      "pawn": "MFighter0",
+      "mainTileId": "19_20",
+      "position": [
+        591.5900268554688,
+        82100
+      ],
+      "window": [
+        -16384,
+        65536
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w4.jsonl",
+      "line": 414,
+      "kind": "legEnd",
+      "label": "east to west, main 19_20",
+      "pawn": "MFighter0",
+      "mainTileId": "19_20",
+      "position": [
+        -591.8341674804688,
+        82100
+      ],
+      "window": [
+        -16384,
+        65536
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w7.jsonl",
+      "line": 6,
+      "kind": "legEnd",
+      "label": "approach 1",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        9908.7939453125,
+        88000
+      ],
+      "window": [
+        0,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w7.jsonl",
+      "line": 11,
+      "kind": "legEnd",
+      "label": "approach 2",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        6908.83544921875,
+        83000
+      ],
+      "window": [
+        -8192,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w7.jsonl",
+      "line": 16,
+      "kind": "legEnd",
+      "label": "approach 3",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        4408.36376953125,
+        79500
+      ],
+      "window": [
+        -8192,
+        65536
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w7.jsonl",
+      "line": 21,
+      "kind": "legEnd",
+      "label": "approach 4",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        1408.6966552734375,
+        77952
+      ],
+      "window": [
+        -8192,
+        65536
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w7.jsonl",
+      "line": 223,
+      "kind": "legEnd",
+      "label": "east to west, steepest row",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        -579.3492431640625,
+        77952
+      ],
+      "window": [
+        -16384,
+        65536
+      ],
+      "physics": 3,
+      "base": null,
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-w7.jsonl",
+      "line": 427,
+      "kind": "legEnd",
+      "label": "west to east, steepest row",
+      "pawn": "MFighter0",
+      "mainTileId": "20_20",
+      "position": [
+        591.7906494140625,
+        77952
+      ],
+      "window": [
+        -16384,
+        65536
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a20.jsonl",
+      "line": 3,
+      "kind": "settled",
+      "label": "step 0",
+      "pawn": "MFighter0",
+      "mainTileId": "15_20",
+      "position": [
+        -140000,
+        91000
+      ],
+      "window": [
+        -155648,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a20.jsonl",
+      "line": 5,
+      "kind": "settled",
+      "label": "step 1",
+      "pawn": "MFighter0",
+      "mainTileId": "15_20",
+      "position": [
+        -140000,
+        97000
+      ],
+      "window": [
+        -155648,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a20.jsonl",
+      "line": 7,
+      "kind": "settled",
+      "label": "step 2",
+      "pawn": "MFighter0",
+      "mainTileId": "15_20",
+      "position": [
+        -140000,
+        99000
+      ],
+      "window": [
+        -155648,
+        81920
+      ],
+      "physics": 1,
+      "base": "LevelInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a20.jsonl",
+      "line": 9,
+      "kind": "settled",
+      "label": "step 3",
+      "pawn": "MFighter0",
+      "mainTileId": "15_20",
+      "position": [
+        -140000,
+        104000
+      ],
+      "window": [
+        -155648,
+        81920
+      ],
+      "physics": 1,
+      "base": "LevelInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a20.jsonl",
+      "line": 11,
+      "kind": "settled",
+      "label": "step 4",
+      "pawn": "MFighter0",
+      "mainTileId": "15_20",
+      "position": [
+        -140000,
+        110000
+      ],
+      "window": [
+        -155648,
+        90112
+      ],
+      "physics": 1,
+      "base": "LevelInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a21.jsonl",
+      "line": 3,
+      "kind": "settled",
+      "label": "step 0",
+      "pawn": "MFighter0",
+      "mainTileId": "15_21",
+      "position": [
+        -140000,
+        91000
+      ],
+      "window": [
+        -155648,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a21.jsonl",
+      "line": 5,
+      "kind": "settled",
+      "label": "step 1",
+      "pawn": "MFighter0",
+      "mainTileId": "15_21",
+      "position": [
+        -140000,
+        97000
+      ],
+      "window": [
+        -155648,
+        73728
+      ],
+      "physics": 1,
+      "base": "TerrainInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a21.jsonl",
+      "line": 7,
+      "kind": "settled",
+      "label": "step 2",
+      "pawn": "MFighter0",
+      "mainTileId": "15_21",
+      "position": [
+        -140000,
+        99000
+      ],
+      "window": [
+        -155648,
+        81920
+      ],
+      "physics": 1,
+      "base": "LevelInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a21.jsonl",
+      "line": 9,
+      "kind": "settled",
+      "label": "step 3",
+      "pawn": "MFighter0",
+      "mainTileId": "15_21",
+      "position": [
+        -140000,
+        104000
+      ],
+      "window": [
+        -155648,
+        81920
+      ],
+      "physics": 1,
+      "base": "LevelInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a21.jsonl",
+      "line": 11,
+      "kind": "settled",
+      "label": "step 4",
+      "pawn": "MFighter0",
+      "mainTileId": "15_21",
+      "position": [
+        -140000,
+        110000
+      ],
+      "window": [
+        -155648,
+        90112
+      ],
+      "physics": 1,
+      "base": "LevelInfo0",
+      "anchorSettled": true
+    },
+    {
+      "file": "sm1-a21.jsonl",
+      "line": 13,
+      "kind": "settled",
+      "label": "step 5",
+      "pawn": "MFighter0",
+      "mainTileId": "15_21",
+      "position": [
+        -140000,
+        120000
+      ],
+      "window": [
+        -155648,
+        90112
+      ],
+      "physics": 1,
+      "base": "LevelInfo0",
+      "anchorSettled": false
+    }
+  ]
+}

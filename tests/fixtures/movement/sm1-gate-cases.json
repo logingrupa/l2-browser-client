@@ -1,0 +1,1634 @@
+{
+  "schemaVersion": 1,
+  "kind": "sm1-terrain-window-gate-cases",
+  "sourceRoot": "C:/laragon/l2b-orchestration/rea-in/20261227-seam-sm1",
+  "manifestSha256Prefix": "6aa292bc",
+  "sources": [
+    {
+      "file": "sm1-g20.jsonl",
+      "sha256": "508831ae2cf697d961a32ea0f00c323c9d4bd7607cad895dacd2a501678c90c1",
+      "lines": "4-23"
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "sha256": "751e85f733cfffae3ba1905b29e108cdc243ddcc87c2979366edfcdd99871a09",
+      "lines": "4-28"
+    }
+  ],
+  "gateSetups": [
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 4,
+      "HX": 256,
+      "HY": 256,
+      "location": [
+        16384,
+        81920,
+        160.65126037597656
+      ],
+      "terrainMap": "20_20",
+      "toLocal": [
+        0,
+        73728,
+        -9567.0517578125,
+        0.0078125,
+        0,
+        0,
+        0,
+        0.0078125,
+        0,
+        0,
+        0,
+        3.3684210777282715
+      ],
+      "mainTileId": "20_20"
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 4,
+      "HX": 256,
+      "HY": 256,
+      "location": [
+        -147456,
+        81920,
+        -160.65130615234375
+      ],
+      "terrainMap": "15_20",
+      "toLocal": [
+        -155648,
+        73728,
+        -9888.3544921875,
+        0.0078125,
+        0,
+        0,
+        0,
+        0.0078125,
+        0,
+        0,
+        0,
+        3.3684210777282715
+      ],
+      "mainTileId": "15_20"
+    }
+  ],
+  "cases": [
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 5,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        -0.5,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        -0.5,
+        100.5,
+        -12000
+      ],
+      "start": [
+        -64,
+        86592,
+        0
+      ],
+      "end": [
+        -64,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 6,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        -0.0078125,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        -0.0078125,
+        100.5,
+        -12000
+      ],
+      "start": [
+        -1,
+        86592,
+        0
+      ],
+      "end": [
+        -1,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 7,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        0,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        0,
+        100.5,
+        -12000
+      ],
+      "start": [
+        0,
+        86592,
+        0
+      ],
+      "end": [
+        0,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.30115991830825806,
+      "hit": [
+        0,
+        86592,
+        -3613.9189453125
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 8,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        0.0078125,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        0.0078125,
+        100.5,
+        -12000
+      ],
+      "start": [
+        1,
+        86592,
+        0
+      ],
+      "end": [
+        1,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.30116578936576843,
+      "hit": [
+        1,
+        86592,
+        -3613.989501953125
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 9,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        253,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        253,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32384,
+        86592,
+        0
+      ],
+      "end": [
+        32384,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.29789426922798157,
+      "hit": [
+        32384,
+        86592,
+        -3574.731201171875
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 10,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        253.9921875,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        253.9921875,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32511,
+        86592,
+        0
+      ],
+      "end": [
+        32511,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.2973540127277374,
+      "hit": [
+        32511,
+        86592,
+        -3568.248046875
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 11,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        254,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        254,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32512,
+        86592,
+        0
+      ],
+      "end": [
+        32512,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.2973500192165375,
+      "hit": [
+        32512,
+        86592,
+        -3568.2001953125
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 12,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        254.0078125,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        254.0078125,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32513,
+        86592,
+        0
+      ],
+      "end": [
+        32513,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 13,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        254.5,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        254.5,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32576,
+        86592,
+        0
+      ],
+      "end": [
+        32576,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 14,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        255,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        255,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32640,
+        86592,
+        0
+      ],
+      "end": [
+        32640,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 15,
+      "check": "gate-only",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        -0.0078125,
+        0
+      ],
+      "localEnd": [
+        100.5,
+        -0.0078125,
+        -12000
+      ],
+      "start": [
+        12864,
+        73727,
+        0
+      ],
+      "end": [
+        12864,
+        73727,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 16,
+      "check": "gate-only",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        0,
+        0
+      ],
+      "localEnd": [
+        100.5,
+        0,
+        -12000
+      ],
+      "start": [
+        12864,
+        73728,
+        0
+      ],
+      "end": [
+        12864,
+        73728,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.1181241124868393,
+      "hit": [
+        12864,
+        73728,
+        -1417.4893798828125
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 17,
+      "check": "gate-only",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        253.9921875,
+        0
+      ],
+      "localEnd": [
+        100.5,
+        253.9921875,
+        -12000
+      ],
+      "start": [
+        12864,
+        106239,
+        0
+      ],
+      "end": [
+        12864,
+        106239,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.31039634346961975,
+      "hit": [
+        12864,
+        106239,
+        -3724.756103515625
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 18,
+      "check": "gate-only",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        254,
+        0
+      ],
+      "localEnd": [
+        100.5,
+        254,
+        -12000
+      ],
+      "start": [
+        12864,
+        106240,
+        0
+      ],
+      "end": [
+        12864,
+        106240,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.310400128364563,
+      "hit": [
+        12864,
+        106240,
+        -3724.801513671875
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 19,
+      "check": "gate-only",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        254.0078125,
+        0
+      ],
+      "localEnd": [
+        100.5,
+        254.0078125,
+        -12000
+      ],
+      "start": [
+        12864,
+        106241,
+        0
+      ],
+      "end": [
+        12864,
+        106241,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 20,
+      "check": "gate-only",
+      "label": "start past, end inside",
+      "localStart": [
+        254.5,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        253.5,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32576,
+        86592,
+        0
+      ],
+      "end": [
+        32448,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.29731485247612,
+      "hit": [
+        32537.943359375,
+        86592,
+        -3567.7783203125
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 21,
+      "check": "gate-only",
+      "label": "start inside, end past",
+      "localStart": [
+        253.5,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        254.5,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32448,
+        86592,
+        0
+      ],
+      "end": [
+        32576,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.2974502742290497,
+      "hit": [
+        32486.07421875,
+        86592,
+        -3569.4033203125
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 22,
+      "check": "gate-only",
+      "label": "start past, end exactly 254",
+      "localStart": [
+        254.5,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        254,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32576,
+        86592,
+        0
+      ],
+      "end": [
+        32512,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.29728925228118896,
+      "hit": [
+        32556.97265625,
+        86592,
+        -3567.470947265625
+      ]
+    },
+    {
+      "file": "sm1-g20.jsonl",
+      "line": 23,
+      "check": "gate-only",
+      "label": "both past, sloped inward but not reaching",
+      "localStart": [
+        255.5,
+        100.5,
+        0
+      ],
+      "localEnd": [
+        254.25,
+        100.5,
+        -12000
+      ],
+      "start": [
+        32704,
+        86592,
+        0
+      ],
+      "end": [
+        32544,
+        86592,
+        -12000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 5,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        -0.5,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        -0.5,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -155712,
+        86592,
+        4000
+      ],
+      "end": [
+        -155712,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 6,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        -0.0078125,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        -0.0078125,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -155649,
+        86592,
+        4000
+      ],
+      "end": [
+        -155649,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 7,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        0,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        0,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -155648,
+        86592,
+        4000
+      ],
+      "end": [
+        -155648,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6923734545707703,
+      "hit": [
+        -155648,
+        86592,
+        -5000.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 8,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        0.0078125,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        0.0078125,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -155647,
+        86592,
+        4000
+      ],
+      "end": [
+        -155647,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6923734545707703,
+      "hit": [
+        -155647,
+        86592,
+        -5000.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 9,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        253,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        253,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123264,
+        86592,
+        4000
+      ],
+      "end": [
+        -123264,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6909118890762329,
+      "hit": [
+        -123264,
+        86592,
+        -4981.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 10,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        253.9921875,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        253.9921875,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123137,
+        86592,
+        4000
+      ],
+      "end": [
+        -123137,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6909118890762329,
+      "hit": [
+        -123137,
+        86592,
+        -4981.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 11,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        254,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        254,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123136,
+        86592,
+        4000
+      ],
+      "end": [
+        -123136,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6909118890762329,
+      "hit": [
+        -123136,
+        86592,
+        -4981.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 12,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        254.0078125,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        254.0078125,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123135,
+        86592,
+        4000
+      ],
+      "end": [
+        -123135,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 13,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        254.5,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        254.5,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123072,
+        86592,
+        4000
+      ],
+      "end": [
+        -123072,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 14,
+      "check": "gate-only",
+      "label": "vertical, x varies",
+      "localStart": [
+        255,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        255,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123008,
+        86592,
+        4000
+      ],
+      "end": [
+        -123008,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 15,
+      "check": "gate-only",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        -0.0078125,
+        4000
+      ],
+      "localEnd": [
+        100.5,
+        -0.0078125,
+        -9000
+      ],
+      "start": [
+        -142784,
+        73727,
+        4000
+      ],
+      "end": [
+        -142784,
+        73727,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 16,
+      "check": "gate-only",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        0,
+        4000
+      ],
+      "localEnd": [
+        100.5,
+        0,
+        -9000
+      ],
+      "start": [
+        -142784,
+        73728,
+        4000
+      ],
+      "end": [
+        -142784,
+        73728,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6923734545707703,
+      "hit": [
+        -142784,
+        73728,
+        -5000.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 17,
+      "check": "full-trace",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        253.9921875,
+        4000
+      ],
+      "localEnd": [
+        100.5,
+        253.9921875,
+        -9000
+      ],
+      "start": [
+        -142784,
+        106239,
+        4000
+      ],
+      "end": [
+        -142784,
+        106239,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 18,
+      "check": "full-trace",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        254,
+        4000
+      ],
+      "localEnd": [
+        100.5,
+        254,
+        -9000
+      ],
+      "start": [
+        -142784,
+        106240,
+        4000
+      ],
+      "end": [
+        -142784,
+        106240,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 19,
+      "check": "gate-only",
+      "label": "vertical, y varies",
+      "localStart": [
+        100.5,
+        254.0078125,
+        4000
+      ],
+      "localEnd": [
+        100.5,
+        254.0078125,
+        -9000
+      ],
+      "start": [
+        -142784,
+        106241,
+        4000
+      ],
+      "end": [
+        -142784,
+        106241,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 20,
+      "check": "gate-only",
+      "label": "start past, end inside",
+      "localStart": [
+        254.5,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        253.5,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123072,
+        86592,
+        4000
+      ],
+      "end": [
+        -123200,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6909118890762329,
+      "hit": [
+        -123160.4375,
+        86592,
+        -4981.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 21,
+      "check": "gate-only",
+      "label": "start inside, end past",
+      "localStart": [
+        253.5,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        254.5,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123200,
+        86592,
+        4000
+      ],
+      "end": [
+        -123072,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6909118890762329,
+      "hit": [
+        -123111.5625,
+        86592,
+        -4981.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 22,
+      "check": "gate-only",
+      "label": "start past, end exactly 254",
+      "localStart": [
+        254.5,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        254,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -123072,
+        86592,
+        4000
+      ],
+      "end": [
+        -123136,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6909118890762329,
+      "hit": [
+        -123116.21875,
+        86592,
+        -4981.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 23,
+      "check": "gate-only",
+      "label": "both past, sloped inward but not reaching",
+      "localStart": [
+        255.5,
+        100.5,
+        4000
+      ],
+      "localEnd": [
+        254.25,
+        100.5,
+        -9000
+      ],
+      "start": [
+        -122944,
+        86592,
+        4000
+      ],
+      "end": [
+        -123104,
+        86592,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 24,
+      "check": "gate-only",
+      "label": "15_20 chunk 3-3, authored quad 253,253",
+      "localStart": [
+        189.5,
+        189.5,
+        4000
+      ],
+      "localEnd": [
+        189.5,
+        189.5,
+        -9000
+      ],
+      "start": [
+        -131392,
+        97984,
+        4000
+      ],
+      "end": [
+        -131392,
+        97984,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6923734545707703,
+      "hit": [
+        -131392,
+        97984,
+        -5000.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 25,
+      "check": "gate-only",
+      "label": "15_20 chunk 3-3, authored quad 254,254",
+      "localStart": [
+        190.5,
+        190.5,
+        4000
+      ],
+      "localEnd": [
+        190.5,
+        190.5,
+        -9000
+      ],
+      "start": [
+        -131264,
+        98112,
+        4000
+      ],
+      "end": [
+        -131264,
+        98112,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6923734545707703,
+      "hit": [
+        -131264,
+        98112,
+        -5000.8544921875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 26,
+      "check": "full-trace",
+      "label": "15_20 chunk 3-3, authored quad 255,254 (X border strip)",
+      "localStart": [
+        191.5,
+        190.5,
+        4000
+      ],
+      "localEnd": [
+        191.5,
+        190.5,
+        -9000
+      ],
+      "start": [
+        -131136,
+        98112,
+        4000
+      ],
+      "end": [
+        -131136,
+        98112,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6485284566879272,
+      "hit": [
+        -131136,
+        98112,
+        -4430.8701171875
+      ]
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 27,
+      "check": "full-trace",
+      "label": "15_20 chunk 3-3, authored quad 254,255 (Y border strip)",
+      "localStart": [
+        190.5,
+        191.5,
+        4000
+      ],
+      "localEnd": [
+        190.5,
+        191.5,
+        -9000
+      ],
+      "start": [
+        -131264,
+        98240,
+        4000
+      ],
+      "end": [
+        -131264,
+        98240,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 1,
+      "time": 1,
+      "hit": null
+    },
+    {
+      "file": "sm1-g15.jsonl",
+      "line": 28,
+      "check": "full-trace",
+      "label": "15_20 chunk 3-3, authored quad 255,255",
+      "localStart": [
+        191.5,
+        191.5,
+        4000
+      ],
+      "localEnd": [
+        191.5,
+        191.5,
+        -9000
+      ],
+      "start": [
+        -131136,
+        98240,
+        4000
+      ],
+      "end": [
+        -131136,
+        98240,
+        -9000
+      ],
+      "extent": [
+        9,
+        9,
+        23
+      ],
+      "ret": 0,
+      "time": 0.6361676454544067,
+      "hit": [
+        -131136,
+        98240,
+        -4270.1796875
+      ]
+    }
+  ]
+}
