@@ -16,7 +16,7 @@ from native_assets_lib.class_defaults import ReferenceClientClassScripts
 from native_assets_lib.material_graph import MaterialGraphError, REVIEWED_MATERIAL_CLASSES, read_material_graph
 from native_assets_lib.material_program import MaterialProgramError, derive_material_program, read_material_class_defaults
 from native_assets_lib.material_resources import MaterialResourceError, write_material_program_record, write_native_material_resources
-from native_catalog.effects import UELIB
+from native_catalog.unreal_class_sources import UELIB
 from native_catalog.ue2 import Package
 from native_store.canonical_json import canonical_json_bytes
 from native_store.gap_rows import SEED_GAP_REASONS_PATH, load_gap_reason_patterns

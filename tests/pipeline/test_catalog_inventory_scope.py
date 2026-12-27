@@ -10,7 +10,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from native_catalog.cli import file_hash, inventory, json_bytes, verify
+from native_catalog.cli import inventory, verify
+from native_catalog.client_package_files import file_hash, json_bytes
 from native_catalog.ue2 import FormatError
 from reference_client_guard import ENGINE_LIBRARY_RELATIVE_PATH, require_reference_client
 from reference_client_lock_fixture import (equal_lock_record, lock_client_as_reference_root, use_synthetic_reference_client_lock,

@@ -13,9 +13,9 @@ from build_dat_table_inventory import (DECODED_TABLE_COUNT_SOURCE, ELBERA_ADAPTE
     classify_dat_table, count_descriptor_linked_table, decoded_tables_project_root_and_lane_name, elbera_parser_presence, in_use_slot_status,
     lock_equal_source_sha256, read_decoded_table_records, validate_dat_table_inventory)
 from data.hair_table_adapter import HAIR_TABLE_FIELD_PROOF, HAIR_TABLE_UNDECODED_REASONS
-from native_catalog.table_layout_pins import CLIENT_DERIVED_LAYOUTS
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
+from native_catalog.table_layouts.servername_table_layout import SERVERNAME_TABLE_LAYOUT
 from native_catalog.table_source_resolver import TableSourceResolutionError, descriptor_layout_links
-from native_catalog.tables import TABLES
 from native_store.catalog_writer import is_table_name_index_id
 from native_store.verified_file_writes import CatalogWriteError
 from reference_client_guard import require_reference_client
@@ -111,10 +111,10 @@ class CommittedDatTableInventoryTests(unittest.TestCase):
 
     def test_route_tally(self):
         routes = [row['route'] for row in self.rows]
-        self.assertEqual(len(self.rows), len(TABLES) + len(ELBERA_CANDIDATE_TABLES))
-        self.assertEqual(routes.count('local-decoded') + routes.count('local-layout-only'), len(TABLES))
+        self.assertEqual(len(self.rows), len(ALL_TABLE_LAYOUTS) + len(ELBERA_CANDIDATE_TABLES))
+        self.assertEqual(routes.count('local-decoded') + routes.count('local-layout-only'), len(ALL_TABLE_LAYOUTS))
         self.assertEqual(sorted(row['table'] for row in self.rows if row['route'] in ('elbera', 'none')), list(ELBERA_CANDIDATE_TABLES))
-        self.assertEqual(sorted(row['layout'] for row in self.rows if row['descriptorLayout']), sorted(TABLES))
+        self.assertEqual(sorted(row['layout'] for row in self.rows if row['descriptorLayout']), sorted(ALL_TABLE_LAYOUTS))
 
     def test_no_inventory_table_takes_a_name_index_id(self):
         self.assertEqual([row['table'] for row in self.rows if is_table_name_index_id(row['table'])], [])
@@ -174,7 +174,7 @@ class CommittedDatTableInventoryTests(unittest.TestCase):
 
     def test_a_decoded_slot_table_states_its_slot_and_in_use_counts(self):
         for row in self.rows:
-            if row['route'] == 'local-decoded' and 'inUseSlots' in CLIENT_DERIVED_LAYOUTS.get(row['layout'], {}):
+            if row['route'] == 'local-decoded' and ALL_TABLE_LAYOUTS[row['layout']].in_use_slots is not None:
                 with self.subTest(table=row['table']):
                     self.assertRegex(row['status'], rf'^decoded, {row["recordCount"]} slots, \d+ in use$')
 
@@ -194,13 +194,13 @@ class InUseSlotStatusTests(unittest.TestCase):
                        'manifestBytes': len(self.manifest_bytes), 'recordCount': 3, 'sourceSha256': 'a' * 64}
 
     def test_the_status_counts_the_slots_and_in_use_slots_of_the_pinned_manifest(self):
-        self.assertEqual(in_use_slot_status(self.store_root, self.record, CLIENT_DERIVED_LAYOUTS['servername']['inUseSlots']),
+        self.assertEqual(in_use_slot_status(self.store_root, self.record, SERVERNAME_TABLE_LAYOUT.in_use_slots),
                          'decoded, 3 slots, 2 in use')
 
     def test_a_manifest_that_differs_from_its_catalog_pin_is_refused(self):
         self.manifest_path.write_bytes(self.manifest_bytes.replace(b'"tag_?": 0', b'"tag_?": 1'))
         with self.assertRaisesRegex(CatalogWriteError, 'SHA-256 differs from its pin'):
-            in_use_slot_status(self.store_root, self.record, CLIENT_DERIVED_LAYOUTS['servername']['inUseSlots'])
+            in_use_slot_status(self.store_root, self.record, SERVERNAME_TABLE_LAYOUT.in_use_slots)
 
 
 class DecodedTablesCatalogBoundaryTests(unittest.TestCase):

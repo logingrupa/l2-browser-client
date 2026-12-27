@@ -45,7 +45,7 @@ GREMLIN_ROW = {'npc_id': 20001, 'mesh_name': 'LineageMonsters.gremlin_m00', 'att
                'defense_sound1': [{'param_defense_sound1': 'MonSound.Hit_Wet_4'}],
                'damage_sound': [{'param_damage_sound': 'MonSound.gremlin_dmg_1'}, {'param_damage_sound': 'MonSound.gremlin_dmg_9'},
                                 {'param_damage_sound': 'MonSound.gremlin_dmg_2'}],
-               'sound_vol': 1234.5, 'sound_radius': 0.25, 'sound_random': 70.125}
+               'sound_radius': 1234.5, 'sound_vol': 0.25, 'sound_random': 70.125}
 GREMLIN_ACTOR_ROW = {'table': 'npcgrp', 'kind': 'actor', 'label': 'Gremlin (npcgrp npc_id 20001)', 'catalogId': 'npc-model:gremlin',
                      'sourceObject': 'LineageMonsters.gremlin_m00', 'match': [{'pointer': '/npc_id', 'value': 20001}]}
 
@@ -137,10 +137,10 @@ class ActorSoundRecipeTests(ActorSoundCorpusFixture):
         self.assertEqual([(slot['status'], slot['dependencyId']) for slot in roles['attackItem']['slots']], [('empty', None)])
         self.assertEqual(actor_sound_reference_counts(manifest), {'exactIdentity': 0, 'uniquePackageLeafCandidate': 3, 'unresolved': 1, 'empty': 1})
 
-    def test_the_swapped_npcgrp_labels_reach_the_manifest_as_native_radius_and_volume_unrounded(self):
+    def test_the_npcgrp_floats_reach_the_manifest_as_native_radius_volume_and_random_unrounded(self):
         _, manifest = self.built_manifest()
         self.assertEqual(manifest['selections'][0]['numeric'], {'soundRadius': 1234.5, 'soundVolume': 0.25, 'soundRandom': 70.125})
-        self.assertEqual(NPC_NATIVE_NUMERIC_FIELDS, {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'})
+        self.assertEqual(NPC_NATIVE_NUMERIC_FIELDS, {'soundRadius': 'sound_radius', 'soundVolume': 'sound_vol', 'soundRandom': 'sound_random'})
 
     def test_unbound_roles_and_unadmitted_references_become_gap_rows_and_an_empty_field_records_none(self):
         _, manifest = self.built_manifest()
@@ -206,8 +206,8 @@ class ActorSoundSourceRuleTests(unittest.TestCase):
 
 
 SKILL_SOUND_ROW = {'skill_id': 4, 'skill_level': 1, 'cast_first': 'SkillSound.dash_cast', 'cast_second': '', 'cast_third': 'SkillSound.dash_echo',
-                   'shot_first': 'SkillSound.dash_shot', 'shot_second': '', 'shot_third': '', 'unread_third': 'SkillSound.dash_echo',
-                   'caster_first': 'chrsound.m_hfighter_white', 'caster_second': '', 'caster_reserved': '',
+                   'shot_first': 'SkillSound.dash_shot', 'shot_second': '', 'shot_third': '',
+                   'caster_first': 'chrsound.m_hfighter_white', 'caster_second': '', 'caster_reserved': '', 'caster_shot_first': '',
                    'cast_first_volume': 1.0, 'cast_first_radius': 2.0, 'cast_third_volume': 3.0, 'cast_third_radius': 4.0,
                    'shot_first_volume': 5.0, 'shot_first_radius': 6.0}
 
@@ -230,8 +230,7 @@ CASTER_SKILL_ROUTES = {'skillsoundgrp': {**SKILL_ROUTES['skillsoundgrp'], 'caste
     'cast': [caster_route('caster_first', 29, 0, 'LineageWarrior.MFighter'), caster_route('caster_second', 30, 1, 'LineageWarrior.FFighter')]},
     'unroutedFields': [{'reason': 'skill-sound-caster-index-unresolved:cast',
                         'fields': [{'fieldOrdinal': 29, 'fieldName': 'caster_first'}, {'fieldOrdinal': 43, 'fieldName': 'caster_reserved'}]},
-                       {'reason': 'skill-sound-member-unrouted:4', 'fields': [{'fieldOrdinal': 4, 'fieldName': 'unread_third'}]},
-                       {'reason': 'skill-sound-member-unrouted:13', 'fields': [{'fieldOrdinal': 13, 'fieldName': 'shot_second'}]}]}}
+                       {'reason': 'skill-sound-caster-index-unresolved:shot', 'fields': [{'fieldOrdinal': 44, 'fieldName': 'caster_shot_first'}]}]}}
 
 
 class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
@@ -274,7 +273,7 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
         actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW, [])
         rows = unrouted_field_gap_rows('skill-sound-row:3', [actor_row], [SKILL_SOUND_ROW], CASTER_SKILL_ROUTES, {'skillsoundgrp': NPCGRP_IDENTITY},
                                        EVIDENCE)
-        self.assertEqual([row['reason'] for row in rows], ['skill-sound-caster-index-unresolved:cast', 'skill-sound-member-unrouted:4'])
+        self.assertEqual([row['reason'] for row in rows], ['skill-sound-caster-index-unresolved:cast'])
         reason_patterns = load_gap_reason_patterns()
         for row in rows:
             validate_gap_row(row, reason_patterns)

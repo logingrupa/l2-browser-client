@@ -15,7 +15,7 @@ from native_assets_lib import class_defaults
 from native_assets_lib.class_defaults import (CLASS_DEFAULT_PROVENANCES, ClassDefaultError, ClassDefaultValue,
                                               ReferenceClientClassScripts, declared_fields, read_class_defaults_with_provenance,
                                               read_class_field_declarations)
-from native_catalog.effects import UELIB
+from native_catalog.unreal_class_sources import UELIB
 from native_store import store_paths
 from native_store.store_paths import PIPELINE_TEST_RUN_ENVIRONMENT_VARIABLE, RealLaneStoreWriteRefusedError
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH

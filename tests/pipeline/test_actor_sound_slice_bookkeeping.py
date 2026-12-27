@@ -16,9 +16,10 @@ from actors import actor_sound_batch, actor_sound_conversion
 from actors.actor_sound_batch import (ActorSoundBundles, CombatAudioCapacityExceededError, actor_sound_run_summary, run_actor_sound_slice,
                                       write_actor_sound_census)
 from actors.actor_sound_conversion import ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun
+from actors.actor_sound_lane_inputs import ACTOR_SOUND_DECODED_TABLES_FOLDER, ACTOR_SOUND_TABLES_FOLDER, decoded_table_input_path
 from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
-from actors.npc_store_records import file_output_record
+from actors.actor_store_files import file_output_record
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
@@ -238,6 +239,61 @@ class ActorSoundHashReuseTests(ActorSoundSliceFixture, unittest.TestCase):
                          [run.sound_ledger.unit_fingerprint([record['sha256'] for record in work.inputs], work.config) for work in sound_works])
         gremlin_receipt = next(receipt for receipt in run.bundle_ledger.sealed_receipts() if receipt['unitKey'] == GREMLIN_KEY)
         self.assertEqual(gremlin_receipt['config']['builderSha256'], hashlib.sha256(builder_path.read_bytes()).hexdigest())
+
+
+class ActorSoundTableWorkInputTests(ActorSoundSliceFixture, unittest.TestCase):
+    def constructed_run(self):
+        with mock.patch.object(actor_sound_conversion, 'ActorPackageCensus'):
+            return ConstructedActorSoundRun(self.project_root)
+
+    def test_the_decoded_table_work_input_is_kept_under_its_own_content_hash_and_a_changed_decode_lands_beside_every_earlier_copy(self):
+        run = self.constructed_run()
+        tables_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER
+        source_folder = tables_folder / NPCGRP_IDENTITY['sha256']
+        legacy_decode = source_folder / 'npcgrp.json'
+        legacy_decode.parent.mkdir(parents=True)
+        legacy_decode.write_bytes(b'{"decodedUnder": "an earlier npcgrp layout"}')
+        nested_legacy_copy = source_folder / ('e' * 64) / 'npcgrp.json'
+        nested_legacy_copy.parent.mkdir()
+        nested_legacy_copy.write_bytes(b'{"decodedUnder": "an earlier npcgrp reader"}')
+        decoded_sha256 = hashlib.sha256(json_bytes(run.tables['npcgrp']['decoded'])).hexdigest()
+        decoded_pin = run.table_pins('npcgrp')['decoded']
+        self.assertEqual((decoded_pin['path'], decoded_pin['sha256']),
+                         (run.repository_relative(decoded_table_input_path(run.lane_folder, decoded_sha256, 'npcgrp')), decoded_sha256))
+        changed_run = self.constructed_run()
+        changed_run.tables['npcgrp']['decoded'] = {'synthetic': 'npcgrp decoded with other layout evidence under the same layout file'}
+        changed_sha256 = hashlib.sha256(json_bytes(changed_run.tables['npcgrp']['decoded'])).hexdigest()
+        changed_pin = changed_run.table_pins('npcgrp')['decoded']
+        self.assertNotEqual(changed_sha256, decoded_sha256)
+        changed_path = decoded_table_input_path(run.lane_folder, changed_sha256, 'npcgrp')
+        self.assertEqual(changed_pin['path'], changed_run.repository_relative(changed_path))
+        self.assertEqual(changed_path.read_bytes(), json_bytes(changed_run.tables['npcgrp']['decoded']))
+        decoded_folder_name = ACTOR_SOUND_DECODED_TABLES_FOLDER.rpartition('/')[2]
+        self.assertEqual(sorted(path.relative_to(tables_folder).as_posix() for path in tables_folder.rglob('*') if path.is_file()),
+                         sorted([f'{decoded_folder_name}/{decoded_sha256}/npcgrp.json', f'{decoded_folder_name}/{changed_sha256}/npcgrp.json',
+                                 f'{NPCGRP_IDENTITY["sha256"]}/{"e" * 64}/npcgrp.json', f'{NPCGRP_IDENTITY["sha256"]}/npcgrp.dat',
+                                 f'{NPCGRP_IDENTITY["sha256"]}/npcgrp.json']))
+
+    def test_a_table_work_input_write_stopped_before_its_rename_leaves_no_file_and_the_next_run_writes_it_whole(self):
+        run = self.constructed_run()
+        tables_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER
+        source_folder = tables_folder / NPCGRP_IDENTITY['sha256']
+        with (mock.patch.object(Path, 'replace', side_effect=OSError('stopped before the rename')),
+              self.assertRaisesRegex(OSError, 'stopped before the rename')):
+            run.table_pins('npcgrp')
+        self.assertEqual([path for path in tables_folder.rglob('*') if path.is_file()], [])
+        decoded_pin = self.constructed_run().table_pins('npcgrp')['decoded']
+        self.assertEqual((run.project_root / decoded_pin['path']).read_bytes(), json_bytes(run.tables['npcgrp']['decoded']))
+        self.assertEqual((source_folder / 'npcgrp.dat').read_bytes(), run.tables['npcgrp']['original'])
+
+    def test_a_decoded_table_work_input_whose_bytes_differ_from_its_content_hash_name_is_refused(self):
+        run = self.constructed_run()
+        decoded_bytes = json_bytes(run.tables['npcgrp']['decoded'])
+        corrupt_path = decoded_table_input_path(run.lane_folder, hashlib.sha256(decoded_bytes).hexdigest(), 'npcgrp')
+        corrupt_path.parent.mkdir(parents=True)
+        corrupt_path.write_bytes(b'{"corrupt": true}')
+        with self.assertRaisesRegex(actor_sound_conversion.ActorSoundConversionError, 'differs from the decoded source'):
+            run.table_pins('npcgrp')
 
 
 class ActorSoundSealedBundleRepairTests(ActorSoundSliceFixture, unittest.TestCase):

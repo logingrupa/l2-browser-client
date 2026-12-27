@@ -5,9 +5,8 @@ import unittest
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 
-from native_actor_profiles import UNMATCHED_ACTOR_CLASS_MESSAGE
-from native_assets_lib.qualified_export_names import (CASE_INSENSITIVE_SPELLING_MATCH, EXACT_SPELLING_MATCH, QualifiedNameMatch,
-                                                      is_actor_class_chain, package_export_objects, unique_qualified_export_match)
+from native_assets_lib.qualified_export_names import (CASE_INSENSITIVE_SPELLING_MATCH, EXACT_SPELLING_MATCH, UNMATCHED_ACTOR_CLASS_MESSAGE,
+                                                      QualifiedNameMatch, is_actor_class_chain, package_export_objects, unique_qualified_export_match)
 from native_catalog.ue2 import FormatError
 from test_npc_batch import NpcBatchFixture, SyntheticSourcePackages, synthetic_closure
 

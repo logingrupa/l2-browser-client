@@ -147,8 +147,7 @@ class SourceDigestMemoTests(LockedSourceTestCase):
 
     def test_one_conversion_keys_and_stamps_its_archive_with_the_converter_source_sha256(self):
         result = self.converter.convert(MEDIA_REQUEST)
-        request_key = native_assets.sha(native_assets.json_bytes({'request': MEDIA_REQUEST, 'implementation': native_assets.implementation_hash(),
-                                                                  'umodel': native_assets.UMODEL_SHA256}))
+        request_key = native_assets.converter_cache_key(MEDIA_REQUEST, native_assets.NO_BOUND_TABLES)
         self.assertEqual([index_record.stem for index_record in (self.converter.output / 'index').iterdir()], [request_key])
         self.assertEqual([archived_json(result, 'provenance.json')['converterSha256'], archived_json(result, 'asset.json')['converterVersion']],
                          [native_assets.implementation_hash()] * 2)

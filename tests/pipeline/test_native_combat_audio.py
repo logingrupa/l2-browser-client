@@ -15,7 +15,9 @@ from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib import combat_audio_bundle as subject
 from native_assets_lib.sha256_identity import sha256_hex_digest
-from native_catalog.table_layout_pins import MTX_DEFINITION_EVIDENCE
+from actors.actor_sound_table_layouts import ACTOR_SOUND_TABLE_LAYOUTS
+from native_catalog.table_format_pins import MTX_DEFINITION_EVIDENCE
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
@@ -36,8 +38,10 @@ def ver111(text):
 ALAUDIO = ('[Public]\r\nObject=(Name=X)\r\n\r\n[ItemSound]\r\nRandom=100\r\nVol=250.0\r\nRadius=40.0\r\n\r\n'
            '[CharSound]\r\nRandom=50\r\nVol=250.0\r\nRadius=30.0\r\n\r\n[EtcSound]\r\nCriticalSound=SkillSound.Critical_Hit_02\r\n'
            'CriticalSound_Vol=250.0\r\nCriticalSound_Radius=50.0\r\n\r\n[MusicVolume]\r\nMaxTime=30.f\r\n')
-READER_SCHEMA = {'descriptor': '06_interlude.xml', 'layout': 'Interlude', 'descriptorSha256': 'a' * 64, 'file': 'dats/npcgrp.xml',
-                 'sha256': 'b' * 64, 'sourcePattern': 'npcgrp.dat', 'compoundDefinitionEvidence': dict(MTX_DEFINITION_EVIDENCE)}
+READER_SCHEMA = {'descriptor': '06_interlude.xml', 'layout': 'Interlude', 'descriptorSha256': 'a' * 64, 'file': NPCGRP_TABLE_LAYOUT.layout_file,
+                 'sha256': NPCGRP_TABLE_LAYOUT.layout_sha256, 'sourcePattern': 'npcgrp.dat',
+                 'clientLayoutEvidence': copy.deepcopy(NPCGRP_TABLE_LAYOUT.client_layout_evidence),
+                 'compoundDefinitionEvidence': dict(MTX_DEFINITION_EVIDENCE)}
 
 
 class CombatAudioFixture(unittest.TestCase):
@@ -61,7 +65,7 @@ class CombatAudioFixture(unittest.TestCase):
         self.npc_rows = [{'npc_id': 1, 'mesh_name': 'Other.mesh'},
                          {'npc_id': 21622, 'mesh_name': 'LineageMonsters.field_stalker_m00', 'attack_sound1': [{'param_attack_sound1': ''}],
                           'defense_sound1': [{'param_defense_sound1': 'MonSound.Hit_Wet_2'}],
-                          'damage_sound': [{'param_damage_sound': 'MonSound.field_stalker_dmg_1'}], 'sound_vol': 50.0, 'sound_radius': 250.0,
+                          'damage_sound': [{'param_damage_sound': 'MonSound.field_stalker_dmg_1'}], 'sound_radius': 50.0, 'sound_vol': 250.0,
                           'sound_random': 70.0}]
         self.recipe = {'schemaVersion': 1, 'kind': subject.RECIPE_KIND, 'referencePolicy': copy.deepcopy(subject.POLICY),
             'corpus': {'root': 'inputs/corpus'}, 'tables': {}, 'selections': [
@@ -70,7 +74,7 @@ class CombatAudioFixture(unittest.TestCase):
                  'roles': {'attackItem': 'attack_sound', 'defense': 'defense_sound', 'damage': 'damage_sound'}},
                 {'id': 'musveren', 'kind': 'actor', 'catalogId': 'musveren:0', 'sourceObject': 'LineageMonsters.field_stalker_m00', 'table': 'npcgrp',
                  'match': [{'pointer': '/npc_id', 'value': 21622}], 'join': [{'pointer': '/mesh_name', 'value': 'LineageMonsters.field_stalker_m00'}],
-                 'roles': {'attackItem': 'attack_sound1', 'defense': 'defense_sound1', 'damage': 'damage_sound'}, 'numericFields': ['sound_vol', 'sound_radius']}]}
+                 'roles': {'attackItem': 'attack_sound1', 'defense': 'defense_sound1', 'damage': 'damage_sound'}, 'numericFields': ['sound_radius', 'sound_vol']}]}
         self.save()
 
     def write(self, name, data):
@@ -130,6 +134,9 @@ class CombatAudioFixture(unittest.TestCase):
 
 
 class CombatAudioBundleTests(CombatAudioFixture):
+    def test_the_bundle_reads_exactly_the_tables_whose_layouts_the_actor_sound_step_pins(self):
+        self.assertEqual(sorted(subject.TABLES), sorted(ACTOR_SOUND_TABLE_LAYOUTS))
+
     def test_plan_is_write_free_and_verifies_inputs(self):
         before = snapshot(self.root); result = self.run_bundle(plan=True)
         self.assertEqual((result['status'], result['filesWritten']), ('planned', 0)); self.assertEqual(snapshot(self.root), before)
@@ -139,7 +146,7 @@ class CombatAudioBundleTests(CombatAudioFixture):
         self.assertEqual(male['rowOrdinal'], 0); self.assertEqual(male['raw'], self.char_rows[0])
         self.assertEqual([slot['reference'] for slot in male['roles']['attackItem']['slots']], ['ItemSound.fist_2', 'ItemSound.fist_1'])
         self.assertEqual(male['roles']['attackItem']['slots'][0]['sourcePointer'], '/data/Char/0/attack_sound/0/param_attack_sound')
-        self.assertEqual(npc['rowOrdinal'], 1); self.assertEqual(npc['numeric'], {'sound_vol': 50.0, 'sound_radius': 250.0})
+        self.assertEqual(npc['rowOrdinal'], 1); self.assertEqual(npc['numeric'], {'sound_radius': 50.0, 'sound_vol': 250.0})
         empty = npc['roles']['attackItem']['slots'][0]
         self.assertEqual((empty['status'], empty['reference'], empty['dependencyId']), ('empty', '', None))
         self.assertEqual(manifest['coverage']['slotStatuses'], {'empty': 1, 'unique-package-leaf-candidate': 6})
@@ -190,13 +197,13 @@ class CombatAudioBundleTests(CombatAudioFixture):
         self.recipe['expectedCoverage'] = {'selections': 99}; self.write('recipes/combat.json', json_bytes(self.recipe))
         self.fails_read_only('Selected coverage differs')
 
-    def test_native_numeric_renames_the_swapped_npc_labels(self):
+    def test_native_numeric_names_each_npc_float_by_its_native_meaning(self):
         self.recipe['selections'][1].pop('numericFields')
-        self.recipe['selections'][1]['nativeNumeric'] = {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'}
+        self.recipe['selections'][1]['nativeNumeric'] = {'soundRadius': 'sound_radius', 'soundVolume': 'sound_vol', 'soundRandom': 'sound_random'}
         self.save(); npc = self.selection(self.manifest(), 'musveren')
         self.assertEqual(npc['numeric'], {'soundRadius': 50.0, 'soundVolume': 250.0, 'soundRandom': 70.0})
-        self.assertEqual(npc['numericSource']['soundRadius'], {'decodedField': 'sound_vol', 'sourcePointer': '/data/npc/1/sound_vol'})
-        self.assertEqual(npc['raw']['sound_vol'], 50.0)
+        self.assertEqual(npc['numericSource']['soundRadius'], {'decodedField': 'sound_radius', 'sourcePointer': '/data/npc/1/sound_radius'})
+        self.assertEqual((npc['raw']['sound_radius'], npc['raw']['sound_vol']), (50.0, 250.0))
         self.recipe['selections'][1]['nativeNumeric'] = {'soundRadius': 'missing_field'}; self.save()
         self.output = self.root / 'artifacts/other'
         self.fails_read_only('Native numeric field is missing')
@@ -267,6 +274,9 @@ class LaneStoreCombatAudioPinTests(CombatAudioFixture):
         expected_schema['path'] = READER_SCHEMA['file']
         expected_schema['compoundDefinitionEvidence'] = {key: value for key, value in MTX_DEFINITION_EVIDENCE.items() if key != 'file'}
         expected_schema['compoundDefinitionEvidence']['path'] = MTX_DEFINITION_EVIDENCE['file']
+        derived_from = NPCGRP_TABLE_LAYOUT.client_layout_evidence['derivedFrom']
+        expected_schema['clientLayoutEvidence'] = dict(NPCGRP_TABLE_LAYOUT.client_layout_evidence, derivedFrom={
+            'path': derived_from['file'], 'sha256': derived_from['sha256'], 'change': derived_from['change']})
         for table in ('chargrp', 'npcgrp'):
             with self.subTest(table):
                 self.assertEqual(manifest['tables'][table]['reader']['schema'], expected_schema)

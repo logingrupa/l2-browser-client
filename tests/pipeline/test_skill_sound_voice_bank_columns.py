@@ -9,6 +9,7 @@ from actors.combat_role_routes import descriptor_record_field_names
 from actors.combat_sound_route_recipe import COMBAT_SOUND_ROUTE_RECIPE_RELATIVE_PATH
 from native_assets_lib.skill_audio_bundle import (SUB_VOICE_BANK_FIELDS, THROW_VOICE_BANK_FIELDS, VOICE_BANK_SOUND_RADIUS_FIELD,
                                                   VOICE_BANK_SOUND_VOLUME_FIELD)
+from native_catalog.table_layouts.skillsoundgrp_table_layout import SKILLSOUNDGRP_TABLE_LAYOUT
 from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, interlude_table_layout
 
 VOICE_BANK_SLOT_COUNT = 15
@@ -40,7 +41,7 @@ class VoiceBankRowOffsetTests(unittest.TestCase):
 @unittest.skipUnless(SCHEMA_ROOT.is_dir() and CRYPTO_SOURCE.is_file(), 'pinned dat schema and open-l2encdec source unavailable in .assets/native-tools')
 class VoiceBankDescriptorColumnTests(unittest.TestCase):
     def test_the_voice_bank_labels_are_the_descriptor_columns_at_the_pc4_bank_ordinals(self):
-        field_names = descriptor_record_field_names(interlude_table_layout('skillsoundgrp')[1])
+        field_names = descriptor_record_field_names(interlude_table_layout(SKILLSOUNDGRP_TABLE_LAYOUT)[1])
         self.assertEqual(len(field_names), VOICE_BANK_SOUND_RADIUS_ORDINAL + 1)
         self.assertEqual(tuple(field_names[SUB_VOICE_BANK_FIRST_ORDINAL:THROW_VOICE_BANK_FIRST_ORDINAL]), SUB_VOICE_BANK_FIELDS)
         self.assertEqual(tuple(field_names[THROW_VOICE_BANK_FIRST_ORDINAL:VOICE_BANK_SOUND_VOLUME_ORDINAL]), THROW_VOICE_BANK_FIELDS)

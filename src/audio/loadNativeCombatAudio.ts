@@ -2,7 +2,7 @@ import { fetchVerifiedNativeResource } from "../assets/native/fetchVerifiedNativ
 import { readNativeCatalog } from "../assets/native/readNativeCatalog";
 import { parseNativeCombatConfigNumbers, type NativeCombatConfigNumbers } from "./nativeCombatConfigNumbers";
 
-export type NativeCombatRole = "attackItem" | "attackVoice" | "defense" | "damage" | "cast" | "shot" | "critical" | "soulshot";
+export type NativeCombatRole = "attackItem" | "attackVoice" | "defense" | "damage" | "cast" | "shot" | "explosion" | "critical" | "soulshot";
 type OriginalTableString = string;
 type AdmittedCorpusExport = string;
 export type NativeCombatSelectionKind = "actor" | "armor" | "weapon" | "skill" | "config";
@@ -46,7 +46,7 @@ export interface NativeCombatAudioBundle {
 
 const hash = /^[a-f0-9]{64}$/;
 const objectName = /^[A-Za-z_][A-Za-z_0-9-]*(?:\.[A-Za-z_][A-Za-z_0-9-]*)+$/;
-const roleNames = new Set<NativeCombatRole>(["attackItem", "attackVoice", "defense", "damage", "cast", "shot", "critical", "soulshot"]);
+const roleNames = new Set<NativeCombatRole>(["attackItem", "attackVoice", "defense", "damage", "cast", "shot", "explosion", "critical", "soulshot"]);
 const kinds = new Set<NativeCombatSelectionKind>(["actor", "armor", "weapon", "skill", "config"]);
 const admitted = new Set(["exact-identity", "unique-package-leaf-candidate"]);
 

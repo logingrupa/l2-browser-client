@@ -11,6 +11,7 @@ import sys
 SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
+from native_assets import implementation_hash
 from native_store.approved_move_names import require_approved_move_names, write_move_names
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
                                           first_name_by_source_file, free_space_report, freed_bytes, names_by_source_file, remove_emptied_folders,
@@ -19,7 +20,7 @@ from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsE
 from native_store.cold_move_manifest import (LANE_HISTORY_MOVE_KIND, bytes_already_in_cold_folder, cold_folder_to_resume,
                                              cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore)
 from native_store.cold_move_schedule import start_cold_move_window_guard
-from native_store.converter_cache_identity import CONVERTER_IDENTITY_RULE, current_converter_identity
+from native_store.converter_cache_identity import CONVERTER_IDENTITY_RULE
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, LANE_STORES_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError,
                                             lane_sharing_lock, shared_store_publish_lock)
 from native_store.lane_history_holders import kept_holder_breakdown
@@ -33,8 +34,9 @@ from native_store.unit_ledger import run_at_below_normal_priority
 from native_store.verified_file_writes import sha256_hex
 
 LANE_HISTORY_DESCRIPTION = ('Move the unreferenced history of every lane store of a linked worktree checkout to a cold root on the SSD D: or E:. A file under '
-                            '<lane>/l2 or a lane converter folder stays when the lane catalog pin walk, a sealed unit receipt, the served '
-                            'public/l2 catalog pin walk, or a path or SHA-256 name the scripts, recipes and tests pin reaches it, or when it sits in a '
+                            '<lane>/l2, a lane converter folder or the actor sound table inputs stays when the lane catalog pin walk, a sealed unit '
+                            'receipt, a sealed recipe, a lane or served combat-audio manifest, the served public/l2 catalog pin walk, or a path or '
+                            'SHA-256 name the scripts, recipes and tests pin reaches it, or when it sits in a '
                             'content folder an index record of the current or an unverified converter identity names; a stale content folder moves '
                             'whole with its index records, and stays whole when a file of it differs from its pin. With --move-linked-stale-folders '
                             'a stale folder moves even when some of its files have names elsewhere. A move needs the reviewed plan: the expected '
@@ -96,7 +98,7 @@ def history_report(lane_stores_root, survey, plan_only, cold_root, require_befor
             'lanes': bytes_freed_by_lane_and_folder(survey.areas, survey.movable),
             'contentFoldersMoved': sum(outcome == MOVED_UNIT for outcome in survey.unit_outcomes.values()),
             'contentFoldersKeptWhole': sum(outcome != MOVED_UNIT for outcome in survey.unit_outcomes.values()),
-            'converters': converter_report(survey), 'converterIdentity': {**current_converter_identity(), 'rule': CONVERTER_IDENTITY_RULE},
+            'converters': converter_report(survey), 'converterIdentity': {**survey.converter_identity, 'rule': CONVERTER_IDENTITY_RULE},
             'filesRefusedForPinMismatch': survey.files_refused_for_pin_mismatch, 'pinMismatches': survey.pin_mismatches[:REPORTED_PIN_MISMATCH_COUNT],
             'keptForRepositoryPins': len(survey.kept_for_repository_pins),
             'unreferencedNamesKept': len(survey.kept), 'unreferencedBytesKept': distinct_bytes(survey.kept),
@@ -142,7 +144,7 @@ def require_reviewed_plan(survey, reviewed_plan):
         raise ColdArtifactsError(f'the served catalog is {served_sha256}, not the reviewed {reviewed_plan["servedCatalogSha256"]}; nothing moves')
     if lane_catalog_sha256s(survey) != reviewed_plan['laneCatalogSha256s']:
         raise ColdArtifactsError(f'the lane catalogs are {lane_catalog_sha256s(survey)}, not the reviewed {reviewed_plan["laneCatalogSha256s"]}; nothing moves')
-    converter_sha256 = current_converter_identity()['converterSha256']
+    converter_sha256 = implementation_hash()
     if converter_sha256 != reviewed_plan['converterSha256']:
         raise ColdArtifactsError(f'the converter identity is {converter_sha256}, not the reviewed {reviewed_plan["converterSha256"]}; nothing moves')
     return require_approved_move_names(survey.movable, reviewed_plan['approvedNames'], reviewed_plan['approvedNamesSha256'])

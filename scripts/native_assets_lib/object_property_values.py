@@ -1,4 +1,4 @@
-from native_catalog.effects import tagged_values
+from native_catalog.unreal_class_sources import tagged_values
 from native_catalog.ue2 import FormatError
 
 

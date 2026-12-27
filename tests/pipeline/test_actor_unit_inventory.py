@@ -4,6 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_unit_inventory import character_units_and_rows, conversion_unit_key, model_record_capacity
 from actors.item_unit_inventory import armorgrp_mtx_column_names, item_units_and_rows
 from actors.skill_unit_inventory import skill_units_and_rows
@@ -156,7 +157,7 @@ class SkillUnitInventoryTests(InventoryTestCase):
                      'needs the conversion client E:/Lineage2-client, the reference client lock and the native table tools')
 class DecodedArmorColumnTests(unittest.TestCase):
     def test_schema_mesh_columns_are_the_decoded_mesh_texture_compounds(self):
-        armorgrp = decode_table(CONVERSION_CLIENT_ROOT, 'armorgrp')
+        armorgrp = decode_table(CONVERSION_CLIENT_ROOT, ALL_TABLE_LAYOUTS['armorgrp'])
         first_armor = armorgrp['data']['item'][0]
         compound_columns = [name for name, value in first_armor.items() if isinstance(value, dict) and 'for_mtx_size_1_' in value.get('var_0_', {})]
         self.assertEqual(armorgrp_mtx_column_names(armorgrp), compound_columns)

@@ -85,7 +85,9 @@ class FakeConverter:
     def select(self, package, mesh, expected_class):
         return {'object': mesh, 'className': expected_class}
 
-    def convert(self, request):
+    def convert(self, request, *, bound_tables_by_name):
+        if sorted(bound_tables_by_name) != ['npcgrp']:
+            raise AssertionError(f'an NPC model conversion supplied the tables {sorted(bound_tables_by_name)}, not the npcgrp it decoded')
         self.converted_requests.append(request)
         archive_path = self.output / f'{request["name"]}.l2asset'
         archive_path.parent.mkdir(parents=True, exist_ok=True)
@@ -135,7 +137,7 @@ class NpcBatchFixture(unittest.TestCase):
                        'units': [synthetic_unit(selection) for selection in self.selections]}
         self.write_census()
         tables = {'npcgrp': self.npcgrp, 'npcname': self.npcname}
-        for target, name, replacement in ((npc_conversion, 'decode_table', lambda root, name, **options: tables[name]),
+        for target, name, replacement in ((npc_conversion, 'decode_table', lambda root, pin, **options: tables[pin.name]),
                                           (npc_conversion, 'serialized_animation_reference', lambda package, mesh_export: 'LineageMonsters.synthetic_anim'),
                                           (npc_batch, 'migrate_npc_profiles', fake_migrate_npc_profiles),
                                           (npc_batch, 'profile_bundle_store_files_and_record', fake_profile_bundle_store_files_and_record),

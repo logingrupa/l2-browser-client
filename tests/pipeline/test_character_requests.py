@@ -5,6 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.character_conversion import CharacterSources
 from actors.character_requests import (CHARACTER_CLASS_SOURCES_RELATIVE_PATH, CLASS_SOURCES_ROUTE, CLASS_TEMPLATE_MAPPING_UNDECODED_REASON,
                                        build_character_request, chargrp_row_at, resolve_character_actor_class)
@@ -312,7 +313,7 @@ class CharacterClassSourcesRouteTests(unittest.TestCase):
         converter = mock.Mock()
         converter.package.return_value = (None, type('PackageDouble', (), {'package_name': 'Fighter'})())
         converter.convert.return_value = {'file': 'converted.l2asset'}
-        run = type('RunDouble', (), {'converter': converter, 'client_access': None})()
+        run = type('RunDouble', (), {'converter': converter, 'client_access': None, 'sources': sources})()
         with mock.patch.object(character_conversion, 'serialized_animation_reference', return_value=root_mesh_animation):
             return generated, converter, CharacterConversionRun.converted_model_reason(run, generated)
 
@@ -324,6 +325,7 @@ class CharacterClassSourcesRouteTests(unittest.TestCase):
         self.assertEqual(converter.package.call_args.args, ('Fighter',))
         self.assertEqual(converter.select.call_args.args[1:], ('Face_m000_f', 'SkeletalMesh'))
         self.assertEqual(converter.convert.call_args.args[0]['animation'], 'Fighter.MFighter_anim')
+        self.assertEqual(list(converter.convert.call_args.kwargs['bound_tables_by_name']), ['chargrp'])
         self.assertEqual(outcome, (None, {'file': 'converted.l2asset'}))
         self.assertIn(f'The animation set is the Animation that the {SOURCED_CLASS} Mesh default Fighter.Face_m000_f serializes, the root mesh '
                       f'binding recorded in {ANIMATION_FAMILIES_RECIPE_PATH} (sha256 {ANIMATION_FAMILIES_RECIPE_SHA256}).',
@@ -478,7 +480,7 @@ class ReferenceClientRowZeroCrossCheckTests(unittest.TestCase):
 
     def test_generated_row_zero_body_parts_equal_the_hand_written_male_fighter_body_parts(self):
         from native_catalog.tables import decode_table
-        chargrp = decode_table(REFERENCE_CLIENT, 'chargrp')
+        chargrp = decode_table(REFERENCE_CLIENT, ALL_TABLE_LAYOUTS['chargrp'])
         sources = CharacterSources(chargrp, decoded_shape_classinfo(), synthetic_hair_parts(rows=range(15)), refusing_class_reader,
                                    not_decided_class_sources(), synthetic_animation_families(), SYNTHETIC_REFERENCE_CLIENT_ORIGIN,
                                    accepting_localization_sections)

@@ -19,10 +19,12 @@ from native_assets_lib.class_default_inheritance import (DefaultReader, class_de
 from native_assets_lib.emitter_classes import CONVERTED_EMITTER_CLASSES
 from native_assets_lib.gltf import safe_name
 from native_assets_lib.object_property_values import object_values
-from native_catalog.cli import file_hash, json_bytes, safe_output, within, write_output
-from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME, SourcePackages, UELIB_SHA256, references, skill_actions
-from native_catalog.tables import (decode_table, SCHEMA_ROOT, SCHEMA_HASHES,
-    CRYPTO_SOURCE, CRYPTO_HASH, checked_bytes)
+from native_catalog.client_package_files import file_hash, json_bytes, safe_output, within, write_output
+from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAME, SourcePackages, UELIB_SHA256, references, skill_actions
+from native_catalog.table_format_pins import CRYPTO_HASH, DESCRIPTOR_FILE, DESCRIPTOR_SHA256
+from native_catalog.table_layouts.skillgrp_table_layout import SKILLGRP_TABLE_LAYOUT
+from native_catalog.table_layouts.skillsoundgrp_table_layout import SKILLSOUNDGRP_TABLE_LAYOUT
+from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, checked_bytes, decode_table, layout_pin_path
 from native_catalog.ue2 import FormatError
 from reference_client_guard import require_reference_client
 
@@ -51,8 +53,9 @@ def _tool_pins():
     if file_hash(umodel) != UMODEL_SHA256 or file_hash(library) != UELIB_SHA256:
         raise FormatError('Effect migration requires the pinned UModel and UELib builds')
     definitions = {'crypto': hashlib.sha256(checked_bytes(CRYPTO_SOURCE, CRYPTO_HASH)).hexdigest()}
-    for name in ('06_interlude.xml', 'dats/skillgrp.xml', 'dats/skillsoundgrp.xml'):
-        definitions[name] = hashlib.sha256(checked_bytes(SCHEMA_ROOT / name, SCHEMA_HASHES[name])).hexdigest()
+    definitions[DESCRIPTOR_FILE] = hashlib.sha256(checked_bytes(SCHEMA_ROOT / DESCRIPTOR_FILE, DESCRIPTOR_SHA256)).hexdigest()
+    for pin in (SKILLGRP_TABLE_LAYOUT, SKILLSOUNDGRP_TABLE_LAYOUT):
+        definitions[pin.layout_file] = hashlib.sha256(checked_bytes(layout_pin_path(pin), pin.layout_sha256)).hexdigest()
     return {'effectBundleSha256': file_hash(Path(__file__)), 'converterSha256': implementation_hash(),
         'umodelSha256': UMODEL_SHA256, 'uelibSha256': UELIB_SHA256,
         'powershellSha256': file_hash(powershell), 'formatDefinitions': definitions,
@@ -269,7 +272,7 @@ def _path_free_gap_reason(error, client, output, converter_output):
 
 def _extract_bundle(client, recipe, output, save, converter_output):
     dispatch = validate_source_dispatch(client, recipe)
-    skill_table, sound_table = decode_table(client, 'skillgrp'), decode_table(client, 'skillsoundgrp')
+    skill_table, sound_table = decode_table(client, SKILLGRP_TABLE_LAYOUT), decode_table(client, SKILLSOUNDGRP_TABLE_LAYOUT)
     skill, sounds = select_exact_skill_and_sound_rows(skill_table, sound_table, recipe['skillId'], recipe['level'])
     tables = [{key: value for key, value in table.items() if key != 'data'} for table in (skill_table, sound_table)]
     save('source/skill-rows.json', json_bytes({'skillRow': skill, 'soundRow': sounds, 'tables': tables}))

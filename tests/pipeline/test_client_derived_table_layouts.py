@@ -13,7 +13,9 @@ sys.path.insert(0, str(ROOT / 'scripts' / 'data'))
 import convert_tables
 from convert_tables import DECODE_TABLE_ALGORITHM_VERSION, convert_table_unit
 from native_catalog import tables
-from native_catalog.table_layout_pins import CLIENT_DERIVED_LAYOUTS, SCHEMA_HASHES, TABLES
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
+from native_catalog.table_layouts.eula_table_layout import EULA_TABLE_LAYOUT
+from native_catalog.table_layouts.servername_table_layout import SERVERNAME_TABLE_LAYOUT
 from native_catalog.tables import CRYPTO_SOURCE, SAFE_PACKAGE_TRAILER, SCHEMA_ROOT, checked_bytes, decode_table, interlude_descriptor_links
 from native_catalog.ue2 import FormatError
 from native_store.store_paths import lane_store_root, lane_work_root
@@ -26,7 +28,8 @@ EULA_FILE = 'system/eula-e.dat'
 EULA_LAYOUT_FILE = 'recipes/data/table-layouts/eula.xml'
 SERVERNAME_FILE = 'system/servername-e.dat'
 SERVERNAME_LAYOUT_FILE = 'recipes/data/table-layouts/servername.xml'
-SERVER_NAME_SLOT_COUNT = CLIENT_DERIVED_LAYOUTS['servername']['evidence']['slotCount']
+SERVER_NAME_SLOT_COUNT = SERVERNAME_TABLE_LAYOUT.client_layout_evidence['slotCount']
+CLIENT_DERIVED_TABLE_LAYOUTS = [pin for pin in ALL_TABLE_LAYOUTS.values() if pin.is_client_derived]
 IN_USE_SLOT_COUNT = 127
 
 
@@ -56,19 +59,20 @@ def synthetic_servername_payload(header_count, slots):
 
 class ClientDerivedLayoutPinTests(unittest.TestCase):
     def test_every_client_derived_layout_file_matches_its_pin_byte_for_byte(self):
-        for name, client_derived_layout in CLIENT_DERIVED_LAYOUTS.items():
-            with self.subTest(layout=name):
-                checked_bytes(ROOT / client_derived_layout['file'], client_derived_layout['sha256'])
-                self.assertNotIn(b'\r\n', (ROOT / client_derived_layout['file']).read_bytes())
-                self.assertNotIn(f'dats/{name}.xml', SCHEMA_HASHES)
-                self.assertIn(name, TABLES)
+        self.assertEqual(sorted(pin.name for pin in CLIENT_DERIVED_TABLE_LAYOUTS), ['eula', 'npcgrp', 'servername'])
+        third_party_layout_files = {pin.layout_file for pin in ALL_TABLE_LAYOUTS.values() if not pin.is_client_derived}
+        for pin in CLIENT_DERIVED_TABLE_LAYOUTS:
+            with self.subTest(layout=pin.name):
+                checked_bytes(ROOT / pin.layout_file, pin.layout_sha256)
+                self.assertNotIn(b'\r\n', (ROOT / pin.layout_file).read_bytes())
+                self.assertNotIn(f'dats/{pin.name}.xml', third_party_layout_files)
 
     def test_every_client_derived_layout_names_the_locked_engine_library(self):
         engine_record = read_reference_client_lock(COMMITTED_REFERENCE_CLIENT_LOCK_PATH).record(ENGINE_LIBRARY_RELATIVE_PATH)
-        for name, client_derived_layout in CLIENT_DERIVED_LAYOUTS.items():
-            with self.subTest(layout=name):
-                self.assertEqual(client_derived_layout['evidence']['binary'].casefold(), ENGINE_LIBRARY_RELATIVE_PATH.casefold())
-                self.assertEqual((engine_record['class'], client_derived_layout['evidence']['binarySha256']), ('equal', engine_record['eSha256']))
+        for pin in CLIENT_DERIVED_TABLE_LAYOUTS:
+            with self.subTest(layout=pin.name):
+                self.assertEqual(pin.client_layout_evidence['binary'].casefold(), ENGINE_LIBRARY_RELATIVE_PATH.casefold())
+                self.assertEqual((engine_record['class'], pin.client_layout_evidence['binarySha256']), ('equal', engine_record['eSha256']))
 
     def test_the_servername_layout_reads_the_slot_count_of_the_engine_library(self):
         slot_lists = [node for node in ET.fromstring((ROOT / SERVERNAME_LAYOUT_FILE).read_bytes()).iter('for')]
@@ -89,7 +93,7 @@ class ClientDerivedServerNameLayoutTests(unittest.TestCase):
 
     def decode_with_payload(self, payload):
         with patch('native_catalog.tables.decode413', return_value=('fixture', payload)):
-            return decode_table(self.client_root, 'servername')
+            return decode_table(self.client_root, SERVERNAME_TABLE_LAYOUT)
 
     def test_every_slot_is_read_and_the_header_counts_the_leading_in_use_slots(self):
         slots = leading_in_use_slots(SERVER_NAME_SLOT_COUNT, IN_USE_SLOT_COUNT)
@@ -99,7 +103,7 @@ class ClientDerivedServerNameLayoutTests(unittest.TestCase):
         self.assertEqual([(slot['id'], slot['tag_?'], slot['name'], slot['desc']) for slot in decoded_slots],
                          [(slot_id, in_use_flag, name, '') for slot_id, in_use_flag, name in slots])
         self.assertEqual((decoded_table['schema']['file'], decoded_table['schema']['clientLayoutEvidence']),
-                         (SERVERNAME_LAYOUT_FILE, CLIENT_DERIVED_LAYOUTS['servername']['evidence']))
+                         (SERVERNAME_LAYOUT_FILE, SERVERNAME_TABLE_LAYOUT.client_layout_evidence))
 
     def test_a_header_that_differs_from_the_in_use_slot_count_is_refused(self):
         slots = leading_in_use_slots(SERVER_NAME_SLOT_COUNT, IN_USE_SLOT_COUNT)
@@ -143,7 +147,7 @@ class ClientDerivedEulaLayoutTests(unittest.TestCase):
 
     def decode_with_payload(self, payload):
         with patch('native_catalog.tables.decode413', return_value=('fixture', payload)):
-            return decode_table(self.client_root, 'eula')
+            return decode_table(self.client_root, EULA_TABLE_LAYOUT)
 
     def test_eula_layout_reads_the_three_fl2eula_strings_and_ends_at_the_safe_package_trailer(self):
         payload = synthetic_eula_payload(wide_unreal_string('Agreement “terms”\r\n'), ansi_unreal_string('\r\n'),
@@ -153,9 +157,9 @@ class ClientDerivedEulaLayoutTests(unittest.TestCase):
                                                            'eulachinaspecialmessage': '\r\n'}]})
         self.assertEqual(decoded_table['consumedBytes'], len(payload) - len(SAFE_PACKAGE_TRAILER))
         self.assertEqual((decoded_table['schema']['file'], decoded_table['schema']['sha256']),
-                         (EULA_LAYOUT_FILE, CLIENT_DERIVED_LAYOUTS['eula']['sha256']))
-        self.assertEqual(decoded_table['schema']['clientLayoutEvidence'], CLIENT_DERIVED_LAYOUTS['eula']['evidence'])
-        self.assertEqual(decoded_table['formatDefinitionPins'][EULA_LAYOUT_FILE], CLIENT_DERIVED_LAYOUTS['eula']['sha256'])
+                         (EULA_LAYOUT_FILE, EULA_TABLE_LAYOUT.layout_sha256))
+        self.assertEqual(decoded_table['schema']['clientLayoutEvidence'], EULA_TABLE_LAYOUT.client_layout_evidence)
+        self.assertEqual(decoded_table['formatDefinitionPins'][EULA_LAYOUT_FILE], EULA_TABLE_LAYOUT.layout_sha256)
 
     def test_a_fourth_string_before_the_trailer_is_refused(self):
         payload = synthetic_eula_payload(*(ansi_unreal_string('\r\n') for _ in range(4)))
@@ -176,7 +180,7 @@ class ClientDerivedEulaLayoutTests(unittest.TestCase):
         ledger = UnitLedger(lane_work_root(self.project_root, 'data-ui'), 'decode', DECODE_TABLE_ALGORITHM_VERSION)
         links = interlude_descriptor_links()
         _, config = convert_tables.table_unit_plan('eula-e', links)
-        self.assertEqual(config['layoutSha256'], CLIENT_DERIVED_LAYOUTS['eula']['sha256'])
+        self.assertEqual(config['layoutSha256'], EULA_TABLE_LAYOUT.layout_sha256)
         with patch('native_catalog.tables.decode413', return_value=('fixture', payload)):
             result = convert_table_unit(self.project_root, require_reference_client(self.client_root), 'eula-e',
                                         lane_store_root(self.project_root, 'data-ui'), ledger, links)

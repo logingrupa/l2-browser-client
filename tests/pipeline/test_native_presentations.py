@@ -1,4 +1,3 @@
-import hashlib
 import json
 from pathlib import Path
 import struct
@@ -10,6 +9,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_assets import Converter
 from native_assets_lib.animation import add_animations, decode_tracks
 from native_assets_lib.gltf import Document
@@ -162,7 +162,7 @@ class PresentationFormatTests(unittest.TestCase):
 class NativePresentationTableTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tables = {name: decode_table(CLIENT, name) for name in ('armorgrp', 'weapongrp', 'npcgrp')}
+        cls.tables = {name: decode_table(CLIENT, ALL_TABLE_LAYOUTS[name]) for name in ('armorgrp', 'weapongrp', 'npcgrp')}
 
     def test_all_rows_consume_exact_safe_package_and_unique_ids(self):
         for name, count, collection, id_key in [('armorgrp', 1014, 'item', 'object_id'), ('weapongrp', 1313, 'item', 'object_id'), ('npcgrp', 6519, 'npc', 'npc_id')]:
@@ -191,7 +191,7 @@ class NativePresentationTableTests(unittest.TestCase):
             self.assertEqual(row['texture_name'], [{'param_texture_name': 'LineageMonstersTex.field_stalker_t00'}, {'param_texture_name': 'LineageMonstersTex.field_stalker_t01'}])
 
     def test_armor_compound_format_pin_is_checked_from_retained_bytes(self):
-        pins = table_definition_pins('armorgrp')
+        pins = table_definition_pins(ALL_TABLE_LAYOUTS['armorgrp'])
         self.assertEqual(pins['definitions.xml#MTX'], MTX_DEFINITION_EVIDENCE['sha256'])
         self.assertEqual(pins, self.tables['armorgrp']['formatDefinitionPins'])
         with tempfile.TemporaryDirectory() as directory:
@@ -201,7 +201,7 @@ class NativePresentationTableTests(unittest.TestCase):
                 (root / 'structure' / relative).write_bytes((SCHEMA_ROOT / relative).read_bytes())
             (root / 'definitions.xml').write_bytes(b'mutated MTX definition')
             with self.assertRaisesRegex(FormatError, 'hash mismatch'):
-                table_definition_pins('armorgrp', root / 'structure')
+                table_definition_pins(ALL_TABLE_LAYOUTS['armorgrp'], root / 'structure')
 
 
 @unittest.skipUnless((CLIENT / 'system/npcname-e.dat').is_file() and (CLIENT / ENGINE_LIBRARY_RELATIVE_PATH).is_file() and SCHEMA_ROOT.is_dir() and CRYPTO_SOURCE.is_file(),
@@ -209,7 +209,7 @@ class NativePresentationTableTests(unittest.TestCase):
 class NativeNpcNameTableTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.table = decode_table(CLIENT, 'npcname', source_filename='npcname-e.dat')
+        cls.table = decode_table(CLIENT, ALL_TABLE_LAYOUTS['npcname'], source_filename='npcname-e.dat')
 
     @staticmethod
     def payload(ids=(21622,), name='Greater Musveren', nick=''):
@@ -236,12 +236,12 @@ class NativeNpcNameTableTests(unittest.TestCase):
 
     def test_repeated_display_names_survive_but_duplicate_ids_fail(self):
         with patch('native_catalog.tables.decode413', return_value=('fixture', self.payload((17, 99), 'Same NAME', 'Title'))):
-            table = decode_table(CLIENT, 'npcname')
+            table = decode_table(CLIENT, ALL_TABLE_LAYOUTS['npcname'])
         self.assertEqual(table['data']['npc'], [
             {'id': value, 'name': 'Same NAME', 'nick': 'Title', 'nickcolor': '9CE8A9FF'} for value in (17, 99)])
         with patch('native_catalog.tables.decode413', return_value=('fixture', self.payload((17, 17)))):
             with self.assertRaisesRegex(FormatError, 'identifiers are not unique'):
-                decode_table(CLIENT, 'npcname')
+                decode_table(CLIENT, ALL_TABLE_LAYOUTS['npcname'])
 
     def test_exact_safe_package_trailer_and_bounded_fields_are_required(self):
         good = self.payload()
@@ -252,10 +252,10 @@ class NativeNpcNameTableTests(unittest.TestCase):
         for payload in malformed:
             with self.subTest(payload=payload), patch('native_catalog.tables.decode413', return_value=('fixture', payload)):
                 with self.assertRaises(FormatError):
-                    decode_table(CLIENT, 'npcname')
+                    decode_table(CLIENT, ALL_TABLE_LAYOUTS['npcname'])
 
     def test_rgba_primitive_source_pins_reject_tampering(self):
-        pins = table_definition_pins('npcname')
+        pins = table_definition_pins(ALL_TABLE_LAYOUTS['npcname'])
         self.assertEqual(pins, self.table['formatDefinitionPins'])
         for relative, expected in RGBA_DEFINITION_EVIDENCE['files'].items():
             self.assertEqual(pins[relative + '#RGBA'], expected)
@@ -271,7 +271,7 @@ class NativeNpcNameTableTests(unittest.TestCase):
                     destination.write_bytes((SCHEMA_ROOT.parents[2] / definition).read_bytes())
                 (root / relative).write_bytes(b'mutated RGBA primitive definition')
                 with self.assertRaisesRegex(FormatError, 'hash mismatch'):
-                    table_definition_pins('npcname', schema_root)
+                    table_definition_pins(ALL_TABLE_LAYOUTS['npcname'], schema_root)
 
 
 @unittest.skipUnless((CLIENT / 'animations/LineageMonsters.ukx').is_file() and PSA.is_file() and RESULTS.is_file(), 'Staged monster, independent PSA and local conversion evidence unavailable')

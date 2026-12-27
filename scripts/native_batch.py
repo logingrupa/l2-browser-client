@@ -242,7 +242,8 @@ def run(recipe_path, output, *, plan_only=False, verify_only=False, reuse_from=N
                     executions += 1
                     require(completed.returncode in (0, 2), f'Adapter failed with exit {completed.returncode}; inspect retained diagnostics')
                     mode = 'adapter-executed'
-                collected = adapters.collect(job, base, confined_child_path(project_root, source['lock']), project_root)
+                collected = adapters.collect(job, base, confined_child_path(project_root, source['root']),
+                                             confined_child_path(project_root, source['lock']), project_root)
                 require(collected['status'] in ('converted', 'partial'), 'Invalid adapter status')
                 if not prior:
                     require(completed.returncode == (0 if collected['status'] == 'converted' else 2), 'Adapter exit and coverage disagree')

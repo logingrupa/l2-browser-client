@@ -1,6 +1,6 @@
 import json
 
-from native_catalog.tables import decoded_table_record_count
+from native_catalog.ue2 import FormatError
 from native_store.catalog_writer import (read_pinned_file, read_store_catalog, refuse_duplicate_json_keys, refuse_non_finite_json_number,
                                          require_file_pin, validate_catalog_record)
 from native_store.verified_file_writes import CatalogWriteError
@@ -17,6 +17,13 @@ DECODED_TABLE_RECORDS_TYPE_BY_ROUTE = {LOCAL_DESCRIPTOR_ROUTE: dict, ELBERA_ADAP
 
 class DataUiTableManifestError(ValueError):
     pass
+
+
+def decoded_table_record_count(decoded_table):
+    record_lists = [value for value in decoded_table['data'].values() if isinstance(value, list)]
+    if len(record_lists) != 1:
+        raise FormatError(f'decoded {decoded_table["source"]} has {len(record_lists)} top-level record lists, expected 1')
+    return len(record_lists[0])
 
 
 def native_table_manifest(table, decoded_table, route):

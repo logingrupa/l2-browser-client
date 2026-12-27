@@ -12,7 +12,7 @@ from actors.emitter_feature_coverage import EmitterFeatureCoverageError, read_em
 from actors.skill_bundle_step_names import SKILL_EFFECT_ROOT_STEP
 from actors.skill_effect_conversion import (ROOT_OUTCOME_RECORD_NAME, SKILL_EFFECT_ROOT_ALGORITHM_VERSION, STAGED_EFFECTS_FOLDER,
                                             STAGED_MANIFEST_NAME, SkillEffectConversionRun, emitter_feature_gap_roots_by_reason)
-from actors.npc_store_records import file_output_record
+from actors.actor_store_files import file_output_record
 from actors.skill_dispatch_class_conversion import SkillDispatchClassUnits
 from actors.skill_source_dispatch_unit import SkillSourceDispatchUnits
 from native_assets_lib.gltf import json_bytes

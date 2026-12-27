@@ -14,7 +14,7 @@ from actors.character_requests import (ADOPTED_CLASS_SOURCES_VERDICT, BODY_MESH_
                                        NOT_DECIDED_CLASS_SOURCES_VERDICT, SUB_MESHES_FIELD, is_padding_row)
 from data.hair_table_adapter import HAIR_TABLE_PARSERS
 from native_assets_lib.class_defaults import ReferenceClientClassScripts, class_default_parser_sha256, read_class_defaults_with_provenance
-from native_catalog.effects import UELIB_SHA256
+from native_catalog.unreal_class_sources import UELIB_SHA256
 from native_catalog.ue2 import FormatError
 from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_writer import is_table_name_index_id, read_store_catalog
@@ -246,12 +246,13 @@ def main(argv=None):
     arguments = parser.parse_args(argv)
     require_reference_client(arguments.client)
     require_committed_destination(CHARACTER_CLASS_SOURCES_RELATIVE_PATH)
+    from native_catalog.table_layouts.chargrp_table_layout import CHARGRP_TABLE_LAYOUT
     from native_catalog.tables import decode_table
     client_root = arguments.client.resolve(strict=True)
     actors_work_root = lane_work_root(REPOSITORY_ROOT, ACTORS_LANE_NAME)
     try:
         with lane_batch_lock(actors_work_root):
-            document = character_class_sources_document(REPOSITORY_ROOT, client_root, decode_table(client_root, CHARGRP_TABLE_NAME),
+            document = character_class_sources_document(REPOSITORY_ROOT, client_root, decode_table(client_root, CHARGRP_TABLE_LAYOUT),
                                                         actors_work_root)
             write_committed_world_bytes(CHARACTER_CLASS_SOURCES_RELATIVE_PATH, canonical_json_bytes(document))
     except LaneInUseError as error:

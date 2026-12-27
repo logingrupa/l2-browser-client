@@ -4,7 +4,7 @@ from typing import NamedTuple
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from actors.actor_census import SOUND_PACKAGE_SUFFIXES, ActorPackageCensus, package_name_of
+from actors.actor_package_census import SOUND_PACKAGE_SUFFIXES, ActorPackageCensus, package_name_of
 from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, actor_row_selected_route_records, actor_sound_bundle_id, actor_sound_gap_row,
                                          actor_sound_gap_rows, actor_sound_reference_counts, build_actor_sound_recipe, selected_route_config_settings,
                                          unresolved_reference_entries, unrouted_field_gap_rows)
@@ -12,7 +12,10 @@ from actors.actor_unit_inventory import decoded_string_values
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, npc_sound_references
-from actors.npc_store_records import file_output_record
+from actors.actor_sound_lane_inputs import (ACTOR_SOUND_RECIPE_FILE_NAME, config_file_input_path, decoded_table_input_path,
+                                             original_table_input_path)
+from actors.actor_sound_table_layouts import ACTOR_SOUND_TABLE_LAYOUTS
+from actors.actor_store_files import file_output_record
 from actors.path_free_messages import path_free_reason
 from actors.skill_sound_row_join import skill_sound_catalog_fields
 from native_assets import UMODEL_SHA256, implementation_hash
@@ -26,13 +29,13 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.data_ui_table_manifest import DATA_UI_LANE_NAME, data_ui_table_manifest
 from native_store.store_paths import REPOSITORY_ROOT
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.verified_file_writes import replace_file
 from reference_client_guard import ReferenceClientLockError
 
 ACTOR_SOUND_UNIT_STEP = 'actor-sound'
 ACTOR_SOUND_ALGORITHM_VERSION = 1
 COMBAT_AUDIO_STORE_FOLDER = 'combat-audio'
 ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH = 'work/actor-sounds/actor-sound-gap-rows.json'
-ACTOR_SOUND_TABLES_FOLDER = 'work/actor-sounds/tables'
 SOUND_CLASS_OBJECT = 'Engine.Sound'
 UNCONVERTED_SOURCE_STATUS = 'listed-not-converted'
 CONVERTED_AUDIO_FILE_NAME = 'audio.wav'
@@ -117,7 +120,7 @@ class ActorSoundConversionRun:
 
     def table(self, name):
         if name not in self.tables:
-            decoded = self.decode_table(self.client_access.root, name)
+            decoded = self.decode_table(self.client_access.root, ACTOR_SOUND_TABLE_LAYOUTS[name])
             original_path, guarded_sha256 = self.client_access.require_equal_file_with_sha256(decoded['source'])
             original = original_path.read_bytes()
             if sha256_hex_digest(original) != decoded['sourceSha256'] or guarded_sha256 != decoded['sourceSha256']:
@@ -126,12 +129,21 @@ class ActorSoundConversionRun:
                                  'identity': {'path': decoded['source'], 'sha256': decoded['sourceSha256']}}
         return self.tables[name]
 
+    def decoded_table_copy(self, name):
+        table = self.table(name)
+        if 'decodedCopy' not in table:
+            decoded_bytes = json_bytes(table['decoded'])
+            table['decodedCopy'] = {'bytes': decoded_bytes, 'sha256': sha256_hex_digest(decoded_bytes)}
+        return table['decodedCopy']
+
     def table_pins(self, name):
         table = self.table(name)
         if 'pins' not in table:
-            folder = self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / table['identity']['sha256']
-            table['pins'] = {'original': self.immutable_input(folder / f'{name}.dat', table['original']),
-                             'decoded': self.immutable_input(folder / f'{name}.json', json_bytes(table['decoded']))}
+            decoded_copy = self.decoded_table_copy(name)
+            table['pins'] = {'original': self.immutable_input(original_table_input_path(self.lane_folder, table['identity']['sha256'], name),
+                                                              table['original']),
+                             'decoded': self.immutable_input(decoded_table_input_path(self.lane_folder, decoded_copy['sha256'], name),
+                                                             decoded_copy['bytes'])}
         return table['pins']
 
     def config_pin(self, config_settings):
@@ -145,7 +157,7 @@ class ActorSoundConversionRun:
             original = path.read_bytes()
             if sha256_hex_digest(original) != sha256 or guarded_sha256 != sha256:
                 raise ActorSoundConversionError(f'{relative_path} differs from the route recipe pin {sha256}')
-            self.config_pins[pinned_file] = self.immutable_input(self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / sha256 / PurePosixPath(relative_path).name,
+            self.config_pins[pinned_file] = self.immutable_input(config_file_input_path(self.lane_folder, sha256, PurePosixPath(relative_path).name),
                                                                  original)
         return self.config_pins[pinned_file]
 
@@ -154,8 +166,7 @@ class ActorSoundConversionRun:
             if path.read_bytes() != payload:
                 raise ActorSoundConversionError(f'lane work input {path} differs from the decoded source; remove it to redo it')
         else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(payload)
+            replace_file(path, payload)
         return {'path': self.repository_relative(path), 'bytes': len(payload), 'sha256': sha256_hex_digest(payload)}
 
     def required_data_ui_table_manifest(self, name):
@@ -170,7 +181,7 @@ class ActorSoundConversionRun:
         if name not in self.routes_by_table:
             manifest = self.required_data_ui_table_manifest(name)
             rows = manifest['records'][combat_audio_bundle.TABLES[name]]
-            _, layout, _ = interlude_table_layout(name)
+            _, layout, _ = interlude_table_layout(ACTOR_SOUND_TABLE_LAYOUTS[name])
             route_manifest = combat_route_table_manifest(name, manifest['descriptorSha256'], layout, rows, self.is_sound_package_reference)
             self.routes_by_table[name] = bind_combat_role_routes(route_manifest, self.route_proof, self.route_recipe)
         return self.routes_by_table[name]
@@ -302,7 +313,8 @@ class ActorSoundConversionRun:
         config_paths = {settings['file'] for settings in selected_route_config_settings(actor_rows, routes_by_table)}
         inputs = locked_input_records(sorted({self.table(table)['identity']['path'] for table in tables} | set(package_paths) | config_paths))
         config = {'bundleKey': bundle_key, 'actorRows': actor_rows, 'routes': routes_by_table, 'inventorySha256': sha256_hex_digest(json_bytes(inventory)),
-                  'coverage': coverage_rows, 'converterReasons': converter_reasons, 'builderSha256': self.combat_audio_builder_sha256}
+                  'coverage': coverage_rows, 'converterReasons': converter_reasons, 'builderSha256': self.combat_audio_builder_sha256,
+                  'decodedTableSha256ByTable': {table: self.decoded_table_copy(table)['sha256'] for table in tables}}
         fingerprint = self.bundle_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
         return BundleWork(tables, routes_by_table, inventory, coverage_rows, converter_reasons, inputs, config, fingerprint)
 
@@ -378,7 +390,7 @@ class ActorSoundConversionRun:
         outputs = [file_output_record(self.lane_folder, step_directory / name) for name in documents]
         if recipe is None:
             return None, outputs, None
-        recipe_path = step_directory / 'recipe.json'
+        recipe_path = step_directory / ACTOR_SOUND_RECIPE_FILE_NAME
         recipe_path.write_bytes(json_bytes(recipe))
         outputs.append(file_output_record(self.lane_folder, recipe_path))
         try:

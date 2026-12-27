@@ -300,18 +300,18 @@ class PerFileReaderBindingTests(GuardedConversionRootTestCase):
         return {'relativePath': relative_path, 'bytes': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}
 
     def test_effect_source_packages_read_only_lock_equal_packages(self):
-        from native_catalog import effects
-        with patch.object(effects, 'Package', package_of_read_bytes):
-            packages = effects.SourcePackages(self.trees.conversion_root)
+        from native_catalog import unreal_class_sources
+        with patch.object(unreal_class_sources, 'Package', package_of_read_bytes):
+            packages = unreal_class_sources.SourcePackages(self.trees.conversion_root)
             self.assertEqual(packages.get('Fighter')[1].data, b'equal package')
             with self.assertRaisesRegex(ReferenceClientLockError, 'animations/Mage.ukx is differing, not equal'):
                 packages.get('Mage')
 
     def test_effect_source_package_bytes_that_differ_from_the_locked_hash_are_a_transient_os_error_and_stay_unloaded(self):
-        from native_catalog import effects
-        with patch.object(effects, 'Package', lambda data, name: package_of_read_bytes(data + b' with a flipped bit', name)):
-            packages = effects.SourcePackages(self.trees.conversion_root)
-            with self.assertRaises(effects.DecodedSourceHashMismatchError) as raised:
+        from native_catalog import unreal_class_sources
+        with patch.object(unreal_class_sources, 'Package', lambda data, name: package_of_read_bytes(data + b' with a flipped bit', name)):
+            packages = unreal_class_sources.SourcePackages(self.trees.conversion_root)
+            with self.assertRaises(unreal_class_sources.DecodedSourceHashMismatchError) as raised:
                 packages.get('Fighter')
         self.assertIsInstance(raised.exception, OSError)
         self.assertNotIsInstance(raised.exception, ValueError)

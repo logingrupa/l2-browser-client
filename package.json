@@ -33,7 +33,7 @@
 		"assets:effects": "python scripts/native_effects.py",
 		"assets:sounds": "python -B scripts/export-native-sounds.py",
 		"assets:convert": "python scripts/native_assets.py convert",
-		"assets:batch": "python scripts/native_assets.py batch",
+		"assets:batch": "python scripts/native_asset_recipe_batch.py",
 		"assets:verify": "python scripts/native_assets.py verify",
 		"test:pipeline": "python scripts/test_pipeline.py",
 		"convert:tables": "python -B scripts/data/convert_tables.py",

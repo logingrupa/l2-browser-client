@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 
-from native_catalog.effects import SourcePackages, UELIB_SHA256, parse_uc, read_class_defaults
+from native_catalog.unreal_class_sources import SourcePackages, UELIB_SHA256, parse_uc, read_class_defaults
 from native_catalog.ue2 import FormatError
 from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import replace_file
@@ -19,7 +19,7 @@ CLASS_DEFAULT_CACHE_SCHEMA_VERSION = 2
 CLASS_DEFAULT_CACHE_FIELDS = ('declaredFields', 'enums', 'identity', 'parserSha256', 'properties', 'schemaVersion', 'scriptSha256')
 DECLARED_FIELD_RECORD_FIELDS = ('name', 'type')
 SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
-CLASS_DEFAULT_PARSER_SOURCE_PATHS = (Path(__file__).resolve(), SCRIPTS_ROOT / 'native_catalog' / 'effects.py',
+CLASS_DEFAULT_PARSER_SOURCE_PATHS = (Path(__file__).resolve(), SCRIPTS_ROOT / 'native_catalog' / 'unreal_class_sources.py',
                                      SCRIPTS_ROOT / 'native_catalog' / 'extract_ue_defaults.ps1')
 SHA256_PATTERN = re.compile(r'[0-9a-f]{64}')
 DECOMPILE_WORK_FOLDER_NAME = 'decompiled'

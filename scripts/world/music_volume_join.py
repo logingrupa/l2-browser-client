@@ -3,7 +3,6 @@ from typing import NamedTuple
 
 MUSIC_FOLDER = 'music'
 MUSIC_FILE_SUFFIX = '.ogg'
-MUSICINFO_TABLE = 'musicinfo'
 MUSICINFO_RECORDS = 'music'
 MUSIC_JOIN_UNRESOLVED_REASON_PREFIX = 'music-join-unresolved:'
 

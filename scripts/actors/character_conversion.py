@@ -2,7 +2,7 @@ import json
 from collections import namedtuple
 from pathlib import Path
 
-from actors.actor_census import MESH_PACKAGE_SUFFIXES, TEXTURE_PACKAGE_SUFFIXES, ActorPackageCensus
+from actors.actor_package_census import MESH_PACKAGE_SUFFIXES, TEXTURE_PACKAGE_SUFFIXES, ActorPackageCensus
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, model_record_capacity, decoded_table_identity
 from actors.character_class_sources import read_character_class_sources
 from actors.character_head_part_routes import decoded_skeleton_summary, generated_with_head_part_routes
@@ -16,12 +16,13 @@ from actors.character_requests import (CHARACTER_STEP, CLASSINFO_TABLE_NAME, CLA
 from actors.npc_requests import (CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS, PASS_STATUS, TRANSIENT_FAILURES,
                                  animation_reference_gap_reason, serialized_animation_reference)
 from actors.path_free_messages import path_free_reason
-from actors.npc_store_records import file_output_record
+from actors.actor_store_files import file_output_record
 from native_store.catalog_record_replacement import catalog_with_records_replaced, write_catalog_without_record
 from native_store.converted_model_store_files import MODEL_ARCHIVE_FILE_NAME, converted_model_store_files_and_record
 from data.lane_unit_outcomes import replace_step_gap_row
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
+from native_catalog.table_layouts.chargrp_table_layout import CHARGRP_TABLE_LAYOUT
 from native_store.catalog_index_keys import character_model_record_id
 from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_writer import read_store_catalog, write_store
@@ -49,7 +50,7 @@ class LazyClassDefinitionReader:
 
     def __call__(self, reference):
         if self.reader is None:
-            from native_catalog.effects import SourcePackages
+            from native_catalog.unreal_class_sources import SourcePackages
             from native_assets_lib.class_default_inheritance import DefaultReader
             self.reader = DefaultReader(self.client_root, SourcePackages(self.client_root), self.work_root, self.save, None)
         return self.reader.get(reference)
@@ -61,7 +62,7 @@ def reference_client_origin(client_access):
 
 def read_character_sources(project_root, client_access, decode_table, class_work_root):
     animation_families = read_character_animation_families(project_root)
-    return CharacterSources(decode_table(client_access.root, 'chargrp'), data_ui_table_manifest(project_root, CLASSINFO_TABLE_NAME),
+    return CharacterSources(decode_table(client_access.root, CHARGRP_TABLE_LAYOUT), data_ui_table_manifest(project_root, CLASSINFO_TABLE_NAME),
                             read_character_hair_parts(project_root), LazyClassDefinitionReader(client_access.root, class_work_root),
                             read_character_class_sources(project_root), animation_families, reference_client_origin(client_access),
                             LocalizationSectionRefusals(client_access, animation_families['source']))
@@ -146,7 +147,10 @@ class CharacterConversionRun:
             mesh_export = self.converter.select(package, root_mesh['object'], 'SkeletalMesh')
             animation_reference = serialized_animation_reference(package, mesh_export)
             reason = animation_reference_gap_reason(animation_reference, package.package_name)
-            return (reason, None) if reason else (None, self.converter.convert({**generated['request'], 'animation': animation_reference}))
+            if reason:
+                return reason, None
+            return None, self.converter.convert({**generated['request'], 'animation': animation_reference},
+                                                bound_tables_by_name={CHARGRP_TABLE_LAYOUT.name: self.sources.chargrp})
         except ReferenceClientLockError:
             raise
         except ValueError as error:

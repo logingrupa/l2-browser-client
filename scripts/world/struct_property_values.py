@@ -1,6 +1,6 @@
 import math
 
-from native_catalog.effects import tagged_values
+from native_catalog.unreal_class_sources import tagged_values
 from native_catalog.ue2 import FormatError, Reader
 from native_assets_lib.object_property_values import object_values
 from world.declared_property_types import PropertyScope, container_inner_type

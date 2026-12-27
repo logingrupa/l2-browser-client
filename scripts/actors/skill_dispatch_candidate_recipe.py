@@ -16,6 +16,7 @@ from actors.skill_dispatch_candidates import (CANDIDATE_CAST_STYLE_GATES, SKILL_
 from actors.skill_dispatch_recipe_sources import (ANIMATION_NOTIFY_SOURCE_FILE_NAME, DISPATCH_FACTS_FILE_NAME,
                                                   DISPATCH_REPLAY_REPORT_RELATIVE_PATH, R2_ARCHIVE_SHA256, REPLAY_SHA256, read_pinned_json,
                                                   require_locked_source, verification_folder_of, verified_facts_identity)
+from native_catalog.table_layouts.skillgrp_table_layout import SKILLGRP_TABLE_LAYOUT
 from native_catalog.tables import decode_table
 from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import replace_file
@@ -192,7 +193,7 @@ def require_replay_counts(replay, rows):
 
 
 def empty_description_rows(client_root):
-    table = decode_table(Path(client_root), 'skillgrp')
+    table = decode_table(Path(client_root), SKILLGRP_TABLE_LAYOUT)
     rows_by_key = Counter()
     empty_keys = set()
     for row in table['data']['skill']:

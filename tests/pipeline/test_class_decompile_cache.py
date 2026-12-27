@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_catalog import effects
-from native_catalog.effects import UELIB, read_class_defaults
+from native_catalog import unreal_class_sources
+from native_catalog.unreal_class_sources import UELIB, read_class_defaults
 
 PACKAGE_BYTES = b'synthetic package bytes'
 SCRIPT_BYTES = b'\xef\xbb\xbfclass Example extends Object;\r\nvar int Count;\r\ndefaultproperties\r\n{\r\n Count=3\r\n}\r\n'
@@ -38,8 +38,8 @@ class ClassDecompileCacheTests(unittest.TestCase):
         (self.client / 'system' / 'Synthetic.u').write_bytes(PACKAGE_BYTES)
         self.cache = self.root / 'converter' / 'class-decompiles'
         self.decompiles = []
-        for patcher in (patch.object(effects, 'shared_source_packages', return_value=SyntheticPackages()),
-                        patch.object(effects, 'decompile_class_script', side_effect=self.decompile_by_writing_the_script)):
+        for patcher in (patch.object(unreal_class_sources, 'shared_source_packages', return_value=SyntheticPackages()),
+                        patch.object(unreal_class_sources, 'decompile_class_script', side_effect=self.decompile_by_writing_the_script)):
             patcher.start()
             self.addCleanup(patcher.stop)
 

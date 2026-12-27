@@ -19,7 +19,7 @@ KIND = 'native-combat-audio-dependencies'
 RECIPE_KIND = 'native-combat-audio-bundle'
 TABLES = {'chargrp': 'Char', 'npcgrp': 'npc', 'armorgrp': 'item', 'weapongrp': 'item', 'skillsoundgrp': 'skillsound'}
 SELECTION_KINDS = {'actor': ('attackItem', 'attackVoice', 'defense', 'damage'), 'armor': ('defense',),
-                   'weapon': ('attackItem',), 'skill': ('cast', 'shot'), 'config': ('critical', 'soulshot')}
+                   'weapon': ('attackItem',), 'skill': ('cast', 'shot', 'explosion'), 'config': ('critical', 'soulshot')}
 ADMITTED = ('exact-identity', 'unique-package-leaf-candidate')
 POLICY = {'exactIdentity': 'full-object-casefold', 'groupLessCandidates': 'unique-package-leaf-candidate-admitted-as-presentation',
           'nativeLookupVerified': False, 'slotSelection': 'runtime-appRand-modulo', 'roleMapping': 'native-q4-static-routes',
@@ -291,7 +291,7 @@ def prepare(root, recipe_path):
                     'gainRadiusRandomSpatialPolicy': 'native numbers carried (npcgrp floats by native offset, ALAudio.int sections); '
                                                      'output attenuation unproved'},
         'limits': ['Original table names, fields, global ordinals and full raw rows are retained; empty strings stay empty and are never defaulted.',
-                   'Role names follow the statically proved Q4 routes; npcgrp sound_vol/sound_radius decoded labels are swapped and are exposed only through nativeNumeric (soundRadius/soundVolume/soundRandom).',
+                   'Role names follow the statically proved Q4 routes.',
                    'Group-less table strings admit only a unique package-plus-leaf candidate; that is not native name resolution.',
                    'Existing original WAV bytes are copied unchanged. No re-export, resampling, downmixing or decode is performed.',
                    'No onset, slot choice, probability, gain, attenuation or gameplay hit rule is decided by this dependency package.']}

@@ -9,7 +9,7 @@ from collections import Counter
 from actors.effect_bundle_packing import native_class_closure, pack_items_by_class_closure
 from actors.emitter_feature_coverage import read_emitter_feature_rules, unported_emitter_feature_reasons
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS, GAP_STATUS, TRANSIENT_FAILURES
-from actors.npc_store_records import file_output_record
+from actors.actor_store_files import file_output_record
 from actors.path_free_messages import path_free_reason
 from actors.skill_binding_table import (DISPATCH_CANDIDATE_STATUSES, EFFECT_BUNDLE_CLASS_LIMIT_REASON_PREFIX, NO_EXACT_SKILLSOUND_ROW_REASON,
                                         REVIEWED_SOURCE_DISPATCH_STATUS, SKILLS_GAP_ROW_STEP, VISUAL_ROOT_STATUS, DecodedSkillTables,
@@ -24,7 +24,7 @@ from actors.skill_source_dispatch_unit import SkillSourceDispatchUnits
 from actors.skill_unit_inventory import skill_root_key
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
-from native_catalog.effects import UELIB_SHA256, SourcePackages, skill_actions
+from native_catalog.unreal_class_sources import UELIB_SHA256, SourcePackages, skill_actions
 from native_catalog.ue2 import FormatError
 from native_effect_bundle import migrate_effect_bundle
 from native_assets_lib.class_default_inheritance import MAX_CLASSES

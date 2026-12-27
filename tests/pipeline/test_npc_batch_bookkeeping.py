@@ -30,10 +30,10 @@ OTHER_ARCHIVE_BYTES = b'other archive bytes'
 
 
 class AlphaRefusingConverter(FakeConverter):
-    def convert(self, request):
+    def convert(self, request, *, bound_tables_by_name):
         if request['object'] == REFUSED_MESH_OBJECT:
             raise ValueError(REFUSAL_MESSAGE)
-        return super().convert(request)
+        return super().convert(request, bound_tables_by_name=bound_tables_by_name)
 
 
 def records_sorted_by_id(records):

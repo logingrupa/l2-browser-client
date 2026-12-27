@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from actors.actor_census import SOUND_PACKAGE_SUFFIXES, TEXTURE_PACKAGE_SUFFIXES, ActorPackageCensus
+from actors.actor_package_census import SOUND_PACKAGE_SUFFIXES, TEXTURE_PACKAGE_SUFFIXES, ActorPackageCensus
 from actors.actor_unit_inventory import (ACTOR_UNIT_CENSUS_RELATIVE_PATH, CONVERTIBLE_UNIT_STATUS, NO_MESH_IN_ROW_REASON, NPC_MODEL_UNIT_KIND,
                                          NPC_PART_NAME, conversion_unit_key, model_record_capacity, decoded_table_identity)
 from actors.npc_batch_planning import read_census_and_npc_tables
@@ -10,13 +10,15 @@ from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERT
                                  SOUND_PACKAGE_NOT_IN_CLIENT_STATUS, SOUND_PACKAGE_REFUSED_STATUS, animation_reference_gap_reason,
                                  label_npc_sound_identities, npc_effect_binding_record, npc_model_request, npc_profile_recipe, npc_sound_references,
                                  package_stem, serialized_animation_reference)
-from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, file_output_record, profile_bundle_store_files_and_record,
+from actors.actor_store_files import file_output_record
+from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,
                                       profile_record_npc_ids)
 from actors.path_free_messages import path_free_reason
 from data.lane_unit_outcomes import StepGapRowReplacements
 from native_actor_profiles import MAXIMUM_NPC_PROFILE_BUNDLES, migrate_npc_profiles, npc_profile_tool_pins
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_catalog.tables import decode_table
 from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_record_replacement import catalog_with_records_replaced
@@ -116,7 +118,7 @@ class NpcConversionRun:
         unit_key = conversion_unit_key(NPC_MODEL_UNIT_KIND, selection)
         unit = self.units_by_key.get(unit_key)
         if unit is None:
-            raise ConvertActorsError(f'{npc_key} names unit {unit_key}, which {ACTOR_UNIT_CENSUS_RELATIVE_PATH} does not hold; rerun actor_census.py')
+            raise ConvertActorsError(f'{npc_key} names unit {unit_key}, which {ACTOR_UNIT_CENSUS_RELATIVE_PATH} does not hold; rerun the actor census')
         if unit['status'] != CONVERTIBLE_UNIT_STATUS:
             return self.census_gap_model_outcome(npc_key, unit_key, selection, unit['reason'], unit['sourceIdentity'])
         inputs, request, config, fingerprint = self.convertible_model_unit_work(unit)
@@ -129,7 +131,8 @@ class NpcConversionRun:
             animation_reference = serialized_animation_reference(package, mesh_export)
             reason = animation_reference_gap_reason(animation_reference, package.package_name)
             if reason is None:
-                result = self.converter.convert({**request, 'animation': animation_reference})
+                result = self.converter.convert({**request, 'animation': animation_reference},
+                                                 bound_tables_by_name={NPCGRP_TABLE_LAYOUT.name: self.npcgrp})
         except TRANSIENT_FAILURES as error:
             return self.unit_outcome(self.model_ledger, unit_key, FAILED_STATUS, self.path_free_reason(error), False)
         except ReferenceClientLockError:

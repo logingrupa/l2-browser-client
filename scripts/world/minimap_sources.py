@@ -1,6 +1,8 @@
 import re
 from typing import NamedTuple
 
+from native_catalog.table_layouts.huntingzone_table_layout import HUNTINGZONE_TABLE_LAYOUT
+from native_catalog.table_layouts.zonename_table_layout import ZONENAME_TABLE_LAYOUT
 from native_catalog.tables import decode_table
 from native_store.unit_ledger import process_reference_client_lock
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
@@ -8,7 +10,7 @@ from world.minimap_join import HUNTINGZONE_TABLE_ROLE, ZONE_NAME_PACKAGE_ROLE, Z
 
 MINIMAP_TILE_PACKAGE_PATHS = {ZONE_NAME_PACKAGE_ROLE: 'systextures/l2zonename.utx'}
 MINIMAP_TABLE_PATHS = {ZONENAME_TABLE_ROLE: 'system/zonename-e.dat', HUNTINGZONE_TABLE_ROLE: 'system/huntingzone-e.dat'}
-MINIMAP_TABLE_LAYOUTS = {ZONENAME_TABLE_ROLE: 'zonename', HUNTINGZONE_TABLE_ROLE: 'huntingzone'}
+MINIMAP_TABLE_LAYOUTS = {ZONENAME_TABLE_ROLE: ZONENAME_TABLE_LAYOUT, HUNTINGZONE_TABLE_ROLE: HUNTINGZONE_TABLE_LAYOUT}
 LOCKED_TILE_MAP_PATTERN = re.compile(r'^maps/(?P<tile_id>\d{2}_\d{2})\.unr$')
 LOCK_EQUAL_CLASS = 'equal'
 
@@ -40,6 +42,6 @@ def decoded_table_rows(client, role):
     record_lists = [value for value in decoded['data'].values() if isinstance(value, list)]
     if len(record_lists) != 1:
         raise MinimapSourceError(f'decoded {decoded["source"]} has {len(record_lists)} record lists, expected 1')
-    return {'table': MINIMAP_TABLE_LAYOUTS[role], 'path': decoded['source'], 'sha256': decoded['sourceSha256'], 'rows': record_lists[0]}
+    return {'table': MINIMAP_TABLE_LAYOUTS[role].name, 'path': decoded['source'], 'sha256': decoded['sourceSha256'], 'rows': record_lists[0]}
 
 

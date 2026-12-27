@@ -1,7 +1,7 @@
 from functools import lru_cache
 import xml.etree.ElementTree as ET
 
-from native_catalog.table_layout_pins import MTX_DEFINITION_EVIDENCE
+from native_catalog.table_format_pins import MTX_DEFINITION_EVIDENCE
 from native_catalog.tables import SCHEMA_ROOT, checked_bytes
 
 SCALAR_FIELD_READERS = frozenset({'UINT', 'INT', 'UCHAR', 'USHORT', 'SHORT', 'UBYTE', 'FLOAT', 'UNICODE', 'ASCF', 'CNTR', 'RGBA'})

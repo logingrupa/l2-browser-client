@@ -1,5 +1,4 @@
 import copy
-import json
 from pathlib import Path
 import sys
 import tempfile
@@ -7,9 +6,9 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tests' / 'pipeline'))
-from native_catalog.cli import file_hash, json_bytes
-from native_catalog.effects import (SourcePackages, extract, merge_properties,
-    parse_uc, parse_value, read_class_defaults, references, select_skill_rows, skill_actions, verify, UELIB)
+from native_catalog.client_package_files import file_hash, json_bytes
+from native_catalog.effects import extract, select_skill_rows, verify
+from native_catalog.unreal_class_sources import SourcePackages, merge_properties, parse_uc, parse_value, read_class_defaults, references, skill_actions, UELIB
 from native_catalog.ue2 import FormatError
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
 from reference_client_lock_fixture import lock_client_as_reference_root

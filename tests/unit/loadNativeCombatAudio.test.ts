@@ -46,6 +46,18 @@ describe("combat bundle loader", () => {
     expect(() => parseNativeCombatManifest(wrong, "c".repeat(64), "actor-sounds:character:0")).toThrow("differs from its admitted dependency");
   });
 
+  it("reads a skill explosion member selection with its volume and radius and refuses a role outside the builder roles", () => {
+    const explosionManifest = (role: string) => ({ ...manifest("b".repeat(64)), selections: [{ id: "skill-sound-row-5-skillsoundgrp-explosion-member-0",
+      kind: "skill", label: "skillsoundgrp row 5 (skill 6 level 1) explosion member 0", table: "skillsoundgrp", rowOrdinal: 5, skillId: 6, level: 1,
+      numeric: { soundVolume: 250, soundRadius: 80 },
+      roles: { [role]: { field: "spelleffect_sound_3", slots: [{ index: 0, reference: "SkillSound.wind_strike_explotion", status: "unique-package-leaf-candidate",
+        dependencyId: null, sourcePointer: "/data/skillsound/5/spelleffect_sound_3" }] } } }] });
+    const explosion = parseNativeCombatManifest(explosionManifest("explosion"), "c".repeat(64), "actor-sounds:skill-sound-row:5").selections[0]!;
+    expect([explosion.kind, explosion.skillId, explosion.level, explosion.numeric]).toEqual(["skill", 6, 1, { soundVolume: 250, soundRadius: 80 }]);
+    expect(explosion.roles.explosion!.unadmitted).toEqual([{ index: 0, reference: "SkillSound.wind_strike_explotion", status: "unique-package-leaf-candidate" }]);
+    expect(() => parseNativeCombatManifest(explosionManifest("impact"), "c".repeat(64), "actor-sounds:skill-sound-row:5")).toThrow("Unsupported combat role");
+  });
+
   it("reads the pinned [CharSound] Random, Vol and Radius numbers from the manifest config and none without a config", () => {
     const parsed = parseNativeCombatManifest(manifest("b".repeat(64), characterSoundConfig(servedCharacterSoundRecords)), "c".repeat(64), "actor-sounds:character:0");
     expect([...parsed.configNumbers]).toEqual([["charsound.random", 50], ["charsound.vol", 250], ["charsound.radius", 30]]);

@@ -3,7 +3,7 @@ from pathlib import Path, PurePosixPath
 import struct
 import tempfile
 
-from actors.actor_census import ActorPackageCensus, lock_skeletal_package_paths
+from actors.actor_package_census import ActorPackageCensus, lock_skeletal_package_paths
 from native_assets_lib.skill_audio_bundle import REFERENCE_FIELDS
 from reference_client_guard import require_reference_client
 from reference_client_lock_fixture import lock_client_as_checked_conversion_root

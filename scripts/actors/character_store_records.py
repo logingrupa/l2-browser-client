@@ -2,7 +2,7 @@ import json
 import math
 import re
 
-from actors.npc_store_records import native_resource_store_path
+from actors.actor_store_files import native_resource_store_path
 from native_store.catalog_record_replacement import catalog_with_records_replaced, write_catalog_without_record
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.guard_clauses import require_condition

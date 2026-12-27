@@ -10,8 +10,8 @@ const greaterMusverenSourcePointer = "/npcgrp/1431";
 const greaterMusverenServedManifest = { schemaVersion: 1, kind: "native-combat-audio-dependencies", sounds: [],
   selections: [{ id: "npc-21622-npcgrp", kind: "actor", label: "Greater Musveren", table: "npcgrp", rowOrdinal: 1431,
     numeric: { soundRadius: 50, soundVolume: 250, soundRandom: 70 },
-    numericSource: { soundRadius: { decodedField: "sound_vol", sourcePointer: `${greaterMusverenSourcePointer}/sound_vol` },
-      soundVolume: { decodedField: "sound_radius", sourcePointer: `${greaterMusverenSourcePointer}/sound_radius` },
+    numericSource: { soundRadius: { decodedField: "sound_radius", sourcePointer: `${greaterMusverenSourcePointer}/sound_radius` },
+      soundVolume: { decodedField: "sound_vol", sourcePointer: `${greaterMusverenSourcePointer}/sound_vol` },
       soundRandom: { decodedField: "sound_random", sourcePointer: `${greaterMusverenSourcePointer}/sound_random` } },
     roles: { attackItem: { field: "attack_sound1", slots: [{ index: 0, reference: "", status: "empty", dependencyId: null,
       sourcePointer: `${greaterMusverenSourcePointer}/attack_sound1/0` }] } } }] };

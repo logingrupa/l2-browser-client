@@ -15,6 +15,10 @@ ADAPTERS = frozenset(('assets', 'migration', 'environment', 'sounds'))
 HASH = re.compile(r'[a-f0-9]{64}')
 ID = re.compile(r'[a-z0-9][a-z0-9-]{0,79}')
 COMMON_LIMIT = 'Offline conversion coverage only; no browser staging, world playback, Editor acceptance or native parity is established.'
+ADAPTERS_THAT_DECODE_RECIPE_BOUND_TABLES = frozenset(('assets', 'migration'))
+RECIPE_BOUND_TABLES_MODULE = 'native_assets_lib.recipe_bound_tables'
+ADAPTER_SCRIPT_BY_NAME = {'assets': 'native_asset_recipe_batch.py', 'migration': 'native_migration.py',
+                          'environment': 'export-native-environment.py', 'sounds': 'export-native-sounds.py'}
 
 
 def require(value, message):
@@ -126,7 +130,12 @@ def adapter_pins(name):
         require(actual == native_assets.UMODEL_SHA256, 'UModel differs from pinned converter tool')
         result['tool:UEViewer-UModel-build1590'] = actual
         files.add('scripts/native_assets.py')
-    if name == 'migration':
+    if name in ADAPTERS_THAT_DECODE_RECIPE_BOUND_TABLES:
+        from native_store.converter_source_closure import process_converter_sources_sha256
+        result['fingerprint:recipe-bound-tables'] = process_converter_sources_sha256((RECIPE_BOUND_TABLES_MODULE,))
+    if name == 'assets':
+        files.add('scripts/' + ADAPTER_SCRIPT_BY_NAME['assets'])
+    elif name == 'migration':
         files.update('scripts/' + item for item in ('native_migration.py', 'native_source_stage.py', 'native_actor_profiles.py',
             'native_texture_validation.py', 'validate-native-gltf.mjs'))
     elif name == 'sounds':
@@ -144,12 +153,10 @@ def command(job, source_root, source_lock, output, project_root=ROOT):
     name = job['adapter']
     recipe_paths(job, project_root)
     recipe = str(child(project_root, job['recipe'])) if 'recipe' in job else None
-    script = {'assets': 'native_assets.py', 'migration': 'native_migration.py', 'environment': 'export-native-environment.py',
-              'sounds': 'export-native-sounds.py'}[name]
-    argv = [sys.executable, '-B', str(child(project_root, 'scripts/' + script))]
+    argv = [sys.executable, '-B', str(child(project_root, 'scripts/' + ADAPTER_SCRIPT_BY_NAME[name]))]
     source_root, source_lock, output = map(lambda value: str(Path(value).absolute()), (source_root, source_lock, output))
     if name == 'assets':
-        return argv + ['batch', recipe, '--client', source_root, '--output', output]
+        return argv + [recipe, '--client', source_root, '--output', output]
     if name == 'migration':
         require(child(project_root, read_json(recipe)['sourceManifest']).resolve() == Path(source_lock).resolve(),
                 'Legacy migration source lock differs from the selected batch source')
@@ -219,17 +226,14 @@ def _asset(output, relative, pins, dependencies, expected_request=None):
     return manifest, products
 
 
-def _assets(job, output, pins, project_root):
+def _assets(job, output, source_root, pins, project_root):
     import native_assets
-    requests = read_json(child(project_root, job['recipe']))
-    require(isinstance(requests, list) and 0 < len(requests) <= 4096, 'Asset recipe must contain bounded requests')
+    from native_assets_lib.recipe_bound_tables import checked_recipe_requests, decode_recipe_bound_tables
+    requests = checked_recipe_requests(read_json(child(project_root, job['recipe'])), job['recipe'])
+    bound_tables_by_name = decode_recipe_bound_tables(source_root, requests)
     products, dependencies, counts, limits = [], {}, Counter(), []
     for request in requests:
-        require(isinstance(request, dict), 'Invalid asset request')
-        request = {key: value for key, value in request.items() if value is not None}
-        key = native_assets.sha(native_assets.json_bytes({'request': request, 'implementation': native_assets.implementation_hash(),
-                                                         'umodel': native_assets.UMODEL_SHA256}))
-        index = 'index/' + key + '.json'
+        index = 'index/' + native_assets.converter_cache_key(request, bound_tables_by_name) + '.json'
         record = read_json(child(output, index))
         directory = record.get('directory')
         require(isinstance(directory, str) and HASH.fullmatch(directory), 'Invalid content-addressed asset directory')
@@ -408,7 +412,7 @@ def _result(status, counts, products, dependencies, unsupported, limits):
             'limits': list(dict.fromkeys([COMMON_LIMIT, *limits]))}
 
 
-def collect(job, output, source_lock, project_root=ROOT):
+def collect(job, output, source_root, source_lock, project_root=ROOT):
     validate_job(job)
     output = Path(output).absolute()
     reject_links(output)
@@ -417,7 +421,7 @@ def collect(job, output, source_lock, project_root=ROOT):
         for path in output.rglob('*'):
             reject_links(path)
         pins = _lock(source_lock)
-        if job['adapter'] == 'assets': return _assets(job, output, pins, project_root)
+        if job['adapter'] == 'assets': return _assets(job, output, source_root, pins, project_root)
         if job['adapter'] == 'environment': return _environment(job, output, pins)
         if job['adapter'] == 'migration': return _migration(job, output, pins, source_lock, project_root)
         return _sounds(job, output, pins, source_lock, project_root)

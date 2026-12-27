@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import stage_native_runtime as staging
 from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
-from native_catalog.cli import json_bytes as profile_json_bytes
+from native_catalog.client_package_files import json_bytes as profile_json_bytes
 
 
 def sha(payload):
