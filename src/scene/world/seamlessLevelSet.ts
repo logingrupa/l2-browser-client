@@ -1,6 +1,6 @@
 import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 import {
-  advanceSeamlessAnchor, chooseSeamlessRequest, seamlessCatchUpOffsets, seamlessSlideCornerIndices, seededSeamlessAnchor, type SeamlessAnchorState,
+  advanceSeamlessAnchor, chooseSeamlessRequest, clearSeamlessRequest, seamlessCatchUpOffsets, seamlessSlideCornerIndices, seededSeamlessAnchor, type SeamlessAnchorState,
   type SeamlessHorizontalPosition, type SeamlessRequestDirection,
 } from "./seamlessLevelAnchor";
 import { seamlessIndexInTable, seamlessIndexTileId, seamlessMapIndexOf, type SeamlessMapIndex } from "../../shared/seamlessMapIndex";
@@ -78,12 +78,14 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
     Math.abs(currentX - level.terrainX) > purgeDistance.value || Math.abs(currentY - level.terrainY) > purgeDistance.value;
   const isWithinPurgeDistance = (level: AttachedLevel) => !isBeyondPurgeDistance(level);
 
-  const settlePendingWhenAdmitted = () => {
-    if (anchor.primary === null && anchor.secondary === null) return;
-    if (!isAdmittedOrAbsent(anchor.primary) || !isAdmittedOrAbsent(anchor.secondary)) return;
-    if (!seamlessSlideCornerIndices(anchor).every(isAdmittedIndex)) return;
-    advanceSeamlessAnchor(anchor);
-    changeRevision += 1;
+  const isFailedIndex = (index: SeamlessMapIndex | null) => index !== null && failedTileIds.has(seamlessIndexTileId(index));
+  const settlePendingRequest = (): boolean => {
+    if (anchor.primary === null && anchor.secondary === null) return false;
+    if (isFailedIndex(anchor.primary) || isFailedIndex(anchor.secondary)) { clearSeamlessRequest(anchor); return true; }
+    if (!isAdmittedOrAbsent(anchor.primary) || !isAdmittedOrAbsent(anchor.secondary)) return false;
+    if (seamlessSlideCornerIndices(anchor).every(isAdmittedIndex)) advanceSeamlessAnchor(anchor);
+    else clearSeamlessRequest(anchor);
+    return true;
   };
   const purgeDistantLevels = () => {
     if (!attached.some(isBeyondPurgeDistance)) return;
@@ -118,8 +120,10 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
       pawnPosition.y = currentY;
       purgeDistantLevels();
       seamlessMapIndexOf(currentX, currentY, pawnIndex);
-      if (chooseSeamlessRequest(pawnPosition, anchor)) changeRevision += 1;
-      settlePendingWhenAdmitted();
+      const directionBefore = anchor.direction, anchorXBefore = anchor.anchorX, anchorYBefore = anchor.anchorY;
+      chooseSeamlessRequest(pawnPosition, anchor);
+      settlePendingRequest();
+      if (anchor.direction !== directionBefore || anchor.anchorX !== anchorXBefore || anchor.anchorY !== anchorYBefore) changeRevision += 1;
       requestCatchUpTiles();
     },
     tileReady(tileId, terrainLocation) {
@@ -130,7 +134,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
           .sort((left, right) => squaredDistance(left) - squaredDistance(right)).slice(0, attachedLimit.value);
         refreshAdmitted();
       }
-      settlePendingWhenAdmitted();
+      if (settlePendingRequest()) changeRevision += 1;
     },
     tileFailed(tileId) {
       failedTileIds.add(tileId);
@@ -141,7 +145,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
       return {
         mainTileId, attachedTileIds: attached.map(level => level.tileId), requestedTileIds: requestedTileIds(),
         anchor: anchorPosition(), phase: { x: anchor.phaseX, y: anchor.phaseY }, pending,
-        gaps: [...failedTileIds].filter(tileId => requestedTileIds().includes(tileId)).sort().map(tileId => `${seamlessLevelLoadFailureGapPrefix}${tileId}`),
+        gaps: [...failedTileIds].sort().map(tileId => `${seamlessLevelLoadFailureGapPrefix}${tileId}`),
       };
     },
   };

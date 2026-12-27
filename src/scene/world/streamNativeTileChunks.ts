@@ -99,7 +99,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
       const admittedTileIds = [...levelSet.admittedTileIds()].sort(), requestedTileIds = levelSet.requestedTileIds();
       for (const attachedTileId of levelSet.attachedTileIds()) everAttachedTileIds.add(attachedTileId);
       const pendingTileIds = requestedTileIds.filter(requestedTileId => !failedTileIds.has(requestedTileId));
-      const unavailableTileIds = requestedTileIds.filter(requestedTileId => failedTileIds.has(requestedTileId));
+      const unavailableTileIds = [...failedTileIds].sort();
       const detachedTileIds = [...everAttachedTileIds].filter(attachedTileId => !admittedTileIds.includes(attachedTileId) && !requestedTileIds.includes(attachedTileId)).sort();
       return { ownerTileId: tileId, attachedTileIds: levelSet.attachedTileIds(), anchor: levelSet.anchor(), mainTerrain: selected.terrainPlacement,
         pendingTileIds, unavailableTileIds, detachedTileIds,

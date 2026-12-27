@@ -257,6 +257,20 @@ describe("streamed native tile chunks", () => {
     section.dispose();
   });
 
+  it("keeps an unreadable slide tile unavailable in the level scope after the level set clears its request, and reads it only once (SM-2 R9, q9)", async () => {
+    anchorLocation = tileCentreAnchor;
+    const section = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0")]);
+    const renderFrame = () => scene.onBeforeRenderObservable.notifyObservers(scene);
+    focus = worldAtSource(16384, 90200);
+    renderFrame();
+    await vi.waitFor(() => expect(section.inspection().residency!.levelSet.gaps).toEqual([`seamless-level-load-failure-unresolved:${unreadableNeighbourTileId}`]));
+    for (let frame = 0; frame < 3; frame += 1) renderFrame();
+    expect(section.inspection().residency!.levelSet).toMatchObject({ anchor: { x: 16384, y: 81920 }, pending: null, requestedTileIds: [] });
+    expect(setLevelScope).toHaveBeenLastCalledWith(expect.objectContaining({ pendingTileIds: [], unavailableTileIds: [unreadableNeighbourTileId] }));
+    expect(vi.mocked(readResidencyTile).mock.calls.map(([tileId]) => tileId)).toEqual([selectedTileId, unreadableNeighbourTileId]);
+    section.dispose();
+  });
+
   it("lists a tile whose chunk ownership leaves the tile as a streamed tile gap and keeps the section", async () => {
     anchorLocation = tileCentreAnchor;
     const readTile = vi.mocked(readResidencyTile).getMockImplementation()!;

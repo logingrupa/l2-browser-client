@@ -90,6 +90,10 @@ export function advanceSeamlessAnchor(state: SeamlessAnchorState): void {
   const advancedAnchor = Math.fround(anchorOf(state, axis) + step * anchorStep.value);
   if (axis === "x") { state.anchorX = advancedAnchor; state.phaseX = advancedPhase; }
   else { state.anchorY = advancedAnchor; state.phaseY = advancedPhase; }
+  clearSeamlessRequest(state);
+}
+
+export function clearSeamlessRequest(state: SeamlessAnchorState): void {
   state.direction = null;
   state.primary = null;
   state.secondary = null;
