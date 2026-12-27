@@ -119,6 +119,17 @@ class ConvertTableUnitTests(unittest.TestCase):
             self.assertEqual(self.convert_with_payload(payload)['status'], 'skipped-sealed')
         self.assertEqual(self.catalog_path.read_bytes(), catalog_bytes)
 
+    def test_a_resealed_table_whose_decode_changed_replaces_its_catalog_record_and_keeps_the_earlier_manifest(self):
+        self.convert_with_payload(synthetic_npcname_payload([(17, b'Same NAME')]))
+        [earlier_record] = self.tables_records()
+        resealing_ledger = UnitLedger(lane_work_root(self.project_root, 'data-ui'), 'decode', DECODE_TABLE_ALGORITHM_VERSION + 1)
+        with patch('native_catalog.tables.decode413', return_value=('fixture', synthetic_npcname_payload([(17, b'Same NAME'), (99, b'Other')]))):
+            result = convert_table_unit(self.project_root, self.client_access, 'npcname-e', self.output_root, resealing_ledger, self.links)
+        [record] = self.tables_records()
+        self.assertEqual((result['status'], record['recordCount']), ('decoded', 2))
+        self.assertNotEqual(record['manifestSha256'], earlier_record['manifestSha256'])
+        self.assertTrue((self.output_root / earlier_record['manifest'].removeprefix('/l2/')).is_file())
+
     def test_an_unpaired_utf16_surrogate_becomes_a_decode_failed_gap_row_without_a_manifest(self):
         result = self.convert_with_payload(encoded_npcname_payload([(17, UNPAIRED_SURROGATE_WIDE_ASCF)]))
         self.assertEqual(result, {'unit': 'table:npcname-e', 'status': 'gap', 'reason': 'decode-failed:UnicodeDecodeError'})

@@ -4,7 +4,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from hash_reference_client_tree import canonical_json_bytes
-from native_store.catalog_writer import add_store_file, merge_catalog_slice, read_store_catalog, write_store
+from native_store.catalog_record_replacement import catalog_with_records_replaced
+from native_store.catalog_writer import add_store_file, read_store_catalog, write_store
 from native_store.verified_file_writes import sha256_hex
 from native_store.gap_rows import read_gap_rows, sorted_gap_rows, write_gap_rows
 from native_store.unit_ledger import RECEIPT_RECORD_NAME
@@ -68,7 +69,7 @@ def replace_unit_gap_row(project_root, ledger, unit_key, gap_row):
 
 def write_pinned_manifest_to_store(output_root, slice_name, record, manifest_relative, manifest_bytes, capacity):
     catalog, before = read_store_catalog(output_root)
-    merged = merge_catalog_slice(catalog, slice_name, record, capacity)
+    merged = catalog_with_records_replaced(catalog, slice_name, [record], capacity)
     merged[slice_name] = sorted(merged[slice_name], key=lambda existing: existing['id'])
     files = {}
     add_store_file(files, manifest_relative, manifest_bytes)
