@@ -4,7 +4,7 @@ import { armorChestFieldTwoItemsReason, confirmArmorCellPackage, getMeshTypeUser
   readArmorMeshTypeOfProfile, resolveArmorRenderSlots, type ArmorMeshTypeOfProfile, type ArmorRenderSlotCell, type ArmorRenderSlotRead,
 } from "../../src/assets/native/nativeArmorRenderSlots";
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
-import { userItemFieldWriterUnverifiedGap } from "../../src/assets/native/nativeWeaponAttachSlot";
+import { userItemFieldWriterUnverifiedGap } from "../../src/assets/native/nativeEquipmentGapNames";
 import type { EquipmentSlot } from "../../src/world/worldTypes";
 
 const integrationCatalogPath = "C:/Users/rolan/.t3/worktrees/l2-browser-client/autonomous-roadmap/artifacts/lane-store/integration/l2/catalog.json";
@@ -144,6 +144,15 @@ describe("armor render slots", () => {
     const chest = slotsOf({ "body-part:10": 22 }, maleFighter, { 22: armorLookup(22, 10, new Map([[0, pinnedItem22MaleFighter]])) })[2] as ArmorRenderSlotCell;
     expect(confirmArmorCellPackage(chest, { sourceObject: "Fighter.MFighter_m001_u", materialZeroObject: "MFighter.UpBody.MFighter_m001_t04_u" }))
       .toEqual({ status: "default", slot: 2, itemId: 22, reason: "armor-texture-group-resolution-unverified:22:0" });
+  });
+
+  it("refuses a material 0 group that differs from the armorgrp texture group, and a group the package omits", () => {
+    const groupedTexture = armorLookup(22, 10, new Map([[0, servedPrimary(0, [cell(0, "Fighter.MFighter_m001_u", "MFighter.UpBody.MFighter_m001_t04_u")])]]));
+    const chest = slotsOf({ "body-part:10": 22 }, maleFighter, { 22: groupedTexture })[2] as ArmorRenderSlotCell;
+    expect(() => confirmArmorCellPackage(chest, { sourceObject: "Fighter.MFighter_m001_u", materialZeroObject: "MFighter.Boots.MFighter_m001_t04_u" }))
+      .toThrow("material slot 0 is MFighter.Boots.MFighter_m001_t04_u, but the served primaryTexture is MFighter.UpBody.MFighter_m001_t04_u.");
+    expect(() => confirmArmorCellPackage(chest, { sourceObject: "Fighter.MFighter_m001_u", materialZeroObject: "MFighter.MFighter_m001_t04_u" }))
+      .toThrow("material slot 0 is MFighter.MFighter_m001_t04_u, but the served primaryTexture is MFighter.UpBody.MFighter_m001_t04_u.");
   });
 
   it(`keeps the default with mesh-texture-pairing-undecoded on every slot items 60 and 6408 cover, as ${itemCensusPath} names them today`, () => {

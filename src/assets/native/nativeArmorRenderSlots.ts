@@ -2,15 +2,14 @@ import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes"
 import type { NativeArmorMeshTypeCell, NativeArmorMeshTypeRead } from "./nativeArmorMeshType";
 import { parseItemModelRecordId, type NativeCatalogLookup, type NativeItemCatalogRecord } from "./nativeCatalogIndex";
 import { equippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
+import { equipmentSlotMeaningUndecodedReasonPrefix, userItemFieldWriterUnverifiedGap } from "./nativeEquipmentGapNames";
 import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
 import { isWeaponHandSlot } from "./nativeWeaponAnimType";
-import { userItemFieldWriterUnverifiedGap } from "./nativeWeaponAttachSlot";
 import { playerMeshTypeOfClass } from "./playerMeshTypeOfClass";
 
 export const armorRenderSlots = [0, 1, 2, 3] as const;
 export type ArmorRenderSlot = typeof armorRenderSlots[number];
 
-export const equipmentSlotMeaningUndecodedReasonPrefix = "equipment-slot-meaning-undecoded:";
 export const armorMeshTypeClassUnmappedReasonPrefix = "armor-mesh-type-class-unmapped:";
 export const getMeshTypeUserIdsUnwiredGap = "get-mesh-type-user-ids-unwired";
 export const getPcMeshNameHardCodedSwapsNotRunGap = "get-pc-mesh-name-hard-coded-swaps-not-run";
@@ -211,9 +210,10 @@ function sameObjectName(left: string, right: string): boolean {
   return left.toLowerCase() === right.toLowerCase();
 }
 
-function packageAndObjectName(objectPath: string): string {
-  const segments = objectPath.toLowerCase().split(".");
-  return `${segments[0]}.${segments[segments.length - 1]}`;
+function isGroupOmittedFromArmorTexture(materialZero: string, primaryTexture: string): boolean {
+  const materialSegments = materialZero.toLowerCase().split("."), textureSegments = primaryTexture.toLowerCase().split(".");
+  return textureSegments.length === 2 && materialSegments.length >= 3 && materialSegments[0] === textureSegments[0]
+    && materialSegments[materialSegments.length - 1] === textureSegments[1];
 }
 
 export function confirmArmorCellPackage(cell: ArmorRenderSlotCell, identity: ArmorCellPackageIdentity): ArmorRenderSlotCell | ArmorRenderSlotDefault {
@@ -225,7 +225,7 @@ export function confirmArmorCellPackage(cell: ArmorRenderSlotCell, identity: Arm
   if (materialZero === null && primaryTexture === null) return cell;
   if (materialZero !== null && primaryTexture !== null) {
     if (sameObjectName(materialZero, primaryTexture)) return cell;
-    if (packageAndObjectName(materialZero) === packageAndObjectName(primaryTexture)) {
+    if (isGroupOmittedFromArmorTexture(materialZero, primaryTexture)) {
       return { status: "default", slot, itemId, reason: `armor-texture-group-resolution-unverified:${itemId}:${element}` };
     }
   }

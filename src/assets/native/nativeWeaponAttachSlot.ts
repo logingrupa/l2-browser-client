@@ -1,6 +1,7 @@
 import { throwAttackPlayableClipCodeOnlyReason } from "../../animation/meleeAttackAction";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import type { ActorClassDefaultBoneProperty } from "./nativeCharacterBoneAnchor";
+import { userItemFieldWriterUnverifiedGap } from "./nativeEquipmentGapNames";
 import { equippedHandFieldItems, type EquippedHandSlotItem } from "./nativeWeaponAnimType";
 import type { WeaponHandnessOfItem, WeaponHandnessRecord } from "./weapongrpHandness";
 
@@ -78,7 +79,6 @@ const weaponHideRightHandThrowUnportedText = `weapon-hide-right-hand-throw-unpor
   + ` and Pawn.AnimEnd clear both, nothing sets 0x200 (EQ-2 q8 7e7f1f06); the throw clip path is ${throwAttackPlayableClipCodeOnlyReason}`;
 
 const weaponHideRightHandThrowUnportedGap = "weapon-hide-right-hand-throw-unported";
-export const userItemFieldWriterUnverifiedGap = "user-item-field-writer-unverified";
 
 export const weaponAttachRouteNamedGapsOfSlot: Readonly<Record<WeaponAttachRenderSlot, readonly string[]>> = {
   10: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap, weaponSlotSkinLastTextureUnportedGap],

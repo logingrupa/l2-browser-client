@@ -1,8 +1,8 @@
 import type { AssetPackage } from "../package/readAssetPackage";
-import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeArmorRenderSlots";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import { describeNativeCatalogLookup, parseItemModelRecordId, type NativeCatalogLookup } from "./nativeCatalogIndex";
 import { resolveNativeCharacterBoneAnchor, type BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
+import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeEquipmentGapNames";
 import { sortedEquippedHandSlotItemIds } from "./nativeWeaponAnimType";
 import { resolveWeaponAttachRenderSlots, type WeaponAttachIdMode, type WeaponAttachRenderSlot,
   type WeaponAttachRenderSlotRoute } from "./nativeWeaponAttachSlot";
