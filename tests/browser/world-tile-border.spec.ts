@@ -1,131 +1,171 @@
 import { expect, test, type Page } from "@playwright/test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { desktopViewport } from "./browserViewports";
+import { seamlessTileIdOf, seamlessTileSourceRectangle } from "../../src/shared/seamlessMapIndex";
+import {
+  sm1BspRestCentreZ, sm1FloorMissWalk, sm1LegEndWindow, sm1SeamWalks, sm1WalkFileStem, type Sm1Walk, type Sm1WalkLeg,
+} from "../fixtures/movement/sm1BorderWalkFixtures";
+import { desktopAndLandscapePhoneDevices, expectNoHorizontalScrollOnPortraitPhone } from "./browserViewports";
+import {
+  borderPlacementSettleTimeout, borderTileLoadTimeout, cellOwningPosition, currentFloorMiss, openBorderTile, placePawn, readServedBorderTiles, settleLevelSet,
+  walkLeg, type SampledLeg, type ServedBorderTile, type SettledLevel,
+} from "./support/tileBorderWalkPage";
+import {
+  borderQuadEdgeBitsServed, lastVertexCoordinate, reachedLegEnd, seamCrossingFindings, tileBorderFallFindings, tileSeamStrip, windowFinding, type BorderWalkFloorMiss,
+} from "./support/tileBorderWalkRules";
 
-interface TileCatalogRecord { readonly id: string }
-interface PlanarPoint { readonly x: number; readonly z: number }
-interface BorderHop {
-  readonly from: PlanarPoint;
-  readonly to: PlanarPoint;
-  readonly offsetMetres: number;
-  readonly focusTileId: string | null;
-  readonly playerHeight: number;
-  readonly surfaceHeight: number | null;
-}
 interface MovementRuleRow { readonly id: string; readonly value: number }
 
-const laneName = "world";
-const laneCatalogPath = resolve("artifacts/lane-store", laneName, "l2/catalog.json");
-const laneCatalog: { tiles?: TileCatalogRecord[] } | null = existsSync(laneCatalogPath) ? JSON.parse(readFileSync(laneCatalogPath, "utf8")) : null;
-const tileGridPosition = (tileId: string) => tileId.split("_").map(Number) as [number, number];
-const sharesTileBorder = (first: string, second: string) => {
-  const [firstColumn, firstRow] = tileGridPosition(first), [secondColumn, secondRow] = tileGridPosition(second);
-  return Math.abs(firstColumn - secondColumn) + Math.abs(firstRow - secondRow) === 1;
-};
-const sortedTileIds = (laneCatalog?.tiles ?? []).map(record => record.id).sort();
-const borderPair = sortedTileIds.flatMap((first, index) => sortedTileIds.slice(index + 1).filter(second => sharesTileBorder(first, second)).map(second => [first, second] as const))[0] ?? null;
-const tileLoadTimeout = 240_000;
-const hopTimeout = 60_000;
-const hopMetres = 8;
-const perpendicularOffsetsMetres = [0, 8, -8, 16, -16];
-const minimumHopProgressMetres = 1;
-const maximumHops = 60;
-const hopsPastBorder = 2;
+interface BorderWalkLegRecord {
+  readonly label: string;
+  readonly sourceLines: { readonly start: number; readonly end: number };
+  readonly windowOrigin: { readonly x: number; readonly y: number };
+  readonly capturedWindow: readonly [number, number];
+  readonly capturedWindowCompared: boolean;
+  readonly borderQuadEdgeBitsServed: boolean | null;
+  readonly startFloorMiss: BorderWalkFloorMiss | null;
+  readonly sampled: SampledLeg;
+}
+
 const movementRuleRows: readonly MovementRuleRow[] = JSON.parse(readFileSync(resolve("recipes/world/movement-native-rules.json"), "utf8")).rows;
-const movementRule = (id: string) => movementRuleRows.find(row => row.id === id)!.value;
-const sourceUnitsPerMetre = 100;
-const groundedBandMetres = (movementRule("movement.maxStepHeight") + movementRule("movement.floorBand.maximum")) / sourceUnitsPerMetre;
+function movementRule(id: string): number {
+  const row = movementRuleRows.find(candidate => candidate.id === id);
+  if (row === undefined) throw new Error(`movement-native-rules.json has no row ${id}`);
+  return row.value;
+}
+const floorGapBandWidth = movementRule("movement.floorBand.maximum") - movementRule("movement.floorBand.minimum");
+const seamBandQuadsEachSide = 3;
+const legTimeout = 90_000;
+const settlesPerLeg = 3;
+const legStepTimeout = settlesPerLeg * borderPlacementSettleTimeout + legTimeout;
 
-test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=world");
-test.skip(borderPair === null, "no adjacent converted tile pair");
-test.use({ viewport: desktopViewport });
+const tileIdOfPoint = (point: readonly number[]) => seamlessTileIdOf(point[0]!, point[1]!);
+const crossesTileBorder = (leg: Sm1WalkLeg) => tileIdOfPoint(leg.start) !== tileIdOfPoint(leg.to);
+const destinationOf = (leg: Sm1WalkLeg) => [leg.to[0], leg.to[1], leg.start[2]] as const;
+const isFinding = (finding: string | null): finding is string => finding !== null;
+const floorMissWalk = sm1FloorMissWalk();
+const floorMissTileIds = { startTileId: tileIdOfPoint(floorMissWalk.leg.start), targetTileId: tileIdOfPoint(floorMissWalk.leg.to) };
 
-const borderSnapshot = (page: Page) => page.evaluate(() => {
-  const value = window.__nativeSlice!.snapshot();
-  const player = value.entities.find(entity => entity.id === "local-player")!;
-  const pawn = value.movement?.presenter.pawns.find(entry => entry.entityId === "local-player") ?? null;
-  return { position: player.position, collisionCells: value.collisionCells!, residency: value.world?.residency ?? null, pawn };
-});
-
-const surfaceHeightNearest = async (page: Page, point: PlanarPoint, currentHeight: number) => {
-  const heights = await page.evaluate(({ x, z }) => window.__nativeSlice!.collisionSurfaceHeightsAt!(x, z), point);
-  return heights.length === 0 ? null : heights.reduce((nearest, height) => Math.abs(height - currentHeight) < Math.abs(nearest - currentHeight) ? height : nearest);
-};
-
-async function settleHop(page: Page) {
-  await expect.poll(async () => (await borderSnapshot(page)).pawn?.isMoving ?? true, { timeout: hopTimeout, intervals: [250] }).toBe(false);
-  return borderSnapshot(page);
+function seamTileIdsOf(walk: Sm1Walk): { readonly westTileId: string; readonly eastTileId: string } {
+  const seamLeg = walk.legs.find(crossesTileBorder);
+  if (seamLeg === undefined) throw new Error(`${walk.file} has no leg across a tile border`);
+  const [westX, eastX] = [seamLeg.start[0], seamLeg.to[0]].sort((left, right) => left - right) as [number, number];
+  return { westTileId: seamlessTileIdOf(westX, seamLeg.start[1]), eastTileId: seamlessTileIdOf(eastX, seamLeg.start[1]) };
 }
 
-async function expectBoundedResidencyWithNearbyCollision(page: Page) {
-  const { position, collisionCells, residency, pawn } = await borderSnapshot(page);
-  expect([position.x, position.y, position.z].every(Number.isFinite)).toBe(true);
-  if (pawn !== null) expect(pawn.mode).toBe("walking");
-  if (residency === null) throw new Error("the tile route reported no residency inspection");
-  expect([residency.levelSet.mainTileId, ...residency.levelSet.attachedTileIds]).toContain(residency.focusTileId);
-  if (pawn !== null) expect(pawn.heldReason).not.toBe("collision-cell-absent");
-  expect(collisionCells.residentCellCount).toBeGreaterThan(0);
-  expect(residency.loadedChunkCount + residency.loadingChunkCount).toBeLessThanOrEqual(residency.retainedChunkCount);
-  return residency;
+function writeBorderWalkRecord(recordName: string, record: object): void {
+  mkdirSync(resolve("test-results"), { recursive: true });
+  writeFileSync(resolve("test-results", `world-tile-border-${recordName}.json`), JSON.stringify(record, null, 2));
 }
 
-async function walkOneHop(page: Page, direction: PlanarPoint): Promise<BorderHop> {
-  const start = await borderSnapshot(page);
-  const from = { x: start.position.x, z: start.position.z };
-  const attempts: string[] = [];
-  for (const offsetMetres of perpendicularOffsetsMetres) {
-    const to = { x: from.x + direction.x * hopMetres - direction.z * offsetMetres, z: from.z + direction.z * hopMetres + direction.x * offsetMetres };
-    const height = await surfaceHeightNearest(page, to, start.position.y);
-    if (height === null) { attempts.push(`${offsetMetres} m: no collision surface`); continue; }
-    await page.evaluate(position => window.__nativeSlice!.dispatch({ type: "move-local", position }), { x: to.x, y: height, z: to.z });
-    const end = await settleHop(page);
-    const progress = (end.position.x - from.x) * direction.x + (end.position.z - from.z) * direction.z;
-    if (progress >= minimumHopProgressMetres) {
-      return { from, to, offsetMetres, focusTileId: end.residency?.focusTileId ?? null, playerHeight: end.position.y,
-        surfaceHeight: await surfaceHeightNearest(page, { x: end.position.x, z: end.position.z }, end.position.y) };
-    }
-    attempts.push(`${offsetMetres} m: ${progress.toFixed(2)} m progress, held ${end.pawn?.heldReason ?? "no pawn"}`);
-  }
-  throw new Error(`blocked hop from ${from.x.toFixed(2)}, ${from.z.toFixed(2)} toward ${direction.x}, ${direction.z}: no line crosses (${attempts.join("; ")})`);
+function servedTileOrSkip(servedTiles: ReadonlyMap<string, ServedBorderTile>, tileId: string): ServedBorderTile {
+  const servedTile = servedTiles.get(tileId);
+  test.skip(servedTile === undefined, `tile-not-served:${tileId}`);
+  return servedTile!;
 }
 
-test("walks the player across the border between two adjacent converted tiles with bounded cells and nearby collision kept", async ({ page }) => {
-  const [startTileId, targetTileId] = borderPair!;
-  test.setTimeout(tileLoadTimeout + maximumHops * hopTimeout);
+function legRecord(leg: Sm1WalkLeg, level: SettledLevel, capturedWindow: readonly [number, number], capturedWindowCompared: boolean,
+  startFloorMiss: BorderWalkFloorMiss | null, sampled: SampledLeg, edgeBitsServed: boolean | null): BorderWalkLegRecord {
+  return { label: leg.label, sourceLines: { start: leg.startLine, end: leg.endLine }, windowOrigin: level.windowOrigin, capturedWindow, capturedWindowCompared,
+    borderQuadEdgeBitsServed: edgeBitsServed, startFloorMiss, sampled };
+}
+
+async function walkSeamCapture(page: Page, baseUrl: string, walk: Sm1Walk, viewportName: string): Promise<void> {
+  const { westTileId, eastTileId } = seamTileIdsOf(walk);
+  const servedTiles = await readServedBorderTiles(baseUrl, [walk.mainTileId, westTileId, eastTileId]);
+  const [westTile, eastTile] = [servedTileOrSkip(servedTiles, westTileId), servedTileOrSkip(servedTiles, eastTileId)];
+  servedTileOrSkip(servedTiles, walk.mainTileId);
   const pageErrors: string[] = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
-  await page.goto(`/?map=${startTileId}`);
-  await page.waitForFunction(() => document.body.dataset.worldState === "ready" && window.__nativeSlice !== undefined, null, { timeout: tileLoadTimeout });
-  await expect.poll(async () => (await borderSnapshot(page)).collisionCells.status, { timeout: tileLoadTimeout, intervals: [1_000] }).toBe("resident");
-  const startResidency = await expectBoundedResidencyWithNearbyCollision(page);
-  const startPosition = (await borderSnapshot(page)).position;
-  const startSurfaceHeight = await surfaceHeightNearest(page, { x: startPosition.x, z: startPosition.z }, startPosition.y);
-  if (startSurfaceHeight === null) throw new Error("no collision surface under the player at the tile anchor");
-  const feetAboveSurface = startPosition.y - startSurfaceHeight;
-  expect(startResidency.failedChunks).toEqual([]);
-  expect((await borderSnapshot(page)).collisionCells.residentCellCount).toBeGreaterThan(0);
-  const startLoadedCellIds = startResidency.loadedCellIds.filter(cellId => cellId.startsWith(`${startTileId}/`));
-  const [startColumn, startRow] = tileGridPosition(startTileId), [targetColumn, targetRow] = tileGridPosition(targetTileId);
-  const direction = { x: targetColumn - startColumn, z: targetRow - startRow };
-  const hops: BorderHop[] = [];
-  let hopsInsideTarget = 0;
-  while (hopsInsideTarget < hopsPastBorder) {
-    if (hops.length >= maximumHops) throw new Error(`the walk did not reach ${targetTileId} within ${maximumHops} hops`);
-    const hop = await walkOneHop(page, direction);
-    hops.push(hop);
-    await expectBoundedResidencyWithNearbyCollision(page);
-    expect.soft(hop.surfaceHeight === null ? Number.POSITIVE_INFINITY : Math.abs(hop.playerHeight - hop.surfaceHeight - feetAboveSurface),
-      `hop ${hops.length} ends on the walked collision surface, not below it`).toBeLessThanOrEqual(groundedBandMetres);
-    if (hop.focusTileId === targetTileId) hopsInsideTarget += 1;
+  await openBorderTile(page, walk.mainTileId, pageErrors);
+  const setupLevel = await placePawn(page, walk.setup.position, `${walk.file} setup`);
+  const findings = [windowFinding(`${walk.file} setup`, setupLevel.windowOrigin, walk.setup.window)].filter(isFinding);
+  const { heightmapWidth } = setupLevel.levelScope.mainTerrain;
+  const strip = tileSeamStrip(westTile.frame.location[0], eastTile.frame.location[0], westTile.frame.terrainScale[0], heightmapWidth);
+  const bandHalfWidth = seamBandQuadsEachSide * westTile.frame.terrainScale[0];
+  const legRecords: BorderWalkLegRecord[] = [];
+  let crossingScreenshotTaken = false;
+  try {
+    for (const leg of walk.legs) {
+      await placePawn(page, leg.start, `${walk.file} ${leg.label} start`);
+      const startFloorMiss = await currentFloorMiss(page);
+      const crossesSeam = crossesTileBorder(leg);
+      const sampled = await walkLeg(page, destinationOf(leg), crossesSeam ? "arrives-or-misses" : "arrives", legTimeout);
+      if (crossesSeam && !crossingScreenshotTaken) {
+        await page.screenshot({ path: `test-results/world-tile-border-${sm1WalkFileStem(walk)}-${walk.mainTileId}-${viewportName}.png` });
+        crossingScreenshotTaken = true;
+      }
+      const endLevel = await settleLevelSet(page, `${walk.file} ${leg.label} end`);
+      const capturedWindow = sm1LegEndWindow(walk, leg);
+      const stripOwnerCellId = crossesSeam ? cellOwningPosition(endLevel.levelScope, westTileId, (strip.westX + strip.eastX) / 2, leg.start[1]) : null;
+      const edgeBitsServed = stripOwnerCellId === null ? null : borderQuadEdgeBitsServed(endLevel.gaps, stripOwnerCellId);
+      const capturedWindowCompared = reachedLegEnd(sampled.frames, startFloorMiss, sampled.timedOut);
+      legRecords.push(legRecord(leg, endLevel, capturedWindow, capturedWindowCompared, startFloorMiss, sampled, edgeBitsServed));
+      if (sampled.timedOut) findings.push(`${leg.label} did not end within ${legTimeout} ms`);
+      const legWindowFinding = capturedWindowCompared ? windowFinding(`${walk.file} ${leg.label}`, endLevel.windowOrigin, capturedWindow) : null;
+      if (legWindowFinding !== null) { findings.push(legWindowFinding); continue; }
+      if (edgeBitsServed === null) continue;
+      findings.push(...seamCrossingFindings({ frames: sampled.frames, startFloorMiss, start: [leg.start[0], leg.start[1]], to: leg.to, ticks: leg.ticks, strip,
+        bandHalfWidth, floorGapBandWidth, borderQuadEdgeBitsServed: edgeBitsServed }).map(finding => `${leg.label}: ${finding}`));
+    }
+  } finally {
+    writeBorderWalkRecord(`${sm1WalkFileStem(walk)}-${walk.mainTileId}-${viewportName}`, { walk: walk.file, mainTileId: walk.mainTileId, westTileId, eastTileId, strip,
+      bandHalfWidth, floorGapBandWidth, setupWindowOrigin: setupLevel.windowOrigin, legs: legRecords, findings });
   }
-  const end = await expectBoundedResidencyWithNearbyCollision(page);
-  const startChunksBeyondRetain = startLoadedCellIds.filter(cellId => !end.retainedCellIds.includes(cellId));
-  writeFileSync(`test-results/world-tile-border-${startTileId}-${targetTileId}.json`, JSON.stringify({ startTileId, targetTileId, hops, startLoadedCellIds,
-    startChunksBeyondRetain, residency: end }, null, 2));
-  expect(startChunksBeyondRetain.length).toBeGreaterThan(0);
-  expect(end.disposedChunkCount).toBeGreaterThan(0);
-  expect(startChunksBeyondRetain.filter(cellId => end.loadedCellIds.includes(cellId))).toEqual([]);
-  await page.screenshot({ path: `test-results/world-tile-border-${startTileId}-${targetTileId}-desktop.png` });
+  expect(findings).toEqual([]);
   expect(pageErrors).toEqual([]);
-});
+}
+
+async function walkSouthAcrossMisplacedTile(page: Page, baseUrl: string, viewportName: string): Promise<void> {
+  const { walk, leg } = floorMissWalk;
+  const { startTileId, targetTileId } = floorMissTileIds;
+  const servedTiles = await readServedBorderTiles(baseUrl, [walk.mainTileId, startTileId, targetTileId]);
+  servedTileOrSkip(servedTiles, walk.mainTileId);
+  const [startTile, targetTile] = [servedTileOrSkip(servedTiles, startTileId), servedTileOrSkip(servedTiles, targetTileId)];
+  for (const tile of [startTile, targetTile]) test.skip(!tile.bspCollisionServed, `tile-bsp-collision-unserved:${tile.tileId}`);
+  const pageErrors: string[] = [];
+  await openBorderTile(page, walk.mainTileId, pageErrors);
+  const setupLevel = await placePawn(page, walk.setup.position, `${walk.file} setup`);
+  await placePawn(page, leg.start, `${walk.file} ${leg.label} start`);
+  const startFloorMiss = await currentFloorMiss(page);
+  const sampled = await walkLeg(page, destinationOf(leg), "rests-on-bsp", legTimeout);
+  const capturedWindow = sm1LegEndWindow(walk, leg);
+  const lastRowY = lastVertexCoordinate(startTile.frame.location[1], startTile.frame.terrainScale[1], setupLevel.levelScope.mainTerrain.heightmapHeight);
+  const tileEdgeY = seamlessTileSourceRectangle(targetTileId).minimumY;
+  const lastFrame = sampled.frames.at(-1) ?? null;
+  const findings = sampled.timedOut ? [`${leg.label} did not rest on BSP within ${legTimeout} ms`] : [];
+  let endLevel: SettledLevel | null = null;
+  try {
+    await page.screenshot({ path: `test-results/world-tile-border-${startTileId}-${targetTileId}-${viewportName}.png` });
+    endLevel = await settleLevelSet(page, `${walk.file} ${leg.label} end`);
+    const windowFindings = [windowFinding(`${walk.file} setup`, setupLevel.windowOrigin, walk.setup.window),
+      windowFinding(`${walk.file} ${leg.label}`, endLevel.windowOrigin, capturedWindow)].filter(isFinding);
+    findings.push(...windowFindings,
+      ...(windowFindings.length > 0 ? [] : tileBorderFallFindings({ frames: sampled.frames, startFloorMiss, lastRowY, tileEdgeY, bspRestCentreZ: sm1BspRestCentreZ() })));
+  } finally {
+    writeBorderWalkRecord(`${startTileId}-${targetTileId}-${viewportName}`, { walk: walk.file, mainTileId: walk.mainTileId, startTileId, targetTileId, lastRowY, tileEdgeY,
+      setupWindowOrigin: setupLevel.windowOrigin, windowOrigin: endLevel?.windowOrigin ?? null, capturedWindow, readiness: lastFrame?.readiness ?? null,
+      lastFloorMiss: lastFrame?.lastFloorMiss ?? null, startFloorMiss, sampled, findings });
+  }
+  expect(findings).toEqual([]);
+  expect(pageErrors).toEqual([]);
+}
+
+for (const device of desktopAndLandscapePhoneDevices) {
+  test.describe(`${device.name} tile border walks`, () => {
+    test.use(device.use);
+
+    for (const walk of sm1SeamWalks()) {
+      const { westTileId, eastTileId } = seamTileIdsOf(walk);
+      test(`case A: walks the ${sm1WalkFileStem(walk)} legs over the ${westTileId} to ${eastTileId} seam from the ${walk.mainTileId} anchor on terrain`, async ({ page, baseURL }) => {
+        test.setTimeout(borderTileLoadTimeout + (walk.legs.length + 1) * legStepTimeout);
+        await walkSeamCapture(page, baseURL!, walk, device.name);
+      });
+    }
+
+    test(`case B: walks south off ${floorMissTileIds.startTileId} over the misplaced ${floorMissTileIds.targetTileId} terrain, falls past the last row and rests on BSP`, async ({ page, baseURL }) => {
+      test.setTimeout(borderTileLoadTimeout + 2 * legStepTimeout);
+      await walkSouthAcrossMisplacedTile(page, baseURL!, device.name);
+      if (device.name === "mobile") await expectNoHorizontalScrollOnPortraitPhone(page);
+    });
+  });
+}
