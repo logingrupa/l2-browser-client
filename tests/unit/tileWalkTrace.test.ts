@@ -101,7 +101,7 @@ function flatTerrainWorld(): CollisionWorld {
   const terrainArrays: readonly [string, readonly number[]][] = [
     ["TERR.location", [2048, 2048, 0]], ["TERR.terrainScale", [1024, 1024, 256]], ["TERR.heightmapSize", [8, 8]], ["TERR.vertexRectangle", [0, 0, 4, 4]],
     ["TERR.heights", Array.from({ length: 16 }, () => flatTerrainHeightOfSourceZeroZ)], ["TERR.quadVisibility", Array.from({ length: 9 }, () => 1)],
-    ["TERR.edgeTurn", Array.from({ length: 9 }, () => 0)], ["TERR.lastColumnEdgeTurn", [0, 0, 0]], ["TERR.lastRowEdgeTurn", [0, 0, 0, 0]],
+    ["TERR.edgeTurn", Array.from({ length: 9 }, () => 0)], ["TERR.lastColumnEdgeTurn", []], ["TERR.lastRowEdgeTurn", []],
   ];
   return collisionWorldFromFixtures(terrainArrays.reduce((arrays, [name, values]) => replaceFixtureArray(arrays, name, values), emptyChunkArrays()), null);
 }

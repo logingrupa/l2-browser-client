@@ -113,8 +113,8 @@ export function flatTerrainChunkArrays(floorZ: number): TypedPayloadFixtureArray
     { name: "TERR.heights", type: "uint32", values: Array.from({ length: 16 }, () => terrainHeightOrigin + floorZ) },
     { name: "TERR.quadVisibility", type: "uint8", values: Array.from({ length: 9 }, () => 1) },
     { name: "TERR.edgeTurn", type: "uint8", values: Array.from({ length: 9 }, () => 0) },
-    { name: "TERR.lastColumnEdgeTurn", type: "uint8", values: [0, 0, 0] },
-    { name: "TERR.lastRowEdgeTurn", type: "uint8", values: [0, 0, 0, 0] },
+    { name: "TERR.lastColumnEdgeTurn", type: "uint8", values: [] },
+    { name: "TERR.lastRowEdgeTurn", type: "uint8", values: [] },
   ];
   return [...emptyChunkArrays().filter(array => !array.name.startsWith("TERR.")), ...terrainArrays];
 }
@@ -223,8 +223,8 @@ export function mixedChunkArrays(options: MixedChunkOptions = { turnedQuad: fals
     { name: "TERR.heights", type: "uint32", values: terrainHeights() },
     { name: "TERR.quadVisibility", type: "uint8", values: quadVisibility },
     { name: "TERR.edgeTurn", type: "uint8", values: edgeTurn },
-    { name: "TERR.lastColumnEdgeTurn", type: "uint8", values: [0, 0, 0] },
-    { name: "TERR.lastRowEdgeTurn", type: "uint8", values: [0, 0, 0, 0] },
+    { name: "TERR.lastColumnEdgeTurn", type: "uint8", values: [] },
+    { name: "TERR.lastRowEdgeTurn", type: "uint8", values: [] },
   ];
 }
 
