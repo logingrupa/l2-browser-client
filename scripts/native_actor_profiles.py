@@ -31,6 +31,7 @@ PROFILE_SELECTION_FIELDS = frozenset({'npcId', 'expectedName', 'expectedMesh', '
 MODEL_CATALOG_ID_FIELD = 'modelCatalogId'
 MODEL_CATALOG_ID_PATTERN = re.compile(r'^npc-model:[a-f0-9]{64}$')
 NATIVE_SKELETAL_MESH_EXPORT_KIND = 'SkeletalMesh'
+PAWN_CAN_JUMP_FIELD = 'bCanJump'
 ACTOR_CLASS_INHERITANCE_MESSAGE = 'NPC actor class inheritance must resolve through Engine.Actor to Core.Object'
 NPC_PROFILE_TABLE_LAYOUTS = {pin.name: pin for pin in (NPCNAME_TABLE_LAYOUT, NPCGRP_TABLE_LAYOUT)}
 
@@ -142,6 +143,13 @@ def resolved_profile(selection, definition, units, mesh_export):
         if native == 'DrawScale3D' and any(vector[key] <= 0 for key in 'XYZ'):
             raise UnresolvedActorDefaultError(native, 'Nonpositive actor scale components are unsupported')
         profile[field] = [vector[key] for key in 'XYZ']
+    if PAWN_CAN_JUMP_FIELD not in properties:
+        profile.setdefault('unsupportedFields', []).append({'field': 'canJump',
+            'reason': 'No authored or inherited bCanJump default; the class chain reaches no Engine.Pawn default and no pawn flag is synthesized.'})
+    elif type(properties[PAWN_CAN_JUMP_FIELD]) is not bool:
+        raise UnresolvedActorDefaultError(PAWN_CAN_JUMP_FIELD, 'Unsupported native pawn flag value: ' + PAWN_CAN_JUMP_FIELD)
+    else:
+        profile['canJump'] = properties[PAWN_CAN_JUMP_FIELD]
     return profile
 
 

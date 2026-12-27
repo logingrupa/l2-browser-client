@@ -85,6 +85,24 @@ describe("source-backed native NPC profile loading", () => {
     await expect(loadNativeNpcProfiles([record], new AbortController().signal)).rejects.toThrow();
   });
 
+  it("carries the class-chain bCanJump flag and requires a named canJump gap when the chain serves none", async () => {
+    const withoutCanJump = Object.fromEntries(Object.entries(profile).filter(([field]) => field !== "canJump"));
+    const gapped = { ...withoutCanJump, unsupportedFields: [...profile.unsupportedFields, { field: "canJump", reason: "No bCanJump default." }] };
+    for (const [served, expected] of [[profile, { canJump: true }], [{ ...profile, canJump: false }, { canJump: false }]] as const) {
+      const { bytes, record } = await npcProfileManifest([served]);
+      vi.stubGlobal("fetch", async () => new Response(bytes.slice()));
+      expect((await loadNativeNpcProfiles([record], new AbortController().signal)).get("npc:21622")).toMatchObject(expected);
+    }
+    const gappedManifest = await npcProfileManifest([gapped]);
+    vi.stubGlobal("fetch", async () => new Response(gappedManifest.bytes.slice()));
+    expect((await loadNativeNpcProfiles([gappedManifest.record], new AbortController().signal)).get("npc:21622")).not.toHaveProperty("canJump");
+    for (const [refused, message] of [[withoutCanJump, "bCanJump default must be explicit"], [{ ...profile, canJump: 1 }, "canJump flag is invalid"]] as const) {
+      const { bytes, record } = await npcProfileManifest([refused]);
+      vi.stubGlobal("fetch", async () => new Response(bytes.slice()));
+      await expect(loadNativeNpcProfiles([record], new AbortController().signal)).rejects.toThrow(message);
+    }
+  });
+
   it("does not return metadata after its lifetime ends", async () => {
     const { bytes, record } = await npcProfileManifest([profile]), controller = new AbortController();
     vi.stubGlobal("fetch", async () => { controller.abort(); return new Response(bytes.slice()); });

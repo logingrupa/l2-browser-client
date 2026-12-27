@@ -12,6 +12,7 @@ export interface NativeNpcProfile {
   readonly collisionHeight: number;
   readonly sourceUnitsPerMetre: 100;
   readonly prePivot?: readonly [number, number, number];
+  readonly canJump?: boolean;
   readonly modelCatalogId?: string;
   readonly unsupportedFields: readonly { field: string; reason: string }[];
 }
@@ -37,6 +38,14 @@ function optionalModelCatalogId(value: unknown, profileId: string, recordId: str
   }
   if (typeof value !== "string" || !npcModelCatalogIdPattern.test(value)) throw new Error("Native NPC profile model catalog id is invalid.");
   return { modelCatalogId: value };
+}
+function optionalCanJump(value: unknown, unsupportedFields: readonly { field: string }[]): { readonly canJump?: boolean } {
+  if (value === undefined) {
+    if (!unsupportedFields.some(gap => gap.field === "canJump")) throw new Error("Unresolved native pawn bCanJump default must be explicit.");
+    return {};
+  }
+  if (typeof value !== "boolean") throw new Error("Native NPC profile canJump flag is invalid.");
+  return { canJump: value };
 }
 function positive(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new Error("Native NPC profile dimension is invalid.");
@@ -79,7 +88,8 @@ export async function loadNativeNpcProfiles(records: unknown, signal: AbortSigna
       result.set(row.id as string, { id: row.id as string, npcId: row.npcId as number, name: row.name,
         mesh: row.mesh, actorClass: row.actorClass, drawScale: positive(row.drawScale), drawScale3D,
         collisionRadius: positive(row.collisionRadius), collisionHeight: positive(row.collisionHeight),
-        sourceUnitsPerMetre: 100, unsupportedFields, ...(prePivot ? { prePivot } : {}), ...optionalModelCatalogId(row.modelCatalogId, row.id as string, record.id) });
+        sourceUnitsPerMetre: 100, unsupportedFields, ...(prePivot ? { prePivot } : {}), ...optionalCanJump(row.canJump, unsupportedFields),
+        ...optionalModelCatalogId(row.modelCatalogId, row.id as string, record.id) });
     }
   }
   signal.throwIfAborted();

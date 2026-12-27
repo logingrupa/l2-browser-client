@@ -80,7 +80,7 @@ class ProfileBoundTests(unittest.TestCase):
 class NativeFieldTests(unittest.TestCase):
     def setUp(self):
         self.native = {'DrawScale': 1.2, 'DrawScale3D': {'X': 1, 'Y': 1, 'Z': 1},
-            'CollisionRadius': 18, 'CollisionHeight': 36}
+            'CollisionRadius': 18, 'CollisionHeight': 36, 'bCanJump': True}
 
     def resolve(self, value):
         return profiles.resolved_profile(recipe()['profiles'][0], {'effectiveProperties': value}, 100, recipe()['profiles'][0]['expectedMesh'])
@@ -97,6 +97,21 @@ class NativeFieldTests(unittest.TestCase):
         result = self.resolve(dict(self.native, PrePivot={'X': -3, 'Y': 2, 'Z': 7}))
         self.assertEqual(result['prePivot'], [-3, 2, 7])
         self.assertNotIn('unsupportedFields', result)
+
+    def test_the_effective_class_chain_bcanjump_is_carried_as_the_pawn_can_jump_flag(self):
+        self.assertIs(self.resolve(self.native)['canJump'], True)
+        self.assertIs(self.resolve(dict(self.native, bCanJump=False))['canJump'], False)
+
+    def test_a_class_chain_without_bcanjump_names_the_can_jump_gap_and_synthesizes_no_flag(self):
+        result = self.resolve({key: value for key, value in self.native.items() if key != 'bCanJump'})
+        self.assertNotIn('canJump', result)
+        self.assertEqual([gap['field'] for gap in result['unsupportedFields']], ['prePivot', 'canJump'])
+
+    def test_a_non_boolean_bcanjump_leaves_the_profile_out_under_that_field(self):
+        for value in (1, 'true', None):
+            with self.subTest(value=value), self.assertRaises(profiles.UnresolvedActorDefaultError) as raised:
+                self.resolve(dict(self.native, bCanJump=value))
+            self.assertEqual(raised.exception.field, 'bCanJump')
 
     def test_missing_and_partial_scale_never_use_prototype_defaults(self):
         for value in [{key: val for key, val in self.native.items() if key != 'DrawScale'},
@@ -199,7 +214,8 @@ class ReceiptTests(unittest.TestCase):
 
 
 SYNTHETIC_MESH_PACKAGE_PATH = 'animations/LineageMonsters.ukx'
-RESOLVED_ACTOR_PROPERTIES = {'DrawScale': 1.0, 'DrawScale3D': {'X': 1.0, 'Y': 1.0, 'Z': 1.0}, 'CollisionRadius': 10.0, 'CollisionHeight': 15.0}
+RESOLVED_ACTOR_PROPERTIES = {'DrawScale': 1.0, 'DrawScale3D': {'X': 1.0, 'Y': 1.0, 'Z': 1.0}, 'CollisionRadius': 10.0, 'CollisionHeight': 15.0,
+                             'bCanJump': True}
 
 
 class ToolPinTests(unittest.TestCase):
