@@ -54,7 +54,7 @@ describe("chunk ownership of the 128 UU edge strip (DB-28)", () => {
   it("reports the pawn ready in the strip once the edge chunk cell is resident", () => {
     const world = createCollisionWorld(), edge = chunks.find(chunk => chunk.cellId === "20_20/chunk-3-2")!;
     world.requireCell(edge.cellId, edge.ownership);
-    world.setLevelScope({ ownerTileId: "20_20", attachedTileIds: [] });
+    world.setLevelScope({ ownerTileId: "20_20", attachedTileIds: [], anchor: { x: 16384, y: 81920 } });
     expect(world.collisionReadiness({ x: 32704, y: 81920 })).toBe("cell-not-resident");
     world.addCell(edge.cellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(collisionChunkFixtureArrays()), { cellId: edge.cellId, tileId: "20_20" }));
     expect(world.collisionReadiness({ x: 32704, y: 81920 })).toBe("ready");

@@ -10,6 +10,7 @@ import { db28Movement } from "../support/db28Fixtures";
 
 const rules = committedMovementRules();
 const mainTileId = "20_20", attachedTileId = "21_20", tableOnlyTileId = "20_21";
+const mainAnchor = { x: 16384, y: 81920 };
 const tileIdOfHandle = new Map([[db28Movement.handles["20_20Main"], mainTileId], [db28Movement.handles["21_20Attached"], attachedTileId],
   [db28Movement.handles["20_21TableOnly"], tableOnlyTileId]]);
 
@@ -40,13 +41,13 @@ const cachedPrimitives = (world: CollisionWorld, coverage: ResidentTraceCoverage
 
 describe("DB-28 walk across X 32768: trace coverage by level (movement.json)", () => {
   const world = worldOf([mainTileId, attachedTileId, tableOnlyTileId]);
-  world.setLevelScope({ ownerTileId: tileIdOfHandle.get(db28Movement.afterAcceptedStep.XLevel)!, attachedTileIds: [attachedTileId] });
+  world.setLevelScope({ ownerTileId: tileIdOfHandle.get(db28Movement.afterAcceptedStep.XLevel)!, attachedTileIds: [attachedTileId], anchor: mainAnchor });
 
   it("lands the one-unit step exactly on 32768 and keeps the owning level at main 20_20", () => {
     const { before, afterAcceptedStep, deltaXBits } = db28Movement;
     expect(float32BitsOf(Math.fround(float32OfBits(before.xBits) + float32OfBits(deltaXBits)))).toBe(afterAcceptedStep.xBits);
     expect([tileIdOfHandle.get(before.XLevel), tileIdOfHandle.get(afterAcceptedStep.XLevel)]).toEqual([mainTileId, mainTileId]);
-    expect(world.levelScope()).toEqual({ ownerTileId: mainTileId, attachedTileIds: [attachedTileId] });
+    expect(world.levelScope()).toEqual({ ownerTileId: mainTileId, attachedTileIds: [attachedTileId], anchor: mainAnchor });
   });
 
   it("traces the BSP and actor hash primitives of main and attached in a line check and never the table-only 20_21", () => {
@@ -84,7 +85,7 @@ describe("DB-28 walk across X 32768: trace coverage by level (movement.json)", (
       scoped.addCell(cell.cellId, cell);
       scoped.setCollisionTile(tileId === attachedTileId ? authorTile : partsByTileId.get(tileId)!.tile);
     }
-    scoped.setLevelScope({ ownerTileId: mainTileId, attachedTileIds: [attachedTileId] });
+    scoped.setLevelScope({ ownerTileId: mainTileId, attachedTileIds: [attachedTileId], anchor: mainAnchor });
     const slotCount = (coverage: ResidentTraceCoverage) => residentPrimitives(scoped, {}, rules, coverage).filter(primitive => primitive.source === "static-mesh-slots").length;
     expect([slotCount("line"), slotCount("point")]).toEqual([3, 1]);
     const crossTileHit = residentPrimitives(scoped, {}, rules, "line").map(primitive => primitive.overlappedBy({ x: 1500 + 128, y: -2500 + 128, z: 40 }, { x: 1, y: 1, z: 1 }))

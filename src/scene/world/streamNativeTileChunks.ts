@@ -93,13 +93,17 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     };
     const admittedChunks = () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => tiles.get(admittedTileId)?.residencyChunks ?? []);
     const admittedReadKey = () => [...levelSet.admittedTileIds()].filter(admittedTileId => tiles.has(admittedTileId)).sort().join("|");
-    const publishLevelScope = () => context.world.setLevelScope({ ownerTileId: tileId, attachedTileIds: levelSet.attachedTileIds() });
-    let publishedAdmittedKey: string | null = null;
-    const publishAdmitted = () => {
+    let publishedScopeRevision: number | null = null, publishedAdmittedKey: string | null = null;
+    const publishLevelScope = () => {
+      publishedScopeRevision = levelSet.revision();
+      context.world.setLevelScope({ ownerTileId: tileId, attachedTileIds: levelSet.attachedTileIds(), anchor: levelSet.anchor() });
+    };
+    const publishLevelSetChanges = () => {
+      if (residency === null) return;
+      if (levelSet.revision() !== publishedScopeRevision) publishLevelScope();
       const nextKey = admittedReadKey();
-      if (residency === null || nextKey === publishedAdmittedKey) return;
+      if (nextKey === publishedAdmittedKey) return;
       publishedAdmittedKey = nextKey;
-      publishLevelScope();
       residency.setChunks(admittedChunks());
     };
     const readRequestedTile = async (requestedTileId: string) => {
@@ -117,7 +121,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
       } finally {
         readsInFlight.delete(requestedTileId);
       }
-      publishAdmitted();
+      publishLevelSetChanges();
     };
     const readNewRequests = () => levelSet.requestedTileIds()
       .filter(requestedTileId => !readsInFlight.has(requestedTileId) && !failedTileIds.has(requestedTileId)).map(readRequestedTile);
@@ -144,7 +148,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
       if (revision === observedLevelSetRevision) return;
       observedLevelSetRevision = revision;
       readNewRequests();
-      publishAdmitted();
+      publishLevelSetChanges();
     });
     stopChunkEvents = activeResidency.subscribeChunkEvents(activeTileSystems);
     await activeResidency.ready();

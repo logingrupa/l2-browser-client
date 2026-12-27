@@ -85,7 +85,7 @@ describe("collision world cells", () => {
     world.requireCell("15_21/chunk-0-0", null);
     world.addCell("15_21/chunk-0-0", decodedCell("15_21/chunk-0-0", "15_21"));
     expect(world.collisionReadiness({ x: 16384, y: 81920 })).toBe("no-collision-cell");
-    world.setLevelScope({ ownerTileId: "20_20", attachedTileIds: ["21_20"] });
+    world.setLevelScope({ ownerTileId: "20_20", attachedTileIds: ["21_20"], anchor: { x: 16384, y: 81920 } });
     expect(world.collisionReadiness({ x: 16384, y: 81920 })).toBe("cell-not-resident");
     expect(world.collisionReadiness({ x: 49152, y: 81920 })).toBe("cell-not-resident");
     expect(world.collisionReadiness({ x: 16384, y: 114688 })).toBe("no-collision-cell");

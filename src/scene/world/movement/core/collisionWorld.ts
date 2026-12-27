@@ -27,6 +27,7 @@ export type CollisionReadiness = "ready" | "cell-not-resident" | "no-collision-c
 export interface CollisionLevelScope {
   readonly ownerTileId: string;
   readonly attachedTileIds: readonly string[];
+  readonly anchor: CollisionHorizontalPosition;
 }
 
 export interface CollisionPointBounds {
@@ -143,7 +144,8 @@ export function createCollisionWorld(): CollisionWorld {
       revision += 1;
     },
     setLevelScope(nextScope) {
-      scope = nextScope === null ? null : { ownerTileId: nextScope.ownerTileId, attachedTileIds: [...nextScope.attachedTileIds] };
+      scope = nextScope === null ? null
+        : { ownerTileId: nextScope.ownerTileId, attachedTileIds: [...nextScope.attachedTileIds], anchor: { x: nextScope.anchor.x, y: nextScope.anchor.y } };
       scopeTileIds = scope === null ? null : new Set([scope.ownerTileId, ...scope.attachedTileIds]);
       ownerTileIds = scope === null ? null : new Set([scope.ownerTileId]);
       revision += 1;

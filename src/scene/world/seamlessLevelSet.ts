@@ -31,6 +31,7 @@ export interface SeamlessLevelSet {
   attachedTileIds(): readonly string[];
   admittedTileIds(): ReadonlySet<string>;
   requestedTileIds(): readonly string[];
+  anchor(): SeamlessHorizontalPosition;
   revision(): number;
   advance(pawn: SeamlessHorizontalPosition): void;
   tileReady(tileId: string, terrainLocation: SeamlessHorizontalPosition): void;
@@ -98,6 +99,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
       changeRevision += 1;
     }
   };
+  const anchorPosition = (): SeamlessHorizontalPosition => ({ x: anchor.anchorX, y: anchor.anchorY });
   const requestedTileIds = () => [...new Set([...pendingTileIds(), ...catchUpTileIds])].filter(tileId => !isAdmitted(tileId)).sort();
 
   return {
@@ -105,6 +107,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
     attachedTileIds: () => attached.map(level => level.tileId),
     admittedTileIds: () => admitted,
     requestedTileIds,
+    anchor: anchorPosition,
     revision: () => changeRevision,
     advance(pawn) {
       currentX = Math.fround(pawn.x);
@@ -135,7 +138,7 @@ export function createSeamlessLevelSet(options: SeamlessLevelSetOptions): Seamle
         : { direction: anchor.direction, primaryTileId: seamlessIndexTileId(anchor.primary), secondaryTileId: seamlessIndexTileId(anchor.secondary) };
       return {
         mainTileId, attachedTileIds: attached.map(level => level.tileId), requestedTileIds: requestedTileIds(),
-        anchor: { x: anchor.anchorX, y: anchor.anchorY }, phase: { x: anchor.phaseX, y: anchor.phaseY }, pending,
+        anchor: anchorPosition(), phase: { x: anchor.phaseX, y: anchor.phaseY }, pending,
         gaps: [...failedTileIds].filter(tileId => requestedTileIds().includes(tileId)).sort().map(tileId => `${seamlessLevelLoadFailureGapPrefix}${tileId}`),
       };
     },
