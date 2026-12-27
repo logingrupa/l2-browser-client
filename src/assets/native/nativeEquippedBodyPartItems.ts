@@ -4,19 +4,26 @@ import type { NativeActor, NativeBoneAnchor, NativeBoneAnchorInspection } from "
 import type { NativeCatalogLookup } from "./nativeCatalogIndex";
 import type { EquippedItemPresentation } from "./nativeEquippedItemPresentation";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
+import { readWeaponArchiveMeshTransform } from "./nativeWeaponArchiveMeshTransform";
+import { createNativeWeaponAttachPose, type NativeWeaponAttachInspection, type NativeWeaponAttachPose } from "./nativeWeaponAttachPose";
+import { weaponAttachOriginCorrectionGap } from "./nativeWeaponAttachTransform";
+import { equippedHandSlotItemsKey, isWeaponHandSlot } from "./nativeWeaponAnimType";
 
-export type EquippedItemPresenter = (slot: BodyPartEquipmentSlot, lookup: NativeCatalogLookup) => EquippedItemPresentation;
+export type EquippedItemPresenter = (slot: BodyPartEquipmentSlot, lookup: NativeCatalogLookup, equipment: WorldEntity["equipment"]) => Promise<EquippedItemPresentation>;
 
 interface BodyPartItemPresentationState {
   diagnostic: string | null;
   anchor: NativeBoneAnchor | null;
   model: NativeActor | null;
+  weaponPose: NativeWeaponAttachPose | null;
 }
 
 interface EquippedBodyPartItem extends BodyPartItemPresentationState {
-  readonly itemId: number;
+  readonly presentationKey: string;
   readonly request: AbortController;
 }
+
+export type EquippedBodyPartItemAnchorSnapshot = NativeBoneAnchorInspection & { readonly id: string; readonly weaponAttach?: NativeWeaponAttachInspection };
 
 function isBodyPartSlot(slot: string): slot is BodyPartEquipmentSlot {
   return slot !== "upper" && isEquipmentSlot(slot);
@@ -32,6 +39,10 @@ export function sortedEquippedBodyPartItemIds(equipment: WorldEntity["equipment"
   return [...equippedBodyPartItemIds(equipment).values()].sort((first, second) => first - second);
 }
 
+function presentationKeyOf(slot: BodyPartEquipmentSlot, itemId: number, equipment: WorldEntity["equipment"]): string {
+  return isWeaponHandSlot(slot) ? `${itemId}|${equippedHandSlotItemsKey(equipment)}` : `${itemId}`;
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "could not be presented";
 }
@@ -45,15 +56,17 @@ export class NativeEquippedBodyPartItems {
   update(actor: NativeActor, equipment: WorldEntity["equipment"], present: EquippedItemPresenter): void {
     const wanted = equippedBodyPartItemIds(equipment);
     this.canonicalSlotOrder = [...wanted.keys()];
-    for (const [slot, item] of [...this.items]) if (wanted.get(slot) !== item.itemId) this.remove(slot);
-    for (const [slot, itemId] of wanted) if (!this.items.has(slot)) this.equip(actor, slot, itemId, present);
+    const keys = new Map([...wanted].map(([slot, itemId]) => [slot, presentationKeyOf(slot, itemId, equipment)]));
+    for (const [slot, item] of [...this.items]) if (keys.get(slot) !== item.presentationKey) this.remove(slot);
+    for (const [slot, itemId] of wanted) if (!this.items.has(slot)) this.equip(actor, slot, itemId, keys.get(slot)!, equipment, present);
   }
 
-  private equip(actor: NativeActor, slot: BodyPartEquipmentSlot, itemId: number, present: EquippedItemPresenter): void {
+  private equip(actor: NativeActor, slot: BodyPartEquipmentSlot, itemId: number, presentationKey: string, equipment: WorldEntity["equipment"],
+    present: EquippedItemPresenter): void {
     const request = new AbortController(), signal = AbortSignal.any([request.signal, this.lifetime]);
-    const state: BodyPartItemPresentationState = { diagnostic: null, anchor: null, model: null };
-    this.items.set(slot, Object.assign(state, { itemId, request }));
-    void this.attach(actor, slot, itemId, present, signal, state).catch((error: unknown) => {
+    const state: BodyPartItemPresentationState = { diagnostic: null, anchor: null, model: null, weaponPose: null };
+    this.items.set(slot, Object.assign(state, { presentationKey, request }));
+    void this.attach(actor, slot, itemId, equipment, present, signal, state).catch((error: unknown) => {
       if (!signal.aborted) this.recordDiagnostic(state, `item:${itemId} ${errorText(error)}`);
     });
   }
@@ -63,20 +76,28 @@ export class NativeEquippedBodyPartItems {
     this.reportDiagnostic(diagnostic);
   }
 
-  private async attach(actor: NativeActor, slot: BodyPartEquipmentSlot, itemId: number, present: EquippedItemPresenter, signal: AbortSignal,
-    state: BodyPartItemPresentationState): Promise<void> {
-    const presentation = present(slot, await this.source.lookup(itemId, signal));
+  private async attach(actor: NativeActor, slot: BodyPartEquipmentSlot, itemId: number, equipment: WorldEntity["equipment"], present: EquippedItemPresenter,
+    signal: AbortSignal, state: BodyPartItemPresentationState): Promise<void> {
+    const presentation = await present(slot, await this.source.lookup(itemId, signal), equipment);
     signal.throwIfAborted();
     if (presentation.kind === "gap") { this.recordDiagnostic(state, presentation.reason); return; }
     const asset = await this.source.loadModel(presentation.catalogId, signal);
+    signal.throwIfAborted();
+    const meshTransform = readWeaponArchiveMeshTransform(asset);
+    if (meshTransform.status === "gap") { this.recordDiagnostic(state, `item:${itemId} gap: ${meshTransform.reason}`); return; }
+    const originCorrectionGap = weaponAttachOriginCorrectionGap(meshTransform.transform.meshOrigin);
+    if (originCorrectionGap !== null) { this.recordDiagnostic(state, `item:${itemId} gap: ${originCorrectionGap}`); return; }
     const model = await actor.createAttachedActor(asset, signal);
+    let anchor: NativeBoneAnchor | null = null;
     try {
       signal.throwIfAborted();
-      const anchor = actor.createBoneAnchor(presentation.sourceObject, presentation.boneName);
+      anchor = actor.createBoneAnchor(presentation.sourceObject, presentation.boneName);
       for (const mesh of model.ownedMeshes()) mesh.isPickable = false;
       model.root.parent = anchor.root;
+      state.weaponPose = createNativeWeaponAttachPose({ anchor, route: presentation.route, boneName: presentation.boneName, scale: presentation.scale,
+        weaponMeshTransform: meshTransform.transform });
       state.anchor = anchor; state.model = model;
-    } catch (error) { model.dispose(); throw error; }
+    } catch (error) { model.dispose(); anchor?.dispose(); throw error; }
   }
 
   private remove(slot: BodyPartEquipmentSlot): void {
@@ -84,7 +105,7 @@ export class NativeEquippedBodyPartItems {
     if (!item) return;
     this.items.delete(slot);
     item.request.abort();
-    item.model?.dispose(); item.anchor?.dispose();
+    item.weaponPose?.dispose(); item.model?.dispose(); item.anchor?.dispose();
   }
 
   get diagnostic(): string | null {
@@ -95,10 +116,11 @@ export class NativeEquippedBodyPartItems {
     return diagnostics.length ? diagnostics.join("; ") : null;
   }
 
-  anchorSnapshots(): readonly (NativeBoneAnchorInspection & { id: string })[] {
+  anchorSnapshots(): readonly EquippedBodyPartItemAnchorSnapshot[] {
     return this.canonicalSlotOrder.flatMap(slot => {
-      const anchor = this.items.get(slot)?.anchor;
-      return anchor ? [{ id: slot, ...anchor.inspection() }] : [];
+      const item = this.items.get(slot), anchor = item?.anchor;
+      if (!anchor) return [];
+      return [{ id: slot, ...anchor.inspection(), ...item.weaponPose ? { weaponAttach: item.weaponPose.inspection() } : {} }];
     });
   }
 

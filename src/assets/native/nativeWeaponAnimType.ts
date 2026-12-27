@@ -15,7 +15,7 @@ const leftHandSlot: BodyPartEquipmentSlot = "body-part:8";
 const bothHandsSlot: BodyPartEquipmentSlot = "body-part:14";
 const weaponHandSlots: ReadonlySet<BodyPartEquipmentSlot> = new Set([rightHandSlot, leftHandSlot, bothHandsSlot]);
 
-interface EquippedHandSlotItem {
+export interface EquippedHandSlotItem {
   readonly slot: BodyPartEquipmentSlot;
   readonly itemId: number;
 }
@@ -45,6 +45,21 @@ const weaponTypeOfHandSlotHandness: ReadonlyMap<string, number> = new Map(decode
 function equippedHandSlotItems(equipment: WorldEntity["equipment"]): readonly EquippedHandSlotItem[] {
   return [...equippedBodyPartItemIds(equipment)].filter(([slot]) => weaponHandSlots.has(slot)).map(([slot, itemId]) => ({ slot, itemId }))
     .sort((first, second) => first.itemId - second.itemId);
+}
+
+export interface EquippedHandFieldItems {
+  readonly rightHand: EquippedHandSlotItem | null;
+  readonly leftHand: EquippedHandSlotItem | null;
+  readonly bothHands: EquippedHandSlotItem | null;
+}
+
+export function equippedHandFieldItems(equipment: WorldEntity["equipment"]): EquippedHandFieldItems {
+  const items = equippedHandSlotItems(equipment), itemIn = (slot: BodyPartEquipmentSlot) => items.find(item => item.slot === slot) ?? null;
+  return { rightHand: itemIn(rightHandSlot), leftHand: itemIn(leftHandSlot), bothHands: itemIn(bothHandsSlot) };
+}
+
+export function isWeaponHandSlot(slot: BodyPartEquipmentSlot): boolean {
+  return weaponHandSlots.has(slot);
 }
 
 export function sortedEquippedHandSlotItemIds(equipment: WorldEntity["equipment"]): readonly number[] {

@@ -436,7 +436,7 @@ describe("skill sound stages", () => {
       adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
       casterId: localPlayerId, casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => ({ "body-part:7": 7826 }),
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
-        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
+        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
       clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext(),
       presentation: { prepare: vi.fn(), present: vi.fn(() => new Promise<never>(() => undefined)), observeStage: vi.fn(), advance: vi.fn(),
         initEffectActorFollower: () => () => spawnedInitEffectActorAtCaster, effectDispatchPath: () => legacyDispatchPath,

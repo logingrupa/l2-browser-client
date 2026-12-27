@@ -5,15 +5,15 @@ import { createWeapongrpHandnessOfItem, weapongrpTableId, type WeaponHandnessRea
 import { liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const manifest = "/l2/tables/6ee1dfa6c396b1f8bc969eeb48c8342028b7f551dbf8bb5ef106669937d50613/weapongrp.json";
-const servedShortSwordRow = { object_id: 1, tag: 0, body_part: 7, handness: 1, weapon_type: 1 };
-const servedItem7826Row = { object_id: 7826, tag: 0, body_part: 7, handness: 1, weapon_type: 1 };
-const servedClubRow = { object_id: 4, tag: 0, body_part: 7, handness: 1, weapon_type: 2 };
-const servedWillowStaffRow = { object_id: 8, tag: 0, body_part: 14, handness: 4, weapon_type: 2 };
-const servedItem1299DualRow = { object_id: 1299, tag: 0, body_part: 14, handness: 3, weapon_type: 8 };
-const servedItem253DualFistRow = { object_id: 253, tag: 0, body_part: 14, handness: 7, weapon_type: 5 };
+const servedShortSwordRow = { object_id: 1, tag: 0, body_part: 7, handness: 1, weapon_type: 1, UNK_2: 0 };
+const servedItem7826Row = { object_id: 7826, tag: 0, body_part: 7, handness: 1, weapon_type: 1, UNK_2: 0 };
+const servedClubRow = { object_id: 4, tag: 0, body_part: 7, handness: 1, weapon_type: 2, UNK_2: 0 };
+const servedWillowStaffRow = { object_id: 8, tag: 0, body_part: 14, handness: 4, weapon_type: 2, UNK_2: 0 };
+const servedItem1299DualRow = { object_id: 1299, tag: 0, body_part: 14, handness: 3, weapon_type: 8, UNK_2: 0 };
+const servedItem253DualFistRow = { object_id: 253, tag: 0, body_part: 14, handness: 7, weapon_type: 5, UNK_2: 0 };
 const shortSwordRowWithNonWeaponTag = { ...servedShortSwordRow, tag: 1 };
-const servedSmallShieldRow = { object_id: 20, tag: 0, body_part: 8, handness: 0, weapon_type: 0 };
-const servedItem13BowRow = { object_id: 13, tag: 0, body_part: 14, handness: 5, weapon_type: 6 };
+const servedSmallShieldRow = { object_id: 20, tag: 0, body_part: 8, handness: 0, weapon_type: 0, UNK_2: 0 };
+const servedItem13BowRow = { object_id: 13, tag: 0, body_part: 14, handness: 5, weapon_type: 6, UNK_2: 0 };
 
 function servedWeapongrp(rows: readonly unknown[], recordCount = rows.length): ServedNativeTableRead {
   return { status: "converted", key: `table:${weapongrpTableId}`,
@@ -122,6 +122,7 @@ describe("equipped weapon animation type", () => {
 
   it.each([
     ["a row without handness", [{ object_id: 1, tag: 0 }], "row 0 has no tag and handness"],
+    ["a row without the UNK_2 add_bone column", [{ object_id: 1, tag: 0, handness: 1 }], "row 0 has no UNK_2 add_bone"],
     ["a repeated item", [servedShortSwordRow, servedShortSwordRow], "row 1 repeats item 1"],
   ])("refuses a weapon table with %s", async (_label, rows, problem) => {
     await expect(handnessOver(rows).handnessOfItem(1)).rejects.toThrow(problem);

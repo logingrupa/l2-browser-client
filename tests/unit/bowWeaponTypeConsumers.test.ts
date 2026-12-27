@@ -13,7 +13,7 @@ const servedPowerStrikeToken = "S";
 const families = readNativeAnimationFamilyClips(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterBowReferences)));
 const pinned = liveCaptures.bowWeaponType;
 const bowHandnessOfItem: WeaponHandnessOfItem = itemId => Promise.resolve(itemId === pinned.bowItemId
-  ? { status: "listed", record: { tag: 0, handness: servedBowHandness } } : { status: "unlisted" });
+  ? { status: "listed", record: { tag: 0, handness: servedBowHandness, addBone: 0 } } : { status: "unlisted" });
 
 async function resolvedBowWeaponType() {
   const read = await resolveEquippedWeaponAnimType({ "body-part:14": pinned.bowItemId }, bowHandnessOfItem);

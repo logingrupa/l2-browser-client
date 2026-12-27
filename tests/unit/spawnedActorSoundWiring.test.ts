@@ -380,7 +380,7 @@ describe("local player and combat sounds through the spawned actor sound wiring"
       selections: [{ id: "character-0-chargrp-attack-voice-group-1", kind: "actor", label: "Fighter attackVoice group 1", table: "chargrp", rowOrdinal: 0, numeric: {},
         roles: { attackVoice: soundSetOf("character-0-chargrp-attack-voice-group-1", "chargrp", "voice_snd_1hs", oneHandedVoiceObject, oneHandedVoiceKey) } }] };
     const handnessOneWeapon: WeaponHandnessOfItem = itemId => Promise.resolve(itemId === servedHandnessOneItemId
-      ? { status: "listed", record: { tag: 0, handness: 1 } } : { status: "unlisted" });
+      ? { status: "listed", record: { tag: 0, handness: 1, addBone: 0 } } : { status: "unlisted" });
     const armed = (equipment: NonNullable<WorldEntity["equipment"]>): WorldEvent => ({ type: "update", entity: { ...localPlayer, equipment } });
 
     beforeEach(() => { servedBundles.set(oneHandedVoiceBundle.id, oneHandedVoiceBundle); });
@@ -432,8 +432,8 @@ describe("local player and combat sounds through the spawned actor sound wiring"
 
     it("loads attack voice group 1 for the sword in the right hand beside a handness 0 shield in the left, as eq1-q1 shows", async () => {
       const pinned = liveCaptures.swordWithShieldWeaponType;
-      const swordBesideShield: WeaponHandnessOfItem = itemId => Promise.resolve(itemId === pinned.swordItemId ? { status: "listed", record: { tag: 0, handness: 1 } }
-        : itemId === pinned.shieldItemId ? { status: "listed", record: { tag: 0, handness: 0 } } : { status: "unlisted" });
+      const swordBesideShield: WeaponHandnessOfItem = itemId => Promise.resolve(itemId === pinned.swordItemId ? { status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }
+        : itemId === pinned.shieldItemId ? { status: "listed", record: { tag: 0, handness: 0, addBone: 0 } } : { status: "unlisted" });
       const { emit, sounds } = wiredWithFakes([localPlayer], [], new Map(), swordBesideShield);
       await settle();
       emit(armed({ "body-part:7": pinned.swordItemId, "body-part:8": pinned.shieldItemId }));
@@ -445,7 +445,7 @@ describe("local player and combat sounds through the spawned actor sound wiring"
     it("drops a weapon type resolve that the next equipment change superseded", async () => {
       let settleWeaponHandness: () => void = () => { throw new Error("the weapon handness was never read"); };
       const pendingWeaponHandness: WeaponHandnessOfItem = () => new Promise(resolve => {
-        settleWeaponHandness = () => resolve({ status: "listed", record: { tag: 0, handness: 1 } });
+        settleWeaponHandness = () => resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } });
       });
       const { emit, sounds } = wiredWithFakes([localPlayer], [], new Map(), pendingWeaponHandness);
       await settle();

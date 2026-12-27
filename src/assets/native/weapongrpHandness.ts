@@ -4,10 +4,12 @@ import { decodeServedNativeTableRows, isLineageIdentifierValue, servedNativeTabl
 
 export const weapongrpTableId = "weapongrp";
 const weapongrpRecordList = "item";
+const weapongrpAddBoneColumn = "UNK_2";
 
 export interface WeaponHandnessRecord {
   readonly tag: number;
   readonly handness: number;
+  readonly addBone: number;
 }
 
 export type WeaponHandnessRead =
@@ -23,8 +25,10 @@ function weaponHandnessOfRows(rows: readonly unknown[], manifest: string): Reado
     const rowProblem = servedNativeTableRowProblem(manifest, sourceOrder);
     if (!isPlainRecord(row) || !isLineageIdentifierValue(row.object_id)) throw rowProblem("has no object_id");
     if (!isLineageIdentifierValue(row.tag) || !isLineageIdentifierValue(row.handness)) throw rowProblem("has no tag and handness");
+    const addBone = row[weapongrpAddBoneColumn];
+    if (!isLineageIdentifierValue(addBone)) throw rowProblem(`has no ${weapongrpAddBoneColumn} add_bone`);
     if (records.has(row.object_id)) throw rowProblem(`repeats item ${row.object_id}`);
-    records.set(row.object_id, { tag: row.tag, handness: row.handness });
+    records.set(row.object_id, { tag: row.tag, handness: row.handness, addBone });
   });
   return records;
 }

@@ -49,7 +49,7 @@ describe("skill cast stages driven by a native character", () => {
     wiring = wireSkillCastAnimation({ adapter: { subscribe: listener => { listeners.push(listener); return () => undefined; } }, casterId: initial.id,
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
-        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) }, clips: hub, ...sandboxCasterContext() });
+        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) }, clips: hub, ...sandboxCasterContext() });
   });
   afterEach(() => {
     wiring.release(); listeners.length = 0; magicType = servedPowerStrikeMagicType; token = "S"; visual.dispose(); scene.dispose(); engine.dispose();
