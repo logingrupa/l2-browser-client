@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { armorMeshTypeUnservedReason, type NativeArmorMeshTypeCell, type NativeArmorMeshTypeRead } from "../../src/assets/native/nativeArmorMeshType";
-import { armorChestFieldTwoItemsReason, confirmArmorCellPackage, getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsNotRunGap,
-  readArmorMeshTypeOfProfile, resolveArmorRenderSlots, type ArmorMeshTypeOfProfile, type ArmorRenderSlotCell, type ArmorRenderSlotRead,
+import { armorChestFieldTwoItemsReason, armorEquipApplyActionEndQueueUnportedGap, confirmArmorCellPackage, getMeshTypeUserIdsUnwiredGap,
+  getPcMeshNameHardCodedSwapsUnportedGap, readArmorMeshTypeOfProfile, resolveArmorRenderSlots, type ArmorMeshTypeOfProfile, type ArmorRenderSlotCell,
+  type ArmorRenderSlotRead,
 } from "../../src/assets/native/nativeArmorRenderSlots";
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
-import { userItemFieldWriterUnverifiedGap } from "../../src/assets/native/nativeEquipmentGapNames";
+import { playerMeshTypeOfClass } from "../../src/assets/native/playerMeshTypeOfClass";
 import type { EquipmentSlot } from "../../src/world/worldTypes";
 
 const integrationCatalogPath = "C:/Users/rolan/.t3/worktrees/l2-browser-client/autonomous-roadmap/artifacts/lane-store/integration/l2/catalog.json";
@@ -231,7 +232,130 @@ describe("armor render slots", () => {
       { status: "gap", bodyPart: 6, itemId: 26, reason: "equipment-slot-meaning-undecoded:6" },
       { status: "gap", bodyPart: 17, itemId: 1, reason: "equipment-slot-meaning-undecoded:17" },
       { status: "gap", bodyPart: 0, itemId: 2, reason: "equipment-slot-meaning-undecoded:0" }]);
-    expect(resolution.namedGaps).toEqual([userItemFieldWriterUnverifiedGap, getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsNotRunGap]);
+    expect(resolution.namedGaps).toEqual([getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, armorEquipApplyActionEndQueueUnportedGap]);
+    expect(resolution.namedGaps).not.toContain("user-item-field-writer-unverified");
     expect(resolution.rule).toContain("verified-equipment.md Q6, EQ-1 q4 f84691ad, EQ-2 q6 c9d2fdc5");
+  });
+
+  it("cites EQ-3 q4 for the User field writers, names the action end queue, the _add list route and the EQ-3 limits in the rule", () => {
+    const { rule } = resolveArmorRenderSlots({}, maleFighter, lookupsOf({}));
+    expect(rule).toContain("9 gloves +0xbc slot 3, 10 chest, 15 onepiece and 16 alldress +0xc0 slot 2 and the covered slots, 11 legs +0xc4 slot 1,"
+      + " 12 feet +0xc8 slot 0");
+    expect(rule).toContain("UserInfo writes all four as object IDs and CharInfo as class IDs, NpcInfo, PetInfo and MonRaceInfo write only +0xc0,"
+      + " OnPreviewInfo writes class IDs, and this owner resolves player pawns (EQ-3 q4 c6da6140)");
+    expect(rule).toContain(`queues a ChangeItemAction that calls it when the running action ends (${armorEquipApplyActionEndQueueUnportedGap})`);
+    expect(rule).toContain("armor-add-mesh-route-unported:<item>:<q>: SetPawnResource calls SetExMeshesNTexes 0x1062c880");
+    expect(rule).toContain("so callers send None first");
+    expect(rule).toContain("copying Bip01_Spine into skirt bone 0 (EQ-3 q5 63557abb)");
+    expect(rule).toContain(`${getPcMeshNameHardCodedSwapsUnportedGap}: the Elf glove check on a chargrp default chest`);
+    expect(rule).toContain("this client runs language type 1 and the language type is not a served input");
+    expect(rule).toContain("the 6408 skirt run on the MFighter pawn with a forced female animation");
+    expect(rule).not.toContain("hard-coded-swaps-not-run");
+  });
+});
+
+const eq3SwapCapture = "C:/laragon/l2b-orchestration/rea-in/20261228-armor-eq3 q3 56d1e402 eq3-swap.jsonl 38c46f40";
+
+function meshTypeOfMeshClass(meshClass: string): number {
+  const meshType = playerMeshTypeOfClass.get(meshClass);
+  if (meshType === undefined) throw new Error(`fixture mesh class ${meshClass} is unmapped`);
+  return meshType;
+}
+
+const maleElfMeshType = meshTypeOfMeshClass("LineageWarrior.MElf");
+const femaleElfMeshType = meshTypeOfMeshClass("LineageWarrior.FElf");
+const maleElf: ArmorMeshTypeOfProfile = { status: "resolved", meshType: maleElfMeshType };
+const femaleElf: ArmorMeshTypeOfProfile = { status: "resolved", meshType: femaleElfMeshType };
+
+interface ElfArmorCell {
+  readonly maleElf: readonly [string, string] | null;
+  readonly femaleElf: readonly [string, string] | null;
+}
+
+function elfArmorLookup(itemId: number, bodyPart: number, cells: ElfArmorCell): NativeCatalogLookup {
+  const reads = new Map<number, NativeArmorMeshTypeRead>();
+  for (const [meshType, pair] of [[maleElfMeshType, cells.maleElf], [femaleElfMeshType, cells.femaleElf]] as const) {
+    if (pair !== null) reads.set(2 * meshType, servedPrimary(meshType, [cell(0, pair[0], pair[1])]));
+  }
+  return armorLookup(itemId, bodyPart, reads);
+}
+
+const elfArmorLookups: Readonly<Record<number, NativeCatalogLookup>> = {
+  438: elfArmorLookup(438, 10, { maleElf: ["Elf.MElf_m009_u", "MElf.MElf_m009_t44_u"], femaleElf: ["Elf.FElf_m006_u", "FElf.FElf_m006_t44_u"] }),
+  2451: elfArmorLookup(2451, 9, { maleElf: ["Elf.MElf_m009_g", "MElf.MElf_m009_t44_g"], femaleElf: ["Elf.FElf_m006_g", "FElf.FElf_m006_t44_g"] }),
+  7857: elfArmorLookup(7857, 10, { maleElf: ["Elf.MElf_m009_u", "MElf.MElf_m009_t1003_u"], femaleElf: ["Elf.FElf_m006_u", "FElf.FElf_m006_t1003_u"] }),
+  7868: elfArmorLookup(7868, 9, { maleElf: ["Elf.MElf_m009_g", "MElf.MElf_m009_t1006_g"], femaleElf: ["Elf.FElf_m006_g", "FElf.FElf_m006_t1006_g"] }),
+  2450: elfArmorLookup(2450, 9, { maleElf: ["Fixture.Item2450MaleElfGlovesMesh", "Fixture.Item2450MaleElfGlovesTexture"], femaleElf: null }),
+  5716: elfArmorLookup(5716, 9, { maleElf: null, femaleElf: ["Fixture.Item5716FemaleElfGlovesMesh", "Fixture.Item5716FemaleElfGlovesTexture"] }),
+  2446: elfArmorLookup(2446, 9, { maleElf: ["Fixture.Item2446MaleElfGlovesMesh", "Fixture.Item2446MaleElfGlovesTexture"],
+    femaleElf: ["Fixture.Item2446FemaleElfGlovesMesh", "Fixture.Item2446FemaleElfGlovesTexture"] }),
+};
+
+interface ElfGloveSwapCase {
+  readonly label: string;
+  readonly meshType: ArmorMeshTypeOfProfile;
+  readonly chest: number | null;
+  readonly gloves: number | null;
+  readonly chestSlot: readonly [string, string] | null;
+  readonly gloveSlot: readonly [string, string];
+  readonly swapped: boolean;
+}
+
+const elfGloveSwapCases: readonly ElfGloveSwapCase[] = [
+  { label: "MElf_m009 chest 438, matching gloves 2451", meshType: maleElf, chest: 438, gloves: 2451,
+    chestSlot: ["Elf.MElf_m009_u", "MElf.MElf_m009_t44_u"], gloveSlot: ["Elf.MElf_m009_g", "MElf.MElf_m009_t44_g"], swapped: false },
+  { label: "MElf_m009 chest 438, other set gloves 2450", meshType: maleElf, chest: 438, gloves: 2450,
+    chestSlot: ["Elf.MElf_m009_u", "MElf.MElf_m009_t44_u"], gloveSlot: ["Elf.MElf_m000_g", "MElf.MElf_m000_t1000_g"], swapped: true },
+  { label: "MElf_m009 chest 438, no gloves", meshType: maleElf, chest: 438, gloves: null,
+    chestSlot: ["Elf.MElf_m009_u", "MElf.MElf_m009_t44_u"], gloveSlot: ["Elf.MElf_m000_g", "MElf.MElf_m000_t1000_g"], swapped: true },
+  { label: "MElf_m009 chest 438, different glove mesh 2446", meshType: maleElf, chest: 438, gloves: 2446,
+    chestSlot: ["Elf.MElf_m009_u", "MElf.MElf_m009_t44_u"], gloveSlot: ["Elf.MElf_m000_g", "MElf.MElf_m000_t1000_g"], swapped: true },
+  { label: "MElf_m009 control: gloves 2451, default chest", meshType: maleElf, chest: null, gloves: 2451,
+    chestSlot: null, gloveSlot: ["Elf.MElf_m009_g", "MElf.MElf_m009_t44_g"], swapped: false },
+  { label: "MElf_m009 chest 7857 t1003, gloves 7868 t1006", meshType: maleElf, chest: 7857, gloves: 7868,
+    chestSlot: ["Elf.MElf_m009_u", "MElf.MElf_m009_t1003_u"], gloveSlot: ["Elf.MElf_m009_g", "MElf.MElf_m009_t1006_g"], swapped: false },
+  { label: "FElf_m006 chest 438, matching gloves 2451", meshType: femaleElf, chest: 438, gloves: 2451,
+    chestSlot: ["Elf.FElf_m006_u", "FElf.FElf_m006_t44_u"], gloveSlot: ["Elf.FElf_m006_g", "FElf.FElf_m006_t44_g"], swapped: false },
+  { label: "FElf_m006 chest 438, other set gloves 5716", meshType: femaleElf, chest: 438, gloves: 5716,
+    chestSlot: ["Elf.FElf_m006_u", "FElf.FElf_m006_t44_u"], gloveSlot: ["Elf.FElf_m000_g", "FElf.FElf_m000_t1000_g"], swapped: true },
+  { label: "FElf_m006 chest 438, no gloves", meshType: femaleElf, chest: 438, gloves: null,
+    chestSlot: ["Elf.FElf_m006_u", "FElf.FElf_m006_t44_u"], gloveSlot: ["Elf.FElf_m000_g", "FElf.FElf_m000_t1000_g"], swapped: true },
+  { label: "FElf_m006 chest 438, different glove mesh 2446", meshType: femaleElf, chest: 438, gloves: 2446,
+    chestSlot: ["Elf.FElf_m006_u", "FElf.FElf_m006_t44_u"], gloveSlot: ["Elf.FElf_m000_g", "FElf.FElf_m000_t1000_g"], swapped: true },
+  { label: "FElf_m006 control: gloves 2451, default chest", meshType: femaleElf, chest: null, gloves: 2451,
+    chestSlot: null, gloveSlot: ["Elf.FElf_m006_g", "FElf.FElf_m006_t44_g"], swapped: false },
+  { label: "FElf_m006 chest 7857 t1003, gloves 7868 t1006", meshType: femaleElf, chest: 7857, gloves: 7868,
+    chestSlot: ["Elf.FElf_m006_u", "FElf.FElf_m006_t1003_u"], gloveSlot: ["Elf.FElf_m006_g", "FElf.FElf_m006_t1006_g"], swapped: false },
+];
+
+function elfEquipment(chest: number | null, gloves: number | null): Readonly<Partial<Record<EquipmentSlot, number>>> {
+  return { ...(chest === null ? {} : { "body-part:10": chest }), ...(gloves === null ? {} : { "body-part:9": gloves }) };
+}
+
+function meshAndTextureOf(read: ArmorRenderSlotRead | undefined): readonly [string, string | null] | null {
+  return read !== undefined && (read.status === "cell" || read.status === "hard-coded-swap") ? [read.primaryMesh, read.primaryTexture] : null;
+}
+
+describe("GetPcMeshName Elf glove swap", () => {
+  it.each(elfGloveSwapCases)(`replays the live getter case $label from ${eq3SwapCapture}`, swapCase => {
+    const slots = slotsOf(elfEquipment(swapCase.chest, swapCase.gloves), swapCase.meshType, elfArmorLookups);
+    expect(meshAndTextureOf(slots[2])).toEqual(swapCase.chestSlot);
+    expect(meshAndTextureOf(slots[3])).toEqual(swapCase.gloveSlot);
+    expect(slots[3]).toMatchObject({ slot: 3, itemId: swapCase.gloves, status: swapCase.swapped ? "hard-coded-swap" : "cell" });
+  });
+
+  it("swaps gloves of the same mesh whose two set characters after the marker differ from the chest's, and None gloves", () => {
+    const otherSetGloves = slotsOf(elfEquipment(438, 7868), maleElf, elfArmorLookups)[3];
+    expect(otherSetGloves).toEqual({ status: "hard-coded-swap", slot: 3, itemId: 7868, primaryMesh: "Elf.MElf_m000_g", primaryTexture: "MElf.MElf_m000_t1000_g" });
+    const noneGloves = { ...elfArmorLookups, 2451: armorLookup(2451, 9, new Map([[2 * maleElfMeshType, servedPrimary(maleElfMeshType, [cell(0, null, null)])]])) };
+    expect(slotsOf(elfEquipment(438, 2451), maleElf, noneGloves)[3]).toMatchObject({ status: "hard-coded-swap", itemId: 2451, primaryMesh: "Elf.MElf_m000_g" });
+  });
+
+  it("keeps a glove item held on its default by a gap, and leaves other chests and other races untouched", () => {
+    const unservedGloves = { ...elfArmorLookups, 2451: servedTodayLookup(2451, 9, [2 * maleElfMeshType, 2 * femaleElfMeshType]) };
+    expect(slotsOf(elfEquipment(438, 2451), maleElf, unservedGloves)[3])
+      .toEqual({ status: "default", slot: 3, itemId: 2451, reason: armorMeshTypeUnservedReason });
+    const fighterChest = { 22: armorLookup(22, 10, new Map([[0, pinnedItem22MaleFighter]])) };
+    expect(slotsOf({ "body-part:10": 22 }, maleFighter, fighterChest)[3]).toEqual(defaultSlot(3));
   });
 });

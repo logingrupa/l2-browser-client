@@ -71,7 +71,8 @@ const selectorSourceText = "R = User+0xb4 (body part 7), L = User+0xb8 (body par
   + " MFighter_m001_g x 0.8 y 2.3, 149 of 165 armorgrp glove meshes carry it and the other 16 keep the unit offset and scale 1 (EQ-2 q7 d59432d0,"
   + " live for item 253 on MFighter only); the worn glove mesh comes from GetPcMeshName, whose hard-coded swaps (MElf_m009_u and FElf_m006_u chests"
   + " to MElf_m000_g and FElf_m000_g gloves when the glove texture does not match the chest set, FDarkElf hair for chests m003, m006 and m009,"
-  + " a young-user dark elf female swap in language 0) were read in code, not run: get-pc-mesh-name-hard-coded-swaps-not-run (EQ-2 q6 c9d2fdc5); live in the offline viewer with fixture packets and stubs for the"
+  + " a young-user dark elf female swap in language 0; EQ-2 q6 c9d2fdc5) ran live through the getters (EQ-3 q3 56d1e402), the Elf glove swap resolves in"
+  + " nativeArmorRenderSlots and the rest is get-pc-mesh-name-hard-coded-swaps-unported; live in the offline viewer with fixture packets and stubs for the"
   + " two UI calls (GL2Console vtable 0x6f0, engine+0x68 vtable 0x418), no server session";
 
 const weaponHideRightHandThrowUnportedText = `weapon-hide-right-hand-throw-unported: pawn+0x5c 0x100 bHideRightHandMesh stops slots 10 and 12, 0x200`
