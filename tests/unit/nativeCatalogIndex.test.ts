@@ -7,6 +7,7 @@ import {
   parseItemModelRecordId, skillCatalogKey, tableCatalogKey, tileCatalogKey, windowCatalogKey,
 } from "../../src/assets/native/nativeCatalogIndex";
 import { readNativeCatalog, type NativeCatalog } from "../../src/assets/native/readNativeCatalog";
+import { armorMeshTypeUnservedReason } from "../../src/assets/native/nativeArmorMeshType";
 import {
   catalogWith, goldenCatalogIndex, goldenCatalogSha256, model, musverenProfile, nativeCoveragePath, npcProfileManifest, playerProfileManifest, serveFiles,
   unconvertedProfile,
@@ -20,6 +21,21 @@ async function inlineCatalog(profiles: unknown[] = [musverenProfile, unconverted
     npcProfiles: [manifest.record],
     effectComponents: [{ id: "interlude:skill:3:level:1:raw-source-dispatch" }],
   });
+}
+
+const armorMeshTypeUnserved = { status: "gap", reason: armorMeshTypeUnservedReason };
+const armorColumnMapSource = "REA EQ-2 q6 c9d2fdc5 (delivery manifest 300aa15e): armorgrp row Serialize 0x1044d1b0 column map";
+
+function armorCell(element: number, primaryMesh: string | null, primaryTexture: string | null, addMesh: string | null = null, addTexture: string | null = null) {
+  return { element, primaryMesh, primaryTexture, addMesh, addTexture };
+}
+
+function armorMeshType(meshType: unknown, matrix: unknown, cells: unknown) {
+  return { meshType, matrix, cells, source: armorColumnMapSource };
+}
+
+function armorRecord(raceColumnOrdinal: number, sourceObject: string, servedArmorMeshType: unknown) {
+  return { ...model(`interlude:item:22:body-part:10:armor:${raceColumnOrdinal}`, sourceObject), armorMeshType: servedArmorMeshType };
 }
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -53,10 +69,78 @@ describe("native catalog L2-ID index", () => {
     expect(index.lookup(itemCatalogKey(1))).toEqual({ status: "converted", key: "item:1", namedGaps: [],
       record: { itemId: 1, slot: "body-part:7", catalogIds: ["interlude:item:1:body-part:7:weapon"], playerProfileIds: [] } });
     expect(index.lookup(itemCatalogKey(26))).toEqual({ status: "converted", key: "item:26", namedGaps: [], record: { itemId: 26, slot: "body-part:6",
-      catalogIds: ["interlude:item:26:body-part:6:armor:0", "interlude:item:26:body-part:6:armor:2"], playerProfileIds: [] } });
+      catalogIds: ["interlude:item:26:body-part:6:armor:0", "interlude:item:26:body-part:6:armor:2"], playerProfileIds: [],
+      armorMeshTypeByCatalogId: { "interlude:item:26:body-part:6:armor:0": armorMeshTypeUnserved, "interlude:item:26:body-part:6:armor:2": armorMeshTypeUnserved } } });
     expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "converted", key: "item:22", namedGaps: [],
       record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["fighter-upper-item-fixture"] } });
     expect(index.keys("item:")).toEqual(["item:1", "item:22", "item:26"]);
+  });
+
+  it("reads the served armorMeshType of the item 22 chest records and of the NPC column", async () => {
+    serveFiles(new Map());
+    const maleFighter = armorMeshType(0, "primary", [armorCell(0, "Fighter.MFighter_m001_u", "MFighter.MFighter_m001_t04_u")]);
+    const maleFighterAdd = armorMeshType(0, "add", [armorCell(0, "Fighter.MFighter_m001_u", "MFighter.MFighter_m001_t04_u")]);
+    const femaleFighter = armorMeshType(1, "primary", [armorCell(0, "Fighter.FFighter_m001_u", "FFighter.FFighter_m001_t04_u")]);
+    const npcColumn = { meshType: null, matrix: "npc", cells: null, source: armorColumnMapSource };
+    const records = [armorRecord(0, "Fighter.MFighter_m001_u", maleFighter), armorRecord(1, "Fighter.MFighter_m001_u", maleFighterAdd),
+      armorRecord(2, "Fighter.FFighter_m001_u", femaleFighter), armorRecord(30, "NpcArmor.a_u", npcColumn)];
+    const index = await buildNativeCatalogIndex(catalogWith({ models: records }), new AbortController().signal);
+    const lookup = index.lookup(itemCatalogKey(22));
+    expect(lookup.status === "converted" && lookup.record).toEqual({ itemId: 22, slot: "body-part:10", playerProfileIds: [],
+      catalogIds: records.map(record => record.id).sort(), armorMeshTypeByCatalogId: {
+        [records[0]!.id]: { status: "served", armorMeshType: maleFighter }, [records[1]!.id]: { status: "served", armorMeshType: maleFighterAdd },
+        [records[2]!.id]: { status: "served", armorMeshType: femaleFighter }, [records[3]!.id]: { status: "served", armorMeshType: npcColumn } } });
+  });
+
+  const servedChestCell = armorCell(0, "Fighter.MFighter_m001_u", "MFighter.MFighter_m001_t04_u");
+  it.each([
+    ["a mesh type of 15", armorMeshType(15, "primary", [servedChestCell])],
+    ["a negative mesh type", armorMeshType(-1, "primary", [servedChestCell])],
+    ["a fractional mesh type", armorMeshType(0.5, "primary", [servedChestCell])],
+    ["a null mesh type outside the NPC matrix", armorMeshType(null, "primary", [servedChestCell])],
+    ["a mesh type on the NPC matrix", { meshType: 0, matrix: "npc", cells: null, source: armorColumnMapSource }],
+    ["cells on the NPC matrix", { meshType: null, matrix: "npc", cells: [], source: armorColumnMapSource }],
+    ["an unknown matrix", armorMeshType(0, "secondary", [servedChestCell])],
+    ["null cells outside the NPC matrix", armorMeshType(0, "primary", null)],
+    ["cells that are not a list", armorMeshType(0, "primary", { 0: servedChestCell })],
+    ["a cell that is not an object", armorMeshType(0, "primary", ["Fighter.MFighter_m001_u"])],
+    ["a cell with an extra key", armorMeshType(0, "primary", [{ ...servedChestCell, bone: "Spine" }])],
+    ["a cell missing a key", armorMeshType(0, "primary", [{ element: 0, primaryMesh: "Fighter.MFighter_m001_u", primaryTexture: null, addMesh: null }])],
+    ["a negative element", armorMeshType(0, "primary", [{ ...servedChestCell, element: -1 }])],
+    ["a string element", armorMeshType(0, "primary", [{ ...servedChestCell, element: "0" }])],
+    ["a numeric mesh name", armorMeshType(0, "primary", [{ ...servedChestCell, primaryMesh: 7 }])],
+    ["an empty texture name", armorMeshType(0, "primary", [{ ...servedChestCell, addTexture: "" }])],
+    ["a missing source", { meshType: 0, matrix: "primary", cells: [servedChestCell] }],
+    ["an extra field", { ...armorMeshType(0, "primary", [servedChestCell]), bodyPart: 10 }],
+    ["a null armorMeshType", null],
+    ["a duplicate element", armorMeshType(0, "primary", [servedChestCell, servedChestCell])],
+    ["a skipped element", armorMeshType(0, "primary", [{ ...servedChestCell, element: 3 }])],
+  ])("refuses an armor item model record whose armorMeshType has %s", async (_variant, malformed) => {
+    serveFiles(new Map());
+    const record = armorRecord(0, "Fighter.MFighter_m001_u", malformed);
+    await expect(buildNativeCatalogIndex(catalogWith({ models: [record] }), new AbortController().signal))
+      .rejects.toThrow(`Native catalog item model ${record.id} has an invalid armorMeshType`);
+  });
+
+  it.each([
+    ["column 0 serving mesh type 1", 0, armorMeshType(1, "primary", [servedChestCell])],
+    ["column 1 serving the primary matrix", 1, armorMeshType(0, "primary", [servedChestCell])],
+    ["column 0 serving the NPC shape", 0, { meshType: null, matrix: "npc", cells: null, source: armorColumnMapSource }],
+    ["column 30 serving a primary shape", 30, armorMeshType(14, "primary", [servedChestCell])],
+    ["column 31 serving an add shape", 31, armorMeshType(14, "add", [servedChestCell])],
+    ["column 31 serving the NPC shape", 31, { meshType: null, matrix: "npc", cells: null, source: armorColumnMapSource }],
+  ])("refuses an armor item model record whose armorMeshType disagrees with its race column: %s", async (_variant, raceColumnOrdinal, mismatched) => {
+    serveFiles(new Map());
+    const record = armorRecord(raceColumnOrdinal, "Fighter.MFighter_m001_u", mismatched);
+    await expect(buildNativeCatalogIndex(catalogWith({ models: [record] }), new AbortController().signal))
+      .rejects.toThrow(`Native catalog item model ${record.id} has an invalid armorMeshType: race column ${raceColumnOrdinal} `);
+  });
+
+  it("refuses a weapon item model record that carries an armorMeshType", async () => {
+    serveFiles(new Map());
+    const weapon = { ...model("interlude:item:1:body-part:7:weapon", "LineageWeapons.small_sword_m00_wp"), armorMeshType: armorMeshType(0, "primary", []) };
+    await expect(buildNativeCatalogIndex(catalogWith({ models: [weapon] }), new AbortController().signal))
+      .rejects.toThrow("Native catalog weapon item model interlude:item:1:body-part:7:weapon must not carry an armorMeshType.");
   });
 
   it.each([

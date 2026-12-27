@@ -11,12 +11,14 @@ import { readNativeCoverageUnlessAbsent, type NativeCoverageStatus } from "./rea
 import { equipmentSlotForBodyPart } from "../../world/sandboxCommands";
 import type { EquipmentSlot } from "../../world/worldTypes";
 import { generatedActorSoundBundlePrefix } from "../../audio/generatedActorSoundBundlePrefix";
+import { readNativeArmorMeshType, type NativeArmorMeshTypeRead } from "./nativeArmorMeshType";
 
 export interface NativeNpcCatalogRecord {
   readonly npcId: number; readonly profileId: string; readonly modelCatalogId: string; readonly join: NativeNpcModelJoinKind;
 }
 export interface NativeItemCatalogRecord {
   readonly itemId: number; readonly slot: EquipmentSlot; readonly catalogIds: readonly string[]; readonly playerProfileIds: readonly string[];
+  readonly armorMeshTypeByCatalogId?: Readonly<Record<string, NativeArmorMeshTypeRead>>;
 }
 export type NativeItemModelUnitKind = "weapon" | "armor";
 export interface NativeItemModelRecordIdentity {
@@ -157,20 +159,29 @@ export function parseItemModelRecordId(id: string): NativeItemModelRecordIdentit
   return { itemId: Number(match[1]), bodyPart: Number(match[2]), unitKind, raceColumnOrdinal };
 }
 
+function readItemModelArmorMeshType(model: Record<string, unknown> & { id: string }, identity: NativeItemModelRecordIdentity): NativeArmorMeshTypeRead | null {
+  if (identity.unitKind === "armor" && identity.raceColumnOrdinal !== null) return readNativeArmorMeshType(model.id, identity.raceColumnOrdinal, model.armorMeshType);
+  if (model.armorMeshType !== undefined) throw new Error(`Native catalog weapon item model ${model.id} must not carry an armorMeshType.`);
+  return null;
+}
+
 function itemModelLookups(models: readonly unknown[]): NativeCatalogLookup[] {
-  const modelsByItem = new Map<number, { identity: NativeItemModelRecordIdentity; catalogIds: string[] }>();
+  const modelsByItem = new Map<number, { identity: NativeItemModelRecordIdentity; catalogIds: string[]; armorMeshTypeByCatalogId: Record<string, NativeArmorMeshTypeRead> }>();
   for (const value of models) {
     const model = catalogRecordIdentity(value, "model"), identity = parseItemModelRecordId(model.id);
     if (!identity) continue;
-    const staged = modelsByItem.get(identity.itemId);
-    if (!staged) { modelsByItem.set(identity.itemId, { identity, catalogIds: [model.id] }); continue; }
+    const armorMeshType = readItemModelArmorMeshType(model, identity);
+    const staged = modelsByItem.get(identity.itemId) ?? { identity, catalogIds: [], armorMeshTypeByCatalogId: {} };
     if (staged.identity.bodyPart !== identity.bodyPart || staged.identity.unitKind !== identity.unitKind) {
       throw new Error(`Native catalog item ${identity.itemId} model records disagree on body part or unit kind.`);
     }
     staged.catalogIds.push(model.id);
+    if (armorMeshType) staged.armorMeshTypeByCatalogId[model.id] = armorMeshType;
+    modelsByItem.set(identity.itemId, staged);
   }
   return [...modelsByItem].map(([itemId, staged]) => convertedLookup(itemCatalogKey(itemId), { itemId,
-    slot: equipmentSlotForBodyPart(staged.identity.bodyPart)!, catalogIds: staged.catalogIds.sort(), playerProfileIds: [] }));
+    slot: equipmentSlotForBodyPart(staged.identity.bodyPart)!, catalogIds: staged.catalogIds.sort(), playerProfileIds: [],
+    ...(staged.identity.unitKind === "armor" ? { armorMeshTypeByCatalogId: staged.armorMeshTypeByCatalogId } : {}) }));
 }
 
 function characterLookup(profile: NativePlayerProfile, chargrpIndex: number, sourceObjectsByModelId: ReadonlyMap<string, string | null>): NativeCatalogLookup {
