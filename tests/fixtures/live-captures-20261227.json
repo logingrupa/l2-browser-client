@@ -21,7 +21,7 @@
  },
  "combatStanceWait": { "report": "rw1-q1", "standingWait": "Wait_1HS_MFighter", "combatStanceWait": "AtkWait_1HS_MFighter" },
  "sixSwordAttacks": { "report": "q2b-q1", "clips": ["Atk01_1HS_MFighter", "Atk01_1HS_MFighter", "Atk03_1HS_MFighter", "Atk01_1HS_MFighter", "Atk02_1HS_MFighter", "Atk01_1HS_MFighter"] },
- "forcedThrowAttack": { "report": "q2b-q2", "weaponType": 6, "keptClip": "AtkWait_1HS_MFighter", "actionStopCaller": "0x10631e34", "onAttackTick": 8151, "actionStopTick": 8154, "swordActionStopCaller": "0x10631c49", "limit": "forced weapon type, no real WT_THROW item" },
+ "forcedThrowAttack": { "report": "q2b-q2", "weaponType": 6, "keptClip": "AtkWait_1HS_MFighter", "limit": "forced weapon type, no real WT_THROW item" },
  "skillCancelsSwordAttack": { "report": "ss2-q1", "skillClip": "SpAtk01_1HS_MFighter", "skillShotSound": "power_strike_shot", "castDelayMilliseconds": 250 },
  "skillSoundStageActors": {
   "report": "ss1-q1",

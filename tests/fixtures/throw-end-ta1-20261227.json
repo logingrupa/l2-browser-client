@@ -1,0 +1,36 @@
+{
+ "schemaVersion": 1,
+ "kind": "throw-end-ta1-fixtures",
+ "limit": "live in the offline viewer, MFighter weapon type byte +0x71d forced to 6, no WT_THROW item",
+ "manifest": {
+  "file": "C:/laragon/l2b-orchestration/rea-in/20261227-throw-end-ta1/manifest.json",
+  "sha256": "88a8606009858da68e6715ba4d4b13fef05b91d9e7c1d967b143545653c16f96"
+ },
+ "reports": {
+  "q1": "02fd00aa7955a4a7836ed33111408ae64d0484e57762b363be76600e19ca0842",
+  "q2": "15df3598e0004acd63ce4d74f1a2579c097b16a20f1f4864b860f2966f4dbc61",
+  "q3": "f2f91222b62028e2f74a305ff1e5dfecf0e5cf99a0942e1407b6092f361efce6"
+ },
+ "capture": { "file": "dec27-throw.jsonl", "sha256": "a2cf466d02951268e5a98c4928e93043b007c3ed007c9babe9e6badbfa5f3afb" },
+ "channelZeroClip": "Wait_1HS_MFighter",
+ "throwRunsAfterEachNativeTick": {
+  "throw-1": [
+   { "tick": 0, "action": 7, "attackState": 4, "totalShots": -1, "targetHeld": true },
+   { "tick": 1, "action": 7, "attackState": 6, "totalShots": -1, "targetHeld": true },
+   { "tick": 2, "action": 0, "attackState": 0, "totalShots": -1, "targetHeld": true },
+   { "tick": 3, "action": 0, "attackState": 0, "totalShots": 0, "targetHeld": false }
+  ],
+  "throw-2": [
+   { "tick": 0, "action": 7, "attackState": 4, "totalShots": -1, "targetHeld": true },
+   { "tick": 1, "action": 7, "attackState": 6, "totalShots": -1, "targetHeld": true },
+   { "tick": 2, "action": 0, "attackState": 0, "totalShots": -1, "targetHeld": true },
+   { "tick": 3, "action": 0, "attackState": 0, "totalShots": 0, "targetHeld": false }
+  ]
+ },
+ "throwActionClear": "0x1062ee46",
+ "idleCleanupCall": "0x10631e2f",
+ "idleCleanupReturn": "0x10631e34",
+ "swordActionStop": { "call": "0x10631c44", "return": "0x10631c49", "before": { "action": 1, "attackState": 5, "targetHeld": true }, "after": { "action": 0, "attackState": 0, "targetHeld": false } },
+ "attackShotOrHitDuringThrow": 0,
+ "attackShotOrHitDuringSword": 2
+}

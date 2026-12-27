@@ -1,4 +1,5 @@
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
+import { throwAttackEndAnswers } from "./meleeAttackAction";
 
 export interface PawnLocomotionNamedGap {
   readonly name: string;
@@ -42,13 +43,11 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
   + "skill clip holds channel 0 the port plays no movement clip and only saves the yaw and resets elapsed move time, or adds to it while moving, as the "
   + "stationary +0x70c bit 0 path does (q2.json cff6a3a7 0x10624d26, 0x10625144, 0x106256a9). What sets +0x70c, the moving path during an action, and "
   + "whether the TickSpecial gate (+0x2f8 & 0x8000, +0x1734 & 1, 0x105d2f70) skips UpdateMovementAnimation during actions are not traced. OnAttack "
-  + "0x10497900 sets the attack action whatever clip its process plays, so an accepted attack that plays no clip (WT_BOW action 2, a WT_THROW None "
-  + "name, an unresolved weapon type) holds the same gate until the next requested state. Only for WT_THROW with a forced weapon type, "
-  + `${liveOfflineViewerCaptures} q2b-q2 88b33846 shows OnAttack setting action 7 on tick 8151, the s640 field turning -1 by tick 8152 with action 7 `
-  + "still set, and the action already 0 on the tick 8154 state row, cleared before NActionStop from caller 0x10631e34 on tick 8154, which resets s640 and "
-  + "the target and is not the sword attack end caller 0x10631c49; tick 8153 is not logged, and the capture records neither what clears the action "
-  + "between the tick 8152 and tick 8154 rows, nor the ThrowAttackProcess state, nor the condition behind that call, so the gate does not end there yet, "
-  + "and WT_BOW and unresolved weapon types are not captured at all." };
+  + "0x10497900 sets the attack action whatever clip its process plays. For a WT_THROW attack whose Atk01AnimName[6] is None the port ends the gate on the tick "
+  + `ThrowAttackProcess state 6 clears the action (${throwAttackEndAnswers} q1.json 02fd00aa), so the next tick's UpdateMovementAnimation owns channel 0; `
+  + "an accepted attack that plays no clip for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next "
+  + "requested state, and a playable Atk01AnimName[6], whose ThrowAttackProcess path is read from code only, ends the gate on its last frame as a sword "
+  + "clip does." };
 
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "

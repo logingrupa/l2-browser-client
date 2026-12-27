@@ -12,6 +12,7 @@ import {
 } from "./support/nativeAnimationFamiliesFixture";
 import { liveOfflineViewerCaptures } from "../../src/shared/liveOfflineViewerCaptures";
 import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
+import { throwEndTa1ManifestPrefix, throwEndTa1ReportCitation } from "../fixtures/throwEndTa1Fixture";
 
 const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
   ...servedMFighterHandCombatWaitWalkAndTurnReferences]));
@@ -252,19 +253,17 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
       "pawn-locomotion-handness-above-one-undecoded", "pawn-locomotion-spawned-pawns-unported"]);
   });
 
-  it("cites the live combat stance capture, Wait_1HS_MFighter to AtkWait_1HS_MFighter and back, and the forced WT_THROW action end in the action gate", () => {
-    const { combatStanceWait, forcedThrowAttack } = liveCaptures;
+  it("cites the live combat stance capture, Wait_1HS_MFighter to AtkWait_1HS_MFighter and back, and narrows the action gate to what stays untraced", () => {
+    const { combatStanceWait } = liveCaptures;
     const inspection = locomotionWith().inspection();
     for (const pin of [liveCaptureCitation(combatStanceWait), liveCaptureManifestPrefix, combatStanceWait.standingWait, combatStanceWait.combatStanceWait]) {
       expect(inspection.source).toContain(pin);
     }
     const gate = inspection.namedGaps.find(gap => gap.name === "pawn-movement-action-clip-gate-untraced")?.detail;
-    expect(gate).toContain(liveCaptureCitation(forcedThrowAttack));
-    for (const pin of [forcedThrowAttack.actionStopCaller, forcedThrowAttack.swordActionStopCaller, `tick ${forcedThrowAttack.onAttackTick}`,
-      `tick ${forcedThrowAttack.actionStopTick}`]) expect(gate).toContain(pin);
-    expect(gate).toContain(`the action already 0 on the tick ${forcedThrowAttack.actionStopTick} state row, cleared before NActionStop from caller `
-      + forcedThrowAttack.actionStopCaller);
-    expect(gate).toContain("records neither what clears the action between the tick 8152 and tick 8154 rows, nor the ThrowAttackProcess state, nor the condition");
+    for (const pin of [throwEndTa1ManifestPrefix, throwEndTa1ReportCitation("q1"), "ThrowAttackProcess state 6 clears the action",
+      "for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next requested state",
+      "whose ThrowAttackProcess path is read from code only"]) expect(gate).toContain(pin);
+    for (const retired of ["tick 8153", "tick 8154", "records neither"]) expect(gate).not.toContain(retired);
     const handnessGap = inspection.namedGaps.find(gap => gap.name === "pawn-locomotion-handness-above-one-undecoded")?.detail;
     expect(handnessGap).toContain(`bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (${liveCaptureCitation(liveCaptures.bowWeaponType)}) through CharInfo`);
     expect(handnessGap).toContain(`${liveCaptures.shieldAloneWeaponType.openPath} path was not run live`);

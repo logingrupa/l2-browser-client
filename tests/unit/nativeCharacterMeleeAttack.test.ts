@@ -4,6 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import type { MeleeAttackAnimationChoice } from "../../src/assets/native/meleeAttackAnimationSelection";
+import type { MeleeAttackActionState } from "../../src/animation/meleeAttackAction";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
@@ -24,8 +25,9 @@ describe("local player melee attack on the native character", () => {
     const choice = choices.shift()!;
     return choice.status === "play" && !isLoadedClip(choice.clip) ? { status: "gap" as const, reason: `unlisted:${choice.clip}` } : choice;
   });
+  const tickNativeActionProcess = vi.fn((): MeleeAttackActionState => ({ process: "untraced", reason: "fixture-action" }));
   const create = async (entity: WorldEntity) => {
-    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture(), clips: nativeVisualClips, localPlayerMeleeAttack: { select } }]]),
+    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture(), clips: nativeVisualClips, localPlayerMeleeAttack: { select, tickNativeActionProcess } }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, entity);
     await visual.ready;
   };

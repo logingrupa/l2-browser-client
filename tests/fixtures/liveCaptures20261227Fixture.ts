@@ -19,8 +19,7 @@ export interface LiveCaptures20261227Fixture {
   readonly reports: Readonly<Record<LiveCaptureReport, string>>;
   readonly combatStanceWait: LiveCapturePin & { readonly standingWait: string; readonly combatStanceWait: string };
   readonly sixSwordAttacks: LiveCapturePin & { readonly clips: readonly string[] };
-  readonly forcedThrowAttack: LiveCapturePin & { readonly weaponType: number; readonly keptClip: string; readonly actionStopCaller: string;
-    readonly onAttackTick: number; readonly actionStopTick: number; readonly swordActionStopCaller: string; readonly limit: string };
+  readonly forcedThrowAttack: LiveCapturePin & { readonly weaponType: number; readonly keptClip: string; readonly limit: string };
   readonly skillCancelsSwordAttack: LiveCapturePin & { readonly skillClip: string; readonly skillShotSound: string; readonly castDelayMilliseconds: number };
   readonly skillSoundStageActors: LiveCapturePin & { readonly initEffectActor: string; readonly initEffectActorSpawnGate: string; readonly mainVolumeByte: number;
     readonly mainRadius: number; readonly iceBoltVoices: readonly { readonly stage: 1 | 2; readonly sound: string; readonly radius: number }[] };

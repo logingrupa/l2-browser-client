@@ -4,6 +4,7 @@ import { readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAn
 import { selectMeleeAttackAnimation } from "../../src/assets/native/meleeAttackAnimationSelection";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterMeleeAttackReferences, servedMFighterWeaponTypes } from "./support/nativeAnimationFamiliesFixture";
 import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
+import { throwEndTa1, throwEndTa1ManifestPrefix, throwEndTa1ReportCitation } from "../fixtures/throwEndTa1Fixture";
 
 const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences));
 const families = readNativeAnimationFamilyClips(servedFamiliesPackage);
@@ -68,9 +69,10 @@ describe("melee attack animation selection", () => {
     currentWeaponType = weaponType("WT_THROW");
     expect(melee.select(() => true)).toMatchObject({ status: "keep-current", nextState: "attack-state-4" });
     const inspection = melee.inspection();
-    expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" } });
+    expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" },
+      action: { process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true } });
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["melee-attack-rate-tween-unported", "attack-shot-count-unported", "melee-attack-bow-action-unported", "melee-attack-linked-pawn-unported",
-      "melee-attack-stop-wait-unported", "throw-attack-forced-weapon-type-only"]);
+      "melee-attack-stop-wait-unported", "throw-attack-forced-weapon-type-only", "throw-attack-playable-clip-code-only"]);
     expect(inspection.namedGaps.find(gap => gap.name === "throw-attack-forced-weapon-type-only")?.detail).toContain("no real WT_THROW item was equipped");
     const stopWaitGap = inspection.namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail;
     expect(stopWaitGap).toContain("q1.json cea2cd37");
@@ -92,7 +94,21 @@ describe("melee attack animation selection", () => {
     expect(melee.inspection().namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail)
       .toContain(liveCaptureCitation(liveCaptures.skillCancelsSwordAttack));
     const forcedThrowGap = melee.inspection().namedGaps.find(gap => gap.name === "throw-attack-forced-weapon-type-only")?.detail;
-    for (const pin of [liveCaptureCitation(forcedThrowAttack), liveCaptureManifestPrefix, liveCaptures.limit]) expect(forcedThrowGap).toContain(pin);
+    for (const pin of [liveCaptureCitation(forcedThrowAttack), liveCaptureManifestPrefix, liveCaptures.limit, throwEndTa1ManifestPrefix,
+      `${throwEndTa1.capture.file} ${throwEndTa1.capture.sha256.slice(0, 8)}`, "weapon item +0x6a0 0"]) expect(forcedThrowGap).toContain(pin);
+  });
+
+  it("advances the forced WT_THROW action one native tick per call and names the playable throw clip path as read from code only", () => {
+    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: drawing([]), weaponType: () => weaponType("WT_THROW") });
+    melee.select(() => true);
+    expect(melee.tickNativeActionProcess(throwEndTa1.channelZeroClip)).toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 6, targetHeld: true });
+    expect(melee.tickNativeActionProcess(throwEndTa1.channelZeroClip)).toEqual({ process: "none", action: 0, targetHeld: true });
+    expect(melee.tickNativeActionProcess(throwEndTa1.channelZeroClip)).toEqual({ process: "none", action: 0, targetHeld: false });
+    expect(melee.inspection().action).toEqual({ process: "none", action: 0, targetHeld: false });
+    const playableClipGap = melee.inspection().namedGaps.find(gap => gap.name === "throw-attack-playable-clip-code-only")?.detail;
+    for (const pin of [throwEndTa1ReportCitation("q2"), throwEndTa1ManifestPrefix, "read from code only"]) expect(playableClipGap).toContain(pin);
+    expect(melee.inspection().namedGaps.find(gap => gap.name === "attack-shot-count-unported")?.detail)
+      .toContain(`only for action 1 (0x106bd16d, rea-in/20261227-throw-end-ta1 (${throwEndTa1ManifestPrefix}, Engine.dll 4dd2f63c) ${throwEndTa1ReportCitation("q3")})`);
   });
 
   it("names unreadable families once per lifetime instead of throwing on attack", () => {
