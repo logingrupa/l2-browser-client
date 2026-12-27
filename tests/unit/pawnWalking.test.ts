@@ -193,10 +193,11 @@ describe("APawn::physWalking floor settle against the RM-12 flat fixtures (Engin
     expect(swept.restsInFloorBand).toBe(false);
   });
 
-  it("moves a pawn whose reported gap is exactly 0 up by the 2.15 target", () => {
+  it("moves a pawn whose reported gap is only the float32 hit time left over by the 0.5 pullback (SM-3) up by the 2.15 target", () => {
     const terrainTraceBias = pawnRules.backoff.terrain.kind === "fixed-distance" ? pawnRules.backoff.terrain.distance : Number.NaN;
     const start = pawnWithBottomGap("Terrain", terrainTraceBias, floorPrimitiveOf("Terrain"));
-    expect(floorGap(start.location, floors.Terrain.world)).toBe(0);
+    const exactHitTime = terrainTraceBias / pawnRules.pawn.floorProbe;
+    expect(floorGap(start.location, floors.Terrain.world)).toBe(pawnRules.pawn.floorProbe * Math.fround(Math.fround(exactHitTime) - exactHitTime));
     const raised = stepStill("Terrain", start);
     expect(raised.location.z).toBeCloseTo(start.location.z + pawnRules.pawn.floorBand.target, 4);
   });

@@ -34,18 +34,25 @@ export const tileIdOfGrid = (column: number, row: number) => `${String(column).p
 
 export const seamlessIntegerCoordinate = (sourceCoordinate: number) => integerTowardZero(Math.fround(sourceCoordinate));
 
-function seamlessMapAxisIndex(sourceCoordinate: number, offset: number, assertExpression: string): number {
-  const index = integerTowardZero((seamlessIntegerCoordinate(sourceCoordinate) + offset) * scale.value + bias.value);
+function seamlessAxisIndexOfCoordinate(coordinate: number, offset: number, assertExpression: string): number {
+  const index = integerTowardZero((coordinate + offset) * scale.value + bias.value);
   if (!(index >= 0 && index < tableSide.value)) {
-    throw new RangeError(`Seamless map index ${index} of source coordinate ${sourceCoordinate} fails the native assert ${assertExpression}.`);
+    throw new RangeError(`Seamless map index ${index} of source coordinate ${coordinate} fails the native assert ${assertExpression}.`);
   }
   return index;
 }
 
 export function seamlessMapIndexOf(sourceX: number, sourceY: number, target: SeamlessMapIndex): SeamlessMapIndex {
-  target.x = seamlessMapAxisIndex(sourceX, xOffset.value, seamlessMapAssertExpressions.x);
-  target.y = seamlessMapAxisIndex(sourceY, yOffset.value, seamlessMapAssertExpressions.y);
+  target.x = seamlessAxisIndexOfCoordinate(seamlessIntegerCoordinate(sourceX), xOffset.value, seamlessMapAssertExpressions.x);
+  target.y = seamlessAxisIndexOfCoordinate(seamlessIntegerCoordinate(sourceY), yOffset.value, seamlessMapAssertExpressions.y);
   return target;
+}
+
+export function seamlessTerrainInfoTileIndexOf(terrainX: number, terrainY: number): SeamlessMapIndex {
+  return {
+    x: seamlessAxisIndexOfCoordinate(Math.fround(terrainX), xOffset.value, seamlessMapAssertExpressions.x),
+    y: seamlessAxisIndexOfCoordinate(Math.fround(terrainY), yOffset.value, seamlessMapAssertExpressions.y),
+  };
 }
 
 export const seamlessIndexInTable = (index: SeamlessMapIndex) => index.x >= 0 && index.x < tableSide.value && index.y >= 0 && index.y < tableSide.value;

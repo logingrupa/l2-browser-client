@@ -335,6 +335,8 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const turning = { ...pawn.simulation, skillCastTurn: skillCastTurnOf(entityId, pawn.simulation) };
     const simulation = advancePawnSimulation(context, turning, traits, frameSeconds);
     if (simulation.speedUnresolved) return holdPawn({ ...pawn, simulation }, "speed-unresolved");
+    const endReadiness = collisionWorld.collisionReadiness({ x: simulation.body.location.x, y: simulation.body.location.y });
+    if (endReadiness === "cell-not-resident") return holdPawn({ ...pawn, readiness: endReadiness }, "collision-not-ready");
     const advanced = withFallStart(pawn, { ...pawn, simulation, heldReason: null });
     if (!traits.isLocalPlayer) return { ...advanced, lastMoveResult: advancedMoveResult(pawn, advanced) };
     const reported = emitReports(entityId, advanced);

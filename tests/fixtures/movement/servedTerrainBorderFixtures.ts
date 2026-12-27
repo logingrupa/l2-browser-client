@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { CollisionCell, CollisionSourceVector } from "../../../src/scene/world/movement/core/collisionCell";
+import type { ChunkOwnershipRectangle } from "../../../src/scene/world/movement/core/collisionCellOwnership";
 import { windowBorderEdgeTurnBitCounts } from "../../../src/scene/world/movement/core/decodeNativeTileCollision";
 
 type PinnedBit = 0 | 1;
@@ -18,6 +19,7 @@ interface ServedTerrainBorderCellRecord {
   readonly quads: readonly (readonly [number, number, PinnedBit, PinnedBit])[];
   readonly lastColumnEdgeTurn: readonly (readonly [number, PinnedBit])[];
   readonly lastRowEdgeTurn: readonly (readonly [number, PinnedBit])[];
+  readonly ownership?: ChunkOwnershipRectangle;
 }
 
 interface ServedTerrainBorderDocument {
@@ -44,6 +46,12 @@ function pinnedBorderBit(entries: readonly (readonly [number, PinnedBit])[], til
   const entry = entries.find(([entryIndex]) => entryIndex === tileIndex);
   if (entry === undefined) throw new Error(`${owner} pins no border edge bit at ${tileIndex}.`);
   return entry[1];
+}
+
+export function servedTerrainBorderOwnership(tileId: string): ChunkOwnershipRectangle {
+  const { ownership, chunkId } = servedCellRecord(tileId);
+  if (ownership === undefined) throw new Error(`served-terrain-border-vertices.json pins no ownership for ${tileId} ${chunkId}.`);
+  return ownership;
 }
 
 export function servedTerrainBorderCell(tileId: string): CollisionCell {

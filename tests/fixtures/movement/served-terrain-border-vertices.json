@@ -305,6 +305,265 @@
       ],
       "lastColumnEdgeTurn": [],
       "lastRowEdgeTurn": []
+    },
+    {
+      "tileId": "19_20",
+      "chunkId": "chunk-3-2",
+      "catalogTileManifest": "/l2/tiles/81043a48391c03b62a235c7c892485165db91333eb8b6a20e13f3f8652f3f6f2/tile.json",
+      "tileManifestSha256": "81043a48391c03b62a235c7c892485165db91333eb8b6a20e13f3f8652f3f6f2",
+      "chunkManifest": "/l2/maps/48448c35995db8004025359e91ca305c777257c67243cf18b1acb3413a6f2fc2/native-tile-chunk-runtime/manifest.json",
+      "chunkManifestSha256": "48448c35995db8004025359e91ca305c777257c67243cf18b1acb3413a6f2fc2",
+      "collisionAsset": "/l2/maps/823ace0c37007f78a89177b88164f074eca0849e8b9a9218591ef4814c144f85/native-tile-chunk-collision/asset.json",
+      "collisionAssetSha256": "823ace0c37007f78a89177b88164f074eca0849e8b9a9218591ef4814c144f85",
+      "payload": "/l2/maps/823ace0c37007f78a89177b88164f074eca0849e8b9a9218591ef4814c144f85/native-tile-chunk-collision/payload.bin",
+      "payloadSha256": "307fd9b0624e6b55ea1bdfffa829fc4338200329eb3d2f9ce9617a1656fa2c96",
+      "converterVersion": "collision_step.py:8",
+      "location": [
+        -16384,
+        81920,
+        160.65126037597656
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ],
+      "vertexRectangle": [
+        192,
+        128,
+        64,
+        65
+      ],
+      "vertices": [
+        [
+          254,
+          128,
+          20101
+        ],
+        [
+          255,
+          128,
+          20079
+        ],
+        [
+          254,
+          129,
+          20120
+        ],
+        [
+          255,
+          129,
+          20092
+        ],
+        [
+          254,
+          130,
+          20152
+        ],
+        [
+          255,
+          130,
+          20122
+        ],
+        [
+          254,
+          131,
+          20172
+        ],
+        [
+          255,
+          131,
+          20145
+        ]
+      ],
+      "quads": [
+        [
+          254,
+          128,
+          1,
+          0
+        ],
+        [
+          254,
+          129,
+          1,
+          0
+        ],
+        [
+          254,
+          130,
+          1,
+          0
+        ]
+      ],
+      "lastColumnEdgeTurn": [
+        [
+          128,
+          0
+        ],
+        [
+          129,
+          0
+        ],
+        [
+          130,
+          0
+        ]
+      ],
+      "lastRowEdgeTurn": [],
+      "ownership": {
+        "minimumX": -8192,
+        "minimumY": 81920,
+        "maximumX": 0,
+        "maximumY": 90112
+      },
+      "readBy": "decodeNativeTileCollisionCell on the payload read by exact path through the catalog, sha256 checked against asset.json; ownership is collisionCellOwnership of the decoded cell"
+    },
+    {
+      "tileId": "20_20",
+      "chunkId": "chunk-0-2",
+      "catalogTileManifest": "/l2/tiles/33bb490dfc748c6168e74060d1d635ac6a517b02e55beb1173a174880be79d2f/tile.json",
+      "tileManifestSha256": "33bb490dfc748c6168e74060d1d635ac6a517b02e55beb1173a174880be79d2f",
+      "chunkManifest": "/l2/maps/2ec84813270e07d770cd397722aa4fa9fe160b113ade7a7e734451cf92942e6f/native-tile-chunk-runtime/manifest.json",
+      "chunkManifestSha256": "2ec84813270e07d770cd397722aa4fa9fe160b113ade7a7e734451cf92942e6f",
+      "collisionAsset": "/l2/maps/f215124f0d9709591023f70aa0cbda4ad817bd32c7df7bfd5d3fad84d4343f3b/native-tile-chunk-collision/asset.json",
+      "collisionAssetSha256": "f215124f0d9709591023f70aa0cbda4ad817bd32c7df7bfd5d3fad84d4343f3b",
+      "payload": "/l2/maps/f215124f0d9709591023f70aa0cbda4ad817bd32c7df7bfd5d3fad84d4343f3b/native-tile-chunk-collision/payload.bin",
+      "payloadSha256": "208f2b139477895eea71513ac329a5585a038944b4fa335a608a287b28447e37",
+      "converterVersion": "collision_step.py:8",
+      "location": [
+        16384,
+        81920,
+        160.65126037597656
+      ],
+      "terrainScale": [
+        128,
+        128,
+        76
+      ],
+      "heightmapSize": [
+        256,
+        256
+      ],
+      "vertexRectangle": [
+        0,
+        128,
+        65,
+        65
+      ],
+      "vertices": [
+        [
+          0,
+          128,
+          20051
+        ],
+        [
+          1,
+          128,
+          20031
+        ],
+        [
+          2,
+          128,
+          20015
+        ],
+        [
+          0,
+          129,
+          20066
+        ],
+        [
+          1,
+          129,
+          20046
+        ],
+        [
+          2,
+          129,
+          20023
+        ],
+        [
+          0,
+          130,
+          20095
+        ],
+        [
+          1,
+          130,
+          20079
+        ],
+        [
+          2,
+          130,
+          20042
+        ],
+        [
+          0,
+          131,
+          20122
+        ],
+        [
+          1,
+          131,
+          20094
+        ],
+        [
+          2,
+          131,
+          20069
+        ]
+      ],
+      "quads": [
+        [
+          0,
+          128,
+          1,
+          0
+        ],
+        [
+          1,
+          128,
+          1,
+          0
+        ],
+        [
+          0,
+          129,
+          1,
+          0
+        ],
+        [
+          1,
+          129,
+          1,
+          0
+        ],
+        [
+          0,
+          130,
+          1,
+          0
+        ],
+        [
+          1,
+          130,
+          1,
+          0
+        ]
+      ],
+      "lastColumnEdgeTurn": [],
+      "lastRowEdgeTurn": [],
+      "ownership": {
+        "minimumX": 0,
+        "minimumY": 81920,
+        "maximumX": 8192,
+        "maximumY": 90112
+      },
+      "readBy": "decodeNativeTileCollisionCell on the payload read by exact path through the catalog, sha256 checked against asset.json; ownership is collisionCellOwnership of the decoded cell"
     }
   ]
 }

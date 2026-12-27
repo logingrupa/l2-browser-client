@@ -3,7 +3,7 @@ import type { CollisionSweep, PrimitiveSweepHit } from "./collisionTrace";
 import type { MovementNativeRules } from "./movementRules";
 import { safeNormal } from "./pawnBody";
 import { terrainQuadSteps, type TerrainWindowHorizontalPoint } from "./terrainSweepQuadWindow";
-import { sweepTerrainQuads, terrainLocalNormalToWorld, terrainWorldToLocal } from "./terrainTrace";
+import { sweepTerrainQuads, terrainWorldToLocal } from "./terrainTrace";
 import type { TerrainWindowPlacement } from "./terrainWindowPlacement";
 import type { TerrainWindowQuad, TerrainWindowVertices } from "./terrainWindowVertices";
 
@@ -51,8 +51,8 @@ export function traceTerrainWindow(window: TerrainWindowVertices, sweep: Collisi
   const pushed = pushedTerrainWindowSegment({ start, end, extentX: extent.x }, rules);
   if (!pushedSegmentPassesGate(window.placement, pushed)) return null;
   const steps = terrainQuadSteps(grid, pushed.start, pushed.end, pushed.radius);
-  const hit = sweepTerrainQuads((column, row) => window.quadAt(column, row), steps, start, end, extent, rules);
-  return hit === null ? null : { time: hit.time, normal: terrainLocalNormalToWorld(frame, hit.localNormal), quad: hit.quad };
+  const hit = sweepTerrainQuads((column, row) => window.quadAt(column, row), steps, { frame, extent }, sweep, rules);
+  return hit === null ? null : { time: hit.time, normal: hit.normal, quad: hit.quad };
 }
 
 export function terrainWindowContactUnderBox(window: TerrainWindowVertices, centre: Vector3, extent: Vector3, rules: MovementNativeRules): TerrainWindowSweepHit | null {

@@ -1,4 +1,4 @@
-import { crossProduct, dotProduct, float32Scaled, float32Vector, float32VectorSize, type Vector3 } from "../../../../shared/math/vector3";
+import { crossProduct, dotProduct, float32Scaled, float32Vector, float32VectorSize, float32VectorSizeSquared, type Vector3 } from "../../../../shared/math/vector3";
 import { moveActor, type MoveActorHit } from "./moveActor";
 import type { MovementNativeRules } from "./movementRules";
 import { pawnCylinderAt, safeNormal, slideAlongPlane, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext } from "./pawnBody";
@@ -6,8 +6,6 @@ import { pawnCylinderAt, safeNormal, slideAlongPlane, ZERO_VELOCITY, type PawnBo
 export type CheckResultTimeAndNormal = Pick<MoveActorHit, "time" | "normal">;
 
 const UNBLOCKED_CHECK_RESULT: CheckResultTimeAndNormal = { time: 1, normal: ZERO_VELOCITY };
-
-const float32SizeSquared = (vector: Vector3) => Math.fround(dotProduct(vector, vector));
 
 export function twoWallAdjust(desiredDirection: Vector3, delta: Vector3, hitNormal: Vector3, oldHitNormal: Vector3, hitTime: number,
   rules: MovementNativeRules): Vector3 {
@@ -50,7 +48,7 @@ export function stepUpPawn(context: PawnPhysicsContext, body: PawnBody, start: V
     currentHit = upSlope.hit ?? UNBLOCKED_CHECK_RESULT;
   }
   if (currentHit.time < 1) {
-    if (Math.abs(currentHit.normal.z) < maxStepSideZ && float32SizeSquared(delta) * currentHit.time > stepUpRecursion) {
+    if (Math.abs(currentHit.normal.z) < maxStepSideZ && float32VectorSizeSquared(delta) * currentHit.time > stepUpRecursion) {
       const down = moveFrom(location, stepDown);
       const downHit = down.hit ?? UNBLOCKED_CHECK_RESULT;
       return stepUpPawn(context, body, down.location, gravityDirection, desiredDirection, float32Scaled(delta, Math.fround(1 - downHit.time)), downHit);

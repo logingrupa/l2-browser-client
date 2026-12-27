@@ -54,6 +54,10 @@ export function float32Scaled(vector: Vector3, scale: number): Vector3 {
   return float32Vector(scaleVector(vector, scale));
 }
 
+export function float32VectorSizeSquared(vector: Vector3): number {
+  return Math.fround(dotProduct(vector, vector));
+}
+
 export function float32VectorSize(vector: Vector3): number {
   return Math.fround(Math.sqrt(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z));
 }

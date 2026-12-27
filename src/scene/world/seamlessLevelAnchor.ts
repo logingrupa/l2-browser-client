@@ -99,11 +99,14 @@ export function clearSeamlessRequest(state: SeamlessAnchorState): void {
   state.secondary = null;
 }
 
-export function seamlessSlideCornerIndices(state: SeamlessAnchorState): readonly SeamlessMapIndex[] {
-  if (state.direction === null || state.primary === null || state.secondary === null) return noSeamlessMapIndices;
-  const { axis, step } = ruleOf(state.direction);
-  if (phaseOf(state, otherAxis(axis)) === 0) return noSeamlessMapIndices;
-  return [state.primary, state.secondary].map(index => axis === "x" ? { x: index.x - step, y: index.y } : { x: index.x, y: index.y - step });
+export function seamlessSlideCornerIndex(state: SeamlessAnchorState, anchorLevelTerrainTile: SeamlessMapIndex): SeamlessMapIndex | null {
+  if (state.direction === null) return null;
+  const cornerAxis = otherAxis(ruleOf(state.direction).axis);
+  const cornerPhase = phaseOf(state, cornerAxis);
+  if (cornerPhase === 0) return null;
+  const corner = { ...anchorLevelTerrainTile };
+  corner[cornerAxis] -= Math.sign(cornerPhase);
+  return corner;
 }
 
 export function seamlessCatchUpOffsets(pawn: SeamlessHorizontalPosition, state: SeamlessAnchorState): readonly SeamlessMapIndex[] {
