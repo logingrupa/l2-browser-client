@@ -9,11 +9,11 @@ import shutil
 from native_store.canonical_json import canonical_json_bytes
 from native_store.cold_file_moves import (ColdArtifactsError, require_cold_root_on_an_ssd, require_ssd_cold_root_drive_letter,
                                           require_unredirected_location, surveyed_file)
-from native_store.cold_folder_walk import TEMPORARY_FILE_SUFFIX, is_marker_leftover, reserved_name_of, walked_folder
+from native_store.cold_folder_walk import is_marker_leftover, walked_folder
 from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES,
                                              LANE_HISTORY_MOVE_KIND, RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME,
-                                             RESTORED_COLD_MANIFEST_NAME, SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder,
-                                             read_cold_manifest_and_bytes)
+                                             RESTORED_COLD_MANIFEST_NAME, SERVED_PRUNE_MOVE_KIND, TEMPORARY_FILE_SUFFIX,
+                                             bytes_already_in_cold_folder, read_cold_manifest_and_bytes, reserved_name_of)
 from native_store.store_paths import is_reparse_entry
 from native_store.durable_cold_copies import sha256_of_file_from_disk
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
