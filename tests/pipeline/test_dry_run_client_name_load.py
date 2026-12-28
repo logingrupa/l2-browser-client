@@ -8,7 +8,7 @@ import unittest
 from material_name_load_fixture import class_chain_script_packages, fixture_package, material_export, read_survey_names
 from native_assets_lib.material_class_ancestry import MaterialClassResolver
 from native_store.canonical_json import canonical_json_bytes
-from native_store.dry_run_client_name_load import dry_run_client_name_load
+from native_store.dry_run_client_name_load import dry_run_client_name_load, main
 from native_store.unit_ledger import unit_directory_name
 
 SCRIPT_PACKAGES = class_chain_script_packages(read_survey_names()['classes']['material'])
@@ -104,6 +104,13 @@ class DryRunClientNameLoadTests(unittest.TestCase):
         self.dry_run()
         after = sorted((path.relative_to(self.project_root).as_posix(), path.read_bytes()) for path in self.project_root.rglob('*') if path.is_file())
         self.assertEqual(after, before)
+
+
+class DryRunArgumentTests(unittest.TestCase):
+    def test_a_lane_other_than_actors_is_refused_before_anything_is_read(self):
+        with self.assertRaises(SystemExit) as refusal:
+            main(['--client', 'E:/Lineage2-client', '--lane', 'world', '--model-unit', 'npc-model:7f66f9d6', '--npc-ids', '30017'])
+        self.assertEqual(refusal.exception.code, 2)
 
 
 if __name__ == '__main__':
