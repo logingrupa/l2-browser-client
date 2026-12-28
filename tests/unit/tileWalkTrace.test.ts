@@ -19,6 +19,7 @@ import {
   boxVolumeWorld, blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed, syntheticPawnHalfHeight, waterBox,
 } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const frameSeconds = 1 / 60;
 const localPlayerId = "local-player";
@@ -27,7 +28,7 @@ const feetZ = 3;
 function presenterOn(world: CollisionWorld) {
   const presenter = createMovementPresenter({
     collisionWorld: world, rules: pawnRules, reportIntent: () => {},
-    pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, walkAnimationFramesInMove: null, flies: false }),
+    pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, runStart: npcRunsFromFirstTick, flies: false }),
   });
   const advanceFrames = (frameCount: number) => {
     for (let index = 0; index < frameCount; index += 1) presenter.advance(frameSeconds);

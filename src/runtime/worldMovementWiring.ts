@@ -9,6 +9,7 @@ import {
 import type { CollisionPointBounds, CollisionWorld, CollisionWorldInspection } from "../scene/world/movement/core/collisionWorld";
 import { collisionLevelSourceBounds, firstCollisionBelow, topmostCollisionInColumn, type WorldBounds } from "../scene/world/collisionLevelBounds";
 import type { MovementNativeRules } from "../scene/world/movement/core/movementRules";
+import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
 import { singleLineCheck } from "../scene/world/movement/core/lineCheck";
@@ -29,7 +30,7 @@ export interface WorldMovementOptions {
   readonly staticPlacementIdOf: StaticPlacementIdOfExport;
   readonly loadedBounds: WorldBounds | null;
   readonly localPlayerId: string;
-  readonly localWalkAnimationFramesInMove: number | null;
+  readonly runStartOf: (entityId: string) => PawnRunStart;
   readonly signal: AbortSignal;
 }
 
@@ -112,8 +113,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
   const pendingIntents: MovementIntent[] = [];
   const presenter = createMovementPresenter({
     collisionWorld, rules, reportIntent: intent => { pendingIntents.push(intent); },
-    pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId,
-      walkAnimationFramesInMove: entityId === localPlayerId ? options.localWalkAnimationFramesInMove : null, flies: false }),
+    pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, runStart: options.runStartOf(entityId), flies: false }),
   });
   let status: CollisionLoadStatus = "loading", failure: string | null = null, load: TileCollisionLoad | null = null;
   let rejectedRecordCount = 0, lastRejectedRecord: string | null = null, released = false;

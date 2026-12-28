@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { createPawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
@@ -14,7 +15,7 @@ const locomotionClips = { walkClip: "Walk_Hand_MFighter", runClip: "Run_Hand_MFi
 const stationaryTick = (clip: string): PawnMovementTick => ({ deltaSeconds: .1, yawRadians: 0, channel: { clip, rate: 1, isLoadedClip: () => true } });
 
 function variablesOf(pawnPackage: AssetPackage, weaponType: () => WeaponAnimTypeRead | null) {
-  const locomotion = createPawnLocomotionAnimation({ pawnPackage, weaponType });
+  const locomotion = createPawnLocomotionAnimation({ pawnPackage, weaponType, runStart: () => npcRunsFromFirstTick });
   const rows = pawnLocomotionVariables(locomotion, locomotionClips);
   return { locomotion, value: (name: string) => rows.find(row => row.name === name)!.value(), rows };
 }
@@ -35,7 +36,9 @@ describe("pawn locomotion developer sheet variables", () => {
       .toBe("Run_Hand_MFighter (RunAnimName[0]); this tick current sequence kept (RunAnimName[0]: channel-sequence-already-playing)");
     expect(value("movement.namedGaps").split(", ")).not.toContain("pawn-weapon-type-unread");
     expect(Object.fromEntries(rows.map(row => [row.name, row.status]))).toEqual({ "movement.walkClip": "native", "movement.runClip": "native",
-      "movement.clipRate": "unverified", "movement.namedGaps": "unverified" });
+      "movement.runStart": "native", "movement.clipRate": "unverified", "movement.namedGaps": "unverified" });
+    expect(value("movement.runStart")).toBe(`runs from the first tick; MoveTimer ${Math.fround(.3)} s`);
+    expect(rows.find(row => row.name === "movement.runStart")!.source).toContain("rea-deliveries/20261228-run-wait-rw2 q1.json");
     expect(rows.find(row => row.name === "movement.runClip")!.source).toBe("RunAnimName[CurWeaponType] (0x10341640); a gap keeps the current channel 0 clip");
   });
 

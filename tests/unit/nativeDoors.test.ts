@@ -17,6 +17,7 @@ import { createMovementPresenter } from "../../src/scene/world/movement/movement
 import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import { boxVolumeWorld, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
@@ -38,7 +39,7 @@ function fixture(origin: WorldPosition = { x: .75, y: 0, z: -1.5 }) {
   const navigation: WorldNavigation = { destination: p => ({ ...p, y: 0 }), move: (from, to) => ({ position: blocked ? from : to, blocked }) };
   const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: false, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 75 }, moveTypes: committedMoveTypes });
   const presenter = createMovementPresenter({ collisionWorld: boxVolumeWorld([floorSlab(0)]), rules: pawnRules,
-    reportIntent: intent => adapter.dispatch(intent), pawnTraits: () => ({ isLocalPlayer: true, walkAnimationFramesInMove: null, flies: false }) });
+    reportIntent: intent => adapter.dispatch(intent), pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
   adapter.subscribe(event => { if (event.type === "move" || event.type === "stop") presenter.applyEvent(event); });
   const dispatch = (command: WorldCommand) => adapter.dispatch(command);
   const status: string[] = [];

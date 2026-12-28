@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NativeSliceAdapter, isNativeSliceAdapterWithSourcedSpeed, type NativeSliceAdapterWithSourcedSpeed } from "../../src/world/NativeSliceAdapter";
 import { attachNativeLocomotionControls } from "../../src/ui/nativeLocomotionControls";
-import { sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
+import { describePawnRunStart, pawnRunStartOfWalkAnimFrame } from "../../src/scene/world/movement/core/pawnRunStart";
+import { pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 class FakeElement extends EventTarget {
@@ -19,6 +20,7 @@ class FakeElement extends EventTarget {
 let host: FakeElement;
 beforeEach(() => { vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) }); host = new FakeElement("div"); });
 afterEach(() => vi.unstubAllGlobals());
+const servedRunStartDescription = describePawnRunStart(pawnRunStartOfWalkAnimFrame(12, pawnRules));
 function sourcedFighterAdapter(walkSupported: boolean): NativeSliceAdapterWithSourcedSpeed {
   const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported, speed: sourcedHumanFighterSpeed });
   if (!isNativeSliceAdapterWithSourcedSpeed(adapter)) throw new Error("The human fighter speed must be sourced.");
@@ -28,7 +30,7 @@ function sourcedFighterAdapter(walkSupported: boolean): NativeSliceAdapterWithSo
 describe("walk/run dev controls", () => {
   it("shows the armed gait as a chip radiogroup with the aCis speeds and dispatches set-locomotion", () => {
     const adapter = sourcedFighterAdapter(true);
-    const controls = attachNativeLocomotionControls(host as unknown as HTMLElement, adapter, true, null);
+    const controls = attachNativeLocomotionControls(host as unknown as HTMLElement, adapter, true, null, servedRunStartDescription);
     const group = host.all().find(element => element.className === "dev-chips")!;
     expect([group.getAttribute("role"), group.getAttribute("aria-label")]).toEqual(["radiogroup", "Movement gait"]);
     expect(group.children.map(chip => [chip.dataset.value, chip.getAttribute("role"), chip.getAttribute("aria-checked")])).toEqual([
@@ -46,7 +48,8 @@ describe("walk/run dev controls", () => {
 
   it("disables Walk without a verified walk clip and shows the reason", () => {
     const adapter = sourcedFighterAdapter(false);
-    attachNativeLocomotionControls(host as unknown as HTMLElement, adapter, false, "Walking needs one verified walk/run pair for this character.");
+    attachNativeLocomotionControls(host as unknown as HTMLElement, adapter, false, "Walking needs one verified walk/run pair for this character.",
+      servedRunStartDescription);
     expect(host.find("native-locomotion-walk").disabled).toBe(true);
     expect(host.all().some(element => element.textContent.startsWith("Walking needs"))).toBe(true);
     adapter.dispose();

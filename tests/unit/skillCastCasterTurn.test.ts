@@ -6,6 +6,7 @@ import { createMovementPresenter } from "../../src/scene/world/movement/movement
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { boxVolumeWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, syntheticPawnRadius } from "../fixtures/movement/pawnWorldFixtures";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const sixtyHertzFrameSeconds = 1 / 60;
 const casterId = "local-player", targetId = "native-musveren";
@@ -21,7 +22,7 @@ function spawnEvent(id: string, kind: WorldEntity["kind"], feet: SourcePosition)
 
 function casterFacingPlusXWithTarget() {
   const presenter = createMovementPresenter({ collisionWorld: boxVolumeWorld([floorSlab(0)]), rules: pawnRules, reportIntent: () => undefined,
-    pawnTraits: entityId => ({ isLocalPlayer: entityId === casterId, walkAnimationFramesInMove: null, flies: false }) });
+    pawnTraits: entityId => ({ isLocalPlayer: entityId === casterId, runStart: npcRunsFromFirstTick, flies: false }) });
   presenter.applyEvent(spawnEvent(casterId, "local-player", casterFeet));
   presenter.applyEvent(spawnEvent(targetId, "monster", targetFeetAlongPlusY));
   const pawnOf = (entityId: string) => presenter.inspection().pawns.find(pawn => pawn.entityId === entityId)!;

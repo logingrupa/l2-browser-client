@@ -4,6 +4,7 @@ import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import type { PawnBody } from "../../src/scene/world/movement/core/pawnBody";
 import { advancePawnSimulation, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
 import { headingOfDirection, normalYawRate, turnYawTowards, yawStepForTick } from "../../src/scene/world/movement/core/pawnRotation";
+import { npcRunsFromFirstTick, pawnRunStartOfWalkAnimFrame, unservedPawnRunStart } from "../../src/scene/world/movement/core/pawnRunStart";
 import { calculatePawnVelocity, currentPawnSpeed, hasPawnArrived, type PawnSpeeds } from "../../src/scene/world/movement/core/pawnVelocity";
 import { sameFloorBaseActor, walkPawn } from "../../src/scene/world/movement/core/pawnWalking";
 import type { GoldenTrace } from "../support/goldenTrace";
@@ -18,11 +19,13 @@ import {
 
 const frameSeconds = 1 / 60;
 const groundSpeeds: PawnSpeeds = { walk: 80, run: 115, swimWalk: null, swimRun: null, flyWalk: null, flyRun: null, nonAttackSpeedRate: 1 };
-const remotePawn: PawnTraits = { isLocalPlayer: false, walkAnimationFramesInMove: null, flies: false };
-const localPlayer: PawnTraits = { isLocalPlayer: true, walkAnimationFramesInMove: 12, flies: false };
+const servedChargrpWalkAnimFrame = 12;
+const servedRunStart = pawnRunStartOfWalkAnimFrame(servedChargrpWalkAnimFrame, pawnRules);
+const remotePawn: PawnTraits = { isLocalPlayer: false, runStart: npcRunsFromFirstTick, flies: false };
+const localPlayer: PawnTraits = { isLocalPlayer: true, runStart: servedRunStart, flies: false };
 
 function simulationTowards(body: PawnBody, destination: Vector3, runs: boolean): PawnSimulation {
-  return { body, yaw: 0, skillCastTurn: null, goal: { destination, offset: 0, runs, speeds: groundSpeeds }, moveTimerSeconds: 0, speedUnresolved: false };
+  return { body, yaw: 0, skillCastTurn: null, goal: { destination, offset: 0, runs, speeds: groundSpeeds }, moveTimerSeconds: 0, speedGap: null };
 }
 
 function advanceFrames(simulation: PawnSimulation, traits: PawnTraits, frameCount: number, world = boxVolumeWorld([floorSlab(0)])): PawnSimulation[] {
@@ -66,18 +69,27 @@ describe("calcVelocity, GetCurSpeed and arrival", () => {
     expect(hasPawnArrived({ ...query, destination: { x: 10.02, y: 0, z: 0 } }, pawnRules)).toBe(false);
   });
 
-  it("walks until MoveTimer passes WalkAnimFrameInMove / 30 for a non-npc pawn and runs at once for an npc", () => {
-    const query = { speeds: groundSpeeds, environment: "ground" as const, runs: true, walkAnimationFramesInMove: 12 };
-    expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.4 }, pawnRules)).toBe(80);
-    expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.41 }, pawnRules)).toBe(115);
-    expect(currentPawnSpeed({ ...query, walkAnimationFramesInMove: null, moveTimerSeconds: 0 }, pawnRules)).toBe(115);
-    expect(currentPawnSpeed({ ...query, runs: false, moveTimerSeconds: 3 }, pawnRules)).toBe(80);
+  it("walks until MoveTimer passes the served WalkAnimFrameInMove / 30 for a non-npc pawn and runs at once for an npc", () => {
+    const query = { speeds: groundSpeeds, environment: "ground" as const, runs: true, runStart: servedRunStart };
+    expect(servedRunStart).toEqual({ kind: "walks-until-limit", walkAnimFrameInMove: 12, limitSeconds: 12 / 30 });
+    expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.4 })).toBe(80);
+    expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.41 })).toBe(115);
+    expect(currentPawnSpeed({ ...query, runStart: npcRunsFromFirstTick, moveTimerSeconds: 0 })).toBe(115);
+    expect(currentPawnSpeed({ ...query, runs: false, moveTimerSeconds: 3 })).toBe(80);
+  });
+
+  it("holds a running ground move on the chargrp-walk-anim-frame-unserved gap, but walks and swims without the run start", () => {
+    const query = { speeds: { ...groundSpeeds, swimWalk: 50, swimRun: 50 }, environment: "ground" as const, runs: true, moveTimerSeconds: 3,
+      runStart: unservedPawnRunStart("chargrp-not-in-catalog") };
+    expect(currentPawnSpeed(query)).toBe("chargrp-walk-anim-frame-unserved");
+    expect(currentPawnSpeed({ ...query, runs: false })).toBe(80);
+    expect(currentPawnSpeed({ ...query, environment: "water" })).toBe(50);
   });
 
   it("scales by NonAttackSpeedRate and leaves an environment without speeds unresolved", () => {
-    const query = { speeds: { ...groundSpeeds, nonAttackSpeedRate: 1.5 }, environment: "ground" as const, runs: false, walkAnimationFramesInMove: null, moveTimerSeconds: 0 };
-    expect(currentPawnSpeed(query, pawnRules)).toBe(120);
-    expect(currentPawnSpeed({ ...query, environment: "water" }, pawnRules)).toBeNull();
+    const query = { speeds: { ...groundSpeeds, nonAttackSpeedRate: 1.5 }, environment: "ground" as const, runs: false, runStart: npcRunsFromFirstTick, moveTimerSeconds: 0 };
+    expect(currentPawnSpeed(query)).toBe(120);
+    expect(currentPawnSpeed({ ...query, environment: "water" })).toBe("speed-unresolved");
   });
 });
 
@@ -109,6 +121,24 @@ describe("walking with the floor probe and the floor gap band", () => {
   it("walks 0.4 s before the run starts, covering 0.4 * 80 + 0.6 * 115 = 101 units within 0.5", () => {
     const frames = advanceFrames(simulationTowards(standingPawn(centreAboveFloor(0, 0, 0)), { x: 1000, y: 0, z: 0 }, true), localPlayer, 60);
     expect(Math.abs(frames.at(-1)!.body.location.x - 101)).toBeLessThan(0.5);
+  });
+
+  it("changes to the run speed one tick after MoveTimer passes the limit, as GetCurSpeed follows the run clip", () => {
+    const eighthSecondTick = 0.125, context = pawnContext(boxVolumeWorld([floorSlab(0)]));
+    let current = simulationTowards(standingPawn(centreAboveFloor(0, 0, 0)), { x: 1000, y: 0, z: 0 }, true);
+    const ticks: { readonly moveTimerSeconds: number; readonly speed: number }[] = [];
+    for (let tick = 0; tick < 5; tick += 1) {
+      current = advancePawnSimulation(context, current, localPlayer, eighthSecondTick);
+      ticks.push({ moveTimerSeconds: current.moveTimerSeconds, speed: current.body.velocity.x });
+    }
+    expect(ticks).toEqual([{ moveTimerSeconds: 0.125, speed: 80 }, { moveTimerSeconds: 0.25, speed: 80 }, { moveTimerSeconds: 0.375, speed: 80 },
+      { moveTimerSeconds: 0.5, speed: 80 }, { moveTimerSeconds: 0.625, speed: 115 }]);
+  });
+
+  it("does not move a running pawn whose run start is unserved", () => {
+    const unservedPlayer: PawnTraits = { ...localPlayer, runStart: unservedPawnRunStart("chargrp-row-15-not-served") };
+    const [frame] = advanceFrames(simulationTowards(standingPawn(centreAboveFloor(0, 0, 0)), { x: 1000, y: 0, z: 0 }, true), unservedPlayer, 1);
+    expect(frame).toMatchObject({ speedGap: "chargrp-walk-anim-frame-unserved", moveTimerSeconds: 0, body: { location: { x: 0 } } });
   });
 
   it("settles a walking pawn into the floor gap band and keeps it there", () => {

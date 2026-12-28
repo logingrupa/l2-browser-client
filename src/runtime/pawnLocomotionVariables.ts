@@ -1,6 +1,7 @@
 import type { PawnLocomotionAnimation, PawnLocomotionAnimationInspection, PawnLocomotionPlayedSelection } from "../animation/pawnLocomotionAnimation";
 import { pawnAnimationRateText } from "../animation/pawnMovementAnimationRates";
 import type { NativeLocomotionClips } from "../assets/native/nativeLocomotion";
+import { describePawnRunStart, pawnRunStartSource } from "../scene/world/movement/core/pawnRunStart";
 import type { VariableInfo } from "../ui/devSheet/types";
 
 function tickDecisionText(choice: PawnLocomotionAnimationInspection["run"]): string {
@@ -41,6 +42,11 @@ export function pawnLocomotionVariables(pawnLocomotion: Pick<PawnLocomotionAnima
         + (locomotionClips.walkSource === null ? "" : `; the walk gait is offered through ${walkGaitSourceText[locomotionClips.walkSource]}`), status: "native" },
     { name: "movement.runClip", value: () => runClipText(pawnLocomotion.inspection()), values: "original clip name",
       source: "RunAnimName[CurWeaponType] (0x10341640); a gap keeps the current channel 0 clip", status: "native" },
+    { name: "movement.runStart", value: () => {
+      const { runStart, elapsedMoveSeconds } = pawnLocomotion.inspection();
+      return `${describePawnRunStart(runStart)}; MoveTimer ${elapsedMoveSeconds} s`;
+    }, values: "walk speed for the first WalkAnimFrameInMove / 30 s | runs from the first tick | run start chargrp-walk-anim-frame-unserved",
+      source: pawnRunStartSource, status: "native" },
     { name: "movement.clipRate", value: () => pawnClipRatesText(pawnLocomotion.inspection()), values: "served rate | source rate (unserved inputs)",
       source: pawnClipRateSource, status: "unverified" },
     { name: "movement.namedGaps", value: () => pawnLocomotion.inspection().namedGaps.map(gap => gap.name).join(", "), values: "open gaps",

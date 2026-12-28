@@ -45,7 +45,6 @@ const servedNpcNameUnresolved: ServedNpcNameOfId = () => null;
 const localCollisionAbsentReason = "local-collision-cylinder-absent";
 const localMoveTypesAbsentReason = "local-move-types-absent";
 const velocityWithoutAccelerationRampRoutine = "APawn::calcVelocity 0x10639950";
-const runStartAtWalkSpeedRoutine = "APawn::GetCurSpeed 0x1061eaf0 (MoveTimer <= WalkAnimFrameInMove / 30)";
 
 export interface SourcedNativeSliceSpeedProfile {
   readonly isSourced: true;
@@ -54,7 +53,6 @@ export interface SourcedNativeSliceSpeedProfile {
   readonly walkSourceUnitsPerSecond: number;
   readonly runSourceUnitsPerSecond: number;
   readonly swimSourceUnitsPerSecond: number;
-  readonly runStartSeconds: number;
   readonly source: string;
 }
 export interface UnresolvedNativeSliceSpeedProfile {
@@ -64,10 +62,10 @@ export interface UnresolvedNativeSliceSpeedProfile {
 }
 export type NativeSliceSpeedProfile = SourcedNativeSliceSpeedProfile | UnresolvedNativeSliceSpeedProfile;
 export type NativeSliceAdapterWithSourcedSpeed = NativeSliceAdapter & { readonly speedProfile: SourcedNativeSliceSpeedProfile };
-export const ACIS_HUMAN_FIGHTER_SPEED = Object.freeze({ walkUnitsPerSecond: 80, runUnitsPerSecond: 115, swimUnitsPerSecond: 50, runStartSeconds: 12 / 30,
+export const ACIS_HUMAN_FIGHTER_SPEED = Object.freeze({ walkUnitsPerSecond: 80, runUnitsPerSecond: 115, swimUnitsPerSecond: 50,
   source: "aCis server data, not client data (humanFighter.xml line 6, sha256 6f7ef9f6b5cb8e5e…, class 0, both sexes: walkSpd 80, runSpd 115, swimSpd 50 UU/s, move multiplier 1.0; " +
     "UserInfo.java lines 141-146, sha256 199507324bd130da…, writes swimSpd as both the swim run and the swim walk speed; " +
-    `chargrp walkanimframe 12/30 s run start, rows 0..13, ${runStartAtWalkSpeedRoutine}; no acceleration ramp, ${velocityWithoutAccelerationRampRoutine})` });
+    `no acceleration ramp, ${velocityWithoutAccelerationRampRoutine})` });
 const sourcedServerSpeedByPlayerClass: ReadonlyMap<string, typeof ACIS_HUMAN_FIGHTER_SPEED> = new Map([
   ["LineageWarrior.MFighter", ACIS_HUMAN_FIGHTER_SPEED], ["LineageWarrior.FFighter", ACIS_HUMAN_FIGHTER_SPEED]]);
 const speedProfileAbsent: UnresolvedNativeSliceSpeedProfile = Object.freeze({ isSourced: false, playerClass: "no-speed-profile",
@@ -86,7 +84,7 @@ export function nativeSliceSpeedProfile(playerClass: string, sourceUnitsPerMetre
   return Object.freeze({ isSourced: true, walkMetresPerSecond: sourcedServerSpeed.walkUnitsPerSecond / sourceUnitsPerMetre,
     runMetresPerSecond: sourcedServerSpeed.runUnitsPerSecond / sourceUnitsPerMetre,
     walkSourceUnitsPerSecond: sourcedServerSpeed.walkUnitsPerSecond, runSourceUnitsPerSecond: sourcedServerSpeed.runUnitsPerSecond,
-    swimSourceUnitsPerSecond: sourcedServerSpeed.swimUnitsPerSecond, runStartSeconds: sourcedServerSpeed.runStartSeconds, source: sourcedServerSpeed.source });
+    swimSourceUnitsPerSecond: sourcedServerSpeed.swimUnitsPerSecond, source: sourcedServerSpeed.source });
 }
 export function isNativeSliceAdapterWithSourcedSpeed(adapter: NativeSliceAdapter): adapter is NativeSliceAdapterWithSourcedSpeed {
   return adapter.speedProfile.isSourced;
@@ -123,8 +121,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.skillHitTime = locomotion.skillHitTime ?? skillHitTimeSourceAbsent;
     const speed = locomotion.speed ?? speedProfileAbsent;
     if (speed.isSourced && (![speed.walkMetresPerSecond, speed.runMetresPerSecond, speed.walkSourceUnitsPerSecond, speed.runSourceUnitsPerSecond,
-      speed.swimSourceUnitsPerSecond].every(value => Number.isFinite(value) && value > 0) ||
-      !Number.isFinite(speed.runStartSeconds) || speed.runStartSeconds < 0)) throw new Error("Invalid native slice speed profile.");
+      speed.swimSourceUnitsPerSecond].every(value => Number.isFinite(value) && value > 0))) throw new Error("Invalid native slice speed profile.");
     this.speed = speed;
     this.specialAttackPreviewSupported = locomotion.specialAttackPreviewSupported === true;
     const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: presentation.displayName,

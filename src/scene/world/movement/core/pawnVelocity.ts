@@ -1,6 +1,7 @@
 import { float32Vector, type Vector3 } from "../../../../shared/math/vector3";
 import { ZERO_VELOCITY } from "./pawnBody";
 import type { MovementNativeRules } from "./movementRules";
+import { chargrpWalkAnimFrameUnservedGapName, pawnRunPhaseAt, type ChargrpWalkAnimFrameUnservedGapName, type PawnRunStart } from "./pawnRunStart";
 
 export interface PawnSpeeds {
   readonly walk: number;
@@ -13,13 +14,14 @@ export interface PawnSpeeds {
 }
 
 export type PawnSpeedEnvironment = "ground" | "water" | "air";
+export type PawnSpeedGap = "speed-unresolved" | ChargrpWalkAnimFrameUnservedGapName;
 
 export interface PawnSpeedQuery {
   readonly speeds: PawnSpeeds;
   readonly environment: PawnSpeedEnvironment;
   readonly runs: boolean;
   readonly moveTimerSeconds: number;
-  readonly walkAnimationFramesInMove: number | null;
+  readonly runStart: PawnRunStart;
 }
 
 export interface PawnVelocityQuery {
@@ -44,15 +46,20 @@ function walkAndRunSpeeds(speeds: PawnSpeeds, environment: PawnSpeedEnvironment)
   return [speeds.walk, speeds.run];
 }
 
-function runStartHasPassed(query: PawnSpeedQuery, rules: MovementNativeRules): boolean {
-  if (query.environment !== "ground" || query.walkAnimationFramesInMove === null) return true;
-  return query.moveTimerSeconds > query.walkAnimationFramesInMove / rules.pawn.runStartFramesPerSecond;
+function speedPhase(query: PawnSpeedQuery): "walk" | "run" | ChargrpWalkAnimFrameUnservedGapName {
+  if (!query.runs) return "walk";
+  if (query.environment !== "ground") return "run";
+  const runPhase = pawnRunPhaseAt(query.runStart, query.moveTimerSeconds);
+  if (runPhase === "unserved") return chargrpWalkAnimFrameUnservedGapName;
+  return runPhase === "running" ? "run" : "walk";
 }
 
-export function currentPawnSpeed(query: PawnSpeedQuery, rules: MovementNativeRules): number | null {
+export function currentPawnSpeed(query: PawnSpeedQuery): number | PawnSpeedGap {
+  const phase = speedPhase(query);
+  if (phase !== "walk" && phase !== "run") return phase;
   const [walkSpeed, runSpeed] = walkAndRunSpeeds(query.speeds, query.environment);
-  const speed = query.runs && runStartHasPassed(query, rules) ? runSpeed : walkSpeed;
-  return speed === null ? null : Math.fround(speed * query.speeds.nonAttackSpeedRate);
+  const speed = phase === "run" ? runSpeed : walkSpeed;
+  return speed === null ? "speed-unresolved" : Math.fround(speed * query.speeds.nonAttackSpeedRate);
 }
 
 function offsetToDestination(location: Vector3, destination: Vector3, measuresVertical: boolean): Vector3 {

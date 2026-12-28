@@ -4,7 +4,6 @@ import type { LocomotionMode } from "../world/worldTypes";
 export interface NativeLocomotionSpeeds {
   readonly walkMetresPerSecond: number;
   readonly runMetresPerSecond: number;
-  readonly runStartSeconds: number;
   readonly isSourced: boolean;
 }
 
@@ -13,7 +12,8 @@ export interface NativeLocomotionControlTarget extends Pick<GameWorldAdapter, "d
   readonly speedProfile: NativeLocomotionSpeeds;
 }
 
-export function attachNativeLocomotionControls(host: HTMLElement, controlTarget: NativeLocomotionControlTarget, walkAvailable: boolean, reason: string | null) {
+export function attachNativeLocomotionControls(host: HTMLElement, controlTarget: NativeLocomotionControlTarget, walkAvailable: boolean, reason: string | null,
+  runStartDescription: string) {
   const root = document.createElement("div"), lifetime = new AbortController();
   root.dataset.testid = "native-locomotion-controls";
   const label = document.createElement("span"), group = document.createElement("div");
@@ -34,7 +34,7 @@ export function attachNativeLocomotionControls(host: HTMLElement, controlTarget:
     const mode = controlTarget.locomotionMode, profile = controlTarget.speedProfile;
     for (const [value, button] of buttons) button.setAttribute("aria-checked", String(value === mode));
     const gaitSpeedText = mode === "walk" ? `${profile.walkMetresPerSecond.toFixed(2)} m/s` :
-      `${profile.runMetresPerSecond.toFixed(2)} m/s (walk speed for the first ${profile.runStartSeconds} s)`;
+      `${profile.runMetresPerSecond.toFixed(2)} m/s (${runStartDescription})`;
     speed.textContent = profile.isSourced ? gaitSpeedText : `${gaitSpeedText}, speed unresolved`;
   };
   update();
