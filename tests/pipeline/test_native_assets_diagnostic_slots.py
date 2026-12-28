@@ -10,8 +10,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from native_assets import UMODEL, Converter, UnsupportedMaterialAdapter, sha
+from native_assets import UMODEL, Converter, sha
 from native_assets_lib.gltf import Document
+from native_assets_lib.material_loader import MaterialLoader, UnsupportedMaterialAdapter
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
 from reference_client_lock_fixture import lock_client_as_reference_root
 from world.static_collision_sources import ENABLE_COLLISION_FIELD, model_slot_properties, static_mesh_collision_triangles
@@ -73,7 +74,7 @@ class DiagnosticSlotTests(unittest.TestCase):
         work.mkdir()
         document = two_material_document(work)
         dump = 'Sections[0] = { Material = None }\nSections[1] = { Material = None }\n'
-        with patch.object(Converter, 'material_texture_of_reference', side_effect=texture_or_unsupported_adapter):
+        with patch.object(MaterialLoader, 'material_texture_of_reference', side_effect=texture_or_unsupported_adapter):
             slots, limitations = converter.materials(work, PackageStub(), document, dump, {}, native_materials=native_static_material_slots(references_and_properties))
         return document.data['materials'], slots, limitations
 
@@ -84,7 +85,7 @@ class DiagnosticSlotTests(unittest.TestCase):
             with patch.object(Converter, 'package', return_value=(Path('FixtureFx.utx'), PackageStub())), \
                     patch.object(Converter, 'select', return_value=combiner):
                 with self.assertRaises(UnsupportedMaterialAdapter) as raised:
-                    converter.material_texture_of_reference(Path(directory), FIXTURE_COMBINER)
+                    converter.material_loader.material_texture_of_reference(Path(directory), FIXTURE_COMBINER)
             self.assertEqual((raised.exception.class_name, raised.exception.object_name), ('Combiner', FIXTURE_COMBINER))
             self.assertEqual(str(raised.exception), f'No diffuse material adapter for Combiner: {FIXTURE_COMBINER}')
 
@@ -122,7 +123,7 @@ class DiagnosticSlotTests(unittest.TestCase):
         work.mkdir()
         document = two_material_document(work)
         cyclic = ValueError('Cyclic or excessive native material graph')
-        with patch.object(Converter, 'material_texture_of_reference', side_effect=cyclic):
+        with patch.object(MaterialLoader, 'material_texture_of_reference', side_effect=cyclic):
             with self.assertRaisesRegex(ValueError, 'Cyclic or excessive native material graph'):
                 converter.materials(work, PackageStub(), document, '', {},
                                     native_materials=native_static_material_slots([(FIXTURE_TEXTURE, {}), (FIXTURE_COMBINER, {})]))

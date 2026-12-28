@@ -10,6 +10,7 @@ from material_name_load_fixture import class_chain_script_packages, fixture_pack
 from native_assets import Converter, sha
 from native_assets_lib.gltf import Document
 from native_assets_lib.material_class_ancestry import MaterialClassResolver
+from native_assets_lib.material_loader import MaterialLoader
 from native_assets_lib.material_name_load import MaterialNameAbsentError, client_skins_of_name_load, material_export_of_client_name
 from native_catalog.table_layouts.chargrp_table_layout import CHARGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
@@ -171,7 +172,7 @@ class ConverterFixtureTestCase(unittest.TestCase):
 
 class MaterialOverrideGateTests(ConverterFixtureTestCase):
     def chosen_export_index(self, name, follow_client_name_load):
-        with patch.object(Converter, 'material_texture_of_export',
+        with patch.object(MaterialLoader, 'material_texture_of_export',
                           side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + ([],)):
             self.materials_of_overrides({0: name}, follow_client_name_load)
         return self.chosen_exports[-1]['exportIndex']
@@ -198,25 +199,25 @@ class MaterialOverrideGateTests(ConverterFixtureTestCase):
 
 class MaterialLinkTests(ConverterFixtureTestCase):
     def test_a_positive_diffuse_index_links_that_export_of_the_same_package(self):
-        _, _, qualified, graph = self.converter.material_texture_of_export(self.work, Path('LinkTex.fixture'), LINK_PACKAGE, TALLUM_SHADER)
+        _, _, qualified, graph = self.converter.material_loader.material_texture_of_export(self.work, Path('LinkTex.fixture'), LINK_PACKAGE, TALLUM_SHADER)
         self.assertEqual((qualified, self.chosen_exports[-1]['exportIndex']), (TALLUM_DIFFUSE['object'], 52))
         self.assertEqual([(node['object'], node['class']) for node in graph], [(TALLUM_SHADER['object'], 'Shader')])
 
     def test_a_negative_diffuse_index_links_the_import_by_its_full_path_and_class(self):
-        _, _, qualified, _ = self.converter.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, IMPORTING_SHADER)
+        _, _, qualified, _ = self.converter.material_loader.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, IMPORTING_SHADER)
         self.assertEqual((qualified, self.chosen_exports[-1]['exportIndex'], self.chosen_exports[-1]['className']),
                          (IMPORTED_DIFFUSE_PATH, 2, 'Texture'))
 
     def test_a_final_blend_links_the_texture_that_shares_its_full_path_and_a_self_link_stays_a_cycle(self):
-        _, _, qualified, graph = self.converter.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, SAME_PATH_FINAL_BLEND)
+        _, _, qualified, graph = self.converter.material_loader.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, SAME_PATH_FINAL_BLEND)
         self.assertEqual((qualified, self.chosen_exports[-1]['exportIndex'], [node['class'] for node in graph]),
                          (SAME_PATH_TEXTURE['object'], 3, ['FinalBlend']))
         with self.assertRaisesRegex(ValueError, 'Cyclic or excessive native material graph'):
-            self.converter.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, SELF_LINKED_SHADER)
+            self.converter.material_loader.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, SELF_LINKED_SHADER)
 
     def test_a_zero_diffuse_index_is_refused_as_no_reference(self):
         with self.assertRaisesRegex(ValueError, 'no explicit diffuse/material reference: ShaderPkg.Group.Bare'):
-            self.converter.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, NO_LINK_SHADER)
+            self.converter.material_loader.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, NO_LINK_SHADER)
 
 
 class ClientSkinsTests(unittest.TestCase):
@@ -262,7 +263,7 @@ class ModelPartClientSkinsTests(ConverterFixtureTestCase):
         return metadata, limitations
 
     def test_an_npcgrp_part_records_its_skins_slots_table_indices_and_skins_limitations(self):
-        with patch.object(Converter, 'material_texture_of_export',
+        with patch.object(MaterialLoader, 'material_texture_of_export',
                           side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + ([],)):
             metadata, limitations = self.model_part_of_bound_textures(NPCGRP_TABLE_LAYOUT, NPC_25527_TEXTURES)
         self.assertEqual([slot['tableIndex'] for slot in metadata['materialSlots']], [0, 2, None])

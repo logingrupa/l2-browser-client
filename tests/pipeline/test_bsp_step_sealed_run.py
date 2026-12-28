@@ -35,7 +35,7 @@ class SizedMaterialBspStepTests(unittest.TestCase):
                                           build_synthetic_material_package('synthetic-sized-textures.json'))
         converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-material-'),
                                     texture=lambda work, reference: (synthetic_png_bytes(), {}, reference),
-                                    material_texture_of_reference=lambda work, identity: (synthetic_png_bytes(), {}, identity, []))
+                                    material_loader=SimpleNamespace(material_texture_of_reference=lambda work, identity: (synthetic_png_bytes(), {}, identity, [])))
         start_patch(self, surface_material_programs, 'kept_material_class_defaults', mock.Mock(return_value=SYNTHETIC_CLASS_DEFAULTS))
         use_synthetic_mapping_class_defaults(self)
         read_one_synthetic_bsp_node_instead_of_a_map(self, self.project_root, SIZED_SHADER, map_sources, converter)

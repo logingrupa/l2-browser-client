@@ -31,7 +31,7 @@ const emptyMaterialGraphRootClass = "Texture";
 
 export const servedSlotMaterialRootRule = "a served material slot root is the unsupportedMaterialAdapter object and class, else"
   + " nativeMaterialGraph[0] object and class, else the texture name as a Texture when nativeMaterialGraph is empty, because"
-  + " Converter.material_texture_of_export in scripts/native_assets.py returns an empty graph only for the Texture class and the slot carries no class field";
+  + " MaterialLoader.material_texture_of_export in scripts/native_assets_lib/material_loader.py returns an empty graph only for the Texture class and the slot carries no class field";
 
 export const actorSlotMaterialNoneReason = "actor-slot-material-none";
 export const actorSlotMaterialUnlistedReason = "actor-slot-material-unlisted";

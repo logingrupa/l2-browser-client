@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import native_batch_adapters
 from native_assets import Converter, archive_bytes, converter_cache_key, sha
 from native_assets_lib.gltf import Document, json_bytes
+from native_assets_lib.material_loader import MaterialLoader
 from native_assets_lib.source_table_binding import material_overrides_by_slot, source_slot_bindings, verify_source_table_binding
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, decode_table
@@ -92,7 +93,7 @@ class ConverterSlotBindingTests(unittest.TestCase):
             document = three_material_document(work)
             dump = 'Sections[0] = { Material = None }\nSections[1] = { Material = None }\nSections[2] = { Material = None }\n'
             overrides = {0: FIXTURE_FIRST_TEXTURE, 1: FIXTURE_SECOND_TEXTURE}
-            with patch.object(Converter, 'material_texture_of_reference', side_effect=lambda work_directory, reference: (ONE_PIXEL_PNG, {}, reference, [])):
+            with patch.object(MaterialLoader, 'material_texture_of_reference', side_effect=lambda work_directory, reference: (ONE_PIXEL_PNG, {}, reference, [])):
                 slots, _ = converter.materials(work, PackageStub(), document, dump, overrides, 'native-table-selection')
             materials = document.data['materials']
             self.assertEqual([slot['binding'] for slot in slots], ['native-table-selection', 'native-table-selection', 'unbound-source-slot'])

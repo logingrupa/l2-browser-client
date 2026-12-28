@@ -3,6 +3,7 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -153,8 +154,8 @@ class PresentationFormatTests(unittest.TestCase):
         converter = object.__new__(Converter)
         package = type('PackageStub', (), {'imports': [{'object': 'Pkg.body', 'name': 'body', 'className': 'Shader'}, {'object': 'Pkg.eyes', 'name': 'eyes', 'className': 'FinalBlend'}], 'exports': []})()
         document = type('DocumentStub', (), {'data': {'materials': [{}, {}]}, 'image': lambda *args: 0})()
-        with patch.object(converter, 'material_texture_of_reference', side_effect=lambda work, ref: (b'png', {}, ref, [])):
-            slots, _ = converter.materials(None, package, document, musveren_style_material_dump, {})
+        converter.material_loader = SimpleNamespace(material_texture_of_reference=lambda work, ref: (b'png', {}, ref, []))
+        slots, _ = converter.materials(None, package, document, musveren_style_material_dump, {})
         self.assertEqual([slot['sourceReference'] for slot in slots], ['Pkg.body', 'Pkg.eyes'])
 
 

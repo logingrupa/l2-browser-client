@@ -127,7 +127,7 @@ class ArchiveLimitContractTests(unittest.TestCase):
 class MagentaSlotContractTests(unittest.TestCase):
     def test_unbound_slot_is_the_named_magenta_diagnostic(self):
         document = SimpleNamespace(data={'materials': [{}]}, image=lambda payload, mime, name: 0)
-        converter = SimpleNamespace(material_texture_of_reference=lambda work, reference: self.fail('an unbound slot reads no texture'))
+        converter = SimpleNamespace(material_loader=SimpleNamespace(material_texture_of_reference=lambda work, reference: self.fail('an unbound slot reads no texture')))
         slots, limitations = Converter.materials(converter, Path('work'), None, document, 'Sections[0] = { Material=None }', {})
         material = document.data['materials'][0]
         self.assertEqual(material['name'], 'UNBOUND_SOURCE_SLOT_0')

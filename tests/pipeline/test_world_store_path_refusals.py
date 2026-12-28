@@ -38,7 +38,7 @@ class SurfaceMaterialStorePathRefusalTests(unittest.TestCase):
         self.map_sources = SyntheticMapSources(build_synthetic_material_package(TEXTURED_MATERIAL_FIXTURE))
         self.converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-material-'),
                                          texture=lambda work, reference: (synthetic_png_bytes(), {}, reference),
-                                         material_texture_of_reference=lambda work, identity: (synthetic_png_bytes(), {}, identity, []))
+                                         material_loader=SimpleNamespace(material_texture_of_reference=lambda work, identity: (synthetic_png_bytes(), {}, identity, [])))
         start_patch(self, surface_material_programs, 'kept_material_class_defaults', mock.Mock(return_value=SYNTHETIC_CLASS_DEFAULTS))
         use_synthetic_mapping_class_defaults(self)
         use_synthetic_textures_without_a_native_body(self)

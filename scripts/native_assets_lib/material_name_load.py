@@ -14,7 +14,6 @@ TABLE_INDEX_FIELD = 'tableIndex'
 class MaterialNameAbsentError(ValueError):
     def __init__(self, name):
         super().__init__(f'Material name absent in package: {name}')
-        self.name = name
 
 
 def client_name_package_name(name):
