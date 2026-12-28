@@ -1,3 +1,8 @@
+import {
+  parseNativeAnimationRateArrays, parseNativeAnimationRateReaders, requireAnimationRateAbsentValueReadAsOne, servedAnimationRateArrayNames,
+  unreadAnimationRateRowReasons, type NativeAnimationRateReader, type NativeAnimationRates,
+} from "./nativeProfileAnimationRates";
+
 export const characterAnimationFamilyRecipePath = "recipes/actors/character-animation-families.json";
 export const characterAnimationFamilyWeaponTypes = ["WT_HAND", "WT_1HS", "WT_2HS", "WT_DUAL", "WT_POLE", "WT_BOW", "WT_THROW", "WT_DUALFIST"] as const;
 export const maximumServedAnimationFamilies = 64;
@@ -7,8 +12,8 @@ export const animationFamilyKeyAbsentReason = "animation-family-key-absent";
 export const animationFamilySectionMissingReason = "animation-family-section-missing";
 export const animationFamilyLocalizationAbsentReason = "animation-family-localization-absent";
 export const animationFamilySectionRefusedReasonPrefix = "animation-family-section-refused:";
-const unreadFamilyRowReasons: ReadonlySet<string> = new Set(["section-row-outside-family-recipe", "animation-family-row-past-weapon-types",
-  "animation-family-row-without-index", "animation-family-row-empty"]);
+const unreadSectionRowReasons: ReadonlySet<string> = new Set(["section-row-outside-family-recipe", "animation-family-row-past-weapon-types",
+  "animation-family-row-without-index", "animation-family-row-empty", ...unreadAnimationRateRowReasons]);
 const localizationFooterDecisions: ReadonlySet<string> = new Set(["stripped-crc-match", "kept-as-text"]);
 
 const sha256Pattern = /^[a-f0-9]{64}$/;
@@ -19,6 +24,7 @@ export interface NativeAnimationFamilyRecipeIdentity {
   readonly recipeSha256: string;
   readonly weaponTypes: readonly string[];
   readonly families: readonly string[];
+  readonly rateReaders: readonly NativeAnimationRateReader[];
 }
 
 export interface NativeClassLocalizationSource {
@@ -80,7 +86,7 @@ function positiveLine(value: unknown, label: string): number {
 }
 
 export function parseNativeAnimationFamilyRecipeIdentity(value: unknown): NativeAnimationFamilyRecipeIdentity {
-  const header = exactRecord(value, ["recipe", "recipeSha256", "weaponTypes", "families"], [], "recipe identity");
+  const header = exactRecord(value, ["recipe", "recipeSha256", "weaponTypes", "families", "rates", "absentRate"], [], "recipe identity");
   if (header.recipe !== characterAnimationFamilyRecipePath) refuse(`recipe must be ${characterAnimationFamilyRecipePath}`);
   if (typeof header.recipeSha256 !== "string" || !sha256Pattern.test(header.recipeSha256)) refuse("recipe sha256 is invalid");
   const weaponTypes = header.weaponTypes;
@@ -93,8 +99,9 @@ export function parseNativeAnimationFamilyRecipeIdentity(value: unknown): Native
     families.some(family => typeof family !== "string" || !familyNamePattern.test(family)) || new Set(families).size !== families.length) {
     refuse(`families must be 1 to ${maximumServedAnimationFamilies} unique names`);
   }
+  requireAnimationRateAbsentValueReadAsOne(header.absentRate, "Native NPC");
   return { recipe: characterAnimationFamilyRecipePath, recipeSha256: header.recipeSha256, weaponTypes: [...characterAnimationFamilyWeaponTypes],
-    families: families as string[] };
+    families: families as string[], rateReaders: parseNativeAnimationRateReaders(header.rates, "Native NPC") };
 }
 
 export function servedClassLocalizationFooterDecisions(sourceFiles: unknown): ReadonlyMap<string, string> {
@@ -173,7 +180,7 @@ function parseUnreadRows(value: unknown, servedLines: ReadonlySet<number>): read
     if (lines.has(line) || servedLines.has(line)) refuse(`unread row line ${line} is duplicated or served`);
     lines.add(line);
     const reason = nonEmptyText(row.reason, "unread row reason");
-    if (!unreadFamilyRowReasons.has(reason)) refuse(`unread row reason ${reason} is unknown`);
+    if (!unreadSectionRowReasons.has(reason)) refuse(`unread row reason ${reason} is unknown`);
     return { key: nonEmptyText(row.key, "unread row key", 128), line, reason };
   });
 }
@@ -190,4 +197,32 @@ export function parseNativeNpcAnimationFamilies(value: unknown, actorClass: stri
   const servedLines = new Set(Object.values(families).flatMap(slots => slots.map(slot => slot.line)));
   if (source === null && (Object.keys(families).length || served.unreadRows !== undefined)) refuse(`${actorClass} serves rows without a source`);
   return { source, section: expectedSection, families, gaps, unreadRows: parseUnreadRows(served.unreadRows, servedLines) };
+}
+
+export type NativeNpcAnimationRatesOrGap =
+  | { readonly status: "served"; readonly animationRates: NativeAnimationRates }
+  | { readonly status: "gap"; readonly reason: string };
+
+export function parseNativeNpcAnimationRates(value: unknown, actorClass: string, families: NativeNpcAnimationFamilies): NativeNpcAnimationRatesOrGap {
+  const servesGaps = value !== null && typeof value === "object" && Object.hasOwn(value, "gaps");
+  const served = exactRecord(value, ["source", "section", "arrays"], servesGaps ? ["gaps"] : [], `rates of ${actorClass}`);
+  const servedSource = served.source === null ? null : exactRecord(served.source, ["path", "sha256"], [], `rate source of ${actorClass}`);
+  const sameSource = servedSource === null ? families.source === null
+    : families.source !== null && servedSource.path === families.source.path && servedSource.sha256 === families.source.sha256;
+  if (!sameSource || served.section !== families.section) refuse(`rates of ${actorClass} name another source or section than its families`);
+  if (!servesGaps) {
+    if (families.source === null) refuse(`rates of ${actorClass} serve arrays without a source`);
+    return { status: "served", animationRates: { source: families.source, section: families.section,
+      arrays: parseNativeAnimationRateArrays(served.arrays, `Native NPC ${actorClass}`) } };
+  }
+  exactRecord(served.arrays, [], [], `rate arrays of ${actorClass}`);
+  if (!Array.isArray(served.gaps) || served.gaps.length !== servedAnimationRateArrayNames.length) refuse(`rate gaps of ${actorClass} must name every rate array`);
+  const gaps = (served.gaps as unknown[]).map(gap => exactRecord(gap, ["array", "reason"], [], `rate gap of ${actorClass}`));
+  const familyGapReasons = new Set(families.gaps.map(gap => gap.reason));
+  const reason = gaps[0]!.reason;
+  if (Object.keys(families.families).length || typeof reason !== "string" || familyGapReasons.size !== 1 || !familyGapReasons.has(reason) ||
+    gaps.some((gap, position) => gap.array !== servedAnimationRateArrayNames[position] || gap.reason !== reason)) {
+    refuse(`rate gaps of ${actorClass} disagree with its section gap`);
+  }
+  return { status: "gap", reason };
 }

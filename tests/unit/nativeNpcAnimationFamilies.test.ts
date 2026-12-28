@@ -34,7 +34,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("served NPC animation families", () => {
   it("reads the class section families the Python reader served, with the last row of a repeated key, its gaps and its unread rows", async () => {
-    expect(generated.generator.producerCommit).toBe("636e6fc0");
+    expect(generated.generator.producerCommit).toBe("66ddd320");
     const loaded = (await loadManifest(profiles)).get("npc:21622")!;
     expect(loaded.animationFamilies).toMatchObject({ source: { path: "system/LineageMonster.int" }, section: "synthetic_fox", families: {
       RunAnimName: [{ index: 0, value: "run", line: 3 }, { index: 1, value: "run_1HS", line: 5 }],
@@ -44,7 +44,9 @@ describe("served NPC animation families", () => {
     expect(new Set(loaded.animationFamilies!.gaps.map(gap => gap.reason))).toEqual(new Set([animationFamilyKeyAbsentReason]));
     expect(loaded.animationFamilies!.unreadRows.map(row => [row.key, row.reason])).toEqual([
       ["RunAnimName[9]", "animation-family-row-past-weapon-types"], ["SpAtk01AnimName[0]", "section-row-outside-family-recipe"],
-      ["WalkAnimName", "animation-family-row-without-index"], ["DeathAnimName[0]", "animation-family-row-empty"]]);
+      ["WalkAnimName", "animation-family-row-without-index"], ["DeathAnimName[0]", "animation-family-row-empty"],
+      ["Atk01AnimRate[9]", "animation-rate-row-past-weapon-types"], ["Atk02AnimRate", "animation-rate-row-without-index"],
+      ["Atk03AnimRate[1]", "animation-rate-value-unparsed"], ["DeathAnimRate[0]", "section-row-outside-family-recipe"]]);
     expect(loaded.unsupportedFields.map(gap => gap.field)).not.toContain("animationFamilies");
   });
 
@@ -61,7 +63,7 @@ describe("served NPC animation families", () => {
   });
 
   it("names the unserved gap for a profile of a pack that serves no animation families", async () => {
-    const { animationFamilies: _served, ...unserved } = servedSection;
+    const { animationFamilies: _servedFamilies, animationRates: _servedRates, ...unserved } = servedSection;
     const loaded = (await loadManifest([unserved], {})).get("npc:21622")!;
     expect(loaded).not.toHaveProperty("animationFamilies");
     expect(loaded.unsupportedFields).toContainEqual({ field: "animationFamilies", reason: npcAnimationFamiliesUnservedGap });
@@ -82,6 +84,11 @@ describe("served NPC animation families", () => {
     ["too many families", { animationFamilies: { ...recipeIdentity, families: Array.from({ length: maximumServedAnimationFamilies + 1 },
       (_, index) => `Family${index}AnimName`) }, sourceFiles }],
     ["an extra header field", { animationFamilies: { ...recipeIdentity, extra: 1 }, sourceFiles }],
+    ["no rate readers", { animationFamilies: { ...recipeIdentity, rates: undefined }, sourceFiles }],
+    ["reordered rate readers", { animationFamilies: { ...recipeIdentity, rates: [...(recipeIdentity.rates as JsonRecord[])].reverse() }, sourceFiles }],
+    ["a rate reader of another answer", { animationFamilies: { ...recipeIdentity, rates: (recipeIdentity.rates as JsonRecord[]).map(reader =>
+      ({ ...reader, answer: "RW-2 q4" })) }, sourceFiles }],
+    ["an absent rate read as 0", { animationFamilies: { ...recipeIdentity, absentRate: { ...(recipeIdentity.absentRate as JsonRecord), readAs: 0 } }, sourceFiles }],
     ["no source files", { animationFamilies: recipeIdentity }],
     ["an unknown footer decision", { animationFamilies: recipeIdentity, sourceFiles: sourceFiles.map(file =>
       ({ ...file, footer: { ...(file.footer as JsonRecord), decision: "dropped" } })) }],
@@ -95,7 +102,8 @@ describe("served NPC animation families", () => {
   const servedFamilies = familiesOf(servedSection);
   const runSlots = (servedFamilies.families as JsonRecord).RunAnimName as JsonRecord[];
   it.each<[string, JsonRecord]>([
-    ["a profile without the field in a pack that serves the recipe", (() => { const { animationFamilies: _served, ...row } = servedSection; return row; })()],
+    ["a profile without families in a pack that serves the recipe", (() => { const { animationFamilies: _served, ...row } = servedSection; return row; })()],
+    ["a profile without rates in a pack that serves the recipe", (() => { const { animationRates: _served, ...row } = servedSection; return row; })()],
     ["another section", withFamilies(servedSection, { section: "other_fox" })],
     ["another source path", withFamilies(servedSection, { source: { ...(servedFamilies.source as JsonRecord), path: "system/LineageNpc.int" } })],
     ["an extra field", withFamilies(servedSection, { extra: true })],

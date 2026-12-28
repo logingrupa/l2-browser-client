@@ -1,0 +1,30 @@
+{
+ "playerProfileFields": [
+  "actorScale",
+  "assetId",
+  "catalogId",
+  "clips",
+  "collisionHeight",
+  "collisionRadius",
+  "forwardAxis",
+  "id",
+  "limitations",
+  "name",
+  "sourceEvidence",
+  "sourceObject",
+  "sourceSha256",
+  "sourceUnitsPerMetre",
+  "upperItems"
+ ],
+ "playerProfileOptionalFields": [
+  "aliasEvidence",
+  "animationRates",
+  "chargrpIndex",
+  "prePivot"
+ ],
+ "source": {
+  "commit": "66ddd320",
+  "path": "scripts/actors/character_store_records.py",
+  "sha256": "30191abe53677c7af4d2e1e83da1500db65dc0d802f4fff4c42e169d27a8a762"
+ }
+}

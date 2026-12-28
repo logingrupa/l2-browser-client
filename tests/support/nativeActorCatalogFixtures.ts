@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { vi } from "vitest";
-import type { NativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
+import { nativePlayerProfileUnservedFields, type NativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
 import { sha256, type AssetPackage, type AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
 import { convertedActorForwardAxis } from "../../src/assets/native/convertedActorForwardAxis";
 import { assetFixture } from "../fixtures/assetPackageFixture";
@@ -17,7 +17,7 @@ function readServedPlayerProfileRow(profileId: string) {
 
 function servedPlayerProfileOfRow(profileRow: ServedPlayerProfileFixture["profile"]) {
   const { forwardAxis: _servedForwardAxis, upperItems: _servedEmptyUpperItems, ...profileFields } = profileRow;
-  return profileFields as unknown as NativePlayerProfile;
+  return { ...profileFields, unservedFields: nativePlayerProfileUnservedFields(profileFields) } as unknown as NativePlayerProfile;
 }
 
 const servedCharacterZeroFixtureRow = readServedPlayerProfileRow("character-0");
@@ -47,11 +47,14 @@ export const fixturePlayerProfile: NativePlayerProfile = {
   assetId: "fixture-model", sourceObject: "Fixture.Female", sourceSha256: "a".repeat(64),
   clips: { idle: "Wait_Native", run: "Wait_Native", attack: "Wait_Native", death: "Wait_Native" },
   actorScale: [1, 1, 1], collisionRadius: 8, collisionHeight: 23.5, sourceUnitsPerMetre: 100,
-  sourceEvidence: { fixture: true }, limitations: ["Synthetic fixture, not native acceptance."],
+  sourceEvidence: { fixture: true }, limitations: ["Synthetic fixture, not native acceptance."], unservedFields: nativePlayerProfileUnservedFields({}),
 };
 
 export function servedPlayerProfileRows(profiles: readonly unknown[]): unknown[] {
-  return profiles.map(profile => ({ forwardAxis: [...convertedActorForwardAxis], ...(profile as object) }));
+  return profiles.map(profile => {
+    const { unservedFields: _loaderNamedGaps, ...servedRow } = profile as Record<string, unknown>;
+    return { forwardAxis: [...convertedActorForwardAxis], ...servedRow };
+  });
 }
 
 export async function modelArchiveFixture(sourceObject: string, sourceSha256: string) {

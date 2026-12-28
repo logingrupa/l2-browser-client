@@ -6,6 +6,10 @@ import {
   boundAliasStatuses, isNativeAnimationAlias, requiredNativeAliases, unboundAliasStatuses,
   type NativeAliasEvidence, type NativeAliasEvidenceRow, type NativeAliasStatus, type NativePlayerClips,
 } from "./nativeAnimationAliases";
+import {
+  isZeroPrePivot, parseNativePrePivotZeroSource, prePivotOfAxisRecord, type NativePrePivot,
+} from "./nativePrePivotZeroSource";
+import { parseNativeAnimationRates, profileAnimationRatesUnservedGap, type NativeAnimationRates } from "./nativeProfileAnimationRates";
 
 export interface NativePlayerProfile {
   readonly id: string;
@@ -23,7 +27,17 @@ export interface NativePlayerProfile {
   readonly sourceEvidence: Readonly<Record<string, unknown>>;
   readonly limitations: readonly string[];
   readonly chargrpIndex?: number;
+  readonly prePivot?: NativePrePivot;
+  readonly animationRates?: NativeAnimationRates;
+  readonly unservedFields: readonly NativeUnservedPlayerProfileField[];
 }
+
+export interface NativeUnservedPlayerProfileField {
+  readonly field: "prePivot" | "animationRates";
+  readonly reason: string;
+}
+
+export const playerProfilePrePivotUnservedGap = "player-profile-pre-pivot-unserved";
 
 const hash = /^[a-f0-9]{64}$/;
 const identity = /^[a-z0-9][a-z0-9:-]{0,95}$/;
@@ -40,9 +54,9 @@ function dimension(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value > 10000) throw new Error("Native player collision dimension is invalid.");
   return value;
 }
-const profileFields = new Set(["id", "name", "catalogId", "assetId", "sourceObject", "sourceSha256", "clips", "forwardAxis", "actorScale",
-  "collisionRadius", "collisionHeight", "sourceUnitsPerMetre", "upperItems", "sourceEvidence", "limitations", "aliasEvidence",
-  "chargrpIndex", "unresolved"]);
+export const nativePlayerProfileAcceptedFields: ReadonlySet<string> = new Set(["id", "name", "catalogId", "assetId", "sourceObject", "sourceSha256",
+  "clips", "forwardAxis", "actorScale", "collisionRadius", "collisionHeight", "sourceUnitsPerMetre", "upperItems", "sourceEvidence", "limitations",
+  "aliasEvidence", "chargrpIndex", "prePivot", "animationRates", "unresolved"]);
 
 export type NativeUnresolvableProfileField = "collisionRadius" | "collisionHeight";
 export interface NativeUnresolvedProfileField {
@@ -129,6 +143,47 @@ function parseAliasEvidence(value: unknown, clips: NativePlayerClips): NativeAli
   return { generator: string(row.generator), report: string(row.report), reportSha256: string(row.reportSha256, hash),
     family: string(row.family), familySource: string(row.familySource), familySourceSha256: string(row.familySourceSha256, hash), rows };
 }
+export function nativePlayerProfileUnservedFields(profile: { readonly prePivot?: unknown; readonly animationRates?: unknown }):
+  readonly NativeUnservedPlayerProfileField[] {
+  return [...(profile.prePivot === undefined ? [{ field: "prePivot" as const, reason: playerProfilePrePivotUnservedGap }] : []),
+    ...(profile.animationRates === undefined ? [{ field: "animationRates" as const, reason: profileAnimationRatesUnservedGap }] : [])];
+}
+function classChainPrePivotSource(sourceEvidence: Record<string, unknown>): Record<string, unknown> {
+  const classChain = sourceEvidence.classChain, presentation = classChain && typeof classChain === "object" ? (classChain as Record<string, unknown>).presentation : undefined;
+  const source = presentation && typeof presentation === "object" ? (presentation as Record<string, unknown>).prePivot : undefined;
+  if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error("Native player profile prePivot has no class chain source.");
+  return source as Record<string, unknown>;
+}
+function requireClassChainPrePivotSource(prePivot: NativePrePivot, source: Record<string, unknown>): void {
+  const sourced = prePivotOfAxisRecord(source.value, "Native player profile");
+  if (sourced.some((axis, position) => axis !== prePivot[position])) throw new Error("Native player profile prePivot differs from its class chain source.");
+  const sourceFields = Object.keys(source).sort().join(",");
+  if (sourceFields === "class,value") {
+    if (typeof source.class !== "string" || !qualified.test(source.class)) throw new Error("Native player profile prePivot source class is invalid.");
+    return;
+  }
+  if (sourceFields !== "answer,answerSha256,classChain,unportedWriters,value" || !Array.isArray(source.classChain) || !source.classChain.length ||
+    source.classChain.some(reference => typeof reference !== "string" || !qualified.test(reference)) || !isZeroPrePivot(prePivot)) {
+    throw new Error("Native player profile prePivot must name its authoring class or the zero source of an unauthored class chain.");
+  }
+  parseNativePrePivotZeroSource(source, "Native player profile");
+}
+function optionalPrePivot(value: unknown, sourceEvidence: Record<string, unknown>): { readonly prePivot?: NativePrePivot } {
+  if (value === undefined) return {};
+  if (!Array.isArray(value) || value.length !== 3 || !value.every(axis => typeof axis === "number" && Number.isFinite(axis))) {
+    throw new Error("Native player profile prePivot must hold three finite numbers.");
+  }
+  const prePivot: NativePrePivot = [value[0], value[1], value[2]];
+  requireClassChainPrePivotSource(prePivot, classChainPrePivotSource(sourceEvidence));
+  return { prePivot };
+}
+function optionalAnimationRates(value: unknown, aliasEvidence: NativeAliasEvidence | undefined): { readonly animationRates?: NativeAnimationRates } {
+  if (value === undefined) return {};
+  const animationRates = parseNativeAnimationRates(value, "Native player profile");
+  if (aliasEvidence && (animationRates.section !== aliasEvidence.family || animationRates.source.path !== aliasEvidence.familySource ||
+    animationRates.source.sha256 !== aliasEvidence.familySourceSha256)) throw new Error("Native player profile animation rates name another section or source than its alias evidence.");
+  return { animationRates };
+}
 function refuseMalformedActorClassDefaultBones(classDefaults: unknown): void {
   if (typeof classDefaults !== "object" || classDefaults === null || Array.isArray(classDefaults)) return;
   for (const boneProperty of actorClassDefaultBoneProperties) {
@@ -141,13 +196,13 @@ function refuseMalformedActorClassDefaultBones(classDefaults: unknown): void {
 }
 function parseProfile(value: unknown): ParsedNativePlayerProfile {
   const row = object(value);
-  if (Object.keys(row).some(key => !profileFields.has(key))) throw new Error("Native player profile has unknown fields.");
+  if (Object.keys(row).some(key => !nativePlayerProfileAcceptedFields.has(key))) throw new Error("Native player profile has unknown fields.");
   const unresolvedFields = parseUnresolvedFields(row.unresolved);
   const { collisionRadius, collisionHeight } = collisionDimensions(row, unresolvedFields);
   const clips = parseClips(row.clips);
   if (!isConvertedActorForwardAxis(row.forwardAxis)) throw new Error("Native player forward axis must be the converted actor forward axis [1, 0, 0].");
   const scale = row.actorScale;
-  if (!Array.isArray(scale) || scale.length !== 3 || !scale.every(v => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 100)) throw new Error("Native player actor scale is invalid.");
+  if (!Array.isArray(scale) || scale.length !== 3 || !scale.every(axisScale => typeof axisScale === "number" && Number.isFinite(axisScale) && axisScale > 0 && axisScale <= 100)) throw new Error("Native player actor scale is invalid.");
   if (row.sourceUnitsPerMetre !== 100 || !Array.isArray(row.limitations) || !row.limitations.length || row.limitations.length > 64) {
     throw new Error("Native player profile coverage is invalid.");
   }
@@ -157,11 +212,14 @@ function parseProfile(value: unknown): ParsedNativePlayerProfile {
   const sourceEvidence = object(row.sourceEvidence);
   if (!Object.keys(sourceEvidence).length) throw new Error("Native player profile source evidence is missing.");
   refuseMalformedActorClassDefaultBones(sourceEvidence.actorClassDefaults);
+  const aliasEvidence = row.aliasEvidence === undefined ? undefined : parseAliasEvidence(row.aliasEvidence, clips);
+  const served = { ...optionalPrePivot(row.prePivot, sourceEvidence), ...optionalAnimationRates(row.animationRates, aliasEvidence) };
   const profileIdentity = { id: string(row.id, identity), name: string(row.name), catalogId: string(row.catalogId, identity),
     assetId: string(row.assetId), sourceObject: string(row.sourceObject, qualified), sourceSha256: string(row.sourceSha256, hash),
-    clips, ...(row.aliasEvidence !== undefined ? { aliasEvidence: parseAliasEvidence(row.aliasEvidence, clips) } : {}),
+    clips, ...(aliasEvidence ? { aliasEvidence } : {}),
     actorScale: [scale[0], scale[1], scale[2]] as const, sourceUnitsPerMetre: 100 as const,
-    sourceEvidence, limitations: row.limitations.map((v: unknown) => string(v)), ...optionalChargrpIndex(row.chargrpIndex) };
+    sourceEvidence, limitations: row.limitations.map((limitation: unknown) => string(limitation)), ...optionalChargrpIndex(row.chargrpIndex),
+    ...served, unservedFields: nativePlayerProfileUnservedFields(served) };
   if (collisionRadius === null || collisionHeight === null) return { kind: "unresolved", id: profileIdentity.id, fields: unresolvedFields };
   return { kind: "resolved", profile: { ...profileIdentity, collisionRadius, collisionHeight } };
 }
