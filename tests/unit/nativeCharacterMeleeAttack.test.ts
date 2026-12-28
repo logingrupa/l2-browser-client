@@ -22,7 +22,7 @@ const untracedStep: MeleeAttackChannelZeroStep = { action: { process: "untraced"
 const swordStateOneStep: MeleeAttackChannelZeroStep = { action: swordAttackStateOne, clipToPlay: null };
 const unservedPacing: AttackPlayAnimPacing = { status: "unserved", missingInputs: ["attack-anim-rate-unserved"] };
 const swordStateThreeStep = (clip: string, pacing: AttackPlayAnimPacing = unservedPacing): MeleeAttackChannelZeroStep =>
-  ({ action: { process: "SwordAttackProcess", action: 1, attackState: 3, clip, targetHeld: true }, clipToPlay: { clip, pacing } });
+  ({ action: { process: "SwordAttackProcess", action: 1, attackState: 3, clip, attackShotCount: 1, targetHeld: true }, clipToPlay: { clip, pacing } });
 const actionStoppedStep: MeleeAttackChannelZeroStep = { action: { process: "none", action: 0, targetHeld: false }, clipToPlay: null };
 
 describe("local player melee attack on the native character", () => {
@@ -94,6 +94,16 @@ describe("local player melee attack on the native character", () => {
     visual.animation.update(.1);
     visual.animation.update(.1);
     expect(visual.animation.playback?.frame).toBeCloseTo(.1 * 60, 6);
+  });
+
+  it("reads GetAtkShotNum from the loaded model's served clip listing: 0 for a listed clip without AttackShot notifies and -1 for a clip it lacks", async () => {
+    await create(localPlayer);
+    onAttackSteps.push(swordStateOneStep);
+    visual.animation.setState("attack");
+    visual.animation.update(.1);
+    const tick = tickNativeActionProcess.mock.calls.at(-1)![0];
+    expect(tick.attackShotCountOfClip(nativeVisualClips.run)).toBe(0);
+    expect(tick.attackShotCountOfClip("Atk01_Dual_MFighter")).toBe(-1);
   });
 
   it("starts the attack clip's cues on the first update and advances them from the next one, one update later than an event start", async () => {

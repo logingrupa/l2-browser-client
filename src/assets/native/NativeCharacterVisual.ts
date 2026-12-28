@@ -9,8 +9,9 @@ import { NativeActor, type NativeActorClock, type NativeBoneAnchor } from "./Nat
 import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/nativeActionCuePreview";
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
 import { parseActorClipEvents } from "./actorClipEvents";
-import { keepSequenceAfterClip, listActorClips, sourcePacedClipPlay, type ActorClipFollower, type ActorClipPacing,
+import { keepSequenceAfterClip, listActorClips, sourcePacedClipPlay, type ActorClipFollower, type ActorClipListing, type ActorClipPacing,
   type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
+import { attackShotCountOfClip } from "./nativeClipNotifies";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 import { clipPacingOfAttackPlayAnim } from "../../animation/meleeAttackPlayRate";
 import type { PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
@@ -83,7 +84,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private completedPreviewClock: NativeActorClock | null = null;
   private channelZeroClipStarts = 0;
   private channelZeroClipStartsAtAttackEvent = 0;
-  constructor(private readonly actor: NativeActor, private readonly clips: NativeCharacterProfile["clips"],
+  constructor(private readonly actor: NativeActor, private readonly clips: NativeCharacterProfile["clips"], private readonly clipListing: ActorClipListing,
     private readonly cuePlayers: readonly NativeActionCuePlayer[] = [], private readonly meleeAttack?: LocalPlayerMeleeAttack,
     private readonly pawnMovement?: PawnMovementAnimation) { this.show("idle"); }
   private readonly isLoadedClip = (clip: string): boolean => this.actor.clips.some(loaded => loaded.name === clip);
@@ -108,7 +109,8 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private tickMeleeAttackAction(meleeAttack: LocalPlayerMeleeAttack): void {
     const { action, clipToPlay } = meleeAttack.tickNativeActionProcess({ clip: this.actor.clock().clip, isLoadedClip: this.isLoadedClip,
-      replacedSinceAttackEvent: this.channelZeroClipStarts !== this.channelZeroClipStartsAtAttackEvent });
+      replacedSinceAttackEvent: this.channelZeroClipStarts !== this.channelZeroClipStartsAtAttackEvent,
+      attackShotCountOfClip: clip => attackShotCountOfClip(this.clipListing.clips, clip) });
     if (clipToPlay !== null) this.startShowing("attack", clipToPlay.clip, "once", clipPacingOfAttackPlayAnim(clipToPlay.pacing));
     else if (this.showing === "attackWithoutClip" && action.process === "none") this.show("idle");
   }
@@ -280,7 +282,8 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       const localPlayer = initial.kind === "local-player";
       const pawnLocomotion = localPlayer ? profile.localPlayerLocomotion
         : initial.kind === "remote-player" ? spawnedCharacterLocomotion?.(initial.id, asset) : undefined;
-      const candidateDriver = new NativeActorDriver(loaded, profile.clips, cuePlayers,
+      const listing = listActorClips(loaded.clips, parseActorClipEvents(asset.manifest.animationEvents));
+      const candidateDriver = new NativeActorDriver(loaded, profile.clips, listing, cuePlayers,
         localPlayer ? profile.localPlayerMeleeAttack : undefined,
         pawnLocomotion ? { animation: pawnLocomotion, yawRadians: () => root.rotation.y } : undefined);
       unpublishedDriverOwningCleanup = candidateDriver;
@@ -297,7 +300,6 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       driver = candidateDriver; animation.replaceDriver(driver); unpublishedDriverOwningCleanup = undefined;
       if (clipPreview) {
         const previewDriver = candidateDriver;
-        const listing = listActorClips(loaded.clips, parseActorClipEvents(asset.manifest.animationEvents));
         unregisterPreview = clipPreview.register(initial.id, {
           play: (clip, request) => {
             if (disposed || driver !== previewDriver) throw new Error("The native model was replaced.");

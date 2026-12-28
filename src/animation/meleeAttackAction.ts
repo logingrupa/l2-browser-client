@@ -6,7 +6,8 @@ export const throwAttackPlayableClipCodeOnlyReason = "throw-attack-playable-clip
 export type MeleeAttackActionState =
   | { readonly process: "none"; readonly action: 0; readonly targetHeld: boolean }
   | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 1; readonly targetHeld: true }
-  | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 3; readonly clip: string; readonly targetHeld: true }
+  | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 3; readonly clip: string; readonly attackShotCount: number;
+    readonly targetHeld: true }
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 1 | 4 | 6; readonly targetHeld: true }
   | { readonly process: "untraced"; readonly reason: string };
 
@@ -49,11 +50,12 @@ export function meleeAttackActionAfterOnAttack(onAttack: MeleeAttackOnAttackRead
   }
 }
 
-function swordAttackActionAfterStateOne(choice: MeleeAttackAnimationChoice): MeleeAttackActionState {
+function swordAttackActionAfterStateOne(choice: MeleeAttackAnimationChoice, attackShotCountOfClip: (clip: string) => number): MeleeAttackActionState {
   switch (choice.status) {
     case "gap": return { process: "untraced", reason: choice.reason };
     case "keep-current": return idleMeleeAttackAction;
-    case "play": return { process: "SwordAttackProcess", action: 1, attackState: 3, clip: choice.clip, targetHeld: true };
+    case "play": return { process: "SwordAttackProcess", action: 1, attackState: 3, clip: choice.clip, attackShotCount: attackShotCountOfClip(choice.clip),
+      targetHeld: true };
   }
 }
 
@@ -68,6 +70,7 @@ function throwAttackActionAfterNativeTick(state: Extract<MeleeAttackActionState,
 export interface MeleeAttackChannelZeroRead {
   readonly clip: string | null;
   readonly replacedSinceAttackEvent: boolean;
+  readonly attackShotCountOfClip: (clip: string) => number;
 }
 
 export function meleeAttackActionAfterNativeTick(state: MeleeAttackActionState, channelZero: MeleeAttackChannelZeroRead,
@@ -76,7 +79,8 @@ export function meleeAttackActionAfterNativeTick(state: MeleeAttackActionState, 
     case "none": return idleMeleeAttackAction;
     case "SwordAttackProcess":
       if (state.attackState === 3) return channelZero.clip === state.clip ? state : idleMeleeAttackAction;
-      return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction : swordAttackActionAfterStateOne(drawSwordAttackInStateOne());
+      return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction
+        : swordAttackActionAfterStateOne(drawSwordAttackInStateOne(), channelZero.attackShotCountOfClip);
     case "ThrowAttackProcess": return throwAttackActionAfterNativeTick(state);
     case "untraced": return state;
   }

@@ -11,7 +11,7 @@ import { attackRateAr1 } from "../fixtures/attackRateAr1Fixture";
 const meleeWeaponTypes: ReadonlySet<number> = new Set([1, 3]);
 const bowWeaponType = 5;
 const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences));
-const swordChannelZero = { clip: "AtkWait_1HS_MFighter", replacedSinceAttackEvent: false, isLoadedClip: () => true };
+const swordChannelZero = { clip: "AtkWait_1HS_MFighter", replacedSinceAttackEvent: false, isLoadedClip: () => true, attackShotCountOfClip: () => 1 };
 
 function oneHandedSwordMelee() {
   return createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: () => 0, weaponType: () => ({ status: "resolved", weaponType: 1 }) });

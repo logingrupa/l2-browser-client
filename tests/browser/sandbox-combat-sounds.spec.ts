@@ -122,6 +122,7 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
     for (let attack = 0; attack < attacksSamplingTheFiftyPercentVoiceGate && playedVoices.length === 0; attack += 1) {
       const { voice, melee } = await attackAndAwaitAttackVoice(page, gremlinEntityId);
       expect(melee?.last).toMatchObject({ status: "play", process: "SwordAttackProcess", clip: expect.stringMatching(/^Atk0[1-3]_1HS_MFighter$/) as unknown });
+      expect(melee?.action).toMatchObject({ process: "SwordAttackProcess", attackState: 3, attackShotCount: 1 });
       const chosenClip = melee?.last?.status === "play" ? melee.last.clip : "";
       expect(voice).toMatchObject({ pawnId: "local-player", notify: servedOneHandedAttackVoiceNotifyOfClip[chosenClip] });
       expect(["played", "skipped"]).toContain(voice.outcome);

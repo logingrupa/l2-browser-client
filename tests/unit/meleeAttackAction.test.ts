@@ -12,7 +12,8 @@ const swordPlaying = (clip: string): MeleeAttackAnimationChoice =>
   ({ status: "play", process: "SwordAttackProcess", appRandDraw: 2, key: "Atk03AnimName[1]", clip, nextState: "attack-state-3" });
 const noneSwordName: MeleeAttackAnimationChoice = { status: "keep-current", process: "SwordAttackProcess", appRandDraw: 1, key: "Atk02AnimName[1]",
   nextState: "action-stopped" };
-const keptChannelZero = (clip: string | null) => ({ clip, replacedSinceAttackEvent: false });
+const oneAttackShotPerSwordClip = (clip: string) => clip.includes("_1HS_") ? 1 : -1;
+const keptChannelZero = (clip: string | null) => ({ clip, replacedSinceAttackEvent: false, attackShotCountOfClip: oneAttackShotPerSwordClip });
 const noSwordDraw = (): MeleeAttackAnimationChoice => { throw new Error("state 1 drew outside a sword attack state 1"); };
 const nativeFieldsOf = (state: MeleeAttackActionState): Omit<ThrowEndNativeTickRow, "tick" | "totalShots"> => {
   if (state.process === "untraced") throw new Error(`untraced action ${state.reason}`);
@@ -34,20 +35,21 @@ describe("native melee attack action process", () => {
   it("clears the sword action and target together on the first tick channel 0 no longer plays the drawn clip, as NActionStop 0x10631c44 does", () => {
     const sword = meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(swordOnAttack), keptChannelZero("AtkWait_1HS_MFighter"),
       () => swordPlaying("Atk03_1HS_MFighter"));
-    expect(sword).toEqual({ process: "SwordAttackProcess", action: 1, attackState: 3, clip: "Atk03_1HS_MFighter", targetHeld: true });
+    expect(sword).toEqual({ process: "SwordAttackProcess", action: 1, attackState: 3, clip: "Atk03_1HS_MFighter", attackShotCount: 1, targetHeld: true });
     expect(meleeAttackActionAfterNativeTick(sword, keptChannelZero("Atk03_1HS_MFighter"), noSwordDraw)).toBe(sword);
     const stopped = meleeAttackActionAfterNativeTick(sword, keptChannelZero("AtkWait_1HS_MFighter"), noSwordDraw);
     const { after } = throwEndTa1.swordActionStop;
     expect(nativeFieldsOf(stopped)).toEqual(after);
   });
 
-  it("holds every sword attack at action 1, state 1 from the event, and the first native tick's state 1 sets state 3 as tick 1261 does", () => {
+  it("holds every sword attack at action 1, state 1 from the event, and the first native tick's state 1 sets state 3 and +0x640 as tick 1261 does", () => {
     const sword = meleeAttackActionAfterOnAttack(swordOnAttack);
     expect(nativeFieldsOf(sword)).toEqual(throwEndTa1.swordOnAttackReturn);
     const { nActionProcessLeave } = throwEndTa1.swordFirstNativeTick;
     const afterStateOne = meleeAttackActionAfterNativeTick(sword, keptChannelZero(throwEndTa1.swordFirstNativeTick.nActionProcessEnter.clip),
       () => swordPlaying(nActionProcessLeave.clip));
     expect(nativeFieldsOf(afterStateOne)).toEqual({ action: nActionProcessLeave.action, attackState: nActionProcessLeave.attackState, targetHeld: nActionProcessLeave.targetHeld });
+    expect(afterStateOne).toMatchObject({ attackShotCount: nActionProcessLeave.totalShots });
   });
 
   it("stops a None sword name in the first native tick's state 1, clearing action and target together", () => {
@@ -57,7 +59,7 @@ describe("native melee attack action process", () => {
   });
 
   it("stops a sword attack still in state 1 without a draw when another clip took channel 0 after the event, and leaves the throw states to their own steps", () => {
-    const replaced = { clip: "SpAtk01_1HS_MFighter", replacedSinceAttackEvent: true };
+    const replaced = { clip: "SpAtk01_1HS_MFighter", replacedSinceAttackEvent: true, attackShotCountOfClip: oneAttackShotPerSwordClip };
     expect(meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(swordOnAttack), replaced, noSwordDraw)).toEqual(idleMeleeAttackAction);
     expect(meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(throwKeepingCurrentSequence), replaced, noSwordDraw))
       .toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true });

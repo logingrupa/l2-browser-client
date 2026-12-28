@@ -12,7 +12,7 @@ interface CapturedAttack {
   readonly lastFrame: number;
   readonly atkShotNum640: number;
   readonly shotsDone644: number;
-  readonly attackShotNotifyCount: number;
+  readonly attackShotNotifyFrames: readonly number[];
 }
 
 interface LiveAttackAnimRates {

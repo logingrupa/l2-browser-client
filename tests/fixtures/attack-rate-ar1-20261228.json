@@ -102,7 +102,9 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 1,
       "shotsDone644": 1,
-      "attackShotNotifyCount": 1
+      "attackShotNotifyFrames": [
+        0.46739131212234497
+      ]
     },
     {
       "label": "sword attack 2",
@@ -119,7 +121,9 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 1,
       "shotsDone644": 1,
-      "attackShotNotifyCount": 1
+      "attackShotNotifyFrames": [
+        0.46521738171577454
+      ]
     },
     {
       "label": "sword attack 3",
@@ -136,7 +140,9 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 1,
       "shotsDone644": 1,
-      "attackShotNotifyCount": 1
+      "attackShotNotifyFrames": [
+        0.46521738171577454
+      ]
     },
     {
       "label": "sword attack 1, doubles 1.3 and 1.2",
@@ -153,7 +159,9 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 1,
       "shotsDone644": 1,
-      "attackShotNotifyCount": 1
+      "attackShotNotifyFrames": [
+        0.426086962223053
+      ]
     },
     {
       "label": "sword attack 2, doubles 1.3 and 1.2",
@@ -170,7 +178,9 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 1,
       "shotsDone644": 1,
-      "attackShotNotifyCount": 1
+      "attackShotNotifyFrames": [
+        0.46521738171577454
+      ]
     },
     {
       "label": "dual attack 1",
@@ -187,7 +197,10 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 2,
       "shotsDone644": 2,
-      "attackShotNotifyCount": 2
+      "attackShotNotifyFrames": [
+        0.25652173161506653,
+        0.563043475151062
+      ]
     },
     {
       "label": "dual attack 2",
@@ -204,7 +217,10 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 2,
       "shotsDone644": 2,
-      "attackShotNotifyCount": 2
+      "attackShotNotifyFrames": [
+        0.26739129424095154,
+        0.613043487071991
+      ]
     },
     {
       "label": "dual attack 3",
@@ -221,7 +237,10 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 2,
       "shotsDone644": 2,
-      "attackShotNotifyCount": 2
+      "attackShotNotifyFrames": [
+        0.26739129424095154,
+        0.613043487071991
+      ]
     },
     {
       "label": "bow attack",
@@ -238,7 +257,9 @@
       "lastFrame": 0.97826087474823,
       "atkShotNum640": 1,
       "shotsDone644": 0,
-      "attackShotNotifyCount": 1
+      "attackShotNotifyFrames": [
+        0.636956512928009
+      ]
     }
   ]
 }

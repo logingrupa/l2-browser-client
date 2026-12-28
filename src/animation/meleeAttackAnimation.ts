@@ -11,7 +11,8 @@ import {
   throwAttackPlayableClipCodeOnlyReason, type MeleeAttackActionState, type MeleeAttackChannelZeroRead,
 } from "./meleeAttackAction";
 import {
-  attackAnimRateUnservedGap, attackPlayAnimPacing, attackPlayRateSource, attackSpeedRateUnservedGap, type AttackPlayAnimPacing, type AttackPlayAnimProcess,
+  attackAnimRateUnservedGap, attackPlayAnimPacing, attackPlayRateSource, attackRateAnswers, attackSpeedRateUnservedGap,
+  type AttackPlayAnimPacing, type AttackPlayAnimProcess,
 } from "./meleeAttackPlayRate";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 
@@ -24,9 +25,14 @@ export interface MeleeAttackNamedGap {
 
 const servedAttackAnimRateUntilProfileReseal = null;
 
+const attackShotCountSource = "GetAtkShotNum 0x1062a110 (called at 0x10312b84) takes only the clip name, finds it through the pawn's mesh instance and "
+  + "counts the clip's UAnimNotify_AttackShot notifies: -1 without a mesh instance, channel or animation object for the clip, 0 for none; "
+  + `MFighter gives 1 for Atk01 to Atk03_1HS, 2 for Atk01 and Atk02_Dual and 1 for Atk01_Bow (${attackRateAnswers} q3.json c8d18002). `
+  + "SwordAttackProcess stores it at +0x640, the port's state 3 attackShotCount, counted from the served notify list that also times the shot cues; "
+  + `AnimNotify_AttackShot adds one to +0x644 for action 1 only (0x106bd16d, ${throwAttackEndAnswers} q3.json f2f91222) and state 4 follows when `
+  + "they are equal, so every AttackShot of the drawn clip fires.";
+
 const meleeAttackStandingGaps: readonly MeleeAttackNamedGap[] = [
-  { name: "attack-shot-count-unported", detail: "SwordAttackProcess stores GetAtkShotNum(name) 0x10312b84 at +0x640; it is not served, so every AttackShot notify of "
-    + `the chosen clip fires. AnimNotify_AttackShot reads +0x640 only for action 1 (0x106bd16d, ${throwAttackEndAnswers} q3.json f2f91222).` },
   { name: meleeAttackBowActionUnportedReason, detail: "OnAttack 0x104979d4 sets action 2 for CurWeaponType 5 (WT_BOW); the process that NActionProcess runs for "
     + "action 2 is not traced, so a bow attack draws nothing, keeps the current sequence and leaves the action untraced." },
   { name: "melee-attack-spawned-pawns-unported", detail: "Only the local player runs OnAttack, SwordAttackProcess and the attack PlayAnim "
@@ -53,7 +59,7 @@ const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack
   + `(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7, q2.json 6d5485fa, manifest 61f0b2c9). ${pawnPlayAnimNoneNameSource} Confirmed ${liveOfflineViewerCaptures}: `
   + "six sword attacks played Atk01, Atk01, Atk03, Atk01, Atk02, Atk01_1HS_MFighter, so the clip is drawn again on every attack and can repeat (q2b-q1 42dba21d); "
   + "with the weapon type forced to 6 OnAttack set action 7, no attack clip started, AtkWait_1HS_MFighter kept playing and the action ended with no AttackShot "
-  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${attackPlayRateSource}`;
+  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${attackPlayRateSource} ${attackShotCountSource}`;
 
 export interface MeleeAttackClipPlay {
   readonly clip: string;

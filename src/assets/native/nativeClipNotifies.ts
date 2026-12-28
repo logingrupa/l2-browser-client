@@ -37,18 +37,29 @@ export function attackShotNotifiesInTimeOrder(clipEvents: readonly ActorClipEven
   return [...attackShotNotifiesInSourceOrder(clipEvents)].sort((first, second) => first.timeSeconds - second.timeSeconds);
 }
 
+export const attackShotCountWithoutAnimationObject = -1;
+
+interface ClipWithEvents {
+  readonly name: string;
+  readonly events: readonly ActorClipEvent[];
+}
+
+export function attackShotCountOfClip(loadedClips: readonly ClipWithEvents[] | null, clipName: string): number {
+  const clip = loadedClips?.find(loaded => loaded.name === clipName);
+  return clip === undefined ? attackShotCountWithoutAnimationObject : attackShotNotifiesInSourceOrder(clip.events).length;
+}
+
 export function attackNotifiesByClip(events: readonly ActorClipEvent[]): ReadonlyMap<string, readonly AttackNotify[]> {
-  const notifiesByClip = new Map<string, Omit<AttackNotify, "shot">[]>();
+  const attackEventsByClip = new Map<string, ActorClipEvent[]>();
   for (const event of events) {
     if (!isAttackNotifyType(event.type) || !event.clip) continue;
-    const notifies = notifiesByClip.get(event.clip) ?? [];
-    notifies.push(attackNotifyWithoutShotOrdinal(event, event.type));
-    notifiesByClip.set(event.clip, notifies);
+    attackEventsByClip.set(event.clip, [...attackEventsByClip.get(event.clip) ?? [], event]);
   }
   const numberedNotifiesByClip = new Map<string, readonly AttackNotify[]>();
-  for (const [clip, notifies] of notifiesByClip) {
-    notifies.sort((first, second) => first.time - second.time);
-    const count = notifies.filter(notify => notify.type === attackShotNotifyType).length;
+  for (const [clip, attackEvents] of attackEventsByClip) {
+    const count = attackShotNotifiesInSourceOrder(attackEvents).length;
+    const notifies = attackEvents.flatMap(event => isAttackNotifyType(event.type) ? [attackNotifyWithoutShotOrdinal(event, event.type)] : [])
+      .sort((first, second) => first.time - second.time);
     let shotIndex = 0;
     numberedNotifiesByClip.set(clip, notifies.map(notify => ({ ...notify, shot: notify.type === attackShotNotifyType ? { index: ++shotIndex, count } : null })));
   }
