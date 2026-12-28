@@ -69,7 +69,7 @@ describe("native slice runtime developer sheet", () => {
     expect(variables.get("weapon.namedGaps")!.value()).toBe("weapon-hide-right-hand-throw-unported");
   });
 
-  it("lists one armor line per render slot 0..3 with the bound armor, an empty cell or the default and its gap", async () => {
+  it("lists one armor line per render slot 0..3 with the bound armor, an empty cell or the default, and each slot's primary texture load kind", async () => {
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     const readout = runtimeBoundaryMocks.sheetReadouts.get("native-armor-slots")!;
     expect(readout.value()).toBe("no armor render slots");
@@ -78,18 +78,23 @@ describe("native slice runtime developer sheet", () => {
       ...fields });
     const [registry] = runtimeBoundaryMocks.registries;
     registry!.armorRenderSlots.mockReturnValue([
-      slot(0, { itemId: 1124, defaultSourceObject: "Fighter.MFighter_m001_b", gap: "item:1124 gap: armor-texture-export-table-unserved:1124:0" }),
+      slot(0, { status: "bound", itemId: 1124, defaultSourceObject: "Fighter.MFighter_m001_b", catalogId: "interlude:item:1124:body-part:12:armor:0", element: 0,
+        armorSourceObject: "Fighter.MFighter_m003_b", primaryTexture: "MFighter.MFighter_m003_t40_b", primaryTextureLoad: "survey-single-export",
+        materialZeroObject: "MFighter.Boots.MFighter_m003_t40_b" }),
       slot(1, { status: "empty", itemId: 34, defaultSourceObject: "Fighter.MFighter_m001_l" }),
       slot(2, { status: "bound", itemId: 22, defaultSourceObject: "Fighter.MFighter_m001_u", catalogId: "interlude:item:22:body-part:10:armor:0",
         armorSourceObject: "Fighter.MFighter_m001_u", materialZeroObject: "MFighter.UpBody.MFighter_m001_t04_u" }),
       slot(3, { defaultSourceObject: "Fighter.MFighter_m001_g" })]);
-    expect(readout.value()).toBe("slot 0 · default Fighter.MFighter_m001_b · item:1124 gap: armor-texture-export-table-unserved:1124:0"
-      + " | slot 1 · empty cell · item 34 · Fighter.MFighter_m001_l hidden"
-      + " | slot 2 · Fighter.MFighter_m001_u · MFighter.UpBody.MFighter_m001_t04_u · item 22 · interlude:item:22:body-part:10:armor:0"
-      + " | slot 3 · default Fighter.MFighter_m001_g");
+    const item1124BootsLine = "slot 0 · Fighter.MFighter_m003_b · MFighter.Boots.MFighter_m003_t40_b · item 1124 · interlude:item:1124:body-part:12:armor:0"
+      + " · texture load survey-single-export";
+    expect(readout.value()).toBe(item1124BootsLine
+      + " | slot 1 · empty cell · item 34 · Fighter.MFighter_m001_l hidden · no texture load"
+      + " | slot 2 · Fighter.MFighter_m001_u · MFighter.UpBody.MFighter_m001_t04_u · item 22 · interlude:item:22:body-part:10:armor:0 · no texture load"
+      + " | slot 3 · default Fighter.MFighter_m001_g · no texture load");
     const variables = new Map(readout.variables!().map(variable => [variable.name, variable]));
     expect([...variables.keys()]).toEqual(["armor.slot0", "armor.slot1", "armor.slot2", "armor.slot3", "armor.binding"]);
-    expect(variables.get("armor.binding")!.value()).toBe("1");
+    expect(variables.get("armor.slot0")!.value()).toBe(item1124BootsLine);
+    expect(variables.get("armor.binding")!.value()).toBe("2");
     expect(variables.get("armor.binding")!.source).toBe(armorPartRawBoneIndexRule);
   });
 
