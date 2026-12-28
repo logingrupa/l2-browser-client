@@ -14,7 +14,8 @@ from actors.npc_requests import (CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS,
                                  serialized_animation_reference)
 from actors.actor_store_files import file_output_record
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
-from native_store.converted_model_store_files import MODEL_ARCHIVE_FILE_NAME, converted_model_store_files_and_record
+from native_store.converted_model_store_files import (MODEL_ARCHIVE_FILE_NAME, converted_model_store_files_and_record,
+                                                      stored_model_record_is_current)
 from actors.path_free_messages import path_free_reason
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
@@ -78,11 +79,6 @@ def conversion_units(grouped_items, census_units_by_key):
                                                        'firstItemId': item_id, 'entries': []})
             unit['entries'].append(entry)
     return list(units.values())
-
-
-def entry_record_served(entry, present_records_by_id):
-    present = present_records_by_id.get(entry['recordId'])
-    return present is not None and all(present.get(field) == value for field, value in entry['servedRecordFields'].items())
 
 
 class ItemConversionRun:
@@ -205,8 +201,9 @@ class ItemConversionRun:
                 catalog_changed = catalog_changed or any(entry['recordId'] in present_records_by_id for entry in entries)
                 removed_record_ids.update(entry['recordId'] for entry in entries)
                 continue
-            if outcome['status'] != PASS_STATUS or (outcome['cacheHit'] and all(entry_record_served(entry, present_records_by_id)
-                                                                               for entry in entries)):
+            if outcome['status'] != PASS_STATUS or (outcome['cacheHit'] and all(
+                    stored_model_record_is_current(present_records_by_id.get(entry['recordId']), outcome['outputs'][0]['sha256'],
+                                                   entry['servedRecordFields']) for entry in entries)):
                 continue
             unit_files, unit_record = converted_model_store_files_and_record(entries[0]['recordId'],
                                                                              self.ledger.lane_output_path(outcome['outputs'][0]['path']))

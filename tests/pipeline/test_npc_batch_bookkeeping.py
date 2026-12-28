@@ -18,7 +18,8 @@ from native_store.verified_file_writes import CatalogWriteError
 from native_store.gap_rows import gap_reason_list_versions
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_paths import lane_gap_rows_path, lane_store_root, lane_work_root
-from test_npc_batch import MESH_PACKAGE_PATH, OTHER_MESH_PACKAGE_PATH, FakeConverter, NpcBatchFixture, synthetic_unit
+from test_npc_batch import (MESH_PACKAGE_PATH, OTHER_MESH_PACKAGE_PATH, FakeConverter, NpcBatchFixture, synthetic_model_record,
+                            synthetic_unit)
 
 REFUSED_MESH_OBJECT = 'alpha_m00'
 REFUSAL_MESSAGE = 'Synthetic refusal'
@@ -60,7 +61,7 @@ class NpcBookkeepingFixture(NpcBatchFixture):
 
     def expected_model_record(self, selection):
         archive_sha256 = hashlib.sha256((self.model_step_directory(selection) / 'asset.l2asset').read_bytes()).hexdigest()
-        return {'id': self.unit_key(selection), 'archive': f'/l2/{archive_sha256}/asset.l2asset', 'archiveSha256': archive_sha256}
+        return synthetic_model_record(self.unit_key(selection), archive_sha256)
 
     def expected_pack_profile_record(self):
         pack_directory = npc_batch.pack_unit_key(npc_batch_planning.npc_profile_pack_id(PACK_NPC_IDS)).replace(':', '__')
@@ -160,8 +161,15 @@ class NpcBatchRecordRebuildTests(NpcBookkeepingFixture):
         self.assertEqual(self.catalog_path.read_bytes(), json_bytes(self.full_catalog))
 
     def test_a_model_record_that_pins_another_archive_is_built_again(self):
-        stale_record = {**self.beta_record, 'archive': '/l2/' + '1' * 64 + '/asset.l2asset', 'archiveSha256': '1' * 64}
+        stale_record = synthetic_model_record(self.beta_record['id'], '1' * 64)
         self.write_catalog(self.catalog_with_models([stale_record, self.expected_model_record(self.gamma)]))
+        self.run_slice_that_converts_nothing()
+        self.assertEqual((self.built_model_record_ids(), self.profile_record_builds.call_count), ([self.unit_key(self.beta)], 0))
+        self.assertEqual(self.catalog_path.read_bytes(), json_bytes(self.full_catalog))
+
+    def test_a_model_record_with_the_sealed_archive_and_an_inline_limitations_field_is_built_again_without_it(self):
+        inline_limitations_record = {**self.beta_record, 'limitations': ['a limitation the archive asset.json holds']}
+        self.write_catalog(self.catalog_with_models([inline_limitations_record, self.expected_model_record(self.gamma)]))
         self.run_slice_that_converts_nothing()
         self.assertEqual((self.built_model_record_ids(), self.profile_record_builds.call_count), ([self.unit_key(self.beta)], 0))
         self.assertEqual(self.catalog_path.read_bytes(), json_bytes(self.full_catalog))

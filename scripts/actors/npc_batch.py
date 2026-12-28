@@ -10,7 +10,7 @@ from actors.npc_pack_record_keeping import (pack_record_changes_within_capacity,
 from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,
                                       profile_slice_with_pack_record)
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
-from native_store.converted_model_store_files import converted_model_store_files_and_record
+from native_store.converted_model_store_files import converted_model_store_files_and_record, stored_model_record_is_current
 from data.lane_unit_outcomes import replace_step_gap_rows
 from native_actor_profiles import MAXIMUM_NPC_PROFILE_BUNDLES, migrate_npc_profiles, npc_profile_tool_pins
 from native_assets_lib.gltf import json_bytes
@@ -29,8 +29,8 @@ def sealed_receipt(ledger, unit_key):
     return json.loads((ledger.unit_step_directory(unit_key) / RECEIPT_RECORD_NAME).read_bytes())
 
 
-def current_or_rebuilt_record(catalog_record, pin_field, sealed_sha256, files, rebuilt_files_and_record):
-    if catalog_record is not None and catalog_record.get(pin_field) == sealed_sha256:
+def current_or_rebuilt_record(catalog_record, catalog_record_is_current, files, rebuilt_files_and_record):
+    if catalog_record_is_current:
         return catalog_record
     rebuilt_files, rebuilt_record = rebuilt_files_and_record()
     files.update(rebuilt_files)
@@ -172,14 +172,16 @@ class NpcBatchSlice:
         for pack, receipt in [(pack, receipt) for pack, receipt in sealed_packs if pack.pack_id in written_pack_ids]:
             bundle_root = self.pack_bundle_root(pack)
             manifest_output = next(output for output in receipt['outputs'] if output['path'].endswith(PROFILE_BUNDLE_MANIFEST_OUTPUT_SUFFIX))
+            stored_profile_record = catalog_profiles_by_id.get(pack.pack_id)
             profile_record = current_or_rebuilt_record(
-                catalog_profiles_by_id.get(pack.pack_id), 'manifestSha256', manifest_output['sha256'], files,
-                lambda: profile_bundle_store_files_and_record(self.run.client_access.root, bundle_root))
+                stored_profile_record, stored_profile_record is not None and stored_profile_record.get('manifestSha256') == manifest_output['sha256'],
+                files, lambda: profile_bundle_store_files_and_record(self.run.client_access.root, bundle_root))
             bundle_npc_ids = self.bundle_npc_ids(pack)
             for unit_key in sorted({row.unit_key for row in pack.rows if row.npc_id in bundle_npc_ids} - set(model_records_by_unit_key)):
                 model_output = sealed_receipt(self.run.model_ledger, unit_key)['outputs'][0]
+                stored_model_record = catalog_models_by_id.get(unit_key)
                 model_records_by_unit_key[unit_key] = current_or_rebuilt_record(
-                    catalog_models_by_id.get(unit_key), 'archiveSha256', model_output['sha256'], files,
+                    stored_model_record, stored_model_record_is_current(stored_model_record, model_output['sha256'], {}), files,
                     lambda: converted_model_store_files_and_record(unit_key, self.run.model_ledger.lane_output_path(model_output['path'])))
             profile_slice = profile_slice_with_pack_record(profile_slice, single_profile_record_ids(bundle_npc_ids), profile_record,
                                                            MAXIMUM_NPC_PROFILE_BUNDLES)

@@ -45,7 +45,7 @@ class LaneUnionCatalogTests(unittest.TestCase):
 
     def test_a_lane_record_that_differs_from_the_shared_record_of_its_id_replaces_it_byte_for_byte_as_the_restage_merge_writes(self):
         self.rebase_the_lane_on_the_merged_shared_store()
-        changed_record = dict(self.fixture.lane_records['models'][0], limitations=['a lane conversion the shared store does not hold'])
+        changed_record = dict(self.fixture.lane_records['models'][0], source={'object': 'SyntheticFixture.LaneConversionTheSharedStoreLacks'})
         self.fixture.lane_records['models'] = [changed_record]
         self.fixture.write_lane_store()
         document = lane_union_catalog_document(self.fixture.lane_root, self.fixture.target_root)
