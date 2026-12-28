@@ -1,4 +1,6 @@
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
+import type { AssetPackage } from "../package/readAssetPackage";
+import { readActorModelSlotZeroMaterialRoot, servedSlotMaterialRootRule } from "./actorMaterialPrograms";
 import type { NativeArmorMeshTypeCell, NativeArmorMeshTypeRead } from "./nativeArmorMeshType";
 import { parseItemModelRecordId, type NativeCatalogLookup, type NativeItemCatalogRecord } from "./nativeCatalogIndex";
 import { equippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
@@ -48,7 +50,7 @@ const eq3LimitsRule = "EQ-3 limits: offline viewer with fixture packets and no s
   + " branch run, q3 through the getters only with nothing rendered, hair styles above 1, hair accessories and the hair cloth branch not studied,"
   + " bone names compared only for MFighter, and the 6408 skirt run on the MFighter pawn with a forced female animation";
 
-const armorTextureConfirmationRule = `cell texture against the served material slot 0: ${materialLoadOfNameRule}; a name EQ-4 loaded must be served`
+const armorTextureConfirmationRule = `cell texture against the served material slot 0, where ${servedSlotMaterialRootRule}: ${materialLoadOfNameRule}; a name EQ-4 loaded must be served`
   + ` as that export and class, a name EQ-4 found absent keeps the default with ${armorTextureNameAbsentInPackageReasonPrefix}<item>:<q>, and any other`
   + ` name served with its package and object name keeps the default with ${armorTextureExportTableUnservedReasonPrefix}<item>:<q>, a converter`
   + " input gap until the package material export table is served; every other mismatch refuses";
@@ -319,6 +321,11 @@ function isServedMaterialZeroOfLoad(identity: ArmorCellPackageIdentity, load: Na
   if (object === null || load.status === "absent") return false;
   if (load.status === "loaded") return sameObjectName(object, load.materialExport.object) && identity.materialZeroClass === load.materialExport.materialClass;
   return packageObjectKeyOfName(object) === packageObjectKeyOfName(primaryTexture);
+}
+
+export function readArmorCellPackageIdentity(asset: AssetPackage): ArmorCellPackageIdentity {
+  const materialZero = readActorModelSlotZeroMaterialRoot(asset);
+  return { sourceObject: asset.manifest.source.object, materialZeroObject: materialZero?.object ?? null, materialZeroClass: materialZero?.materialClass ?? null };
 }
 
 export function confirmArmorCellPackage(cell: ArmorRenderSlotCell, identity: ArmorCellPackageIdentity): ArmorRenderSlotCell | ArmorRenderSlotDefault {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { armorRenderSlotRule, armorTextureExportTableUnservedReasonPrefix, armorTextureNameAbsentInPackageReasonPrefix, confirmArmorCellPackage,
-  type ArmorCellPackageIdentity, type ArmorRenderSlotCell } from "../../src/assets/native/nativeArmorRenderSlots";
+  readArmorCellPackageIdentity, type ArmorCellPackageIdentity, type ArmorRenderSlotCell } from "../../src/assets/native/nativeArmorRenderSlots";
 import { loadMaterialOfName, materialFindMostRecentInMemoryUnportedGap } from "../../src/assets/native/nativeMaterialLoadOfName";
+import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 
 const eq4Delivery = "C:/laragon/l2b-orchestration/rea-in/20261228-armor-eq4 q1.json b34cbc7b, manifest 4a67901a";
 const fixtureMeshOfEq4Name = "EQ-4 names the texture only, so the mesh is a fixture name";
@@ -14,13 +15,54 @@ function servedIdentity(sourceObject: string, materialZeroObject: string | null,
   return { sourceObject, materialZeroObject, materialZeroClass };
 }
 
+function servedPackage(id: string, sourceObject: string, provenance: unknown): AssetPackage {
+  const files = new Map([["provenance.json", new TextEncoder().encode(JSON.stringify(provenance))]]);
+  return { manifest: { id, source: { object: sourceObject } } as AssetPackage["manifest"], files };
+}
+
+function servedSlotZeroPackage(id: string, sourceObject: string, slotZero: Record<string, unknown>): AssetPackage {
+  return servedPackage(id, sourceObject, { metadata: { materialSlots: [slotZero] } });
+}
+
+const servedA05c107fSlotZeroFields = "public/l2/a05c107f0b791d6abfe47b3ef16cf48eb7332ad869cc843b010518f4db8d8183/asset.l2asset provenance.json"
+  + " metadata.materialSlots[0]";
+const servedA05c107fItem22Package = servedSlotZeroPackage("interlude:Fighter.MFighter_m001_u", "Fighter.MFighter_m001_u", {
+  binding: "native-table-selection", slot: 0, sourceMaterial: "Shader'UpBody.MFighter_m001_t01_u'", sourceReference: "MFighter.MFighter_m001_t04_u",
+  texture: "MFighter.UpBody.MFighter_m001_t04_u", nativeMaterialGraph: [] });
+const served30fe8afbSlotZeroFields = "public/l2/30fe8afb1efae285b95ce37d8b5ba79ff4f10c0df712bdaa8885126c53508d23/asset.l2asset provenance.json"
+  + " metadata.materialSlots[0]";
+const served30fe8afbItem1124Package = servedSlotZeroPackage("interlude:Fighter.MFighter_m003_b", "Fighter.MFighter_m003_b", {
+  binding: "native-table-selection", slot: 0, sourceMaterial: "Shader'Boots.MFighter_m003_t40_b'", sourceReference: "MFighter.MFighter_m003_t40_b",
+  texture: "MFighter.Boots.MFighter_m003_t40_b_sp", nativeMaterialGraph: [{ object: "MFighter.Boots.MFighter_m003_t40_b", class: "Shader" }] });
+
 const item22Chest = chestCell(22, "Fighter.MFighter_m001_u", "MFighter.MFighter_m001_t04_u");
 
 describe(`armor texture name load from ${eq4Delivery}`, () => {
-  it("confirms the item 22 chest against the served package a05c107f material slot 0, export 339 in MFighter.utx", () => {
+  it(`reads the material slot 0 class and object of ${servedA05c107fSlotZeroFields} and ${served30fe8afbSlotZeroFields}`, () => {
+    expect(readArmorCellPackageIdentity(servedA05c107fItem22Package))
+      .toEqual(servedIdentity("Fighter.MFighter_m001_u", "MFighter.UpBody.MFighter_m001_t04_u", "Texture"));
+    expect(readArmorCellPackageIdentity(served30fe8afbItem1124Package))
+      .toEqual(servedIdentity("Fighter.MFighter_m003_b", "MFighter.Boots.MFighter_m003_t40_b", "Shader"));
+    expect(armorRenderSlotRule).toContain("Converter.material_texture in scripts/native_assets.py returns an empty graph only for the Texture class");
+  });
+
+  it("reads an unsupported adapter slot by its adapter class, no material slot 0 as none, and refuses a slot without a class or a slot list", () => {
+    const glowModifierPackage = servedSlotZeroPackage("interlude:Fixture.GlowWeapon", "Fixture.GlowWeapon", { binding: "native-table-selection",
+      unsupportedMaterialAdapter: { class: "GlowModifier", object: "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp" } });
+    expect(readArmorCellPackageIdentity(glowModifierPackage))
+      .toEqual(servedIdentity("Fixture.GlowWeapon", "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp", "GlowModifier"));
+    expect(readArmorCellPackageIdentity(servedPackage("interlude:Fixture.Untextured", "Fixture.Untextured", { metadata: { materialSlots: [] } })))
+      .toEqual(servedIdentity("Fixture.Untextured", null, null));
+    expect(() => readArmorCellPackageIdentity(servedSlotZeroPackage("interlude:Fixture.Classless", "Fixture.Classless", { texture: "Fixture.Group.Texture" })))
+      .toThrow("Native actor interlude:Fixture.Classless material slot 0 Fixture.Group.Texture serves no material class.");
+    expect(() => readArmorCellPackageIdentity(servedPackage("interlude:Fixture.Slotless", "Fixture.Slotless", { metadata: {} })))
+      .toThrow("Native actor interlude:Fixture.Slotless serves no provenance material slot list.");
+  });
+
+  it("confirms the item 22 chest as export 339 in MFighter.utx with the class and object read from the served a05c107f slot 0", () => {
     expect(loadMaterialOfName("MFighter.MFighter_m001_t04_u"))
       .toEqual({ status: "loaded", materialExport: { object: "MFighter.UpBody.MFighter_m001_t04_u", exportIndex: 339, materialClass: "Texture" } });
-    expect(confirmArmorCellPackage(item22Chest, servedIdentity("Fighter.MFighter_m001_u", "MFighter.UpBody.MFighter_m001_t04_u", "Texture"))).toEqual(item22Chest);
+    expect(confirmArmorCellPackage(item22Chest, readArmorCellPackageIdentity(servedA05c107fItem22Package))).toEqual(item22Chest);
   });
 
   it("refuses an item 22 material slot 0 in another group or of another class than export 339", () => {
