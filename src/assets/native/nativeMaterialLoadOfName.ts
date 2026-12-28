@@ -2,7 +2,7 @@ import materialSurveyExportTable from "./materialSurveyExportTable.json" with { 
 
 export const materialFindMostRecentInMemoryUnportedGap = "material-find-most-recent-in-memory-unported";
 
-export const nativeMaterialClasses = ["Texture", "Shader", "FinalBlend", "GlowModifier"] as const;
+const nativeMaterialClasses = ["Texture", "Shader", "FinalBlend", "GlowModifier"] as const;
 export type NativeMaterialClass = typeof nativeMaterialClasses[number];
 
 export interface NativeMaterialExport {

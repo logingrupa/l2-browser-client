@@ -99,6 +99,17 @@ describe("armor render slots through the character presentation", () => {
     await vi.waitFor(() => expect(chestSlot(visual).gap).toBe("item:9 gap: not in catalog"));
   });
 
+  it("keeps the survey load kind on a slot whose served material slot 0 refuses the primary texture", async () => {
+    const mismatched = await armorChestPartFixture("leather", { provenanceMetadata: { materialSlots: [{ texture: "Fixture.Mismatch.Material", nativeMaterialGraph: [] }] } });
+    const { visual } = await create(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), mismatched]]));
+    visual.setEntity({ ...initial, equipment: { "body-part:10": 22 } });
+    await vi.waitFor(() => expect(chestSlot(visual).gap).toContain("material slot 0"));
+    expect(chestSlot(visual)).toMatchObject({ status: "default", itemId: 22, primaryTexture: eq4ItemTwentyTwoTextureName,
+      primaryTextureLoad: "survey-single-export" });
+    expect(chestSlot(visual).gap).toContain("Fixture.Mismatch.Material");
+    expect(enabledMaterials()).toEqual(["base:Lower", "base:Upper"]);
+  });
+
   it("names the absent player profile of an NPC pawn and an unserved default part for a slot", async () => {
     const leather = await armorChestPartFixture("leather");
     const lookups = new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), packages = new Map([[fixtureChestCatalogId(22), leather]]);

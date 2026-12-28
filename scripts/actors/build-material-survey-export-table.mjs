@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 export const materialSurveyDelivery = "C:/laragon/l2b-orchestration/rea-in/20261228-armor-eq4b survey-names.json, manifest c04080b8";
 export const materialSurveySha256 = "fc5cb4c3723a584d4c26e4f4ba456ba8db90fdf72e26961f4cdbce7769aa4157";
 export const materialSurveyKinds = ["armor texture", "weapon texture", "icon"];
-export const materialSurveyExportClasses = ["Texture", "Shader", "FinalBlend", "GlowModifier"];
+const materialSurveyExportClasses = ["Texture", "Shader", "FinalBlend", "GlowModifier"];
 
 export function sha256OfCommittedText(text) {
   return createHash("sha256").update(text.replace(/\r\n/g, "\n"), "utf8").digest("hex");
@@ -88,7 +88,7 @@ export function buildMaterialSurveyExportTable(survey) {
   return { source: { delivery: materialSurveyDelivery, sha256: materialSurveySha256 }, absentNames, singleExportsByClass };
 }
 
-export function formatMaterialSurveyExportTable(table) {
+function formatMaterialSurveyExportTable(table) {
   const listLines = (values, indent) => values.map(value => `${indent}${JSON.stringify(value)}`).join(",\n");
   const classBlocks = Object.entries(table.singleExportsByClass)
     .map(([materialClass, exports]) => `    ${JSON.stringify(materialClass)}: [\n${listLines(exports, "      ")}\n    ]`);

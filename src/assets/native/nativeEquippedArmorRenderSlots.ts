@@ -89,8 +89,9 @@ export class NativeEquippedArmorRenderSlots {
     const base = { ...unequippedArmorSlot(step.slot), itemId: step.itemId, defaultSourceObject: step.defaultSourceObject };
     if (step.kind === "default") return { ...base, gap: step.gap };
     if (step.kind === "empty") return { ...base, status: "empty", catalogId: step.catalogId, element: step.element, namedGaps: step.namedGaps };
-    return { ...base, status: "loading", catalogId: step.cell.catalogId, element: step.cell.element, primaryTexture: step.cell.primaryTexture,
-      namedGaps: step.cell.namedGaps };
+    const { cell } = step;
+    return { ...base, status: "loading", catalogId: cell.catalogId, element: cell.element, primaryTexture: cell.primaryTexture,
+      primaryTextureLoad: cell.primaryTexture === null ? null : loadMaterialOfName(cell.primaryTexture).status, namedGaps: cell.namedGaps };
   }
 
   private async presentStep(actor: NativeActor, step: ArmorRenderSlotStep, signal: AbortSignal): Promise<void> {
@@ -101,8 +102,7 @@ export class NativeEquippedArmorRenderSlots {
     const asset = await this.source.loadModel(step.cell.catalogId, signal);
     signal.throwIfAborted();
     const identity = readArmorCellPackageIdentity(asset), confirmed = confirmArmorCellPackage(step.cell, identity);
-    const primaryTextureLoad = step.cell.primaryTexture === null ? null : loadMaterialOfName(step.cell.primaryTexture).status;
-    const identified = { ...inspection, armorSourceObject: identity.sourceObject, primaryTextureLoad, materialZeroObject: identity.materialZeroObject };
+    const identified = { ...inspection, armorSourceObject: identity.sourceObject, materialZeroObject: identity.materialZeroObject };
     if (confirmed.status === "default") {
       actor.restoreDefaultPart(step.defaultSourceObject);
       this.recordSlot({ ...identified, status: "default", gap: confirmed.reason === null ? null : armorItemGap(step.itemId, confirmed.reason) });

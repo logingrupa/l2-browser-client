@@ -1,15 +1,13 @@
-export type MaterialSurveyExportClass = "Texture" | "Shader" | "FinalBlend" | "GlowModifier";
+import type { NativeMaterialClass } from "../../src/assets/native/nativeMaterialLoadOfName";
 
 export interface MaterialSurveyExportTable {
   source: { delivery: string; sha256: string };
   absentNames: string[];
-  singleExportsByClass: Record<MaterialSurveyExportClass, [string, number][]>;
+  singleExportsByClass: Record<NativeMaterialClass, [string, number][]>;
 }
 
 export const materialSurveyDelivery: string;
 export const materialSurveySha256: string;
 export const materialSurveyKinds: readonly string[];
-export const materialSurveyExportClasses: readonly MaterialSurveyExportClass[];
 export function sha256OfCommittedText(text: string): string;
 export function buildMaterialSurveyExportTable(survey: unknown): MaterialSurveyExportTable;
-export function formatMaterialSurveyExportTable(table: MaterialSurveyExportTable): string;
