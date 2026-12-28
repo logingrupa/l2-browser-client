@@ -237,13 +237,19 @@ class CombatAudioBundleTests(CombatAudioFixture):
         self.assertNotIn('alaudio', manifest['tables'])
         self.assertEqual(manifest['config']['alaudio']['decoder']['adapter'], 'native_animation_families.decode_localization111')
 
-    def test_config_refuses_missing_duplicate_or_tampered_values(self):
+    def test_config_refuses_missing_or_tampered_values(self):
         self.add_config(sections={'CharSound': ['Random'], 'LobbySound': ['Missing']})
         self.fails_read_only('Config section missing')
-        self.add_config(text=ALAUDIO.replace('Vol=250.0\r\nRadius=30.0', 'Vol=250.0\r\nvol=1\r\nRadius=30.0'))
-        self.fails_read_only('Duplicate config key')
         self.add_config(); self.write('inputs/system/ALAudio.int', ver111(ALAUDIO.replace('Random=50', 'Random=99')))
         self.fails_read_only('Input hash differs')
+
+    def test_a_repeated_config_section_and_key_take_the_last_row(self):
+        self.add_config(text=ALAUDIO.replace('Vol=250.0\r\nRadius=30.0', 'Vol=250.0\r\nvol=1\r\nRadius=30.0') + '[charsound]\r\nRadius=35.0\r\n')
+        manifest = self.manifest()
+        config = self.selection(manifest, 'config')
+        self.assertEqual((config['numeric']['CharSound.Vol'], config['numeric']['CharSound.Radius']), (1, 35.0))
+        records = {row['section'] + '.' + row['key']: row for row in manifest['config']['alaudio']['records']}
+        self.assertEqual((records['CharSound.Vol']['rawLine'], records['CharSound.Radius']['rawLine']), ('vol=1', 'Radius=35.0'))
 
     def test_unsupported_policy_or_roles_are_refused(self):
         self.recipe['referencePolicy'] = dict(subject.POLICY, nativeLookupVerified=True); self.write('recipes/combat.json', json_bytes(self.recipe))

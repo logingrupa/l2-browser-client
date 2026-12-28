@@ -53,8 +53,10 @@ class RecipeTests(unittest.TestCase):
                     self.assertEqual(attachment['source']['class'], 'LineageWarrior.' + name)
                     self.assertEqual(attachment['source']['meshPath'], ['SubMeshes', index])
             self.assertFalse(HEIGHT_FITTING_AND_SCALE_OVERRIDE_KEYS & {key.casefold() for key in request})
-        self.assertIn('animationFamilyBinding', load(ROOT / 'recipes/native-mmagic.json')[0])
-        self.assertNotIn('animationFamilyBinding', load(ROOT / 'recipes/native-fmagic.json')[0])
+        male_binding = load(ROOT / 'recipes/native-mmagic.json')[0]['animationFamilyBinding']
+        female_binding = load(ROOT / 'recipes/native-fmagic.json')[0]['animationFamilyBinding']
+        self.assertEqual((male_binding['section'], female_binding['section']), ('MMagic', 'FMagic'))
+        self.assertEqual({**male_binding, 'section': 'FMagic'}, female_binding)
 
     def test_pipeline_recipes_use_the_magic_lock(self):
         for name, (job, _) in CLASSES.items():

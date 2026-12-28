@@ -70,7 +70,7 @@ class FootstepConfigTests(unittest.TestCase):
 
     def test_dotted_unrelated_sections_keep_exact_rebased_offsets(self):
         prefix = b'[Engine.Audio]\r\r\nOther=x\r\r\n'
-        line = b'  dEfWalkSound1=StepSound.Default.Step_1\r\r\n'
+        line = b'dEfWalkSound1=StepSound.Default.Step_1\r\r\n'
         source = prefix+b'[L2FootStepSound]\r\r\n'+line+b'[Other.Class]\r\nIgnored=x\r\n'
         records, section = foot.selected_records(source)
         self.assertEqual(len(records), 1)
@@ -79,14 +79,19 @@ class FootstepConfigTests(unittest.TestCase):
         self.assertEqual(row['encodedFileByteOffset'], source.index(line)+28)
         self.assertEqual(row['rawLine'].encode(), line.rstrip(b'\r\n'))
         self.assertEqual(row['key'], 'dEfWalkSound1')
-        self.assertEqual(section['startByte'], len(prefix))
+        self.assertEqual(section['slices'], [{'startByte': len(prefix), 'bytes': len(b'[L2FootStepSound]\r\r\n'+line),
+                                              'sha256': hashlib.sha256(b'[L2FootStepSound]\r\r\n'+line).hexdigest(), 'firstLine': 5}])
 
-    def test_duplicate_sections_keys_and_malformed_assignment_reject(self):
-        for text in (b'[L2FootStepSound]\nX=A\n[l2footstepsound]\nX=B\n',
-                     b'[L2FootStepSound]\nDefWalkSound1=A\ndefwalksound1=B\n',
-                     b'[L2FootStepSound]\nDefWalkSound1 A\n'):
-            with self.subTest(text=text), self.assertRaises(FormatError):
-                foot.selected_records(text)
+    def test_repeated_sections_and_keys_take_the_last_row_and_a_malformed_assignment_rejects(self):
+        records, section = foot.selected_records(b'[L2FootStepSound]\nX=A\n[Other]\nX=C\n[l2footstepsound]\nX=B\n')
+        self.assertEqual([(row['value'], row['line'], row.get('supersededBy', {}).get('line')) for row in records], [('A', 2, 6), ('B', 6, None)])
+        self.assertEqual([entry['firstLine'] for entry in section['slices']], [1, 5])
+        records, _ = foot.selected_records(b'[L2FootStepSound]\nDefWalkSound1=A\ndefwalksound1=B\n')
+        self.assertEqual([row['value'] for row in records if 'supersededBy' not in row], ['B'])
+        records, _ = foot.selected_records(b'[L2FootStepSound]\nDefWalkSound1=A\nDefWalkSound1=\n')
+        self.assertEqual([row['value'] for row in records if 'supersededBy' not in row], [''])
+        with self.assertRaises(FormatError):
+            foot.selected_records(b'[L2FootStepSound]\nDefWalkSound1 A\n')
 
     def test_missing_empty_extra_and_literal_whitespace_preserved(self):
         self.assertEqual(foot.selected_records(b'[Other]\nA=x\n'), ([], None))

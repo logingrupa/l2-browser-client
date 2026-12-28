@@ -4,6 +4,7 @@ import copy
 import math
 import re
 
+from native_animation_families import effective_records, section_records_when_present
 from native_assets_lib.animation_audio_bundle import Inputs
 from native_assets_lib.footstep_config import decode_config
 from native_assets_lib.gltf import json_bytes
@@ -26,7 +27,7 @@ POLICY = {'exactIdentity': 'full-object-casefold', 'groupLessCandidates': 'uniqu
           'scope': 'Pinned corpus inventory only; admitted candidates are labelled presentation dependencies, not native lookup proof.'}
 TABLE_LIMIT = 64 * 1024 * 1024
 CONFIG_TABLE = 'alaudio'
-CONFIG_IDENT = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
+CONFIG_IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
 CONFIG_NUMBER = re.compile(r'[+-]?[0-9]+(?:\.[0-9]+)?')
 
 
@@ -59,41 +60,20 @@ def load_table(inputs, name, spec):
 
 
 def config_sections(decoded, wanted):
-    starts, offset = [], 0
-    for raw in decoded.splitlines(keepends=True):
-        stripped = raw.rstrip(b'\r\n').strip()
-        if stripped.startswith(b'['):
-            match = re.fullmatch(rb'\[([^\[\]\r\n]+)\]', stripped)
-            require_condition(match is not None, f'Unsupported config section header at byte {offset}')
-            starts.append((offset, match.group(1)))
-        offset += len(raw)
     require_condition(isinstance(wanted, dict) and 0 < len(wanted) <= 16, 'Invalid config section selection')
     result = {}
     for section, keys in wanted.items():
-        require_condition(isinstance(section, str) and CONFIG_IDENT.fullmatch(section) is not None and isinstance(keys, list) and
+        require_condition(isinstance(section, str) and CONFIG_IDENTIFIER.fullmatch(section) is not None and isinstance(keys, list) and
                 0 < len(keys) <= 32 and len(set(keys)) == len(keys) and
-                all(isinstance(key, str) and CONFIG_IDENT.fullmatch(key) for key in keys),
+                all(isinstance(key, str) and CONFIG_IDENTIFIER.fullmatch(key) for key in keys),
                 'Invalid config section selection: ' + str(section))
-        hits = [index for index, item in enumerate(starts) if item[1].lower() == section.lower().encode('ascii')]
-        require_condition(len(hits) == 1, 'Config section missing or duplicated: ' + section)
-        start = starts[hits[0]][0]
-        finish = starts[hits[0] + 1][0] if hits[0] + 1 < len(starts) else len(decoded)
-        records, position = {}, start
-        for raw in decoded[start:finish].splitlines(keepends=True):
-            begin, position = position, position + len(raw)
-            text = raw.rstrip(b'\r\n')
-            stripped = text.strip()
-            if begin == start or not stripped or stripped.startswith(b';'): continue
-            try: line = text.decode('ascii')
-            except UnicodeDecodeError as error: raise ValueError('Non-ASCII selected config line') from error
-            match = re.fullmatch(r'\s*([A-Za-z_][A-Za-z_0-9]*)\s*=([^\r\n]*)', line)
-            require_condition(match is not None, f'Unsupported config assignment in [{section}] at byte {begin}')
-            key = match.group(1)
-            require_condition(key.casefold() not in {name.casefold() for name in records}, f'Duplicate config key [{section}] {key}')
-            records[key] = {'value': match.group(2), 'payloadByteOffset': begin, 'rawLine': line}
+        records = section_records_when_present(decoded, section)
+        require_condition(records is not None, 'Config section missing: ' + section)
+        effective_by_key = {row['key'].casefold(): row for row in effective_records(records)}
         for key in keys:
-            require_condition(key in records, f'Selected config key is missing: [{section}] {key}')
-            entry = {'section': section, 'key': key, **records[key]}
+            row = effective_by_key.get(key.casefold())
+            require_condition(row is not None, f'Selected config key is missing: [{section}] {key}')
+            entry = {'section': section, 'key': key, 'value': row['value'], 'payloadByteOffset': row['payloadByteOffset'], 'rawLine': row['rawLine']}
             if CONFIG_NUMBER.fullmatch(entry['value']):
                 entry['number'] = float(entry['value']) if '.' in entry['value'] else int(entry['value'])
             result[section + '.' + key] = entry
@@ -192,7 +172,7 @@ def native_numeric(row, mapping, pointer_prefix):
     require_condition(isinstance(mapping, dict) and 0 < len(mapping) <= 16, 'Invalid native numeric mapping')
     values, sources = {}, {}
     for name, field in mapping.items():
-        require_condition(isinstance(name, str) and CONFIG_IDENT.fullmatch(name) is not None and isinstance(field, str) and field in row,
+        require_condition(isinstance(name, str) and CONFIG_IDENTIFIER.fullmatch(name) is not None and isinstance(field, str) and field in row,
                 'Native numeric field is missing: ' + str(field))
         value = row[field]
         require_condition(type(value) in (int, float) and math.isfinite(value), 'Nonfinite/invalid numeric field: ' + field)

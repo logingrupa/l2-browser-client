@@ -16,6 +16,7 @@ from native_store.catalog_record_replacement import catalog_with_records_replace
 from actors.skill_sound_row_join import (ROW_ORDINAL_FIELD, same_identity_skill_sound_rows, skill_sound_row_identical_pair_reason,
                                          skill_sound_row_identity_match, skill_sound_row_ordinals_by_identity)
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
+from native_animation_families import effective_records, localization_section_names, section_records_when_present
 from native_assets_lib.footstep_config import decode_config
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.sha256_identity import sha256_hex_digest
@@ -28,8 +29,6 @@ from reference_client_guard import ReferenceClientLockError
 ACTOR_SOUND_CENSUS_RELATIVE_PATH = 'docs/parts/audio/actor-sound-census.json'
 ALAUDIO_CONFIG_RELATIVE_PATH = 'system/ALAudio.int'
 ROUTE_CENSUS_TABLES = ('chargrp', 'npcgrp', 'armorgrp', 'weapongrp', 'skillsoundgrp')
-CONFIG_SECTION_HEADER = re.compile(r'^\[(?P<section>[A-Za-z_][A-Za-z_0-9]*)\]$')
-CONFIG_ASSIGNMENT = re.compile(r'^\s*(?P<key>[A-Za-z_][A-Za-z_0-9]*)\s*=')
 ROUTE_CENSUS_BOUND_DETAIL_FIELDS = (CONFIG_SETTINGS_FIELD, SHARES_ROLE_FIELD, OPEN_GAPS_FIELD)
 BUNDLE_KIND_ORDER = ('npc', CHARACTER_SOUND_KEY_KIND, SKILL_SOUND_ROW_UNIT_KIND)
 ACTOR_SOUND_KEY = re.compile(rf'^(?:npc:[0-9]{{1,9}}|{CHARACTER_SOUND_KEY_KIND}:[0-9]{{1,4}}(?::{ATTACK_VOICE_KEY_TOKEN}:[0-9])?'
@@ -225,16 +224,8 @@ def run_actor_sound_slice(run, bundles, limit, preflight):
 
 
 def decoded_config_keys(decoded):
-    keys, section = [], None
-    for raw in decoded.decode('ascii', errors='strict').splitlines():
-        header = CONFIG_SECTION_HEADER.fullmatch(raw.strip())
-        if header:
-            section = header['section']
-            continue
-        assignment = CONFIG_ASSIGNMENT.match(raw)
-        if section is not None and assignment and not raw.lstrip().startswith(';'):
-            keys.append(f'{section}.{assignment["key"]}')
-    return keys
+    return [f'{section}.{row["key"]}' for section in localization_section_names(decoded)
+            for row in effective_records(section_records_when_present(decoded, section))]
 
 
 def config_routes(run):

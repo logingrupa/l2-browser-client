@@ -4,8 +4,16 @@
     "name": "FMagic-native-body-face0-hair0",
     "animation": "FMagic_anim",
     "withEventAudio": true,
+    "animationFamilyBinding": {
+      "file": "system/LineageWarrior.int",
+      "sha256": "8d951cbccd010a849f05df827d7065ec5f9372245953e71f3e88344cf8189485",
+      "sourceHost": "IMPORTA-PC",
+      "sourcePath": "C:/Lineage2-client/system/LineageWarrior.int",
+      "section": "FMagic",
+      "class": "Engine.Pawn",
+      "classPackageSha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761"
+    },
     "limitations": [
-      "No animationFamilyBinding is requested: the original LineageWarrior.int [FMagic] section assigns SpAtk13AnimName[3] twice with different values (decoded lines 1449 atkWait_Dual_FMagic and 1450 Atk02_Dual_FMagic). The shared family reader correctly refuses nonidentical duplicates and no native precedence is inferred. The conflict-preserving FMagic family document is produced separately by scripts/report-native-animation-aliases.py.",
       "Body and face choice0 follow native chargrp row9 (Human female mystic): body_mesh1..4 Magic.FMagic_m003_u/m002_l/m003_g/m002_b with their row9 body_texture1..4. Hair meshes follow exact native LineageWarrior.FMagic SubMeshes[4]/[5]; the hair texture and colour are unresolved (hair-layout-undecoded) until hairgrp/helmetgrp (DATA-02) and the generated chargrp assemblies (ACT-01) provide them; each hair slot binds the mesh's native section reference or shows the magenta unbound-slot diagnostic.",
       "The chargrp row9 DarkElf hair placeholder is not used. Native scale only: converter 0.01 metre/source unit plus the dedicated native MeshOrigin/RotOrigin/MeshScale parent; no height fitting, recentering or grounding is applied.",
       "The separate Magic.Skirt_FMagic animation set and FMagic *_m skirt meshes are not part of the chargrp row9 base appearance and are not exported here.",

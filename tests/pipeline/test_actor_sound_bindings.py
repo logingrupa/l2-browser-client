@@ -379,6 +379,11 @@ class ActorSoundBatchSliceTests(unittest.TestCase):
         decoded = b'[Public]\r\nObject=(Name=X)\r\n; Commented=1\r\n[EtcSound]\r\nCriticalSound=SkillSound.Critical_Hit_02\r\nCriticalSound_Vol=250.0\r\n'
         self.assertEqual(decoded_config_keys(decoded), ['Public.Object', 'EtcSound.CriticalSound', 'EtcSound.CriticalSound_Vol'])
 
+    def test_a_repeated_alaudio_section_and_key_give_one_effective_key(self):
+        decoded = (b'[EtcSound]\r\nCriticalSound=SkillSound.Critical_Hit_01\r\n[Public]\r\nObject=(Name=X)\r\n'
+                   b'[etcsound]\r\ncriticalsound=SkillSound.Critical_Hit_02\r\nCriticalSound_Vol=250.0\r\n')
+        self.assertEqual(decoded_config_keys(decoded), ['EtcSound.criticalsound', 'EtcSound.CriticalSound_Vol', 'Public.Object'])
+
 
 class ActorSoundCatalogRecordTests(unittest.TestCase):
     def test_a_resealed_bundle_replaces_its_own_combat_audio_record(self):

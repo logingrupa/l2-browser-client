@@ -1,9 +1,3 @@
-"""Preserve localized animation families and reviewed Engine.Pawn getter evidence.
-
-No UnrealScript executes here. The caller supplies pinned source bytes and the
-existing read_class_defaults result plus its exact decompiled script. These are
-base-class getters, not proof of native/derived dispatch or playback rates.
-"""
 import hashlib
 import re
 import struct
@@ -12,8 +6,14 @@ import zlib
 from native_catalog.ue2 import FormatError
 
 
-IDENT = r'[A-Za-z_][A-Za-z_0-9]*'
+IDENTIFIER_PATTERN = r'[A-Za-z_][A-Za-z_0-9]*'
+SECTION_NAME_PATTERN = re.compile(r'[^\[\]\r\n]+')
+SECTION_HEADER_PATTERN = re.compile(rb'\[([^\[\]\r\n]+)\]')
+ASSIGNMENT_PATTERN = re.compile(r'(' + IDENTIFIER_PATTERN + r')(?:\[(0|[1-9][0-9]*)\])?=([^\r\n]*)')
+NAME_TOKEN_SEPARATOR_PATTERN = re.compile(r'[ \t]')
 MAX_SOURCE_BYTES = 8 * 1024 * 1024
+MAX_SECTION_ASSIGNMENTS = 4096
+MAX_ARRAY_INDEX = 4096
 
 
 def require(condition, message):
@@ -25,13 +25,7 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def _decode_localization111(data):
-    """Decode the reviewed111 localization envelope and retain exact framing.
-
-    The codec cross-check establishes a20-byte plaintext footer after encrypted
-    text. Accept only the observed fixed words and validated CRC32; other111
-    footer variants and files without this footer remain unsupported.
-    """
+def decode_localization111_with_framing(data):
     require(48 < len(data) <= MAX_SOURCE_BYTES, 'Native localization size outside bounds')
     require(data[:28] == 'Lineage2Ver111'.encode('utf-16le'), 'Unsupported localization wrapper; expected Lineage2Ver111')
     footer_offset = len(data) - 20
@@ -57,52 +51,105 @@ def _decode_localization111(data):
 
 
 def decode_localization111(data):
-    """Return exact plaintext after validating the reviewed header and CRC footer."""
-    return _decode_localization111(data)[0]
+    return decode_localization111_with_framing(data)[0]
+
+
+def unquoted_localization_value(value, line_number):
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        return value[1:-1]
+    require(not value.startswith('"') and not value.endswith('"'),
+            'Unpaired localization value quote on line ' + str(line_number) + ' is unresolved')
+    return value
+
+
+def localization_assignment(raw, line_number, payload_byte_offset):
+    try:
+        text = raw.rstrip(b'\r\n').decode('ascii')
+    except UnicodeDecodeError as error:
+        raise FormatError('Non-ASCII selected animation section; encoding unreviewed') from error
+    match = ASSIGNMENT_PATTERN.fullmatch(text)
+    require(match is not None, 'Unsupported localization assignment on line ' + str(line_number))
+    name, digits, value = match.groups()
+    index = int(digits) if digits is not None else None
+    require(index is None or index < MAX_ARRAY_INDEX, 'Localization array index outside bounds')
+    return {'key': name + ('[' + digits + ']' if digits is not None else ''),
+            'arrayName': name, 'index': index, 'value': unquoted_localization_value(value, line_number),
+            'line': line_number, 'payloadByteOffset': payload_byte_offset, 'rawLine': text}
+
+
+def mark_superseded_records(records):
+    effective_by_key = {row['key'].casefold(): row for row in records}
+    for row in records:
+        effective = effective_by_key[row['key'].casefold()]
+        if effective is not row:
+            row['supersededBy'] = {'line': effective['line'], 'payloadByteOffset': effective['payloadByteOffset']}
+
+
+def require_section_name(section):
+    require(isinstance(section, str) and section.isascii() and SECTION_NAME_PATTERN.fullmatch(section) is not None,
+            'Invalid localization section')
+
+
+def localization_lines(payload):
+    offset = 0
+    for line_number, raw in enumerate(payload.splitlines(keepends=True), 1):
+        line = raw.rstrip(b'\r\n').strip()
+        header = None
+        if line.startswith(b'['):
+            match = SECTION_HEADER_PATTERN.fullmatch(line)
+            require(match is not None, 'Unsupported localization section header')
+            header = match[1]
+        yield {'line': line_number, 'payloadByteOffset': offset, 'raw': raw, 'text': line, 'header': header}
+        offset += len(raw)
+
+
+def section_records_when_present(payload, section):
+    require_section_name(section)
+    selected_header = section.lower().encode('ascii')
+    records, active, found = [], False, False
+    for line in localization_lines(payload):
+        if line['header'] is not None:
+            active = line['header'].lower() == selected_header
+            found = found or active
+        elif active and line['text'] and not line['text'].startswith(b';'):
+            records.append(localization_assignment(line['raw'], line['line'], line['payloadByteOffset']))
+            require(len(records) <= MAX_SECTION_ASSIGNMENTS, 'Too many localization assignments')
+    if not found:
+        return None
+    mark_superseded_records(records)
+    return records
 
 
 def section_records(payload, section):
-    require(re.fullmatch(IDENT, section) is not None, 'Invalid localization section')
-    records, active, found, offset = [], False, 0, 0
-    seen = {}
-    for line_number, raw in enumerate(payload.splitlines(keepends=True), 1):
-        line = raw.rstrip(b'\r\n').strip()
-        if line.startswith(b'['):
-            require(re.fullmatch(rb'\[[A-Za-z_][A-Za-z_0-9]*\]', line) is not None,
-                    'Unsupported localization section header')
-            active = line[1:-1].lower() == section.lower().encode('ascii')
-            found += int(active)
-            require(found <= 1, 'Duplicate localization section')
-        elif active and line and not line.startswith(b';'):
-            try:
-                text = raw.rstrip(b'\r\n').decode('ascii')
-            except UnicodeDecodeError as error:
-                raise FormatError('Non-ASCII selected animation section; encoding unreviewed') from error
-            match = re.fullmatch(r'\s*(' + IDENT + r')(?:\[([0-9]+)\])?\s*=([^\r\n]*)', text)
-            require(match is not None, 'Unsupported localization assignment on line ' + str(line_number))
-            name, digits, value = match.groups()
-            index = int(digits) if digits is not None else None
-            identity = (name.casefold(), index)
-            require(index is None or index < 4096, 'Localization array index outside bounds')
-            row = {'key': name + ('[' + digits + ']' if digits is not None else ''),
-                   'arrayName': name, 'index': index, 'value': value,
-                   'line': line_number, 'payloadByteOffset': offset, 'rawLine': text}
-            if identity in seen:
-                first_raw, first = seen[identity]
-                # Exact repeated source bytes need no native precedence rule.
-                # Keep both physical records, including their line endings;
-                # even semantically similar but differently spelled rows stay
-                # unsupported until their source interpretation is established.
-                require(raw == first_raw, 'Duplicate localization key/index has nonidentical source rows: ' + name)
-                first['rawLineHex'] = row['rawLineHex'] = raw.hex()
-                row['identicalDuplicateOf'] = {'line': first['line'], 'payloadByteOffset': first['payloadByteOffset']}
-            else:
-                seen[identity] = (raw, row)
-            records.append(row)
-            require(len(records) <= 4096, 'Too many localization assignments')
-        offset += len(raw)
-    require(found == 1 and records, 'Missing or empty localization section: ' + section)
+    records = section_records_when_present(payload, section)
+    require(records, 'Missing or empty localization section: ' + section)
     return records
+
+
+def localization_section_names(payload):
+    names = {}
+    for line in localization_lines(payload):
+        if line['header'] is not None:
+            require(line['header'].isascii(), 'Unsupported localization section header')
+            names.setdefault(line['header'].lower(), line['header'].decode('ascii'))
+    return list(names.values())
+
+
+def effective_records(records):
+    return [row for row in records if 'supersededBy' not in row]
+
+
+def imported_localized_name(value):
+    if not value:
+        return None
+    require(value[0] not in ' \t', 'Localized name with leading whitespace is unresolved: ' + repr(value))
+    return NAME_TOKEN_SEPARATOR_PATTERN.split(value, maxsplit=1)[0]
+
+
+def imported_localized_value(row):
+    if row['declaration']['type'] == 'name':
+        return imported_localized_name(row['value'])
+    return row['value'] or None
 
 
 def class_getters(class_defaults, class_script_bytes):
@@ -122,22 +169,20 @@ def class_getters(class_defaults, class_script_bytes):
     require(len(enum_blocks) == 1, 'Missing or ambiguous WeaponType enum')
     enum_text = re.sub(r'//[^\r\n]*', '', enum_blocks[0])
     enum_names = [value.strip() for value in enum_text.split(',') if value.strip()]
-    require(0 < len(enum_names) <= 256 and all(re.fullmatch(IDENT, value) for value in enum_names), 'Unsupported WeaponType enum')
+    require(0 < len(enum_names) <= 256 and all(re.fullmatch(IDENTIFIER_PATTERN, value) for value in enum_names), 'Unsupported WeaponType enum')
     require(len({name.casefold() for name in enum_names}) == len(enum_names), 'Duplicate WeaponType enum entry')
     enum = {name: index for index, name in enumerate(enum_names)}
     require(enum == class_defaults.get('enums', {}).get('WeaponType'), 'Class enum evidence mismatch')
     require(len(re.findall(r'(?m)^[ \t]*var\s+Pawn\.WeaponType\s+CurWeaponType\s*;', script)) == 1,
             'Missing or ambiguous CurWeaponType declaration')
     declarations = {}
-    pattern = r'(?m)^[ \t]*var\s+localized\s+(name|float|int|bool)\s+(' + IDENT + r')(?:\[([0-9]+)\])?\s*;'
+    pattern = r'(?m)^[ \t]*var\s+localized\s+(name|float|int|bool)\s+(' + IDENTIFIER_PATTERN + r')(?:\[([0-9]+)\])?\s*;'
     for match in re.finditer(pattern, script):
         kind, name, length = match.groups()
         require(name.casefold() not in declarations, 'Duplicate localized class declaration')
         declarations[name.casefold()] = {'name': name, 'type': kind, 'length': int(length) if length else None}
-    # Accept only an entire direct-return body; branches and native operations
-    # remain unresolved. A similarly named method is insufficient evidence.
-    pattern = (r'(?m)^[ \t]*function\s+(name|float)\s+(' + IDENT + r')\s*\(\s*\)\s*\{\s*'
-               r'return\s+(' + IDENT + r')\[int\(CurWeaponType\)\];\s*(?:return;\s*)?\}')
+    pattern = (r'(?m)^[ \t]*function\s+(name|float)\s+(' + IDENTIFIER_PATTERN + r')\s*\(\s*\)\s*\{\s*'
+               r'return\s+(' + IDENTIFIER_PATTERN + r')\[int\(CurWeaponType\)\];\s*(?:return;\s*)?\}')
     getters = {}
     for match in re.finditer(pattern, script):
         kind, function, field = match.groups()
@@ -145,7 +190,7 @@ def class_getters(class_defaults, class_script_bytes):
         require(declaration is not None and declaration['type'] == kind and declaration['length'] == len(enum),
                 'Getter/declaration mismatch for ' + field)
         require(field.casefold() not in getters, 'Ambiguous getter for ' + field)
-        names = re.findall(r'\bfunction\s+(?:' + IDENT + r'\s+)?(' + IDENT + r')\s*\(', script)
+        names = re.findall(r'\bfunction\s+(?:' + IDENTIFIER_PATTERN + r'\s+)?(' + IDENTIFIER_PATTERN + r')\s*\(', script)
         require(sum(name.casefold() == function.casefold() for name in names) == 1, 'Duplicate getter declaration')
         getters[field.casefold()] = {'function': function, 'field': field, 'selector': 'int(CurWeaponType)',
                                      'line': script[:match.start()].count('\n') + 1,
@@ -155,19 +200,13 @@ def class_getters(class_defaults, class_script_bytes):
 
 
 def build_animation_families(source_bytes, *, source, section, class_defaults, class_script_bytes):
-    """Return JSON data; all file staging and production dependency pins stay with caller.
-
-    source must contain host/path/sha256. The class evidence is an unmodified
-    read_class_defaults('Engine.Pawn') result and its sourceScript bytes.
-    """
     require(isinstance(source, dict) and all(isinstance(source.get(key), str) and source[key] for key in ('host', 'path', 'sha256')),
             'Missing localization source provenance')
     require(sha256(source_bytes) == source['sha256'], 'Localization source hash mismatch')
-    payload, framing = _decode_localization111(source_bytes)
+    payload, framing = decode_localization111_with_framing(source_bytes)
     records = section_records(payload, section)
     enum, declarations, getters = class_getters(class_defaults, class_script_bytes)
     families = [{'index': index, 'enum': name, 'fields': {}} for name, index in enum.items()]
-    unresolved = []
     for row in records:
         declaration = declarations.get(row['arrayName'].casefold())
         getter = getters.get(row['arrayName'].casefold())
@@ -181,16 +220,17 @@ def build_animation_families(source_bytes, *, source, section, class_defaults, c
             require(row['index'] is not None and row['index'] < len(families), 'Weapon-family index outside enum')
             row['selectionPath'] = 'base-class-direct-getter'
             row['getter'] = getter['function']
-            fields = families[row['index']]['fields']
-            if 'identicalDuplicateOf' in row:
-                field = fields[row['arrayName']]
-                field.setdefault('sourceLines', [field['line']]).append(row['line'])
-            else:
-                fields[row['arrayName']] = {
-                    'key': row['key'], 'value': row['value'], 'line': row['line'], 'getter': getter['function']}
         else:
             row['selectionPath'] = 'unverified'
+    unresolved = []
+    for row in effective_records(records):
+        if row['selectionPath'] == 'unverified':
             unresolved.append(row['key'])
+            continue
+        value = imported_localized_value(row)
+        if value is not None:
+            families[row['index']]['fields'][row['arrayName']] = {
+                'key': row['key'], 'value': value, 'line': row['line'], 'getter': row['getter']}
     result = {'schemaVersion': 1, 'source': dict(source), 'section': section,
             'wrapper': 'Lineage2Ver111', 'sourceBytes': len(source_bytes), 'sourceFraming': framing,
             'decodedPayloadBytes': len(payload), 'decodedPayloadSha256': sha256(payload),
@@ -209,24 +249,14 @@ def build_animation_families(source_bytes, *, source, section, class_defaults, c
                 'Unqualified clip references still require resolution against the exact animation source; no alias or clip existence is inferred.',
                 'Death, swimming, riding, social and other indirect selection paths remain unverified when no direct getter is recorded.'
             ]}
-    duplicates = [{'key': row['key'], 'firstLine': row['identicalDuplicateOf']['line'],
-                   'line': row['line'], 'firstPayloadByteOffset': row['identicalDuplicateOf']['payloadByteOffset'],
-                   'payloadByteOffset': row['payloadByteOffset'], 'rawLineHex': row['rawLineHex']}
-                  for row in records if 'identicalDuplicateOf' in row]
-    if duplicates:
-        result['identicalDuplicates'] = duplicates
+    if len(effective_records(records)) != len(records):
         result['limitations'].append(
-            'Byte-identical duplicate assignments retain all physical source rows; no native precedence for differing rows is inferred.')
+            'A key repeated under its case-insensitive section keeps every physical row; the last row is the one the native lookup '
+            'returns, and each earlier row names it in supersededBy.')
     return result
 
 
 def resolve_animation_references(family_metadata, clip_names):
-    """Compare declared name fields with actual exported clips; never rewrite names.
-
-    A missing reference can be valid native data outside a bounded export, so it
-    is coverage rather than a fatal conversion error. Multiple casefold matches
-    are ambiguous even if one candidate's case happens to be identical.
-    """
     require(isinstance(family_metadata, dict) and isinstance(family_metadata.get('records'), list),
             'Missing animation-family records')
     require(not isinstance(clip_names, (str, bytes)), 'Expected a collection of exported clip names')
@@ -238,18 +268,20 @@ def resolve_animation_references(family_metadata, clip_names):
         by_fold.setdefault(name.casefold(), []).append({'index': index, 'name': name})
     counts = {status: 0 for status in ('exact', 'case-only', 'missing', 'ambiguous', 'unsupported-syntax')}
     references = []
-    for row in family_metadata['records']:
+    for row in effective_records(family_metadata['records']):
         if row.get('declaration', {}).get('type') != 'name':
             continue
-        value = row.get('value')
-        if not isinstance(value, str) or re.fullmatch(IDENT, value) is None:
+        reference = imported_localized_name(row['value'])
+        if reference is None:
+            continue
+        if re.fullmatch(IDENTIFIER_PATTERN, reference) is None:
             matches, status = [], 'unsupported-syntax'
         else:
-            matches = by_fold.get(value.casefold(), [])
+            matches = by_fold.get(reference.casefold(), [])
             status = ('missing' if not matches else 'ambiguous' if len(matches) != 1 else
-                      'exact' if matches[0]['name'] == value else 'case-only')
+                      'exact' if matches[0]['name'] == reference else 'case-only')
         counts[status] += 1
-        references.append({'key': row.get('key'), 'reference': value, 'line': row.get('line'),
+        references.append({'key': row.get('key'), 'reference': reference, 'line': row.get('line'),
                            'selectionPath': row.get('selectionPath', 'unverified'),
                            'status': status, 'matchingExportedClips': [dict(match) for match in matches]})
     return {'schemaVersion': 1, 'clipCount': len(names), 'referenceCount': len(references),
