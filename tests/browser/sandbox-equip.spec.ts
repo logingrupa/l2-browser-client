@@ -5,6 +5,7 @@ import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
 import { checkHarnessLoadKey } from "./support/loadCheckRecords";
+import { drawnParts, expectArmorSlotOutcomeAsReported, servedCatalogModels, settledArmorSlotsOfItem } from "./support/armorSlotOutcomes";
 import type { BodyPartEquipmentSlot } from "../../src/world/worldTypes";
 
 interface EquippableItem {
@@ -24,6 +25,7 @@ const worldReadyTimeout = 240_000;
 const itemLoadTimeout = 90_000;
 const weaponItemId = 1;
 const rightHandRenderSlotAttachmentId = "render-slot:10";
+const localPlayerId = "local-player";
 const itemModelRecordIdPattern = /^interlude:item:(\d+):body-part:(\d+):(weapon|armor:\d+)$/;
 const characterCatalogKeyPattern = /^character:(0|[1-9]\d*)$/;
 const armorRenderFieldBodyParts: readonly number[] = [9, 10, 11, 12, 15, 16];
@@ -32,8 +34,7 @@ const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, h
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=actors DEV_PORT=5175");
 test.skip(!existsSync(laneCatalogPath), "the actors lane store has no catalog; run scripts/actors/convert_actors.py --item 1 first");
 
-function laneItemModels(kind: "weapon" | "armor"): readonly EquippableItem[] {
-  const models = (JSON.parse(readFileSync(laneCatalogPath, "utf8")) as { models: { id: string }[] }).models;
+function itemModelsOfKind(models: readonly { readonly id: string }[], kind: "weapon" | "armor"): readonly EquippableItem[] {
   return models.flatMap((model): EquippableItem[] => {
     const match = itemModelRecordIdPattern.exec(model.id);
     if (!match || !match[3]!.startsWith(kind)) return [];
@@ -43,15 +44,16 @@ function laneItemModels(kind: "weapon" | "armor"): readonly EquippableItem[] {
 }
 
 function weaponItem(itemId: number): EquippableItem {
-  const matches = laneItemModels("weapon").filter(item => item.itemId === itemId);
+  const models = (JSON.parse(readFileSync(laneCatalogPath, "utf8")) as { models: { id: string }[] }).models;
+  const matches = itemModelsOfKind(models, "weapon").filter(item => item.itemId === itemId);
   if (matches.length !== 1) throw new Error(`the actors lane catalog holds ${matches.length} weapon records for item ${itemId}`);
   return matches[0]!;
 }
 
-function firstUndecodedBodyPartArmorItem(): EquippableItem {
-  const armor = [...laneItemModels("armor")].filter(item => !armorRenderFieldBodyParts.includes(item.bodyPart))
-    .sort((left, right) => left.itemId - right.itemId)[0];
-  if (!armor) throw new Error("the actors lane catalog holds no converted armor record outside the armor render fields; run the items batch slice");
+async function firstServedArmorRenderFieldItem(page: Page): Promise<EquippableItem> {
+  const armor = [...itemModelsOfKind(await servedCatalogModels(page), "armor")].filter(item => armorRenderFieldBodyParts.includes(item.bodyPart))
+    .sort((left, right) => left.itemId - right.itemId || left.bodyPart - right.bodyPart)[0];
+  if (!armor) throw new Error("the served catalog holds no converted armor record in an armor render field; run the items batch slice");
   return armor;
 }
 
@@ -98,7 +100,7 @@ async function openNativeRoute(page: Page): Promise<string[]> {
   return pageErrors;
 }
 
-async function equip(page: Page, item: EquippableItem, entityId = "local-player"): Promise<void> {
+async function equip(page: Page, item: EquippableItem, entityId = localPlayerId): Promise<void> {
   await page.evaluate(command => window.__nativeSlice!.dispatch(command), { type: "equip-item", slot: item.slot, itemId: item.itemId, entityId } as const);
 }
 
@@ -112,18 +114,22 @@ async function servedPlayerProfileRightHandBone(page: Page): Promise<string> {
 async function expectWeaponUnderHandAnchor(page: Page): Promise<void> {
   const rightHandBone = await servedPlayerProfileRightHandBone(page);
   await expect.poll(async () => {
-    const attachment = (await entity(page, "local-player")).attachments.find(candidate => candidate.id === rightHandRenderSlotAttachmentId);
+    const attachment = (await entity(page, localPlayerId)).attachments.find(candidate => candidate.id === rightHandRenderSlotAttachmentId);
     return attachment ? { status: attachment.status, boneName: attachment.boneName, meshes: attachment.attachedMeshNames.length > 0 } : null;
   }, { timeout: itemLoadTimeout }).toEqual({ status: "ready", boneName: rightHandBone, meshes: true });
 }
 
 async function equipWeaponAndArmorOnTheLocalPlayer(page: Page): Promise<EquippableItem> {
-  const weapon = weaponItem(weaponItemId), armor = firstUndecodedBodyPartArmorItem();
+  const weapon = weaponItem(weaponItemId), armor = await firstServedArmorRenderFieldItem(page);
   await equip(page, weapon);
   await expectWeaponUnderHandAnchor(page);
+  const partsBeforeEquip = await drawnParts(page, localPlayerId), servedModels = await servedCatalogModels(page);
   await equip(page, armor);
-  await expect.poll(async () => (await entity(page, "local-player")).missingAssetDiagnostic, { timeout: itemLoadTimeout })
-    .toBe(`item:${armor.itemId} gap: equipment-slot-meaning-undecoded:${armor.bodyPart}`);
+  for (const outcome of await settledArmorSlotsOfItem(page, localPlayerId, armor.itemId)) {
+    const reported = await expectArmorSlotOutcomeAsReported(page, localPlayerId, armor.itemId, outcome, servedModels, partsBeforeEquip);
+    test.info().annotations.push({ type: `item ${armor.itemId} ${armor.slot} render slot ${outcome.slot}`, description: reported });
+  }
+  await expectWeaponUnderHandAnchor(page);
   return armor;
 }
 
@@ -137,14 +143,14 @@ test.describe("equip by item id on the native route at 1440 x 900", () => {
     const weapon = weaponItem(weaponItemId);
     await equip(page, weapon);
     await expectWeaponUnderHandAnchor(page);
-    expect((await entity(page, "local-player")).missingAssetDiagnostic).toBeNull();
+    expect((await entity(page, localPlayerId)).missingAssetDiagnostic).toBeNull();
     expect(pageErrors).toEqual([]);
     const outcome = await checkHarnessLoadKey(page, `item:${weaponItemId}`);
     expect(outcome.status).toBe("pass");
     writeLoadCheckRecord(laneName, await servedLaneCatalogSha256(baseURL), { key: `item:${weaponItemId}`, ...outcome, atRiga: formatRigaTimestamp(new Date()) });
   });
 
-  test("shows converted armor as its equipment slot meaning gap and keeps a generated character marker at its character gap", async ({ page, request }) => {
+  test("shows converted armor as the armor slot owner reports it and keeps a generated character marker at its character gap", async ({ page, request }) => {
     test.setTimeout(worldReadyTimeout + itemLoadTimeout * 4);
     const characterGap = await firstServedCharacterGap(request);
     test.skip(characterGap === null, "no character key is a gap in the served catalog and coverage, so no generated character marker can be checked");
@@ -167,7 +173,7 @@ test.describe("equip by item id on the native route at 1440 x 900", () => {
 test.describe("equip by item id on the native route at 932 x 430 on a landscape touch phone", () => {
   test.use(landscapePhone);
 
-  test("shows the weapon at the hand anchor and the armor gap", async ({ page }) => {
+  test("shows the weapon at the hand anchor and the armor as the armor slot owner reports it", async ({ page }) => {
     test.setTimeout(worldReadyTimeout + itemLoadTimeout * 3);
     const pageErrors = await openNativeRoute(page);
     await equipWeaponAndArmorOnTheLocalPlayer(page);
