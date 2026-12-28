@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -55,7 +56,8 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
   const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * framesPerSecond;
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); weaponTypeRead = null;
-    locomotion = createPawnLocomotionAnimation({ pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead });
+    locomotion = createPawnLocomotionAnimation({ pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead,
+      runStart: () => npcRunsFromFirstTick });
   });
   afterEach(() => { vi.restoreAllMocks(); visual.dispose(); scene.dispose(); engine.dispose(); });
 

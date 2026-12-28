@@ -11,16 +11,17 @@ import { expectMovementGoldenTrace } from "../fixtures/movement/movementCollisio
 import {
   blockingBox, boxVolumeWorld, centreAboveFloor, floorSlab, pawnContext, pawnRules, standingPawn, syntheticPawnHalfHeight, syntheticPawnRadius, waterBox,
 } from "../fixtures/movement/pawnWorldFixtures";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const frameSeconds = 1 / 60;
 const allSpeeds: PawnSpeeds = { walk: 80, run: 115, swimWalk: 50, swimRun: 70, flyWalk: 120, flyRun: 160, nonAttackSpeedRate: 1 };
-const walker: PawnTraits = { isLocalPlayer: false, walkAnimationFramesInMove: null, flies: false };
+const walker: PawnTraits = { isLocalPlayer: false, runStart: npcRunsFromFirstTick, flies: false };
 const flier: PawnTraits = { ...walker, flies: true };
 const modeCodes: Readonly<Record<PawnBody["mode"], number>> = { walking: 0, falling: 1, swimming: 2, flying: 3 };
 
 function simulationOf(body: PawnBody, destination: Vector3 | null): PawnSimulation {
   const goal = destination === null ? null : { destination, offset: 0, runs: false, speeds: allSpeeds };
-  return { body, yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0, speedUnresolved: false };
+  return { body, yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0, speedGap: null };
 }
 
 function runFrames(world: CollisionWorld, simulation: PawnSimulation, traits: PawnTraits, frameCount: number): PawnSimulation[] {

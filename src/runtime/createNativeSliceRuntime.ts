@@ -52,6 +52,8 @@ import { wireSpawnedPawnLocomotion } from "./spawnedPawnLocomotion";
 import { sessionSeededNativeAppRand } from "../audio/nativeAppRand";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
+import { loadChargrpWalkAnimFrames } from "../assets/native/chargrpWalkAnimFrames";
+import { followPawnRunStarts } from "./pawnRunStarts";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
 import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
@@ -161,9 +163,11 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const nativeAudio = await loadNativeSliceAudio(audioLoads, { assets, activeProfiles: [playerProfile],
       hasWorldSection: Boolean(section), signal, validateLifetime, isRuntimeStopped: () => disposed || signal.aborted || scene.isDisposed, addRelease });
     const { mixer: audio, actionCues, listenerFollowsLocalPawn } = nativeAudio;
+    const chargrpWalkAnimFrameOfRow = await loadChargrpWalkAnimFrames(fetchServedNativeTable, signal);
     const configuredPlayer = profiles.get(appearanceId)!;
     const localPlayerWeaponAnimType = createEquippedWeaponAnimTypeFollower(skillCastTables.handnessOfItem, meleeAttackWeaponTypeFailedReason);
-    const localPlayerLocomotion = createPawnLocomotionAnimation({ pawnPackage: fighter, weaponType: () => localPlayerWeaponAnimType.current() });
+    const localPlayerLocomotion = createPawnLocomotionAnimation({ pawnPackage: fighter, weaponType: () => localPlayerWeaponAnimType.current(),
+      runStart: () => pawnRunStarts.runStartOf(localPlayerId) });
     const footstepDefinitions = nativeFootstepDefinitionsOf(fighter, {
       profileWalkFirstWalks: configuredPlayer.clips.walk === undefined ? [] : localPlayerLocomotion.selectableWalkClips(configuredPlayer.clips.walk),
       profileRunFirstRuns: localPlayerLocomotion.selectableRunClips(configuredPlayer.clips.run) });
@@ -188,17 +192,20 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         servedNpcName: npcId => catalog.npcProfiles.get(`npc:${npcId}`)?.name ?? null,
         skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
+    const pawnRunStarts = followPawnRunStarts({ adapter, initialSpawns: adapter.initialSpawnEvents(), walkAnimFrameOfRow: chargrpWalkAnimFrameOfRow,
+      rules: committedMovementRules });
+    boundaryReleases.push(() => pawnRunStarts.release());
     boundaryReleases.push(followEntityEquippedWeaponAnimType(adapter, adapter.initialSpawnEvents(), localPlayerId, localPlayerWeaponAnimType));
     boundaryReleases.push(followPawnLocomotionServerInputs(adapter, adapter.initialSpawnEvents(), localPlayerId, localPlayerLocomotion));
-    const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem });
+    const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem,
+      runStartOf: pawnRunStarts.runStartOf });
     boundaryReleases.push(() => spawnedPawnLocomotion.dispose());
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: committedMovementRules, localPlayerId, collisionWorld,
       loadCollisionCells: world.loadCollisionCells, staticPlacementIdOf: world.staticPlacementIdOf,
       loadedBounds: section ? { get minimum() { return section.minimum; }, get maximum() { return section.maximum; } } : null,
-      localWalkAnimationFramesInMove: adapter.speedProfile.isSourced
-        ? Math.round(adapter.speedProfile.runStartSeconds * committedMovementRules.pawn.runStartFramesPerSecond) : null,
+      runStartOf: pawnRunStarts.runStartOf,
       signal: movementLifetime.signal });
     boundaryReleases.push(() => movement.release());
     const playerCollisionHeightMetres = playerProfile.collisionHeight / playerProfile.sourceUnitsPerMetre;

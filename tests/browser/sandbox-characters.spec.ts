@@ -125,7 +125,7 @@ async function expectActiveClip(page: Page, entityId: string, clip: string): Pro
   await expect.poll(async () => (await spawnedCharacter(page, entityId)).playback?.activeClip ?? null, { timeout: modelLoadTimeout }).toBe(clip);
 }
 
-type SpawnedCharacterSelectionFamily = "standingWait" | "run";
+type SpawnedCharacterSelectionFamily = "standingWait" | "walk" | "run";
 
 const spawnedCharacterLastPlayed = (page: Page, entityId: string, family: SpawnedCharacterSelectionFamily) => page.evaluate(({ id, selection }) => {
   const spawned = (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id);
@@ -288,7 +288,7 @@ test.describe("chargrp characters on the integration store", () => {
     }
   });
 
-  test("a spawned character holding sword 7826 waits on Wait_1HS and runs on Run_1HS of its own template, on desktop and the landscape phone", async ({ browser }) => {
+  test("a spawned character holding sword 7826 waits on Wait_1HS, walks on Walk_1HS until its run start and runs on Run_1HS of its own template, on desktop and the landscape phone", async ({ browser }) => {
     test.setTimeout((sandboxWorldReadyTimeout + modelLoadTimeout * 3) * 2);
     const [first] = writtenRows();
     if (first === undefined) throw new Error("no census character has a written profile");
@@ -307,9 +307,10 @@ test.describe("chargrp characters on the integration store", () => {
         await page.evaluate(entityId => window.__nativeSlice!.dispatch({ type: "set-animation", animation: "run", entityId }), character.id);
         const runClip = await expectSpawnedCharacterPlayed(page, character.id, "run", "RunAnimName[1]");
         expect(runClip).toBe(`Run_1HS_${templateSection}`);
+        expect(await spawnedCharacterLastPlayed(page, character.id, "walk")).toEqual({ key: "WalkAnimName[1]", clip: `Walk_1HS_${templateSection}` });
         await page.screenshot({ path: resolve(locomotionEvidenceDirectory, `remote-run-1hs-${device}.png`) });
         expect(await page.evaluate(id => (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id)?.namedGaps
-          .map(gap => gap.name), character.id)).toEqual(expect.arrayContaining(["pawn-charinfo-run-byte-untraced", "pawn-walk-run-start-threshold-unresolved"]));
+          .map(gap => gap.name), character.id)).toEqual(expect.arrayContaining(["pawn-charinfo-run-byte-untraced", "pawn-run-start-walk-sequence-check-unported"]));
       });
     }
   });

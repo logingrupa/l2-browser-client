@@ -20,6 +20,7 @@ import {
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const localPlayerId = "local-player";
 const frameSeconds = 1 / 60;
@@ -60,7 +61,7 @@ async function wiredWorld({ boxes = [floorSlab(0)], loadedTerrainBounds = loaded
   adapter.subscribeCommands(command => commands.push(command));
   const loader = boxCellLoader(boxes, bspTreeArrays);
   const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
-    staticPlacementIdOf: fixturePlacementJoin, loadedBounds: loadedTerrainBounds, localPlayerId, localWalkAnimationFramesInMove: null, signal: new AbortController().signal });
+    staticPlacementIdOf: fixturePlacementJoin, loadedBounds: loadedTerrainBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
   releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
   const advanceFrames = (count: number) => { for (let frame = 0; frame < count; frame += 1) movement.advance(frameSeconds); };
   const settle = async () => { loader.resolveLoad(); await new Promise(resolve => setTimeout(resolve, 0)); };
@@ -207,7 +208,7 @@ describe("world movement wiring", () => {
     const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
     const movement: WorldMovement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(),
       loadCollisionCells: () => Promise.reject(new Error("tile 90_90 collision is not staged")), staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId,
-      localWalkAnimationFramesInMove: null, signal: new AbortController().signal });
+      runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
     releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(movement.inspection().collisionCells).toMatchObject({ status: "failed", failure: "tile 90_90 collision is not staged" });
@@ -221,7 +222,7 @@ describe("world movement wiring", () => {
     const camera = new ArcRotateCamera("follow", 0, 1, 4, Vector3.Zero(), scene);
     const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: () => Promise.resolve(null),
-      staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, localWalkAnimationFramesInMove: null, signal: new AbortController().signal });
+      staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
     releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(movement.inspection().collisionCells).toMatchObject({ status: "resident", failure: null, load: null });
@@ -293,7 +294,7 @@ describe("world movement wiring", () => {
     let emit!: (event: WorldEvent) => void;
     const movement = wireWorldMovement({ initialSpawns: [], camera, rules: pawnRules, collisionWorld: createCollisionWorld(),
       adapter: { subscribe(listener) { emit = listener; return () => {}; }, dispatch() {} },
-      loadCollisionCells: boxCellLoader([floorSlab(0)]).load, staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, localWalkAnimationFramesInMove: null, signal: new AbortController().signal });
+      loadCollisionCells: boxCellLoader([floorSlab(0)]).load, staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
     releases.push(() => { movement.release(); scene.dispose(); engine.dispose(); });
     expect(() => emit({ type: "stop", entityId: "nobody", position: { x: 0, y: 0, z: 0 }, heading: 0 })).not.toThrow();
     expect(() => emit({ type: "move", entityId: "remote", origin: { x: Number.NaN, y: 0, z: 0 }, destination: { x: 0, y: 0, z: 0 }, moveType: 1,

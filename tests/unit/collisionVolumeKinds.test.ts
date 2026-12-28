@@ -7,6 +7,7 @@ import { collisionTileArrays, fixtureTileId, mixedTileVolumes } from "../fixture
 import { blockingBox, boxVolumeWorld, centreAboveFloor, floorSlab, pawnContext, physicsBox, standingPawn, waterBox } from "../fixtures/movement/pawnWorldFixtures";
 import { readCollisionFixturePayload, replaceFixtureArray } from "../support/nativeTileCollisionFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const kindedVolumeArrays = (): TypedPayloadFixtureArray[] => collisionTileArrays(undefined, mixedTileVolumes);
 const decodeVolumes = (arrays: readonly TypedPayloadFixtureArray[]) => decodeNativeTileCollision(readCollisionFixturePayload(arrays), fixtureTileId).volumes;
@@ -54,13 +55,13 @@ describe("VOLS volume kinds and physics fields", () => {
   });
 });
 
-const walker = { isLocalPlayer: false, walkAnimationFramesInMove: null, flies: false };
+const walker = { isLocalPlayer: false, runStart: npcRunsFromFirstTick, flies: false };
 const floorTopZ = -600;
 const volumeCentre = [0, 0, -500] as const, volumeHalfSize = [2048, 2048, 200] as const;
 const pawnLocation = centreAboveFloor(0, 0, floorTopZ);
 
 function modeAfterOneFrame(boxes: Parameters<typeof boxVolumeWorld>[0]) {
-  const simulation = { body: standingPawn(pawnLocation), yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedUnresolved: false };
+  const simulation = { body: standingPawn(pawnLocation), yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedGap: null };
   return advancePawnSimulation(pawnContext(boxVolumeWorld([floorSlab(floorTopZ), ...boxes])), simulation, walker, 1 / 60).body.mode;
 }
 

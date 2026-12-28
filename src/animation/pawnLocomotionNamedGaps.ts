@@ -56,9 +56,9 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "only player pawns are ported." },
   { name: "pawn-run-rate-environment-speed-ratio-unported", detail: "GetRunAnimRate multiplies speed +0x1554 / +0x1550 when envType +0x778 is 1 "
     + "(q3.json 09f3c723); the environment type is not served." },
-  { name: "pawn-walk-run-start-threshold-unresolved", detail: "On the moving ground path the pawn runs only when offline and not replaying, or when "
-    + "controller +0x434 is 1 and the pawn is an NPC, Walk[w] is missing (0x10303f85) or elapsed move time +0x6c0 exceeds int +0x6cc over the double at "
-    + "0x1089d2f0 (q4.json a0868229). That threshold and the offline flags are not served, so the run gait runs from the first moving tick." },
+  { name: "pawn-run-start-walk-sequence-check-unported", detail: "The run start also passes at once when the pawn has no Walk[w] sequence "
+    + "(0x10303f85, q4.json a0868229); that check is not decoded, so a pawn whose Walk[w] is missing keeps its current clip and moves at walk speed "
+    + "until the chargrp walkanimframe limit." },
   { name: "pawn-wait-override-unported", detail: "GetCurWaitAnimName 0x10617200 returns the override name +0x17f0 first when flag +0x17ec bit 0 is set "
     + "(q1.json 0bbdaec3); no override is served." },
   { name: "pawn-rider-animations-unported", detail: "A rider (flag +0x714 bit 0) waits on RiderWait, RiderDeathWait when dead, and turns on family "

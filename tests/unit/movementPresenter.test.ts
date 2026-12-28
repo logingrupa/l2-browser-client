@@ -7,6 +7,7 @@ import {
 } from "../../src/scene/world/movement/movementPresenter";
 import { rm12FloorFixture } from "../fixtures/movement/pawnFloorPlacementRm12";
 import { blockingBox, boxVolumeWorld, bspFloorWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, waterBox } from "../fixtures/movement/pawnWorldFixtures";
+import { npcRunsFromFirstTick, unservedPawnRunStart, type PawnRunStart } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const frameSeconds = 1 / 60;
 const localPlayerId = "local-player";
@@ -17,12 +18,12 @@ interface TimedIntent {
   readonly intent: MovementIntent;
 }
 
-function presenterOn(world: CollisionWorld) {
+function presenterOn(world: CollisionWorld, runStart: PawnRunStart = npcRunsFromFirstTick) {
   const intents: TimedIntent[] = [];
   let frame = 0;
   const presenter = createMovementPresenter({
     collisionWorld: world, rules: pawnRules, reportIntent: intent => intents.push({ frame, intent }),
-    pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, walkAnimationFramesInMove: null, flies: false }),
+    pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, runStart, flies: false }),
   });
   const advanceFrames = (frameCount: number) => {
     for (let index = 0; index < frameCount; index += 1) {
@@ -131,6 +132,18 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
       heldReason: "speed-unresolved", isMoving: true, feetPosition: { x: 0, y: 0, z: -300 },
     });
     expect(intents).toEqual([]);
+  });
+
+  it("holds a running pawn with no served chargrp walkanimframe on chargrp-walk-anim-frame-unserved, and walks it on the walk move type", () => {
+    const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]), unservedPawnRunStart("chargrp-not-in-catalog"));
+    presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 0, y: 200, z: feetZ }, pawnRules.pawn.runMoveType));
+    advanceFrames(60);
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: "chargrp-walk-anim-frame-unserved", isMoving: true, feetPosition: { x: 0, y: 0 } });
+    expect(intents).toEqual([]);
+    presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 0, y: 200, z: feetZ }, pawnRules.pawn.walkMoveType));
+    advanceFrames(60);
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: null, isMoving: true });
+    expect(pawnOf(presenter, localPlayerId).feetPosition.y).toBeGreaterThan(70);
   });
 
   it("restarts the stuck window after a hold so a resumed swim is not reported as cannot-move", () => {

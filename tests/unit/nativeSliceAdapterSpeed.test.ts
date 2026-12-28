@@ -6,6 +6,7 @@ import type { WorldEvent } from "../../src/world/worldTypes";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import { boxVolumeWorld, committedMoveTypes, floorSlab, pawnRules } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const origin = { x: 0, y: 0, z: 0 };
 const player = (adapter: NativeSliceAdapter) => adapter.getInitialState().find(entity => entity.id === "local-player")!;
@@ -16,7 +17,8 @@ function adapter(walkSupported = true, speed: NativeSliceSpeedProfile = native) 
 
 describe("native slice walk/run speed (aCis server data)", () => {
   it("converts walk 80 / run 115 source units per second with sourceUnitsPerMetre 100 and labels the source", () => {
-    expect(native).toMatchObject({ walkMetresPerSecond: .8, runMetresPerSecond: 1.15, runStartSeconds: .4 });
+    expect(native).toMatchObject({ walkMetresPerSecond: .8, runMetresPerSecond: 1.15 });
+    expect(native).not.toHaveProperty("runStartSeconds");
     expect(native.source).toContain("aCis server data");
     expect(ACIS_HUMAN_FIGHTER_SPEED).toMatchObject({ walkUnitsPerSecond: 80, runUnitsPerSecond: 115, swimUnitsPerSecond: 50 });
     expect(native).toMatchObject({ swimSourceUnitsPerSecond: 50 });
@@ -80,7 +82,7 @@ describe("native slice walk/run speed (aCis server data)", () => {
     const value = adapter();
     const presenter = createMovementPresenter({
       collisionWorld: boxVolumeWorld([floorSlab(0)]), rules: pawnRules, reportIntent: () => undefined,
-      pawnTraits: () => ({ isLocalPlayer: false, walkAnimationFramesInMove: null, flies: false }),
+      pawnTraits: () => ({ isLocalPlayer: false, runStart: npcRunsFromFirstTick, flies: false }),
     });
     value.subscribe(event => presenter.applyEvent(event));
     value.dispatch({ type: "move-local", origin: { x: 0, y: .03, z: 0 }, position: { x: 0, y: .03, z: 10 } });

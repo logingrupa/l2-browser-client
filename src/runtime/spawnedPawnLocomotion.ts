@@ -5,6 +5,7 @@ import type { PawnLocomotionTicks } from "../assets/native/NativeCharacterVisual
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
+import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEvent } from "../world/worldTypes";
 import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimType, type EquippedWeaponAnimTypeFollower } from "./equippedWeaponAnimTypeFollower";
@@ -27,6 +28,7 @@ export interface SpawnedPawnLocomotionOptions {
   readonly adapter: Pick<GameWorldAdapter, "subscribe">;
   readonly initialSpawns: readonly SpawnEvent[];
   readonly handnessOfItem: WeaponHandnessOfItem;
+  readonly runStartOf: (entityId: string) => PawnRunStart;
 }
 
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
@@ -86,7 +88,8 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       const spawned = spawnedPawns.get(entityId);
       if (spawned?.pawn !== "character") throw new Error(`${entityId} did not spawn through the adapter as a character, so it has no locomotion inputs.`);
       const { character } = spawned;
-      const locomotion = createPawnLocomotionAnimation({ pawnPackage, weaponType: () => character.weaponType.current() });
+      const locomotion = createPawnLocomotionAnimation({ pawnPackage, weaponType: () => character.weaponType.current(),
+        runStart: () => options.runStartOf(entityId) });
       locomotion.setCombatStance(character.combatStance);
       locomotion.setServedMoveMultiplier(character.moveMultiplier);
       character.locomotion = locomotion;

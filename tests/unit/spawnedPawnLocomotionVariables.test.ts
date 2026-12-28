@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import { charInfoRunByteUntracedGap, spawnedNpcLocomotionUnportedGap } from "../../src/animation/pawnLocomotionNamedGaps";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { SpawnedPawnLocomotionInspection } from "../../src/runtime/spawnedPawnLocomotion";
 import { spawnedPawnLocomotionSummary, spawnedPawnLocomotionVariables } from "../../src/runtime/spawnedPawnLocomotionVariables";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterRunAndWaitReferences } from "./support/nativeAnimationFamiliesFixture";
 
 const swordsmanLocomotion = createPawnLocomotionAnimation({ pawnPackage: packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterRunAndWaitReferences)),
-  weaponType: () => ({ status: "resolved", weaponType: 1 }) });
+  weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick });
 swordsmanLocomotion.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: null, rate: 1, isLoadedClip: () => true } });
 const inspections: readonly SpawnedPawnLocomotionInspection[] = [
   { entityId: "character-0-1", pawn: "character", weaponType: { status: "resolved", weaponType: 1 }, locomotion: swordsmanLocomotion.inspection(),

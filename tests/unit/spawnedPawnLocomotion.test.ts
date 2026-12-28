@@ -7,6 +7,9 @@ import { animationFamiliesFile } from "../../src/assets/native/nativeAnimationFa
 import type { WeaponHandnessOfItem } from "../../src/assets/native/weapongrpHandness";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
+import type { ChargrpWalkAnimFrameOfRow } from "../../src/assets/native/chargrpWalkAnimFrames";
+import { followPawnRunStarts, type PawnRunStarts } from "../../src/runtime/pawnRunStarts";
+import { pawnRules } from "../fixtures/movement/pawnWorldFixtures";
 import { wireSpawnedPawnLocomotion, type SpawnedPawnLocomotion, type SpawnedPawnLocomotionInspection } from "../../src/runtime/spawnedPawnLocomotion";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
@@ -28,6 +31,8 @@ const spawnedCharacter = (id: string, equipment?: WorldEntity["equipment"]): Wor
   appearanceId: "fixture", characterTemplateIndex: 0, health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0,
   animation: "idle", ...(equipment ? { equipment } : {}) });
 const spawnedNpc: WorldEntity = { ...spawnedCharacter("npc-20101-1"), kind: "monster", npcId: 20101 };
+const servedChargrpRowZeroWalkAnimFrame: ChargrpWalkAnimFrameOfRow = chargrpIndex => chargrpIndex === 0
+  ? { status: "served", walkAnimFrame: 12 } : { status: "unserved", reason: `chargrp-row-${chargrpIndex}-not-served` };
 const settleWeaponTypeReads = () => new Promise(resolve => setTimeout(resolve, 0));
 
 function fakeAdapter() {
@@ -47,9 +52,11 @@ function characterInspection(spawned: SpawnedPawnLocomotion, entityId: string): 
 
 describe("spawned character UpdateMovementAnimation through the local player's locomotion owner", () => {
   let engine: NullEngine, scene: Scene, characterPackage: AssetPackage, adapter: ReturnType<typeof fakeAdapter>, spawned: SpawnedPawnLocomotion;
+  let runStarts: PawnRunStarts;
   const visuals: CharacterVisual[] = [];
   const wire = (handnessOfItem: WeaponHandnessOfItem = handnessOneWeapon) => {
-    spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem });
+    runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: servedChargrpRowZeroWalkAnimFrame, rules: pawnRules });
+    spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem, runStartOf: runStarts.runStartOf });
   };
   const createVisual = async (entity: WorldEntity) => {
     const visual = nativeCharacterFactory(new Map([["fixture", { asset: characterPackage, clips: nativeVisualClips }]]), itemlessEquippedItemSource,
@@ -63,9 +70,9 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     const visualPackage = await nativeVisualFixture({ additionalClipNames: servedLocomotionClips });
     characterPackage = { manifest: visualPackage.manifest, files: new Map([...visualPackage.files, [animationFamiliesFile, servedFamiliesBytes]]) };
   });
-  afterEach(() => { for (const visual of visuals.splice(0)) visual.dispose(); spawned.dispose(); scene.dispose(); engine.dispose(); });
+  afterEach(() => { for (const visual of visuals.splice(0)) visual.dispose(); spawned.dispose(); runStarts.release(); scene.dispose(); engine.dispose(); });
 
-  it("waits on Wait_1HS for its own sword, runs Run_1HS while moving, and forces Wait_1HS on the first stationary tick", async () => {
+  it("waits on Wait_1HS for its own sword, runs Run_1HS once its run start limit passes, and forces Wait_1HS on the first stationary tick", async () => {
     wire();
     const character = spawnedCharacter("character-0-1", swordInRightHand);
     adapter.spawn(character);
@@ -75,6 +82,8 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_1HS_MFighter", frame: 0, looping: true });
     visual.animation.setState("run");
     visual.animation.update(0);
+    visual.animation.update(.5);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: 0, looping: true });
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: 30, looping: true });
     visual.animation.setState("idle");
@@ -101,6 +110,27 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", frame: 0 });
     expect(characterInspection(spawned, character.id).locomotion).toMatchObject({ combatStance: true,
       lastPlayed: { standingWait: { key: "AtkWaitAnimName[0]", clip: "AtkWait_Hand_MFighter" } } });
+  });
+
+  it("walks on Walk_Hand until its own chargrp row 0 limit 12 / 30 s, runs Run_Hand after it, and holds a row with no served walkanimframe", async () => {
+    wire();
+    const servedRow = spawnedCharacter("character-0-1"), unservedRow = { ...spawnedCharacter("character-15-1"), characterTemplateIndex: 15 };
+    adapter.spawn(servedRow); adapter.spawn(unservedRow);
+    await settleWeaponTypeReads();
+    const servedVisual = await createVisual(servedRow), unservedVisual = await createVisual(unservedRow);
+    for (const visual of [servedVisual, unservedVisual]) { visual.animation.update(0); visual.animation.setState("run"); }
+    for (const tickSeconds of [.125, .125, .125]) { servedVisual.animation.update(tickSeconds); unservedVisual.animation.update(tickSeconds); }
+    expect(servedVisual.animation.playback).toMatchObject({ activeClip: "Walk_Hand_MFighter" });
+    expect(characterInspection(spawned, servedRow.id).locomotion).toMatchObject({ elapsedMoveSeconds: .375, lastPlayed: { run: null } });
+    servedVisual.animation.update(.125); unservedVisual.animation.update(.125);
+    expect(servedVisual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter" });
+    expect(characterInspection(spawned, servedRow.id).locomotion).toMatchObject({ runStart: { kind: "walks-until-limit", walkAnimFrameInMove: 12 },
+      lastPlayed: { walk: { key: "WalkAnimName[0]" }, run: { key: "RunAnimName[0]", clip: "Run_Hand_MFighter" } } });
+    expect(unservedVisual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter" });
+    const unservedInspection = characterInspection(spawned, unservedRow.id);
+    expect(unservedInspection.locomotion).toMatchObject({ lastPlayed: { walk: null, run: null } });
+    expect(unservedInspection.namedGaps.find(gap => gap.name === "chargrp-walk-anim-frame-unserved")?.detail).toMatch(/^chargrp-row-15-not-served: /);
+    expect(characterInspection(spawned, servedRow.id).namedGaps.map(gap => gap.name)).not.toContain("chargrp-walk-anim-frame-unserved");
   });
 
   it("turns on TurnAnimName[w] while its yaw changes by more than 1 heading unit per millisecond", async () => {
@@ -153,7 +183,7 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     const inspection = characterInspection(spawned, character.id);
     expect(inspection.weaponType).toBeNull();
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-weapon-type-unread",
-      "pawn-walk-run-start-threshold-unresolved", "pawn-charinfo-run-byte-untraced"]));
+      "pawn-charinfo-run-byte-untraced"]));
     expect(inspection.namedGaps.map(gap => gap.name)).not.toContain("pawn-locomotion-spawned-pawns-unported");
   });
 

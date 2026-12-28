@@ -4,6 +4,7 @@ import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfi
 import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import type { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import type { PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
+import { describePawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import { isNativeSliceAdapterWithSourcedSpeed, type NativeSliceAdapter, type NativeSliceAdapterWithSourcedSpeed } from "../world/NativeSliceAdapter";
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { WorldInterface } from "../ui/WorldInterface";
@@ -111,14 +112,14 @@ function attachAudioSection(section: DevSection, context: NativeSliceSheetContex
   return audioControls;
 }
 
-function movementSpeedVariable(adapter: NativeSliceAdapter, sourceUnitsPerMetre: number): VariableInfo {
+function movementSpeedVariable(adapter: NativeSliceAdapter, sourceUnitsPerMetre: number, runStartDescription: string): VariableInfo {
   const speed = adapter.speedProfile;
   if (!speed.isSourced) {
     return { name: "movement.speed", value: () => "speed-unresolved: move-local is refused", values: "no speed (no sourced server speed for this class)",
       source: speed.source, status: "unverified" };
   }
   return { name: "movement.speed", value: () => `${(adapter.locomotionMode === "walk" ? speed.walkMetresPerSecond : speed.runMetresPerSecond).toFixed(2)} m/s in the next move record`,
-    values: `walk ${speed.walkMetresPerSecond.toFixed(2)} | run ${speed.runMetresPerSecond.toFixed(2)} m/s (walk speed for the first ${speed.runStartSeconds} s of a run)`,
+    values: `walk ${speed.walkMetresPerSecond.toFixed(2)} | run ${speed.runMetresPerSecond.toFixed(2)} m/s; run start: ${runStartDescription}`,
     source: `${speed.source} ÷ sourceUnitsPerMetre ${sourceUnitsPerMetre}. Speeds are server data (no client file holds them); no acceleration ramp (APawn::calcVelocity).`,
     status: "presentation" };
 }
@@ -126,12 +127,14 @@ function movementSpeedVariable(adapter: NativeSliceAdapter, sourceUnitsPerMetre:
 function attachSourcedGaitCard(gaitGroup: DevGroup, adapter: NativeSliceAdapterWithSourcedSpeed, context: NativeSliceSheetContext,
   tools: NativeSliceSheetTools, gaitVariables: () => VariableInfo[]): void {
   const { locomotionClips } = context;
-  const locomotionControls = attachNativeLocomotionControls(gaitGroup.element, adapter, locomotionClips.walkClip !== null, locomotionClips.reason);
+  const runStartDescription = describePawnRunStart(context.pawnLocomotion.inspection().runStart);
+  const locomotionControls = attachNativeLocomotionControls(gaitGroup.element, adapter, locomotionClips.walkClip !== null, locomotionClips.reason,
+    runStartDescription);
   context.addRelease(() => locomotionControls.dispose());
   const locomotionRoot = gaitGroup.element.querySelector<HTMLElement>('[data-testid="native-locomotion-controls"]');
   const locomotionNote = locomotionClips.reason ? "" : tools.describe.foldStaticNoteIntoDescription(locomotionRoot?.querySelector<HTMLElement>("p"));
   const speed = adapter.speedProfile;
-  tools.describe.element(locomotionRoot, { title: "Walk / run", description: `${locomotionNote} Speeds are aCis server data (walk ${speed.walkMetresPerSecond.toFixed(2)}, run ${speed.runMetresPerSecond.toFixed(2)} m/s); a run starts at walk speed for ${speed.runStartSeconds} s. Footsteps follow the armed gait.`.trim(), variables: gaitVariables });
+  tools.describe.element(locomotionRoot, { title: "Walk / run", description: `${locomotionNote} Speeds are aCis server data (walk ${speed.walkMetresPerSecond.toFixed(2)}, run ${speed.runMetresPerSecond.toFixed(2)} m/s); run start: ${runStartDescription}. Footsteps follow the armed gait.`.trim(), variables: gaitVariables });
 }
 
 function attachMovementSection(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools, gaitVariables: () => VariableInfo[]): void {
@@ -273,7 +276,7 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
   const gaitVariables = (): VariableInfo[] => [
     { name: "movement.gait", value: () => adapter.locomotionMode, values: locomotionClips.walkClip ? "walk | run" : "run", source: "set-locomotion command → source walk/run clip", status: "native" },
     ...pawnLocomotionVariables(pawnLocomotion, locomotionClips),
-    movementSpeedVariable(adapter, playerProfile.sourceUnitsPerMetre),
+    movementSpeedVariable(adapter, playerProfile.sourceUnitsPerMetre, describePawnRunStart(pawnLocomotion.inspection().runStart)),
   ];
   attachHeadsUpDisplayCards(context, tools, gaitVariables);
   const audioControls = attachAudioSection(sections.audio, context, tools);

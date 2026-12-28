@@ -43,7 +43,7 @@ test.describe("local player run and standing wait by CurWeaponType on the served
   test.use({ viewport: desktopViewport });
   test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); });
 
-  test("plays Wait_Hand and Run_Hand bare-handed, switches to Run_1HS mid-run after equipping 7826, keeps it beside a leg armor, waits on Wait_1HS, "
+  test("plays Wait_Hand, then Walk_Hand until the chargrp walkanimframe run start and Run_Hand after it bare-handed, switches to Run_1HS mid-run after equipping 7826, keeps it beside a leg armor, waits on Wait_1HS, "
     + "and on AtkWaitAnimName[1] between AutoAttackStart and AutoAttackStop", async ({ page }) => {
     test.setTimeout(sandboxWorldReadyTimeout + clipSettleTimeout * 8);
     const pageErrors = await openWorld(page, sandboxStartRoute);
@@ -52,8 +52,13 @@ test.describe("local player run and standing wait by CurWeaponType on the served
       .not.toContain("pawn-construction-clip-profile-wait-index-zero");
     expect(await page.evaluate(() => window.__nativeSlice!.snapshot().nativeAudio?.footsteps.definitions))
       .toBe((await servedLocalPlayerGaitClipsCarryingFootstepNotifies(page)).length);
+    expect(await pawnLocomotion(page)).toMatchObject({ lastPlayed: { walk: null, run: null },
+      runStart: { kind: "walks-until-limit", walkAnimFrameInMove: 12, limitSeconds: 0.4 } });
     await setLocalPlayerAnimation(page, "run");
     await expectLocalPlayerClip(page, "Run_Hand_MFighter");
+    expect(await pawnLocomotion(page)).toMatchObject({ lastPlayed: { walk: { key: "WalkAnimName[0]", clip: "Walk_Hand_MFighter" },
+      run: { key: "RunAnimName[0]", clip: "Run_Hand_MFighter" } } });
+    expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).not.toContain("chargrp-walk-anim-frame-unserved");
     await equipServedHandnessOneWeapon(page);
     await expectLocalPlayerClip(page, "Run_1HS_MFighter");
     expect(await pawnLocomotion(page)).toMatchObject({ lastPlayed: { run: { key: "RunAnimName[1]", clip: "Run_1HS_MFighter" } } });

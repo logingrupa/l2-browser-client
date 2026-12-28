@@ -13,12 +13,12 @@ import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type
 import { advancePawnSimulation, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
 import { headingTowards } from "./pawnHeadingTowards";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
-import type { PawnSpeeds } from "./core/pawnVelocity";
+import type { PawnSpeedGap, PawnSpeeds } from "./core/pawnVelocity";
 import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionReportState } from "./core/positionReports";
 
 export type MovementIntent = Extract<WorldCommand, { readonly type: "report-position" | "cannot-move" }>;
 
-export type MovementHeldReason = "collision-not-ready" | "collision-cell-absent" | "speed-unresolved"
+export type MovementHeldReason = "collision-not-ready" | "collision-cell-absent" | PawnSpeedGap
   | `${typeof terrainWindowNeighbourPendingPrefix}${string}` | `${typeof terrainWindowCellNotRequiredPrefix}${string}`;
 
 export interface MovementFloorMiss {
@@ -231,7 +231,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const incomingPosition = float32Vector(worldPositionToSource(position));
     const simulation: PawnSimulation = {
       body: standingBody(centreOf(incomingPosition, event.collision.height), event.collision), yaw: worldYawToSourceHeading(orientationRadians), skillCastTurn: null,
-      goal: null, moveTimerSeconds: 0, speedUnresolved: false,
+      goal: null, moveTimerSeconds: 0, speedGap: null,
     };
     pawnsByEntityId.set(id, presentedPawn(simulation, incomingPosition));
   }
@@ -246,7 +246,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const existing = pawnsByEntityId.get(entityId);
     if (existing === undefined) {
       pawnsByEntityId.set(entityId, presentedPawn({ body: standingBody(origin, event.collision), yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0,
-        speedUnresolved: false }, null));
+        speedGap: null }, null));
       return;
     }
     const simulation = existing.simulation;
@@ -334,7 +334,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const traits = pawnTraits(entityId);
     const turning = { ...pawn.simulation, skillCastTurn: skillCastTurnOf(entityId, pawn.simulation) };
     const simulation = advancePawnSimulation(context, turning, traits, frameSeconds);
-    if (simulation.speedUnresolved) return holdPawn({ ...pawn, simulation }, "speed-unresolved");
+    if (simulation.speedGap !== null) return holdPawn({ ...pawn, simulation }, simulation.speedGap);
     const endReadiness = collisionWorld.collisionReadiness({ x: simulation.body.location.x, y: simulation.body.location.y });
     const endHeldReason = heldReasonOfReadiness(endReadiness);
     if (endHeldReason !== null) return holdPawn({ ...pawn, readiness: endReadiness }, endHeldReason);
