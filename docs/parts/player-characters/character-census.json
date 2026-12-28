@@ -730,7 +730,12 @@
     "reason": null,
     "status": "resolved"
    },
-   "gaps": [],
+   "gaps": [
+    {
+     "field": "animationFamilyBinding",
+     "reason": "converter-refused:Duplicate localization key/index has nonidentical source rows: SpAtk13AnimName"
+    }
+   ],
    "hair": {
     "appearance": {
      "face": 0,
