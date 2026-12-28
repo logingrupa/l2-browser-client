@@ -49,11 +49,7 @@ export async function loadNativeModelPackages(catalog: NativeCatalog, signal: Ab
 export async function loadNativeActorCatalog(signal: AbortSignal, profileId: string) {
   const catalog = await readNativeCatalog(signal);
   const npcProfiles = await loadNativeNpcProfiles(catalog.npcProfiles, signal);
-  const { profiles: playerProfiles, unresolved } = await loadNativePlayerProfiles(catalog.playerProfiles, signal);
-  const unresolvedFields = unresolved.get(profileId);
-  if (unresolvedFields) {
-    throw new Error(unresolvedFields.map(entry => `Native player profile ${profileId} has unresolved ${entry.field}: ${entry.reason}`).join("; "));
-  }
+  const playerProfiles = await loadNativePlayerProfiles(catalog.playerProfiles, signal);
   const playerProfile = playerProfiles.get(profileId);
   if (!playerProfile) throw new Error(`Native player profile ${profileId} is not staged.`);
   const models = await loadNativeModelPackages(catalog, signal, [playerProfile.catalogId]);

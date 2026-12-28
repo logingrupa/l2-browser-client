@@ -20,8 +20,8 @@ async function profileManifest(kind: string, directory: string, fields: Record<s
   return { bytes, record: { id: kind, manifest: `/l2/${directory}/${manifestSha256}/manifest.json`, manifestSha256, manifestBytes: bytes.length } };
 }
 
-export function npcProfileManifest(profiles: unknown[]) {
-  return profileManifest("native-npc-profiles", "npc-profiles", { support: "source-profile-fields-ready", profiles, unsupported: [] });
+export function npcProfileManifest(profiles: unknown[], manifestFields: Readonly<Record<string, unknown>> = {}) {
+  return profileManifest("native-npc-profiles", "npc-profiles", { support: "source-profile-fields-ready", ...manifestFields, profiles, unsupported: [] });
 }
 
 export function playerProfileManifest(profiles: unknown[]) {

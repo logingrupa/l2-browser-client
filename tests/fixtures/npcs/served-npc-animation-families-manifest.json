@@ -1,0 +1,856 @@
+{
+ "generator": {
+  "producerCommit": "66ddd320",
+  "producerFiles": [
+   "scripts/actors/npc_animation_families.py",
+   "scripts/actors/animation_rate_rows.py",
+   "scripts/actors/pawn_pre_pivot.py",
+   "scripts/native_actor_profiles.py",
+   "scripts/actors/character_class_chain_fields.py",
+   "scripts/actors/character_requests.py",
+   "scripts/actors/character_store_records.py",
+   "scripts/actors/character_animation_family_recipe.py"
+  ],
+  "syntheticClassLocalization": "[synthetic_fox]\r\nWaitAnimName[0]=wait\r\nRunAnimName[0]=run\r\nwaitanimname[0]=wait_last\r\nRunAnimName[1]=run_1HS\r\nRunAnimName[9]=run_far\r\nSpAtk01AnimName[0]=spatk\r\nAtk01AnimName[0]=atk01\r\nAtk01AnimName[5]=atk01_bow\r\nWalkAnimName=walk\r\nDeathAnimName[0]=\r\nRunAnimRate[0]=1.25\r\nrunanimrate[0]=2.0\r\nWalkAnimRate[1]=1.42857\r\nAtk01AnimRate[0]=0.8333\r\nAtk01AnimRate[5]=1.1111\r\nAtk01AnimRate[9]=1.2\r\nAtk02AnimRate=1.3\r\nAtk03AnimRate[1]=fast\r\nAtk03AnimRate[2]=0\r\nDeathAnimRate[0]=0.7\r\n[other_fox]\r\nWaitAnimName[0]=wait\r\n"
+ },
+ "manifest": {
+  "animationFamilies": {
+   "absentRate": {
+    "readAs": 1,
+    "reason": "animation-rate-row-absent",
+    "value": 0
+   },
+   "families": [
+    "RunAnimName",
+    "WalkAnimName",
+    "TurnAnimName",
+    "WaitAnimName",
+    "AtkWaitAnimName",
+    "Atk01AnimName",
+    "Atk02AnimName",
+    "Atk03AnimName",
+    "DeathAnimName",
+    "DeathWaitAnimName",
+    "SitAnimName",
+    "SitWaitAnimName",
+    "StandAnimName",
+    "CastShortAnimName",
+    "CastMidAnimName",
+    "CastLongAnimName",
+    "CastEndAnimName",
+    "MagicShotAnimName",
+    "MagicThrowAnimName",
+    "MagicNoTargetAnimName",
+    "DamageFlyAnimName",
+    "ChairWaitAnimName",
+    "ChairStandAnimName",
+    "DeathStandAnimName"
+   ],
+   "rates": [
+    {
+     "address": "0x103421c0",
+     "answer": "AR-1 q1",
+     "array": "Atk01AnimRate",
+     "getter": "APawn::GetAtk01AnimRate",
+     "offset": "0x11a0",
+     "selectorOffset": "0x71d"
+    },
+    {
+     "address": "0x10342200",
+     "answer": "AR-1 q1",
+     "array": "Atk02AnimRate",
+     "getter": "APawn::GetAtk02AnimRate",
+     "offset": "0x11c0",
+     "selectorOffset": "0x71d"
+    },
+    {
+     "address": "0x10342240",
+     "answer": "AR-1 q1",
+     "array": "Atk03AnimRate",
+     "getter": "APawn::GetAtk03AnimRate",
+     "offset": "0x11e0",
+     "selectorOffset": "0x71d"
+    },
+    {
+     "address": "0x1061fe20",
+     "answer": "RW-2 q4",
+     "array": "RunAnimRate",
+     "getter": "APawn::GetRunAnimRate",
+     "offset": "0x1180",
+     "selectorOffset": "0x71d"
+    },
+    {
+     "address": "0x1061fd60",
+     "answer": "RW-2 q4",
+     "array": "WalkAnimRate",
+     "getter": "APawn::GetWalkAnimRate",
+     "offset": "0x1160",
+     "selectorOffset": "0x71d"
+    }
+   ],
+   "recipe": "recipes/actors/character-animation-families.json",
+   "recipeSha256": "f06b7902164d84366b7f616154eef7cb2eb06b55ed12dbc09a4445d739243496",
+   "weaponTypes": [
+    "WT_HAND",
+    "WT_1HS",
+    "WT_2HS",
+    "WT_DUAL",
+    "WT_POLE",
+    "WT_BOW",
+    "WT_THROW",
+    "WT_DUALFIST"
+   ]
+  },
+  "kind": "native-npc-profiles",
+  "profiles": [
+   {
+    "actorClass": "LineageMonster.synthetic_fox",
+    "animationFamilies": {
+     "families": {
+      "Atk01AnimName": [
+       {
+        "index": 0,
+        "line": 8,
+        "value": "atk01"
+       },
+       {
+        "index": 5,
+        "line": 9,
+        "value": "atk01_bow"
+       }
+      ],
+      "RunAnimName": [
+       {
+        "index": 0,
+        "line": 3,
+        "value": "run"
+       },
+       {
+        "index": 1,
+        "line": 5,
+        "value": "run_1HS"
+       }
+      ],
+      "WaitAnimName": [
+       {
+        "index": 0,
+        "line": 4,
+        "value": "wait_last"
+       }
+      ]
+     },
+     "gaps": [
+      {
+       "family": "WalkAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "TurnAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "AtkWaitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "Atk02AnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "Atk03AnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "DeathAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "DeathWaitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "SitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "SitWaitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "StandAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "CastShortAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "CastMidAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "CastLongAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "CastEndAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "MagicShotAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "MagicThrowAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "MagicNoTargetAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "DamageFlyAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "ChairWaitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "ChairStandAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "DeathStandAnimName",
+       "reason": "animation-family-key-absent"
+      }
+     ],
+     "section": "synthetic_fox",
+     "source": {
+      "path": "system/LineageMonster.int",
+      "sha256": "544ca3a3ef2b862c3ee0b3f9623662e557300aec3e7340b9e02b6e9faac10d51"
+     },
+     "unreadRows": [
+      {
+       "key": "RunAnimName[9]",
+       "line": 6,
+       "reason": "animation-family-row-past-weapon-types"
+      },
+      {
+       "key": "SpAtk01AnimName[0]",
+       "line": 7,
+       "reason": "section-row-outside-family-recipe"
+      },
+      {
+       "key": "WalkAnimName",
+       "line": 10,
+       "reason": "animation-family-row-without-index"
+      },
+      {
+       "key": "DeathAnimName[0]",
+       "line": 11,
+       "reason": "animation-family-row-empty"
+      },
+      {
+       "key": "Atk01AnimRate[9]",
+       "line": 17,
+       "reason": "animation-rate-row-past-weapon-types"
+      },
+      {
+       "key": "Atk02AnimRate",
+       "line": 18,
+       "reason": "animation-rate-row-without-index"
+      },
+      {
+       "key": "Atk03AnimRate[1]",
+       "line": 19,
+       "reason": "animation-rate-value-unparsed"
+      },
+      {
+       "key": "DeathAnimRate[0]",
+       "line": 21,
+       "reason": "section-row-outside-family-recipe"
+      }
+     ]
+    },
+    "animationRates": {
+     "arrays": {
+      "Atk01AnimRate": {
+       "absent": {
+        "indexes": [
+         1,
+         2,
+         3,
+         4,
+         6,
+         7
+        ],
+        "reason": "animation-rate-row-absent"
+       },
+       "rows": [
+        {
+         "index": 0,
+         "key": "Atk01AnimRate[0]",
+         "line": 15,
+         "text": "0.8333"
+        },
+        {
+         "index": 5,
+         "key": "Atk01AnimRate[5]",
+         "line": 16,
+         "text": "1.1111"
+        }
+       ],
+       "values": [
+        0.8333,
+        0,
+        0,
+        0,
+        0,
+        1.1111,
+        0,
+        0
+       ]
+      },
+      "Atk02AnimRate": {
+       "absent": {
+        "indexes": [
+         0,
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7
+        ],
+        "reason": "animation-rate-row-absent"
+       },
+       "rows": [],
+       "values": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "Atk03AnimRate": {
+       "absent": {
+        "indexes": [
+         0,
+         3,
+         4,
+         5,
+         6,
+         7
+        ],
+        "reason": "animation-rate-row-absent"
+       },
+       "rows": [
+        {
+         "index": 1,
+         "key": "Atk03AnimRate[1]",
+         "line": 19,
+         "reason": "animation-rate-value-unparsed",
+         "text": "fast"
+        },
+        {
+         "index": 2,
+         "key": "Atk03AnimRate[2]",
+         "line": 20,
+         "text": "0"
+        }
+       ],
+       "values": [
+        0,
+        null,
+        0.0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "RunAnimRate": {
+       "absent": {
+        "indexes": [
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7
+        ],
+        "reason": "animation-rate-row-absent"
+       },
+       "rows": [
+        {
+         "index": 0,
+         "key": "runanimrate[0]",
+         "line": 13,
+         "text": "2.0"
+        }
+       ],
+       "values": [
+        2.0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      },
+      "WalkAnimRate": {
+       "absent": {
+        "indexes": [
+         0,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7
+        ],
+        "reason": "animation-rate-row-absent"
+       },
+       "rows": [
+        {
+         "index": 1,
+         "key": "WalkAnimRate[1]",
+         "line": 14,
+         "text": "1.42857"
+        }
+       ],
+       "values": [
+        0,
+        1.42857,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     },
+     "section": "synthetic_fox",
+     "source": {
+      "path": "system/LineageMonster.int",
+      "sha256": "544ca3a3ef2b862c3ee0b3f9623662e557300aec3e7340b9e02b6e9faac10d51"
+     }
+    },
+    "canJump": true,
+    "collisionHeight": 36,
+    "collisionRadius": 18,
+    "drawScale": 1.2,
+    "drawScale3D": [
+     1,
+     1,
+     1
+    ],
+    "id": "npc:21622",
+    "mesh": "LineageMonsters.field_stalker_m00",
+    "name": "Greater Musveren",
+    "npcId": 21622,
+    "prePivot": [
+     0,
+     0,
+     0
+    ],
+    "prePivotSource": {
+     "answer": "RW-2 q5",
+     "answerSha256": "bc8a5196f773e22f0ad9562ac4de59659602529bfd8adac176fbd40e4b304738",
+     "unportedWriters": [
+      {
+       "address": "0x10617f40",
+       "writer": "APawn::Crouch"
+      },
+      {
+       "address": "0x10618340",
+       "writer": "undo crouch"
+      },
+      {
+       "address": "0x104bb9f0",
+       "writer": "FNMonsterRaceInfo::SetPrePivot"
+      }
+     ]
+    },
+    "sourceUnitsPerMetre": 100
+   },
+   {
+    "actorClass": "LineageMonster.no_such_class",
+    "animationFamilies": {
+     "families": {},
+     "gaps": [
+      {
+       "family": "RunAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "WalkAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "TurnAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "WaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "AtkWaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "Atk01AnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "Atk02AnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "Atk03AnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "DeathAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "DeathWaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "SitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "SitWaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "StandAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "CastShortAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "CastMidAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "CastLongAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "CastEndAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "MagicShotAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "MagicThrowAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "MagicNoTargetAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "DamageFlyAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "ChairWaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "ChairStandAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "DeathStandAnimName",
+       "reason": "animation-family-section-missing"
+      }
+     ],
+     "section": "no_such_class",
+     "source": {
+      "path": "system/LineageMonster.int",
+      "sha256": "544ca3a3ef2b862c3ee0b3f9623662e557300aec3e7340b9e02b6e9faac10d51"
+     }
+    },
+    "animationRates": {
+     "arrays": {},
+     "gaps": [
+      {
+       "array": "Atk01AnimRate",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "array": "Atk02AnimRate",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "array": "Atk03AnimRate",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "array": "RunAnimRate",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "array": "WalkAnimRate",
+       "reason": "animation-family-section-missing"
+      }
+     ],
+     "section": "no_such_class",
+     "source": {
+      "path": "system/LineageMonster.int",
+      "sha256": "544ca3a3ef2b862c3ee0b3f9623662e557300aec3e7340b9e02b6e9faac10d51"
+     }
+    },
+    "canJump": true,
+    "collisionHeight": 36,
+    "collisionRadius": 18,
+    "drawScale": 1.2,
+    "drawScale3D": [
+     1,
+     1,
+     1
+    ],
+    "id": "npc:21623",
+    "mesh": "LineageMonsters.field_stalker_m00",
+    "name": "Missing Section",
+    "npcId": 21623,
+    "prePivot": [
+     0,
+     0,
+     0
+    ],
+    "prePivotSource": {
+     "answer": "RW-2 q5",
+     "answerSha256": "bc8a5196f773e22f0ad9562ac4de59659602529bfd8adac176fbd40e4b304738",
+     "unportedWriters": [
+      {
+       "address": "0x10617f40",
+       "writer": "APawn::Crouch"
+      },
+      {
+       "address": "0x10618340",
+       "writer": "undo crouch"
+      },
+      {
+       "address": "0x104bb9f0",
+       "writer": "FNMonsterRaceInfo::SetPrePivot"
+      }
+     ]
+    },
+    "sourceUnitsPerMetre": 100
+   },
+   {
+    "actorClass": "LineageDeco.flag_a",
+    "animationFamilies": {
+     "families": {},
+     "gaps": [
+      {
+       "family": "RunAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "WalkAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "TurnAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "WaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "AtkWaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "Atk01AnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "Atk02AnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "Atk03AnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "DeathAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "DeathWaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "SitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "SitWaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "StandAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "CastShortAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "CastMidAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "CastLongAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "CastEndAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "MagicShotAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "MagicThrowAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "MagicNoTargetAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "DamageFlyAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "ChairWaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "ChairStandAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "DeathStandAnimName",
+       "reason": "animation-family-localization-absent"
+      }
+     ],
+     "section": "flag_a",
+     "source": null
+    },
+    "animationRates": {
+     "arrays": {},
+     "gaps": [
+      {
+       "array": "Atk01AnimRate",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "array": "Atk02AnimRate",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "array": "Atk03AnimRate",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "array": "RunAnimRate",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "array": "WalkAnimRate",
+       "reason": "animation-family-localization-absent"
+      }
+     ],
+     "section": "flag_a",
+     "source": null
+    },
+    "canJump": true,
+    "collisionHeight": 36,
+    "collisionRadius": 18,
+    "drawScale": 1.2,
+    "drawScale3D": [
+     1,
+     1,
+     1
+    ],
+    "id": "npc:21624",
+    "mesh": "LineageMonsters.field_stalker_m00",
+    "name": "Deco Flag",
+    "npcId": 21624,
+    "prePivot": [
+     0,
+     0,
+     0
+    ],
+    "prePivotSource": {
+     "answer": "RW-2 q5",
+     "answerSha256": "bc8a5196f773e22f0ad9562ac4de59659602529bfd8adac176fbd40e4b304738",
+     "unportedWriters": [
+      {
+       "address": "0x10617f40",
+       "writer": "APawn::Crouch"
+      },
+      {
+       "address": "0x10618340",
+       "writer": "undo crouch"
+      },
+      {
+       "address": "0x104bb9f0",
+       "writer": "FNMonsterRaceInfo::SetPrePivot"
+      }
+     ]
+    },
+    "sourceUnitsPerMetre": 100
+   }
+  ],
+  "schemaVersion": 1,
+  "sourceFiles": [
+   {
+    "bytes": 555,
+    "footer": {
+     "bytes": 20,
+     "computedCrc32Hex": "11d58dbc",
+     "decision": "stripped-crc-match",
+     "hex": "000000000800000047000000bc8dd51100000000",
+     "nativeFooterTextJoinsLastLine": false,
+     "offset": 535,
+     "reason": null,
+     "storedCrc32Hex": "11d58dbc"
+    },
+    "path": "system/LineageMonster.int",
+    "sha256": "544ca3a3ef2b862c3ee0b3f9623662e557300aec3e7340b9e02b6e9faac10d51"
+   }
+  ],
+  "support": "source-profile-fields-ready",
+  "unsupported": []
+ }
+}
