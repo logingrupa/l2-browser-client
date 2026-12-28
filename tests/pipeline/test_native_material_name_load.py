@@ -4,8 +4,10 @@ import unittest
 from material_name_load_fixture import (fixture_package, material_export, read_survey_names, survey_material_class_resolver,
                                         survey_packages_by_file)
 from native_assets import exact_export_of_reference
-from native_assets_lib.material_name_load import (MATERIAL_NAME_LOAD_TABLE_NAMES, MaterialNameAbsentError, material_export_of_client_name,
-                                                  request_overrides_compact_to_client_skins, request_overrides_follow_client_name_load)
+from native_assets_lib.material_class_ancestry import UnresolvedClassError
+from native_assets_lib.material_name_load import (MATERIAL_NAME_LOAD_TABLE_NAMES, MaterialNameAbsentError, client_skins_of_name_load,
+                                                  material_export_of_client_name, request_overrides_compact_to_client_skins,
+                                                  request_overrides_follow_client_name_load)
 from native_store.dry_run_client_name_load import LockEqualClientPackages
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, require_reference_client
 
@@ -28,6 +30,17 @@ ICON_PACKAGE = fixture_package('Icon', [material_export('Icon.lowbody_i.armor_ha
 EFFECTS_PACKAGE = fixture_package('LineageEffectsTextures', [material_export('LineageEffectsTextures.Etc.fx_m_t2001', 'Texture', 325),
                                                              material_export('LineageEffectsTextures.Fire.fx_m_t2001', 'Texture', 615)])
 SURVEY_TEXTURE_PACKAGE_FILES = ('systextures/LineageWeaponsTex.utx', 'systextures/MShaman.utx', 'systextures/FShaman.utx')
+
+
+def native_class_export(object_path, class_object, our_export_index):
+    return {**material_export(object_path, class_object.rsplit('.', 1)[-1], our_export_index), 'classObject': class_object}
+
+
+SAME_NAMED_NATIVE_PACKAGE = fixture_package('Fixture', [
+    native_class_export('Fixture.Skin', 'Core.Package', 1), native_class_export('Fixture.Skin.Skin', 'Engine.StaticMesh', 2),
+    native_class_export('Fixture.Other.Skin', 'Engine.SkeletalMesh', 3), material_export('Fixture.Skin.Skin', 'Texture', 4),
+    native_class_export('Fixture.Hollow', 'Core.Package', 5), native_class_export('Fixture.Hollow.Hollow', 'Engine.StaticMesh', 6),
+    native_class_export('Fixture.Brushed', 'Engine.Brush', 7)])
 
 
 def name_load_of_survey(name, package_file):
@@ -76,6 +89,20 @@ class MaterialNameLoadTests(unittest.TestCase):
         package = fixture_package('Fixture', [material_export('Fixture.Group.Skin', 'Texture', 3), material_export('Fixture.Other.Skin', 'Material', 9)])
         with self.assertRaisesRegex(ValueError, 'Material export of exact class Material is unported: Fixture.Skin'):
             material_export_of_client_name(package, 'Fixture.Skin', SURVEY_RESOLVER.is_material_class)
+
+    def test_a_same_named_group_and_mesh_are_skipped_and_an_unreviewed_unresolvable_class_still_refuses(self):
+        self.assertEqual(material_export_of_client_name(SAME_NAMED_NATIVE_PACKAGE, 'Fixture.Skin', SURVEY_RESOLVER.is_material_class)['exportIndex'], 4)
+        with self.assertRaises(MaterialNameAbsentError):
+            material_export_of_client_name(SAME_NAMED_NATIVE_PACKAGE, 'Fixture.Hollow', SURVEY_RESOLVER.is_material_class)
+        with self.assertRaises(UnresolvedClassError):
+            material_export_of_client_name(SAME_NAMED_NATIVE_PACKAGE, 'Fixture.Brushed', SURVEY_RESOLVER.is_material_class)
+
+    def test_the_skins_compaction_skips_a_same_named_group_and_mesh_and_refuses_an_unreviewed_unresolvable_class(self):
+        load = lambda name: material_export_of_client_name(SAME_NAMED_NATIVE_PACKAGE, name, SURVEY_RESOLVER.is_material_class)
+        skins = client_skins_of_name_load({0: 'Fixture.Skin', 1: 'Fixture.Hollow', 2: 'Fixture.Skin'}, load)
+        self.assertEqual((skins.table_indices, skins.limitations), ((0, 2), ('material-name-absent:Fixture.Hollow',)))
+        with self.assertRaises(UnresolvedClassError):
+            client_skins_of_name_load({0: 'Fixture.Skin', 1: 'Fixture.Brushed'}, load)
 
     def test_every_surveyed_name_loads_the_export_the_survey_measured(self):
         for entry in survey_entries():

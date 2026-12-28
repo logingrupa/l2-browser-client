@@ -1,6 +1,10 @@
 MATERIAL_BASE_CLASS = 'Engine.Material'
 MAXIMUM_CLASS_CHAIN_LENGTH = 64
 NO_SCRIPT_CLASS_EXPORT_REASON = 'no-script-class-export'
+REVIEWED_NATIVE_NON_MATERIAL_CLASSES = frozenset({
+    'Core.Package', 'Engine.ConvexVolume', 'Engine.Font', 'Engine.KMeshProps', 'Engine.Level', 'Engine.MeshAnimation', 'Engine.Model',
+    'Engine.Polys', 'Engine.SkeletalMesh', 'Engine.Sound', 'Engine.StaticMesh', 'Engine.StaticMeshInstance', 'Engine.TerrainSector',
+    'Engine.VertMesh'})
 
 
 class MaterialClassAncestryError(ValueError):

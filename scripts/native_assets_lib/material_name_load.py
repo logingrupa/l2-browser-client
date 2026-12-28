@@ -1,7 +1,7 @@
 from typing import NamedTuple
 
 from actors.actor_unit_inventory import ARMORGRP_TABLE_NAME, CHARGRP_TABLE_NAME, NPCGRP_TABLE_NAME, WEAPONGRP_TABLE_NAME
-from native_assets_lib.material_class_ancestry import MATERIAL_BASE_CLASS
+from native_assets_lib.material_class_ancestry import MATERIAL_BASE_CLASS, REVIEWED_NATIVE_NON_MATERIAL_CLASSES
 
 MATERIAL_NAME_LOAD_TABLE_NAMES = frozenset({ARMORGRP_TABLE_NAME, WEAPONGRP_TABLE_NAME, NPCGRP_TABLE_NAME, CHARGRP_TABLE_NAME})
 CLIENT_SKINS_TABLE_NAME = NPCGRP_TABLE_NAME
@@ -40,7 +40,8 @@ def request_overrides_compact_to_client_skins(request):
 def material_export_of_client_name(package, name, is_material_class):
     object_name = client_name_object_name(name).casefold()
     matches = [item for item in package.exports
-               if item['classIndex'] != 0 and item['name'].casefold() == object_name and is_material_class(item['classObject'])]
+               if item['classIndex'] != 0 and item['name'].casefold() == object_name
+               and item['classObject'] not in REVIEWED_NATIVE_NON_MATERIAL_CLASSES and is_material_class(item['classObject'])]
     if not matches:
         raise MaterialNameAbsentError(name)
     if any(item['classObject'] == MATERIAL_BASE_CLASS for item in matches):

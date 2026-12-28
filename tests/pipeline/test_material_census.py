@@ -18,6 +18,7 @@ from reference_client_guard import (ENGINE_LIBRARY_RELATIVE_PATH, REFERENCE_CLIE
                                     require_reference_client)
 from reference_client_lock_fixture import equal_lock_record, use_synthetic_reference_client_lock, write_synthetic_engine_library
 from native_assets_lib.asset_manifest import reference_client_build
+from native_assets_lib.material_class_ancestry import NO_SCRIPT_CLASS_EXPORT_REASON, REVIEWED_NATIVE_NON_MATERIAL_CLASSES
 
 CENSUS_SCRIPT_PATH = ROOT / 'scripts' / 'audit-material-census.py'
 CONVERSION_CLIENT_ROOT = Path('E:/Lineage2-client')
@@ -163,6 +164,12 @@ class CommittedMaterialCensusTests(unittest.TestCase):
         self.assertEqual(census['referenceTreeLockSha256'],
                          reference_client_build(read_reference_client_lock(REFERENCE_CLIENT_LOCK_PATH))['referenceTreeLockSha256'])
         self.assertTrue({row['status'] for row in census['classes']} <= {'reviewed', 'material-class-unported'})
+
+    def test_the_reviewed_native_non_material_classes_are_the_committed_census_classes_without_a_script_class_export(self):
+        census = json.loads((ROOT / material_census.MATERIAL_CLASS_CENSUS_RELATIVE_PATH).read_bytes())
+        self.assertEqual(REVIEWED_NATIVE_NON_MATERIAL_CLASSES, {row['class'] for row in census['unresolvedClasses']
+                                                                if row['reason'] == NO_SCRIPT_CLASS_EXPORT_REASON})
+        self.assertFalse(REVIEWED_NATIVE_NON_MATERIAL_CLASSES & {row['class'] for row in census['classes']})
 
 
 @unittest.skipUnless(CONVERSION_CLIENT_ROOT.is_dir() and REFERENCE_CLIENT_LOCK_PATH.is_file(),
