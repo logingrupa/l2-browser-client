@@ -43,7 +43,8 @@ export const actorSlotMaterialExportDiffersReasonPrefix = "actor-slot-material-e
 const listingInvalidReasonPrefix = "actor-material-program-invalid:";
 const listingKind = "native-actor-material-program";
 const listingSchemaVersion = 1;
-const listingFields = ["kind", "schemaVersion", "sourceObject", "exportIndex", "program", "rootPorted", "gapReasons", "files"];
+const listingFieldsSealedBeforeExportIndex = ["kind", "schemaVersion", "sourceObject", "program", "rootPorted", "gapReasons", "files"];
+const listingFields = [...listingFieldsSealedBeforeExportIndex, "exportIndex"];
 const programPinFields = ["directory", "programSha256"];
 
 const sourceObjectKey = (sourceObject: string) => sourceObject.toLowerCase();
@@ -64,11 +65,13 @@ function parseProgramPin(value: unknown, label: string): string | null {
 
 export function parseActorMaterialProgramListing(input: unknown, expectedSourceObject: string): ActorMaterialProgramListing {
   const label = `Native actor material program ${expectedSourceObject}`;
-  if (!hasExactKeys(input, listingFields) || input.kind !== listingKind || input.schemaVersion !== listingSchemaVersion) {
-    listingError(label, `must be a ${listingKind} schema ${listingSchemaVersion} listing holding exactly ${listingFields.join(", ")}.`);
+  const holdsListingFields = hasExactKeys(input, listingFields) || hasExactKeys(input, listingFieldsSealedBeforeExportIndex);
+  if (!holdsListingFields || input.kind !== listingKind || input.schemaVersion !== listingSchemaVersion) {
+    listingError(label, `must be a ${listingKind} schema ${listingSchemaVersion} listing holding exactly ${listingFields.join(", ")}, `
+      + `or ${listingFieldsSealedBeforeExportIndex.join(", ")} as sealed before the export index.`);
   }
   if (input.sourceObject !== expectedSourceObject) listingError(label, `names source object ${JSON.stringify(input.sourceObject)}.`);
-  const exportIndex: unknown = input.exportIndex;
+  const exportIndex: unknown = Object.hasOwn(input, "exportIndex") ? input.exportIndex : null;
   if (exportIndex !== null && !isExportIndex(exportIndex)) listingError(label, "exportIndex must be null or an export index.");
   if (!isPlainRecord(input.files)) listingError(label, "files must be an object.");
   if (typeof input.rootPorted !== "boolean") listingError(label, "rootPorted must be a boolean.");

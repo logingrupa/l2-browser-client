@@ -47,6 +47,9 @@ describe("the actor material program listing", () => {
     expect(parseActorMaterialProgramListing(listing(), portedObject))
       .toEqual({ sourceObject: portedObject, exportIndex: null, programMaterialId: programSha256, rootPorted: true, gapReasons: [] });
     expect(parseActorMaterialProgramListing(listing({ sourceObject: tallumShaderPath, exportIndex: 822 }), tallumShaderPath)).toMatchObject({ exportIndex: 822 });
+    const sealedBeforeExportIndex = Object.fromEntries(Object.entries(listing()).filter(([field]) => field !== "exportIndex"));
+    expect(parseActorMaterialProgramListing(sealedBeforeExportIndex, portedObject)).toMatchObject({ exportIndex: null });
+    expect(() => parseActorMaterialProgramListing({ ...sealedBeforeExportIndex, extra: 1 }, portedObject)).toThrow("holding exactly");
     expect(parseActorMaterialProgramListing(listing({ sourceObject: unportedObject, rootPorted: false, gapReasons: ["material-class-unported:Engine.GlowModifier"] }), unportedObject))
       .toMatchObject({ rootPorted: false, gapReasons: ["material-class-unported:Engine.GlowModifier"] });
   });
@@ -57,7 +60,6 @@ describe("the actor material program listing", () => {
     ["a ported root without a program", listing({ program: null }), portedObject, "ported root without a program"],
     ["a program pin naming another directory", listing({ program: { directory: "native-materials/other", programSha256 } }), portedObject, "no native-materials program pin"],
     ["an extra field", listing({ extra: true }), portedObject, "holding exactly"],
-    ["no export index field", Object.fromEntries(Object.entries(listing()).filter(([field]) => field !== "exportIndex")), portedObject, "holding exactly"],
     ["an export index that is no export", listing({ exportIndex: 0 }), portedObject, "exportIndex must be null or an export index"],
   ])("refuses %s", (_description, value, expected, message) => {
     expect(() => parseActorMaterialProgramListing(value, expected)).toThrow(message);
