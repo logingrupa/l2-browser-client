@@ -15,6 +15,7 @@ import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEvent } from "../world/worldTypes";
 import { casterRightHandAnchorId } from "./createNativeSliceEffects";
 import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimType } from "./equippedWeaponAnimTypeFollower";
+import { followServedAttackSpeedRate } from "./attackSpeedRateServerInput";
 import { followPawnLocomotionServerInputs } from "./pawnLocomotionServerInputs";
 
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
@@ -64,7 +65,8 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
     followServerInputs(adapter, initialSpawns) {
       const releaseWeaponAnimType = followEntityEquippedWeaponAnimType(adapter, initialSpawns, localPlayerId, weaponAnimType);
       const releaseLocomotionInputs = followPawnLocomotionServerInputs(adapter, initialSpawns, localPlayerId, locomotion);
-      return () => { releaseLocomotionInputs(); releaseWeaponAnimType(); };
+      const releaseAttackSpeedRate = followServedAttackSpeedRate(adapter, initialSpawns, localPlayerId, meleeAttack);
+      return () => { releaseAttackSpeedRate(); releaseLocomotionInputs(); releaseWeaponAnimType(); };
     },
   };
 }

@@ -27,14 +27,6 @@ function productOfServedFactors(factors: readonly RateFactor[]): PawnAnimationRa
   return { status: "served", rate: factors.reduce((product, factor) => product * (factor.value ?? 1), 1) };
 }
 
-export function requireServedMoveMultiplier(moveMultiplier: unknown): number | null {
-  if (moveMultiplier === undefined || moveMultiplier === null) return null;
-  if (typeof moveMultiplier !== "number" || !Number.isFinite(moveMultiplier) || moveMultiplier <= 0) {
-    throw new RangeError(`The served moveMultiplier must be a finite positive number, got ${String(moveMultiplier)}.`);
-  }
-  return Math.fround(moveMultiplier);
-}
-
 export function pawnMovementAnimationRates(moveMultiplier: number | null): PawnMovementAnimationRates {
   const movement: RateFactor = { input: moveMultiplierUnservedGap.name, value: moveMultiplier };
   return {

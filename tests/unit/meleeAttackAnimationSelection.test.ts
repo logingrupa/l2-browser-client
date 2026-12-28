@@ -74,7 +74,8 @@ describe("melee attack animation selection", () => {
     expect(sharedStream).not.toHaveBeenCalled();
     expect(sharedStream()).toBe(0);
     expect(melee.tickNativeActionProcess(swordChannelZero)).toEqual({
-      action: { process: "SwordAttackProcess", action: 1, attackState: 3, clip: "Atk03_1HS_MFighter", targetHeld: true }, clipToPlay: "Atk03_1HS_MFighter" });
+      action: { process: "SwordAttackProcess", action: 1, attackState: 3, clip: "Atk03_1HS_MFighter", targetHeld: true },
+      clipToPlay: { clip: "Atk03_1HS_MFighter", pacing: { status: "unserved", missingInputs: ["attack-anim-rate-unserved", "attack-speed-rate-unserved"] } } });
     expect(melee.inspection().last).toMatchObject({ status: "play", appRandDraw: 2, key: "Atk03AnimName[1]" });
     expect(melee.tickNativeActionProcess({ ...swordChannelZero, clip: "Atk03_1HS_MFighter" })).toMatchObject({ action: { attackState: 3 }, clipToPlay: null });
     expect(sharedStream).toHaveBeenCalledTimes(2);
@@ -89,7 +90,7 @@ describe("melee attack animation selection", () => {
     melee.runOnAttack(() => true);
     currentWeaponType = weaponType("WT_HAND");
     reads.length = 0;
-    expect(melee.tickNativeActionProcess(swordChannelZero)).toMatchObject({ clipToPlay: "Atk01_Hand_MFighter" });
+    expect(melee.tickNativeActionProcess(swordChannelZero)).toMatchObject({ clipToPlay: { clip: "Atk01_Hand_MFighter" } });
     expect(melee.inspection().last).toMatchObject({ status: "play", appRandDraw: 0, key: `Atk01AnimName[${servedMFighterWeaponTypes.WT_HAND}]` });
     expect(reads).toEqual(["appRand", "CurWeaponType"]);
   });
@@ -111,11 +112,11 @@ describe("melee attack animation selection", () => {
     expect(appRand).not.toHaveBeenCalled();
   });
 
-  it("counts every attack, names a chosen clip the loaded model lacks and lists the open rate, shot count, linked pawn, AttackStop wait and capture gaps", () => {
+  it("counts every attack, names a chosen clip the loaded model lacks and lists the open rate inputs, shot count, spawned pawn, linked pawn, AttackStop wait and capture gaps", () => {
     let currentWeaponType = weaponType("WT_1HS");
     const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: drawing([1, 0]), weaponType: () => currentWeaponType });
     melee.runOnAttack(() => true);
-    expect(melee.tickNativeActionProcess(swordChannelZero)).toMatchObject({ clipToPlay: "Atk02_1HS_MFighter" });
+    expect(melee.tickNativeActionProcess(swordChannelZero)).toMatchObject({ clipToPlay: { clip: "Atk02_1HS_MFighter" } });
     melee.runOnAttack(() => true);
     expect(melee.tickNativeActionProcess({ ...swordChannelZero, isLoadedClip: clip => clip !== "Atk01_1HS_MFighter" }))
       .toEqual({ action: { process: "untraced", reason: "melee-attack-clip-unlisted:Atk01_1HS_MFighter" }, clipToPlay: null });
@@ -124,7 +125,8 @@ describe("melee attack animation selection", () => {
     const inspection = melee.inspection();
     expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" },
       action: { process: "ThrowAttackProcess", action: 7, attackState: 1, targetHeld: true } });
-    expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["melee-attack-rate-tween-unported", "attack-shot-count-unported", "melee-attack-bow-action-unported", "melee-attack-linked-pawn-unported",
+    expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["attack-anim-rate-unserved", "attack-speed-rate-unserved", "attack-shot-count-unported",
+      "melee-attack-bow-action-unported", "melee-attack-spawned-pawns-unported", "melee-attack-linked-pawn-unported",
       "melee-attack-stop-wait-unported", "throw-attack-forced-weapon-type-only", "throw-attack-playable-clip-code-only"]);
     expect(inspection.namedGaps.find(gap => gap.name === "throw-attack-forced-weapon-type-only")?.detail).toContain("no real WT_THROW item was equipped");
     const stopWaitGap = inspection.namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail;

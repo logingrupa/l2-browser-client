@@ -12,6 +12,7 @@ import { parseActorClipEvents } from "./actorClipEvents";
 import { keepSequenceAfterClip, listActorClips, sourcePacedClipPlay, type ActorClipFollower, type ActorClipPacing,
   type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
+import { clipPacingOfAttackPlayAnim } from "../../animation/meleeAttackPlayRate";
 import type { PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
 import type { ArmorProfile, EquippedItemCharacter, PawnWeaponAttachInputs } from "./nativeEquippedItemPresentation";
 import { NativeEquippedBodyPartItems } from "./nativeEquippedBodyPartItems";
@@ -101,14 +102,14 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private showSelectedMeleeAttack(meleeAttack: LocalPlayerMeleeAttack): void {
     const { clipToPlay } = meleeAttack.runOnAttack(this.isLoadedClip);
-    if (clipToPlay !== null) this.startShowing("attack", clipToPlay, "once");
+    if (clipToPlay !== null) this.startShowing("attack", clipToPlay.clip, "once", clipPacingOfAttackPlayAnim(clipToPlay.pacing));
     else this.keepShowingCurrentSequence("attackWithoutClip");
     this.channelZeroClipStartsAtAttackEvent = this.channelZeroClipStarts;
   }
   private tickMeleeAttackAction(meleeAttack: LocalPlayerMeleeAttack): void {
     const { action, clipToPlay } = meleeAttack.tickNativeActionProcess({ clip: this.actor.clock().clip, isLoadedClip: this.isLoadedClip,
       replacedSinceAttackEvent: this.channelZeroClipStarts !== this.channelZeroClipStartsAtAttackEvent });
-    if (clipToPlay !== null) this.startShowing("attack", clipToPlay, "once");
+    if (clipToPlay !== null) this.startShowing("attack", clipToPlay.clip, "once", clipPacingOfAttackPlayAnim(clipToPlay.pacing));
     else if (this.showing === "attackWithoutClip" && action.process === "none") this.show("idle");
   }
   private showPawnMovement(displayed: PawnMovementState): void {

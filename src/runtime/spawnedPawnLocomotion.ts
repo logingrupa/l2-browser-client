@@ -1,5 +1,5 @@
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation, type PawnLocomotionAnimationInspection } from "../animation/pawnLocomotionAnimation";
-import { requireServedMoveMultiplier } from "../animation/pawnMovementAnimationRates";
+import { requireServedPawnSpeedRate } from "../animation/servedPawnSpeedRate";
 import { charInfoRunByteUntracedGap, spawnedNpcLocomotionUnportedGap, type PawnLocomotionNamedGap } from "../animation/pawnLocomotionNamedGaps";
 import type { PawnLocomotionTicks } from "../assets/native/NativeCharacterVisual";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
@@ -66,7 +66,7 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     releases.push(followPawnLocomotionServerInputs(options.adapter, [spawnEvent], entityId, {
       setCombatStance(active) { character.combatStance = active; character.locomotion?.setCombatStance(active); },
       setServedMoveMultiplier(served) {
-        character.moveMultiplier = requireServedMoveMultiplier(served);
+        character.moveMultiplier = requireServedPawnSpeedRate("moveMultiplier", served);
         character.locomotion?.setServedMoveMultiplier(character.moveMultiplier);
       },
     }));

@@ -7,6 +7,7 @@ import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { createNativeClipPreviewHub, type NativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { MeleeAttackChannelZeroStep, MeleeAttackNativeTick } from "../../src/animation/meleeAttackAnimation";
 import type { MeleeAttackActionState } from "../../src/animation/meleeAttackAction";
+import type { AttackPlayAnimPacing } from "../../src/animation/meleeAttackPlayRate";
 import type { NativeActionCuePlayer } from "../../src/audio/nativeActionCuePreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
@@ -19,8 +20,9 @@ const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", d
 const swordAttackStateOne: MeleeAttackActionState = { process: "SwordAttackProcess", action: 1, attackState: 1, targetHeld: true };
 const untracedStep: MeleeAttackChannelZeroStep = { action: { process: "untraced", reason: "fixture-action" }, clipToPlay: null };
 const swordStateOneStep: MeleeAttackChannelZeroStep = { action: swordAttackStateOne, clipToPlay: null };
-const swordStateThreeStep = (clip: string): MeleeAttackChannelZeroStep =>
-  ({ action: { process: "SwordAttackProcess", action: 1, attackState: 3, clip, targetHeld: true }, clipToPlay: clip });
+const unservedPacing: AttackPlayAnimPacing = { status: "unserved", missingInputs: ["attack-anim-rate-unserved"] };
+const swordStateThreeStep = (clip: string, pacing: AttackPlayAnimPacing = unservedPacing): MeleeAttackChannelZeroStep =>
+  ({ action: { process: "SwordAttackProcess", action: 1, attackState: 3, clip, targetHeld: true }, clipToPlay: { clip, pacing } });
 const actionStoppedStep: MeleeAttackChannelZeroStep = { action: { process: "none", action: 0, targetHeld: false }, clipToPlay: null };
 
 describe("local player melee attack on the native character", () => {
@@ -77,6 +79,23 @@ describe("local player melee attack on the native character", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0, looping: false, playing: true });
   });
 
+  it("plays the drawn clip at the served PlayAnim rate after its tween, and at the source rate with no tween while the rate is unserved", async () => {
+    await create(localPlayer);
+    onAttackSteps.push(swordStateOneStep, swordStateOneStep);
+    tickSteps.push(swordStateThreeStep(nativeVisualClips.run, { status: "served", attackRate: 2, rate: 2, tweenSeconds: .1 }));
+    visual.animation.setState("attack");
+    visual.animation.update(.1);
+    visual.animation.update(.05);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0 });
+    visual.animation.update(.1);
+    expect(visual.animation.playback?.frame).toBeCloseTo(.05 * 2 * 60, 6);
+    tickSteps.push(swordStateThreeStep(nativeVisualClips.run));
+    visual.animation.setState("attack", true);
+    visual.animation.update(.1);
+    visual.animation.update(.1);
+    expect(visual.animation.playback?.frame).toBeCloseTo(.1 * 60, 6);
+  });
+
   it("starts the attack clip's cues on the first update and advances them from the next one, one update later than an event start", async () => {
     await create(localPlayer);
     onAttackSteps.push(swordStateOneStep);
@@ -113,7 +132,7 @@ describe("local player melee attack on the native character", () => {
   it("keeps the current sequence when the attack plays nothing and plays a clip the OnAttack step names at the event", async () => {
     await create(localPlayer);
     visual.animation.update(.5);
-    onAttackSteps.push(untracedStep, { action: { process: "untraced", reason: "throw-attack-playable-clip-code-only" }, clipToPlay: nativeVisualClips.run });
+    onAttackSteps.push(untracedStep, { action: { process: "untraced", reason: "throw-attack-playable-clip-code-only" }, clipToPlay: { clip: nativeVisualClips.run, pacing: unservedPacing } });
     visual.animation.setState("attack");
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, frame: 30, looping: true });

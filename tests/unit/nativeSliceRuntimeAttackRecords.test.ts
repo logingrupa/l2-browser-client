@@ -17,4 +17,14 @@ describe("native slice runtime attack records", () => {
       { type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 0, soulshot: false },
       { type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 255, soulshot: true }]);
   });
+
+  it("hands the local player's served attackSpeedRate to its melee attack and clears it when an update serves none", async () => {
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    const diagnostics = window.__nativeSlice!;
+    const localPlayer = runtimeBoundaryMocks.uis.at(-1)!.adapter.getInitialState().find(entity => entity.kind === "local-player")!;
+    expect(localPlayer.attackSpeedRate).toBe(Math.fround(1.21));
+    expect(diagnostics.snapshot().meleeAttack?.attackSpeedRate).toBe(Math.fround(1.21));
+    diagnostics.dispatch({ type: "equip-item", slot: "body-part:7", itemId: 7826 });
+    expect(diagnostics.snapshot().meleeAttack?.attackSpeedRate).toBeNull();
+  });
 });
