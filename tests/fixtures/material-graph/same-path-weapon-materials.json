@@ -8,6 +8,7 @@
     {
       "name": "tallum_blade_t00_sp",
       "class": "Engine.Texture",
+      "outer": "tallum_blade",
       "exportIndex": 52,
       "tailHex": "0102030405",
       "properties": [{"name": "USize", "int": 256}, {"name": "Format", "byte": 3}]

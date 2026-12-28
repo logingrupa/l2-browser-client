@@ -127,7 +127,7 @@ describe("the slot source objects of an actor model package", () => {
 
   it("names the export index the converter chose for a slot root", () => {
     expect(readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [
-      { nativeMaterialGraph: [{ object: tallumShaderPath, exportIndex: 822, class: "Shader" }], texture: "LineageWeaponsTex.tallum_blade_t00_sp", textureExportIndex: 52 },
+      { nativeMaterialGraph: [{ object: tallumShaderPath, exportIndex: 822, class: "Shader" }], texture: "LineageWeaponsTex.tallum_blade.tallum_blade_t00_sp", textureExportIndex: 52 },
       { nativeMaterialGraph: [], texture: "LineageWeaponsTex.dragon_flame_head.dragon_flame_head_t00_wp", textureExportIndex: 71 },
       { unsupportedMaterialAdapter: { class: "GlowModifier", object: "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp", exportIndex: 1116 } }] } })))
       .toEqual({ kind: "slots", sourceObjects: [`${tallumShaderPath}#822`, "LineageWeaponsTex.dragon_flame_head.dragon_flame_head_t00_wp#71",

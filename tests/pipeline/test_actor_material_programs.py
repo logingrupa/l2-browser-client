@@ -40,7 +40,7 @@ SAME_PATH_PACKAGE_PATH = 'systextures/LineageWeaponsTex.utx'
 SAME_PATH_PACKAGE = build_synthetic_material_package('same-path-weapon-materials.json')
 TALLUM_CLIENT_NAME = 'LineageWeaponsTex.tallum_blade_t00_wp'
 TALLUM_PATH = 'LineageWeaponsTex.tallum_blade.tallum_blade_t00_wp'
-TALLUM_DIFFUSE = 'LineageWeaponsTex.tallum_blade_t00_sp'
+TALLUM_DIFFUSE = 'LineageWeaponsTex.tallum_blade.tallum_blade_t00_sp'
 DRAGON_FLAME_CLIENT_NAME = 'LineageWeaponsTex.dragon_flame_head_t00_wp'
 DRAGON_FLAME_PATH = 'LineageWeaponsTex.dragon_flame_head.dragon_flame_head_t00_wp'
 

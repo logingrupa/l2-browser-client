@@ -155,7 +155,7 @@ class ConversionClientMaterialNameLoadTests(unittest.TestCase):
         diffuse = next(record['value'] for record in records if record['name'] == 'Diffuse')
         self.assertEqual(diffuse['index'], 52)
         linked = package.exports[diffuse['index'] - 1]
-        self.assertEqual((linked['name'], linked['className']), ('tallum_blade_t00_sp', 'Texture'))
+        self.assertEqual((linked['object'], linked['className']), ('LineageWeaponsTex.tallum_blade.tallum_blade_t00_sp', 'Texture'))
 
     def test_the_package_files_agree_with_the_survey_for_every_name_of_three_packages(self):
         for entry in survey_entries():
