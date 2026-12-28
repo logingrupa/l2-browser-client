@@ -3,6 +3,8 @@ from collections import namedtuple
 from pathlib import Path
 
 from actors.actor_package_census import MESH_PACKAGE_SUFFIXES, TEXTURE_PACKAGE_SUFFIXES, ActorPackageCensus
+from actors.armor_mesh_only_conversion import (armor_unit_converts_mesh_only, mesh_only_armor_request,
+                                               require_armor_skin_palette_in_native_bone_order)
 from actors.actor_unit_inventory import (ACTOR_UNIT_CENSUS_RELATIVE_PATH, ARMOR_MESH_UNIT_KIND, CONVERTIBLE_UNIT_STATUS, decoded_table_identity,
                                          model_record_capacity)
 from actors.item_requests import (ARMORGRP_TABLE_NAME, GAP_STATUS, ITEM_STEP, PASS_STATUS, WEAPONGRP_TABLE_NAME, build_armor_unit_requests,
@@ -25,7 +27,7 @@ from native_store.linked_file_copy import link_or_copy_file
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from reference_client_guard import ReferenceClientLockError
 
-ITEM_ALGORITHM_VERSION = 1
+ITEM_ALGORITHM_VERSION = 2
 ITEM_LANE_NAME = 'actors'
 ITEMNAME_TABLE_NAME = 'itemname-e'
 ETCITEM_TABLE_NAME = 'etcitemgrp'
@@ -136,16 +138,22 @@ class ItemConversionRun:
 
     def converted_model_reason(self, unit):
         request = unit['request']
+        mesh_only_armor = unit['unitKind'] == ARMOR_MESH_UNIT_KIND and armor_unit_converts_mesh_only(unit)
         try:
-            _, package = self.converter.package(request['package'])
-            if unit['unitKind'] == ARMOR_MESH_UNIT_KIND:
+            if mesh_only_armor:
+                request = mesh_only_armor_request(request)
+            elif unit['unitKind'] == ARMOR_MESH_UNIT_KIND:
+                _, package = self.converter.package(request['package'])
                 animation_reference = serialized_animation_reference(package, self.converter.select(package, request['object'], 'SkeletalMesh'))
                 reason = animation_reference_gap_reason(animation_reference, package.package_name)
                 if reason:
                     return reason, None
                 request = {**request, 'animation': animation_reference}
-            return None, self.converter.convert(request, bound_tables_by_name={WEAPONGRP_TABLE_LAYOUT.name: self.sources.weapongrp,
-                                                                               ARMORGRP_TABLE_LAYOUT.name: self.sources.armorgrp})
+            result = self.converter.convert(request, bound_tables_by_name={WEAPONGRP_TABLE_LAYOUT.name: self.sources.weapongrp,
+                                                                           ARMORGRP_TABLE_LAYOUT.name: self.sources.armorgrp})
+            if mesh_only_armor:
+                require_armor_skin_palette_in_native_bone_order(result['file'])
+            return None, result
         except ReferenceClientLockError:
             raise
         except ValueError as error:
