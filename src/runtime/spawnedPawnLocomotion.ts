@@ -89,7 +89,7 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       if (spawned?.pawn !== "character") throw new Error(`${entityId} did not spawn through the adapter as a character, so it has no locomotion inputs.`);
       const { character } = spawned;
       const locomotion = createPawnLocomotionAnimation({ pawnPackage, weaponType: () => character.weaponType.current(),
-        runStart: () => options.runStartOf(entityId) });
+        runStart: () => options.runStartOf(entityId), animationRates: undefined });
       locomotion.setCombatStance(character.combatStance);
       locomotion.setServedMoveMultiplier(character.moveMultiplier);
       character.locomotion = locomotion;

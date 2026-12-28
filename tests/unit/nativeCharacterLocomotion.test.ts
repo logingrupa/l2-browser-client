@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { turnRunAndWalkTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
@@ -39,6 +40,8 @@ const nativeActionFields = (meleeAttack: MeleeAttackAnimation) => {
 };
 const nativeTickFields = ({ action, attackState, targetHeld }: ThrowEndNativeTickRow) => ({ action, attackState, targetHeld });
 const waitTweenSeconds = 0.20000000298023224;
+const fixtureClipFramesPerSecond = 60;
+const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = fixtureClipFramesPerSecond * (0.5 - turnRunAndWalkTweenSeconds);
 const framesPerSecond = 60;
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
@@ -52,11 +55,11 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     unlistedActorMaterialPrograms, undefined, undefined, clipPreview)(scene, entity);
     await visual.ready;
   };
-  const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ pawnPackage, weaponType: () => weaponTypeRead, appRand: () => 0 });
+  const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ animationRates: undefined, pawnPackage, weaponType: () => weaponTypeRead, appRand: () => 0 });
   const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * framesPerSecond;
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); weaponTypeRead = null;
-    locomotion = createPawnLocomotionAnimation({ pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead,
+    locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead,
       runStart: () => npcRunsFromFirstTick });
   });
   afterEach(() => { vi.restoreAllMocks(); visual.dispose(); scene.dispose(); engine.dispose(); });
@@ -120,12 +123,12 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.setState("run");
     visual.animation.update(0);
     visual.animation.update(.5);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     weaponTypeRead = resolved(1);
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: 0, looping: true });
     visual.animation.update(.5);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     visual.animation.setState("idle");
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_1HS_MFighter", frame: 0, looping: true });
@@ -377,13 +380,13 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     weaponTypeRead = resolved(6);
     visual.animation.setState("idle");
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     weaponTypeRead = { status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" };
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     visual.animation.setState("run");
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     expect(locomotion.inspection().run).toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
   });
 

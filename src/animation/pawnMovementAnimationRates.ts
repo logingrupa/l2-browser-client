@@ -1,9 +1,9 @@
+import { animationRateReadByGetter } from "../assets/native/nativeProfileAnimationRates";
 import { sourcePacedClipPlay, type ActorClipPacing } from "./actorClipPlayback";
-import { moveMultiplierUnservedGap, runAnimRateUnservedGap, walkAnimRateUntracedGap } from "./pawnLocomotionNamedGaps";
+import { moveMultiplierUnservedGap, runAnimRateUnservedGap, walkAnimRateUnservedGap } from "./pawnLocomotionNamedGaps";
 
 export const ordinaryGroundWaitTweenSeconds = Math.fround(0.2);
-export const stationaryTurnTweenSeconds = Math.fround(0.1);
-export const untracedTweenSeconds = sourcePacedClipPlay.tweenSeconds;
+export const turnRunAndWalkTweenSeconds = Math.fround(0.1);
 
 export type PawnAnimationRate =
   | { readonly status: "served"; readonly rate: number }
@@ -28,11 +28,20 @@ function productOfServedFactors(factors: readonly RateFactor[]): PawnAnimationRa
   return { status: "served", rate: servedValues.reduce((product, value) => product * value, 1) };
 }
 
-export function pawnMovementAnimationRates(moveMultiplier: number | null): PawnMovementAnimationRates {
+export interface AuthoredMovementAnimationRates {
+  readonly run: number | null;
+  readonly walk: number | null;
+}
+
+function getterRateFactor(input: string, authoredRate: number | null): RateFactor {
+  return { input, value: authoredRate === null ? null : animationRateReadByGetter(authoredRate) };
+}
+
+export function pawnMovementAnimationRates(moveMultiplier: number | null, authored: AuthoredMovementAnimationRates): PawnMovementAnimationRates {
   const movement: RateFactor = { input: moveMultiplierUnservedGap.name, value: moveMultiplier };
   return {
-    run: productOfServedFactors([{ input: runAnimRateUnservedGap.name, value: null }, movement]),
-    walk: productOfServedFactors([{ input: walkAnimRateUntracedGap.name, value: null }, movement]),
+    run: productOfServedFactors([getterRateFactor(runAnimRateUnservedGap.name, authored.run), movement]),
+    walk: productOfServedFactors([getterRateFactor(walkAnimRateUnservedGap.name, authored.walk), movement]),
     wait: productOfServedFactors([movement]),
     turn: productOfServedFactors([movement]),
   };

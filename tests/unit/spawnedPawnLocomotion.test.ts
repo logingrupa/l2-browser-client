@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { turnRunAndWalkTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -18,6 +19,9 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
+
+const fixtureClipFramesPerSecond = 60;
+const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = fixtureClipFramesPerSecond * (0.5 - turnRunAndWalkTweenSeconds);
 
 const servedLocomotionClips = ["Run_Hand_MFighter", "Wait_Hand_MFighter", "Run_1HS_MFighter", "Wait_1HS_MFighter", "AtkWait_Hand_MFighter", "Walk_Hand_MFighter"];
 const servedFamiliesBytes = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
@@ -85,7 +89,7 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: 0, looping: true });
     visual.animation.update(.5);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: 30, looping: true });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond, looping: true });
     visual.animation.setState("idle");
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_1HS_MFighter", frame: 0 });

@@ -4,6 +4,7 @@ import { readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAn
 import {
   refuseUnlistedLocomotionClip, selectableRunClips, selectableWalkClips, selectCurrentWaitAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation,
 } from "../../src/assets/native/pawnLocomotionAnimationSelection";
+import type { NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import {
@@ -17,6 +18,7 @@ import {
 import { pawnRules } from "../fixtures/movement/pawnWorldFixtures";
 import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 import { throwEndTa1ManifestPrefix, throwEndTa1ReportCitation } from "../fixtures/throwEndTa1Fixture";
+import { servedMFighterAnimationRates, syntheticSectionAnimationRates } from "../fixtures/servedAnimationRatesFixture";
 
 const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
   ...servedMFighterHandCombatWaitWalkAndTurnReferences]));
@@ -24,13 +26,13 @@ const families = readNativeAnimationFamilyClips(servedFamiliesPackage);
 const servedFMagicPackageWithoutFamilies = { manifest: { id: "interlude:assembly:character-9" } as AssetPackage["manifest"], files: new Map() } as AssetPackage;
 const weaponType = (name: keyof typeof servedMFighterWeaponTypes) => ({ status: "resolved" as const, weaponType: servedMFighterWeaponTypes[name] });
 const everyClipLoaded = () => true;
-const waitTweenSeconds = 0.20000000298023224, turnTweenSeconds = 0.10000000149011612;
+const waitTweenSeconds = 0.20000000298023224, turnRunAndWalkTweenSeconds = 0.10000000149011612;
 const headingUnitsPerRadian = 32768 / Math.PI;
 const stationaryTickSeconds = .1;
 
 function locomotionWith(read: WeaponAnimTypeRead | null = weaponType("WT_HAND"), pawnPackage: AssetPackage = servedFamiliesPackage,
-  runStart: PawnRunStart = npcRunsFromFirstTick) {
-  return createPawnLocomotionAnimation({ pawnPackage, weaponType: () => read, runStart: () => runStart });
+  runStart: PawnRunStart = npcRunsFromFirstTick, animationRates: NativeAnimationRates | undefined = undefined) {
+  return createPawnLocomotionAnimation({ animationRates, pawnPackage, weaponType: () => read, runStart: () => runStart });
 }
 
 function tick(clip: string | null, overrides: Partial<PawnMovementTick> = {}): PawnMovementTick {
@@ -105,7 +107,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
   it("forces the wait request on the first stationary tick after movement even when channel 0 already names it", () => {
     const locomotion = locomotionWith();
     expect(locomotion.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run" }))
-      .toEqual({ kind: "play", clip: "Run_Hand_MFighter", pacing: { rate: 1, tweenSeconds: 0 } });
+      .toEqual({ kind: "play", clip: "Run_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnRunAndWalkTweenSeconds } });
     expect(locomotion.inspection().elapsedMoveSeconds).toBeCloseTo(stationaryTickSeconds);
     expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toMatchObject({ kind: "play", clip: "Wait_Hand_MFighter" });
     expect(locomotion.inspection().elapsedMoveSeconds).toBe(0);
@@ -126,7 +128,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
   it("walks on Walk[w] when the gait is not the run move byte, only when channel 0 differs", () => {
     const locomotion = locomotionWith();
     expect(locomotion.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "walk" }))
-      .toEqual({ kind: "play", clip: "Walk_Hand_MFighter", pacing: { rate: 1, tweenSeconds: 0 } });
+      .toEqual({ kind: "play", clip: "Walk_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnRunAndWalkTweenSeconds } });
     expect(locomotion.tickMoving({ ...tick("Walk_Hand_MFighter"), gait: "walk" })).toEqual({ kind: "keep" });
     expect(locomotion.inspection().walk).toEqual({ status: "keep-current", key: "WalkAnimName[0]", cause: "channel-sequence-already-playing" });
   });
@@ -160,7 +162,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     const yawUnderOneUnitPerMillisecond = yawOverOneUnitPerMillisecond / 4;
     expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });
     expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { yawRadians: yawOverOneUnitPerMillisecond })))
-      .toEqual({ kind: "play", clip: "Walk_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnTweenSeconds } });
+      .toEqual({ kind: "play", clip: "Walk_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnRunAndWalkTweenSeconds } });
     expect(locomotion.tickStationary(tick("Walk_Hand_MFighter", { yawRadians: 0 }))).toEqual({ kind: "keep" });
     expect(locomotion.tickStationary(tick("Walk_Hand_MFighter", { yawRadians: yawUnderOneUnitPerMillisecond })))
       .toMatchObject({ kind: "play", clip: "Wait_Hand_MFighter" });
@@ -185,7 +187,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     const turning = locomotionWith();
     expect(turning.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });
     expect(turning.tickStationary(tick("Wait_Hand_MFighter", { yawRadians: yawOverOneUnitPerMillisecond })))
-      .toEqual({ kind: "play", clip: "Walk_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnTweenSeconds } });
+      .toEqual({ kind: "play", clip: "Walk_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnRunAndWalkTweenSeconds } });
     turning.setServedMoveMultiplier(1.5);
     expect(turning.tickStationary(tick("Walk_Hand_MFighter", { yawRadians: 2 * yawOverOneUnitPerMillisecond })))
       .toEqual({ kind: "set-rate", rate: servedRate });
@@ -203,7 +205,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
 
   it("keeps the current clip and names pawn-weapon-type-unread before the first CurWeaponType read, then lets the families drive the clips", () => {
     let read: WeaponAnimTypeRead | null = null;
-    const locomotion = createPawnLocomotionAnimation({ pawnPackage: servedFamiliesPackage, weaponType: () => read, runStart: () => npcRunsFromFirstTick });
+    const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, weaponType: () => read, runStart: () => npcRunsFromFirstTick });
     expect(locomotion.tickStationary(tick("Construction_Clip"))).toEqual({ kind: "keep" });
     expect(locomotion.tickMoving({ ...tick("Construction_Clip"), gait: "run" })).toEqual({ kind: "keep" });
     expect(locomotion.tickMoving({ ...tick("Construction_Clip"), gait: "walk" })).toEqual({ kind: "keep" });
@@ -251,7 +253,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     const locomotion = locomotionWith();
     expect(locomotion.inspection().rates).toEqual({
       run: { status: "unserved", missingInputs: ["pawn-run-anim-rate-unserved", "move-multiplier-unserved"] },
-      walk: { status: "unserved", missingInputs: ["pawn-walk-rate-tween-untraced", "move-multiplier-unserved"] },
+      walk: { status: "unserved", missingInputs: ["pawn-walk-anim-rate-unserved", "move-multiplier-unserved"] },
       wait: { status: "unserved", missingInputs: ["move-multiplier-unserved"] },
       turn: { status: "unserved", missingInputs: ["move-multiplier-unserved"] } });
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("move-multiplier-unserved");
@@ -263,7 +265,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, isLoadedClip: everyClipLoaded } })))
       .toEqual({ kind: "set-rate", rate: Math.fround(1.1) });
     expect(locomotion.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run" }))
-      .toEqual({ kind: "play", clip: "Run_Hand_MFighter", pacing: { rate: 1, tweenSeconds: 0 } });
+      .toEqual({ kind: "play", clip: "Run_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnRunAndWalkTweenSeconds } });
     expect(locomotion.inspection()).toMatchObject({ moveMultiplier: Math.fround(1.1), rates: { wait: { status: "served", rate: Math.fround(1.1) },
       run: { status: "unserved", missingInputs: ["pawn-run-anim-rate-unserved"] } } });
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("move-multiplier-unserved");
@@ -272,10 +274,40 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(locomotion.inspection().moveMultiplier).toBeNull();
   });
 
+  it("plays Run[w] and Walk[w] at the served RunAnimRate[w] and WalkAnimRate[w] times moveMultiplier with tween 0.1, a served 0 read as 1", () => {
+    const servedZero = locomotionWith(weaponType("WT_HAND"), servedFamiliesPackage, npcRunsFromFirstTick, servedMFighterAnimationRates);
+    servedZero.setServedMoveMultiplier(1.25);
+    expect(servedMFighterAnimationRates.arrays.RunAnimRate.values[0]).toBe(0);
+    expect(servedZero.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run" }))
+      .toEqual({ kind: "play", clip: "Run_Hand_MFighter", pacing: { rate: 1.25, tweenSeconds: turnRunAndWalkTweenSeconds } });
+    expect(servedZero.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "walk" }))
+      .toEqual({ kind: "play", clip: "Walk_Hand_MFighter", pacing: { rate: 1.25, tweenSeconds: turnRunAndWalkTweenSeconds } });
+    const gapNames = servedZero.inspection().namedGaps.map(gap => gap.name);
+    expect(gapNames).not.toContain("pawn-run-anim-rate-unserved");
+    expect(gapNames).not.toContain("pawn-walk-anim-rate-unserved");
+    const authored = locomotionWith(weaponType("WT_HAND"), servedFamiliesPackage, npcRunsFromFirstTick, syntheticSectionAnimationRates);
+    authored.setServedMoveMultiplier(1.25);
+    expect(authored.inspection().rates).toMatchObject({ run: { status: "served", rate: 2 * Math.fround(1.25) }, walk: { status: "served", rate: Math.fround(1.25) } });
+  });
+
+  it("keeps the run and walk rate gaps while the weapon type is unread or the served slot is unparsed", () => {
+    const unread = locomotionWith(null, servedFamiliesPackage, npcRunsFromFirstTick, servedMFighterAnimationRates);
+    unread.setServedMoveMultiplier(1);
+    expect(unread.inspection().rates).toMatchObject({ run: { status: "unserved", missingInputs: ["pawn-run-anim-rate-unserved"] },
+      walk: { status: "unserved", missingInputs: ["pawn-walk-anim-rate-unserved"] } });
+    expect(unread.inspection().namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-run-anim-rate-unserved", "pawn-walk-anim-rate-unserved"]));
+    const unparsedSlot: NativeAnimationRates = { ...syntheticSectionAnimationRates, arrays: { ...syntheticSectionAnimationRates.arrays,
+      WalkAnimRate: syntheticSectionAnimationRates.arrays.Atk03AnimRate } };
+    const unparsed = locomotionWith(weaponType("WT_1HS"), servedFamiliesPackage, npcRunsFromFirstTick, unparsedSlot);
+    unparsed.setServedMoveMultiplier(1);
+    expect(unparsedSlot.arrays.WalkAnimRate.values[1]).toBeNull();
+    expect(unparsed.inspection().rates.walk).toEqual({ status: "unserved", missingInputs: ["pawn-walk-anim-rate-unserved"] });
+  });
+
   it("retires the traced gaps and keeps the input gaps by name", () => {
     expect(locomotionWith().inspection().namedGaps.map(gap => gap.name)).toEqual(["pawn-construction-clip-profile-wait-index-zero",
       "move-multiplier-unserved", "pawn-run-anim-rate-unserved",
-      "pawn-walk-rate-tween-untraced", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-npc-scale-unported", "pawn-run-rate-environment-speed-ratio-unported",
+      "pawn-walk-anim-rate-unserved", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-npc-scale-unported", "pawn-run-rate-environment-speed-ratio-unported",
       "pawn-run-start-walk-sequence-check-unported", "pawn-wait-override-unported", "pawn-rider-animations-unported", "pawn-wait-dead-unported",
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
       "pawn-locomotion-handness-above-one-undecoded"]);

@@ -1,3 +1,4 @@
+import { animationRateReadByGetter } from "../assets/native/nativeProfileAnimationRates";
 import { sourcePacedClipPlay, type ActorClipPacing } from "./actorClipPlayback";
 
 export const attackRateAnswers = "rea-deliveries/20261228-attack-rate-ar1 (manifest 2020ea89, Engine.dll 4dd2f63c)";
@@ -13,11 +14,12 @@ export interface AttackPlayRateNamedGap {
   readonly detail: string;
 }
 
-export const attackAnimRateUnservedGap: AttackPlayRateNamedGap = { name: "attack-anim-rate-unserved", detail: "GetAtk01AnimRate 0x10305e75, "
-  + "GetAtk02AnimRate 0x103030c1 and GetAtk03AnimRate 0x1030be6f read Atk01, Atk02 and Atk03AnimRate[CurWeaponType], localized float[8] pawn "
-  + "properties at +0x11a0, +0x11c0 and +0x11e0, where 0 gives 1; LineageWarrior.int gives 0.8333 for every player body and weapon type except "
-  + `MFighter's bow, 1.1111, and type 6 has no row (${attackRateAnswers} q1.json cd2a0f9f). The served pawn profile carries no Atk0nAnimRate `
-  + "until the profile reseal, so the attack PlayAnim rate and tween stay unserved and the clip plays at its source rate with no tween." };
+export const attackAnimRateUnservedGap: AttackPlayRateNamedGap = { name: "attack-anim-rate-unserved", detail: "GetAtk01AnimRate 0x103421c0, "
+  + "GetAtk02AnimRate 0x10342200 and GetAtk03AnimRate 0x10342240 (via 0x10305e75, 0x103030c1 and 0x1030be6f) read Atk01, Atk02 and "
+  + "Atk03AnimRate[CurWeaponType], localized float[8] pawn properties at +0x11a0, +0x11c0 and +0x11e0, where 0 gives 1; LineageWarrior.int gives "
+  + `0.8333 for every player body and weapon type except MFighter's bow, 1.1111, and type 6 has no row (${attackRateAnswers} q1.json cd2a0f9f). `
+  + "The served pawn profile carries no animationRates (profile-animation-rates-unserved) or the drawn slot's row is unparsed, so the attack "
+  + "PlayAnim rate and tween stay unserved and the clip plays at its source rate with no tween." };
 
 export const attackSpeedRateUnservedGap: AttackPlayRateNamedGap = { name: "attack-speed-rate-unserved", detail: "Every attack PlayAnim "
   + "multiplies pawn +0x6b0 AttackSpeedRate, float32 of User +0x1bc, the second double after the eight speed ints of UserInfo, CharInfo and "
@@ -33,16 +35,12 @@ export type AttackPlayAnimPacing =
   | { readonly status: "served"; readonly attackRate: number; readonly rate: number; readonly tweenSeconds: number }
   | { readonly status: "unserved"; readonly missingInputs: readonly string[] };
 
-export function attackAnimRateOfAuthored(authoredAttackAnimRate: number): number {
-  return authoredAttackAnimRate === 0 ? 1 : authoredAttackAnimRate;
-}
-
 export function attackPlayAnimPacing(process: AttackPlayAnimProcess, authoredAttackAnimRate: number | null,
   attackSpeedRate: number | null): AttackPlayAnimPacing {
   const missingInputs = [...(authoredAttackAnimRate === null ? [attackAnimRateUnservedGap.name] : []),
     ...(attackSpeedRate === null ? [attackSpeedRateUnservedGap.name] : [])];
   if (authoredAttackAnimRate === null || attackSpeedRate === null) return { status: "unserved", missingInputs };
-  const attackRate = attackSpeedRate * attackAnimRateOfAuthored(authoredAttackAnimRate);
+  const attackRate = attackSpeedRate * animationRateReadByGetter(authoredAttackAnimRate);
   if (process === "melee") {
     return { status: "served", attackRate, rate: Math.fround(attackRate * meleePlayRateScale), tweenSeconds: Math.fround(meleeTweenSecondsTimesRate / attackRate) };
   }
