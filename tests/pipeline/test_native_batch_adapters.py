@@ -6,17 +6,17 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import native_batch_adapters as adapters
 import native_assets
-from native_environment import HEADER, build_products
+from native_environment import build_products
 from native_assets_lib.gltf import json_bytes
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_store.converter_source_closure import ScriptsSourceIndex
 from support.environment_source_files import FOG_SECTION_TEXT, WATER_VOLUME_SECTION_TEXT
+from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text
 
 
 def sha(data):
@@ -35,8 +35,7 @@ ENVIRONMENT_SETUP_PAYLOAD = ENVIRONMENT_SETUP_SECTION_PAYLOAD + (FOG_SECTION_TEX
 
 
 def envelope(payload):
-    body = HEADER + bytes(value ^ 0xac for value in payload)
-    return body + struct.pack('<5I', 0, 1, 32, zlib.crc32(body), 0)
+    return encoded_lineage2_ver111_text(payload, (1, 32))
 
 
 class AdapterTests(unittest.TestCase):
@@ -360,6 +359,7 @@ class AdapterTests(unittest.TestCase):
     def test_environment_pins_are_current_concrete_files(self):
         pins = adapters.adapter_pins('environment')
         self.assertEqual(pins['scripts/native_environment.py'], sha((ROOT / 'scripts/native_environment.py').read_bytes()))
+        self.assertEqual(pins['scripts/native_catalog/lineage2_ver111_text.py'], sha((ROOT / 'scripts/native_catalog/lineage2_ver111_text.py').read_bytes()))
         self.assertIn('scripts/export-native-environment.py', pins)
         self.assertEqual(pins['scripts/world/environment_time_tables.py'], sha((ROOT / 'scripts/world/environment_time_tables.py').read_bytes()))
         self.assertIn('recipes/world/environment-native-rules.json', pins)

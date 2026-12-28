@@ -117,10 +117,17 @@ class StepSourceModulesTests(unittest.TestCase):
         character_converter_edits = {'actors/character_requests.py', 'actors/character_conversion.py', 'actors/character_census.py',
                                      'actors/character_player_profiles.py', 'actors/character_hair_recipe.py',
                                      'actors/character_head_part_routes.py', 'actors/character_class_sources.py',
-                                     'actors/character_animation_family_recipe.py', 'actors/character_localization_sections.py'}
+                                     'actors/character_localization_sections.py'}
         staled = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
                         if character_converter_edits & set(index.closure_relative_paths(modules)))
         self.assertEqual(staled, [('actors', 'characters')])
+
+    def test_an_animation_family_recipe_edit_stales_the_characters_and_the_three_npc_steps_that_serve_its_families(self):
+        index = ScriptsSourceIndex(SCRIPTS_ROOT)
+        family_edits = {'actors/character_animation_family_recipe.py', 'actors/npc_animation_families.py'}
+        staled = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
+                        if family_edits & set(index.closure_relative_paths(modules)))
+        self.assertEqual(staled, [('actors', 'characters'), ('actors', 'npc-model'), ('actors', 'npc-profile'), ('actors', 'npc-profile-pack')])
 
     def test_every_world_tile_step_names_its_own_module(self):
         from world.tile_step_registry import TILE_STEP_NAMES

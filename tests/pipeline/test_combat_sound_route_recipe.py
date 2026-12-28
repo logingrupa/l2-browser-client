@@ -15,7 +15,7 @@ from actors.combat_sound_route_recipe import (COMBAT_SOUND_ROUTE_RECIPE_RELATIVE
                                               recipe_strings, validate_combat_sound_route_document)
 from actors.dat_field_ordinals import descriptor_field_ordinal_terms, descriptor_record_collection
 from native_assets_lib.combat_audio_bundle import SELECTION_KINDS, TABLES, config_sections
-from native_assets_lib.footstep_config import decode_config
+from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
 from native_catalog.tables import decode_table, interlude_table_layout
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, require_reference_client
 
@@ -346,7 +346,7 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
     def decoded_config_values(self, entry, keys):
         path, sha256 = require_reference_client(CONVERSION_CLIENT_ROOT).require_equal_file_with_sha256(entry['file'])
         self.assertEqual(sha256, entry['sha256'])
-        decoded, _ = decode_config(path.read_bytes())
+        decoded, _ = decode_lineage2_ver111_text(path.read_bytes())
         values = config_sections(decoded, {entry['section']: keys})
         return {name: values[f'{entry["section"]}.{name}'].get('number', values[f'{entry["section"]}.{name}']['value']) for name in keys}
 

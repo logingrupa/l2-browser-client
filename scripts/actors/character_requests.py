@@ -2,6 +2,7 @@ import math
 import re
 
 from actors.actor_unit_inventory import CHARACTER_PART_NAME, NO_MESH_IN_ROW_REASON
+from actors.character_animation_family_recipe import CLASS_LOCALIZATION_FILE_TEMPLATE
 from actors.character_census_identity import GAP_STATUS
 from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN, validate_gap_row
@@ -32,7 +33,6 @@ CHARACTER_PIVOT_UNAPPLIED_REASON = 'character-pivot-unapplied'
 PROFILE_REQUIRED_FAMILY_FIELDS = ('WaitAnimName', 'RunAnimName', 'Atk01AnimName', 'DeathAnimName')
 PROFILE_WEAPON_TYPE = 'WT_HAND'
 ANIMATION_FAMILY_BINDING_FIELD = 'animationFamilyBinding'
-CLASS_LOCALIZATION_FILE_TEMPLATE = 'system/{}.int'
 ANIMATION_FAMILIES_UNRESOLVED_REASON = ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + 'animationFamilies'
 REQUESTED_STATUS, UNBOUND_TEXTURE_STATUS, BOUND_STATUS, RESOLVED_STATUS = 'requested', 'requested-unbound', 'bound', 'resolved'
 DECODED_STATUS = 'decoded'

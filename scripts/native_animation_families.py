@@ -1,8 +1,7 @@
 import hashlib
 import re
-import struct
-import zlib
 
+from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
 from native_catalog.ue2 import FormatError
 
 
@@ -11,7 +10,7 @@ SECTION_NAME_PATTERN = re.compile(r'[^\[\]\r\n]+')
 SECTION_HEADER_PATTERN = re.compile(rb'\[([^\[\]\r\n]+)\]')
 ASSIGNMENT_PATTERN = re.compile(r'(' + IDENTIFIER_PATTERN + r')(?:\[(0|[1-9][0-9]*)\])?=([^\r\n]*)')
 NAME_TOKEN_SEPARATOR_PATTERN = re.compile(r'[ \t]')
-MAX_SOURCE_BYTES = 8 * 1024 * 1024
+MAX_CLASS_SCRIPT_BYTES = 8 * 1024 * 1024
 MAX_SECTION_ASSIGNMENTS = 4096
 MAX_ARRAY_INDEX = 4096
 
@@ -23,35 +22,6 @@ def require(condition, message):
 
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def decode_localization111_with_framing(data):
-    require(48 < len(data) <= MAX_SOURCE_BYTES, 'Native localization size outside bounds')
-    require(data[:28] == 'Lineage2Ver111'.encode('utf-16le'), 'Unsupported localization wrapper; expected Lineage2Ver111')
-    footer_offset = len(data) - 20
-    footer = data[footer_offset:]
-    words = struct.unpack('<5I', footer)
-    require((words[0], words[1], words[2], words[4]) == (0, 8, 71, 0),
-            'Unsupported localization111 footer framing')
-    crc = zlib.crc32(data[:footer_offset])
-    require(words[3] == crc, 'Localization111 footer CRC32 mismatch')
-    encrypted = data[28:footer_offset]
-    payload = encrypted.translate(bytes(value ^ 0xac for value in range(256)))
-    require(b'\0' not in payload, 'Unsupported localization text encoding or NUL bytes')
-    require(not payload.startswith((b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff')), 'Unreviewed localization BOM')
-    framing = {'schemaVersion': 1, 'offsetSpace': 'original-encrypted-file',
-               'layout': 'reviewed111 header28/XOR0xAC-text/footer20 with fixed words0,8,71,CRC32,0',
-               'header': {'offset': 0, 'bytes': 28, 'sha256': sha256(data[:28]), 'hex': data[:28].hex()},
-               'encryptedPayload': {'offset': 28, 'bytes': len(encrypted), 'sha256': sha256(encrypted)},
-               'footer': {'offset': footer_offset, 'bytes': 20, 'sha256': sha256(footer),
-                          'hex': footer.hex(), 'littleEndianUint32': list(words)},
-               'crc32': {'coveredOffset': 0, 'coveredBytes': footer_offset, 'valueHex': f'{crc:08x}', 'matches': True},
-               'limitation': 'Only this reviewed footer form is supported; other versions/forms are rejected, not silently truncated.'}
-    return payload, framing
-
-
-def decode_localization111(data):
-    return decode_localization111_with_framing(data)[0]
 
 
 def unquoted_localization_value(value, line_number):
@@ -158,7 +128,7 @@ def class_getters(class_defaults, class_script_bytes):
     source = class_defaults.get('source', {})
     require(source.get('object') == 'Engine.Pawn' and re.fullmatch(r'[0-9a-f]{64}', source.get('packageSha256', '')),
             'Missing pinned class source evidence')
-    require(len(class_script_bytes) <= MAX_SOURCE_BYTES, 'Class script size outside bounds')
+    require(len(class_script_bytes) <= MAX_CLASS_SCRIPT_BYTES, 'Class script size outside bounds')
     try:
         script = class_script_bytes.decode('utf-8-sig')
     except UnicodeDecodeError as error:
@@ -203,7 +173,7 @@ def build_animation_families(source_bytes, *, source, section, class_defaults, c
     require(isinstance(source, dict) and all(isinstance(source.get(key), str) and source[key] for key in ('host', 'path', 'sha256')),
             'Missing localization source provenance')
     require(sha256(source_bytes) == source['sha256'], 'Localization source hash mismatch')
-    payload, framing = decode_localization111_with_framing(source_bytes)
+    payload, framing = decode_lineage2_ver111_text(source_bytes)
     records = section_records(payload, section)
     enum, declarations, getters = class_getters(class_defaults, class_script_bytes)
     families = [{'index': index, 'enum': name, 'fields': {}} for name, index in enum.items()]

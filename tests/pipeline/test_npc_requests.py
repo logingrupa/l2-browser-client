@@ -115,7 +115,7 @@ class NpcProfileRecipeTests(unittest.TestCase):
 
     def test_resolved_profile_copies_the_model_catalog_id(self):
         profile = native_actor_profiles.resolved_profile(self.recipe['profiles'][0], {'effectiveProperties': {
-            'DrawScale': 1, 'DrawScale3D': {'X': 1, 'Y': 1, 'Z': 1}, 'CollisionRadius': 10, 'CollisionHeight': 15}}, 100, SYNTHETIC_MESH)
+            'DrawScale': 1, 'DrawScale3D': {'X': 1, 'Y': 1, 'Z': 1}, 'CollisionRadius': 10, 'CollisionHeight': 15}}, 100, SYNTHETIC_MESH, {})
         self.assertEqual(profile['modelCatalogId'], self.model_catalog_id)
 
     def test_recipe_refuses_rows_of_another_npc(self):
@@ -164,7 +164,7 @@ class UnresolvedActorDefaultTests(unittest.TestCase):
             {'mesh': SYNTHETIC_MESH, 'textures': [SYNTHETIC_TEXTURE]}), 'npcname-e.dat')['profiles'][0]
         with self.assertRaises(native_actor_profiles.UnresolvedActorDefaultError) as raised:
             native_actor_profiles.resolved_profile(selection, {'effectiveProperties': {
-                'DrawScale3D': {'X': 1, 'Y': 1, 'Z': 1}, 'CollisionRadius': 10, 'CollisionHeight': 15}}, 100, SYNTHETIC_MESH)
+                'DrawScale3D': {'X': 1, 'Y': 1, 'Z': 1}, 'CollisionRadius': 10, 'CollisionHeight': 15}}, 100, SYNTHETIC_MESH, {})
         self.assertEqual(raised.exception.field, 'DrawScale')
         self.assertIsInstance(raised.exception, FormatError)
 
@@ -258,6 +258,25 @@ class ConvertNpcGapTests(unittest.TestCase):
         self.assertEqual((resealed['status'], resealed['reason'], resealed['cacheHit']), ('gap', 'npc-name-row-missing', False))
         receipt = json.loads((lane_work_root(self.project_root, 'actors') / 'npc__2' / 'npc-profile' / 'receipt.json').read_bytes())
         self.assertEqual(receipt['config']['profileToolPins'], CHANGED_PROFILE_TOOL_PINS)
+
+    def test_a_profile_seals_its_lock_present_class_localization_and_reruns_when_that_file_changes(self):
+        model_unit_key = model_catalog_id_of(self.convertible_selection)
+        def convert_missing_name_profile(class_name):
+            return self.conversion_run().convert_profile(2, 'npc:2', synthetic_npcgrp_row(2, class_name=class_name), model_unit_key,
+                                                         'animations/LineageMonsters.ukx')
+        def sealed_input_paths():
+            receipt = json.loads((lane_work_root(self.project_root, 'actors') / 'npc__2' / 'npc-profile' / 'receipt.json').read_bytes())
+            return [record['path'] for record in receipt['inputs']]
+        self.assertFalse(convert_missing_name_profile('LineageMonster.ant')['cacheHit'])
+        self.assertIn('system/LineageMonster.int', sealed_input_paths())
+        self.assertTrue(convert_missing_name_profile('LineageMonster.ant')['cacheHit'])
+        locked = npc_conversion.locked_input_records
+        def locked_with_changed_class_localization(relative_paths):
+            return [{**record, 'sha256': 'f' * 64} if record['path'] == 'system/LineageMonster.int' else record for record in locked(relative_paths)]
+        with patch.object(npc_conversion, 'locked_input_records', side_effect=locked_with_changed_class_localization):
+            self.assertFalse(convert_missing_name_profile('LineageMonster.ant')['cacheHit'])
+        self.assertFalse(convert_missing_name_profile('LineageDeco.flag_a')['cacheHit'])
+        self.assertFalse(any(path.endswith('.int') for path in sealed_input_paths()))
 
     def test_a_converted_model_archive_is_a_second_name_of_its_converter_file_and_its_receipt_holds_its_sha256_and_size(self):
         converted_archive = self.project_root / 'converted.l2asset'

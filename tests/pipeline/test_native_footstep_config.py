@@ -10,23 +10,21 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import wave
-import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
 from native_assets_lib import footstep_config as foot
+from native_catalog.lineage2_ver111_text import FOOTER_STRIPPED_WITH_MATCHING_CRC
 from native_catalog.ue2 import FormatError, Reader
 from reference_client_guard import ReferenceClientLockError
 from reference_client_lock_fixture import lock_client_as_checked_conversion_root, lock_client_as_reference_root
+from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text
+
+ALAUDIO_FOOTER_MIDDLE_WORDS = (10, 90)
 
 spec = importlib.util.spec_from_file_location('audit_native_footstep_config', ROOT/'scripts/audit-native-footstep-config.py')
 audit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(audit)
-
-
-def encoded(text, words=(0, 8, 71, 0)):
-    body = 'Lineage2Ver111'.encode('utf-16le') + text.translate(bytes(x ^ 0xac for x in range(256)))
-    return body + struct.pack('<5I', words[0], words[1], words[2], zlib.crc32(body), words[3])
 
 
 class SoundPackage:
@@ -51,23 +49,6 @@ class SoundPackage:
 
 
 class FootstepConfigTests(unittest.TestCase):
-    def test_supported_decoder_preserves_bytes_and_rejects_bad_crc(self):
-        text = b'[L2FootStepSound]\r\nDefWalkSound1=StepSound.Default.Step_1\r\n'
-        source = encoded(text)
-        result, framing = foot.decode_config(source)
-        self.assertEqual(result, text)
-        self.assertTrue(framing['crc32Verified'])
-        changed = bytearray(source)
-        changed[30] ^= 1
-        with self.assertRaisesRegex(FormatError, 'CRC32'):
-            foot.decode_config(bytes(changed))
-
-    def test_new_footer_form_not_generalized_to_unpinned_input(self):
-        with self.assertRaisesRegex(FormatError, 'footer framing'):
-            foot.decode_config(encoded(b'[L2FootStepSound]\r\nDefWalkSound1=StepSound.Step_1\r\n', (0, 10, 90, 0)))
-        with self.assertRaisesRegex(FormatError, 'framing'):
-            foot.decode_config(b'x'*100)
-
     def test_dotted_unrelated_sections_keep_exact_rebased_offsets(self):
         prefix = b'[Engine.Audio]\r\r\nOther=x\r\r\n'
         line = b'dEfWalkSound1=StepSound.Default.Step_1\r\r\n'
@@ -140,7 +121,7 @@ class FootstepConfigTests(unittest.TestCase):
         inputs = root/'inputs'
         inputs.mkdir()
         config = inputs/'ALAudio.int'
-        config.write_bytes(encoded(text))
+        config.write_bytes(encoded_lineage2_ver111_text(text, ALAUDIO_FOOTER_MIDDLE_WORDS))
         snapshot = root/'client'
         (snapshot/'sounds').mkdir(parents=True)
         lock_client_as_reference_root(self, snapshot)
@@ -172,12 +153,24 @@ class FootstepConfigTests(unittest.TestCase):
             self.assertEqual(len(list((root/'run1/native').glob('*'))), 1)
             self.assertEqual(len(list((root/'run1/audio').glob('*'))), 1)
             self.assertEqual(result['rows'][2]['status'], 'empty-value')
+            self.assertEqual(result['configFraming']['footer']['decision'], FOOTER_STRIPPED_WITH_MATCHING_CRC)
             for row in result['rows']:
                 for key, value in foot.RUNTIME_FLAGS.items():
                     self.assertEqual(row[key], value)
             for path in (root/'run1').rglob('*'):
                 if path.is_file():
                     self.assertEqual(path.read_bytes(), (root/'run2'/path.relative_to(root/'run1')).read_bytes())
+
+    def test_a_config_without_the_lineage2_ver111_header_is_audited_as_undecoded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args = self.fixture(root, b'[L2FootStepSound]\nDefWalkSound1=StepSound.Default.Step_1\n')
+            args.config.write_bytes(b'x'*100)
+            args.config_sha256 = hashlib.sha256(b'x'*100).hexdigest()
+            audit.run(args)
+            result = json.loads((root/'run1/coverage.json').read_text())
+            self.assertEqual((result['status'], result['error']), ('unsupported-or-invalid-config', 'Unsupported text wrapper; expected Lineage2Ver111'))
+            self.assertEqual({row['status'] for row in result['rows']}, {'config-not-decoded'})
 
     def test_source_hash_mismatch_fails_before_output(self):
         with tempfile.TemporaryDirectory() as tmp:

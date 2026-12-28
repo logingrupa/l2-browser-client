@@ -11,6 +11,7 @@ from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERT
                                  label_npc_sound_identities, npc_effect_binding_record, npc_model_request, npc_profile_recipe, npc_sound_references,
                                  package_stem, serialized_animation_reference)
 from actors.actor_store_files import file_output_record
+from actors.npc_animation_families import class_localization_input_paths
 from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,
                                       profile_record_npc_ids)
 from actors.path_free_messages import path_free_reason
@@ -203,7 +204,8 @@ class NpcConversionRun:
         return None, None
 
     def convert_profile(self, npc_id, npc_key, row, model_unit_key, mesh_package_path):
-        inputs = locked_input_records(sorted({self.npcgrp['source'], self.npcname['source'], mesh_package_path}))
+        inputs = locked_input_records(sorted({self.npcgrp['source'], self.npcname['source'], mesh_package_path,
+                                              *class_localization_input_paths(self.client_access, [row['class_name']])}))
         config = {'npcId': npc_id, 'modelCatalogId': model_unit_key, 'nameTable': self.name_table, 'profileToolPins': self.profile_tool_pins()}
         fingerprint = self.profile_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
         if self.profile_ledger.is_sealed(npc_key, fingerprint):

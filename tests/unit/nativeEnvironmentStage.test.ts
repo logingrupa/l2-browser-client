@@ -3,6 +3,7 @@ import { existsSync, promises as fs } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
+import { crc32 } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
 const { planNativeEnvironmentStage, applyNativeEnvironmentStage, stageNativeEnvironment } =
@@ -69,7 +70,9 @@ async function fixture() {
   const lines = ["[EnvSetup]\r\n", "TimeRatio=6\r\n", "[SkyBoxColor]\r\n", "NUM=2\r\n",
     "COLOR1=(T=0,R=40,G=49,B=70)\r\n", "COLOR2=(T=12,R=66,G=124,B=176)\r\n", "[WaterVolume]\r\n", "WaterVolumeFogEnd=200\r\n"];
   const decoded = Buffer.from(lines.join("")), encrypted = Buffer.from(decoded.map(byte => byte ^ 0xac));
-  const original = Buffer.concat([Buffer.from("Lineage2Ver111", "utf16le"), encrypted, Buffer.alloc(20)]);
+  const body = Buffer.concat([Buffer.from("Lineage2Ver111", "utf16le"), encrypted]), footer = Buffer.alloc(20);
+  footer.writeUInt32LE(crc32(body), 12);
+  const original = Buffer.concat([body, footer]);
   const source = { name: "Fixture.int", originalBytes: original.length, originalSha256: hash(original) };
   const records = sourceRecords(lines) as unknown as FixtureRecord[];
   const tables = {
@@ -96,7 +99,7 @@ async function fixture() {
     typedComplete: false,
   };
   const ordered = { schemaVersion: 1, kind: "native-environment-ordered-records", sourceFileCount: 1, propertyRecords: 5,
-    offsetSpace: "synthetic fixture", files: [{ ...source, decodedBytes: decoded.length, decodedSha256: hash(decoded), records }] };
+    offsetSpace: "synthetic fixture", files: [{ ...source, decodedBytes: decoded.length, decodedSha256: hash(decoded), framing: { footer: { decision: "stripped-crc-match" } }, records }] };
   const products = new Map([
     ["original/Fixture.int", original], ["decoded/Fixture.int.bin", decoded], ["decoded/Fixture.int.txt", decoded],
     ["environment-records.json", json(ordered)], ["time-tables.json", json(tables)],
@@ -174,6 +177,14 @@ describe("immutable converted environment browser staging", () => {
     const f = await fixture(); f.ordered.files[0]!.originalSha256 = "c".repeat(64);
     await f.updateProduct("environment-records.json", f.ordered);
     await expect(stageNativeEnvironment(f.options)).rejects.toThrow("source-record identity mismatch");
+  });
+
+  it("checks the source span against its footer decision and refuses an unknown decision", async () => {
+    const f = await fixture(), footer = f.ordered.files[0]!.framing.footer;
+    footer.decision = "kept-as-text"; await f.updateProduct("environment-records.json", f.ordered);
+    await expect(stageNativeEnvironment(f.options)).rejects.toThrow("source/decoded span mismatch");
+    footer.decision = "trimmed"; await f.updateProduct("environment-records.json", f.ordered);
+    await expect(stageNativeEnvironment(f.options)).rejects.toThrow("unsupported footer decision");
   });
 
   it("rejects a time table row that differs from its source record, rows out of key order and changed counts", async () => {
