@@ -23,7 +23,7 @@ interface SwordFirstNativeTick {
   readonly tick: number;
   readonly onAttackReturn: SwordChannelZeroRead;
   readonly nActionProcessEnter: SwordChannelZeroRead & { readonly returnVA: string };
-  readonly nActionProcessLeave: ThrowEndActionRow & SwordChannelZeroRead & { readonly totalShots: number; readonly rate: number };
+  readonly nActionProcessLeave: ThrowEndActionRow & SwordChannelZeroRead & { readonly totalShots: number; readonly lastFrame: number };
 }
 
 export interface ThrowEndTa1Fixture {

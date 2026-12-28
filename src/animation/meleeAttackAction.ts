@@ -25,7 +25,7 @@ export const meleeAttackActionSource = "The action is pawn +0x62c, the attack st
   + "state 3 after the same tick's NActionProcess), so a None sword name holds action 1 through the first update's UpdateMovementAnimation and its "
   + "NActionStop clears action and target in that update. Every sword attack holds action 1, state 1 from the attack event, and state 1 runs in the "
   + "first update after that update's channel 0 advance: at tick 1261 NActionProcess entered with channel 0 still on AtkWait_1HS_MFighter, its frame "
-  + "advanced from 0.0592 at OnAttack to 0.0606, and left with Atk03_1HS_MFighter at frame -0.0217, rate 0.978, state 3 and +0x640 1, so the drawn "
+  + "advanced from 0.0592 at OnAttack to 0.0606, and left with Atk03_1HS_MFighter at frame -0.0217, last frame 0.978 (channel +0x14, 1 - 1/46, not the rate at +0xc, AR-1 q6.json 147189e0), state 3 and +0x640 1, so the drawn "
   + "clip, its cues and its end start one update after the event. State 1 draws appRand() % 3 and then reads CurWeaponType "
   + "(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7), so the port reads the weapon type again in that update rather than keeping the attack "
   + "event's read. When another clip takes channel 0 between the event and that update (a targeted "
