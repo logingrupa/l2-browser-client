@@ -11,7 +11,7 @@ from runtime_staging_fixture import ROOT, RuntimeStagingFixture, sha
 
 
 class NpcProfileStagingTests(RuntimeStagingFixture):
-    def test_stages_complete_immutable_npc_profile_bundle_with_explicit_unknown_field(self):
+    def test_stages_complete_immutable_npc_profile_bundle_with_the_cited_zero_pivot(self):
         self.add_npc_profiles()
         self.write(self.npc_root / '.work/unlisted.log', b'not a declared artifact')
         result = self.stage()
@@ -27,12 +27,24 @@ class NpcProfileStagingTests(RuntimeStagingFixture):
             self.assertEqual((folder / name).read_bytes(), (self.npc_root / name).read_bytes())
         self.assertFalse((folder / '.work').exists())
         profile = json.loads((folder / 'manifest.json').read_bytes())['profiles'][0]
-        self.assertNotIn('prePivot', profile)
-        self.assertEqual(profile['unsupportedFields'][0]['field'], 'prePivot')
+        self.assertEqual((profile['prePivot'], profile['prePivotSource']['answer']), ([0, 0, 0], 'RW-2 q5'))
         before = {p.relative_to(folder): (p.read_bytes(), p.stat().st_mtime_ns) for p in folder.rglob('*') if p.is_file()}
         self.assertEqual(self.stage(), result)
         self.assertEqual(before, {p.relative_to(folder): (p.read_bytes(), p.stat().st_mtime_ns) for p in folder.rglob('*') if p.is_file()})
         self.assertEqual(result['models'], 1)
+
+    def test_an_authored_class_pivot_must_be_staged_as_authored_and_without_the_zero_source(self):
+        self.add_npc_profiles()
+        for name in [name for name in self.npc_payloads if name.endswith('.json') and name.startswith('source/classes/')]:
+            definition = json.loads(self.npc_payloads[name])
+            definition['effectiveProperties']['PrePivot'] = {'X': 0, 'Y': 0, 'Z': 0}
+            self.npc_payloads[name] = json_bytes(definition)
+        self.refresh_npc_receipt()
+        with self.assertRaisesRegex(ValueError, 'authored prePivot carries the zero source'):
+            self.stage()
+        self.npc_manifest['profiles'][0].pop('prePivotSource')
+        self.refresh_npc_receipt()
+        self.assertEqual(self.stage()['npcProfiles'], 1)
 
     def test_npc_corrupt_manifest_sidecar_and_missing_bundle_preserve_previous_catalog(self):
         self.stage()
@@ -59,7 +71,10 @@ class NpcProfileStagingTests(RuntimeStagingFixture):
             lambda m: m['profiles'][0].update(mesh='LineageMonsters.other_mesh'),
             lambda m: m['profiles'][0].update(id='npc:21623'),
             lambda m: m['profiles'][0].update(drawScale=2),
-            lambda m: m['profiles'][0].pop('unsupportedFields'),
+            lambda m: m['profiles'][0].pop('prePivotSource'),
+            lambda m: m['profiles'][0].pop('prePivot'),
+            lambda m: m['profiles'][0].update(prePivot=[0, 0, 1]),
+            lambda m: m['profiles'][0]['prePivotSource'].update(answer='RW-2 q4'),
             lambda m: m.update(unsupported=['missing class']),
             lambda m: m.update(errors=['unresolved table']),
             lambda m: m.update(kind='unknown-profile-kind')]
@@ -154,7 +169,7 @@ class NpcProfileStagingTests(RuntimeStagingFixture):
             self.assertEqual((folder / name).read_bytes(), (source / name).read_bytes())
         profile = json.loads((folder / 'manifest.json').read_bytes())['profiles'][0]
         self.assertEqual((profile['npcId'], profile['drawScale'], profile['collisionHeight']), (21622, 1.2, 36))
-        self.assertNotIn('prePivot', profile)
+        self.assertEqual((profile['prePivot'], profile['prePivotSource']['answer']), ([0, 0, 0], 'RW-2 q5'))
 
 
 if __name__ == '__main__':

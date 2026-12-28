@@ -1,9 +1,10 @@
-import math
 import re
 
 from actors.actor_unit_inventory import CHARACTER_PART_NAME, NO_MESH_IN_ROW_REASON
 from actors.character_animation_family_recipe import CLASS_LOCALIZATION_FILE_TEMPLATE
 from actors.character_census_identity import GAP_STATUS
+from actors.character_class_chain_fields import (bone_from_class_chain, collision_from_class_chain, presentation_from_class_chain,
+                                                  presentation_reason)
 from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN, validate_gap_row
 
@@ -26,10 +27,6 @@ ADOPTED_CLASS_SOURCES_VERDICT, NOT_DECIDED_CLASS_SOURCES_VERDICT = 'adopted', 'n
 HEAD_BONE_FIELD, RIGHT_HAND_BONE_FIELD, SUB_MESHES_FIELD, CLASS_MESH_FIELD = 'HeadBone', 'RightHandBone', 'SubMeshes', 'Mesh'
 LEFT_HAND_BONE_FIELD, RIGHT_ARM_BONE_FIELD, LEFT_ARM_BONE_FIELD = 'LeftHandBone', 'RightArmBone', 'LeftArmBone'
 ACTOR_CLASS_DEFAULT_BONE_FIELDS = (HEAD_BONE_FIELD, RIGHT_HAND_BONE_FIELD, LEFT_HAND_BONE_FIELD, RIGHT_ARM_BONE_FIELD, LEFT_ARM_BONE_FIELD)
-COLLISION_SOURCE_FIELDS = (('collisionRadius', 'CollisionRadius'), ('collisionHeight', 'CollisionHeight'))
-DRAW_SCALE_FIELD, DRAW_SCALE_3D_FIELD, PRE_PIVOT_FIELD = 'DrawScale', 'DrawScale3D', 'PrePivot'
-VECTOR_AXES = ('X', 'Y', 'Z')
-CHARACTER_PIVOT_UNAPPLIED_REASON = 'character-pivot-unapplied'
 PROFILE_REQUIRED_FAMILY_FIELDS = ('WaitAnimName', 'RunAnimName', 'Atk01AnimName', 'DeathAnimName')
 PROFILE_WEAPON_TYPE = 'WT_HAND'
 ANIMATION_FAMILY_BINDING_FIELD = 'animationFamilyBinding'
@@ -248,56 +245,6 @@ def hair_parts_and_binding(row_index, actor_class, hair_parts):
     return parts, binding, [{'field': HAIR_FIELD_NAME, 'reason': reason} for reason in reasons]
 
 
-def is_finite_number(value):
-    return type(value) in (int, float) and math.isfinite(value)
-
-
-def positive_number_value(properties, source_field):
-    value = properties.get(source_field)
-    return value if is_finite_number(value) and value > 0 else None
-
-
-def finite_vector_value(properties, source_field):
-    value = properties.get(source_field)
-    return value if isinstance(value, dict) and set(value) == set(VECTOR_AXES) and all(is_finite_number(value[axis]) for axis in VECTOR_AXES) else None
-
-
-def positive_vector_value(properties, source_field):
-    value = finite_vector_value(properties, source_field)
-    return value if value is not None and all(value[axis] > 0 for axis in VECTOR_AXES) else None
-
-
-def class_supplying_field(class_reference, source_field, read_class_definition, read_value=positive_number_value):
-    reference, chain = class_reference, []
-    while reference:
-        if reference in chain:
-            raise CharacterRequestError(f'cyclic class chain at {reference}')
-        chain.append(reference)
-        definition = read_class_definition(reference)
-        value = read_value(definition['properties'], source_field)
-        if value is not None:
-            return {'value': value, 'class': reference}
-        reference = definition['nativeSuperClass']
-    return {'reason': ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + source_field, 'classChain': chain}
-
-
-def collision_from_class_chain(class_reference, read_class_definition):
-    return {profile_field: class_supplying_field(class_reference, source_field, read_class_definition)
-            for profile_field, source_field in COLLISION_SOURCE_FIELDS}
-
-
-def presentation_from_class_chain(class_reference, read_class_definition):
-    return {'drawScale': class_supplying_field(class_reference, DRAW_SCALE_FIELD, read_class_definition),
-            'drawScale3D': class_supplying_field(class_reference, DRAW_SCALE_3D_FIELD, read_class_definition, positive_vector_value),
-            'prePivot': class_supplying_field(class_reference, PRE_PIVOT_FIELD, read_class_definition, finite_vector_value)}
-
-
-def presentation_reason(presentation):
-    scale_reason = next((presentation[field]['reason'] for field in ('drawScale', 'drawScale3D') if 'reason' in presentation[field]), None)
-    pivot = presentation['prePivot'].get('value')
-    return scale_reason or (CHARACTER_PIVOT_UNAPPLIED_REASON if pivot and any(pivot[axis] != 0 for axis in VECTOR_AXES) else None)
-
-
 def animation_families_of_class(animation_families, class_reference):
     family = animation_families['byClass'].get(class_reference)
     if family is None:
@@ -305,6 +252,11 @@ def animation_families_of_class(animation_families, class_reference):
     return {'recipe': animation_families['path'], 'recipeSha256': animation_families['sha256'], 'familySource': animation_families['source'],
             'meshType': family['meshType'], 'section': family['section'], 'getters': animation_families['getters'],
             'byWeaponType': [{'weaponType': slot['weaponType'], 'values': slot['values'], 'lines': slot['lines']} for slot in family['weaponTypes']]}
+
+
+def animation_rates_of_class(animation_families, class_reference):
+    family = animation_families['byClass'].get(class_reference)
+    return {'source': animation_families['source'], 'section': family['section'], 'arrays': family['animationRates']} if family else None
 
 
 def profile_weapon_type_slot(families_of_class):
@@ -333,19 +285,10 @@ def animation_family_binding(actor_class, sources):
             'classPackageSha256': sources.read_class_definition(getter_class)['source']['packageSha256']}, None
 
 
-def bone_name_value(properties, source_field):
-    value = properties.get(source_field)
-    return value if isinstance(value, str) and value else None
-
-
-def bone_from_class_chain(class_reference, source_field, read_class_definition):
-    return class_supplying_field(class_reference, source_field, read_class_definition, bone_name_value).get('value')
-
-
 def character_profile_fields(actor_class, read_class_definition, animation_families):
     if actor_class is None:
         return {'status': GAP_STATUS, 'reason': CLASS_TEMPLATE_MAPPING_UNDECODED_REASON, 'collision': None, 'presentation': None,
-                'actorClassDefaults': None, 'animationFamilies': None}
+                'actorClassDefaults': None, 'animationFamilies': None, 'animationRates': None}
     collision = collision_from_class_chain(actor_class['class'], read_class_definition)
     presentation = presentation_from_class_chain(actor_class['class'], read_class_definition)
     class_defaults = {'class': actor_class['class'], 'classPackageSha256': actor_class['packageSha256'],
@@ -357,7 +300,8 @@ def character_profile_fields(actor_class, read_class_definition, animation_famil
     reason = (next((entry['reason'] for entry in collision.values() if 'reason' in entry), None) or next(iter(unsourced_reasons), None)
               or presentation_reason(presentation))
     return {'status': GAP_STATUS if reason else RESOLVED_STATUS, 'reason': reason, 'collision': collision, 'presentation': presentation,
-            'actorClassDefaults': class_defaults, 'animationFamilies': families_of_class}
+            'actorClassDefaults': class_defaults, 'animationFamilies': families_of_class,
+            'animationRates': animation_rates_of_class(animation_families, actor_class['class'])}
 
 
 def root_mesh_animation_source(actor_class):

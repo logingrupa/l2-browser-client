@@ -6,10 +6,12 @@ import string
 import struct
 import zipfile
 
+from actors.animation_rate_rows import ANIMATION_RATE_LIMITATION
 from actors.character_requests import (ACTOR_CLASS_DEFAULT_BONE_FIELDS, CHARGRP_ROW_COLLECTION, PROFILE_WEAPON_TYPE,
                                        profile_weapon_type_slot)
 from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, QUALIFIED_OBJECT_PATTERN, REQUIRED_ALIASES,
                                             SOCIAL_ANIMATION_FIELD, stored_player_profiles, write_player_profile_pack)
+from actors.pawn_pre_pivot import PRE_PIVOT_AXES, PRE_PIVOT_ZERO_LIMITATION
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_store.catalog_index_keys import character_model_record_id
 from native_store.catalog_writer import read_store_catalog
@@ -126,9 +128,9 @@ def actor_scale(presentation):
 
 
 def pivot_limitation(pivot):
-    if 'value' in pivot:
+    if 'class' in pivot:
         return f'PrePivot is authored as zero by {pivot["class"]}; no offset is applied.'
-    return f'PrePivot is absent through the checked ancestry {" > ".join(pivot["classChain"])}; no offset is applied.'
+    return f'No class of {" > ".join(pivot["classChain"])} authors PrePivot. {PRE_PIVOT_ZERO_LIMITATION}'
 
 
 def case_only_limitations(rows):
@@ -160,14 +162,16 @@ def character_player_profile(receipt, receipt_identity, binding, model_record):
                               'family': families['section'], 'familySource': families['familySource']['path'],
                               'familySourceSha256': families['familySource']['sha256'], 'rows': binding['rows']},
             'collisionRadius': fields['collision']['collisionRadius']['value'], 'collisionHeight': fields['collision']['collisionHeight']['value'],
-            'actorScale': actor_scale(fields['presentation']), 'forwardAxis': list(CHARACTER_FORWARD_AXIS), 'upperItems': [],
+            'actorScale': actor_scale(fields['presentation']),
+            'prePivot': [fields['presentation']['prePivot']['value'][axis] for axis in PRE_PIVOT_AXES],
+            'animationRates': fields['animationRates'], 'forwardAxis': list(CHARACTER_FORWARD_AXIS), 'upperItems': [],
             'sourceUnitsPerMetre': CHARACTER_SOURCE_UNITS_PER_METRE,
             'sourceEvidence': {'animationFamilies': {'path': families['recipe'], 'sha256': families['recipeSha256'], 'meshType': families['meshType']},
                                'unitReceipt': receipt_identity, 'chargrp': {'collection': CHARGRP_ROW_COLLECTION, 'row': row_index},
                                'classChain': {'collision': fields['collision'], 'presentation': fields['presentation']},
                                'actorClassDefaults': class_defaults},
             'limitations': case_only_limitations(binding['rows']) + list(CHARACTER_PROFILE_LIMITATIONS)
-            + [pivot_limitation(fields['presentation']['prePivot'])]}
+            + [ANIMATION_RATE_LIMITATION, pivot_limitation(fields['presentation']['prePivot'])]}
 
 
 def sealed_output_bytes(ledger, receipt, file_name):

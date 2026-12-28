@@ -117,7 +117,7 @@ class StepSourceModulesTests(unittest.TestCase):
         character_converter_edits = {'actors/character_requests.py', 'actors/character_conversion.py', 'actors/character_census.py',
                                      'actors/character_player_profiles.py', 'actors/character_hair_recipe.py',
                                      'actors/character_head_part_routes.py', 'actors/character_class_sources.py',
-                                     'actors/character_localization_sections.py'}
+                                     'actors/character_localization_sections.py', 'actors/character_class_chain_fields.py'}
         staled = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
                         if character_converter_edits & set(index.closure_relative_paths(modules)))
         self.assertEqual(staled, [('actors', 'characters')])
@@ -128,6 +128,20 @@ class StepSourceModulesTests(unittest.TestCase):
         staled = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
                         if family_edits & set(index.closure_relative_paths(modules)))
         self.assertEqual(staled, [('actors', 'characters'), ('actors', 'npc-model'), ('actors', 'npc-profile'), ('actors', 'npc-profile-pack')])
+
+    def test_an_animation_rate_reader_edit_stales_the_characters_and_the_three_npc_steps_that_serve_its_rates(self):
+        closures = {(lane, step): set(ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(modules))
+                    for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()}
+        self.assertEqual(sorted(key for key, closure in closures.items() if 'actors/animation_rate_rows.py' in closure),
+                         [('actors', 'characters'), ('actors', 'npc-model'), ('actors', 'npc-profile'), ('actors', 'npc-profile-pack')])
+
+    def test_a_pre_pivot_rule_or_runtime_staging_edit_stales_every_actors_step_but_the_material_programs(self):
+        closures = {(lane, step): set(ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(modules))
+                    for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()}
+        every_actors_step_but_material_programs = sorted(('actors', step) for step in STEP_SOURCE_MODULES_BY_LANE['actors'] if step != 'material-programs')
+        for edit in ('actors/pawn_pre_pivot.py', 'stage_native_runtime.py'):
+            with self.subTest(edit=edit):
+                self.assertEqual(sorted(key for key, closure in closures.items() if edit in closure), every_actors_step_but_material_programs)
 
     def test_every_world_tile_step_names_its_own_module(self):
         from world.tile_step_registry import TILE_STEP_NAMES

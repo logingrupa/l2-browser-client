@@ -14,8 +14,10 @@ from actors.character_player_profiles import (CLIP_NAME_CASE_RULE, CharacterPlay
 from actors.character_requests import ACTOR_CLASS_DEFAULT_BONE_FIELDS, character_profile_fields
 from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, profile_shape, stored_player_profiles,
                                             write_player_profile_pack)
-from test_character_requests import (CLASS_PACKAGE_SHA256, JOINED_CLASS, SYNTHETIC_HAND_VALUES, class_definitions, joined_actor_class,
-                                     synthetic_animation_families)
+from actors.animation_rate_rows import ANIMATION_RATE_LIMITATION
+from actors.pawn_pre_pivot import PRE_PIVOT_ZERO_LIMITATION
+from test_character_requests import (CLASS_PACKAGE_SHA256, JOINED_CLASS, SYNTHETIC_ANIMATION_RATES, SYNTHETIC_FAMILY_SOURCE, SYNTHETIC_HAND_VALUES,
+                                     class_definitions, joined_actor_class, synthetic_animation_families)
 
 SOURCE_SHA256 = '8' * 64
 CLIP_NAMES = ['Wait_Hand_SyntheticFighter', 'run_Hand_SyntheticFighter', 'Atk01_Hand_SyntheticFighter', 'Death_SyntheticFighter']
@@ -90,13 +92,23 @@ class CharacterPresentationTests(unittest.TestCase):
         self.assertEqual(actor_scale(fields['presentation']), [2.0, 10.0, 6.0])
         self.assertEqual(fields['presentation']['drawScale3D']['class'], 'Engine.Actor')
 
-    def test_an_authored_pivot_seals_character_pivot_unapplied_and_an_absent_one_is_a_limitation(self):
+    def test_an_authored_pivot_seals_character_pivot_unapplied_and_an_unauthored_one_is_served_as_the_rw2_q5_zero(self):
         pivoted = {**ACTOR_CHAIN, JOINED_CLASS: {**ACTOR_CHAIN[JOINED_CLASS],
                                                  'properties': {**ACTOR_CHAIN[JOINED_CLASS]['properties'], 'PrePivot': {'X': 0.0, 'Y': 0.0, 'Z': -4.0}}}}
         self.assertEqual(profile_fields(pivoted)['reason'], 'character-pivot-unapplied')
         self.assertEqual(profile_fields()['reason'], None)
-        self.assertIn(f'PrePivot is absent through the checked ancestry {JOINED_CLASS} > Engine.Actor; no offset is applied.',
-                      generated_profile(0)['limitations'])
+        profile = generated_profile(0)
+        self.assertEqual(profile['prePivot'], [0, 0, 0])
+        self.assertIn(f'No class of {JOINED_CLASS} > Engine.Actor authors PrePivot. {PRE_PIVOT_ZERO_LIMITATION}', profile['limitations'])
+        self.assertFalse([line for line in profile['limitations'] if 'absent through the checked ancestry' in line])
+        self.assertEqual(profile['sourceEvidence']['classChain']['presentation']['prePivot']['answer'], 'RW-2 q5')
+
+    def test_an_authored_zero_pivot_names_its_class(self):
+        zeroed = {**ACTOR_CHAIN, JOINED_CLASS: {**ACTOR_CHAIN[JOINED_CLASS],
+                                                'properties': {**ACTOR_CHAIN[JOINED_CLASS]['properties'], 'PrePivot': {'X': 0.0, 'Y': 0.0, 'Z': 0.0}}}}
+        profile = generated_profile(0, fields=profile_fields(zeroed))
+        self.assertEqual(profile['prePivot'], [0.0, 0.0, 0.0])
+        self.assertIn(f'PrePivot is authored as zero by {JOINED_CLASS}; no offset is applied.', profile['limitations'])
 
     def test_a_missing_draw_scale_keeps_the_profile_a_gap(self):
         definitions = {**ACTOR_CHAIN, 'Engine.Actor': {'properties': {'DrawScale3D': {'X': 1.0, 'Y': 1.0, 'Z': 1.0}}, 'nativeSuperClass': None}}
@@ -114,6 +126,26 @@ class CharacterPlayerProfileTests(unittest.TestCase):
                           'actorScale': [1.0, 1.0, 1.0], 'collisionRadius': 9.0, 'collisionHeight': 23.0, 'upperItems': [], 'sourceUnitsPerMetre': 100})
         self.assertEqual(profile['aliasEvidence']['family'], 'SyntheticFighter')
         self.assertIn(CLIP_NAME_CASE_RULE, profile['limitations'])
+
+    def test_the_profile_serves_the_rate_arrays_of_its_class_section_and_names_the_rate_rule(self):
+        profile = generated_profile(0)
+        profile_shape(profile)
+        self.assertEqual(profile['animationRates'], {'source': SYNTHETIC_FAMILY_SOURCE, 'section': 'SyntheticFighter', 'arrays': SYNTHETIC_ANIMATION_RATES})
+        self.assertIn(ANIMATION_RATE_LIMITATION, profile['limitations'])
+
+    def test_the_shape_refuses_a_rate_array_or_a_pivot_of_another_shape(self):
+        profile = generated_profile(0)
+        array = SYNTHETIC_ANIMATION_RATES['Atk01AnimRate']
+        for changed in ({**profile, 'prePivot': [0, 0]}, {**profile, 'prePivot': [0, 0, float('nan')]},
+                        {**profile, 'animationRates': {**profile['animationRates'], 'arrays': {}}},
+                        {**profile, 'animationRates': {**profile['animationRates'], 'source': None}},
+                        {**profile, 'animationRates': {**profile['animationRates'], 'arrays': {'Atk01AnimRate': {**array, 'values': [0.8333, 1]}}}},
+                        {**profile, 'animationRates': {**profile['animationRates'], 'arrays': {'Atk01AnimRate': {**array, 'absent': {
+                            'indexes': [], 'reason': 'animation-rate-row-absent'}}}}},
+                        {**profile, 'animationRates': {**profile['animationRates'], 'arrays': {'Atk01AnimRate': {**array, 'rows': [
+                            {**array['rows'][0], 'index': 3}]}}}}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                profile_shape(changed)
 
     def test_the_limitations_name_the_default_appearance_and_the_equipment_hair_mappings(self):
         limitations = generated_profile(0)['limitations']

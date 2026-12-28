@@ -9,6 +9,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import stage_native_runtime as staging
+from actors.pawn_pre_pivot import pre_pivot_zero_source
 from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
 from native_catalog.client_package_files import json_bytes as profile_json_bytes
@@ -61,7 +62,7 @@ class RuntimeStagingFixture(unittest.TestCase):
             'mesh': mesh_export or requested_mesh, 'actorClass': 'LineageMonster.field_stalker_20_bi',
             'sourceUnitsPerMetre': 100, 'drawScale': 1.2, 'drawScale3D': [1, 1, 1],
             'collisionRadius': 18, 'collisionHeight': 36,
-            'unsupportedFields': [{'field': 'prePivot', 'reason': 'Native constructor value remains unproven.'}]}
+            'prePivot': [0, 0, 0], 'prePivotSource': pre_pivot_zero_source()}
         recipe = {'schemaVersion': 1, 'id': 'interlude:npc-profiles:fixture', 'nameTable': 'npcname-e.dat',
             'sourceUnitsPerMetre': 100, 'profiles': [{'npcId': 21622, 'expectedName': profile['name'],
                 'expectedMesh': requested_mesh, 'expectedActorClass': profile['actorClass']}]}

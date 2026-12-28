@@ -10,9 +10,10 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors.character_requests import (ACTOR_CLASS_DEFAULT_BONE_FIELDS, CLASS_TEMPLATE_MAPPING_UNDECODED_REASON, HEAD_BONE_FIELD,
                                        build_character_request, character_profile_fields)
+from actors.pawn_pre_pivot import pre_pivot_zero_source
 from test_character_requests import (ANIMATION_FAMILIES_RECIPE_PATH, ANIMATION_FAMILIES_RECIPE_SHA256, CLASS_PACKAGE_SHA256, JOINED_CLASS,
-                                     SYNTHETIC_FAMILY_SOURCE, SYNTHETIC_GETTERS, SYNTHETIC_HAND_VALUES, character_sources, class_definitions,
-                                     joined_actor_class, synthetic_animation_families, synthetic_chargrp_row)
+                                     SYNTHETIC_ANIMATION_RATES, SYNTHETIC_FAMILY_SOURCE, SYNTHETIC_GETTERS, SYNTHETIC_HAND_VALUES, character_sources,
+                                     class_definitions, joined_actor_class, synthetic_animation_families, synthetic_chargrp_row)
 
 RESOLVED_COLLISION_CLASS = {JOINED_CLASS: {'properties': {'CollisionHeight': 23.0, 'CollisionRadius': 9.0, 'DrawScale': 1.0,
                                                           'DrawScale3D': {'X': 1.0, 'Y': 1.0, 'Z': 1.0}}, 'nativeSuperClass': None}}
@@ -40,6 +41,22 @@ class CharacterCollisionChainTests(unittest.TestCase):
         self.assertEqual([slot['weaponType'] for slot in families['byWeaponType']], ['WT_HAND', 'WT_THROW'])
         self.assertEqual(families['byWeaponType'][0]['values'], SYNTHETIC_HAND_VALUES)
         self.assertEqual((profile['status'], profile['reason']), ('resolved', None))
+
+    def test_the_rate_arrays_of_the_class_section_come_from_the_recipe_with_its_localization_source(self):
+        profile = self.profile(RESOLVED_COLLISION_CLASS, synthetic_animation_families(JOINED_CLASS))
+        self.assertEqual(profile['animationRates'], {'source': SYNTHETIC_FAMILY_SOURCE, 'section': 'SyntheticFighter', 'arrays': SYNTHETIC_ANIMATION_RATES})
+        self.assertIsNone(self.profile(RESOLVED_COLLISION_CLASS)['animationRates'])
+
+    def test_a_pivot_no_class_of_the_chain_authors_is_the_zero_rw2_q5_reads_live_with_the_checked_chain(self):
+        pivot = self.profile({JOINED_CLASS: {**RESOLVED_COLLISION_CLASS[JOINED_CLASS], 'nativeSuperClass': 'Engine.Actor'},
+                              'Engine.Actor': {'properties': {}, 'nativeSuperClass': None}})['presentation']['prePivot']
+        self.assertEqual(pivot, {'value': {'X': 0, 'Y': 0, 'Z': 0}, 'classChain': [JOINED_CLASS, 'Engine.Actor'], **pre_pivot_zero_source()})
+        self.assertEqual(pivot['answer'], 'RW-2 q5')
+
+    def test_an_authored_pivot_keeps_its_class_and_carries_no_zero_source(self):
+        authored = {JOINED_CLASS: {**RESOLVED_COLLISION_CLASS[JOINED_CLASS],
+                                   'properties': {**RESOLVED_COLLISION_CLASS[JOINED_CLASS]['properties'], 'PrePivot': {'X': 0.0, 'Y': 0.0, 'Z': 0.0}}}}
+        self.assertEqual(self.profile(authored)['presentation']['prePivot'], {'value': {'X': 0.0, 'Y': 0.0, 'Z': 0.0}, 'class': JOINED_CLASS})
 
     def test_a_missing_hand_value_of_a_required_family_names_that_family(self):
         hand_values = {**SYNTHETIC_HAND_VALUES, 'Atk01AnimName': None}
@@ -86,7 +103,8 @@ class CharacterCollisionChainTests(unittest.TestCase):
     def test_an_undecoded_class_template_row_keeps_null_collision_and_no_converter_reads_a_previous_value(self):
         row = synthetic_chargrp_row()
         generated = build_character_request(row, 1, None, character_sources([row, row]))
-        self.assertEqual((generated['profileFields']['reason'], generated['profileFields']['collision']), (CLASS_TEMPLATE_MAPPING_UNDECODED_REASON, None))
+        self.assertEqual((generated['profileFields']['reason'], generated['profileFields']['collision'], generated['profileFields']['animationRates']),
+                         (CLASS_TEMPLATE_MAPPING_UNDECODED_REASON, None, None))
         for module in ('character_requests.py', 'character_conversion.py', 'character_census.py', 'convert_actors.py'):
             self.assertNotIn('previousValue', (ROOT / 'scripts' / 'actors' / module).read_text(encoding='utf-8'))
 

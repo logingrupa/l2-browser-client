@@ -33,7 +33,12 @@ EVIDENCE_FIELDS = {'generator', 'report', 'reportSha256', 'family', 'familySourc
 EVIDENCE_ROW_FIELDS = {'alias', 'key', 'status', 'reference', 'line', 'selectionPath', 'reason'}
 PLAYER_PROFILE_FIELDS = {'id', 'name', 'catalogId', 'assetId', 'sourceObject', 'sourceSha256', 'clips', 'forwardAxis', 'actorScale',
                          'collisionRadius', 'collisionHeight', 'sourceUnitsPerMetre', 'upperItems', 'sourceEvidence', 'limitations'}
-PLAYER_PROFILE_OPTIONAL_FIELDS = {'aliasEvidence', 'chargrpIndex'}
+PLAYER_PROFILE_OPTIONAL_FIELDS = {'aliasEvidence', 'chargrpIndex', 'prePivot', 'animationRates'}
+ANIMATION_RATES_FIELDS = {'source', 'section', 'arrays'}
+ANIMATION_RATE_ARRAY_FIELDS = {'values', 'rows', 'absent'}
+ANIMATION_RATE_ROW_FIELDS = {'index', 'key', 'text', 'line'}
+MAXIMUM_ANIMATION_RATE_ARRAYS = 16
+MAXIMUM_ANIMATION_RATE_SLOTS = 64
 PLAYER_PROFILE_PACK_KIND = 'native-player-profiles'
 PLAYER_PROFILE_PACK_SCHEMA_VERSION = 1
 PLAYER_PROFILE_STORE_FOLDER = 'player-profiles'
@@ -71,6 +76,36 @@ def alias_evidence_shape(evidence, clips):
         require_condition((alias in clips) if status in BOUND_STATUSES else (alias not in clips and 'reason' in row),
                           'Player alias evidence disagrees with its clip: ' + alias)
     require_condition(set(clips) <= seen, 'Player clip aliases lack evidence rows')
+
+
+def is_finite_number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def require_animation_rate_array_shape(array):
+    require_condition(isinstance(array, dict) and set(array) == ANIMATION_RATE_ARRAY_FIELDS and isinstance(array['values'], list)
+                      and 0 < len(array['values']) <= MAXIMUM_ANIMATION_RATE_SLOTS
+                      and all(value is None or is_finite_number(value) for value in array['values']), 'Invalid player animation rate values')
+    slots = range(len(array['values']))
+    rows, absent = array['rows'], array['absent']
+    require_condition(isinstance(rows, list) and all(isinstance(row, dict) and ANIMATION_RATE_ROW_FIELDS <= set(row) <= ANIMATION_RATE_ROW_FIELDS | {'reason'}
+                                                     and row['index'] in slots and type(row['line']) is int and 0 < row['line'] <= 2**31 - 1
+                                                     and is_browser_string_within_utf16_units(row['key'], 128) and isinstance(row['text'], str)
+                                                     for row in rows), 'Invalid player animation rate rows')
+    require_condition(isinstance(absent, dict) and set(absent) == {'indexes', 'reason'} and is_browser_string_within_utf16_units(absent['reason'], 128)
+                      and isinstance(absent['indexes'], list) and all(index in slots and array['values'][index] == 0 for index in absent['indexes'])
+                      and sorted([row['index'] for row in rows] + absent['indexes']) == list(slots), 'Invalid player animation rate slots')
+
+
+def require_animation_rates_shape(rates):
+    require_condition(isinstance(rates, dict) and set(rates) == ANIMATION_RATES_FIELDS and isinstance(rates['source'], dict)
+                      and is_browser_string_within_utf16_units(rates['source'].get('path'))
+                      and isinstance(rates['source'].get('sha256'), str) and SHA256_HEX_PATTERN.fullmatch(rates['source']['sha256'])
+                      and is_browser_string_within_utf16_units(rates['section'], 128), 'Invalid player animation rate source')
+    require_condition(isinstance(rates['arrays'], dict) and 0 < len(rates['arrays']) <= MAXIMUM_ANIMATION_RATE_ARRAYS
+                      and all(is_browser_string_within_utf16_units(name, 128) for name in rates['arrays']), 'Invalid player animation rate arrays')
+    for array in rates['arrays'].values():
+        require_animation_rate_array_shape(array)
 
 
 def require_upper_items_shape(items):
@@ -112,6 +147,10 @@ def profile_shape(profile):
                       all(isinstance(value, str) and 0 < len(value) <= 128 for value in clips.values()), 'Invalid player clip selection')
     if 'aliasEvidence' in profile:
         alias_evidence_shape(profile['aliasEvidence'], clips)
+    require_condition('prePivot' not in profile or (isinstance(profile['prePivot'], list) and len(profile['prePivot']) == 3
+                                                    and all(is_finite_number(value) for value in profile['prePivot'])), 'Invalid player prePivot')
+    if 'animationRates' in profile:
+        require_animation_rates_shape(profile['animationRates'])
     require_condition(isinstance(profile['sourceEvidence'], dict) and profile['sourceEvidence'], 'Player profile requires source evidence')
     require_condition(isinstance(profile['limitations'], list) and 0 < len(profile['limitations']) <= 64 and
                       all(is_browser_string_within_utf16_units(value) for value in profile['limitations']), 'Player profile requires explicit limitations')

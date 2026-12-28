@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import zipfile
 
+from actors.pawn_pre_pivot import pre_pivot_zero_axis_values, pre_pivot_zero_source
 from native_assets import verify_archive
 from native_store.interprocess_lock import shared_store_publish_lock
 from native_assets_lib.gltf import json_bytes, safe_name
@@ -150,10 +151,12 @@ def npc_profile_files(migration, job, files):
             if type(value) not in (int, float) or not math.isfinite(value) or value <= 0 or value != properties.get(native):
                 raise ValueError('NPC profile scalar differs from native class: ' + field)
         for field, native in (('drawScale3D', 'DrawScale3D'), ('prePivot', 'PrePivot')):
-            if field == 'prePivot' and field not in profile and native not in properties:
-                gaps = profile.get('unsupportedFields', [])
-                if any(gap.get('field') == field and isinstance(gap.get('reason'), str) and gap['reason'].strip() for gap in gaps):
-                    continue
+            if field == 'prePivot' and native not in properties:
+                if profile.get(field) != pre_pivot_zero_axis_values() or profile.get('prePivotSource') != pre_pivot_zero_source():
+                    raise ValueError('NPC profile zero prePivot differs from its RW-2 q5 source')
+                continue
+            if field == 'prePivot' and 'prePivotSource' in profile:
+                raise ValueError('NPC profile authored prePivot carries the zero source')
             value, vector = profile.get(field), properties.get(native)
             if (not isinstance(value, list) or len(value) != 3 or not isinstance(vector, dict) or set(vector) != set('XYZ') or
                 any(type(v) not in (int, float) or not math.isfinite(v) or field == 'drawScale3D' and v <= 0 for v in value) or
