@@ -1,4 +1,3 @@
-"""Localized families must retain native identity and never guess dispatch."""
 import copy
 import hashlib
 import json
@@ -10,7 +9,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
-from native_animation_families import build_animation_families, decode_localization111, resolve_animation_references
+from native_animation_families import build_animation_families, decode_localization111, resolve_animation_references, section_records
 from native_catalog.ue2 import FormatError
 
 
@@ -89,11 +88,12 @@ class AnimationFamiliesTests(unittest.TestCase):
         for data in malformed:
             with self.subTest(tail=data[-20:].hex()), self.assertRaises(FormatError): decode_localization111(data)
 
-    def test_duplicate_sections_keys_and_numeric_alias_indices_are_rejected(self):
-        for payload in (b'[MFighter]\nWaitAnimName[1]=x\n[mfighter]\nWaitAnimName[0]=y',
-                        b'[MFighter]\nWaitAnimName[1]=x\nwaitanimname[1]=y',
-                        b'[MFighter]\nWaitAnimName[01]=x\nWaitAnimName[1]=y'):
-            with self.subTest(payload=payload), self.assertRaises(FormatError): build(payload)
+    def test_repeated_sections_and_keys_take_the_last_row_and_a_numeric_alias_index_is_rejected(self):
+        merged=build(b'[MFighter]\nWaitAnimName[1]=x\n[mfighter]\nWaitAnimName[0]=y')
+        self.assertEqual((merged['families'][0]['fields']['WaitAnimName']['value'],merged['families'][1]['fields']['WaitAnimName']['value']),('y','x'))
+        repeated=build(b'[MFighter]\nWaitAnimName[1]=x\nwaitanimname[1]=y')
+        self.assertEqual(repeated['families'][1]['fields']['waitanimname'],{'key':'waitanimname[1]','value':'y','line':3,'getter':'GetWaitAnimName'})
+        with self.assertRaises(FormatError): build(b'[MFighter]\nWaitAnimName[01]=x\nWaitAnimName[1]=y')
 
     def test_out_of_bounds_index_and_scalar_array_confusion_are_rejected(self):
         for payload in (b'[MFighter]\nWaitAnimName[2]=x', b'[MFighter]\nWaitAnimName=x',
@@ -101,10 +101,13 @@ class AnimationFamiliesTests(unittest.TestCase):
             with self.subTest(payload=payload), self.assertRaises(FormatError): build(payload)
 
     def test_unknown_assignment_retained_but_has_no_semantic_alias(self):
-        result=build(b'[MFighter]\nUnknown[1]=wait_1HS_MFighter\nWaitAnimName[1]=  exact_case  ')
+        result=build(b'[MFighter]\nUnknown[1]=wait_1HS_MFighter\nWaitAnimName[1]=exact_case')
         self.assertIn('Unknown[1]', result['unverifiedSelectionKeys'])
         self.assertNotIn('Unknown', result['families'][1]['fields'])
-        self.assertEqual(result['families'][1]['fields']['WaitAnimName']['value'],'  exact_case  ')
+        self.assertEqual(result['families'][1]['fields']['WaitAnimName']['value'],'exact_case')
+
+    def test_a_name_with_leading_whitespace_is_refused_as_unresolved(self):
+        with self.assertRaisesRegex(FormatError,'leading whitespace is unresolved'): build(b'[MFighter]\nWaitAnimName[1]=  exact_case  ')
 
     def test_wrong_source_or_class_hash_and_class_enum_mismatch_are_rejected(self):
         raw=encrypted(b'[MFighter]\nWaitAnimName[1]=x')
@@ -154,12 +157,12 @@ class AnimationFamiliesTests(unittest.TestCase):
             self.assertEqual(result['references'][0]['status'],'ambiguous')
             self.assertEqual(len(result['references'][0]['matchingExportedClips']),2)
 
-    def test_reference_resolution_does_not_trim_parse_or_alias_unreviewed_reference_syntax(self):
-        metadata=build(b'[MFighter]\nWaitAnimName[1]= Wait \nAtk01AnimName[1]=Fighter.Attack\nUnknown[1]=Wait')
+    def test_reference_resolution_does_not_parse_or_alias_unreviewed_reference_syntax(self):
+        metadata=build(b'[MFighter]\nAtk01AnimName[1]=Fighter.Attack\nUnknown[1]=Wait')
         result=resolve_animation_references(metadata,['Wait','Fighter.Attack'])
-        self.assertEqual(result['referenceCount'],2)
-        self.assertEqual(result['counts']['unsupported-syntax'],2)
-        self.assertEqual(result['references'][0]['reference'],' Wait ')
+        self.assertEqual(result['referenceCount'],1)
+        self.assertEqual(result['counts']['unsupported-syntax'],1)
+        self.assertEqual(result['references'][0]['reference'],'Fighter.Attack')
         self.assertEqual(result['references'][0]['matchingExportedClips'],[])
 
     def test_reference_resolution_empty_export_reports_missing_and_invalid_names_fail(self):
@@ -189,6 +192,52 @@ class AnimationFamiliesTests(unittest.TestCase):
         self.assertEqual(rows['Atk01AnimRate[1]']['value'],'0.8333')
         self.assertEqual(rows['DeathAnimName[1]']['selectionPath'],'unverified')
         self.assertEqual(result,build_animation_families(raw,source=result['source'],section='MFighter',class_defaults=copy.deepcopy(defaults),class_script_bytes=script))
+
+
+class LocalizationSectionRecordTests(unittest.TestCase):
+    def test_sections_and_keys_match_without_case_and_the_last_row_is_effective(self):
+        rows=section_records(b'[fmagic]\nSpAtk13AnimName[3]=first\nspatk13animname[3]=last\n','FMagic')
+        self.assertEqual(rows[0]['supersededBy'],{'line':3,'payloadByteOffset':rows[1]['payloadByteOffset']})
+        self.assertNotIn('supersededBy',rows[1])
+        self.assertEqual(rows[1]['value'],'last')
+
+    def test_a_repeated_section_continues_the_first_and_its_later_row_wins(self):
+        rows=section_records(b'[FMagic]\nKey=first\nOther=kept\n[Between]\nKey=other\n[FMAGIC]\nKey=last\n','FMagic')
+        self.assertEqual([(row['key'],row['value'],row['line']) for row in rows],[('Key','first',2),('Other','kept',3),('Key','last',7)])
+        self.assertEqual(rows[0]['supersededBy']['line'],7)
+
+    def test_a_name_ends_at_its_first_space_or_tab(self):
+        result=build(b'[MFighter]\nWaitAnimName[1]=walk\t\t\nAtk01AnimName[1]=run    \t\n')
+        fields=result['families'][1]['fields']
+        self.assertEqual((fields['WaitAnimName']['value'],fields['Atk01AnimName']['value']),('walk','run'))
+        rows={row['key']:row['value'] for row in result['records']}
+        self.assertEqual(rows,{'WaitAnimName[1]':'walk\t\t','Atk01AnimName[1]':'run    \t'})
+        coverage=resolve_animation_references(result,['walk','run'])
+        self.assertEqual([reference['reference'] for reference in coverage['references']],['walk','run'])
+        self.assertEqual(coverage['counts']['exact'],2)
+
+    def test_an_empty_last_name_row_keeps_the_class_default_and_no_earlier_row_comes_back(self):
+        result=build(b'[MFighter]\nWaitAnimName[1]=wait_1HS_MFighter\nWaitAnimName[1]=\n')
+        self.assertNotIn('WaitAnimName',result['families'][1]['fields'])
+        self.assertEqual(result['records'][0]['supersededBy']['line'],3)
+        self.assertEqual(resolve_animation_references(result,['wait_1HS_MFighter'])['referenceCount'],0)
+
+    def test_one_surrounding_quote_pair_is_dropped_and_an_unpaired_quote_is_refused(self):
+        self.assertEqual(section_records(b'[FMagic]\nKey="x"\n','FMagic')[0]['value'],'x')
+        self.assertEqual(section_records(b'[FMagic]\nKey=""\n','FMagic')[0]['value'],'')
+        for payload in (b'[FMagic]\nKey="x\n',b'[FMagic]\nKey=x"\n',b'[FMagic]\nKey="\n'):
+            with self.subTest(payload=payload), self.assertRaisesRegex(FormatError,'Unpaired localization value quote on line 2'):
+                section_records(payload,'FMagic')
+
+    def test_padded_indexes_and_spaces_around_a_key_are_refused(self):
+        for payload in (b'[FMagic]\nName[03]=x\n',b'[FMagic]\n Key=x\n',b'[FMagic]\nKey =x\n'):
+            with self.subTest(payload=payload), self.assertRaisesRegex(FormatError,'Unsupported localization assignment on line 2'):
+                section_records(payload,'FMagic')
+
+    def test_other_section_headers_follow_the_shared_header_grammar(self):
+        self.assertEqual(len(section_records(b'[Engine.Audio]\nA=x\n[FMagic]\nKey=x\n','FMagic')),1)
+        with self.assertRaisesRegex(FormatError,'Unsupported localization section header'):
+            section_records(b'[Engine[Audio]]\nA=x\n[FMagic]\nKey=x\n','FMagic')
 
 
 if __name__=='__main__': unittest.main()

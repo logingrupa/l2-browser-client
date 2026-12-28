@@ -1,9 +1,3 @@
-"""Exact ALAudio configuration/source joins, without native lookup emulation.
-
-This module does not execute client code or choose a world playback policy.
-Only exact full-object matches resolve. Group-less literals retain separate,
-explicitly non-resolved candidate identities for subsequent native research.
-"""
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +6,7 @@ import re
 import struct
 import zlib
 
-from native_animation_families import decode_localization111, section_records
+from native_animation_families import decode_localization111, localization_lines, section_records_when_present
 from native_catalog.ue2 import FormatError
 
 
@@ -43,11 +37,6 @@ def digest(data):
 
 
 def decode_config(data):
-    """Known111 forms only; the new envelope is accepted by exact source hash.
-
-    The generalized existing decoder retains its earlier strict footer gate.
-    No meaning is assigned to the observed opaque footer words10 and90.
-    """
     require(48 < len(data) <= MAX_CONFIG_BYTES, 'unsupported-config-size')
     require(data[:28] == 'Lineage2Ver111'.encode('utf-16le'), 'unsupported-config-framing')
     footer = struct.unpack('<5I', data[-20:])
@@ -61,8 +50,6 @@ def decode_config(data):
                 'unsupported-config-text-encoding')
         adapter = 'exact-ALAudio-25f4e583-Ver111-XOR0xAC-footer20'
     else:
-        # Known ordinary footer form, including its own CRC/text checks.
-        # An altered copy of the new observed form intentionally fails here.
         decoded = decode_localization111(data)
         adapter = 'native_animation_families.decode_localization111'
     return decoded, {'adapter': adapter, 'wrapper': 'Lineage2Ver111',
@@ -75,48 +62,23 @@ def decode_config(data):
 
 
 def selected_records(decoded):
-    """Select an unchanged target slice, preserving original byte/line offsets.
-
-    Unrelated dotted section names are not interpreted by the animation parser.
-    Duplicate targets and malformed selected assignments still fail closed.
-    Lines use Python bytes.splitlines: CRCRLF is two line boundaries, explicitly
-    different from editors which may display it as one line.
-    """
-    starts, offset = [], 0
-    lines = decoded.splitlines(keepends=True)
-    for line_number, raw in enumerate(lines, 1):
-        stripped = raw.rstrip(b'\r\n').strip()
-        if stripped.startswith(b'['):
-            match = re.fullmatch(rb'\[([^\[\]\r\n]+)\]', stripped)
-            require(match is not None, f'unsupported-section-header-at-byte-{offset}')
-            starts.append((offset, line_number, match.group(1)))
-        offset += len(raw)
-    targets = [index for index, item in enumerate(starts) if item[2].lower() == SECTION.lower().encode('ascii')]
-    require(len(targets) <= 1, 'duplicate-footstep-section')
-    if not targets:
+    records = section_records_when_present(decoded, SECTION)
+    if records is None:
         return [], None
-    index = targets[0]
-    start, first_line, _ = starts[index]
-    finish = starts[index+1][0] if index+1 < len(starts) else len(decoded)
-    selected = decoded[start:finish]
-    # section_records rejects empty sections. Treat an actually empty one as
-    #24 missing keys, while rejecting malformed text through the shared parser.
-    noncomment = [line.strip() for line in selected.splitlines()[1:]
-                  if line.strip() and not line.strip().startswith(b';')]
-    records = section_records(selected, SECTION) if noncomment else []
     for record in records:
-        record['payloadByteOffset'] += start
-        record['line'] += first_line-1
         record['encodedFileByteOffset'] = 28+record['payloadByteOffset']
-        begin = record['payloadByteOffset']
-        require(decoded[begin:begin+len(record['rawLine'])] == record['rawLine'].encode('ascii'),
-                'rebased-raw-line-mismatch')
-    return records, {'startByte': start, 'bytes': finish-start, 'sha256': digest(selected),
-        'firstLine': first_line, 'lineDefinition': 'bytes.splitlines; CRCRLF counts as two boundaries'}
+    return records, {'slices': section_slices(decoded), 'lineDefinition': 'bytes.splitlines; CRCRLF counts as two boundaries'}
+
+
+def section_slices(decoded):
+    headers = [line for line in localization_lines(decoded) if line['header'] is not None]
+    finishes = [line['payloadByteOffset'] for line in headers[1:]] + [len(decoded)]
+    return [{'startByte': line['payloadByteOffset'], 'bytes': finish-line['payloadByteOffset'],
+             'sha256': digest(decoded[line['payloadByteOffset']:finish]), 'firstLine': line['line']}
+            for line, finish in zip(headers, finishes) if line['header'].lower() == SECTION.lower().encode('ascii')]
 
 
 def strict_reference(value):
-    # Do not strip whitespace, quotes, a Sound'...' wrapper or add a group.
     return value if REFERENCE.fullmatch(value) is not None else None
 
 
@@ -134,7 +96,6 @@ def object_match(package, reference):
         if matches[0]['className'] != 'Sound':
             return 'wrong-object-class', matches[0], []
         return 'resolved', matches[0], []
-    # Diagnostic only: retain full canonical identities but never select them.
     leaf = reference.split('.')[-1].casefold()
     candidates = [{'object': row['object'], 'exportIndex': row['exportIndex'], 'className': row['className']}
                   for row in package.exports if row['object'].split('.')[-1].casefold() == leaf]

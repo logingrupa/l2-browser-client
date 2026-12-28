@@ -1,4 +1,3 @@
-"""Admit identical native assignments without inventing duplicate precedence."""
 import copy
 import hashlib
 import json
@@ -15,26 +14,25 @@ from native_catalog.ue2 import FormatError
 from test_native_animation_families import SCRIPT, build, digest, encrypted, evidence
 
 
-class IdenticalAnimationAssignmentTests(unittest.TestCase):
-    def test_retains_both_physical_records_with_exact_crlf_bytes(self):
+class RepeatedAnimationAssignmentTests(unittest.TestCase):
+    def test_both_physical_records_stay_with_exact_crlf_bytes_and_the_earlier_names_the_last(self):
         header = b"[MFighter]\r\n"
         assignment = b"WaitAnimName[1]=wait_1HS_MFighter\r\n"
         payload = header + assignment + assignment
         rows = section_records(payload, "MFighter")
-        self.assertEqual(len(rows), 2)
         self.assertEqual([row["line"] for row in rows], [2, 3])
-        self.assertEqual([row["payloadByteOffset"] for row in rows],
-                         [len(header), len(header) + len(assignment)])
-        self.assertNotIn("identicalDuplicateOf", rows[0])
-        self.assertEqual(rows[1]["identicalDuplicateOf"],
-                         {"line": 2, "payloadByteOffset": len(header)})
+        self.assertEqual([row["payloadByteOffset"] for row in rows], [len(header), len(header) + len(assignment)])
+        self.assertEqual(rows[0]["supersededBy"], {"line": 3, "payloadByteOffset": len(header) + len(assignment)})
+        self.assertNotIn("supersededBy", rows[1])
         for row in rows:
-            self.assertEqual(row["rawLineHex"], assignment.hex())
+            self.assertNotIn("rawLineHex", row)
+            self.assertNotIn("identicalDuplicateOf", row)
             start = row["payloadByteOffset"]
-            self.assertEqual(payload[start:start + len(assignment)], bytes.fromhex(row["rawLineHex"]))
+            self.assertEqual(payload[start:start + len(assignment)], assignment)
             self.assertEqual(row["value"], "wait_1HS_MFighter")
+        self.assertEqual(build(payload)["families"][1]["fields"]["WaitAnimName"]["line"], 3)
 
-    def test_three_separated_copies_keep_first_binding_and_all_source_lines(self):
+    def test_three_separated_copies_bind_the_last_row_and_every_earlier_row_names_it(self):
         header = b"[MFighter]\r\n"
         assignment = b"WaitAnimName[1]=wait_1HS_MFighter\r\n"
         between = b"; preserved source spacing\r\n\r\n"
@@ -43,82 +41,84 @@ class IdenticalAnimationAssignmentTests(unittest.TestCase):
         rows = result["records"]
         self.assertEqual([row["line"] for row in rows], [2, 5, 6])
         field = result["families"][1]["fields"]["WaitAnimName"]
-        self.assertEqual(field["line"], 2)
-        self.assertEqual(field["sourceLines"], [2, 5, 6])
-        self.assertEqual(field["value"], "wait_1HS_MFighter")
-        self.assertEqual(result["identicalDuplicates"], [
-            {"key": "WaitAnimName[1]", "firstLine": 2, "line": row["line"],
-             "firstPayloadByteOffset": len(header), "payloadByteOffset": row["payloadByteOffset"],
-             "rawLineHex": assignment.hex()}
-            for row in rows[1:]
-        ])
-        for row in rows[1:]:
-            self.assertEqual(row["identicalDuplicateOf"],
-                             {"line": 2, "payloadByteOffset": len(header)})
+        self.assertEqual((field["line"], field["value"]), (6, "wait_1HS_MFighter"))
+        self.assertNotIn("sourceLines", field)
+        self.assertNotIn("identicalDuplicates", result)
+        for row in rows[:2]:
+            self.assertEqual(row["supersededBy"], {"line": 6, "payloadByteOffset": rows[2]["payloadByteOffset"]})
+        self.assertNotIn("supersededBy", rows[2])
 
-    def test_equal_parsed_values_are_insufficient_when_source_rows_differ(self):
+    def test_a_differing_later_row_wins_and_unanswered_key_spellings_stay_refused(self):
         original = b"WaitAnimName[1]=wait_1HS_MFighter\r\n"
-        alternatives = {
-            "conflicting-value": b"WaitAnimName[1]=different\r\n",
-            "key-case": b"waitanimname[1]=wait_1HS_MFighter\r\n",
+        last_row_wins = {
+            "conflicting-value": (b"WaitAnimName[1]=different\r\n", "different"),
+            "key-case": (b"waitanimname[1]=wait_1HS_MFighter\r\n", "wait_1HS_MFighter"),
+            "value-spacing": (b"WaitAnimName[1]=wait_1HS_MFighter \r\n", "wait_1HS_MFighter"),
+            "line-feed-only": (b"WaitAnimName[1]=wait_1HS_MFighter\n", "wait_1HS_MFighter"),
+            "no-line-terminator": (b"WaitAnimName[1]=wait_1HS_MFighter", "wait_1HS_MFighter"),
+        }
+        for label, (alternative, value) in last_row_wins.items():
+            with self.subTest(case=label):
+                result = build(b"[MFighter]\r\n" + original + alternative)
+                [field] = result["families"][1]["fields"].values()
+                self.assertEqual((field["value"], field["line"]), (value, 3))
+                self.assertEqual(result["records"][0]["supersededBy"]["line"], 3)
+        refused = {
             "numeric-alias": b"WaitAnimName[01]=wait_1HS_MFighter\r\n",
             "leading-space": b" WaitAnimName[1]=wait_1HS_MFighter\r\n",
             "key-spacing": b"WaitAnimName[1] =wait_1HS_MFighter\r\n",
-            "value-spacing": b"WaitAnimName[1]=wait_1HS_MFighter \r\n",
-            "line-feed-only": b"WaitAnimName[1]=wait_1HS_MFighter\n",
-            "no-line-terminator": b"WaitAnimName[1]=wait_1HS_MFighter",
         }
-        for label, alternative in alternatives.items():
-            with self.subTest(case=label), self.assertRaisesRegex(FormatError, "Duplicate localization key/index"):
+        for label, alternative in refused.items():
+            with self.subTest(case=label), self.assertRaisesRegex(FormatError, "Unsupported localization assignment on line 3"):
                 build(b"[MFighter]\r\n" + original + alternative)
 
-    def test_unique_output_stays_byte_equivalent_to_before_duplicate_fix(self):
+    def test_unique_output_stays_byte_equivalent_to_before_the_last_row_rule(self):
         payload = (b"[MFighter]\r\nWaitAnimName[1]=wait_1HS_MFighter\r\n"
                    b"Atk01AnimRate[1]=0.833300\r\nUnknown[0]=raw_value  \r\n")
         result = build(payload)
         canonical = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
-        # Captured from the unchanged reader before the duplicate admission edit.
         self.assertEqual(hashlib.sha256(canonical).hexdigest(),
                          "f2b66258aefba557c5ab85473833fe3269227b268ae4d0a806677ba539c3ecf0")
         self.assertNotIn("identicalDuplicates", result)
-        self.assertTrue(all("rawLineHex" not in row and "identicalDuplicateOf" not in row
-                            for row in result["records"]))
+        self.assertTrue(all("supersededBy" not in row for row in result["records"]))
         self.assertNotIn("sourceLines", result["families"][1]["fields"]["WaitAnimName"])
 
-    def test_unknown_identical_assignments_stay_unverified(self):
+    def test_a_repeated_unknown_assignment_is_one_unverified_key(self):
         assignment = b"UnresolvedAction[0]=Native_Unknown\n"
         result = build(b"[MFighter]\n" + assignment + assignment)
         self.assertEqual(len(result["records"]), 2)
         self.assertTrue(all(row["selectionPath"] == "unverified" for row in result["records"]))
-        self.assertEqual(result["unverifiedSelectionKeys"], ["UnresolvedAction[0]", "UnresolvedAction[0]"])
+        self.assertEqual(result["unverifiedSelectionKeys"], ["UnresolvedAction[0]"])
         self.assertTrue(all(family["fields"] == {} for family in result["families"]))
-        self.assertEqual(len(result["identicalDuplicates"]), 1)
+        self.assertNotIn("identicalDuplicates", result)
 
-    def test_physical_duplicate_references_are_not_coalesced_or_mutated(self):
+    def test_reference_resolution_reads_the_last_row_only_and_does_not_mutate_the_metadata(self):
         assignment = b"WaitAnimName[1]=wait_1HS_MFighter\n"
         metadata = build(b"[MFighter]\n" + assignment + assignment)
         before = copy.deepcopy(metadata)
         coverage = resolve_animation_references(metadata, ["wait_1HS_MFighter"])
-        self.assertEqual(coverage["referenceCount"], 2)
-        self.assertEqual(coverage["counts"]["exact"], 2)
-        self.assertEqual([row["line"] for row in coverage["references"]], [2, 3])
+        self.assertEqual(coverage["referenceCount"], 1)
+        self.assertEqual(coverage["counts"]["exact"], 1)
+        self.assertEqual([row["line"] for row in coverage["references"]], [3])
         self.assertEqual(metadata, before)
 
-    def test_repeated_section_and_nonselected_rows_are_not_merged(self):
+    def test_a_repeated_section_merges_and_other_sections_are_not_read(self):
         row = b"WaitAnimName[1]=wait_1HS_MFighter\n"
-        with self.assertRaisesRegex(FormatError, "Duplicate localization section"):
-            build(b"[MFighter]\n" + row + b"[MFighter]\n" + row)
+        merged = build(b"[MFighter]\n" + row + b"[mfighter]\n" + row)
+        self.assertEqual([record["line"] for record in merged["records"]], [2, 4])
+        self.assertEqual(merged["records"][0]["supersededBy"]["line"], 4)
+        self.assertEqual(merged["families"][1]["fields"]["WaitAnimName"]["line"], 4)
         selected = build(b"[Other]\n" + row + b"[MFighter]\n" + row + b"[Later]\n" + row)
         self.assertEqual(len(selected["records"]), 1)
-        self.assertNotIn("identicalDuplicates", selected)
+        self.assertNotIn("supersededBy", selected["records"][0])
 
-    def test_duplicate_admission_does_not_bypass_record_limit(self):
+    def test_repeated_rows_do_not_bypass_the_record_limit(self):
         row = b"UnresolvedAction[0]=Native_Unknown\n"
         self.assertEqual(len(section_records(b"[MFighter]\n" + row * 4096, "MFighter")), 4096)
         with self.assertRaisesRegex(FormatError, "Too many localization assignments"):
             section_records(b"[MFighter]\n" + row * 4097, "MFighter")
 
-    def test_duplicate_source_still_requires_original_hash_and_valid_crc(self):
+    def test_a_repeated_row_source_still_requires_the_original_hash_and_a_valid_crc(self):
         row = b"WaitAnimName[1]=wait_1HS_MFighter\n"
         raw = encrypted(b"[MFighter]\n" + row + row)
         kwargs = {"section": "MFighter", "class_defaults": evidence(), "class_script_bytes": SCRIPT}
@@ -136,7 +136,7 @@ ORACLE = ROOT / "artifacts/native-parity/research/unified-asset-batch-20261107/n
 
 @unittest.skipUnless(SOURCE.is_file() and ORACLE.is_file() and (CLASS / "defaults.json").is_file()
                      and (CLASS / "scripts/Engine.Pawn.uc").is_file(), "Pinned FFighter source/evidence unavailable")
-class OriginalFemaleFamilyDuplicateTests(unittest.TestCase):
+class OriginalFemaleFamilyRepeatedRowTests(unittest.TestCase):
     def test_all_original_physical_rows_join_to_independent_source_oracle(self):
         source = SOURCE.read_bytes()
         oracle = json.loads(ORACLE.read_bytes())
@@ -162,17 +162,15 @@ class OriginalFemaleFamilyDuplicateTests(unittest.TestCase):
                 exact = bytes.fromhex(original["rawLineHex"])
                 encrypted_span = source[start:start + len(exact)]
                 self.assertEqual(bytes(value ^ 0xAC for value in encrypted_span), exact)
-        duplicated = [row for row in result["records"] if row["key"] == "SpAtk05AnimName[0]"]
-        self.assertEqual([row["line"] for row in duplicated], [453, 454])
-        self.assertEqual([row["payloadByteOffset"] for row in duplicated], [15333, 15375])
-        raw_line = b"SpAtk05AnimName[0]=Social_dance_FFighter\r\n"
-        self.assertEqual([row["rawLineHex"] for row in duplicated], [raw_line.hex()] * 2)
-        self.assertNotIn("identicalDuplicateOf", duplicated[0])
-        self.assertEqual(duplicated[1]["identicalDuplicateOf"], {"line": 453, "payloadByteOffset": 15333})
-        self.assertEqual(result["identicalDuplicates"], [{
-            "key": "SpAtk05AnimName[0]", "firstLine": 453, "line": 454,
-            "firstPayloadByteOffset": 15333, "payloadByteOffset": 15375, "rawLineHex": raw_line.hex(),
-        }])
+        repeated = [row for row in result["records"] if row["key"] == "SpAtk05AnimName[0]"]
+        self.assertEqual([row["line"] for row in repeated], [453, 454])
+        self.assertEqual([row["payloadByteOffset"] for row in repeated], [15333, 15375])
+        self.assertEqual(repeated[0]["supersededBy"], {"line": 454, "payloadByteOffset": 15375})
+        self.assertNotIn("supersededBy", repeated[1])
+        self.assertNotIn("identicalDuplicates", result)
+        social = result["families"][0]["fields"]["SpAtk05AnimName"]
+        self.assertEqual((social["line"], social["value"]), (454, "Social_dance_FFighter"))
+        self.assertNotIn("sourceLines", social)
         self.assertEqual(len(result["baseClassGetters"]), 62)
         self.assertEqual(result["families"][1]["fields"]["Atk01AnimName"]["value"], "Atk01_1HS_FFighter")
 

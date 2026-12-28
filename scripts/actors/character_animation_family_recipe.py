@@ -10,7 +10,7 @@ import json
 import re
 
 from actors.pinned_answer_files import pinned_bytes, require_lock_equal, sha256_hex
-from native_animation_families import decode_localization111
+from native_animation_families import decode_localization111, effective_records, imported_localized_name, section_records
 from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import replace_file
 from reference_client_guard import require_reference_client
@@ -38,8 +38,6 @@ PROVEN_STATUS = 'proven'
 ROOT_MESH_ANIMATION_FACT_PREFIX = "- The root mesh's animation is bound through "
 FACTS_DATE = re.compile(r'^# .*\((\d{4}-\d{2}-\d{2})\)$', re.MULTILINE)
 FACTS_WORKFLOW = re.compile(r'\bwf_[0-9a-f]{8}-[0-9a-f]{3}\b')
-SECTION_HEADER = re.compile(r'^\[([A-Za-z_][A-Za-z_0-9]*)\]$')
-ARRAY_ASSIGNMENT = re.compile(r'^\s*([A-Za-z_][A-Za-z_0-9]*)\[([0-9]+)\]\s*=(\S*)\s*$')
 SOURCE_ROW_IDENTITY = 'line-{}'
 CHARACTER_ANIMATION_FAMILY_RECIPE_DESCRIPTION = (
     'Generate recipes/actors/character-animation-families.json from the verified RM-7 player animation answer, the verified character '
@@ -144,23 +142,14 @@ def absent_value_rule(answer):
     return {'effectiveFName': throw['effectiveFName'], 'effectiveFNameIndex': throw['effectiveFNameIndex'], 'fallbackWeaponIndex': None}
 
 
-def section_family_assignments(localization_lines, section, families):
+def section_family_assignments(decoded_localization, section, families):
     canonical_families = {family.casefold(): family for family in families}
-    assignments, active, found = {}, False, 0
-    for line_number, raw_line in enumerate(localization_lines, 1):
-        header = SECTION_HEADER.fullmatch(raw_line.strip())
-        if header:
-            active = header[1].casefold() == section.casefold()
-            found += int(active)
-            continue
-        assignment = ARRAY_ASSIGNMENT.fullmatch(raw_line) if active else None
-        family = canonical_families.get(assignment[1].casefold()) if assignment else None
-        if family is None:
-            continue
-        key, value = (family, int(assignment[2])), assignment[3]
-        require(assignments.get(key, (value,))[0] == value, f'section {section} repeats {family}[{key[1]}] with another value')
-        assignments.setdefault(key, (value, line_number))
-    require(found == 1, f'the localization holds {found} [{section}] sections')
+    assignments = {}
+    for row in effective_records(section_records(decoded_localization, section)):
+        family = canonical_families.get(row['arrayName'].casefold())
+        name = imported_localized_name(row['value']) if family is not None and row['index'] is not None else None
+        if name is not None:
+            assignments[(family, row['index'])] = (name, row['line'])
     return assignments
 
 
@@ -180,11 +169,11 @@ def weapon_slot_families(assignments, families, weapon_index, weapon_type, answe
 
 
 def mesh_type_animation_families(localization_payload, answer, mesh_types, weapon_types, families, absent_rule):
-    localization_lines = decode_localization111(localization_payload).decode('ascii').splitlines()
+    decoded_localization = decode_localization111(localization_payload)
     profiles = answer_profiles_by_slot(answer, mesh_types, weapon_types)
     rows = []
     for mesh_type in mesh_types:
-        assignments = section_family_assignments(localization_lines, mesh_type['section'], families)
+        assignments = section_family_assignments(decoded_localization, mesh_type['section'], families)
         require(all(index < len(weapon_types) for _, index in assignments), f'section {mesh_type["section"]} holds a family key outside the weapon types')
         rows.append({**mesh_type, 'weaponTypes': [weapon_slot_families(assignments, families, index, weapon_type,
                                                                        profiles[(mesh_type['meshType'], index)], absent_rule)

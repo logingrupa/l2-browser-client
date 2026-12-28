@@ -150,13 +150,18 @@ class CharacterAnimationFamilyRecipeTests(unittest.TestCase):
         with self.assertRaisesRegex(CharacterAnimationFamilyRecipeError, 'remaps an absent weapon slot'):
             self.document(answer=answer)
 
-    def test_a_family_key_repeated_with_another_value_is_refused_and_a_repeated_key_outside_the_families_is_not_read(self):
+    def test_a_family_key_repeated_with_another_value_takes_the_last_row_and_a_repeated_key_outside_the_families_is_not_read(self):
         self.assertEqual(len(self.document()['meshTypes']), 2)
-        conflicting = encoded_localization(LOCALIZATION_TEXT + 'WaitAnimName[1]=other_1HS_FFighter\r\n')
-        conflicting_sha256 = hashlib.sha256(conflicting).hexdigest()
-        lock = SyntheticLock({'system/lineagewarrior.int': conflicting_sha256, 'system/engine.dll': ENGINE_SHA256})
-        with self.assertRaisesRegex(CharacterAnimationFamilyRecipeError, r'repeats WaitAnimName\[1\] with another value'):
-            self.document(conflicting, lock, synthetic_answer(conflicting_sha256))
+        repeated = encoded_localization(LOCALIZATION_TEXT + 'waitanimname[1]=other_1HS_FFighter\r\n')
+        repeated_sha256 = hashlib.sha256(repeated).hexdigest()
+        lock = SyntheticLock({'system/lineagewarrior.int': repeated_sha256, 'system/engine.dll': ENGINE_SHA256})
+        answer = synthetic_answer(repeated_sha256)
+        answer['perMeshTypeAndWeaponType'][4]['values']['WaitAnimName'] = {'value': 'other_1HS_FFighter', 'sourceRows': [{'id': 'line-13'}],
+                                                                          'effectiveFName': 'other_1HS_FFighter'}
+        slot = self.document(repeated, lock, answer)['meshTypes'][1]['weaponTypes'][1]
+        self.assertEqual((slot['values']['WaitAnimName'], slot['lines']['WaitAnimName']), ('other_1HS_FFighter', 13))
+        with self.assertRaisesRegex(CharacterAnimationFamilyRecipeError, r'FFighter WaitAnimName\[1\] differs from the answer'):
+            self.document(repeated, lock, synthetic_answer(repeated_sha256))
 
     def test_decoded_values_that_differ_from_the_answer_counts_are_refused(self):
         answer = synthetic_answer(self.localization_sha256)
