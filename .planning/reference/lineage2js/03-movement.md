@@ -261,7 +261,7 @@ A zero-extent ray runs from the camera through the pixel into the same collision
 | movement.fallingReadsVolume | volume values versus constants | `lineage2js/src/physics/components/pawn-movement-component.ts:927, 1046` | unknown | constants |
 | movement.accelRate | 2048, direction only | `lineage2js/src/physics/components/pawn-movement-component.ts:88, 418-420` | ue2-data | class default |
 | movement.calcVelocity | no acceleration ramp | `lineage2js/src/physics/components/pawn-movement-component.ts:461-481`; `src/world/NativeSliceAdapter.ts:6-7` cites APawn::calcVelocity 0x10639950 | unconfirmed | reference |
-| movement.runStart | `MoveTimer > WalkAnimFrameInMove / 30` | `lineage2js/src/physics/components/pawn-movement-component.ts:1744-1751`; `src/world/NativeSliceAdapter.ts:11-12` cites APawn::GetCurSpeed 0x1061eaf0 | unconfirmed | reference |
+| movement.runStart | `MoveTimer > WalkAnimFrameInMove / 30` | `lineage2js/src/physics/components/pawn-movement-component.ts:1744-1751`; RW-2 q1 (`rea-out/20261228-run-wait-rw2`): WalkAnimFrameInMove from chargrp walkanimframe at spawn, double 0x1089d2f0 = 30.0, GetCurSpeed 0x1061eaf0 reads the same fields; owner `src/scene/world/movement/core/pawnRunStart.ts` | confirmed-interlude | served chargrp |
 | movement.notRotationMovingSpeed | `GroundMinSpeed * 2/3` | `lineage2js/src/physics/components/pawn-movement-component.ts:1741` | unconfirmed | reference |
 | movement.yawRate | 90000/s rounded (local), 65000/s truncated | `lineage2js/src/physics/components/pawn-movement-component.ts:90-91, 1280` | unconfirmed | reference |
 | movement.waterlineProbe | `centre + 13` | `lineage2js/src/physics/components/pawn-movement-component.ts:94, 1146, 1186` | unconfirmed | reference |
