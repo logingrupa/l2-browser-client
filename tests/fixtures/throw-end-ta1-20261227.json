@@ -38,7 +38,7 @@
   "tick": 1261,
   "onAttackReturn": { "clip": "AtkWait_1HS_MFighter", "frame": 0.05923377349972725 },
   "nActionProcessEnter": { "returnVA": "0x105d2fd0", "clip": "AtkWait_1HS_MFighter", "frame": 0.06055281311273575 },
-  "nActionProcessLeave": { "action": 1, "attackState": 3, "totalShots": 1, "targetHeld": true, "clip": "Atk03_1HS_MFighter", "frame": -0.021739130839705467, "rate": 0.97826087474823 }
+  "nActionProcessLeave": { "action": 1, "attackState": 3, "totalShots": 1, "targetHeld": true, "clip": "Atk03_1HS_MFighter", "frame": -0.021739130839705467, "lastFrame": 0.97826087474823 }
  },
  "attackShotOrHitDuringThrow": 0,
  "attackShotOrHitDuringSword": 2

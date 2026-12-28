@@ -51,9 +51,10 @@ describe("GameWorldAdapter contract", () => {
       .toEqualTypeOf<{ readonly type: "attack"; readonly attackerId: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }>();
   });
 
-  it("carries AutoAttackStart and AutoAttackStop with the attacker only, and the served moveMultiplier on the entity", () => {
+  it("carries AutoAttackStart and AutoAttackStop with the attacker only, and the served attackSpeedRate and moveMultiplier on the entity", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "auto-attack-start" }>>().toEqualTypeOf<{ readonly type: "auto-attack-start"; readonly entityId: string }>();
     expectTypeOf<Extract<WorldEvent, { readonly type: "auto-attack-stop" }>>().toEqualTypeOf<{ readonly type: "auto-attack-stop"; readonly entityId: string }>();
+    expectTypeOf<WorldEntity["attackSpeedRate"]>().toEqualTypeOf<number | undefined>();
     expectTypeOf<WorldEntity["moveMultiplier"]>().toEqualTypeOf<number | undefined>();
   });
 
@@ -64,7 +65,8 @@ describe("GameWorldAdapter contract", () => {
     adapter.dispatch({ type: "set-auto-attack", active: "yes" } as unknown as WorldCommand);
     adapter.dispatch({ type: "set-auto-attack", active: false });
     expect(receivedEvents).toEqual([{ type: "auto-attack-start", entityId: "local-player" }, { type: "auto-attack-stop", entityId: "local-player" }]);
-    expect(adapter.getInitialState().find(entity => entity.id === "local-player")?.moveMultiplier).toBeUndefined();
+    expect(adapter.getInitialState().find(entity => entity.id === "local-player")).not.toHaveProperty("moveMultiplier");
+    expect(adapter.getInitialState().find(entity => entity.id === "local-player")).not.toHaveProperty("attackSpeedRate");
     adapter.dispose();
   });
 

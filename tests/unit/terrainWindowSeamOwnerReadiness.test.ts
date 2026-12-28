@@ -21,7 +21,7 @@ const integrationFloorMissX = { desktop: -10.82, mobile: -0.38 };
 const frameSourceUnitsOf = { desktop: 16, mobile: 8 };
 const framesToMiss = 3;
 const localPlayerId = "local-player";
-const walkSpeeds = { walk: 80, run: 115 };
+const walkSpeeds = { walk: 80, run: 115, nonAttackSpeedRate: 1 };
 
 const eastCell = servedTerrainBorderCell(mainTileId, eastChunkId), westCell = servedTerrainBorderCell(westTileId, westChunkId);
 const eastOwnership = servedTerrainBorderOwnership(mainTileId, eastChunkId), westOwnership = servedTerrainBorderOwnership(westTileId, westChunkId);

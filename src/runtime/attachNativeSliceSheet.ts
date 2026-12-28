@@ -4,6 +4,7 @@ import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfi
 import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import type { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import type { PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
+import { validateLocationSpeedUnportedGap } from "../animation/pawnLocomotionNamedGaps";
 import { describePawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import { isNativeSliceAdapterWithSourcedSpeed, type NativeSliceAdapter, type NativeSliceAdapterWithSourcedSpeed } from "../world/NativeSliceAdapter";
 import type { EntityRegistry } from "../entities/EntityRegistry";
@@ -118,9 +119,14 @@ function movementSpeedVariable(adapter: NativeSliceAdapter, sourceUnitsPerMetre:
     return { name: "movement.speed", value: () => "speed-unresolved: move-local is refused", values: "no speed (no sourced server speed for this class)",
       source: speed.source, status: "unverified" };
   }
-  return { name: "movement.speed", value: () => `${(adapter.locomotionMode === "walk" ? speed.walkMetresPerSecond : speed.runMetresPerSecond).toFixed(2)} m/s in the next move record`,
-    values: `walk ${speed.walkMetresPerSecond.toFixed(2)} | run ${speed.runMetresPerSecond.toFixed(2)} m/s; run start: ${runStartDescription}`,
-    source: `${speed.source} ÷ sourceUnitsPerMetre ${sourceUnitsPerMetre}. Speeds are server data (no client file holds them); no acceleration ramp (APawn::calcVelocity).`,
+  const gapsText = () => adapter.localPlayerSpeedRateGaps.map(gap => `; ${gap.name}: ${gap.detail}`).join("");
+  return { name: "movement.speed",
+    value: () => `${(adapter.locomotionMode === "walk" ? speed.walkMetresPerSecond : speed.runMetresPerSecond).toFixed(2)} m/s in the next move record${gapsText()}`,
+    values: `packet walk ${speed.walkMetresPerSecond.toFixed(2)} | run ${speed.runMetresPerSecond.toFixed(2)} m/s; ground walk `
+      + `${(speed.walkMetresPerSecond * speed.moveMultiplier).toFixed(2)} | run ${(speed.runMetresPerSecond * speed.moveMultiplier).toFixed(2)} m/s `
+      + `at moveMultiplier ${speed.moveMultiplier.toFixed(2)}; run start: ${runStartDescription}`,
+    source: `${speed.source} ÷ sourceUnitsPerMetre ${sourceUnitsPerMetre}. Speeds are server data (no client file holds them). `
+      + `${validateLocationSpeedUnportedGap.name}: ${validateLocationSpeedUnportedGap.detail}`,
     status: "presentation" };
 }
 

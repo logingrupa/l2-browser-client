@@ -10,11 +10,12 @@ export interface PawnSpeeds {
   readonly swimRun: number | null;
   readonly flyWalk: number | null;
   readonly flyRun: number | null;
-  readonly nonAttackSpeedRate: number;
+  readonly nonAttackSpeedRate: number | null;
 }
 
 export type PawnSpeedEnvironment = "ground" | "water" | "air";
-export type PawnSpeedGap = "speed-unresolved" | ChargrpWalkAnimFrameUnservedGapName;
+export const moveMultiplierUnservedGapName = "move-multiplier-unserved";
+export type PawnSpeedGap = "speed-unresolved" | typeof moveMultiplierUnservedGapName | ChargrpWalkAnimFrameUnservedGapName;
 
 export interface PawnSpeedQuery {
   readonly speeds: PawnSpeeds;
@@ -57,9 +58,11 @@ function speedPhase(query: PawnSpeedQuery): "walk" | "run" | ChargrpWalkAnimFram
 export function currentPawnSpeed(query: PawnSpeedQuery): number | PawnSpeedGap {
   const phase = speedPhase(query);
   if (phase !== "walk" && phase !== "run") return phase;
+  const { nonAttackSpeedRate } = query.speeds;
+  if (nonAttackSpeedRate === null) return moveMultiplierUnservedGapName;
   const [walkSpeed, runSpeed] = walkAndRunSpeeds(query.speeds, query.environment);
   const speed = phase === "run" ? runSpeed : walkSpeed;
-  return speed === null ? "speed-unresolved" : Math.fround(speed * query.speeds.nonAttackSpeedRate);
+  return speed === null ? "speed-unresolved" : Math.fround(speed * nonAttackSpeedRate);
 }
 
 function offsetToDestination(location: Vector3, destination: Vector3, measuresVertical: boolean): Vector3 {

@@ -37,7 +37,7 @@ function presenterOn(world: CollisionWorld) {
 }
 
 const groundMoveEvent = (origin: SourcePosition, destination: SourcePosition): WorldEvent => ({
-  type: "move", entityId: localPlayerId, origin, destination, moveType: 0, speeds: { walk: 80, run: 115 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
+  type: "move", entityId: localPlayerId, origin, destination, moveType: 0, speeds: { walk: 80, run: 115, nonAttackSpeedRate: 1 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
 });
 
 describe("movement presenter walk trace", () => {

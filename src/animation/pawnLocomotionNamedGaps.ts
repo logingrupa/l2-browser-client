@@ -1,3 +1,4 @@
+import { moveMultiplierUnservedGapName } from "../scene/world/movement/core/pawnVelocity";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import { throwAttackEndAnswers } from "./meleeAttackAction";
 
@@ -27,9 +28,10 @@ export const constructionClipProfileWaitIndexZeroGap: PawnLocomotionNamedGap = {
     + "The profile binds that alias to WaitAnimName[0], the hand family (aliasEvidence key WaitAnimName[0], APawn::GetWaitAnimName 0x103416e0), "
     + "not to WaitAnimName[CurWeaponType]; what channel 0 holds when a pawn is created before its weapon type is known is not traced." };
 
-export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: "move-multiplier-unserved", detail: "Every ordinary ground PlayAnim rate "
+export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: moveMultiplierUnservedGapName, detail: "Every ordinary ground PlayAnim rate "
   + "multiplies pawn +0x6b4, which UserInfo copies from User +0x1c4 as a float (0x104973b0, 0x104964ff, 0x10435525; q3.json 09f3c723). No server has "
-  + "sent moveMultiplier for this pawn, so run, walk, wait and turn clips play at their source rate." };
+  + "sent moveMultiplier for this pawn, so run, walk, wait and turn clips play at their source rate, and its move is held, since the pawn tick "
+  + "scales every walk and run speed by +0x6b4 (rea-deliveries/20261228-ground-speed-spd1 q1.json 6f2ed4ec, 0x105d40a2)." };
 
 export const runAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn-run-anim-rate-unserved", detail: "GetRunAnimRate 0x1061fe20 reads "
   + "RunAnimRate[CurWeaponType] at pawn +0x1180 (1 when 0); the served animation families carry clip names only, so the run rate stays unserved, "
@@ -85,3 +87,15 @@ export const spawnedNpcLocomotionUnportedGap: PawnLocomotionNamedGap = { name: "
 export const charInfoRunByteUntracedGap: PawnLocomotionNamedGap = { name: "pawn-charinfo-run-byte-untraced", detail: "CharInfo carries the run byte "
   + "that sets moveByte, which picks the walk or run gait of a remote pawn (asked in RW-2 q3); no server sends it, so a spawned character moves on "
   + "the gait its entity carries." };
+
+const groundSpeedAnswers = "rea-deliveries/20261228-ground-speed-spd1 (manifest 5011f8c7, Engine.dll 4dd2f63c)";
+
+export const validateLocationSpeedUnportedGap: PawnLocomotionNamedGap = { name: "validate-location-speed-unported", detail: "The pawn tick adds "
+  + "ValidateLocationSpeed +0x6d4 to the ground speed (0x105d40a2). AController::AddMoveTo 0x1056c2a0 sets it per move to (own distance - server "
+  + "distance) / T with T = server distance / GetCurSpeed × +0x6b4, so a pawn catches up with the server position, and to 0 when they agree. It needs "
+  + `real move packets (NET-04), so every move here runs at the scaled speed alone (${groundSpeedAnswers} q2.json b9139e58).` };
+
+export const spawnedPawnMoveRecordUnservedGap: PawnLocomotionNamedGap = { name: "spawned-pawn-move-record-unserved", detail: "No server sends a move "
+  + "record for a spawned character or NPC, so it stays where it spawned. A served move takes the same speed owner as the local player's move, the "
+  + "walk or run speed times the served moveMultiplier, and an NPC's npc_speed scales only its clips "
+  + `(${groundSpeedAnswers} q1.json 6f2ed4ec, q3.json 1343b45f).` };

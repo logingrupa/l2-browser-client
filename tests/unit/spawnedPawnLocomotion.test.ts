@@ -183,7 +183,7 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     const inspection = characterInspection(spawned, character.id);
     expect(inspection.weaponType).toBeNull();
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-weapon-type-unread",
-      "pawn-charinfo-run-byte-untraced"]));
+      "pawn-charinfo-run-byte-untraced", "spawned-pawn-move-record-unserved"]));
     expect(inspection.namedGaps.map(gap => gap.name)).not.toContain("pawn-locomotion-spawned-pawns-unported");
   });
 
@@ -194,7 +194,8 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     visual.animation.setState("run");
     visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run });
-    expect(spawned.inspection()).toEqual([{ entityId: spawnedNpc.id, pawn: "npc", namedGaps: [expect.objectContaining({ name: "pawn-locomotion-spawned-pawns-unported" })] }]);
+    expect(spawned.inspection()).toEqual([{ entityId: spawnedNpc.id, pawn: "npc", namedGaps: [
+      expect.objectContaining({ name: "pawn-locomotion-spawned-pawns-unported" }), expect.objectContaining({ name: "spawned-pawn-move-record-unserved" })] }]);
     expect(() => spawned.locomotionOfPawn(spawnedNpc.id, characterPackage)).toThrow(/did not spawn through the adapter as a character/);
     adapter.emit({ type: "despawn", entityId: spawnedNpc.id });
     expect(spawned.inspection()).toEqual([]);

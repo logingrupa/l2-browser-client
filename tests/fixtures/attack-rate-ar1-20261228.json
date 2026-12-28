@@ -1,0 +1,265 @@
+{
+  "source": "C:/laragon/l2b-orchestration/autonomous-roadmap/rea-deliveries/20261228-attack-rate-ar1 (Engine.dll 4dd2f63c); fields copied from attacks.json, q1.json and q3.json",
+  "files": {
+    "manifest.json": "2020ea89ce645b6c4eec89a45e192fc8c4f775f03cbf58ead9e2fca07a6dd79e",
+    "attacks.json": "0a521a9162794a519faae27729060923d9d7a38236a9fe593bc388f89b80b934",
+    "q1.json": "cd2a0f9f00cf47b4d9c7d44591358242136aba9d8631b9c444440b88d522907e",
+    "q3.json": "c8d18002743332e78930916a358e417d32a017f1cc06e46aa3ef9aa3a4d2b765"
+  },
+  "liveAttackAnimRates": {
+    "sword": {
+      "weaponType": 1,
+      "rates": [
+        0.833299994468689,
+        0.833299994468689,
+        0.833299994468689
+      ]
+    },
+    "sword, doubles 1.3 and 1.2": {
+      "weaponType": 1,
+      "rates": [
+        0.833299994468689,
+        0.833299994468689,
+        0.833299994468689
+      ]
+    },
+    "dual swords": {
+      "weaponType": 3,
+      "rates": [
+        0.833299994468689,
+        0.833299994468689,
+        0.833299994468689
+      ]
+    },
+    "bow": {
+      "weaponType": 5,
+      "rates": [
+        1.1110999584197998,
+        1.1110999584197998,
+        1.1110999584197998
+      ]
+    }
+  },
+  "attackAnimRateExceptions": [
+    {
+      "file": "lineagewarrior.int",
+      "section": "MFighter",
+      "key": "Atk01AnimRate[5]",
+      "value": "1.1111",
+      "line": 295
+    },
+    {
+      "file": "lineagewarrior.int",
+      "section": "MFighter",
+      "key": "Atk02AnimRate[5]",
+      "value": "1.1111",
+      "line": 296
+    },
+    {
+      "file": "lineagewarrior.int",
+      "section": "MFighter",
+      "key": "Atk03AnimRate[5]",
+      "value": "1.1111",
+      "line": 297
+    }
+  ],
+  "attackShotCountsByClip": {
+    "sword": {
+      "weaponType": 1,
+      "clips": {
+        "Atk01_1HS_MFighter": 1,
+        "Atk02_1HS_MFighter": 1,
+        "Atk03_1HS_MFighter": 1
+      }
+    },
+    "dual swords": {
+      "weaponType": 3,
+      "clips": {
+        "Atk01_Dual_MFighter": 2,
+        "Atk02_Dual_MFighter": 2
+      }
+    },
+    "bow": {
+      "weaponType": 5,
+      "clips": {
+        "Atk01_Bow_MFighter": 1
+      }
+    }
+  },
+  "attacks": [
+    {
+      "label": "sword attack 1",
+      "clip": "Atk02_1HS_MFighter",
+      "weaponType": 1,
+      "attackSpeedRate6b0": 1,
+      "getRate": 0.833299994468689,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 0.9166300296783447,
+        "tween": 0.120004802942276
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 1,
+      "shotsDone644": 1,
+      "attackShotNotifyFrames": [
+        0.46739131212234497
+      ]
+    },
+    {
+      "label": "sword attack 2",
+      "clip": "Atk03_1HS_MFighter",
+      "weaponType": 1,
+      "attackSpeedRate6b0": 1,
+      "getRate": 0.833299994468689,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 0.9166300296783447,
+        "tween": 0.120004802942276
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 1,
+      "shotsDone644": 1,
+      "attackShotNotifyFrames": [
+        0.46521738171577454
+      ]
+    },
+    {
+      "label": "sword attack 3",
+      "clip": "Atk03_1HS_MFighter",
+      "weaponType": 1,
+      "attackSpeedRate6b0": 1,
+      "getRate": 0.833299994468689,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 0.9166300296783447,
+        "tween": 0.120004802942276
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 1,
+      "shotsDone644": 1,
+      "attackShotNotifyFrames": [
+        0.46521738171577454
+      ]
+    },
+    {
+      "label": "sword attack 1, doubles 1.3 and 1.2",
+      "clip": "Atk01_1HS_MFighter",
+      "weaponType": 1,
+      "attackSpeedRate6b0": 1.2000000476837158,
+      "getRate": 0.833299994468689,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 1.0999560356140137,
+        "tween": 0.10000399500131607
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 1,
+      "shotsDone644": 1,
+      "attackShotNotifyFrames": [
+        0.426086962223053
+      ]
+    },
+    {
+      "label": "sword attack 2, doubles 1.3 and 1.2",
+      "clip": "Atk03_1HS_MFighter",
+      "weaponType": 1,
+      "attackSpeedRate6b0": 1.2000000476837158,
+      "getRate": 0.833299994468689,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 1.0999560356140137,
+        "tween": 0.10000399500131607
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 1,
+      "shotsDone644": 1,
+      "attackShotNotifyFrames": [
+        0.46521738171577454
+      ]
+    },
+    {
+      "label": "dual attack 1",
+      "clip": "Atk02_Dual_MFighter",
+      "weaponType": 3,
+      "attackSpeedRate6b0": 1,
+      "getRate": 0.833299994468689,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 0.9166300296783447,
+        "tween": 0.120004802942276
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 2,
+      "shotsDone644": 2,
+      "attackShotNotifyFrames": [
+        0.25652173161506653,
+        0.563043475151062
+      ]
+    },
+    {
+      "label": "dual attack 2",
+      "clip": "Atk01_Dual_MFighter",
+      "weaponType": 3,
+      "attackSpeedRate6b0": 1,
+      "getRate": 0.833299994468689,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 0.9166300296783447,
+        "tween": 0.120004802942276
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 2,
+      "shotsDone644": 2,
+      "attackShotNotifyFrames": [
+        0.26739129424095154,
+        0.613043487071991
+      ]
+    },
+    {
+      "label": "dual attack 3",
+      "clip": "Atk01_Dual_MFighter",
+      "weaponType": 3,
+      "attackSpeedRate6b0": 1,
+      "getRate": 0.833299994468689,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 0.9166300296783447,
+        "tween": 0.120004802942276
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 2,
+      "shotsDone644": 2,
+      "attackShotNotifyFrames": [
+        0.26739129424095154,
+        0.613043487071991
+      ]
+    },
+    {
+      "label": "bow attack",
+      "clip": "Atk01_Bow_MFighter",
+      "weaponType": 5,
+      "attackSpeedRate6b0": 1,
+      "getRate": 1.1110999584197998,
+      "frames": 46,
+      "sequenceRate": 30,
+      "playAnim": {
+        "rate": 1.1110999584197998,
+        "tween": 0.18000181019306183
+      },
+      "lastFrame": 0.97826087474823,
+      "atkShotNum640": 1,
+      "shotsDone644": 0,
+      "attackShotNotifyFrames": [
+        0.636956512928009
+      ]
+    }
+  ]
+}

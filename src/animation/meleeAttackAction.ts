@@ -6,7 +6,8 @@ export const throwAttackPlayableClipCodeOnlyReason = "throw-attack-playable-clip
 export type MeleeAttackActionState =
   | { readonly process: "none"; readonly action: 0; readonly targetHeld: boolean }
   | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 1; readonly targetHeld: true }
-  | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 3; readonly clip: string; readonly targetHeld: true }
+  | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 3; readonly clip: string; readonly attackShotCount: number;
+    readonly targetHeld: true }
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 1 | 4 | 6; readonly targetHeld: true }
   | { readonly process: "untraced"; readonly reason: string };
 
@@ -24,7 +25,7 @@ export const meleeAttackActionSource = "The action is pawn +0x62c, the attack st
   + "state 3 after the same tick's NActionProcess), so a None sword name holds action 1 through the first update's UpdateMovementAnimation and its "
   + "NActionStop clears action and target in that update. Every sword attack holds action 1, state 1 from the attack event, and state 1 runs in the "
   + "first update after that update's channel 0 advance: at tick 1261 NActionProcess entered with channel 0 still on AtkWait_1HS_MFighter, its frame "
-  + "advanced from 0.0592 at OnAttack to 0.0606, and left with Atk03_1HS_MFighter at frame -0.0217, rate 0.978, state 3 and +0x640 1, so the drawn "
+  + "advanced from 0.0592 at OnAttack to 0.0606, and left with Atk03_1HS_MFighter at frame -0.0217, last frame 0.978 (channel +0x14, 1 - 1/46, not the rate at +0xc, AR-1 q6.json 147189e0), state 3 and +0x640 1, so the drawn "
   + "clip, its cues and its end start one update after the event. State 1 draws appRand() % 3 and then reads CurWeaponType "
   + "(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7), so the port reads the weapon type again in that update rather than keeping the attack "
   + "event's read. When another clip takes channel 0 between the event and that update (a targeted "
@@ -49,11 +50,12 @@ export function meleeAttackActionAfterOnAttack(onAttack: MeleeAttackOnAttackRead
   }
 }
 
-function swordAttackActionAfterStateOne(choice: MeleeAttackAnimationChoice): MeleeAttackActionState {
+function swordAttackActionAfterStateOne(choice: MeleeAttackAnimationChoice, attackShotCountOfClip: (clip: string) => number): MeleeAttackActionState {
   switch (choice.status) {
     case "gap": return { process: "untraced", reason: choice.reason };
     case "keep-current": return idleMeleeAttackAction;
-    case "play": return { process: "SwordAttackProcess", action: 1, attackState: 3, clip: choice.clip, targetHeld: true };
+    case "play": return { process: "SwordAttackProcess", action: 1, attackState: 3, clip: choice.clip, attackShotCount: attackShotCountOfClip(choice.clip),
+      targetHeld: true };
   }
 }
 
@@ -68,6 +70,7 @@ function throwAttackActionAfterNativeTick(state: Extract<MeleeAttackActionState,
 export interface MeleeAttackChannelZeroRead {
   readonly clip: string | null;
   readonly replacedSinceAttackEvent: boolean;
+  readonly attackShotCountOfClip: (clip: string) => number;
 }
 
 export function meleeAttackActionAfterNativeTick(state: MeleeAttackActionState, channelZero: MeleeAttackChannelZeroRead,
@@ -76,7 +79,8 @@ export function meleeAttackActionAfterNativeTick(state: MeleeAttackActionState, 
     case "none": return idleMeleeAttackAction;
     case "SwordAttackProcess":
       if (state.attackState === 3) return channelZero.clip === state.clip ? state : idleMeleeAttackAction;
-      return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction : swordAttackActionAfterStateOne(drawSwordAttackInStateOne());
+      return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction
+        : swordAttackActionAfterStateOne(drawSwordAttackInStateOne(), channelZero.attackShotCountOfClip);
     case "ThrowAttackProcess": return throwAttackActionAfterNativeTick(state);
     case "untraced": return state;
   }

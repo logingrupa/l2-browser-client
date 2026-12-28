@@ -1,6 +1,6 @@
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation, type PawnLocomotionAnimationInspection } from "../animation/pawnLocomotionAnimation";
-import { requireServedMoveMultiplier } from "../animation/pawnMovementAnimationRates";
-import { charInfoRunByteUntracedGap, spawnedNpcLocomotionUnportedGap, type PawnLocomotionNamedGap } from "../animation/pawnLocomotionNamedGaps";
+import { requireServedPawnSpeedRate } from "../animation/servedPawnSpeedRate";
+import { charInfoRunByteUntracedGap, spawnedNpcLocomotionUnportedGap, spawnedPawnMoveRecordUnservedGap, type PawnLocomotionNamedGap } from "../animation/pawnLocomotionNamedGaps";
 import type { PawnLocomotionTicks } from "../assets/native/NativeCharacterVisual";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
@@ -44,10 +44,10 @@ interface SpawnedCharacterLocomotion {
 type SpawnedPawn = { readonly pawn: "character"; readonly character: SpawnedCharacterLocomotion } | { readonly pawn: "npc" };
 
 function inspectSpawnedPawn(entityId: string, spawned: SpawnedPawn): SpawnedPawnLocomotionInspection {
-  if (spawned.pawn === "npc") return { entityId, pawn: "npc", namedGaps: [spawnedNpcLocomotionUnportedGap] };
+  if (spawned.pawn === "npc") return { entityId, pawn: "npc", namedGaps: [spawnedNpcLocomotionUnportedGap, spawnedPawnMoveRecordUnservedGap] };
   const locomotion = spawned.character.locomotion?.inspection() ?? null;
   return { entityId, pawn: "character", weaponType: spawned.character.weaponType.current(), locomotion,
-    namedGaps: [...(locomotion?.namedGaps ?? []), charInfoRunByteUntracedGap] };
+    namedGaps: [...(locomotion?.namedGaps ?? []), charInfoRunByteUntracedGap, spawnedPawnMoveRecordUnservedGap] };
 }
 
 export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions): SpawnedPawnLocomotion {
@@ -66,7 +66,7 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     releases.push(followPawnLocomotionServerInputs(options.adapter, [spawnEvent], entityId, {
       setCombatStance(active) { character.combatStance = active; character.locomotion?.setCombatStance(active); },
       setServedMoveMultiplier(served) {
-        character.moveMultiplier = requireServedMoveMultiplier(served);
+        character.moveMultiplier = requireServedPawnSpeedRate("moveMultiplier", served);
         character.locomotion?.setServedMoveMultiplier(character.moveMultiplier);
       },
     }));

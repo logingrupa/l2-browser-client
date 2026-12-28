@@ -45,7 +45,7 @@ const integrationSeamHolds: readonly IntegrationSeamHold[] = [
 const pinnedWestEdgeX = -256;
 
 if (!sourcedHumanFighterSpeed.isSourced) throw new Error("the sourced human fighter speed is unresolved");
-const sourcedSpeeds = { walk: sourcedHumanFighterSpeed.walkSourceUnitsPerSecond, run: sourcedHumanFighterSpeed.runSourceUnitsPerSecond };
+const sourcedSpeeds = { walk: sourcedHumanFighterSpeed.walkSourceUnitsPerSecond, run: sourcedHumanFighterSpeed.runSourceUnitsPerSecond, nonAttackSpeedRate: 1 };
 
 const servedRecord = (tileId: string, chunkId: string) => servedTerrainBorder.cells.find(cell => cell.tileId === tileId && cell.chunkId === chunkId)!;
 const emptyCollisionTile = (tileId: string) => decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays()), tileId);

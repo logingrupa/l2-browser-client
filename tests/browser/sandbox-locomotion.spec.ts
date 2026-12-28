@@ -70,10 +70,11 @@ test.describe("local player run and standing wait by CurWeaponType on the served
     await setLocalPlayerAnimation(page, "idle");
     await expectLocalPlayerClip(page, "Wait_1HS_MFighter");
     expect(await pawnLocomotion(page)).toMatchObject({ lastPlayed: { standingWait: { key: "WaitAnimName[1]", clip: "Wait_1HS_MFighter" } } });
-    expect(await pawnLocomotion(page)).toMatchObject({ combatStance: false, moveMultiplier: null,
-      rates: { wait: { status: "unserved", missingInputs: ["move-multiplier-unserved"] } } });
-    expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["move-multiplier-unserved",
-      "pawn-run-anim-rate-unserved", "pawn-wait-pose-unported"]));
+    expect(await pawnLocomotion(page)).toMatchObject({ combatStance: false, moveMultiplier: Math.fround(1.1),
+      rates: { wait: { status: "served", rate: Math.fround(1.1) } } });
+    const equippedGapNames = (await pawnLocomotion(page))?.namedGaps.map(gap => gap.name);
+    expect(equippedGapNames).toEqual(expect.arrayContaining(["pawn-run-anim-rate-unserved", "pawn-wait-pose-unported"]));
+    expect(equippedGapNames).not.toContain("move-multiplier-unserved");
     await page.screenshot({ path: resolve(evidenceDirectory, "wait-1hs-1440x900.png") });
     await setLocalPlayerAutoAttack(page, true);
     await expect.poll(async () => (await pawnLocomotion(page))?.lastPlayed.standingWait?.key, { timeout: clipSettleTimeout })

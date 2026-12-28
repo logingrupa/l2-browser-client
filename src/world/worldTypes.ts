@@ -29,6 +29,7 @@ export interface WorldEntity {
   readonly characterTemplateIndex?: number;
   readonly requestedClip?: { readonly clipName: string; readonly requestSequence: number };
   readonly equipment?: Readonly<Partial<Record<BodyPartEquipmentSlot, number>>>;
+  readonly attackSpeedRate?: number;
   readonly moveMultiplier?: number;
 }
 

@@ -12,12 +12,13 @@ import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import { worldYawChangeToSourceHeadingUnits } from "../world/sourceFrame";
 import type { LocomotionMode } from "../world/worldTypes";
 import type { ActorClipPacing } from "./actorClipPlayback";
+import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import {
   actionClipGateUntracedGap, constructionClipProfileWaitIndexZeroGap, locomotionFamiliesUnavailableGap, moveMultiplierUnservedGap, pawnLocomotionStandingGaps,
   pawnWeaponTypeUnreadGap, runAnimRateUnservedGap, walkAnimRateUntracedGap, type PawnLocomotionNamedGap,
 } from "./pawnLocomotionNamedGaps";
 import {
-  ordinaryGroundWaitTweenSeconds, pacingAtRate, pawnMovementAnimationRates, requireServedMoveMultiplier, stationaryTurnTweenSeconds, untracedTweenSeconds,
+  ordinaryGroundWaitTweenSeconds, pacingAtRate, pawnMovementAnimationRates, stationaryTurnTweenSeconds, untracedTweenSeconds,
   type PawnAnimationRate, type PawnMovementAnimationRates,
 } from "./pawnMovementAnimationRates";
 
@@ -187,7 +188,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     },
     noteNonLocomotionClipTookChannelZero() { channelZeroHoldsConstructionClip = false; },
     setCombatStance(active) { combatStance = active; },
-    setServedMoveMultiplier(served) { moveMultiplier = requireServedMoveMultiplier(served); },
+    setServedMoveMultiplier(served) { moveMultiplier = requireServedPawnSpeedRate("moveMultiplier", served); },
     selectableRunClips: profileRunClip => selectableRunClips(profileRunClip, runFamilies()),
     selectableWalkClips: profileWalkClip => selectableWalkClips(profileWalkClip, walkFamilies()),
     inspection: () => {

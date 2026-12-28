@@ -263,7 +263,8 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     const { nActionProcessLeave } = throwEndTa1.swordFirstNativeTick;
     expect(nativeActionFields(meleeAttack)).toEqual({ action: nActionProcessLeave.action, attackState: nActionProcessLeave.attackState,
       targetHeld: nActionProcessLeave.targetHeld });
-    expect(meleeAttack.inspection().action).toEqual({ process: "SwordAttackProcess", action: 1, attackState: 3, clip: "Atk01_Hand_MFighter", targetHeld: true });
+    expect(meleeAttack.inspection().action).toEqual({ process: "SwordAttackProcess", action: 1, attackState: 3, clip: "Atk01_Hand_MFighter", attackShotCount: 0,
+      targetHeld: true });
     expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["Atk01_Hand_MFighter"]);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", frame: 0, looping: false });
     visual.animation.update(2.1);
