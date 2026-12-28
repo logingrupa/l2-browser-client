@@ -20,7 +20,7 @@ from actors.armor_mesh_only_conversion import (ARMOR_MESH_ONLY_SOURCE, ARMOR_RAW
 from actors.item_conversion import ITEM_ALGORITHM_VERSION, ItemConversionRun, conversion_units, grouped_item_entries
 from actors.item_unit_inventory import armor_column_selection, weapon_selection
 from actors.npc_requests import serialized_animation_reference
-from native_assets_lib.weights import _bone_mapping, native_vertices
+from native_assets_lib.weights import _bone_mapping, f32, native_vertices
 from native_catalog.skeletal import decode_skeletal_source
 from native_catalog.ue2 import Package
 from test_item_requests import convertible_census_units, item_sources, synthetic_armor_row, synthetic_weapon_row
@@ -40,6 +40,9 @@ FCOORDS_FLOAT_COUNT = 12
 Q1_RAW_INDEX_ITEMS = ('34', '351', '2446')
 FEMALE_FIGHTER_CHEST_OF_ITEM_22 = ('Fighter.FFighter_m001_u', 'FFighter.FFighter_m001_t04_u')
 FEMALE_FIGHTER_PRIMARY_ORDINAL = 2
+SERVED_ARMOR_FIXTURE_PATH = ROOT / 'tests' / 'fixtures' / 'armor-raw-bone-index-mfighter.json'
+SERVED_ARMOR_FIXTURE_SHA256 = '3107d4e6f0692b58ec3304475b9e9ff03b491ef0b70f11b5ce62f1a3bd81e1c3'
+SERVED_RAW_INDEX_ITEMS = ('34', '351', '2446', '1124')
 
 
 def float_of_word(word):
@@ -315,6 +318,45 @@ class Eq3RawBoneIndexReplayTests(unittest.TestCase):
                 with self.assertRaisesRegex(ArmorMeshOnlyConversionError, 'out of native bone order'):
                     require_armor_skin_palette_in_native_bone_order(write_weight_source_archive(
                         Path(temporary_directory.name) / f'{item_id}-reordered.l2asset', mesh, bones, exported_skin_in_bone_order(bones, reordered)))
+
+
+def served_armor_fixture_is_pinned():
+    return SERVED_ARMOR_FIXTURE_PATH.is_file() and file_sha256(SERVED_ARMOR_FIXTURE_PATH) == SERVED_ARMOR_FIXTURE_SHA256
+
+
+def rows_of_four(values):
+    return [tuple(values[index:index + 4]) for index in range(0, len(values), 4)]
+
+
+def padded_influence_rows(vertices):
+    joints = [tuple([bone for bone, _ in vertex['influences']] + [0] * (4 - len(vertex['influences']))) for vertex in vertices]
+    weights = [tuple([f32(weight) for _, weight in vertex['influences']] + [0.0] * (4 - len(vertex['influences']))) for vertex in vertices]
+    return joints, weights
+
+
+@unittest.skipUnless(fighter_package_is_pinned() and served_armor_fixture_is_pinned(),
+                     'the pinned Fighter.ukx or tests/fixtures/armor-raw-bone-index-mfighter.json (3107d4e6) is not as pinned')
+class ServedArmorArchiveRawBoneIndexTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.package = Package(FIGHTER_PACKAGE_PATH.read_bytes(), FIGHTER_PACKAGE_PATH.name)
+        cls.served_items = json.loads(SERVED_ARMOR_FIXTURE_PATH.read_text(encoding='utf-8'))['items']
+
+    def mesh_export(self, qualified_mesh):
+        name = qualified_mesh.split('.', 1)[1]
+        return next(item for item in self.package.exports if item['name'] == name and item['className'] == 'SkeletalMesh')
+
+    def test_the_served_armor_glbs_hold_the_raw_bone_index_and_exact_native_weights_of_the_converter_decode(self):
+        self.assertEqual([item['itemId'] for item in self.served_items], [int(item_id) for item_id in SERVED_RAW_INDEX_ITEMS])
+        for served in self.served_items:
+            with self.subTest(item=served['itemId'], mesh=served['sourceObject']):
+                source = decode_skeletal_source(self.package, self.mesh_export(served['sourceObject']))
+                self.assertEqual(served['jointNames'], [bone['name'] for bone in source['bones']])
+                vertices, representation, _, _ = native_vertices(source)
+                self.assertEqual(representation, 'LineageWedges-with-SoftSections-bone-map')
+                native_joints, native_weights = padded_influence_rows(vertices)
+                self.assertEqual(rows_of_four(served['nativeJoints']), native_joints)
+                self.assertEqual(rows_of_four([f32(weight) for weight in served['nativeWeights']]), native_weights)
 
 
 if __name__ == '__main__':
