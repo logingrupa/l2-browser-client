@@ -4,6 +4,7 @@ import { charInfoRunByteUntracedGap, spawnedNpcLocomotionUnportedGap, spawnedPaw
 import type { PawnLocomotionTicks } from "../assets/native/NativeCharacterVisual";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
+import type { NativeAnimationRates } from "../assets/native/nativeProfileAnimationRates";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
@@ -19,7 +20,7 @@ export type SpawnedPawnLocomotionInspection =
   | { readonly entityId: string; readonly pawn: "npc"; readonly namedGaps: readonly PawnLocomotionNamedGap[] };
 
 export interface SpawnedPawnLocomotion {
-  locomotionOfPawn(entityId: string, pawnPackage: AssetPackage): PawnLocomotionTicks;
+  locomotionOfPawn(entityId: string, pawnPackage: AssetPackage, animationRates: NativeAnimationRates | undefined): PawnLocomotionTicks;
   inspection(): readonly SpawnedPawnLocomotionInspection[];
   dispose(): void;
 }
@@ -84,12 +85,12 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
   });
   for (const initialSpawn of options.initialSpawns) spawn(initialSpawn);
   return {
-    locomotionOfPawn(entityId, pawnPackage) {
+    locomotionOfPawn(entityId, pawnPackage, animationRates) {
       const spawned = spawnedPawns.get(entityId);
       if (spawned?.pawn !== "character") throw new Error(`${entityId} did not spawn through the adapter as a character, so it has no locomotion inputs.`);
       const { character } = spawned;
       const locomotion = createPawnLocomotionAnimation({ pawnPackage, weaponType: () => character.weaponType.current(),
-        runStart: () => options.runStartOf(entityId), animationRates: undefined });
+        runStart: () => options.runStartOf(entityId), animationRates });
       locomotion.setCombatStance(character.combatStance);
       locomotion.setServedMoveMultiplier(character.moveMultiplier);
       character.locomotion = locomotion;

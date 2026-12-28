@@ -251,6 +251,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
 
   it("plays at the source rate and names move-multiplier-unserved until a server sends moveMultiplier, then waits at it and SetAnimRates only on change", () => {
     const locomotion = locomotionWith();
+    expect(locomotion.inspection().source).toContain("the name channel 0 already plays skips PlayAnim but still reaches that rate check");
     expect(locomotion.inspection().rates).toEqual({
       run: { status: "unserved", missingInputs: ["pawn-run-anim-rate-unserved", "move-multiplier-unserved"] },
       walk: { status: "unserved", missingInputs: ["pawn-walk-anim-rate-unserved", "move-multiplier-unserved"] },

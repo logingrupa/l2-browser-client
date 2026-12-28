@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { turnRunAndWalkTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -13,15 +12,14 @@ import { followPawnRunStarts, type PawnRunStarts } from "../../src/runtime/pawnR
 import { pawnRules } from "../fixtures/movement/pawnWorldFixtures";
 import { wireSpawnedPawnLocomotion, type SpawnedPawnLocomotion, type SpawnedPawnLocomotionInspection } from "../../src/runtime/spawnedPawnLocomotion";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, runFrameAfterHalfSecondTweenedInAtTenthOfSecond } from "../fixtures/nativeVisualFixture";
+import { syntheticSectionAnimationRates } from "../fixtures/servedAnimationRatesFixture";
+import type { NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
-
-const fixtureClipFramesPerSecond = 60;
-const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = fixtureClipFramesPerSecond * (0.5 - turnRunAndWalkTweenSeconds);
 
 const servedLocomotionClips = ["Run_Hand_MFighter", "Wait_Hand_MFighter", "Run_1HS_MFighter", "Wait_1HS_MFighter", "AtkWait_Hand_MFighter", "Walk_Hand_MFighter"];
 const servedFamiliesBytes = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
@@ -62,8 +60,9 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: servedChargrpRowZeroWalkAnimFrame, rules: pawnRules });
     spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem, runStartOf: runStarts.runStartOf });
   };
-  const createVisual = async (entity: WorldEntity) => {
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset: characterPackage, clips: nativeVisualClips }]]), itemlessEquippedItemSource,
+  const createVisual = async (entity: WorldEntity, animationRates?: NativeAnimationRates) => {
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset: characterPackage, clips: nativeVisualClips,
+      ...(animationRates ? { animationRates } : {}) }]]), itemlessEquippedItemSource,
       unlistedActorMaterialPrograms, undefined, undefined, undefined, spawned.locomotionOfPawn)(scene, entity);
     visuals.push(visual);
     await visual.ready;
@@ -164,6 +163,21 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     expect(characterInspection(spawned, bareHanded.id)).toMatchObject({ weaponType: { weaponType: 0 }, locomotion: { combatStance: true } });
   });
 
+  it("plays Run[w] and Walk[w] at the served RunAnimRate[w] and WalkAnimRate[w] of its own profile, and keeps the rate gaps for a profile without them", async () => {
+    wire();
+    const servedRates = spawnedCharacter("character-0-1"), unservedRates = spawnedCharacter("character-0-2");
+    adapter.spawn(servedRates); adapter.spawn(unservedRates);
+    await settleWeaponTypeReads();
+    await createVisual(servedRates, syntheticSectionAnimationRates); await createVisual(unservedRates);
+    for (const character of [servedRates, unservedRates]) adapter.emit({ type: "update", entity: { ...character, moveMultiplier: 1.25 } });
+    expect(characterInspection(spawned, servedRates.id).locomotion?.rates).toMatchObject({ run: { status: "served", rate: 2 * Math.fround(1.25) },
+      walk: { status: "served", rate: Math.fround(1.25) } });
+    const servedGapNames = characterInspection(spawned, servedRates.id).namedGaps.map(gap => gap.name);
+    for (const rateGap of ["pawn-run-anim-rate-unserved", "pawn-walk-anim-rate-unserved"]) expect(servedGapNames).not.toContain(rateGap);
+    expect(characterInspection(spawned, unservedRates.id).namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-run-anim-rate-unserved",
+      "pawn-walk-anim-rate-unserved"]));
+  });
+
   it("follows its served moveMultiplier and names move-multiplier-unserved until one is served", async () => {
     wire();
     const character = spawnedCharacter("character-0-1");
@@ -200,7 +214,7 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run });
     expect(spawned.inspection()).toEqual([{ entityId: spawnedNpc.id, pawn: "npc", namedGaps: [
       expect.objectContaining({ name: "pawn-locomotion-spawned-pawns-unported" }), expect.objectContaining({ name: "spawned-pawn-move-record-unserved" })] }]);
-    expect(() => spawned.locomotionOfPawn(spawnedNpc.id, characterPackage)).toThrow(/did not spawn through the adapter as a character/);
+    expect(() => spawned.locomotionOfPawn(spawnedNpc.id, characterPackage, undefined)).toThrow(/did not spawn through the adapter as a character/);
     adapter.emit({ type: "despawn", entityId: spawnedNpc.id });
     expect(spawned.inspection()).toEqual([]);
   });

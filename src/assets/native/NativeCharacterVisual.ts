@@ -15,6 +15,7 @@ import { attackShotCountOfClip } from "./nativeClipNotifies";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 import { clipPacingOfAttackPlayAnim } from "../../animation/meleeAttackPlayRate";
 import type { PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
+import type { NativeAnimationRates } from "./nativeProfileAnimationRates";
 import type { ArmorProfile, EquippedItemCharacter, PawnWeaponAttachInputs } from "./nativeEquippedItemPresentation";
 import { NativeEquippedBodyPartItems } from "./nativeEquippedBodyPartItems";
 import type { BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
@@ -38,6 +39,7 @@ export interface NativeCharacterProfile {
   readonly localPlayerMeleeAttack?: LocalPlayerMeleeAttack;
   readonly localPlayerLocomotion?: PawnLocomotionTicks;
   readonly weaponAttach?: PawnWeaponAttachInputs;
+  readonly animationRates?: NativeAnimationRates;
 }
 
 const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"], WeaponAttachIdMode>>> = {
@@ -49,7 +51,7 @@ type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNa
 export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
   | "noteNonLocomotionClipTookChannelZero">;
 
-export type SpawnedCharacterLocomotionOfPawn = (entityId: string, pawnPackage: AssetPackage) => PawnLocomotionTicks;
+export type SpawnedCharacterLocomotionOfPawn = (entityId: string, pawnPackage: AssetPackage, animationRates: NativeAnimationRates | undefined) => PawnLocomotionTicks;
 
 interface PawnMovementAnimation {
   readonly animation: PawnLocomotionTicks;
@@ -281,7 +283,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
         .filter((player): player is NativeActionCuePlayer => player !== undefined);
       const localPlayer = initial.kind === "local-player";
       const pawnLocomotion = localPlayer ? profile.localPlayerLocomotion
-        : initial.kind === "remote-player" ? spawnedCharacterLocomotion?.(initial.id, asset) : undefined;
+        : initial.kind === "remote-player" ? spawnedCharacterLocomotion?.(initial.id, asset, profile.animationRates) : undefined;
       const listing = listActorClips(loaded.clips, parseActorClipEvents(asset.manifest.animationEvents));
       const candidateDriver = new NativeActorDriver(loaded, profile.clips, listing, cuePlayers,
         localPlayer ? profile.localPlayerMeleeAttack : undefined,

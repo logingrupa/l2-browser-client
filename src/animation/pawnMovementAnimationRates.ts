@@ -28,7 +28,7 @@ function productOfServedFactors(factors: readonly RateFactor[]): PawnAnimationRa
   return { status: "served", rate: servedValues.reduce((product, value) => product * value, 1) };
 }
 
-export interface AuthoredMovementAnimationRates {
+interface AuthoredMovementAnimationRates {
   readonly run: number | null;
   readonly walk: number | null;
 }

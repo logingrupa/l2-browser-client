@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { turnRunAndWalkTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
@@ -12,7 +11,9 @@ import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../src
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import {
+  nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, runFrameAfterHalfSecondTweenedInAtTenthOfSecond,
+} from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
@@ -40,9 +41,6 @@ const nativeActionFields = (meleeAttack: MeleeAttackAnimation) => {
 };
 const nativeTickFields = ({ action, attackState, targetHeld }: ThrowEndNativeTickRow) => ({ action, attackState, targetHeld });
 const waitTweenSeconds = 0.20000000298023224;
-const fixtureClipFramesPerSecond = 60;
-const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = fixtureClipFramesPerSecond * (0.5 - turnRunAndWalkTweenSeconds);
-const framesPerSecond = 60;
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
 const resolved = (weaponType: number): WeaponAnimTypeRead => ({ status: "resolved", weaponType });
@@ -56,7 +54,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     await visual.ready;
   };
   const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ animationRates: undefined, pawnPackage, weaponType: () => weaponTypeRead, appRand: () => 0 });
-  const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * framesPerSecond;
+  const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * nativeVisualFixtureFramesPerSecond;
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); weaponTypeRead = null;
     locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead,
@@ -368,7 +366,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.update(0);
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter" });
-    expect(visual.animation.playback?.frame).toBeCloseTo(frameAfterWaitTween(.5, 1.5) + .5 * framesPerSecond, 4);
+    expect(visual.animation.playback?.frame).toBeCloseTo(frameAfterWaitTween(.5, 1.5) + .5 * nativeVisualFixtureFramesPerSecond, 4);
   });
 
   it("keeps the current sequence for the WT_THROW None names and while the weapon type is a gap", async () => {

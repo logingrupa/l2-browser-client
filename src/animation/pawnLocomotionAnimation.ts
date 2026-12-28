@@ -34,7 +34,7 @@ const pawnLocomotionSelectionSource = "UpdateMovementAnimation 0x10624cc0 runs e
   + "0x10497983 set it, AutoAttackStop 0x10488e00 clears it), else WaitAnimName[w] (+0x86c). Moving ground: elapsed move time += dt; the walk gait "
   + "(controller +0x434 != 1) plays WalkAnimName[w] (+0x7ac) at GetWalkAnimRate() times pawn +0x6b4 when channel 0 differs, the run gait plays "
   + "WalkAnimName[w] until the run start limit and RunAnimName[w] (getter 0x10341640, +0x7cc) at GetRunAnimRate() times pawn +0x6b4 on the first tick "
-  + `above it, both with tween float 0.1 (0x1089df54; ${runWalkRateAnswers} q4.json 55c00668); SetAnimRate runs only when the rate changed, and a None name or the name channel 0 already plays skips "`
+  + `above it, both with tween float 0.1 (0x1089df54; ${runWalkRateAnswers} q4.json 55c00668); SetAnimRate runs only when the rate changed, and a None name or the name channel 0 already plays skips `
   + "PlayAnim but still reaches that rate check (wait 0x1062506a, turn 0x1062506f). The yaw is saved every tick, and the stationary +0x70c bit 0 "
   + "path (0x10624d26 to 0x10625144) plays nothing but still resets elapsed move time and saves the yaw (0x106256a9) "
   + `(rea-in/20261204-run-wait-rw1 q1.json 0bbdaec3, q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229, manifest 812a0cb7). ${pawnPlayAnimNoneNameSource} `

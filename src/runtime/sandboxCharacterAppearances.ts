@@ -28,7 +28,8 @@ export async function loadServedPlayerModel(catalog: NativeCatalog, profile: Nat
 export function servedPlayerCharacterProfile(profile: NativePlayerProfile, asset: NativeCharacterProfile["asset"],
   weaponRowOfItem: WeaponHandnessOfItem): NativeCharacterProfile {
   return { asset, clips: profile.clips, actorScale: Vector3.FromArray(profile.actorScale), boneAnchorProfile: profile, armorProfile: profile,
-    weaponAttach: { rowOfItem: weaponRowOfItem, collision: { collisionRadius: profile.collisionRadius, collisionHeight: profile.collisionHeight } } };
+    weaponAttach: { rowOfItem: weaponRowOfItem, collision: { collisionRadius: profile.collisionRadius, collisionHeight: profile.collisionHeight } },
+    ...(profile.animationRates === undefined ? {} : { animationRates: profile.animationRates }) };
 }
 
 export function sandboxCharacterAppearances(sources: SandboxCharacterAppearanceSources): SandboxAppearanceOfCharacterRecord {
