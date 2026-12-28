@@ -16,6 +16,7 @@ export const getPcMeshNameHardCodedSwapsUnportedGap = "get-pc-mesh-name-hard-cod
 export const armorEquipApplyActionEndQueueUnportedGap = "armor-equip-apply-action-end-queue-unported";
 export const armorAddMeshRouteUnportedReasonPrefix = "armor-add-mesh-route-unported:";
 export const armorChestFieldTwoItemsReason = "armor-chest-field-two-items";
+export const elfGloveSwapChestUnresolvedReasonPrefix = "elf-glove-swap-chest-unresolved:";
 
 const armorAddMeshRouteUnportedRule = `${armorAddMeshRouteUnportedReasonPrefix}<item>:<q>: SetPawnResource calls SetExMeshesNTexes 0x1062c880`
   + " (render slot, _add mesh, _add texture) for render slots 0 to 15 on every refresh; the pawn keeps a list at pawn+0x66c (count +0x670) of"
@@ -29,7 +30,8 @@ const armorAddMeshRouteUnportedRule = `${armorAddMeshRouteUnportedReasonPrefix}<
 const elfGloveSwapRule = "GetPcMeshName Elf glove swap: with a chest cell whose mesh holds MElf_m009_u or FElf_m006_u, the gloves keep their read only"
   + " when the chest and glove textures both hold MElf_m009_t or FElf_m006_t and the two characters after it match (t1003 and t1006 match),"
   + " otherwise, also with no gloves worn or a None glove cell, slot 3 draws Elf.MElf_m000_g with MElf.MElf_m000_t1000_g or Elf.FElf_m000_g with"
-  + " FElf.FElf_m000_t1000_g; a glove item kept on its default by a gap stays that gap (EQ-3 q3 56d1e402, 12 live getter cases)";
+  + " FElf.FElf_m000_t1000_g; a glove item kept on its default by a gap stays that gap, and a chest kept on its default by a gap leaves the swap"
+  + ` undecided, so the glove read carries ${elfGloveSwapChestUnresolvedReasonPrefix}<chest item> (EQ-3 q3 56d1e402, 12 live getter cases)`;
 
 const hardCodedSwapsUnportedRule = `${getPcMeshNameHardCodedSwapsUnportedGap}: the Elf glove check on a chargrp default chest, which is not an input`
   + " here; the dark elf female hair swap, where chest m003, m006 or m009 with hair style 0 gives DarkElf.FDarkElf_m000_m00_bh_u00 and"
@@ -259,7 +261,15 @@ function textureSetCharactersAfterMarker(texture: string | null, marker: string)
   return texture.slice(setStart, setStart + elfGloveTextureSetCharacterCount);
 }
 
+function markElfGloveSwapUndecided(gloves: ArmorRenderSlotRead, chestItemId: number): ArmorRenderSlotRead {
+  const reason = `${elfGloveSwapChestUnresolvedReasonPrefix}${chestItemId}`;
+  if (gloves.status === "cell" || gloves.status === "empty") return { ...gloves, namedGaps: [...gloves.namedGaps, reason] };
+  if (gloves.status === "default" && gloves.reason === null) return { ...gloves, reason };
+  return gloves;
+}
+
 function applyElfGloveSwap(chest: ArmorRenderSlotRead | undefined, gloves: ArmorRenderSlotRead): ArmorRenderSlotRead {
+  if (chest?.status === "default" && chest.reason !== null && chest.itemId !== null) return markElfGloveSwapUndecided(gloves, chest.itemId);
   if (chest?.status !== "cell") return gloves;
   const swap = elfGloveSwaps.find(candidate => chest.primaryMesh.includes(candidate.chestMeshMarker));
   if (swap === undefined || (gloves.status === "default" && gloves.reason !== null)) return gloves;

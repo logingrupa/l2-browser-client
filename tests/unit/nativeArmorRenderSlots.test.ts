@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { armorMeshTypeUnservedReason, type NativeArmorMeshTypeCell, type NativeArmorMeshTypeRead } from "../../src/assets/native/nativeArmorMeshType";
-import { armorChestFieldTwoItemsReason, armorEquipApplyActionEndQueueUnportedGap, confirmArmorCellPackage, getMeshTypeUserIdsUnwiredGap,
-  getPcMeshNameHardCodedSwapsUnportedGap, readArmorMeshTypeOfProfile, resolveArmorRenderSlots, type ArmorMeshTypeOfProfile, type ArmorRenderSlotCell,
+import { armorChestFieldTwoItemsReason, armorEquipApplyActionEndQueueUnportedGap, confirmArmorCellPackage, elfGloveSwapChestUnresolvedReasonPrefix,
+  getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, readArmorMeshTypeOfProfile, resolveArmorRenderSlots, type ArmorMeshTypeOfProfile, type ArmorRenderSlotCell,
   type ArmorRenderSlotRead,
 } from "../../src/assets/native/nativeArmorRenderSlots";
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
@@ -73,6 +73,8 @@ function slotsOf(equipment: Readonly<Partial<Record<EquipmentSlot, number>>>, me
 }
 
 const defaultSlot = (slot: number): ArmorRenderSlotRead => ({ status: "default", slot, itemId: null, reason: null } as ArmorRenderSlotRead);
+const glovesUndecidedUnderChest = (chestItemId: number): ArmorRenderSlotRead =>
+  ({ status: "default", slot: 3, itemId: null, reason: `${elfGloveSwapChestUnresolvedReasonPrefix}${chestItemId}` });
 
 const pinnedItem22MaleFighter = servedPrimary(0, [cell(0, "Fighter.MFighter_m001_u", "MFighter.MFighter_m001_t04_u")]);
 const pinnedItem22FemaleFighter = servedPrimary(1, [cell(0, "Fighter.FFighter_m001_u", "FFighter.FFighter_m001_t04_u")]);
@@ -120,7 +122,7 @@ describe("armor render slots", () => {
   it(`keeps the default with armor-mesh-type-unserved and the absent FFighter column on the item 22 records served in ${integrationCatalogPath} ${integrationCatalogSha256}`, () => {
     const lookups = { 22: servedTodayLookup(22, 10, servedItem22ChestOrdinals) };
     expect(slotsOf({ "body-part:10": 22 }, maleFighter, lookups)).toEqual([defaultSlot(0), defaultSlot(1),
-      { status: "default", slot: 2, itemId: 22, reason: armorMeshTypeUnservedReason }, defaultSlot(3)]);
+      { status: "default", slot: 2, itemId: 22, reason: armorMeshTypeUnservedReason }, glovesUndecidedUnderChest(22)]);
     expect(slotsOf({ "body-part:10": 22 }, femaleFighter, lookups)[2]).toEqual({ status: "default", slot: 2, itemId: 22, reason: "armor-column-record-absent:22:2" });
   });
 
@@ -160,7 +162,7 @@ describe("armor render slots", () => {
     const lookups = { 60: censusGapLookup(60, "mesh-texture-pairing-undecoded:2/2"), 6408: censusGapLookup(6408, "mesh-texture-pairing-undecoded:4/4") };
     expect(slotsOf({ "body-part:15": 60 }, maleFighter, lookups)).toEqual([defaultSlot(0),
       { status: "default", slot: 1, itemId: 60, reason: "mesh-texture-pairing-undecoded:2/2" },
-      { status: "default", slot: 2, itemId: 60, reason: "mesh-texture-pairing-undecoded:2/2" }, defaultSlot(3)]);
+      { status: "default", slot: 2, itemId: 60, reason: "mesh-texture-pairing-undecoded:2/2" }, glovesUndecidedUnderChest(60)]);
     expect(slotsOf({ "body-part:16": 6408 }, femaleFighter, lookups)).toEqual([0, 1, 2, 3].map(slot =>
       ({ status: "default", slot, itemId: 6408, reason: "mesh-texture-pairing-undecoded:4/4" })));
   });
@@ -215,7 +217,7 @@ describe("armor render slots", () => {
     const unmapped: ArmorMeshTypeOfProfile = { status: "gap", reason: "armor-mesh-type-class-unmapped:Fixture.UnlistedMeshClass" };
     expect(slotsOf({ "body-part:10": 22, "body-part:12": 1124 }, unmapped, {})).toEqual([
       { status: "default", slot: 0, itemId: 1124, reason: unmapped.reason }, defaultSlot(1),
-      { status: "default", slot: 2, itemId: 22, reason: unmapped.reason }, defaultSlot(3)]);
+      { status: "default", slot: 2, itemId: 22, reason: unmapped.reason }, glovesUndecidedUnderChest(22)]);
   });
 
   it("refuses two items in the chest field", () => {
@@ -250,11 +252,15 @@ describe("armor render slots", () => {
     expect(rule).toContain(`${getPcMeshNameHardCodedSwapsUnportedGap}: the Elf glove check on a chargrp default chest`);
     expect(rule).toContain("this client runs language type 1 and the language type is not a served input");
     expect(rule).toContain("the 6408 skirt run on the MFighter pawn with a forced female animation");
+    expect(rule).toContain(`a chest kept on its default by a gap leaves the swap undecided, so the glove read carries ${elfGloveSwapChestUnresolvedReasonPrefix}<chest item>`);
     expect(rule).not.toContain("hard-coded-swaps-not-run");
   });
 });
 
 const eq3SwapCapture = "C:/laragon/l2b-orchestration/rea-in/20261228-armor-eq3 q3 56d1e402 eq3-swap.jsonl 38c46f40";
+const eq3ArmorgrpRows = "EQ-3 q3 56d1e402 replay armorgrp.decoded.bin a6ce559c rows";
+const eq3UnswappedOutputs = "EQ-3 q3 56d1e402 unswapped getter outputs, equal to the served cell";
+const fixtureOnlyGloveColumns = "q3 gives no Elf armorgrp column for 5716 or 2446, so those inputs are fixture names that hold no set marker";
 
 function meshTypeOfMeshClass(meshClass: string): number {
   const meshType = playerMeshTypeOfClass.get(meshClass);
@@ -267,28 +273,45 @@ const femaleElfMeshType = meshTypeOfMeshClass("LineageWarrior.FElf");
 const maleElf: ArmorMeshTypeOfProfile = { status: "resolved", meshType: maleElfMeshType };
 const femaleElf: ArmorMeshTypeOfProfile = { status: "resolved", meshType: femaleElfMeshType };
 
-interface ElfArmorCell {
-  readonly maleElf: readonly [string, string] | null;
-  readonly femaleElf: readonly [string, string] | null;
+type ElfArmorColumn = readonly (readonly [string, string])[];
+
+interface ElfArmorColumns {
+  readonly maleElf: ElfArmorColumn | null;
+  readonly femaleElf: ElfArmorColumn | null;
 }
 
-function elfArmorLookup(itemId: number, bodyPart: number, cells: ElfArmorCell): NativeCatalogLookup {
+function elfArmorLookup(itemId: number, bodyPart: number, columns: ElfArmorColumns): NativeCatalogLookup {
   const reads = new Map<number, NativeArmorMeshTypeRead>();
-  for (const [meshType, pair] of [[maleElfMeshType, cells.maleElf], [femaleElfMeshType, cells.femaleElf]] as const) {
-    if (pair !== null) reads.set(2 * meshType, servedPrimary(meshType, [cell(0, pair[0], pair[1])]));
+  for (const [meshType, column] of [[maleElfMeshType, columns.maleElf], [femaleElfMeshType, columns.femaleElf]] as const) {
+    if (column !== null) reads.set(2 * meshType, servedPrimary(meshType, column.map(([mesh, texture], element) => cell(element, mesh, texture))));
   }
   return armorLookup(itemId, bodyPart, reads);
 }
 
+const elfOnePieceBodyPart = 15;
+const elfGlovesBodyPart = 9;
+
+const elfArmorLookupSources: Readonly<Record<number, string>> = {
+  438: `${eq3ArmorgrpRows} 438 mesh types 6 and 7`,
+  2451: `${eq3ArmorgrpRows} 2451 mesh type 6, ${eq3UnswappedOutputs} for mesh type 7`,
+  2450: `${eq3ArmorgrpRows} 2450 mesh type 6`,
+  7857: `${eq3ArmorgrpRows} 7857 mesh type 6, ${eq3UnswappedOutputs} for mesh type 7 element 0`,
+  7868: `${eq3ArmorgrpRows} 7868 mesh type 6, ${eq3UnswappedOutputs} for mesh type 7`,
+  5716: fixtureOnlyGloveColumns,
+  2446: fixtureOnlyGloveColumns,
+};
+
 const elfArmorLookups: Readonly<Record<number, NativeCatalogLookup>> = {
-  438: elfArmorLookup(438, 10, { maleElf: ["Elf.MElf_m009_u", "MElf.MElf_m009_t44_u"], femaleElf: ["Elf.FElf_m006_u", "FElf.FElf_m006_t44_u"] }),
-  2451: elfArmorLookup(2451, 9, { maleElf: ["Elf.MElf_m009_g", "MElf.MElf_m009_t44_g"], femaleElf: ["Elf.FElf_m006_g", "FElf.FElf_m006_t44_g"] }),
-  7857: elfArmorLookup(7857, 10, { maleElf: ["Elf.MElf_m009_u", "MElf.MElf_m009_t1003_u"], femaleElf: ["Elf.FElf_m006_u", "FElf.FElf_m006_t1003_u"] }),
-  7868: elfArmorLookup(7868, 9, { maleElf: ["Elf.MElf_m009_g", "MElf.MElf_m009_t1006_g"], femaleElf: ["Elf.FElf_m006_g", "FElf.FElf_m006_t1006_g"] }),
-  2450: elfArmorLookup(2450, 9, { maleElf: ["Fixture.Item2450MaleElfGlovesMesh", "Fixture.Item2450MaleElfGlovesTexture"], femaleElf: null }),
-  5716: elfArmorLookup(5716, 9, { maleElf: null, femaleElf: ["Fixture.Item5716FemaleElfGlovesMesh", "Fixture.Item5716FemaleElfGlovesTexture"] }),
-  2446: elfArmorLookup(2446, 9, { maleElf: ["Fixture.Item2446MaleElfGlovesMesh", "Fixture.Item2446MaleElfGlovesTexture"],
-    femaleElf: ["Fixture.Item2446FemaleElfGlovesMesh", "Fixture.Item2446FemaleElfGlovesTexture"] }),
+  438: elfArmorLookup(438, elfOnePieceBodyPart, { maleElf: [["Elf.MElf_m009_u", "MElf.MElf_m009_t44_u"], ["Elf.MElf_m006_l", "MElf.MElf_m006_t44_l"]],
+    femaleElf: [["Elf.FElf_m006_u", "FElf.FElf_m006_t44_u"], ["Elf.FElf_m006_l", "FElf.FElf_m006_t44_l"]] }),
+  2451: elfArmorLookup(2451, elfGlovesBodyPart, { maleElf: [["Elf.MElf_m009_g", "MElf.MElf_m009_t44_g"]], femaleElf: [["Elf.FElf_m006_g", "FElf.FElf_m006_t44_g"]] }),
+  2450: elfArmorLookup(2450, elfGlovesBodyPart, { maleElf: [["Elf.MElf_m009_g", "MElf.MElf_m009_t51_g"]], femaleElf: null }),
+  7857: elfArmorLookup(7857, elfOnePieceBodyPart, { maleElf: [["Elf.MElf_m009_u", "MElf.MElf_m009_t1003_u"], ["Elf.MElf_m005_l", "MElf.MElf_m005_t1003_l"]],
+    femaleElf: [["Elf.FElf_m006_u", "FElf.FElf_m006_t1003_u"]] }),
+  7868: elfArmorLookup(7868, elfGlovesBodyPart, { maleElf: [["Elf.MElf_m009_g", "MElf.MElf_m009_t1006_g"]], femaleElf: [["Elf.FElf_m006_g", "FElf.FElf_m006_t1006_g"]] }),
+  5716: elfArmorLookup(5716, elfGlovesBodyPart, { maleElf: null, femaleElf: [["Fixture.Item5716FemaleElfGlovesMesh", "Fixture.Item5716FemaleElfGlovesTexture"]] }),
+  2446: elfArmorLookup(2446, elfGlovesBodyPart, { maleElf: [["Fixture.Item2446MaleElfGlovesMesh", "Fixture.Item2446MaleElfGlovesTexture"]],
+    femaleElf: [["Fixture.Item2446FemaleElfGlovesMesh", "Fixture.Item2446FemaleElfGlovesTexture"]] }),
 };
 
 interface ElfGloveSwapCase {
@@ -329,7 +352,7 @@ const elfGloveSwapCases: readonly ElfGloveSwapCase[] = [
 ];
 
 function elfEquipment(chest: number | null, gloves: number | null): Readonly<Partial<Record<EquipmentSlot, number>>> {
-  return { ...(chest === null ? {} : { "body-part:10": chest }), ...(gloves === null ? {} : { "body-part:9": gloves }) };
+  return { ...(chest === null ? {} : { [`body-part:${elfOnePieceBodyPart}`]: chest }), ...(gloves === null ? {} : { [`body-part:${elfGlovesBodyPart}`]: gloves }) };
 }
 
 function meshAndTextureOf(read: ArmorRenderSlotRead | undefined): readonly [string, string | null] | null {
@@ -337,6 +360,15 @@ function meshAndTextureOf(read: ArmorRenderSlotRead | undefined): readonly [stri
 }
 
 describe("GetPcMeshName Elf glove swap", () => {
+  it("names the source of every Elf armor fixture column", () => {
+    expect(Object.keys(elfArmorLookupSources).sort()).toEqual(Object.keys(elfArmorLookups).sort());
+  });
+
+  it("swaps 2450 under chest 438 on the two set characters after MElf_m009_t, t51 against t44", () => {
+    expect(slotsOf(elfEquipment(438, 2450), maleElf, elfArmorLookups)[3])
+      .toEqual({ status: "hard-coded-swap", slot: 3, itemId: 2450, primaryMesh: "Elf.MElf_m000_g", primaryTexture: "MElf.MElf_m000_t1000_g" });
+  });
+
   it.each(elfGloveSwapCases)(`replays the live getter case $label from ${eq3SwapCapture}`, swapCase => {
     const slots = slotsOf(elfEquipment(swapCase.chest, swapCase.gloves), swapCase.meshType, elfArmorLookups);
     expect(meshAndTextureOf(slots[2])).toEqual(swapCase.chestSlot);
@@ -357,5 +389,17 @@ describe("GetPcMeshName Elf glove swap", () => {
       .toEqual({ status: "default", slot: 3, itemId: 2451, reason: armorMeshTypeUnservedReason });
     const fighterChest = { 22: armorLookup(22, 10, new Map([[0, pinnedItem22MaleFighter]])) };
     expect(slotsOf({ "body-part:10": 22 }, maleFighter, fighterChest)[3]).toEqual(defaultSlot(3));
+  });
+
+  it("keeps the swap undecided with a named gap when the chest is held on its default by a gap", () => {
+    const unservedChest = { ...elfArmorLookups, 438: servedTodayLookup(438, elfOnePieceBodyPart, [2 * maleElfMeshType, 2 * femaleElfMeshType]) };
+    const undecided = `${elfGloveSwapChestUnresolvedReasonPrefix}438`;
+    const servedGloves = slotsOf(elfEquipment(438, 2450), maleElf, unservedChest);
+    expect(servedGloves[2]).toEqual({ status: "default", slot: 2, itemId: 438, reason: armorMeshTypeUnservedReason });
+    expect(servedGloves[3]).toEqual({ status: "cell", slot: 3, itemId: 2450, catalogId: recordId(2450, elfGlovesBodyPart, 2 * maleElfMeshType), element: 0,
+      primaryMesh: "Elf.MElf_m009_g", primaryTexture: "MElf.MElf_m009_t51_g", namedGaps: [undecided] });
+    expect(slotsOf(elfEquipment(438, null), maleElf, unservedChest)[3]).toEqual(glovesUndecidedUnderChest(438));
+    const censusGapChest = { ...elfArmorLookups, 438: censusGapLookup(438, "mesh-texture-pairing-undecoded:2/2") };
+    expect(slotsOf(elfEquipment(438, 2451), maleElf, censusGapChest)[3]).toMatchObject({ status: "cell", itemId: 2451, namedGaps: [undecided] });
   });
 });
