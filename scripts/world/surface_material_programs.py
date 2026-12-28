@@ -54,14 +54,14 @@ def material_package_paths(map_sources, identities):
     return sorted({paths[0] for identity in identities if len(paths := map_sources.paths.get(identity.split('.')[0].casefold(), [])) == 1})
 
 
-def resolve_material_export(map_sources, identity):
-    candidates = map_sources.paths.get(identity.split('.')[0].casefold(), [])
+def resolve_material_export(map_sources, path, export_index=None):
+    candidates = map_sources.paths.get(path.split('.')[0].casefold(), [])
     if len(candidates) != 1:
-        raise FormatError(f'material package missing or ambiguous: {identity}')
+        raise FormatError(f'material package missing or ambiguous: {path}')
     package = map_sources.get(candidates[0])
-    matches = [item for item in package.exports if item['object'].casefold() == identity.casefold()]
+    matches = [item for item in package.exports if item['object'].casefold() == path.casefold() and export_index in (None, item['exportIndex'])]
     if len(matches) != 1:
-        raise FormatError(f'material export missing or ambiguous: {identity}')
+        raise FormatError(f'material export missing or ambiguous: {path}' + ('' if export_index is None else f' at export index {export_index}'))
     return package, matches[0]
 
 
@@ -93,9 +93,9 @@ def material_texture_pngs(package, graph, converter):
     return pngs_by_node, gap_reasons
 
 
-def material_program_outcome(identity, map_sources, converter, class_work_root, class_scripts, store_root):
+def material_program_outcome(identity, map_sources, converter, class_work_root, class_scripts, store_root, export_index=None):
     try:
-        package, item = resolve_material_export(map_sources, identity)
+        package, item = resolve_material_export(map_sources, identity, export_index)
         graph = read_material_graph(package, item)
         pngs_by_node, texture_gap_reasons = material_texture_pngs(package, graph, converter)
         program = derive_material_program(graph, kept_material_class_defaults(graph, class_work_root, class_scripts),

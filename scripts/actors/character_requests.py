@@ -1,6 +1,6 @@
 import re
 
-from actors.actor_unit_inventory import CHARACTER_PART_NAME, NO_MESH_IN_ROW_REASON
+from actors.actor_unit_inventory import CHARACTER_PART_NAME, CHARGRP_TABLE_NAME, NO_MESH_IN_ROW_REASON
 from actors.character_animation_family_recipe import CLASS_LOCALIZATION_FILE_TEMPLATE
 from actors.character_census_identity import GAP_STATUS
 from actors.character_class_chain_fields import (bone_from_class_chain, collision_from_class_chain, presentation_from_class_chain,
@@ -8,7 +8,6 @@ from actors.character_class_chain_fields import (bone_from_class_chain, collisio
 from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN, validate_gap_row
 
-CHARGRP_TABLE_NAME = 'chargrp'
 CHARGRP_ROW_COLLECTION = 'Char'
 CLASSINFO_TABLE_NAME = 'classinfo-e'
 CHARACTER_STEP = 'characters'

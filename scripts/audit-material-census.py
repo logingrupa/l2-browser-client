@@ -11,6 +11,7 @@ from pathlib import PurePosixPath
 import re
 
 from native_assets_lib.asset_manifest import reference_client_build
+from native_assets_lib.material_class_ancestry import NO_SCRIPT_CLASS_EXPORT_REASON, MaterialClassResolver, UnresolvedClassError
 from native_assets_lib.material_graph import REVIEWED_MATERIAL_CLASSES, material_class_unported_reason
 from native_catalog.ue2 import FormatError, Reader, summary, unwrap
 from native_store.canonical_json import canonical_json_bytes
@@ -25,16 +26,13 @@ MATERIAL_CLASS_CENSUS_SCHEMA_VERSION = 1
 CENSUS_PACKAGE_SUFFIXES = ('.utx', '.usx', '.ukx', '.usk', '.unr')
 SCRIPT_PACKAGE_DIRECTORY = 'system'
 SCRIPT_PACKAGE_SUFFIX = '.u'
-MATERIAL_BASE_CLASS = 'Engine.Material'
 TABLE_LAYOUT_PACKAGE_VERSIONS = (118, 123)
 MAXIMUM_TABLE_ENTRIES = 1_000_000
-MAXIMUM_CLASS_CHAIN_LENGTH = 64
 MAXIMUM_OUTER_DEPTH = 100
 INTEGRATION_LANE_NAME = 'integration'
 REVIEWED_STATUS = 'reviewed'
 UNPORTED_STATUS = 'material-class-unported'
 SCRIPT_PACKAGE_NOT_LOCKED_REASON = 'script-package-not-lock-equal'
-NO_SCRIPT_CLASS_EXPORT_REASON = 'no-script-class-export'
 UNRESOLVED_CLASS_REASONS = (SCRIPT_PACKAGE_NOT_LOCKED_REASON, NO_SCRIPT_CLASS_EXPORT_REASON)
 CENSUS_FIELDS = ('classes', 'packageCount', 'referenceTreeLockSha256', 'schemaVersion', 'unreadablePackages', 'unresolvedClasses')
 CLASS_ROW_FIELDS = ('class', 'exportCount', 'packageCount', 'status')
@@ -45,12 +43,6 @@ SHA256_PATTERN = re.compile(r'[0-9a-f]{64}')
 
 class MaterialCensusError(ValueError):
     pass
-
-
-class UnresolvedClassError(MaterialCensusError):
-    def __init__(self, class_object, reason):
-        super().__init__(f'class {class_object} cannot be resolved: {reason}')
-        self.reason = reason
 
 
 class PackageObjectTables:
@@ -137,42 +129,22 @@ def read_lock_equal_tables(client_access, relative_path):
     return read_package_object_tables(package_path.read_bytes(), PurePosixPath(relative_path).name)
 
 
-class MaterialClassResolver:
-    def __init__(self, client_access):
-        self.client_access = client_access
-        self.script_paths_by_package_name = lock_equal_script_package_paths(client_access.lock)
-        self.tables_by_package_name = {}
-        self.material_status_by_class = {}
+def lock_equal_script_package_tables(client_access):
+    script_paths_by_package_name = lock_equal_script_package_paths(client_access.lock)
+    tables_by_package_name = {}
 
-    def script_package_tables(self, class_object, package_name):
+    def script_package_tables(class_object, package_name):
         key = package_name.casefold()
-        if key not in self.tables_by_package_name:
-            if key not in self.script_paths_by_package_name:
+        if key not in tables_by_package_name:
+            if key not in script_paths_by_package_name:
                 raise UnresolvedClassError(class_object, SCRIPT_PACKAGE_NOT_LOCKED_REASON)
-            self.tables_by_package_name[key] = read_lock_equal_tables(self.client_access, self.script_paths_by_package_name[key])
-        return self.tables_by_package_name[key]
+            tables_by_package_name[key] = read_lock_equal_tables(client_access, script_paths_by_package_name[key])
+        return tables_by_package_name[key]
+    return script_package_tables
 
-    def super_class(self, class_object):
-        package_name, _, class_name = class_object.partition('.')
-        tables = self.script_package_tables(class_object, package_name)
-        matches = [export for export in tables.exports
-                   if export['classIndex'] == 0 and export['outerIndex'] == 0 and export['name'].casefold() == class_name.casefold()]
-        if not matches:
-            raise UnresolvedClassError(class_object, NO_SCRIPT_CLASS_EXPORT_REASON)
-        if len(matches) > 1:
-            raise MaterialCensusError(f'class {class_object} is exported more than once by its script package')
-        return tables.object_name(matches[0]['superIndex'])
 
-    def is_material_class(self, class_object):
-        if class_object not in self.material_status_by_class:
-            chain, current_class = [], class_object
-            while current_class is not None and current_class != MATERIAL_BASE_CLASS:
-                if current_class in chain or len(chain) >= MAXIMUM_CLASS_CHAIN_LENGTH:
-                    raise MaterialCensusError(f'class chain of {class_object} is cyclic or too long')
-                chain.append(current_class)
-                current_class = self.super_class(current_class)
-            self.material_status_by_class[class_object] = current_class == MATERIAL_BASE_CLASS
-        return self.material_status_by_class[class_object]
+def material_class_resolver(client_access):
+    return MaterialClassResolver(lock_equal_script_package_tables(client_access))
 
 
 def class_status(class_object):
@@ -185,7 +157,7 @@ def class_count_rows(counts_by_class, packages_by_class, extra_fields):
 
 
 def build_material_class_census(client_access):
-    resolver = MaterialClassResolver(client_access)
+    resolver = material_class_resolver(client_access)
     material_counts, material_packages, unresolved_counts, unresolved_packages, unresolved_reasons = {}, {}, {}, {}, {}
     unreadable_packages, package_paths = [], lock_equal_census_package_paths(client_access.lock)
     for relative_path in package_paths:

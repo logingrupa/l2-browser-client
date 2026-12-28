@@ -67,7 +67,7 @@ describe("skeletal slot material frames on the scene level clock", () => {
     expect(float32OfBits(panner.panRateBits)).toBe(panner.panRate);
     const f = slotContainer([{ name: "Body.Panned", skinned: true }], { [pannedProgramId]: pannedSwatchProgram(panner.panRate) });
     const levelClock = renderedWithPausedLevelClock(f);
-    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject] });
+    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject], exportIndexes: [null] });
     expect(binding.slots[0]).toMatchObject({ status: "library-compiled", reasons: [], materialFrame: { driven: true, timeDrivenNodes: [pannerNode], frameChainNodes: [] } });
     const { rowU, rowV } = coordinateRowWrites(f.meshes[0]!.material as ShaderMaterial);
     for (const frame of panner.frames) {
@@ -85,7 +85,7 @@ describe("skeletal slot material frames on the scene level clock", () => {
     const f = slotContainer([{ name: "Body.Panned", skinned: true }]);
     const levelClock = renderedWithPausedLevelClock(f);
     const mesh = f.meshes[0]!, observersBeforeBind = mesh.onBeforeRenderObservable.observers.length;
-    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject] });
+    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject], exportIndexes: [null] });
     expect(mesh.onBeforeRenderObservable.observers.length).toBe(observersBeforeBind + 1);
     const { rowU } = coordinateRowWrites(mesh.material as ShaderMaterial);
     mesh.setEnabled(false);
@@ -109,9 +109,9 @@ describe("skeletal slot material frames on the scene level clock", () => {
   const twoJitterActors = async (jitterRate: number) => {
     const f = slotContainer([{ name: "Body.Jitter", skinned: true }, { name: "Other.Jitter", skinned: true }], { [jitterProgramId]: jitterSwatchProgram(jitterRate) });
     const levelClock = renderedWithPausedLevelClock(f);
-    const firstActor = await f.bind({ kind: "slots", sourceObjects: [jitterObject, null] });
+    const firstActor = await f.bind({ kind: "slots", sourceObjects: [jitterObject, null], exportIndexes: [null, null] });
     const secondActor = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[1]!.material!], meshes: [f.meshes[1]!] },
-      { lighting: { kind: "unlit" }, sectionKindOf: f.sectionKindOf, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject] }, materialPrograms },
+      { lighting: { kind: "unlit" }, sectionKindOf: f.sectionKindOf, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject], exportIndexes: [null, null] }, materialPrograms },
       new AbortController().signal);
     releases.push(() => { firstActor.dispose(); secondActor.dispose(); });
     const rolls = vi.spyOn(sceneTexModifierStates(f.scene).randomSource, "nextUint32");
@@ -154,7 +154,7 @@ describe("skeletal slot material frames on the scene level clock", () => {
     const sharedUser = skinnedBox("Body.Panned second mesh", f.scene);
     sharedUser.material = f.meshes[0]!.material;
     const binding = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[0]!.material!], meshes: [f.meshes[0]!, sharedUser] },
-      { lighting: { kind: "unlit" }, sectionKindOf: f.sectionKindOf, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [pannedObject] }, materialPrograms },
+      { lighting: { kind: "unlit" }, sectionKindOf: f.sectionKindOf, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [pannedObject], exportIndexes: [null] }, materialPrograms },
       new AbortController().signal);
     expect(binding.slots[0]!.meshes).toBe(2);
     const { rowU } = coordinateRowWrites(f.meshes[0]!.material as ShaderMaterial);
@@ -167,7 +167,7 @@ describe("skeletal slot material frames on the scene level clock", () => {
   it("names actor-material-level-clock-unprovided and drives nothing on a scene without a level clock", async () => {
     const f = slotContainer([{ name: "Body.Panned", skinned: true }, { name: "Body.Compiled", skinned: true }]);
     const observersBeforeBind = f.meshes[0]!.onBeforeRenderObservable.observers.length;
-    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject, compiledObject] });
+    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject, compiledObject], exportIndexes: [null, null] });
     expect(binding.slots.map(slot => [slot.slot, slot.reasons, slot.materialFrame?.driven ?? null])).toEqual([
       ["Body.Panned", [actorMaterialLevelClockUnprovidedReason], false], ["Body.Compiled", [], null]]);
     expect(f.meshes[0]!.onBeforeRenderObservable.observers.length).toBe(observersBeforeBind);

@@ -1,11 +1,10 @@
 import re
 import subprocess
 
-from actors.actor_unit_inventory import decoded_string_values
+from actors.actor_unit_inventory import NPCGRP_TABLE_NAME, decoded_string_values
 from native_assets_lib.skill_audio_bundle import reference_candidates
 from native_catalog.skeletal import SkeletalReader
 
-NPCGRP_TABLE_NAME = 'npcgrp'
 NPCGRP_ROW_COLLECTION = 'npc'
 NPC_PROFILE_RECIPE_SCHEMA_VERSION = 1
 CONVERTER_SOURCE_UNITS_PER_METRE = 100
@@ -30,9 +29,10 @@ EFFECT_BINDING_RECORD_STATUS = 'binding-record-only'
 NPC_SOUND_FIELD_PATTERN = re.compile(r'^[a-z0-9_]+_sound\d*$')
 NPC_EFFECT_FIELD_PATTERN = re.compile(r'^[a-z0-9_]+_effect$')
 NPC_SOUND_NUMERIC_FIELDS = ('sound_radius', 'sound_vol')
-TEXTURE_LIST_INDEX_SLOT_LIMITATION = ('npcgrp texture_name[i] binds material slot i by the UE2 Skins array convention, which is not read '
-                                      'from the client; the binding is unverified presentation until a paired screenshot against L2.exe '
-                                      'at the same NPC id settles it.')
+NPC_SKINS_LOAD_LIMITATION = ('npcgrp texture_name entries load in table order as the client loads them (MAT-1 q1): StaticLoadObject takes '
+                             'the lowest export index of the object name in its package over all groups, and SetTexes adds only the '
+                             'materials it found to Skins, so each absent name moves the later ones up one slot; how a section without a '
+                             'Skins entry draws is unchecked.')
 MESH_IDENTITY_LIMITATION = 'The npcgrp row names this mesh; no NPC id, DrawScale or gameplay identity is inferred from the mesh.'
 
 
@@ -96,7 +96,7 @@ def npc_model_request(unit, npcgrp_table, row_index, animation_reference):
             'animation': animation_reference, 'withEventAudio': True, 'materials': npc_material_overrides(textures),
             'sourceBinding': {'table': NPCGRP_TABLE_NAME, 'sourceSha256': npcgrp_table['sourceSha256'],
                               'meshPath': [NPCGRP_ROW_COLLECTION, row_index, 'mesh_name'], **npc_texture_source_binding(row_index, textures)},
-            'limitations': [TEXTURE_LIST_INDEX_SLOT_LIMITATION, MESH_IDENTITY_LIMITATION]}
+            'limitations': [NPC_SKINS_LOAD_LIMITATION, MESH_IDENTITY_LIMITATION]}
 
 
 def npc_profile_selection(npc_id, npcname_row, npcgrp_row_value, model_catalog_id):

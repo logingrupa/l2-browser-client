@@ -23,6 +23,9 @@ from native_assets_lib.umodel_import_closure import index_package_files_by_casef
 from native_assets_lib.animation import add_animations
 from native_assets_lib.rigid import RIGID_ATTACHMENT_FIELD, ROOT_PART_FIELD, attach_rigid_head_parts, is_root_rigid
 from native_assets_lib.weights import restore_native_weights
+from native_assets_lib.material_loader import MaterialLoader, UnsupportedMaterialAdapter
+from native_assets_lib.material_name_load import (client_skins_of_name_load, request_overrides_compact_to_client_skins,
+                                                  request_overrides_follow_client_name_load)
 from native_assets_lib.static_materials import native_static_materials
 from native_assets_lib.source_table_binding import material_overrides_by_slot, verify_source_table_binding
 from native_assets_lib.texture_mips import UnsupportedTextureSource
@@ -51,12 +54,6 @@ CLASS_NAMES_RESOLVED_BY_FULL_OBJECT_PATH = ('Sound', 'Texture')
 DIAGNOSTIC_MAGENTA_BASE_COLOUR = [1, 0, 1, 1]
 UNSUPPORTED_DIAGNOSTIC_RUNTIME_STATUS = 'unsupported-diagnostic'
 NO_BOUND_TABLES = MappingProxyType({})
-
-
-class UnsupportedMaterialAdapter(ValueError):
-    def __init__(self, class_name, object_name):
-        super().__init__(f'No diffuse material adapter for {class_name}: {object_name}')
-        self.class_name, self.object_name = class_name, object_name
 
 
 def write_magenta_diagnostic_material(material, name, extras):
@@ -162,6 +159,22 @@ def require_unique_umodel_leaf_name(package, selected):
         raise ValueError('UModel cannot safely select this duplicate leaf name')
 
 
+def exact_export_of_reference(package, name, class_name=None):
+    prefix = package.package_name + '.'
+    matches = [item for item in package.exports if item['object'].casefold() == name.casefold()
+        and (not class_name or item['className'] == class_name)]
+    if name.casefold().startswith(prefix.casefold()) and '.' not in name[len(prefix):]:
+        name = name[len(prefix):]
+    if not matches:
+        matches = [item for item in package.exports if (item['object'].casefold() == name.casefold() or item['name'].casefold() == name.casefold()) and (not class_name or item['className'] == class_name)]
+    if len(matches) != 1:
+        raise ValueError(f'Object missing or ambiguous: {name} ({class_name})')
+    selected = matches[0]
+    if selected['className'] not in CLASS_NAMES_RESOLVED_BY_FULL_OBJECT_PATH:
+        require_unique_umodel_leaf_name(package, selected)
+    return selected
+
+
 def implementation_hash():
     return process_converter_sources_sha256(CONVERTER_SOURCE_MODULES)
 
@@ -225,6 +238,7 @@ class Converter:
         self.logs = []
         self.package_cache, self.class_cache = {}, {}
         self.bound_tables_by_name = NO_BOUND_TABLES
+        self.material_loader = MaterialLoader(self)
 
     def source(self, path):
         path = Path(path).resolve()
@@ -261,20 +275,7 @@ class Converter:
             self.package_cache[key] = cached
         return path, cached
 
-    def select(self, package, name, class_name=None):
-        prefix = package.package_name + '.'
-        matches = [item for item in package.exports if item['object'].casefold() == name.casefold()
-            and (not class_name or item['className'] == class_name)]
-        if name.casefold().startswith(prefix.casefold()) and '.' not in name[len(prefix):]:
-            name = name[len(prefix):]
-        if not matches:
-            matches = [item for item in package.exports if (item['object'].casefold() == name.casefold() or item['name'].casefold() == name.casefold()) and (not class_name or item['className'] == class_name)]
-        if len(matches) != 1:
-            raise ValueError(f'Object missing or ambiguous: {name} ({class_name})')
-        selected = matches[0]
-        if selected['className'] not in CLASS_NAMES_RESOLVED_BY_FULL_OBJECT_PATH:
-            require_unique_umodel_leaf_name(package, selected)
-        return selected
+    select = staticmethod(exact_export_of_reference)
 
     def require_lock_equal_umodel_reads(self, package_path):
         root_package_name = Path(package_path).resolve().relative_to(self.client).as_posix()
@@ -313,34 +314,14 @@ class Converter:
             raise ValueError('Texture exporter did not produce PNG')
         return texture_png_keeping_native_alpha(payload, native_source)
 
-    def texture(self, work, reference):
-        package_name = reference.split('.')[0]
-        path, package = self.package(package_name)
-        item = self.select(package, reference, 'Texture')
+    def texture_of_export(self, work, path, package, item):
         payload, _ = self.texture_png(work, path, item, texture_source_or_unsupported(package, item))
         properties, _ = package.properties(item)
         return payload, {prop['name']: prop.get('value', {'rawHex': prop['payloadHex']}) for prop in properties}, item['object']
 
-    def material_texture(self, work, reference, visited=None):
-        visited = set() if visited is None else visited
+    def texture(self, work, reference):
         path, package = self.package(reference.split('.')[0])
-        item = self.select(package, reference)
-        if item['object'] in visited or len(visited) > 16:
-            raise ValueError('Cyclic or excessive native material graph')
-        visited.add(item['object'])
-        if item['className'] == 'Texture':
-            payload, properties, qualified = self.texture(work, item['object'])
-            return payload, properties, qualified, []
-        if item['className'] not in ('Shader', 'FinalBlend'):
-            raise UnsupportedMaterialAdapter(item['className'], item['object'])
-        records, reader = package.properties(item)
-        properties = {entry['name']: entry.get('value', {'rawHex': entry['payloadHex']}) for entry in records}
-        link = properties.get('Diffuse' if item['className'] == 'Shader' else 'Material')
-        if not isinstance(link, dict) or not link.get('object'):
-            raise ValueError(f'Native material has no explicit diffuse/material reference: {item["object"]}')
-        payload, texture_properties, qualified, graph = self.material_texture(work, link['object'], visited)
-        graph.insert(0, {'object': item['object'], 'class': item['className'], 'properties': records, 'trailingHex': reader.take(reader.end - reader.position).hex()})
-        return payload, texture_properties, qualified, graph
+        return self.texture_of_export(work, path, package, self.select(package, reference, 'Texture'))
 
     def sound(self, work, package, item):
         _, reader = package.properties(item)
@@ -356,7 +337,7 @@ class Converter:
         metadata.update(nativeFormat=format_name, nativePayloadSha256=sha(payload), nativeExportIndex=item['exportIndex'])
         return decoded, mime, metadata
 
-    def materials(self, work, package, document, dump, overrides, binding_provenance=None, native_materials=None):
+    def materials(self, work, package, document, dump, overrides, binding_provenance=None, native_materials=None, overrides_follow_client_name_load=False):
         slots, limitations = [], []
         materials = document.data.get('materials', [])
         lod0_section_materials = []
@@ -391,10 +372,13 @@ class Converter:
                             nativeReferenceStatus=native_slot['referenceStatus'] if native_slot else 'outside-native-material-array')
             unsupported_adapter = None
             if reference:
+                material_texture_of_name = (self.material_loader.material_texture_of_client_name
+                                            if overrides_follow_client_name_load and index in overrides
+                                            else self.material_loader.material_texture_of_reference)
                 try:
-                    payload, properties, qualified, graph = self.material_texture(work, reference)
+                    payload, properties, qualified, texture_export_index, graph = material_texture_of_name(work, reference)
                 except UnsupportedMaterialAdapter as unsupported:
-                    unsupported_adapter = {'class': unsupported.class_name, 'object': unsupported.object_name}
+                    unsupported_adapter = {'class': unsupported.class_name, 'object': unsupported.object_name, 'exportIndex': unsupported.export_index}
             if unsupported_adapter:
                 write_magenta_diagnostic_material(material, f'UNSUPPORTED_MATERIAL_ADAPTER_SLOT_{index}',
                     {'binding': provenance, 'nativeRuntimeStatus': UNSUPPORTED_DIAGNOSTIC_RUNTIME_STATUS, 'unsupportedMaterialAdapter': unsupported_adapter})
@@ -417,7 +401,7 @@ class Converter:
                     limitations.append(f'Material slot {index} {node["object"]}: diffuse/alpha/two-sided preview only; native {node["class"]} blending, specular and environment mapping remain authored metadata.')
                 if properties.get('bAlphaTexture') is True:
                     limitations.append(f'Material slot {index} has bAlphaTexture; native blend/shader behavior is not recovered.')
-                slot.update(texture=qualified, textureSha256=sha(payload), properties=properties, sourceReference=reference, nativeMaterialGraph=graph)
+                slot.update(texture=qualified, textureExportIndex=texture_export_index, textureSha256=sha(payload), properties=properties, sourceReference=reference, nativeMaterialGraph=graph)
             else:
                 write_magenta_diagnostic_material(material, f'UNBOUND_SOURCE_SLOT_{index}', {'unboundSourceMaterial': original})
                 limitations.append(f'Material slot {index}: {original}. Magenta diagnostic preview; native skin assignment has not been resolved.')
@@ -439,6 +423,11 @@ class Converter:
             if item['className'] == 'SkeletalMesh' else (None, None))
         overrides = material_overrides_by_slot(request.get('materials', []))
         evidence = self.verify_binding(request) if request.get('sourceBinding') else None
+        client_skins = None
+        if evidence and request_overrides_compact_to_client_skins(request):
+            client_skins = client_skins_of_name_load(overrides, self.material_loader.material_export_and_package_of_client_name)
+            overrides = client_skins.overrides_by_skins_slot(overrides)
+            evidence = {**evidence, 'slotBindings': client_skins.slot_bindings_with_skins_slots(evidence['slotBindings'])}
         static_materials = native_static_materials(package, item) if item['className'] == 'StaticMesh' else None
         section_bindings = static_section_bindings(document) if static_materials is not None else None
         graph_summary = None
@@ -456,7 +445,11 @@ class Converter:
                 for name in products})
         else:
             slots, limitations = self.materials(work, package, document, dump, overrides,
-                'native-table-selection' if evidence else None, native_materials=static_materials)
+                'native-table-selection' if evidence else None, native_materials=static_materials,
+                overrides_follow_client_name_load=request_overrides_follow_client_name_load(request))
+            if client_skins is not None:
+                slots, skins_limitations = client_skins.material_slots_with_table_indices(slots)
+                limitations.extend(skins_limitations)
         metadata = {'sourceObject': item['object'], 'sourceSha256': package.source_hash, 'materialSlots': slots, 'originalExportBuffers': list(document.original_buffers), 'gltfMetadataRepairs': list(document.repairs), 'sourceClass': item['className']}
         if static_materials is not None:
             metadata['nativeStaticMaterials'] = static_materials
@@ -600,6 +593,7 @@ class Converter:
             from native_assets_lib.material_graph import POLICY
             if request['materialPolicy'] != POLICY or request.get('kind') != 'model' or request.get('parts') or request.get('materials'):
                 raise ValueError('Unsupported material policy or material-policy assembly/override')
+        self.material_loader = MaterialLoader(self)
         format_pins = {}
         for name in request_bound_table_names(request):
             format_pins.update(bound_tables_by_name[name]['formatDefinitionPins'])

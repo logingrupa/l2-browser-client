@@ -32,7 +32,7 @@ def blend_root_program(class_name, field_name, members, ordinal):
 
 
 class SurfaceMaterialTests(unittest.TestCase):
-    def textured_surface_outcome(self, convert_texture, bake_material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, []),
+    def textured_surface_outcome(self, convert_texture, bake_material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, 1, []),
                                  identity=TEXTURED_MATERIAL):
         map_sources = SyntheticMapSources(build_synthetic_material_package(TEXTURED_MATERIAL_FIXTURE))
         converted_references = []
@@ -41,7 +41,7 @@ class SurfaceMaterialTests(unittest.TestCase):
             converted_references.append(reference)
             return convert_texture(reference), {}, reference
 
-        converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-material-'), texture=texture, material_texture=bake_material_texture)
+        converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-material-'), texture=texture, material_loader=SimpleNamespace(material_texture_of_reference=bake_material_texture))
         store_root = scratch_work_root(self, 'bsp-store-') / 'l2'
         use_synthetic_mapping_class_defaults(self)
         with patch.object(surface_material_programs, 'kept_material_class_defaults', return_value=SYNTHETIC_CLASS_DEFAULTS):
@@ -102,7 +102,7 @@ class SurfaceMaterialTests(unittest.TestCase):
         map_sources = SyntheticMapSources(build_synthetic_material_package('unported-classes-and-features.json'))
         converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-material-'),
                                     texture=lambda work, reference: (synthetic_png_bytes(), {}, reference),
-                                    material_texture=lambda *arguments: self.fail('an unported root must not be textured'))
+                                    material_loader=SimpleNamespace(material_texture_of_reference=lambda *arguments: self.fail('an unported root must not be textured')))
         store_root = scratch_work_root(self, 'bsp-store-')
         use_synthetic_mapping_class_defaults(self)
         texture_declarations = [{'field': 'USize', 'declaredType': 'int', 'declaringClass': 'Engine.Texture', 'enumMembers': None,

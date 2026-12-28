@@ -186,10 +186,10 @@ class StaticMaterialIntegrationTests(unittest.TestCase):
         selected = []
         def texture(work, reference):
             selected.append(reference)
-            return b'png-fixture', {}, 'Textures.Diffuse', graph or []
+            return b'png-fixture', {}, 'Textures.Diffuse', 1, graph or []
         document = SimpleNamespace(data={'materials': [{} for _ in range(count)]},
                                    image=lambda payload, mime, name: 0)
-        converter = SimpleNamespace(material_texture=texture)
+        converter = SimpleNamespace(material_loader=SimpleNamespace(material_texture_of_reference=texture))
         return converter, document, selected
 
     def test_converter_uses_exact_static_index_despite_ambiguous_dump(self):

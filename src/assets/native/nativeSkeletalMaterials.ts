@@ -61,7 +61,7 @@ function slotJoin(material: Material, options: SkeletalSlotMaterialOptions, sign
   if (options.slotSourceObjects.kind === "absent") return Promise.resolve({ kind: "gap", sourceObject: null, reasons: [actorSlotProvenanceAbsentReason] });
   const index = gltfMaterialIndex(material), sourceObjects = options.slotSourceObjects.sourceObjects;
   if (index >= sourceObjects.length) throw new Error(`Native actor slot ${material.name} is glTF material ${index}, beyond the ${sourceObjects.length} slots of its provenance.`);
-  return options.materialPrograms.joinSlot(sourceObjects[index]!, signal);
+  return options.materialPrograms.joinSlot(sourceObjects[index]!, options.slotSourceObjects.exportIndexes[index]!, signal);
 }
 
 export interface SkeletalSlotOwner {

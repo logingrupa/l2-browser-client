@@ -43,7 +43,7 @@ describe(`armor texture name load from ${eq4Delivery}`, () => {
       .toEqual(servedIdentity("Fighter.MFighter_m001_u", "MFighter.UpBody.MFighter_m001_t04_u", "Texture"));
     expect(readArmorCellPackageIdentity(served30fe8afbItem1124Package))
       .toEqual(servedIdentity("Fighter.MFighter_m003_b", "MFighter.Boots.MFighter_m003_t40_b", "Shader"));
-    expect(armorRenderSlotRule).toContain("Converter.material_texture in scripts/native_assets.py returns an empty graph only for the Texture class");
+    expect(armorRenderSlotRule).toContain("MaterialLoader.material_texture_of_export in scripts/native_assets_lib/material_loader.py returns an empty graph only for the Texture class");
   });
 
   it("reads an unsupported adapter slot by its adapter class, no material slot 0 as none, and refuses a slot without a class or a slot list", () => {
