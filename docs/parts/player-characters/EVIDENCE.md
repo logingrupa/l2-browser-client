@@ -71,12 +71,12 @@ Item 1, hair:
 - The sweep checks that no loaded character part uses one of the eight old override textures. No character loads yet, so the check has no case to run.
 
 Item 2, female fighter collision:
-- `recipes/native-player-ffighter-stage.json` profile `human-female-fighter` now holds `collisionRadius: null` and `collisionHeight: null`. Its `unresolved` block holds `actor-default-unresolved:CollisionRadius` and `actor-default-unresolved:CollisionHeight`, with the old 8 and 23.5 kept only as `previousValue`.
-- `loadNativePlayerProfiles` returns `{ profiles, unresolved }`. `loadNativeActorCatalog` throws `Native player profile human-female-fighter has unresolved collisionRadius: actor-default-unresolved:CollisionRadius; ...` instead of loading a default.
+- The served profile `character-1` (`LineageWarrior.FFighter`) carries 8 / 23.5 from the class defaults, written by `scripts/actors/character_player_profiles.py`. The old stage recipe that marked them unresolved is retired with `stage_native_players.py`.
+- `loadNativePlayerProfiles` returns `{ profiles, unresolved }`. `loadNativeActorCatalog` throws `Native player profile <id> has unresolved collisionRadius: actor-default-unresolved:CollisionRadius; ...` for a profile whose collision is unresolved, instead of loading a default.
 
 | Row | Generated CollisionRadius | Generated CollisionHeight | Old value | Comparison |
 |---|---|---|---|---|
-| 1 (female fighter) | 8 (`LineageWarrior.FFighter` default) | 23.5 (`LineageWarrior.FFighter` default) | 8 / 23.5 | agree: the class defaults give the old numbers; the stage recipe keeps them unresolved until the restage reads the generated profile |
+| 1 (female fighter) | 8 (`LineageWarrior.FFighter` default) | 23.5 (`LineageWarrior.FFighter` default) | 8 / 23.5 | agree: the class defaults give the old numbers |
 
 ## Open
 
@@ -86,15 +86,14 @@ Item 2, female fighter collision:
 - Face texture: each row lists 3 `face_texture` entries; the slot stays unbound until a source (for example the server's face choice) selects one.
 - Hair and helmet: no decoded key field joins `hairgrp`/`helmetgrp` to `chargrp`.
 - Melee attack: rate getRate[i] and tween, GetAtkShotNum, the WT_BOW action 2 process and the linked pawn are named gaps (`melee-attack-rate-tween-unported`, `attack-shot-count-unported`, `melee-attack-bow-action-unported`, `melee-attack-linked-pawn-unported`). AttackStop's channel 0 wait on a targeted skill cast (SS-2 q1 cea2cd37, NActionStop 0x1049c848) stays `melee-attack-stop-wait-unported`: GetCurWaitAnimName's stance is ported, but GetCurAtkAnimName is not tied to the drawn Atk clip (live in the offline viewer with the local-player bit cleared by the fixture: channel 0 read AtkWait_1HS when the handler returned, ss2-q1 67d8602d). `throw-attack-forced-weapon-type-only`: both throw captures forced the type byte with no real WT_THROW item, so no throw item or projectile is captured or ported. `throw-attack-playable-clip-code-only`: state 4's frame test, the throw item and state 5 with a playable throw clip are read from code only (TA-1 q2), so the port plays such a clip as a sword clip and names its action untraced. Weapon attach (03-30): the local player weapon hangs on slot 10 under the served RightHandBone with the native scale, OrthoRotation and mesh-origin correction (`docs/parts/items/EVIDENCE.md`, branch items/weapon-attach-right-hand), using live in the offline viewer eq1-q2 e1842c6d (both origin gate flags 0 for sword, bow and shield; their setter and field names unknown) and eq1-q3 c7147555 (MFighter bone axes 1.0, root axes 1.03; the OrthoRotation rotator measured in the emulator only); bow, shield, left-hand, dual and remote pawn routes stay named gaps.
-- The shared store still serves the old hair colour 0 and the female fighter 8 / 23.5 until the restage in STATE.md.
-- `recipes/native-player-aliases-stage.json` mirrors the shared store and still lists 8 / 23.5. It changes when that store is restaged.
+- The shared store still serves the old hair colour 0 until the restage in STATE.md.
 
 ## Evidence
 
 - Class source search: `docs/parts/player-characters/character-class-sources.json`, written by `python -B scripts/actors/character_class_sources.py --client E:/Lineage2-client` (plan 02-83). It lists every searched table and script package with its SHA-256, each candidate and the verdict `adopted`.
 - Census: `docs/parts/player-characters/character-census.json` (`--batch characters --limit 14`, 2026-11-12).
 - Generator: `scripts/actors/character_requests.py`, `scripts/actors/character_conversion.py`, `scripts/actors/character_census.py`, run through `scripts/actors/convert_actors.py --character <index>` and `--batch characters --limit <n>`.
-- Recipes with decision H markers: `recipes/native-mfighter.json`, `recipes/native-ffighter.json`, `recipes/native-mmagic.json`, `recipes/native-fmagic.json`, `recipes/native-player-ffighter-stage.json`.
+- Recipes with decision H markers: `recipes/native-mfighter.json`, `recipes/native-ffighter.json`, `recipes/native-mmagic.json`, `recipes/native-fmagic.json`.
 - Loader: `src/assets/native/loadNativePlayerProfiles.ts` (`{ profiles, unresolved }`) and `src/assets/native/loadNativeCatalog.ts` (the `has unresolved` throw).
 - Pipeline tests: `tests/pipeline/test_character_class_sources.py`, `tests/pipeline/test_character_requests.py` (with the row 0 cross-check against `recipes/native-mfighter.json`), `tests/pipeline/test_character_conversion_run.py` and `tests/pipeline/test_character_recipe_unresolved_values.py`.
 - Unit tests: `tests/unit/nativePlayerProfiles.test.ts` and `tests/unit/nativeCatalogIndex.test.ts`.

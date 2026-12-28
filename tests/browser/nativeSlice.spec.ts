@@ -240,6 +240,11 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await expect(page.getByTestId("native-scene-presentation")).toContainText("presentation, not L2");
   await page.getByTestId("dev-tab-character").click();
   await expect(page.getByTestId("native-sandbox-settings")).toContainText("presentation, not L2");
+  const idleAliasInfo = page.getByRole("button", { name: "About idle · WaitAnimName[0]", exact: true });
+  await idleAliasInfo.click();
+  await expect(page.getByTestId("dev-hovercard").locator('[data-variable="alias.status"] .dev-variable-source'))
+    .toContainText("scripts/actors/character_player_profiles.py (served aliasEvidence)");
+  await idleAliasInfo.click();
   await page.getByTestId("dev-tab-general").click();
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   const start = (await entity(page)).position;

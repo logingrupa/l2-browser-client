@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { loadNativePlayerProfiles, validateNativePlayerAssets, type NativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
 import { loadNativeActorCatalog } from "../../src/assets/native/loadNativeCatalog";
 import { nativeAliasCoverage, nativeAliasCoverageText, nativeAnimationAliases } from "../../src/assets/native/nativeAnimationAliases";
 import { readAssetPackage, sha256 } from "../../src/assets/package/readAssetPackage";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 import {
-  fixturePlayerProfile, servedCharacterZeroPlayerProfile, servedCharacterZeroProfileRow, servedPlayerProfileRows,
+  fixturePlayerProfile, servedCharacterEightPlayerProfile, servedCharacterOnePlayerProfile, servedCharacterZeroPlayerProfile, servedCharacterZeroProfileRow,
+  servedPlayerProfileRows,
 } from "../support/nativeActorCatalogFixtures";
 
 const encoder = new TextEncoder();
@@ -128,32 +127,28 @@ describe("native player profile loading and source boundaries", () => {
   });
 });
 
-function withoutLegacyUpperItems<Row extends object>(row: Row): Row {
-  const { upperItems: _legacyStageUpperItems, ...profileRow } = row as Row & { upperItems?: unknown };
-  return profileRow as Row;
-}
-
 describe("unresolved player profile collision fields (decision H)", () => {
-  const stageRecipe = JSON.parse(readFileSync(resolve("recipes/native-player-ffighter-stage.json"), "utf8")) as { profiles: Record<string, unknown>[] };
-  const femaleFighter = withoutLegacyUpperItems(stageRecipe.profiles.find(row => row.id === "human-female-fighter")!);
-  const femaleFighterUnresolvedFields = [
-    { field: "collisionRadius", reason: "actor-default-unresolved:CollisionRadius" },
-    { field: "collisionHeight", reason: "actor-default-unresolved:CollisionHeight" },
-  ];
+  const servedFemaleFighter = servedCharacterOnePlayerProfile;
+  const femaleFighterUnresolved = {
+    collisionRadius: { reason: "actor-default-unresolved:CollisionRadius", previousValue: servedFemaleFighter.collisionRadius },
+    collisionHeight: { reason: "actor-default-unresolved:CollisionHeight", previousValue: servedFemaleFighter.collisionHeight },
+  };
+  const femaleFighter = { ...servedFemaleFighter, collisionRadius: null, collisionHeight: null, unresolved: femaleFighterUnresolved };
+  const femaleFighterUnresolvedFields = Object.entries(femaleFighterUnresolved).map(([field, { reason }]) => ({ field, reason }));
 
-  it("reports the female fighter stage profile with its recorded reasons instead of loading it", async () => {
+  it("reports the served female fighter row with its collision marked unresolved by its reasons instead of loading it", async () => {
     const otherProfile = { ...profile, id: "human-female-fighter-fixture" };
     const input = await manifest([otherProfile, femaleFighter]); serve(new Map([[input.record.manifest, input.bytes]]));
     const loaded = await loadNativePlayerProfiles([input.record], new AbortController().signal);
     expect([...loaded.profiles.keys()]).toEqual([otherProfile.id]);
-    expect(loaded.unresolved).toEqual(new Map([["human-female-fighter", femaleFighterUnresolvedFields]]));
+    expect(loaded.unresolved).toEqual(new Map([[servedFemaleFighter.id, femaleFighterUnresolvedFields]]));
   });
   it.each([
     ["a null dimension without an unresolved entry", { ...profile, collisionRadius: null }, "collision dimension is invalid"],
-    ["a listed field that holds a number", { ...femaleFighter, collisionRadius: 8 }, "must be null"],
-    ["an unresolved field outside the collision dimensions", { ...femaleFighter, unresolved: { ...femaleFighter.unresolved as object, actorScale: { reason: "actor-default-unresolved:DrawScale3D", previousValue: [1, 1, 1] } } }, "unresolved field"],
-    ["a reason that names another source field", { ...femaleFighter, unresolved: { collisionRadius: { reason: "actor-default-unresolved:CollisionHeight", previousValue: 8 }, collisionHeight: { reason: "actor-default-unresolved:CollisionHeight", previousValue: 23.5 } } }, "unresolved reason"],
-    ["an entry with extra keys", { ...femaleFighter, unresolved: { collisionRadius: { reason: "actor-default-unresolved:CollisionRadius", previousValue: 8, guess: 9 }, collisionHeight: { reason: "actor-default-unresolved:CollisionHeight", previousValue: 23.5 } } }, "unresolved entry"],
+    ["a listed field that holds a number", { ...femaleFighter, collisionRadius: servedFemaleFighter.collisionRadius }, "must be null"],
+    ["an unresolved field outside the collision dimensions", { ...femaleFighter, unresolved: { ...femaleFighterUnresolved, actorScale: { reason: "actor-default-unresolved:DrawScale3D", previousValue: servedFemaleFighter.actorScale } } }, "unresolved field"],
+    ["a reason that names another source field", { ...femaleFighter, unresolved: { ...femaleFighterUnresolved, collisionRadius: { ...femaleFighterUnresolved.collisionRadius, reason: femaleFighterUnresolved.collisionHeight.reason } } }, "unresolved reason"],
+    ["an entry with extra keys", { ...femaleFighter, unresolved: { ...femaleFighterUnresolved, collisionRadius: { ...femaleFighterUnresolved.collisionRadius, guess: servedFemaleFighter.collisionRadius } } }, "unresolved entry"],
     ["an empty unresolved object", { ...profile, unresolved: {} }, "unresolved field"],
   ])("refuses %s", async (_label, row, message) => {
     const input = await manifest([row]); serve(new Map([[input.record.manifest, input.bytes]]));
@@ -167,45 +162,47 @@ describe("unresolved player profile collision fields (decision H)", () => {
     const input = await manifest([femaleFighter]);
     const catalog = { schemaVersion: 1, playerProfiles: [input.record], npcProfiles: [], models: [] };
     serve(new Map([["/l2/catalog.json", encoder.encode(JSON.stringify(catalog))], [input.record.manifest, input.bytes]]));
-    await expect(loadNativeActorCatalog(new AbortController().signal, "human-female-fighter")).rejects.toThrow(
-      "Native player profile human-female-fighter has unresolved collisionRadius: actor-default-unresolved:CollisionRadius; " +
-      "Native player profile human-female-fighter has unresolved collisionHeight: actor-default-unresolved:CollisionHeight");
+    await expect(loadNativeActorCatalog(new AbortController().signal, servedFemaleFighter.id)).rejects.toThrow(
+      `Native player profile ${servedFemaleFighter.id} has unresolved collisionRadius: actor-default-unresolved:CollisionRadius; ` +
+      `Native player profile ${servedFemaleFighter.id} has unresolved collisionHeight: actor-default-unresolved:CollisionHeight`);
   });
 });
 
 describe("native animation alias maps", () => {
-  const recipe = { profiles: (JSON.parse(readFileSync(resolve("recipes/native-player-aliases-stage.json"), "utf8")) as { profiles: NativePlayerProfile[] })
-    .profiles.map(withoutLegacyUpperItems) };
+  const servedProfiles = [servedCharacterZeroPlayerProfile, servedCharacterOnePlayerProfile, servedCharacterEightPlayerProfile];
+  const aliasesOutsideTheStandardFamilies = ["shieldAtk", "chairSit", "chairWait", "chairStand", "pickup", "deathStand", "damage", "fall",
+    "swim", "swimWait", "swimAtkWait", "swimDeath", "swimDeathWait", ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(index => `social${index}`)];
   async function load(rows: unknown[]) {
     const input = await manifest(rows); serve(new Map([[input.record.manifest, input.bytes]]));
     return (await loadNativePlayerProfiles([input.record], new AbortController().signal)).profiles;
   }
 
-  it("accepts the staged alias update for all four Human models with 45 of 46 aliases and no damage clip", async () => {
-    const profiles = await load(recipe.profiles);
-    expect([...profiles.keys()]).toEqual(["human-male-fighter", "human-female-fighter", "human-male-mystic", "human-female-mystic"]);
+  it("accepts the served character 0, 1 and 8 rows with their 21 standard-family aliases and no damage clip", async () => {
+    const profiles = await load(servedProfiles);
+    expect([...profiles.keys()]).toEqual(["character-0", "character-1", "character-8"]);
     for (const [id, loaded] of profiles) {
       const coverage = nativeAliasCoverage(loaded.clips, loaded.aliasEvidence);
-      expect(nativeAliasCoverageText(coverage), id).toBe("45 of 46 aliases");
+      expect(nativeAliasCoverageText(coverage), id).toBe("21 of 46 aliases");
       expect(coverage.rows.map(row => row.alias)).toEqual(nativeAnimationAliases.map(row => row.alias));
       const unbound = coverage.rows.filter(row => row.summary !== null);
-      expect(unbound.map(row => row.alias)).toEqual(["damage"]);
-      const cls = loaded.assetId.match(/:assembly:(\w+?)-native/)![1]!;
-      expect(unbound[0]).toMatchObject({ key: "DamageAnimName[0]", status: "no-family-value", nativeClip: null,
-        summary: `Interlude has no hit-reaction clip; DamageFly = knock-back (Damagefly_${cls})` });
-      expect(unbound[0]!.reason).toContain("do not substitute DamageFly");
-      expect(coverage.rows.find(row => row.alias === "idle")).toMatchObject({ key: "WaitAnimName[0]", nativeClip: `Wait_Hand_${cls}` });
-      expect(loaded.clips).toMatchObject({ walk: `Walk_Hand_${cls}`, damageFly: `Damagefly_${cls}` });
+      expect(unbound.map(row => row.alias)).toEqual(aliasesOutsideTheStandardFamilies);
+      const classSection = loaded.aliasEvidence!.family;
+      expect(unbound.find(row => row.alias === "damage")).toMatchObject({ key: "DamageAnimName[0]", status: "no-family-value", nativeClip: null,
+        summary: `Interlude has no hit-reaction clip; DamageFly = knock-back (Damagefly_${classSection})` });
+      expect(unbound.find(row => row.alias === "damage")!.reason).toContain("outside the 21 standard families");
+      expect(coverage.rows.find(row => row.alias === "idle")).toMatchObject({ key: "WaitAnimName[0]", nativeClip: `Wait_Hand_${classSection}` });
+      expect(loaded.clips).toMatchObject({ walk: `Walk_Hand_${classSection}`, damageFly: `Damagefly_${classSection}` });
       expect(loaded.clips).not.toHaveProperty("damage");
       expect(loaded.actorScale).toEqual([1, 1, 1]); expect(loaded.sourceUnitsPerMetre).toBe(100);
     }
-    expect(profiles.get("human-male-mystic")).toMatchObject({ collisionRadius: 7.5, collisionHeight: 22.8 });
-    expect(profiles.get("human-female-mystic")).toMatchObject({ collisionRadius: 6.5, collisionHeight: 22.5 });
+    expect(profiles.get("character-1")).toMatchObject({ collisionRadius: 8, collisionHeight: 23.5 });
+    expect(profiles.get("character-8")).toMatchObject({ collisionRadius: 7.5, collisionHeight: 22.8 });
   });
   it("reports profiles without evidence without inventing clips", () => {
     const bare = nativeAliasCoverage(profile.clips, undefined);
     expect(nativeAliasCoverageText(bare)).toBe("4 of 46 aliases");
-    expect(bare.rows.find(row => row.alias === "damage")).toMatchObject({ status: "no-evidence", summary: "no staged alias evidence" });
+    expect(bare.rows.find(row => row.alias === "damage")).toMatchObject({ status: "no-evidence", summary: "no staged alias evidence",
+      reason: "This profile carries no served alias evidence (scripts/actors/character_player_profiles.py writes aliasEvidence)." });
   });
   it.each([
     ["an unknown alias key", (row: NativePlayerProfile) => ({ ...row, clips: { ...row.clips, hitReaction: "Damagefly_FFighter" } }), "unknown"],
@@ -217,8 +214,7 @@ describe("native animation alias maps", () => {
     ["a duplicated evidence row", (row: NativePlayerProfile) => ({ ...row, aliasEvidence: { ...row.aliasEvidence!,
       rows: [...row.aliasEvidence!.rows, row.aliasEvidence!.rows[0]!] } }), "invalid or duplicated"],
   ])("rejects %s", async (_label, patch, message) => {
-    const female = recipe.profiles.find(row => row.id === "human-female-fighter")!;
-    await expect(load([patch(female)])).rejects.toThrow(message);
+    await expect(load([patch(servedCharacterOnePlayerProfile)])).rejects.toThrow(message);
   });
   it("accepts optional aliases without evidence and validates each one against the package clips", async () => {
     const withWalk = { ...profile, clips: { ...profile.clips, walk: "Wait_Native" } };
