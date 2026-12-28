@@ -50,6 +50,14 @@ describe("served NPC animation families", () => {
     expect(loaded.unsupportedFields.map(gap => gap.field)).not.toContain("animationFamilies");
   });
 
+  it("reads a requested class that matches its export only ignoring ASCII case, keeping the export spelling of the served source and section", async () => {
+    for (const actorClass of ["LineageMonster.Synthetic_Fox", "lineagemonster.SYNTHETIC_FOX"]) {
+      const loaded = (await loadManifest([{ ...servedSection, actorClass }])).get("npc:21622")!;
+      expect(loaded.animationFamilies).toMatchObject({ source: { path: "system/LineageMonster.int" }, section: "synthetic_fox" });
+      expect(loaded.animationRates).toMatchObject({ source: { path: "system/LineageMonster.int" }, section: "synthetic_fox" });
+    }
+  });
+
   it("keeps a missing section and an absent class localization as one named gap reason for every family", async () => {
     const loaded = await loadManifest(profiles);
     for (const [id, reason, source] of [["npc:21623", animationFamilySectionMissingReason, { path: "system/LineageMonster.int" }],

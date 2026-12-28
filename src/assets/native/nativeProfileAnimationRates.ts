@@ -1,7 +1,9 @@
+import { hasExactKeys } from "../../scene/world/nativeManifestRecordGuards";
+
 export const servedAnimationRateArrayNames = ["Atk01AnimRate", "Atk02AnimRate", "Atk03AnimRate", "RunAnimRate", "WalkAnimRate"] as const;
-export type ServedAnimationRateArrayName = (typeof servedAnimationRateArrayNames)[number];
-export const servedAnimationRateWeaponTypeCount = 8;
-export const animationRateRowAbsentReason = "animation-rate-row-absent";
+type ServedAnimationRateArrayName = (typeof servedAnimationRateArrayNames)[number];
+const servedAnimationRateWeaponTypeCount = 8;
+const animationRateRowAbsentReason = "animation-rate-row-absent";
 export const animationRateValueUnparsedReason = "animation-rate-value-unparsed";
 export const profileAnimationRatesUnservedGap = "profile-animation-rates-unserved";
 export const unreadAnimationRateRowReasons: readonly string[] = ["animation-rate-row-without-index", "animation-rate-row-past-weapon-types",
@@ -14,12 +16,12 @@ const answerOfRateArray: Readonly<Record<ServedAnimationRateArrayName, string>> 
   Atk01AnimRate: "AR-1 q1", Atk02AnimRate: "AR-1 q1", Atk03AnimRate: "AR-1 q1", RunAnimRate: "RW-2 q4", WalkAnimRate: "RW-2 q4",
 };
 
-export interface NativeAnimationRateSource {
+interface NativeAnimationRateSource {
   readonly path: string;
   readonly sha256: string;
 }
 
-export interface NativeAnimationRateRow {
+interface NativeAnimationRateRow {
   readonly index: number;
   readonly key: string;
   readonly text: string;
@@ -27,7 +29,7 @@ export interface NativeAnimationRateRow {
   readonly reason?: typeof animationRateValueUnparsedReason;
 }
 
-export interface NativeAnimationRateArray {
+interface NativeAnimationRateArray {
   readonly values: readonly (number | null)[];
   readonly rows: readonly NativeAnimationRateRow[];
   readonly absent: { readonly indexes: readonly number[]; readonly reason: typeof animationRateRowAbsentReason };
@@ -53,15 +55,11 @@ function refuse(owner: string, message: string): never {
 }
 
 function exactRecord(value: unknown, fields: readonly string[], optionalFields: readonly string[], owner: string, label: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) refuse(owner, `${label} is not an object`);
-  const record = value as Record<string, unknown>;
-  if (fields.some(field => !Object.hasOwn(record, field)) || Object.keys(record).some(key => !fields.includes(key) && !optionalFields.includes(key))) {
-    refuse(owner, `${label} must hold exactly ${[...fields, ...optionalFields].join(", ")}`);
-  }
-  return record;
+  if (!hasExactKeys(value, fields, optionalFields)) refuse(owner, `${label} must be an object holding exactly ${[...fields, ...optionalFields].join(", ")}`);
+  return value;
 }
 
-export function parseNativeAnimationRateSource(value: unknown, owner: string): NativeAnimationRateSource {
+function parseNativeAnimationRateSource(value: unknown, owner: string): NativeAnimationRateSource {
   const { path, sha256 } = exactRecord(value, ["path", "sha256"], [], owner, "source");
   if (typeof path !== "string" || !path || path.length > 512 || typeof sha256 !== "string" || !sha256Pattern.test(sha256)) {
     refuse(owner, "source must name a path and its sha256");

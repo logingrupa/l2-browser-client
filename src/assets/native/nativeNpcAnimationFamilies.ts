@@ -1,3 +1,5 @@
+import { foldAsciiCase } from "../../shared/foldAsciiCase";
+import { hasExactKeys } from "../../scene/world/nativeManifestRecordGuards";
 import {
   parseNativeAnimationRateArrays, parseNativeAnimationRateReaders, requireAnimationRateAbsentValueReadAsOne, servedAnimationRateArrayNames,
   unreadAnimationRateRowReasons, type NativeAnimationRateReader, type NativeAnimationRates,
@@ -11,7 +13,7 @@ export const npcAnimationFamiliesUnservedGap = "npc-animation-families-unserved"
 export const animationFamilyKeyAbsentReason = "animation-family-key-absent";
 export const animationFamilySectionMissingReason = "animation-family-section-missing";
 export const animationFamilyLocalizationAbsentReason = "animation-family-localization-absent";
-export const animationFamilySectionRefusedReasonPrefix = "animation-family-section-refused:";
+const animationFamilySectionRefusedReasonPrefix = "animation-family-section-refused:";
 const unreadSectionRowReasons: ReadonlySet<string> = new Set(["section-row-outside-family-recipe", "animation-family-row-past-weapon-types",
   "animation-family-row-without-index", "animation-family-row-empty", ...unreadAnimationRateRowReasons]);
 const localizationFooterDecisions: ReadonlySet<string> = new Set(["stripped-crc-match", "kept-as-text"]);
@@ -19,7 +21,7 @@ const localizationFooterDecisions: ReadonlySet<string> = new Set(["stripped-crc-
 const sha256Pattern = /^[a-f0-9]{64}$/;
 const familyNamePattern = /^[A-Za-z][A-Za-z0-9_]*$/;
 
-export interface NativeAnimationFamilyRecipeIdentity {
+interface NativeAnimationFamilyRecipeIdentity {
   readonly recipe: string;
   readonly recipeSha256: string;
   readonly weaponTypes: readonly string[];
@@ -27,23 +29,23 @@ export interface NativeAnimationFamilyRecipeIdentity {
   readonly rateReaders: readonly NativeAnimationRateReader[];
 }
 
-export interface NativeClassLocalizationSource {
+interface NativeClassLocalizationSource {
   readonly path: string;
   readonly sha256: string;
 }
 
-export interface NativeAnimationFamilySlot {
+interface NativeAnimationFamilySlot {
   readonly index: number;
   readonly value: string;
   readonly line: number;
 }
 
-export interface NativeAnimationFamilyGap {
+interface NativeAnimationFamilyGap {
   readonly family: string;
   readonly reason: string;
 }
 
-export interface NativeUnreadSectionRow {
+interface NativeUnreadSectionRow {
   readonly key: string;
   readonly line: number;
   readonly reason: string;
@@ -67,12 +69,12 @@ function refuse(message: string): never {
 }
 
 function exactRecord(value: unknown, fields: readonly string[], optionalFields: readonly string[], label: string): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) refuse(`${label} is not an object`);
-  const record = value as Record<string, unknown>;
-  if (fields.some(field => !Object.hasOwn(record, field)) || Object.keys(record).some(key => !fields.includes(key) && !optionalFields.includes(key))) {
-    refuse(`${label} must hold exactly ${[...fields, ...optionalFields].join(", ")}`);
-  }
-  return record;
+  if (!hasExactKeys(value, fields, optionalFields)) refuse(`${label} must be an object holding exactly ${[...fields, ...optionalFields].join(", ")}`);
+  return value;
+}
+
+function sameNameIgnoringAsciiCase(served: unknown, expected: string): served is string {
+  return typeof served === "string" && foldAsciiCase(served) === foldAsciiCase(expected);
 }
 
 function nonEmptyText(value: unknown, label: string, maximumLength = 512): string {
@@ -125,10 +127,10 @@ function parseLocalizationSource(value: unknown, actorClass: string, localizatio
   if (value === null) return null;
   const { path, sha256 } = exactRecord(value, ["path", "sha256"], [], "source");
   const expectedPath = `system/${actorClass.slice(0, actorClass.indexOf("."))}.int`;
-  if (path !== expectedPath) refuse(`source of ${actorClass} must be ${expectedPath}`);
+  if (!sameNameIgnoringAsciiCase(path, expectedPath)) refuse(`source of ${actorClass} must be ${expectedPath} ignoring ASCII case`);
   if (typeof sha256 !== "string" || !sha256Pattern.test(sha256)) refuse(`source sha256 of ${actorClass} is invalid`);
   if (!localizations.footerDecisionOfSource.has(`${path}\n${sha256}`)) refuse(`source ${path} of ${actorClass} has no served footer decision`);
-  return { path: expectedPath, sha256 };
+  return { path, sha256 };
 }
 
 function parseFamilySlots(value: unknown, family: string, weaponTypeCount: number): readonly NativeAnimationFamilySlot[] {
@@ -188,7 +190,8 @@ function parseUnreadRows(value: unknown, servedLines: ReadonlySet<number>): read
 export function parseNativeNpcAnimationFamilies(value: unknown, actorClass: string, localizations: NativeServedClassLocalizations): NativeNpcAnimationFamilies {
   const served = exactRecord(value, ["source", "section", "families", "gaps"], ["unreadRows"], `of ${actorClass}`);
   const expectedSection = actorClass.slice(actorClass.indexOf(".") + 1);
-  if (served.section !== expectedSection) refuse(`section of ${actorClass} must be ${expectedSection}`);
+  const section = served.section;
+  if (!sameNameIgnoringAsciiCase(section, expectedSection)) refuse(`section of ${actorClass} must be ${expectedSection} ignoring ASCII case`);
   const source = parseLocalizationSource(served.source, actorClass, localizations);
   const familyRecord = exactRecord(served.families, [], localizations.recipe.families, `families of ${actorClass}`);
   const families = Object.fromEntries(Object.entries(familyRecord).map(([family, slots]) =>
@@ -196,10 +199,10 @@ export function parseNativeNpcAnimationFamilies(value: unknown, actorClass: stri
   const gaps = parseFamilyGaps(served.gaps, families, source, localizations.recipe);
   const servedLines = new Set(Object.values(families).flatMap(slots => slots.map(slot => slot.line)));
   if (source === null && (Object.keys(families).length || served.unreadRows !== undefined)) refuse(`${actorClass} serves rows without a source`);
-  return { source, section: expectedSection, families, gaps, unreadRows: parseUnreadRows(served.unreadRows, servedLines) };
+  return { source, section, families, gaps, unreadRows: parseUnreadRows(served.unreadRows, servedLines) };
 }
 
-export type NativeNpcAnimationRatesOrGap =
+type NativeNpcAnimationRatesOrGap =
   | { readonly status: "served"; readonly animationRates: NativeAnimationRates }
   | { readonly status: "gap"; readonly reason: string };
 
