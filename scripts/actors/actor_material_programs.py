@@ -18,8 +18,7 @@ from native_store.store_paths import confined_child_path, lane_store_root, lane_
 from native_store.unit_ledger import UnitLedger, locked_input_records
 from native_store.catalog_record_replacement import catalog_with_records_replaced
 from world.map_sources import MapSources
-from world.surface_material_programs import (WorldMaterialSources, material_package_paths, material_program_outcome, material_source_identity,
-                                             program_root_is_ported)
+from world.surface_material_programs import WorldMaterialSources, material_package_paths, material_program_outcome, program_root_is_ported
 
 ACTORS_LANE_NAME = 'actors'
 MATERIAL_PROGRAMS_STEP = 'material-programs'
@@ -41,6 +40,10 @@ UE2_OBJECT_PATH_PATTERN = re.compile('^' + UE2_OBJECT_PATH_PATTERN_TEXT + '$')
 
 
 class ActorMaterialProgramError(ValueError):
+    pass
+
+
+class MaterialPathTwoExportsError(ActorMaterialProgramError):
     pass
 
 
@@ -93,14 +96,17 @@ def resolved_slot_material_export(slot):
     return slot.get('texture'), slot.get('textureExportIndex')
 
 
-def actor_material_object_inventory(store_root, model_records, map_sources):
-    identities = {}
+def actor_material_object_inventory(store_root, model_records):
+    exports_by_path = {}
     for model_record in model_records:
         for material_export in model_slot_material_exports(store_root, model_record):
-            if material_export is not None:
-                identity = material_source_identity(map_sources, *material_export)
-                identities.setdefault(identity.casefold(), identity)
-    return sorted(identities.values(), key=lambda identity: (identity.casefold(), identity))
+            if material_export is None:
+                continue
+            chosen = exports_by_path.setdefault(material_export.object.casefold(), material_export)
+            if chosen.export_index != material_export.export_index:
+                raise MaterialPathTwoExportsError(f'material path {chosen.object} names two chosen exports, export index {chosen.export_index} '
+                                                  f'and export index {material_export.export_index} (actor model {model_record["id"]})')
+    return sorted(exports_by_path.values(), key=lambda material_export: (material_export.object.casefold(), material_export.object))
 
 
 def npc_model_ids(store_root, catalog, npc_id):
@@ -125,7 +131,8 @@ def actor_material_sources(client_root, project_root, converter):
                                 ReferenceClientClassScripts(client_root), lane_store_root(project_root, ACTORS_LANE_NAME))
 
 
-def material_program_listing(source_object, outcome):
+def material_program_listing(source_export, outcome):
+    source_object = source_export.object
     root_ported = outcome.program is not None and program_root_is_ported(outcome.program)
     if not root_ported and not outcome.gap_reasons:
         raise ActorMaterialProgramError(f'material program of {source_object} has an unported root and no gap reason')
@@ -137,8 +144,8 @@ def material_program_listing(source_object, outcome):
         if files.setdefault(record['path'].removeprefix(NATIVE_MATERIALS_FOLDER + '/'), pin) != pin:
             raise ActorMaterialProgramError(f'material file {record["path"]} of {source_object} has two different pins')
     return {'kind': ACTOR_MATERIAL_PROGRAM_LISTING_KIND, 'schemaVersion': ACTOR_MATERIAL_PROGRAM_LISTING_SCHEMA_VERSION,
-            'sourceObject': source_object, 'program': outcome.program_record, 'rootPorted': root_ported, 'gapReasons': outcome.gap_reasons,
-            'files': dict(sorted(files.items()))}
+            'sourceObject': source_object, 'exportIndex': source_export.export_index, 'program': outcome.program_record, 'rootPorted': root_ported,
+            'gapReasons': outcome.gap_reasons, 'files': dict(sorted(files.items()))}
 
 
 def material_program_catalog_record(source_object, listing_relative_path, listing_payload):
@@ -152,29 +159,30 @@ class ActorMaterialProgramUnits:
         self.ledger = UnitLedger(lane_work_root(project_root, ACTORS_LANE_NAME), MATERIAL_PROGRAMS_STEP, MATERIAL_PROGRAMS_ALGORITHM_VERSION)
         self.converter_sha256 = implementation_hash()
 
-    def unit_work(self, source_object):
-        config = {'sourceObject': source_object, 'converterSha256': self.converter_sha256}
-        inputs = locked_input_records(material_package_paths(self.sources.map_sources, [source_object]))
-        return material_program_unit_key(source_object), inputs, config, self.ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
+    def unit_work(self, source_export):
+        config = {'sourceObject': source_export.object, 'exportIndex': source_export.export_index, 'converterSha256': self.converter_sha256}
+        inputs = locked_input_records(material_package_paths(self.sources.map_sources, [source_export.object]))
+        return material_program_unit_key(source_export.object), inputs, config, self.ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
 
     def product_path(self, unit_key):
         return self.ledger.unit_step_directory(unit_key) / PRODUCTS_FOLDER_NAME / MATERIAL_PROGRAM_PRODUCT_NAME
 
-    def sealed_product(self, source_object):
-        unit_key, _, _, fingerprint = self.unit_work(source_object)
+    def sealed_product(self, source_export):
+        unit_key, _, _, fingerprint = self.unit_work(source_export)
         if not self.ledger.is_sealed(unit_key, fingerprint):
             return None
         return json.loads(self.product_path(unit_key).read_bytes())
 
-    def convert(self, source_object):
-        unit_key, inputs, config, fingerprint = self.unit_work(source_object)
+    def convert(self, source_export):
+        source_object = source_export.object
+        unit_key, inputs, config, fingerprint = self.unit_work(source_export)
         if self.ledger.is_sealed(unit_key, fingerprint):
             product = json.loads(self.product_path(unit_key).read_bytes())
             return {'key': unit_key, 'step': MATERIAL_PROGRAMS_STEP, 'status': product['status'], 'reason': product['reason'], 'cacheHit': True}
         products_directory = self.ledger.begin(unit_key, fingerprint) / PRODUCTS_FOLDER_NAME
         products_directory.mkdir()
-        outcome = material_program_outcome(source_object, *self.sources)
-        listing = material_program_listing(source_object, outcome)
+        outcome = material_program_outcome(source_object, *self.sources, export_index=source_export.export_index)
+        listing = material_program_listing(source_export, outcome)
         listing_payload = canonical_json_bytes(listing)
         listing_relative_path = f'{NATIVE_MATERIALS_FOLDER}/{ACTOR_MATERIAL_PROGRAM_LISTING_PREFIX}-{sha256_hex(listing_payload)}.json'
         store_files = {}
@@ -206,19 +214,18 @@ def publish_material_program_records(store_root, records):
 def convert_actor_material_programs(project_root, client_root, converter, store_root, preflight, limit=None, catalog_key=None):
     catalog, _ = read_store_catalog(store_root)
     model_records = catalog['models'] if catalog_key is None else model_records_of_catalog_key(store_root, catalog, catalog_key)
-    sources = actor_material_sources(client_root, project_root, converter)
-    source_objects = actor_material_object_inventory(store_root, model_records, sources.map_sources)
-    units = ActorMaterialProgramUnits(project_root, sources)
-    pending = [source_object for source_object in source_objects if units.sealed_product(source_object) is None]
+    source_exports = actor_material_object_inventory(store_root, model_records)
+    units = ActorMaterialProgramUnits(project_root, actor_material_sources(client_root, project_root, converter))
+    pending = [source_export for source_export in source_exports if units.sealed_product(source_export) is None]
     outcomes = []
     try:
-        for source_object in pending if limit is None else pending[:limit]:
+        for source_export in pending if limit is None else pending[:limit]:
             preflight()
-            outcomes.append(units.convert(source_object))
+            outcomes.append(units.convert(source_export))
     finally:
-        products = [product for source_object in source_objects if (product := units.sealed_product(source_object)) is not None]
+        products = [product for source_export in source_exports if (product := units.sealed_product(source_export)) is not None]
         store = publish_material_program_records(store_root, [product['record'] for product in products])
-    summary = {'inventory': len(source_objects), 'pendingBefore': len(pending), 'convertedUnits': len(outcomes),
+    summary = {'inventory': len(source_exports), 'pendingBefore': len(pending), 'convertedUnits': len(outcomes),
                'sealedUnits': len(products), 'statusCounts': {status: sum(1 for product in products if product['status'] == status)
                                                                for status in sorted({product['status'] for product in products})},
                'store': store}

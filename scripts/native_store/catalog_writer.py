@@ -34,9 +34,7 @@ WINDOW_MANIFEST_PATH_PATTERN = re.compile(r'^/l2/windows/(?P<sha256>[a-f0-9]{64}
 WINDOW_MANIFEST_MAXIMUM_BYTES = 8_000_000
 MATERIAL_PROGRAM_RECORD_ID_PREFIX = 'material-program:'
 UE2_OBJECT_PATH_PATTERN_TEXT = r"[A-Za-z0-9_']+(?:\.[A-Za-z0-9_']+)+"
-MATERIAL_EXPORT_INDEX_SEPARATOR = '#'
-MATERIAL_PROGRAM_RECORD_ID_PATTERN = re.compile('^' + re.escape(MATERIAL_PROGRAM_RECORD_ID_PREFIX) + UE2_OBJECT_PATH_PATTERN_TEXT
-                                                + '(?:' + MATERIAL_EXPORT_INDEX_SEPARATOR + '[1-9][0-9]*)?$')
+MATERIAL_PROGRAM_RECORD_ID_PATTERN = re.compile('^' + re.escape(MATERIAL_PROGRAM_RECORD_ID_PREFIX) + UE2_OBJECT_PATH_PATTERN_TEXT + '$')
 MATERIAL_PROGRAM_MANIFEST_PATH_PATTERN = re.compile(r'^/l2/native-materials/material-program-(?P<sha256>[a-f0-9]{64})\.json$')
 MATERIAL_PROGRAM_MANIFEST_MAXIMUM_BYTES = 1_000_000
 FONT_RECORD_ID_PATTERN = re.compile(r'^ui-font:(?:0|[1-9]\d{0,2})$')
