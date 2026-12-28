@@ -1,5 +1,9 @@
 import { pawnCanJumpClassDefaultUnservedGap } from "../../scene/world/movement/core/terrainWindowPlacement";
 import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
+import {
+  npcAnimationFamiliesUnservedGap, parseNativeAnimationFamilyRecipeIdentity, parseNativeNpcAnimationFamilies, servedClassLocalizationFooterDecisions,
+  type NativeNpcAnimationFamilies, type NativeServedClassLocalizations,
+} from "./nativeNpcAnimationFamilies";
 
 export interface NativeNpcProfile {
   readonly id: string;
@@ -15,6 +19,7 @@ export interface NativeNpcProfile {
   readonly prePivot?: readonly [number, number, number];
   readonly canJump?: boolean;
   readonly modelCatalogId?: string;
+  readonly animationFamilies?: NativeNpcAnimationFamilies;
   readonly unsupportedFields: readonly { field: string; reason: string }[];
 }
 
@@ -41,14 +46,31 @@ function optionalModelCatalogId(value: unknown, profileId: string, recordId: str
   return { modelCatalogId: value };
 }
 type NativeNpcUnsupportedField = NativeNpcProfile["unsupportedFields"][number];
-function canJumpWithUnsupportedFields(value: unknown, servedUnsupportedFields: readonly NativeNpcUnsupportedField[]):
-  { readonly canJump?: boolean; readonly unsupportedFields: readonly NativeNpcUnsupportedField[] } {
-  if (value === undefined) {
-    if (servedUnsupportedFields.some(gap => gap.field === "canJump")) return { unsupportedFields: servedUnsupportedFields };
-    return { unsupportedFields: [...servedUnsupportedFields, { field: "canJump", reason: pawnCanJumpClassDefaultUnservedGap }] };
-  }
+function withUnservedFieldGap(unsupportedFields: readonly NativeNpcUnsupportedField[], field: string, reason: string): readonly NativeNpcUnsupportedField[] {
+  return unsupportedFields.some(gap => gap.field === field) ? unsupportedFields : [...unsupportedFields, { field, reason }];
+}
+function optionalCanJump(value: unknown): { readonly canJump?: boolean } {
+  if (value === undefined) return {};
   if (typeof value !== "boolean") throw new Error("Native NPC profile canJump flag is invalid.");
-  return { canJump: value, unsupportedFields: servedUnsupportedFields };
+  return { canJump: value };
+}
+function servedClassLocalizations(manifest: Record<string, unknown>): NativeServedClassLocalizations | null {
+  if (manifest.animationFamilies === undefined) return null;
+  return { recipe: parseNativeAnimationFamilyRecipeIdentity(manifest.animationFamilies),
+    footerDecisionOfSource: servedClassLocalizationFooterDecisions(manifest.sourceFiles) };
+}
+function optionalAnimationFamilies(value: unknown, actorClass: string, localizations: NativeServedClassLocalizations | null):
+  { readonly animationFamilies?: NativeNpcAnimationFamilies } {
+  if ((value === undefined) !== (localizations === null)) {
+    throw new Error(`Native NPC profile ${actorClass} animation families disagree with the manifest animation family recipe.`);
+  }
+  return value === undefined || localizations === null ? {} : { animationFamilies: parseNativeNpcAnimationFamilies(value, actorClass, localizations) };
+}
+function unsupportedFieldsWithUnservedGaps(servedUnsupportedFields: readonly NativeNpcUnsupportedField[],
+  served: { readonly canJump?: boolean; readonly animationFamilies?: NativeNpcAnimationFamilies }): readonly NativeNpcUnsupportedField[] {
+  const withCanJump = served.canJump === undefined
+    ? withUnservedFieldGap(servedUnsupportedFields, "canJump", pawnCanJumpClassDefaultUnservedGap) : servedUnsupportedFields;
+  return served.animationFamilies === undefined ? withUnservedFieldGap(withCanJump, "animationFamilies", npcAnimationFamiliesUnservedGap) : withCanJump;
 }
 function positive(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) throw new Error("Native NPC profile dimension is invalid.");
@@ -72,6 +94,7 @@ export async function loadNativeNpcProfiles(records: unknown, signal: AbortSigna
     if (manifest.schemaVersion !== 1 || manifest.kind !== "native-npc-profiles" || manifest.support !== "source-profile-fields-ready" ||
       !Array.isArray(manifest.unsupported) || manifest.unsupported.length ||
       !Array.isArray(manifest.profiles) || !manifest.profiles.length || manifest.profiles.length > maximumProfilesPerBundle) throw new Error("Native NPC profile manifest is incomplete.");
+    const localizations = servedClassLocalizations(manifest);
     for (const candidate of manifest.profiles as unknown[]) {
       const row = object(candidate);
       if (!Number.isSafeInteger(row.npcId) || (row.npcId as number) <= 0 || row.id !== `npc:${row.npcId}` ||
@@ -88,10 +111,12 @@ export async function loadNativeNpcProfiles(records: unknown, signal: AbortSigna
       });
       if (!prePivot && !unsupportedFields.some(gap => gap.field === "prePivot")) throw new Error("Unresolved native actor pivot must be explicit.");
       if (drawScale3D.some(value => value <= 0)) throw new Error("Native NPC profile scale must be positive.");
+      const served = { ...optionalCanJump(row.canJump), ...optionalAnimationFamilies(row.animationFamilies, row.actorClass, localizations) };
       result.set(row.id as string, { id: row.id as string, npcId: row.npcId as number, name: row.name,
         mesh: row.mesh, actorClass: row.actorClass, drawScale: positive(row.drawScale), drawScale3D,
         collisionRadius: positive(row.collisionRadius), collisionHeight: positive(row.collisionHeight),
-        sourceUnitsPerMetre: 100, ...(prePivot ? { prePivot } : {}), ...canJumpWithUnsupportedFields(row.canJump, unsupportedFields),
+        sourceUnitsPerMetre: 100, ...(prePivot ? { prePivot } : {}), ...served,
+        unsupportedFields: unsupportedFieldsWithUnservedGaps(unsupportedFields, served),
         ...optionalModelCatalogId(row.modelCatalogId, row.id as string, record.id) });
     }
   }

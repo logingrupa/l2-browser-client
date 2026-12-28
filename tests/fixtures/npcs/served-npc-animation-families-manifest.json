@@ -1,0 +1,502 @@
+{
+ "generator": {
+  "producerCommit": "636e6fc0",
+  "producerFiles": [
+   "scripts/actors/npc_animation_families.py",
+   "scripts/native_actor_profiles.py",
+   "scripts/actors/character_animation_family_recipe.py"
+  ],
+  "syntheticClassLocalization": "[synthetic_fox]\r\nWaitAnimName[0]=wait\r\nRunAnimName[0]=run\r\nwaitanimname[0]=wait_last\r\nRunAnimName[1]=run_1HS\r\nRunAnimName[9]=run_far\r\nSpAtk01AnimName[0]=spatk\r\nAtk01AnimName[0]=atk01\r\nAtk01AnimName[5]=atk01_bow\r\nWalkAnimName=walk\r\nDeathAnimName[0]=\r\n[other_fox]\r\nWaitAnimName[0]=wait\r\n"
+ },
+ "manifest": {
+  "animationFamilies": {
+   "families": [
+    "RunAnimName",
+    "WalkAnimName",
+    "TurnAnimName",
+    "WaitAnimName",
+    "AtkWaitAnimName",
+    "Atk01AnimName",
+    "Atk02AnimName",
+    "Atk03AnimName",
+    "DeathAnimName",
+    "DeathWaitAnimName",
+    "SitAnimName",
+    "SitWaitAnimName",
+    "StandAnimName",
+    "CastShortAnimName",
+    "CastMidAnimName",
+    "CastLongAnimName",
+    "CastEndAnimName",
+    "MagicShotAnimName",
+    "MagicThrowAnimName",
+    "MagicNoTargetAnimName",
+    "DamageFlyAnimName",
+    "ChairWaitAnimName",
+    "ChairStandAnimName",
+    "DeathStandAnimName"
+   ],
+   "recipe": "recipes/actors/character-animation-families.json",
+   "recipeSha256": "fe65b1989510a32e7b2a766084c346453fe6e86226708efd42e862567e814077",
+   "weaponTypes": [
+    "WT_HAND",
+    "WT_1HS",
+    "WT_2HS",
+    "WT_DUAL",
+    "WT_POLE",
+    "WT_BOW",
+    "WT_THROW",
+    "WT_DUALFIST"
+   ]
+  },
+  "kind": "native-npc-profiles",
+  "profiles": [
+   {
+    "actorClass": "LineageMonster.synthetic_fox",
+    "animationFamilies": {
+     "families": {
+      "Atk01AnimName": [
+       {
+        "index": 0,
+        "line": 8,
+        "value": "atk01"
+       },
+       {
+        "index": 5,
+        "line": 9,
+        "value": "atk01_bow"
+       }
+      ],
+      "RunAnimName": [
+       {
+        "index": 0,
+        "line": 3,
+        "value": "run"
+       },
+       {
+        "index": 1,
+        "line": 5,
+        "value": "run_1HS"
+       }
+      ],
+      "WaitAnimName": [
+       {
+        "index": 0,
+        "line": 4,
+        "value": "wait_last"
+       }
+      ]
+     },
+     "gaps": [
+      {
+       "family": "WalkAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "TurnAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "AtkWaitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "Atk02AnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "Atk03AnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "DeathAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "DeathWaitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "SitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "SitWaitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "StandAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "CastShortAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "CastMidAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "CastLongAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "CastEndAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "MagicShotAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "MagicThrowAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "MagicNoTargetAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "DamageFlyAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "ChairWaitAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "ChairStandAnimName",
+       "reason": "animation-family-key-absent"
+      },
+      {
+       "family": "DeathStandAnimName",
+       "reason": "animation-family-key-absent"
+      }
+     ],
+     "section": "synthetic_fox",
+     "source": {
+      "path": "system/LineageMonster.int",
+      "sha256": "014ba70dfdd4f58478512e80f4b67c5a67fd15bac9c0792433a6719269cb888c"
+     },
+     "unreadRows": [
+      {
+       "key": "RunAnimName[9]",
+       "line": 6,
+       "reason": "animation-family-row-past-weapon-types"
+      },
+      {
+       "key": "SpAtk01AnimName[0]",
+       "line": 7,
+       "reason": "section-row-outside-family-recipe"
+      },
+      {
+       "key": "WalkAnimName",
+       "line": 10,
+       "reason": "animation-family-row-without-index"
+      },
+      {
+       "key": "DeathAnimName[0]",
+       "line": 11,
+       "reason": "animation-family-row-empty"
+      }
+     ]
+    },
+    "canJump": true,
+    "collisionHeight": 36,
+    "collisionRadius": 18,
+    "drawScale": 1.2,
+    "drawScale3D": [
+     1,
+     1,
+     1
+    ],
+    "id": "npc:21622",
+    "mesh": "LineageMonsters.field_stalker_m00",
+    "name": "Greater Musveren",
+    "npcId": 21622,
+    "sourceUnitsPerMetre": 100,
+    "unsupportedFields": [
+     {
+      "field": "prePivot",
+      "reason": "No authored or inherited PrePivot default. Native constructor/zero-initialization value is not proven by this adapter; no offset is synthesized."
+     }
+    ]
+   },
+   {
+    "actorClass": "LineageMonster.no_such_class",
+    "animationFamilies": {
+     "families": {},
+     "gaps": [
+      {
+       "family": "RunAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "WalkAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "TurnAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "WaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "AtkWaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "Atk01AnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "Atk02AnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "Atk03AnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "DeathAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "DeathWaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "SitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "SitWaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "StandAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "CastShortAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "CastMidAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "CastLongAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "CastEndAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "MagicShotAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "MagicThrowAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "MagicNoTargetAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "DamageFlyAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "ChairWaitAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "ChairStandAnimName",
+       "reason": "animation-family-section-missing"
+      },
+      {
+       "family": "DeathStandAnimName",
+       "reason": "animation-family-section-missing"
+      }
+     ],
+     "section": "no_such_class",
+     "source": {
+      "path": "system/LineageMonster.int",
+      "sha256": "014ba70dfdd4f58478512e80f4b67c5a67fd15bac9c0792433a6719269cb888c"
+     }
+    },
+    "canJump": true,
+    "collisionHeight": 36,
+    "collisionRadius": 18,
+    "drawScale": 1.2,
+    "drawScale3D": [
+     1,
+     1,
+     1
+    ],
+    "id": "npc:21623",
+    "mesh": "LineageMonsters.field_stalker_m00",
+    "name": "Missing Section",
+    "npcId": 21623,
+    "sourceUnitsPerMetre": 100,
+    "unsupportedFields": [
+     {
+      "field": "prePivot",
+      "reason": "No authored or inherited PrePivot default. Native constructor/zero-initialization value is not proven by this adapter; no offset is synthesized."
+     }
+    ]
+   },
+   {
+    "actorClass": "LineageDeco.flag_a",
+    "animationFamilies": {
+     "families": {},
+     "gaps": [
+      {
+       "family": "RunAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "WalkAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "TurnAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "WaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "AtkWaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "Atk01AnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "Atk02AnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "Atk03AnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "DeathAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "DeathWaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "SitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "SitWaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "StandAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "CastShortAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "CastMidAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "CastLongAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "CastEndAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "MagicShotAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "MagicThrowAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "MagicNoTargetAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "DamageFlyAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "ChairWaitAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "ChairStandAnimName",
+       "reason": "animation-family-localization-absent"
+      },
+      {
+       "family": "DeathStandAnimName",
+       "reason": "animation-family-localization-absent"
+      }
+     ],
+     "section": "flag_a",
+     "source": null
+    },
+    "canJump": true,
+    "collisionHeight": 36,
+    "collisionRadius": 18,
+    "drawScale": 1.2,
+    "drawScale3D": [
+     1,
+     1,
+     1
+    ],
+    "id": "npc:21624",
+    "mesh": "LineageMonsters.field_stalker_m00",
+    "name": "Deco Flag",
+    "npcId": 21624,
+    "sourceUnitsPerMetre": 100,
+    "unsupportedFields": [
+     {
+      "field": "prePivot",
+      "reason": "No authored or inherited PrePivot default. Native constructor/zero-initialization value is not proven by this adapter; no offset is synthesized."
+     }
+    ]
+   }
+  ],
+  "schemaVersion": 1,
+  "sourceFiles": [
+   {
+    "bytes": 333,
+    "footer": {
+     "bytes": 20,
+     "computedCrc32Hex": "819496ab",
+     "decision": "stripped-crc-match",
+     "hex": "000000000800000047000000ab96948100000000",
+     "nativeFooterTextJoinsLastLine": false,
+     "offset": 313,
+     "reason": null,
+     "storedCrc32Hex": "819496ab"
+    },
+    "path": "system/LineageMonster.int",
+    "sha256": "014ba70dfdd4f58478512e80f4b67c5a67fd15bac9c0792433a6719269cb888c"
+   }
+  ],
+  "support": "source-profile-fields-ready",
+  "unsupported": []
+ }
+}
