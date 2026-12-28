@@ -1,8 +1,10 @@
 import unittest
+from unittest.mock import patch
 
 from test_dry_run_client_name_load import write_sealed_receipt
 from test_npc_batch import NpcBatchFixture, directory_snapshot
 
+from actors import convert_actors
 from actors.actor_unit_inventory import NPC_MODEL_UNIT_KIND, conversion_unit_key
 from actors.npc_batch import pack_unit_key
 from actors.npc_requests import NPC_NAME_EMPTY_REASON
@@ -10,7 +12,8 @@ from native_store.dry_run_profile_pack_joins import (ALREADY_IN_PACK_RECIPE_COND
                                                      NOT_IN_PLAN_PACK_CONDITION, NOT_SCHEDULED_IN_BATCH_PLAN_REASON,
                                                      NOT_THE_REPORTED_MODEL_UNIT_CONDITION, PROFILE_MIGRATION_CAVEAT,
                                                      REPORTED_MODEL_UNRESOLVED_CONDITION, plan_pack_of_npc, profile_pack_join_reports)
-from native_store.store_paths import lane_work_root
+from native_store import dry_run_client_name_load
+from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 
 STALE_PACK_UNIT_KEY = 'npc-profile-pack:' + '0' * 16
 
@@ -82,6 +85,24 @@ class DryRunProfilePackJoinTests(NpcBatchFixture):
         _, plan = self.run_and_plan()
         with self.assertRaisesRegex(ValueError, 'puts npc 20 in 2 packs'):
             plan_pack_of_npc(plan._replace(packs=plan.packs * 2), 20)
+
+    def test_the_npc_batch_run_and_plan_build_the_run_and_the_plan_the_batch_slice_converts(self):
+        with patch.object(convert_actors, 'SourcePackages'), \
+                patch.object(convert_actors, 'NpcSourceIdentities', return_value=self.source_identities()):
+            run, plan = convert_actors.npc_batch_run_and_plan(self.project_root, self.client_access, self.converter,
+                                                              lane_store_root(self.project_root, 'actors'))
+        self.assertEqual(run.model_ledger.work_root, lane_work_root(self.project_root, 'actors'))
+        self.assertEqual(plan, self.batch_plan())
+
+    def test_the_batch_slice_and_the_dry_run_take_their_npc_run_and_plan_from_one_function(self):
+        self.assertIs(dry_run_client_name_load.npc_batch_run_and_plan, convert_actors.npc_batch_run_and_plan)
+        report = {'unitOutcomes': [], 'packOutcomes': [], 'convertedUnits': 0, 'stopReason': None, 'store': None}
+        output_root = lane_store_root(self.project_root, 'actors')
+        with patch.object(convert_actors, 'npc_batch_run_and_plan', return_value=('run', 'plan')) as run_and_plan, \
+                patch.object(convert_actors, 'run_npc_batch_slice', return_value=report) as batch_slice:
+            convert_actors.run_batch_slice(self.client_access, output_root, self.converter, 1)
+        run_and_plan.assert_called_once_with(REPOSITORY_ROOT, self.client_access, self.converter, output_root)
+        self.assertEqual(batch_slice.call_args.args[:3], ('run', 'plan', 1))
 
     def test_the_join_reports_write_nothing(self):
         run, plan = self.run_and_plan()

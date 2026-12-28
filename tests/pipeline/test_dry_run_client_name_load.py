@@ -47,7 +47,6 @@ def write_sealed_receipt(work_root, unit_key, step, config):
     (step_directory / 'receipt.json').write_bytes(receipt)
     (step_directory / 'complete.json').write_bytes(canonical_json_bytes({'unitKey': unit_key, 'step': step, 'fingerprint': 'f' * 64,
                                                                          'receiptSha256': hashlib.sha256(receipt).hexdigest()}))
-    return f'work/{unit_directory_name(unit_key)}/{step}/receipt.json'
 
 
 class DryRunClientNameLoadTests(unittest.TestCase):

@@ -1,9 +1,5 @@
-from actors.convert_actors import CONVERTER_WORK_FOLDER, batch_plan
 from actors.npc_batch import NPC_PROFILE_PACK_ALGORITHM_VERSION, NPC_PROFILE_PACK_STEP, pack_unit_key
-from actors.npc_conversion import LANE_NAME, NpcConversionRun
 from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX
-from native_assets import UMODEL, Converter
-from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
 
 NOT_SCHEDULED_IN_BATCH_PLAN_REASON = 'no-convertible-model-unit-in-batch-plan'
@@ -14,13 +10,6 @@ REPORTED_MODEL_UNRESOLVED_CONDITION = 'reported-model-leaves-materials-unresolve
 MEMBER_MODEL_UNIT_UNSEALED_CONDITION_PREFIX = 'member-model-unit-unsealed:'
 PROFILE_MIGRATION_CAVEAT = (f'not computed: migrate_npc_profiles can still drop a joining profile as '
                             f'{ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX}<field>')
-
-
-def npc_batch_run_and_plan(project_root, client_access):
-    output_root = lane_store_root(project_root, LANE_NAME)
-    converter = Converter(client_access.root, output_root.parent / CONVERTER_WORK_FOLDER, UMODEL, project_root=project_root)
-    run = NpcConversionRun(project_root, client_access, converter, lane_work_root(project_root, LANE_NAME), output_root)
-    return run, batch_plan((run.census, run.npcgrp, run.npcname, run.name_table), client_access.root)
 
 
 def plan_model_unit_key_of_npc(plan, npc_id):

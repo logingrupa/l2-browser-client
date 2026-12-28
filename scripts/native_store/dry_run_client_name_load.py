@@ -8,12 +8,13 @@ if str(SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from actors.actor_package_census import ActorPackageCensus
+from actors.convert_actors import actors_lane_converter, npc_batch_run_and_plan
 from actors.character_conversion import CHARACTER_ALGORITHM_VERSION
 from actors.character_requests import CHARACTER_STEP
 from actors.item_conversion import ITEM_ALGORITHM_VERSION
 from actors.item_requests import ITEM_STEP
-from actors.npc_conversion import NPC_MODEL_ALGORITHM_VERSION, NPC_MODEL_STEP
-from native_assets import exact_export_of_reference
+from actors.npc_conversion import LANE_NAME, NPC_MODEL_ALGORITHM_VERSION, NPC_MODEL_STEP
+from native_assets import UMODEL, exact_export_of_reference
 from native_assets_lib.material_class_ancestry import MaterialClassResolver
 from native_assets_lib.material_name_load import (MaterialNameAbsentError, client_name_package_name, client_skins_of_name_load,
                                                   material_export_of_client_name, request_bound_table_name,
@@ -21,8 +22,8 @@ from native_assets_lib.material_name_load import (MaterialNameAbsentError, clien
 from native_assets_lib.source_table_binding import material_overrides_by_slot
 from native_assets_lib.texture_package_118 import read_unreal_package
 from native_assets_lib.umodel_import_closure import UMODEL_PACKAGE_SUFFIXES
-from native_store.dry_run_profile_pack_joins import npc_batch_run_and_plan, profile_pack_join_reports
-from native_store.store_paths import REPOSITORY_ROOT, lane_work_root
+from native_store.dry_run_profile_pack_joins import profile_pack_join_reports
+from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger, require_batch_preflight, run_at_below_normal_priority
 from reference_client_guard import require_reference_client
 
@@ -157,7 +158,9 @@ def main(argv=None):
         run_at_below_normal_priority()
         client_access = require_reference_client(arguments.client)
         report = dry_run_client_name_load(arguments.project_root, arguments.lane, LockEqualClientPackages(client_access), arguments.model_unit)
-        npc_conversion_run, plan = npc_batch_run_and_plan(arguments.project_root, client_access)
+        actors_lane_store = lane_store_root(arguments.project_root, LANE_NAME)
+        converter = actors_lane_converter(arguments.project_root, client_access.root, actors_lane_store, UMODEL)
+        npc_conversion_run, plan = npc_batch_run_and_plan(arguments.project_root, client_access, converter, actors_lane_store)
         profiles = profile_pack_join_reports(npc_conversion_run, plan, arguments.npc_ids, report['model'])
     except (OSError, ValueError) as error:
         print(f'Client name load dry run failed: {error}', file=sys.stderr)

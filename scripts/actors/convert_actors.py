@@ -72,9 +72,17 @@ def print_batch_plan(client_access):
     print(json.dumps(printed_batch_plan(batch_plan(census_and_tables, client_access.root)), indent=2, sort_keys=True), flush=True)
 
 
+def actors_lane_converter(project_root, client_root, output_root, umodel):
+    return Converter(client_root, output_root.parent / CONVERTER_WORK_FOLDER, umodel, project_root=project_root)
+
+
+def npc_batch_run_and_plan(project_root, client_access, converter, output_root):
+    run = NpcConversionRun(project_root, client_access, converter, lane_work_root(project_root, LANE_NAME), output_root)
+    return run, batch_plan((run.census, run.npcgrp, run.npcname, run.name_table), client_access.root)
+
+
 def run_batch_slice(client_access, output_root, converter, limit):
-    run = NpcConversionRun(REPOSITORY_ROOT, client_access, converter, lane_work_root(REPOSITORY_ROOT, LANE_NAME), output_root)
-    plan = batch_plan((run.census, run.npcgrp, run.npcname, run.name_table), client_access.root)
+    run, plan = npc_batch_run_and_plan(REPOSITORY_ROOT, client_access, converter, output_root)
     report = run_npc_batch_slice(run, plan, limit, lane_batch_preflight)
     outcomes = report['unitOutcomes'] + report['packOutcomes']
     for outcome in outcomes:
@@ -107,7 +115,7 @@ def run_skill_conversion(client_access, output_root, arguments):
 def selected_conversion_failed(client_access, output_root, arguments):
     if arguments.skill is not None or arguments.batch == SKILL_BATCH_NAME:
         return run_skill_conversion(client_access, output_root, arguments)
-    converter = Converter(client_access.root, output_root.parent / CONVERTER_WORK_FOLDER, arguments.umodel)
+    converter = actors_lane_converter(REPOSITORY_ROOT, client_access.root, output_root, arguments.umodel)
     if arguments.material_programs_of is not None or arguments.batch == MATERIAL_PROGRAMS_BATCH_NAME:
         outcomes = run_actor_material_program_conversion(REPOSITORY_ROOT, client_access.root, converter, output_root, lane_batch_preflight,
                                                          arguments.limit, arguments.material_programs_of)
