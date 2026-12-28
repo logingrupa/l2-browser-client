@@ -24,6 +24,22 @@ export async function servedCatalogModels(page: Page): Promise<readonly ServedAr
   return catalog.models;
 }
 
+export async function servedArmorModels(page: Page, itemId: number, bodyPart: number): Promise<readonly ServedArmorModel[]> {
+  return (await servedCatalogModels(page)).filter(model => model.id.startsWith(`interlude:item:${itemId}:body-part:${bodyPart}:armor:`));
+}
+
+export function primaryColumnRecord(models: readonly ServedArmorModel[], meshType: number): ServedArmorModel | null {
+  return models.find(model => model.id.endsWith(`:armor:${2 * meshType}`)) ?? null;
+}
+
+export const meshTypeOfProfile = (sourceEvidence: unknown): number => {
+  const families = (sourceEvidence as { animationFamilies?: { meshType?: unknown } }).animationFamilies;
+  if (typeof families?.meshType !== "number") throw new Error("The served player profile has no animationFamilies meshType.");
+  return families.meshType;
+};
+
+export const localMeshType = async (page: Page) => meshTypeOfProfile(await page.evaluate(() => window.__nativeSlice!.snapshot().playerProfile?.sourceEvidence));
+
 export async function drawnParts(page: Page, entityId: string): Promise<readonly DrawnPart[]> {
   return page.evaluate(id => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === id)!.parts
     .map(part => ({ name: part.name, enabled: part.enabled, material: part.material })), entityId);
@@ -97,12 +113,12 @@ async function expectEmptyCell(page: Page, entityId: string, record: ServedArmor
 }
 
 export async function expectArmorSlotOutcomeAsReported(page: Page, entityId: string, itemId: number, outcome: ArmorSlotOutcome,
-  servedModels: readonly ServedArmorModel[], partsBeforeEquip: readonly DrawnPart[]): Promise<string> {
-  const record = servedModels.find(model => model.id === outcome.catalogId);
+  expectedRecord: ServedArmorModel | null, partsBeforeEquip: readonly DrawnPart[]): Promise<string> {
   if (outcome.status === "bound" || outcome.status === "empty") {
-    if (record === undefined) throw new Error(`Render slot ${outcome.slot} reports ${outcome.status} for ${String(outcome.catalogId)}, which the served catalog does not hold.`);
-    if (outcome.status === "bound") await expectBoundCell(page, entityId, record, outcome, partsBeforeEquip);
-    else await expectEmptyCell(page, entityId, record, outcome, partsBeforeEquip);
+    if (expectedRecord === null) throw new Error(`Render slot ${outcome.slot} reports ${outcome.status} for ${String(outcome.catalogId)}, but the served catalog holds no primary column record of item ${itemId}.`);
+    expect(outcome.catalogId).toBe(expectedRecord.id);
+    if (outcome.status === "bound") await expectBoundCell(page, entityId, expectedRecord, outcome, partsBeforeEquip);
+    else await expectEmptyCell(page, entityId, expectedRecord, outcome, partsBeforeEquip);
     return outcome.status;
   }
   expect(outcome.gap).toMatch(new RegExp(`^${itemGapPrefix(itemId)}`));

@@ -5,7 +5,8 @@ import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
 import { checkHarnessLoadKey } from "./support/loadCheckRecords";
-import { drawnParts, expectArmorSlotOutcomeAsReported, servedCatalogModels, settledArmorSlotsOfItem } from "./support/armorSlotOutcomes";
+import { drawnParts, expectArmorSlotOutcomeAsReported, localMeshType, primaryColumnRecord, servedArmorModels, servedCatalogModels, servedCatalogPath,
+  settledArmorSlotsOfItem } from "./support/armorSlotOutcomes";
 import type { BodyPartEquipmentSlot } from "../../src/world/worldTypes";
 
 interface EquippableItem {
@@ -64,7 +65,7 @@ async function servedJson(request: APIRequestContext, path: string): Promise<unk
 }
 
 async function servedProfiledCharacterTemplateIndexes(request: APIRequestContext): Promise<ReadonlySet<number>> {
-  const catalog = await servedJson(request, "/l2/catalog.json") as { readonly playerProfiles?: readonly { readonly manifest: string }[] };
+  const catalog = await servedJson(request, servedCatalogPath) as { readonly playerProfiles?: readonly { readonly manifest: string }[] };
   const manifests = await Promise.all((catalog.playerProfiles ?? []).map(record => servedJson(request, record.manifest)));
   return new Set((manifests as ServedPlayerProfileManifest[]).flatMap(manifest => manifest.profiles)
     .flatMap(profile => profile.chargrpIndex === undefined ? [] : [profile.chargrpIndex]));
@@ -123,10 +124,11 @@ async function equipWeaponAndArmorOnTheLocalPlayer(page: Page): Promise<Equippab
   const weapon = weaponItem(weaponItemId), armor = await firstServedArmorRenderFieldItem(page);
   await equip(page, weapon);
   await expectWeaponUnderHandAnchor(page);
-  const partsBeforeEquip = await drawnParts(page, localPlayerId), servedModels = await servedCatalogModels(page);
+  const partsBeforeEquip = await drawnParts(page, localPlayerId);
+  const expectedRecord = primaryColumnRecord(await servedArmorModels(page, armor.itemId, armor.bodyPart), await localMeshType(page));
   await equip(page, armor);
   for (const outcome of await settledArmorSlotsOfItem(page, localPlayerId, armor.itemId)) {
-    const reported = await expectArmorSlotOutcomeAsReported(page, localPlayerId, armor.itemId, outcome, servedModels, partsBeforeEquip);
+    const reported = await expectArmorSlotOutcomeAsReported(page, localPlayerId, armor.itemId, outcome, expectedRecord, partsBeforeEquip);
     test.info().annotations.push({ type: `item ${armor.itemId} ${armor.slot} render slot ${outcome.slot}`, description: reported });
   }
   await expectWeaponUnderHandAnchor(page);

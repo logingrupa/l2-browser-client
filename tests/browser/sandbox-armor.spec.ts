@@ -3,8 +3,8 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { sandboxStartRoute } from "./nativeSandboxRoute";
-import { drawnParts, expectArmorSlotOutcomeAsReported, expectBoundCell, expectDefaultDrawnWithGap, servedCatalogModels, settledArmorSlotsOfItem,
-  type ArmorSlotOutcome, type DrawnPart, type ServedArmorModel } from "./support/armorSlotOutcomes";
+import { drawnParts, expectArmorSlotOutcomeAsReported, expectBoundCell, expectDefaultDrawnWithGap, localMeshType, meshTypeOfProfile, primaryColumnRecord,
+  servedArmorModels, settledArmorSlotsOfItem, type ArmorSlotOutcome, type DrawnPart } from "./support/armorSlotOutcomes";
 
 const evidenceDirectory = resolve("artifacts/item-evidence");
 const worldReadyTimeout = 240_000;
@@ -23,22 +23,6 @@ async function openWorld(page: Page): Promise<string[]> {
   await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: worldReadyTimeout });
   return pageErrors;
 }
-
-async function servedArmorModels(page: Page, itemId: number, bodyPart: number): Promise<readonly ServedArmorModel[]> {
-  return (await servedCatalogModels(page)).filter(model => model.id.startsWith(`interlude:item:${itemId}:body-part:${bodyPart}:armor:`));
-}
-
-function primaryColumnRecord(models: readonly ServedArmorModel[], meshType: number): ServedArmorModel | null {
-  return models.find(model => model.id.endsWith(`:armor:${2 * meshType}`)) ?? null;
-}
-
-const meshTypeOfProfile = (sourceEvidence: unknown): number => {
-  const families = (sourceEvidence as { animationFamilies?: { meshType?: unknown } }).animationFamilies;
-  if (typeof families?.meshType !== "number") throw new Error("The served player profile has no animationFamilies meshType.");
-  return families.meshType;
-};
-
-const localMeshType = async (page: Page) => meshTypeOfProfile(await page.evaluate(() => window.__nativeSlice!.snapshot().playerProfile?.sourceEvidence));
 
 async function spawnFFighter(page: Page): Promise<{ readonly entityId: string; readonly meshType: number }> {
   const profile = await page.evaluate(className => {
@@ -93,7 +77,7 @@ async function expectServedBootsOutcome(page: Page, meshType: number): Promise<s
     await expectDefaultDrawnWithGap(page, localPlayerId, bootsItem.itemId, outcome, armorMeshTypeUnservedReason, partsBeforeEquip);
     return armorMeshTypeUnservedReason;
   }
-  return expectArmorSlotOutcomeAsReported(page, localPlayerId, bootsItem.itemId, outcome, [record], partsBeforeEquip);
+  return expectArmorSlotOutcomeAsReported(page, localPlayerId, bootsItem.itemId, outcome, record, partsBeforeEquip);
 }
 
 async function openArmorSheet(page: Page): Promise<void> {
