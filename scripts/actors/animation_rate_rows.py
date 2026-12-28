@@ -9,6 +9,7 @@ ANIMATION_RATE_ROW_WITHOUT_INDEX_REASON = 'animation-rate-row-without-index'
 ANIMATION_RATE_ROW_PAST_WEAPON_TYPES_REASON = 'animation-rate-row-past-weapon-types'
 ANIMATION_RATE_VALUE_UNPARSED_REASON = 'animation-rate-value-unparsed'
 ANIMATION_RATE_DECIMAL_PATTERN = re.compile(r'[0-9]+(?:\.[0-9]+)?')
+ANIMATION_RATE_KEY_SUFFIX = 'animrate'
 ANIMATION_RATE_LIMITATION = (
     'Atk01AnimRate, Atk02AnimRate, Atk03AnimRate, RunAnimRate and WalkAnimRate are the localized Engine.Pawn float[8] arrays by weapon type '
     '(AR-1 q1, RW-2 q4), read from the class section, the last row of a repeated key winning (LOC-1). A slot without a row is 0, which the '
@@ -34,6 +35,19 @@ def animation_rate_rows(records, rate_arrays):
     arrays_by_folded_name = {array.casefold(): array for array in rate_arrays}
     return [(arrays_by_folded_name[row['arrayName'].casefold()], row) for row in effective_records(records)
             if row['arrayName'].casefold() in arrays_by_folded_name]
+
+
+def unread_animation_rate_rows(records, rate_arrays):
+    folded_rate_arrays = {array.casefold() for array in rate_arrays}
+    return [{'key': row['key'], 'text': row['value'], 'line': row['line']} for row in effective_records(records)
+            if row['arrayName'].casefold().endswith(ANIMATION_RATE_KEY_SUFFIX) and row['arrayName'].casefold() not in folded_rate_arrays]
+
+
+def unread_animation_rate_row_limitations(section, unread_rows):
+    if not unread_rows:
+        return []
+    rows = ', '.join(f'{row["key"]}={row["text"]} (line {row["line"]})' for row in unread_rows)
+    return [f'The {section} rate rows {rows} lie outside the served rate arrays and are not served: no answer names their reader.']
 
 
 def animation_rate_array(rows, weapon_type_count):

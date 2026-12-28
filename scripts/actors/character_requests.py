@@ -251,6 +251,7 @@ def animation_families_of_class(animation_families, class_reference):
         return None
     return {'recipe': animation_families['path'], 'recipeSha256': animation_families['sha256'], 'familySource': animation_families['source'],
             'meshType': family['meshType'], 'section': family['section'], 'getters': animation_families['getters'],
+            'unreadRateRows': family['unreadRateRows'],
             'byWeaponType': [{'weaponType': slot['weaponType'], 'values': slot['values'], 'lines': slot['lines']} for slot in family['weaponTypes']]}
 
 

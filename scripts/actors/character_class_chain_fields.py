@@ -1,20 +1,14 @@
-import math
-
 from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX
 from actors.pawn_pre_pivot import pre_pivot_zero_source, pre_pivot_zero_vector
+from native_assets_lib.finite_vectors import VECTOR_AXES, is_finite_number, is_finite_vector
 
 COLLISION_SOURCE_FIELDS = (('collisionRadius', 'CollisionRadius'), ('collisionHeight', 'CollisionHeight'))
 DRAW_SCALE_FIELD, DRAW_SCALE_3D_FIELD, PRE_PIVOT_FIELD = 'DrawScale', 'DrawScale3D', 'PrePivot'
-VECTOR_AXES = ('X', 'Y', 'Z')
 CHARACTER_PIVOT_UNAPPLIED_REASON = 'character-pivot-unapplied'
 
 
 class CharacterClassChainError(ValueError):
     pass
-
-
-def is_finite_number(value):
-    return type(value) in (int, float) and math.isfinite(value)
 
 
 def positive_number_value(properties, source_field):
@@ -24,7 +18,7 @@ def positive_number_value(properties, source_field):
 
 def finite_vector_value(properties, source_field):
     value = properties.get(source_field)
-    return value if isinstance(value, dict) and set(value) == set(VECTOR_AXES) and all(is_finite_number(value[axis]) for axis in VECTOR_AXES) else None
+    return value if is_finite_vector(value) else None
 
 
 def positive_vector_value(properties, source_field):

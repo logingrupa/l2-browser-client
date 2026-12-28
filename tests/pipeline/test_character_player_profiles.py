@@ -17,7 +17,7 @@ from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID,
 from actors.animation_rate_rows import ANIMATION_RATE_LIMITATION
 from actors.pawn_pre_pivot import PRE_PIVOT_ZERO_LIMITATION
 from test_character_requests import (CLASS_PACKAGE_SHA256, JOINED_CLASS, SYNTHETIC_ANIMATION_RATES, SYNTHETIC_FAMILY_SOURCE, SYNTHETIC_HAND_VALUES,
-                                     class_definitions, joined_actor_class, synthetic_animation_families)
+                                     SYNTHETIC_UNREAD_RATE_ROWS, class_definitions, joined_actor_class, synthetic_animation_families)
 
 SOURCE_SHA256 = '8' * 64
 CLIP_NAMES = ['Wait_Hand_SyntheticFighter', 'run_Hand_SyntheticFighter', 'Atk01_Hand_SyntheticFighter', 'Death_SyntheticFighter']
@@ -132,6 +132,12 @@ class CharacterPlayerProfileTests(unittest.TestCase):
         profile_shape(profile)
         self.assertEqual(profile['animationRates'], {'source': SYNTHETIC_FAMILY_SOURCE, 'section': 'SyntheticFighter', 'arrays': SYNTHETIC_ANIMATION_RATES})
         self.assertIn(ANIMATION_RATE_LIMITATION, profile['limitations'])
+
+    def test_the_profile_names_each_rate_row_of_its_section_outside_the_served_arrays_with_its_text_and_line(self):
+        profile = generated_profile(0)
+        self.assertIn('The SyntheticFighter rate rows sitanimrate=1.27451 (line 21), standanimrate=1.01307 (line 22) lie outside the served rate '
+                      'arrays and are not served: no answer names their reader.', profile['limitations'])
+        self.assertEqual(profile_fields()['animationFamilies']['unreadRateRows'], SYNTHETIC_UNREAD_RATE_ROWS)
 
     def test_the_shape_refuses_a_rate_array_or_a_pivot_of_another_shape(self):
         profile = generated_profile(0)

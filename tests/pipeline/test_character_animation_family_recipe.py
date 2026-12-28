@@ -12,6 +12,7 @@ from actors.character_animation_family_recipe import (ATTACK_RATE_ANSWER, CHARAC
                                                       WAIT_SELECTION_ANSWER, WAIT_TYPE_CHANGE_ANSWER, CharacterAnimationFamilyRecipeError,
                                                       character_animation_family_document, read_character_animation_families,
                                                       write_character_animation_families)
+from actors.pawn_pre_pivot import PawnPrePivotError, pre_pivot_zero_source
 from actors.pinned_answer_files import PinnedAnswerFileError
 from native_store.canonical_json import canonical_json_bytes
 from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text
@@ -31,6 +32,7 @@ LOCALIZATION_TEXT = ('[MFighter]\r\nRunAnimName[0]=run_Hand_MFighter\r\nWaitAnim
                      'WaitAnimName[1]=wait_1HS_FFighter\r\n')
 RATE_TEXT = '[MFighter]\r\nAtk01AnimRate[0]=0.5\r\nAtk01AnimRate[1]=1.1111\r\natk01animrate[0]=0.8333\r\n'
 RATE_ARRAYS = ['Atk01AnimRate', 'Atk02AnimRate', 'Atk03AnimRate', 'RunAnimRate', 'WalkAnimRate']
+PRE_PIVOT_WRITER_ADDRESSES = ('0x10617f40', '0x10618340', '0x104bb9f0')
 RATE_EXCEPTION = {'file': 'lineagewarrior.int', 'section': 'MFighter', 'key': 'Atk01AnimRate[1]', 'value': '1.1111', 'line': 15}
 AUTHORED_LINES = {('MFighter', 'RunAnimName', 0): 2, ('MFighter', 'WaitAnimName', 0): 3, ('MFighter', 'RunAnimName', 1): 4,
                   ('MFighter', 'WaitAnimName', 1): 5, ('FFighter', 'RunAnimName', 0): 9, ('FFighter', 'WaitAnimName', 0): 10,
@@ -53,15 +55,20 @@ def wait_pose_answers(wait_selection_pseudocode='if pose==4: return ChairWaitAni
                                                              'replay': [{'disasm': 'movzx edx, byte ptr [ecx + 0x71d]'}]}]}).encode('utf-8')}
 
 
-def rate_answers(player_rows=0, exceptions=(), common_value='0.8333', zero_rule='return x == 0 ? 1.0 : x', run_walk_rows=()):
+def rate_answers(player_rows=0, exceptions=(), common_value='0.8333', zero_rule='return x == 0 ? 1.0 : x', run_walk_rows=(), monster_rows=0):
     attack = {'addresses': ['0x103421c0', '0x10342200', '0x10342240'],
               'answer': f'These are the localized properties Atk01AnimRate, Atk02AnimRate and Atk03AnimRate of Engine.Pawn: {common_value} for every type.',
               'pseudocode': f'x = array[pawn.CurWeaponType(+0x71d)];  {zero_rule}  Atk01: +0x11a0   Atk02: +0x11c0   Atk03: +0x11e0',
-              'fixture': {'outputs': {'playerRows': player_rows, 'exceptions': list(exceptions)}}}
+              'fixture': {'outputs': {'playerRows': player_rows, 'exceptions': list(exceptions), 'monsterRows': monster_rows}}}
     run_walk = {'addresses': ['0x1061fd60', '0x1061fe20'], 'answer': '+0x1180 is Engine.Pawn.RunAnimRate; WalkAnimRate is at +0x1160.',
                 'pseudocode': 'w = byte(pawn+0x71d); r = WalkAnimRate[w] (+0x1160);  if r == 0: r = 1  (GetRunAnimRate uses RunAnimRate, +0x1180)',
                 'fixture': {'outputs': {'intRows': list(run_walk_rows)}}}
     return {ATTACK_RATE_ANSWER: json.dumps({'claims': [attack]}).encode('utf-8'), RUN_WALK_RATE_ANSWER: json.dumps({'claims': [run_walk]}).encode('utf-8')}
+
+
+def pre_pivot_answer(addresses=PRE_PIVOT_WRITER_ADDRESSES, live_pre_pivot=(0, 0, 0)):
+    return json.dumps({'claims': [{'addresses': list(addresses), 'pseudocode': '; '.join(f'PrePivot write at {address}' for address in addresses),
+                                   'fixture': {'outputs': {'live': [{'pawn': 'MFighter 20_20.MFighter0', 'prePivot': list(live_pre_pivot)}]}}}]}).encode('utf-8')
 
 
 def replay_file(sha256):
@@ -123,10 +130,11 @@ class CharacterAnimationFamilyRecipeTests(unittest.TestCase):
         self.localization_sha256 = hashlib.sha256(self.localization).hexdigest()
         self.lock = SyntheticLock({'system/lineagewarrior.int': self.localization_sha256, 'system/engine.dll': ENGINE_SHA256})
 
-    def document(self, localization=None, lock=None, answer=None, wait_pose_answer_payloads=None, rate_answer_payloads=None):
+    def document(self, localization=None, lock=None, answer=None, wait_pose_answer_payloads=None, rate_answer_payloads=None, pre_pivot_answer_payload=None):
         return character_animation_family_document(PLAYER_ANIMATION_FACTS, json_payload(answer or synthetic_answer(self.localization_sha256)), MANIFEST,
                                                    CHARACTER_FACTS, json_payload(root_mesh_replay()), wait_pose_answer_payloads or wait_pose_answers(),
-                                                   rate_answer_payloads or rate_answers(), localization or self.localization, lock or self.lock)
+                                                   rate_answer_payloads or rate_answers(), pre_pivot_answer_payload or pre_pivot_answer(),
+                                                   localization or self.localization, lock or self.lock)
 
     def rate_document(self, extra_text='', rate_answer_payloads=None):
         localization = encoded_localization(LOCALIZATION_TEXT + RATE_TEXT + extra_text)
@@ -185,6 +193,21 @@ class CharacterAnimationFamilyRecipeTests(unittest.TestCase):
         self.assertEqual({name: (array['values'], array['rows'], array['absent']['indexes']) for name, array in mesh_types[1]['animationRates'].items()},
                          {name: ([0, 0, 0], [], [0, 1, 2]) for name in RATE_ARRAYS})
 
+    def test_rate_rows_outside_the_served_arrays_are_recorded_unread_per_section_with_their_text_and_line(self):
+        mesh_types = self.rate_document('SitAnimRate=1.27451\r\nstandanimrate=1\r\nSitAnimName=sit\r\n')['meshTypes']
+        self.assertEqual(mesh_types[0]['unreadRateRows'], [{'key': 'SitAnimRate', 'text': '1.27451', 'line': 17},
+                                                           {'key': 'standanimrate', 'text': '1', 'line': 18}])
+        self.assertEqual(mesh_types[1]['unreadRateRows'], [])
+
+    def test_the_recipe_pins_the_pre_pivot_zero_answer_with_its_three_unported_writers(self):
+        self.assertEqual(self.document()['verification']['prePivotZeroAnswer'], pre_pivot_zero_source())
+
+    def test_a_pre_pivot_answer_without_a_writer_address_or_with_a_live_nonzero_pivot_is_refused(self):
+        with self.assertRaisesRegex(PawnPrePivotError, 'RW-2 q5 states no PrePivot writers at 0x10617f40, 0x10618340, 0x104bb9f0'):
+            self.document(pre_pivot_answer_payload=pre_pivot_answer(PRE_PIVOT_WRITER_ADDRESSES[:2]))
+        with self.assertRaisesRegex(PawnPrePivotError, r'RW-2 q5 reads a live PrePivot other than \(0, 0, 0\)'):
+            self.document(pre_pivot_answer_payload=pre_pivot_answer(live_pre_pivot=(0, 0, -4)))
+
     def test_the_recipe_pins_the_rate_arrays_their_getters_and_the_absent_rate_from_both_rate_answers(self):
         document, payloads = self.rate_document(), rate_answers(2, [RATE_EXCEPTION])
         self.assertEqual(document['rates'][0], {'array': 'Atk01AnimRate', 'getter': 'APawn::GetAtk01AnimRate', 'address': '0x103421c0', 'offset': '0x11a0',
@@ -193,8 +216,12 @@ class CharacterAnimationFamilyRecipeTests(unittest.TestCase):
                          [('RunAnimRate', '0x1061fe20', '0x1180'), ('WalkAnimRate', '0x1061fd60', '0x1160')])
         self.assertEqual(document['absentRate'], {'value': 0, 'readAs': 1, 'reason': 'animation-rate-row-absent'})
         self.assertEqual(document['verification']['animationRateAnswers'], [
-            {'answer': ATTACK_RATE_ANSWER, 'sha256': hashlib.sha256(payloads[ATTACK_RATE_ANSWER]).hexdigest(), 'arrays': RATE_ARRAYS[:3]},
-            {'answer': RUN_WALK_RATE_ANSWER, 'sha256': hashlib.sha256(payloads[RUN_WALK_RATE_ANSWER]).hexdigest(), 'arrays': RATE_ARRAYS[3:]}])
+            {'answer': ATTACK_RATE_ANSWER, 'sha256': hashlib.sha256(payloads[ATTACK_RATE_ANSWER]).hexdigest(), 'arrays': RATE_ARRAYS[:3], 'npcClassRows': 0},
+            {'answer': RUN_WALK_RATE_ANSWER, 'sha256': hashlib.sha256(payloads[RUN_WALK_RATE_ANSWER]).hexdigest(), 'arrays': RATE_ARRAYS[3:], 'npcClassRows': 0}])
+
+    def test_the_recipe_records_the_npc_class_rate_row_count_each_rate_answer_states(self):
+        payloads = rate_answers(2, [RATE_EXCEPTION], run_walk_rows=[{'file': 'LineageMonster.int'}] * 3, monster_rows=49)
+        self.assertEqual([row['npcClassRows'] for row in self.rate_document(rate_answer_payloads=payloads)['verification']['animationRateAnswers']], [49, 3])
 
     def test_a_rate_answer_that_does_not_read_zero_as_one_is_refused(self):
         with self.assertRaisesRegex(CharacterAnimationFamilyRecipeError, r'AR-1 q1 states no Atk01AnimRate\[CurWeaponType 0x71d\] read at 0x103421c0'):
@@ -353,6 +380,18 @@ class CommittedCharacterAnimationFamilyRecipeTests(unittest.TestCase):
                 with self.subTest(section=row['section'], array=array):
                     self.assertEqual((row['animationRates'][array]['values'], row['animationRates'][array]['rows']), ([0] * 8, []))
         self.assertEqual([row['answer'] for row in self.document['verification']['animationRateAnswers']], ['AR-1 q1', 'RW-2 q4'])
+
+    def test_every_player_body_leaves_its_unindexed_sit_and_stand_rate_rows_unread(self):
+        for row in self.document['meshTypes']:
+            with self.subTest(section=row['section']):
+                self.assertEqual([unread['key'] for unread in row['unreadRateRows']], ['sitanimrate', 'standanimrate'])
+        self.assertEqual(next(row for row in self.document['meshTypes'] if row['section'] == 'MFighter')['unreadRateRows'],
+                         [{'key': 'sitanimrate', 'text': '1.27451', 'line': 359}, {'key': 'standanimrate', 'text': '1.01307', 'line': 360}])
+
+    def test_the_committed_recipe_pins_the_rate_answer_npc_row_counts_and_the_pre_pivot_zero_answer(self):
+        verification = self.document['verification']
+        self.assertEqual([(row['answer'], row['npcClassRows']) for row in verification['animationRateAnswers']], [('AR-1 q1', 49), ('RW-2 q4', 22)])
+        self.assertEqual(verification['prePivotZeroAnswer'], pre_pivot_zero_source())
 
     def test_no_class_has_a_damage_family_and_the_female_mystic_duplicate_lies_outside_the_families(self):
         families = [row['family'] for row in self.document['families']]

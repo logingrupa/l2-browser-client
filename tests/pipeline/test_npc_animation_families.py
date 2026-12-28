@@ -1,5 +1,6 @@
 from pathlib import Path
 import hashlib
+import json
 import sys
 from types import SimpleNamespace
 import unittest
@@ -17,6 +18,7 @@ from actors.npc_animation_families import (ANIMATION_FAMILY_KEY_ABSENT_REASON, A
                                            ANIMATION_FAMILY_SECTION_REFUSED_REASON_PREFIX,
                                            SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON, NpcAnimationFamilyError, NpcAnimationFamilyReader,
                                            class_localization_input_paths)
+from native_animation_families import localization_section_names
 from native_catalog.lineage2_ver111_text import (FOOTER_CRC_MISMATCH_REASON, FOOTER_KEPT_AS_TEXT, FOOTER_STRIPPED_WITH_MATCHING_CRC,
                                                  decode_lineage2_ver111_text)
 from reference_client_guard import require_reference_client
@@ -40,6 +42,7 @@ SYNTHETIC_MONSTER_TEXT = ('[fox]\r\nWaitAnimName[0]=wait\t\t\r\nRunAnimName[0]=r
 PINNED_CLASS_LOCALIZATIONS = ('system/LineageMonster.int', 'system/LineageNpc.int', 'system/lineagemonster2.int', 'system/lineagenpc2.int')
 STRIPPED_FOOTER_CLASS_LOCALIZATIONS = (*PINNED_CLASS_LOCALIZATIONS, 'system/LineageMonster3.int')
 CRC_MISMATCH_CLASS_LOCALIZATION = 'system/LineageNpc_Improved_01.int'
+CLASS_PACKAGES = ('LineageMonster', 'LineageNpc', 'lineagemonster2', 'lineagenpc2', 'LineageMonster3', 'LineageNpc_Improved_01')
 
 
 def synthetic_client_access(files):
@@ -314,6 +317,27 @@ class ServedNpcClassAnimationFamilyTests(unittest.TestCase):
 
     def test_an_old_people_run_rate_comes_from_its_lineage_npc2_section(self):
         self.assert_rate_row('LineageNPC2.a_old_people_Mhuman', 'RunAnimRate', 0, 2.7, 39)
+
+    def test_sailren_takes_the_last_of_its_three_attack_rate_rows_from_its_lineage_monster3_section(self):
+        self.assert_rate_row('LineageMonster3.sailren', 'Atk01AnimRate', 0, 1.3, 1270)
+        self.assertEqual([row['line'] for row in self.rates_of('LineageMonster3.sailren')['arrays']['Atk01AnimRate']['rows']], [1270])
+
+    def served_rate_rows_by_package(self):
+        served_rows = {}
+        for package in CLASS_PACKAGES:
+            package_rows = served_rows.setdefault(package, {'attack': 0, 'runWalk': 0})
+            for section in localization_section_names(self.reader.class_localization(package)['payload']):
+                for array, content in self.rates_of(f'{package}.{section}')['arrays'].items():
+                    package_rows['runWalk' if array in ('RunAnimRate', 'WalkAnimRate') else 'attack'] += len(content['rows'])
+        return served_rows
+
+    def test_the_served_npc_rate_rows_match_the_rate_answer_counts_and_the_improved_npc_file_adds_none(self):
+        served_rows = self.served_rate_rows_by_package()
+        totals = {kind: sum(rows[kind] for rows in served_rows.values()) for kind in ('attack', 'runWalk')}
+        stated_rows = {row['answer']: row['npcClassRows'] for row in json.loads((ROOT / SYNTHETIC_RECIPE['path']).read_bytes())['verification']['animationRateAnswers']}
+        self.assertEqual(totals, {'attack': 49, 'runWalk': 22})
+        self.assertEqual((stated_rows['AR-1 q1'], stated_rows['RW-2 q4']), (totals['attack'], totals['runWalk']))
+        self.assertEqual((served_rows['LineageMonster3']['attack'], served_rows['LineageNpc_Improved_01']), (1, {'attack': 0, 'runWalk': 0}))
 
     def test_wait_and_sit_rate_rows_outside_the_rate_recipe_stay_unread(self):
         self.assertIn('WaitAnimRate[0]', [row['key'] for row in self.families_of('LineageMonster2.erinyes_cmd')['unreadRows']

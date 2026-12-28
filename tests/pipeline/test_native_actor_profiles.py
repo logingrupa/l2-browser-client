@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import native_actor_profiles as profiles
 from actors import animation_rate_rows, pawn_pre_pivot
+from native_assets_lib import finite_vectors
 from native_catalog.ue2 import FormatError
 from reference_client_lock_fixture import lock_client_as_reference_root
 from test_character_animation_family_recipe import encoded_localization
@@ -241,7 +242,7 @@ class ToolPinTests(unittest.TestCase):
         with patch.object(profiles, 'file_hash', return_value=profiles.UELIB_SHA256):
             implementation = profiles.npc_profile_tool_pins()['implementation']
         for pinned_function in (profiles.DefaultReader, profiles.audited_npc_table_row, animation_rate_rows.section_animation_rates,
-                                pawn_pre_pivot.pre_pivot_zero_source):
+                                pawn_pre_pivot.pre_pivot_zero_source, finite_vectors.is_finite_vector):
             pinned_source = Path(inspect.getsourcefile(pinned_function)).resolve().relative_to(ROOT / 'scripts').as_posix()
             self.assertIn(pinned_source, implementation)
 

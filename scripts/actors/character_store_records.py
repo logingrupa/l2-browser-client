@@ -4,6 +4,7 @@ import re
 
 from actors.actor_store_files import native_resource_store_path
 from native_store.catalog_record_replacement import catalog_with_records_replaced, write_catalog_without_record
+from native_assets_lib.finite_vectors import is_finite_number
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
@@ -76,10 +77,6 @@ def alias_evidence_shape(evidence, clips):
         require_condition((alias in clips) if status in BOUND_STATUSES else (alias not in clips and 'reason' in row),
                           'Player alias evidence disagrees with its clip: ' + alias)
     require_condition(set(clips) <= seen, 'Player clip aliases lack evidence rows')
-
-
-def is_finite_number(value):
-    return type(value) in (int, float) and math.isfinite(value)
 
 
 def require_animation_rate_array_shape(array):

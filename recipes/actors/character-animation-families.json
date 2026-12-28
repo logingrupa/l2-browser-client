@@ -406,6 +406,18 @@
       "class": "LineageWarrior.MFighter",
       "meshType": 0,
       "section": "MFighter",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 359,
+          "text": "1.27451"
+        },
+        {
+          "key": "standanimrate",
+          "line": 360,
+          "text": "1.01307"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -1076,6 +1088,18 @@
       "class": "LineageWarrior.FFighter",
       "meshType": 1,
       "section": "FFighter",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 786,
+          "text": "1.63399"
+        },
+        {
+          "key": "standanimrate",
+          "line": 787,
+          "text": "1.27451"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -1746,6 +1770,18 @@
       "class": "LineageWarrior.MDarkElf",
       "meshType": 2,
       "section": "MDarkElf",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 2896,
+          "text": "1.01307"
+        },
+        {
+          "key": "standanimrate",
+          "line": 2897,
+          "text": "1"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -2416,6 +2452,18 @@
       "class": "LineageWarrior.FDarkElf",
       "meshType": 3,
       "section": "FDarkElf",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 3317,
+          "text": "1.27451"
+        },
+        {
+          "key": "standanimrate",
+          "line": 3318,
+          "text": "1.28105"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -3086,6 +3134,18 @@
       "class": "LineageWarrior.MDwarf",
       "meshType": 4,
       "section": "MDwarf",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 5448,
+          "text": "1.79739"
+        },
+        {
+          "key": "standanimrate",
+          "line": 5449,
+          "text": "1.01307"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -3756,6 +3816,18 @@
       "class": "LineageWarrior.FDwarf",
       "meshType": 5,
       "section": "FDwarf",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 5872,
+          "text": "1.27451"
+        },
+        {
+          "key": "standanimrate",
+          "line": 5873,
+          "text": "1.27451"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -4426,6 +4498,18 @@
       "class": "LineageWarrior.MElf",
       "meshType": 6,
       "section": "MElf",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 2050,
+          "text": "1.9281"
+        },
+        {
+          "key": "standanimrate",
+          "line": 2051,
+          "text": "1.01307"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -5096,6 +5180,18 @@
       "class": "LineageWarrior.FElf",
       "meshType": 7,
       "section": "FElf",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 2474,
+          "text": "1.64706"
+        },
+        {
+          "key": "standanimrate",
+          "line": 2475,
+          "text": "1.27451"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -5766,6 +5862,18 @@
       "class": "LineageWarrior.MMagic",
       "meshType": 8,
       "section": "MMagic",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 1206,
+          "text": "1.40523"
+        },
+        {
+          "key": "standanimrate",
+          "line": 1207,
+          "text": "1.01307"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -6436,6 +6544,18 @@
       "class": "LineageWarrior.FMagic",
       "meshType": 9,
       "section": "FMagic",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 1626,
+          "text": "1.27451"
+        },
+        {
+          "key": "standanimrate",
+          "line": 1627,
+          "text": "1.14379"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -7106,6 +7226,18 @@
       "class": "LineageWarrior.MOrc",
       "meshType": 10,
       "section": "MOrc",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 3745,
+          "text": "1.27451"
+        },
+        {
+          "key": "standanimrate",
+          "line": 3746,
+          "text": "1.14379"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -7776,6 +7908,18 @@
       "class": "LineageWarrior.FOrc",
       "meshType": 11,
       "section": "FOrc",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 4173,
+          "text": "1.27451"
+        },
+        {
+          "key": "standanimrate",
+          "line": 4174,
+          "text": "1.14379"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -8446,6 +8590,18 @@
       "class": "LineageWarrior.MShaman",
       "meshType": 12,
       "section": "MShaman",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 4598,
+          "text": "1.40523"
+        },
+        {
+          "key": "standanimrate",
+          "line": 4599,
+          "text": "1.01961"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -9116,6 +9272,18 @@
       "class": "LineageWarrior.FShaman",
       "meshType": 13,
       "section": "FShaman",
+      "unreadRateRows": [
+        {
+          "key": "sitanimrate",
+          "line": 5023,
+          "text": "1.38562"
+        },
+        {
+          "key": "standanimrate",
+          "line": 5024,
+          "text": "1.04575"
+        }
+      ],
       "weaponTypes": [
         {
           "index": 0,
@@ -9624,6 +9792,7 @@
           "Atk02AnimRate",
           "Atk03AnimRate"
         ],
+        "npcClassRows": 49,
         "sha256": "cd2a0f9f00cf47b4d9c7d44591358242136aba9d8631b9c444440b88d522907e"
       },
       {
@@ -9632,6 +9801,7 @@
           "RunAnimRate",
           "WalkAnimRate"
         ],
+        "npcClassRows": 22,
         "sha256": "55c00668df1a50b19ca96f9f8a71c43b511f39aaeeae5edfebe80cf51bb63a18"
       }
     ],
@@ -9657,6 +9827,24 @@
       "file": "verified-player-animations.md",
       "sha256": "65b02ba3295e5df3cca5d23d464acd7137470bc03e83e7409bdd06bfcb1d437d",
       "workflows": []
+    },
+    "prePivotZeroAnswer": {
+      "answer": "RW-2 q5",
+      "answerSha256": "bc8a5196f773e22f0ad9562ac4de59659602529bfd8adac176fbd40e4b304738",
+      "unportedWriters": [
+        {
+          "address": "0x10617f40",
+          "writer": "APawn::Crouch"
+        },
+        {
+          "address": "0x10618340",
+          "writer": "undo crouch"
+        },
+        {
+          "address": "0x104bb9f0",
+          "writer": "FNMonsterRaceInfo::SetPrePivot"
+        }
+      ]
     },
     "rootMeshAnimationReplay": {
       "data": {
