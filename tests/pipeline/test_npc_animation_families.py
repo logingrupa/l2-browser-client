@@ -108,8 +108,10 @@ class SyntheticNpcAnimationFamilyTests(unittest.TestCase):
     def test_each_localization_is_read_once_and_listed_as_a_source(self):
         for actor_class in ('LineageMonster.fox', 'lineagemonster.chair_fox', 'LineageDeco.flag_a'):
             self.reader.class_animation_families(actor_class)
-        self.assertEqual([(source['path'], source['bytes']) for source in self.reader.read_localization_sources()],
-                         [('system/LineageMonster.int', len(encoded_localization(SYNTHETIC_MONSTER_TEXT)))])
+        encoded = encoded_localization(SYNTHETIC_MONSTER_TEXT)
+        self.assertEqual(self.reader.read_localization_sources(),
+                         [{'path': 'system/LineageMonster.int', 'bytes': len(encoded), 'sha256': hashlib.sha256(encoded).hexdigest(),
+                           'footer': decode_lineage2_ver111_text(encoded)[1]['footer']}])
 
     def test_the_input_paths_name_each_lock_present_class_localization_once(self):
         access = synthetic_client_access({'system/LineageMonster.int': b'x'})
@@ -149,6 +151,17 @@ class ServedNpcClassAnimationFamilyTests(unittest.TestCase):
         footer = self.footer_of(CRC_MISMATCH_CLASS_LOCALIZATION)
         self.assertEqual((footer['decision'], footer['reason'], footer['storedCrc32Hex'], footer['computedCrc32Hex']),
                          (FOOTER_KEPT_AS_TEXT, FOOTER_CRC_MISMATCH_REASON, '167d0ee0', 'fe227a89'))
+
+    def served_source_footer(self, actor_class, relative_path):
+        self.families_of(actor_class)
+        return next(source['footer'] for source in self.reader.read_localization_sources() if source['path'].casefold() == relative_path.casefold())
+
+    def test_the_served_sources_record_the_kept_crc_mismatch_footer_and_the_footer_joining_a_last_line(self):
+        improved = self.served_source_footer('LineageNpc_Improved_01.a_teleporter_FHuman', CRC_MISMATCH_CLASS_LOCALIZATION)
+        self.assertEqual((improved['decision'], improved['reason'], improved['storedCrc32Hex'], improved['computedCrc32Hex'],
+                          improved['nativeFooterTextJoinsLastLine']), (FOOTER_KEPT_AS_TEXT, FOOTER_CRC_MISMATCH_REASON, '167d0ee0', 'fe227a89', False))
+        monster2 = self.served_source_footer('LineageMonster2.anakim', 'system/lineagemonster2.int')
+        self.assertEqual((monster2['decision'], monster2['nativeFooterTextJoinsLastLine']), (FOOTER_STRIPPED_WITH_MATCHING_CRC, True))
 
     def test_a_lineage_monster3_class_reads_its_section_of_lineage_monster3_int(self):
         served = self.families_of('LineageMonster3.valakas_f')

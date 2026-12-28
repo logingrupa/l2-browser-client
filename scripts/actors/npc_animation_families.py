@@ -52,10 +52,11 @@ class NpcAnimationFamilyReader:
         path, sha256 = self.client_access.require_equal_file_with_sha256(relative_path)
         encoded = path.read_bytes()
         require(sha256_hex_digest(encoded) == sha256, f'{relative_path} differs from the sha256 the reference client lock records')
-        return {'path': relative_path, 'bytes': len(encoded), 'sha256': sha256, 'payload': decode_lineage2_ver111_text(encoded)[0]}
+        payload, framing = decode_lineage2_ver111_text(encoded)
+        return {'path': relative_path, 'bytes': len(encoded), 'sha256': sha256, 'footer': framing['footer'], 'payload': payload}
 
     def read_localization_sources(self):
-        return [{'path': localization['path'], 'bytes': localization['bytes'], 'sha256': localization['sha256']}
+        return [{key: localization[key] for key in ('path', 'bytes', 'sha256', 'footer')}
                 for localization in self.localization_by_folded_path.values() if localization is not None]
 
     def every_family_gap(self, section, source, reason):

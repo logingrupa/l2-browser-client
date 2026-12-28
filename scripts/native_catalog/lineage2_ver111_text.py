@@ -15,6 +15,7 @@ FOOTER_KEPT_AS_TEXT = 'kept-as-text'
 FOOTER_TOO_SHORT_REASON = 'too-short'
 FOOTER_NONZERO_FIRST_OR_LAST_WORD_REASON = 'nonzero-word0-or-word4'
 FOOTER_CRC_MISMATCH_REASON = 'crc-mismatch'
+KEPT_FOOTER_HOLDS_NUL_REFUSAL = 'Kept Lineage2Ver111 footer holds a NUL; native NUL handling unverified'
 TEXT_BYTE_ORDER_MARKS = (b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff')
 LOC2_FOOTER_RULE = (
     'LOC-2 (rea-deliveries/20261228-text-footer-loc2, manifest b58b2625): the client never checks the Ver111 footer. CreateFileReader '
@@ -24,6 +25,7 @@ LOC2_FOOTER_RULE = (
     'bytes before them, and otherwise keeps them as text with the reason recorded; words 1 and 2 have no reader and no role. In a file '
     'without a final newline the native footer text joins the last line: a name import stops at the first character outside '
     'A-Z a-z 0-9 _ -, so names match, while a string value natively carries the 20 characters and a number parse is unverified. '
+    'A kept footer byte 0xac decodes to a NUL and the file is refused, as LOC-2 does not trace native NUL handling. '
     'Limits: offline viewer, no authenticated session or updater, possible protector code in Engine.dll, client start not hooked, '
     '.htm, .dat and packages not traced.')
 
@@ -53,8 +55,12 @@ def decode_lineage2_ver111_text(data):
     require(data[:header_bytes] == LINEAGE2_VER111_HEADER, 'Unsupported text wrapper; expected Lineage2Ver111')
     footer = lineage2_ver111_footer(data)
     footer_stripped = footer['decision'] == FOOTER_STRIPPED_WITH_MATCHING_CRC
-    text = data[header_bytes:footer['offset'] if footer_stripped else len(data)].translate(LINEAGE2_VER111_XOR_TABLE)
-    require(b'\0' not in text, 'Unsupported Lineage2Ver111 text encoding or NUL bytes')
+    body_end = len(data) if footer['offset'] is None else footer['offset']
+    body_text = data[header_bytes:body_end].translate(LINEAGE2_VER111_XOR_TABLE)
+    kept_footer_text = b'' if footer_stripped else data[body_end:].translate(LINEAGE2_VER111_XOR_TABLE)
+    require(b'\0' not in body_text, 'Unsupported Lineage2Ver111 text encoding or NUL bytes')
+    require(b'\0' not in kept_footer_text, KEPT_FOOTER_HOLDS_NUL_REFUSAL)
+    text = body_text + kept_footer_text
     require(not text.startswith(TEXT_BYTE_ORDER_MARKS), 'Unreviewed Lineage2Ver111 text byte order mark')
     footer['nativeFooterTextJoinsLastLine'] = footer_stripped and bool(text) and not text.endswith((b'\n', b'\r'))
     return text, {'schemaVersion': 2, 'wrapper': 'Lineage2Ver111',

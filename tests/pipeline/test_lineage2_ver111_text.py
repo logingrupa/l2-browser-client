@@ -12,8 +12,8 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_animation_families import section_records
 from native_catalog.lineage2_ver111_text import (FOOTER_CRC_MISMATCH_REASON, FOOTER_KEPT_AS_TEXT, FOOTER_NONZERO_FIRST_OR_LAST_WORD_REASON,
-                                                 FOOTER_STRIPPED_WITH_MATCHING_CRC, FOOTER_TOO_SHORT_REASON, LINEAGE2_VER111_HEADER,
-                                                 LINEAGE2_VER111_XOR_TABLE, LOC2_FOOTER_RULE, decode_lineage2_ver111_text)
+                                                 FOOTER_STRIPPED_WITH_MATCHING_CRC, FOOTER_TOO_SHORT_REASON, KEPT_FOOTER_HOLDS_NUL_REFUSAL,
+                                                 LINEAGE2_VER111_HEADER, LINEAGE2_VER111_XOR_TABLE, LOC2_FOOTER_RULE, decode_lineage2_ver111_text)
 from native_catalog.ue2 import FormatError
 from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text, encrypted_lineage2_ver111_body
 
@@ -95,12 +95,23 @@ class Lineage2Ver111FooterTests(unittest.TestCase):
         self.assertEqual(section_records(text, 'barka')[-1]['value'], 'spwait01')
         self.assertTrue(framing['footer']['nativeFooterTextJoinsLastLine'])
 
+    def test_a_kept_footer_holding_a_nul_is_refused_as_the_named_unverified_native_nul_limitation(self):
+        for footer_words in ((0, 0xac, 71, 0, 0), (0, 8, 71, 0xac, 0)):
+            with self.subTest(footer_words=footer_words), self.assertRaisesRegex(FormatError, f'^{KEPT_FOOTER_HOLDS_NUL_REFUSAL}$'):
+                decode_lineage2_ver111_text(with_footer_words(SECTION_TEXT, footer_words))
+        self.assertIn('A kept footer byte 0xac decodes to a NUL and the file is refused, as LOC-2 does not trace native NUL handling.',
+                      LOC2_FOOTER_RULE)
+
+    def test_a_footer_byte_0xac_is_kept_out_of_the_text_when_its_crc_matches(self):
+        body = encrypted_lineage2_ver111_body(SECTION_TEXT)
+        text, framing = decode_lineage2_ver111_text(body + struct.pack('<5I', 0, 0xac, 71, zlib.crc32(body), 0))
+        self.assertEqual((text, framing['footer']['decision']), (SECTION_TEXT, FOOTER_STRIPPED_WITH_MATCHING_CRC))
+
     def test_size_header_encoding_and_byte_order_mark_guards_still_refuse(self):
         encoded = encoded_lineage2_ver111_text(SECTION_TEXT)
         refused = ((LINEAGE2_VER111_HEADER, 'size outside bounds'), (b'', 'size outside bounds'),
                    (encoded.replace('111'.encode('utf-16le'), '121'.encode('utf-16le'), 1), 'expected Lineage2Ver111'),
                    (encoded_lineage2_ver111_text(b'[fox]\r\nA=\0\r\n'), 'NUL bytes'),
-                   (with_footer_words(SECTION_TEXT, (0, 0xac, 71, 0, 0)), 'NUL bytes'),
                    (encoded_lineage2_ver111_text(b'\xef\xbb\xbf' + SECTION_TEXT), 'byte order mark'),
                    (encoded_lineage2_ver111_text(b'\xff\xfe' + SECTION_TEXT), 'byte order mark'))
         for data, message in refused:

@@ -3,6 +3,7 @@ import { existsSync, promises as fs } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
+import { crc32 } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 
 const { planNativeEnvironmentStage, applyNativeEnvironmentStage, stageNativeEnvironment } =
@@ -69,7 +70,9 @@ async function fixture() {
   const lines = ["[EnvSetup]\r\n", "TimeRatio=6\r\n", "[SkyBoxColor]\r\n", "NUM=2\r\n",
     "COLOR1=(T=0,R=40,G=49,B=70)\r\n", "COLOR2=(T=12,R=66,G=124,B=176)\r\n", "[WaterVolume]\r\n", "WaterVolumeFogEnd=200\r\n"];
   const decoded = Buffer.from(lines.join("")), encrypted = Buffer.from(decoded.map(byte => byte ^ 0xac));
-  const original = Buffer.concat([Buffer.from("Lineage2Ver111", "utf16le"), encrypted, Buffer.alloc(20)]);
+  const body = Buffer.concat([Buffer.from("Lineage2Ver111", "utf16le"), encrypted]), footer = Buffer.alloc(20);
+  footer.writeUInt32LE(crc32(body), 12);
+  const original = Buffer.concat([body, footer]);
   const source = { name: "Fixture.int", originalBytes: original.length, originalSha256: hash(original) };
   const records = sourceRecords(lines) as unknown as FixtureRecord[];
   const tables = {
