@@ -12,9 +12,12 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors.character_animation_family_recipe import WAIT_POSE_FAMILY_READERS, read_character_animation_families
 from actors.npc_animation_families import (ANIMATION_FAMILY_KEY_ABSENT_REASON, ANIMATION_FAMILY_LOCALIZATION_ABSENT_REASON,
-                                           ANIMATION_FAMILY_SECTION_MISSING_REASON, ANIMATION_FAMILY_SECTION_REFUSED_REASON_PREFIX,
-                                           NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256, NpcAnimationFamilyError, NpcAnimationFamilyReader,
+                                           ANIMATION_FAMILY_ROW_EMPTY_REASON, ANIMATION_FAMILY_ROW_PAST_WEAPON_TYPES_REASON,
+                                           ANIMATION_FAMILY_ROW_WITHOUT_INDEX_REASON, ANIMATION_FAMILY_SECTION_MISSING_REASON,
+                                           ANIMATION_FAMILY_SECTION_REFUSED_REASON_PREFIX, NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256,
+                                           SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON, NpcAnimationFamilyError, NpcAnimationFamilyReader,
                                            class_localization_input_paths, decoded_npc_class_localization)
+from native_catalog.ue2 import FormatError
 from reference_client_guard import require_reference_client
 from test_character_animation_family_recipe import encoded_localization
 
@@ -26,7 +29,8 @@ SYNTHETIC_RECIPE = {'path': 'recipes/actors/character-animation-families.json', 
 SYNTHETIC_MONSTER_TEXT = ('[fox]\r\nWaitAnimName[0]=wait\t\t\r\nRunAnimName[0]=run    \t\r\nwaitanimname[0]=wait_last\r\n'
                           'RunAnimName[1]=run_1HS\r\nRunAnimName[9]=run_far\r\nSpAtk01AnimName[0]=spatk\r\n'
                           '[chair_fox]\r\nWaitAnimName[0]=wait\r\nChairWaitAnimName[1]=ChairWait_fox\r\n'
-                          '[broken_fox]\r\nWaitAnimName[0]=wait\r\nnot an assignment\r\n')
+                          '[broken_fox]\r\nWaitAnimName[0]=wait\r\nnot an assignment\r\n'
+                          '[bare_fox]\r\nWaitAnimName=wait\r\nRunAnimName[0]=\r\nRunRate=1\r\n')
 PINNED_CLASS_LOCALIZATIONS = ('system/LineageMonster.int', 'system/LineageNpc.int', 'system/lineagemonster2.int', 'system/lineagenpc2.int')
 
 
@@ -39,9 +43,9 @@ def synthetic_client_access(files):
         SimpleNamespace(read_bytes=lambda: data_by_path[relative_path.casefold()]), sha256_by_path[relative_path.casefold()]))
 
 
-def observed_framing(text, footer_words):
-    body = 'Lineage2Ver111'.encode('utf-16le') + text.encode('ascii').translate(bytes(value ^ 0xac for value in range(256)))
-    return body + struct.pack('<5I', 0, *footer_words, zlib.crc32(body), 0)
+def observed_framing(text, footer_words, crc32_offset=0):
+    body = 'Lineage2Ver111'.encode('utf-16le') + text.encode('latin-1').translate(bytes(value ^ 0xac for value in range(256)))
+    return body + struct.pack('<5I', 0, *footer_words, zlib.crc32(body) + crc32_offset, 0)
 
 
 def real_client_pins_reason():
@@ -78,8 +82,17 @@ class SyntheticNpcAnimationFamilyTests(unittest.TestCase):
         self.assertEqual(served['families']['ChairWaitAnimName'], [{'index': 1, 'value': 'ChairWait_fox', 'line': 10}])
         self.assertEqual([gap['family'] for gap in served['gaps']], ['RunAnimName', 'ChairStandAnimName', 'DeathStandAnimName'])
 
-    def test_a_row_past_the_weapon_types_is_named_unread(self):
-        self.assertEqual(self.reader.class_animation_families('LineageMonster.fox')['unreadRows'], [{'key': 'RunAnimName[9]', 'line': 6}])
+    def test_a_row_past_the_weapon_types_and_a_row_outside_the_recipe_are_named_unread_with_their_reasons(self):
+        self.assertEqual(self.reader.class_animation_families('LineageMonster.fox')['unreadRows'],
+                         [{'key': 'RunAnimName[9]', 'line': 6, 'reason': ANIMATION_FAMILY_ROW_PAST_WEAPON_TYPES_REASON},
+                          {'key': 'SpAtk01AnimName[0]', 'line': 7, 'reason': SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON}])
+
+    def test_a_family_row_without_an_index_or_with_an_empty_value_is_named_unread_and_its_family_stays_a_gap(self):
+        served = self.reader.class_animation_families('LineageMonster.bare_fox')
+        self.assertEqual(served['unreadRows'], [{'key': 'WaitAnimName', 'line': 15, 'reason': ANIMATION_FAMILY_ROW_WITHOUT_INDEX_REASON},
+                                                {'key': 'RunAnimName[0]', 'line': 16, 'reason': ANIMATION_FAMILY_ROW_EMPTY_REASON},
+                                                {'key': 'RunRate', 'line': 17, 'reason': SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON}])
+        self.assertEqual((served['families'], {gap['family'] for gap in served['gaps']}), ({}, set(SYNTHETIC_FAMILIES)))
 
     def test_a_class_without_a_section_gets_the_section_gap_for_every_family(self):
         served = self.reader.class_animation_families('LineageMonster.no_such_class')
@@ -107,12 +120,22 @@ class SyntheticNpcAnimationFamilyTests(unittest.TestCase):
         self.assertEqual(class_localization_input_paths(access, ['LineageMonster.fox', 'lineagemonster.ant', 'LineageDeco.flag_a']),
                          {'system/LineageMonster.int'})
 
-    def test_an_observed_framing_decodes_only_with_its_footer_words_and_crc(self):
+    def test_an_observed_framing_decodes_only_with_its_footer_words(self):
         sha256, footer_words = next(iter(NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256.items()))
         self.assertEqual(decoded_npc_class_localization(observed_framing('[fox]\r\nWaitAnimName[0]=wait\r\n', footer_words), sha256),
                          b'[fox]\r\nWaitAnimName[0]=wait\r\n')
-        with self.assertRaisesRegex(NpcAnimationFamilyError, 'differs from its observed Lineage2Ver111 framing'):
+        with self.assertRaisesRegex(NpcAnimationFamilyError, 'differs from its observed Lineage2Ver111 footer words'):
             decoded_npc_class_localization(observed_framing('[fox]\r\n', (footer_words[0] + 1, footer_words[1])), sha256)
+        with self.assertRaisesRegex(NpcAnimationFamilyError, 'is shorter than its Lineage2Ver111 footer'):
+            decoded_npc_class_localization(b'\0' * 20, sha256)
+
+    def test_an_observed_framing_still_passes_every_guard_of_the_shared_decoder(self):
+        sha256, footer_words = next(iter(NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256.items()))
+        for encoded, message in ((observed_framing('[fox]\r\n', footer_words, crc32_offset=1), 'Localization111 footer CRC32 mismatch'),
+                                 (observed_framing('\xef\xbb\xbf[fox]\r\nWaitAnimName[0]=wait\r\n', footer_words), 'Unreviewed localization BOM'),
+                                 (observed_framing('', footer_words), 'Native localization size outside bounds')):
+            with self.subTest(message=message), self.assertRaisesRegex(FormatError, message):
+                decoded_npc_class_localization(encoded, sha256)
 
     def test_a_localization_whose_bytes_differ_from_the_lock_is_refused(self):
         access = synthetic_client_access({'system/LineageMonster.int': encoded_localization(SYNTHETIC_MONSTER_TEXT)})
@@ -177,8 +200,14 @@ class ServedNpcClassAnimationFamilyTests(unittest.TestCase):
         self.assertEqual((served['families'], {gap['reason'] for gap in served['gaps']}), ({}, {ANIMATION_FAMILY_SECTION_MISSING_REASON}))
 
     def test_a_death_wait_row_past_the_weapon_types_is_named_unread(self):
-        self.assertEqual(self.families_of('LineageNPC.a_sanctuary_master_MHuman')['unreadRows'],
-                         [{'key': 'DeathWaitAnimName[41]', 'line': 2233}])
+        self.assertIn({'key': 'DeathWaitAnimName[41]', 'line': 2233, 'reason': ANIMATION_FAMILY_ROW_PAST_WEAPON_TYPES_REASON},
+                      self.families_of('LineageNPC.a_sanctuary_master_MHuman')['unreadRows'])
+
+    def test_a_special_attack_and_a_social_row_outside_the_recipe_are_named_unread(self):
+        unread_rows = self.families_of('LineageMonster.angel')['unreadRows']
+        self.assertIn({'key': 'SpAtk01AnimName[0]', 'line': 18120, 'reason': SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON}, unread_rows)
+        self.assertIn({'key': 'NpcSocialAnimName[0]', 'line': 7188, 'reason': SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON},
+                      self.families_of('LineageMonster.ant')['unreadRows'])
 
 
 if __name__ == '__main__':

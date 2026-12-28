@@ -352,6 +352,29 @@ class NpcBatchFormerSharedStoreRowTests(NpcBatchFixture):
         self.assertEqual(profiles[21622]['modelCatalogId'], conversion_unit_key(NPC_MODEL_UNIT_KIND, first))
 
 
+class NpcProfilePackClassLocalizationInputTests(NpcBatchFixture):
+    def sealed_pack_input_paths(self):
+        receipts = list(lane_work_root(self.project_root, 'actors').glob('*/npc-profile-pack/receipt.json'))
+        self.assertEqual(len(receipts), 1)
+        return [record['path'] for record in json.loads(receipts[0].read_bytes())['inputs']]
+
+    def test_a_pack_seals_its_lock_present_class_localization_and_reruns_when_that_file_changes(self):
+        self.run_slice()
+        self.assertIn('system/LineageMonster.int', self.sealed_pack_input_paths())
+        self.assertEqual([outcome['cacheHit'] for outcome in self.run_slice()['packOutcomes']], [True])
+        locked = npc_batch.locked_input_records
+        def locked_with_changed_class_localization(relative_paths):
+            return [{**record, 'sha256': 'f' * 64} if record['path'] == 'system/LineageMonster.int' else record for record in locked(relative_paths)]
+        with patch.object(npc_batch, 'locked_input_records', side_effect=locked_with_changed_class_localization):
+            self.assertEqual([outcome['cacheHit'] for outcome in self.run_slice()['packOutcomes']], [False])
+
+    def test_a_pack_of_classes_without_a_lock_present_localization_seals_no_localization_input(self):
+        for row in self.npcgrp['data']['npc']:
+            row['class_name'] = f'LineageDeco.class_{row["npc_id"]}'
+        self.run_slice()
+        self.assertFalse(any(path.endswith('.int') for path in self.sealed_pack_input_paths()))
+
+
 class NpcProfilePackRecipeTests(NpcBatchFixture):
     def test_pack_recipes_take_name_mesh_and_class_from_the_decoded_rows_and_the_name_table_from_the_census_path(self):
         self.census['tables'][1]['path'] = 'system/npcname-e.dat'
