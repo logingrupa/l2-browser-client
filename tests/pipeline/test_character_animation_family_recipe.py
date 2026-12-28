@@ -1,12 +1,9 @@
-import copy
 import hashlib
 import json
 from pathlib import Path
-import struct
 import sys
 import tempfile
 import unittest
-import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -16,6 +13,7 @@ from actors.character_animation_family_recipe import (CHARACTER_ANIMATION_FAMILI
                                                       read_character_animation_families, write_character_animation_families)
 from actors.pinned_answer_files import PinnedAnswerFileError
 from native_store.canonical_json import canonical_json_bytes
+from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text
 
 WEAPON_TYPES = ['WT_HAND', 'WT_1HS', 'WT_THROW']
 FAMILIES = ['RunAnimName', 'WaitAnimName']
@@ -40,8 +38,7 @@ AUTHORED_VALUES = {('MFighter', 'RunAnimName', 0): 'run_Hand_MFighter', ('MFight
 
 
 def encoded_localization(text):
-    body = 'Lineage2Ver111'.encode('utf-16le') + text.encode('ascii').translate(bytes(value ^ 0xac for value in range(256)))
-    return body + struct.pack('<5I', 0, 8, 71, zlib.crc32(body), 0)
+    return encoded_lineage2_ver111_text(text.encode('ascii'))
 
 
 def wait_pose_answers(wait_selection_pseudocode='if pose==4: return ChairWaitAnimName[w]'):

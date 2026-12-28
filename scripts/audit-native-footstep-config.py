@@ -6,14 +6,14 @@ import json
 from pathlib import Path
 import re
 import struct
-import sys
 import wave
 
 from native_assets_lib.footstep_config import (
-    KEYS, RUNTIME_FLAGS, SECTION, STATIC_LOOKUP_EVIDENCE, decode_config, digest,
+    KEYS, RUNTIME_FLAGS, SECTION, STATIC_LOOKUP_EVIDENCE, digest,
     object_match, package_candidates, require, selected_records, sound_payload, strict_reference,
 )
 from native_audio import decode_native_audio
+from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
 from native_catalog.ue2 import FormatError, Package
 from reference_client_guard import require_confined_relative_path, require_reference_client
 
@@ -78,7 +78,8 @@ def run(args):
     lock = json.loads(lock_bytes.decode('utf-8-sig'))
     require(isinstance(lock.get('files'), list) and lock.get('sourceHost') and lock.get('sourceRoot'), 'Invalid source lock')
     for script in ('scripts/audit-native-footstep-config.py', 'scripts/native_assets_lib/footstep_config.py',
-                   'scripts/native_animation_families.py', 'scripts/native_audio.py', 'scripts/native_catalog/ue2.py'):
+                   'scripts/native_animation_families.py', 'scripts/native_catalog/lineage2_ver111_text.py', 'scripts/native_audio.py',
+                   'scripts/native_catalog/ue2.py'):
         read(ROOT/script, script)
     result = {'schemaVersion': 1, 'scope': 'Static ALAudio L2FootStepSound file/source coverage only',
         'configSource': {'host': args.config_source_host, 'path': args.config_source_path,
@@ -94,7 +95,7 @@ def run(args):
         ]}
     writes = {}
     try:
-        decoded, framing = decode_config(raw)
+        decoded, framing = decode_lineage2_ver111_text(raw)
         result['configFraming'] = framing
         writes['config/ALAudio.decoded.int'] = decoded
         records, section = selected_records(decoded)

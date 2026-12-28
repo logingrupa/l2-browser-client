@@ -536,7 +536,8 @@ class Converter:
             'limitations': definition['limitations']}
 
     def animation_family_source(self, work, binding, files, mime, clip_names):
-        from native_animation_families import build_animation_families, decode_localization111, resolve_animation_references
+        from native_animation_families import build_animation_families, resolve_animation_references
+        from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
         from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAME, read_class_defaults
         source_path = self.source(self.client / binding['file'])
         if self.recorded_source_sha256(source_path) != binding['sha256']:
@@ -554,7 +555,7 @@ class Converter:
         family['clipResolution'] = resolve_animation_references(family, clip_names)
         products = {'animation-families.json': json_bytes(family),
                     'animation-families/native.int': encoded,
-                    'animation-families/decoded.int': decode_localization111(encoded),
+                    'animation-families/decoded.int': decode_lineage2_ver111_text(encoded)[0],
                     'animation-families/class-source/' + safe_name(definition['sourceScript']): script,
                     'animation-families/class-source/defaults.json': json_bytes(definition)}
         if products.keys() & files.keys():

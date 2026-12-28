@@ -1,5 +1,6 @@
-from native_animation_families import decode_localization111, section_records
+from native_animation_families import section_records
 from native_assets_lib.sha256_identity import sha256_hex_digest
+from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
 from native_catalog.ue2 import FormatError
 
 
@@ -18,7 +19,7 @@ class LocalizationSectionRefusals:
             encoded = self.client_access.require_equal_file(relative_path).read_bytes()
             if sha256_hex_digest(encoded) != self.localization_source['sha256']:
                 raise CharacterLocalizationSourceError(f'{relative_path} differs from the sha256 the animation family recipe pins')
-            self.decoded_payload = decode_localization111(encoded)
+            self.decoded_payload, _ = decode_lineage2_ver111_text(encoded)
         return self.decoded_payload
 
     def __call__(self, section):

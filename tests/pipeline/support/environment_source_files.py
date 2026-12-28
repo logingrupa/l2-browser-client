@@ -1,8 +1,7 @@
 import json
-import struct
-import zlib
 
-from native_environment import HEADER, XOR, build_products
+from native_environment import build_products
+from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text
 
 ENVIRONMENT_SETUP_SECTION_TEXT = ('[EnvSetup]\r\nIsClock=true\r\nStartTime=12\r\nTimeRatio=6\r\nSKYBOX=SkybackgroundColor\r\nHAZERING=HazeRing_Final\r\n'
                                   'NumCloudColor=1\r\nCLOUD1=Cloud_Final\r\nShadowTick=0.1\r\nSlopeSunAngle=30\r\nSubLightNum=0\r\nTimeEnvFileNum=1\r\n'
@@ -21,8 +20,7 @@ SETUP_FILE_TEXT = environment_setup_file_text()
 
 
 def encoded_environment_file(text):
-    body = HEADER + text.encode('latin-1').translate(XOR)
-    return body + struct.pack('<5I', 0, 7, 90, zlib.crc32(body), 0)
+    return encoded_lineage2_ver111_text(text.encode('latin-1'), (7, 90))
 
 
 def time_tables_of(files):

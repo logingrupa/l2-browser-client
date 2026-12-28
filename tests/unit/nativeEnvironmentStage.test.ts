@@ -96,7 +96,7 @@ async function fixture() {
     typedComplete: false,
   };
   const ordered = { schemaVersion: 1, kind: "native-environment-ordered-records", sourceFileCount: 1, propertyRecords: 5,
-    offsetSpace: "synthetic fixture", files: [{ ...source, decodedBytes: decoded.length, decodedSha256: hash(decoded), records }] };
+    offsetSpace: "synthetic fixture", files: [{ ...source, decodedBytes: decoded.length, decodedSha256: hash(decoded), framing: { footer: { decision: "stripped-crc-match" } }, records }] };
   const products = new Map([
     ["original/Fixture.int", original], ["decoded/Fixture.int.bin", decoded], ["decoded/Fixture.int.txt", decoded],
     ["environment-records.json", json(ordered)], ["time-tables.json", json(tables)],
@@ -174,6 +174,14 @@ describe("immutable converted environment browser staging", () => {
     const f = await fixture(); f.ordered.files[0]!.originalSha256 = "c".repeat(64);
     await f.updateProduct("environment-records.json", f.ordered);
     await expect(stageNativeEnvironment(f.options)).rejects.toThrow("source-record identity mismatch");
+  });
+
+  it("checks the source span against its footer decision and refuses an unknown decision", async () => {
+    const f = await fixture(), footer = f.ordered.files[0]!.framing.footer;
+    footer.decision = "kept-as-text"; await f.updateProduct("environment-records.json", f.ordered);
+    await expect(stageNativeEnvironment(f.options)).rejects.toThrow("source/decoded span mismatch");
+    footer.decision = "trimmed"; await f.updateProduct("environment-records.json", f.ordered);
+    await expect(stageNativeEnvironment(f.options)).rejects.toThrow("unsupported footer decision");
   });
 
   it("rejects a time table row that differs from its source record, rows out of key order and changed counts", async () => {

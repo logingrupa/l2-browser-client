@@ -10,7 +10,8 @@ import json
 import re
 
 from actors.pinned_answer_files import pinned_bytes, require_lock_equal, sha256_hex
-from native_animation_families import decode_localization111, effective_records, imported_localized_name, section_records
+from native_animation_families import effective_records, imported_localized_name, section_records
+from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
 from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import replace_file
 from reference_client_guard import require_reference_client
@@ -202,7 +203,7 @@ def weapon_slot_families(assignments, families, wait_pose_families, weapon_index
 
 
 def mesh_type_animation_families(localization_payload, answer, mesh_types, weapon_types, families, wait_pose_families, absent_rule):
-    decoded_localization = decode_localization111(localization_payload)
+    decoded_localization, _ = decode_lineage2_ver111_text(localization_payload)
     profiles = answer_profiles_by_slot(answer, mesh_types, weapon_types)
     rows = []
     for mesh_type in mesh_types:

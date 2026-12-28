@@ -5,20 +5,15 @@ import json
 from pathlib import Path
 import re
 import stat
-import struct
-import zlib
 
+from native_catalog.lineage2_ver111_text import LINEAGE2_VER111_HEADER, MAX_LINEAGE2_VER111_TEXT_BYTES, decode_lineage2_ver111_text
 from native_catalog.ue2 import FormatError
 from world.environment_time_tables import time_tables_document
 
 
-HEADER = 'Lineage2Ver111'.encode('utf-16le')
-MAX_SOURCE_BYTES = 8 * 1024 * 1024
-FOOTER_FORMS = frozenset(((0, 7, 90, 0), (0, 1, 32, 0), (0, 1, 71, 0)))
 DEFAULT_FILES = ('Env.int', 'timeenv0.int', 'timeenv1.int', 'timeenv2.int', 'timeenv3.int')
-IMPLEMENTATION_FILES = ('native_environment.py', 'export-native-environment.py', 'world/environment_config_cache.py',
-                        'world/environment_program.py', 'world/environment_time_tables.py')
-XOR = bytes(value ^ 0xac for value in range(256))
+IMPLEMENTATION_FILES = ('native_environment.py', 'native_catalog/lineage2_ver111_text.py', 'export-native-environment.py',
+                        'world/environment_config_cache.py', 'world/environment_program.py', 'world/environment_time_tables.py')
 
 
 def require(condition, message):
@@ -34,30 +29,13 @@ def encoded_json(value):
     return (json.dumps(value, indent=2, ensure_ascii=True) + '\n').encode('utf-8')
 
 
-def decode_environment(data):
-    require(len(HEADER) + 20 < len(data) <= MAX_SOURCE_BYTES, 'Environment source size outside bounds')
-    require(data[:28] == HEADER, 'Expected Lineage2Ver111 environment header')
-    words = struct.unpack('<5I', data[-20:])
-    require((words[0], words[1], words[2], words[4]) in FOOTER_FORMS, 'Unsupported environment111 footer form')
-    checksum = zlib.crc32(data[:-20])
-    require(words[3] == checksum, 'Environment111 CRC32 mismatch')
-    payload = data[28:-20].translate(XOR)
-    require(b'\0' not in payload and not payload.startswith((b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff')),
-            'Unsupported environment text encoding or NUL bytes')
-    require(HEADER + payload.translate(XOR) + data[-20:] == data, 'Environment byte round trip failed')
-    return payload, {'headerBytes': 28, 'payloadBytes': len(payload), 'footerOffset': len(data) - 20,
-                     'footerBytes': 20, 'footerHex': data[-20:].hex(), 'footerWordsLE': list(words),
-                     'crc32': f'{checksum:08x}', 'crcCoveredBytes': len(data) - 20,
-                     'crcVerified': True, 'roundTripExact': True, 'footerWordMeaning': 'unassigned'}
-
-
 def parse_records(payload):
     records, section, section_index, offset = [], None, None, 0
     for line_number, line in enumerate(payload.splitlines(keepends=True), 1):
         body = line.rstrip(b'\r\n')
         stripped = body.strip()
         row = {'recordIndex': len(records), 'line': line_number, 'decodedOffset': offset,
-               'sourceOffset': 28 + offset, 'bytes': len(line), 'rawHex': line.hex(), 'hex': body.hex()}
+               'sourceOffset': len(LINEAGE2_VER111_HEADER) + offset, 'bytes': len(line), 'rawHex': line.hex(), 'hex': body.hex()}
         if not stripped:
             row['kind'] = 'blank'
         elif stripped.startswith(b';'):
@@ -72,7 +50,7 @@ def parse_records(payload):
                 value = match.group(2)
                 row.update(kind='property', key=match.group(1).decode('ascii'), valueHex=value.hex(),
                            valueAscii=value.decode('ascii') if value.isascii() else None,
-                           valueDecodedOffset=offset + match.start(2), valueSourceOffset=28 + offset + match.start(2))
+                           valueDecodedOffset=offset + match.start(2), valueSourceOffset=len(LINEAGE2_VER111_HEADER) + offset + match.start(2))
             else:
                 row['kind'] = 'unparsed'
         records.append(row)
@@ -88,7 +66,7 @@ def build_products(sources):
     for name in sorted(sources, key=str.casefold):
         require(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9._-]*\.int', name), 'Expected a flat .int source filename')
         data = sources[name]
-        payload, framing = decode_environment(data)
+        payload, framing = decode_lineage2_ver111_text(data)
         products[f'original/{name}'] = data
         products[f'decoded/{name}.bin'] = payload
         products[f'decoded/{name}.txt'] = payload.decode('latin-1').encode('utf-8')
@@ -132,7 +110,7 @@ def convert(input_dir, output_dir, names=DEFAULT_FILES, verify_only=False):
         require(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9._-]*\.int', name), 'Expected a flat .int source filename')
         path = input_dir / name
         reject_links(path)
-        require(path.is_file() and 48 < path.stat().st_size <= MAX_SOURCE_BYTES, f'Invalid source file or size: {name}')
+        require(path.is_file() and len(LINEAGE2_VER111_HEADER) < path.stat().st_size <= MAX_LINEAGE2_VER111_TEXT_BYTES, f'Invalid source file or size: {name}')
         sources[name] = path.read_bytes()
     products = build_products(sources)
     existing = set()

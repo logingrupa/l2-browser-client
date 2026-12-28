@@ -5,12 +5,14 @@ from pathlib import Path
 import sys
 import struct
 import unittest
-import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
-from native_animation_families import build_animation_families, decode_localization111, resolve_animation_references, section_records
+from native_animation_families import build_animation_families, resolve_animation_references, section_records
+from native_catalog.lineage2_ver111_text import (FOOTER_CRC_MISMATCH_REASON, FOOTER_KEPT_AS_TEXT, FOOTER_STRIPPED_WITH_MATCHING_CRC,
+                                                 decode_lineage2_ver111_text)
 from native_catalog.ue2 import FormatError
+from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text, encrypted_lineage2_ver111_body
 
 
 SCRIPT = b'''class Pawn extends Actor;
@@ -42,11 +44,6 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def encrypted(payload):
-    body='Lineage2Ver111'.encode('utf-16le') + bytes(value ^ 0xac for value in payload)
-    return body + struct.pack('<5I',0,8,71,zlib.crc32(body),0)
-
-
 def evidence(script=SCRIPT):
     return {'object': 'Engine.Pawn', 'sourceScriptSha256': digest(script),
             'source': {'object': 'Engine.Pawn', 'packageSha256': '1'*64},
@@ -54,7 +51,7 @@ def evidence(script=SCRIPT):
 
 
 def build(payload, script=SCRIPT, defaults=None):
-    raw = encrypted(payload)
+    raw = encoded_lineage2_ver111_text(payload)
     return build_animation_families(raw, source={'host':'fixture', 'path':'system/Warrior.int', 'sha256':digest(raw)},
                                     section='MFighter', class_defaults=defaults or evidence(script), class_script_bytes=script)
 
@@ -72,21 +69,22 @@ class AnimationFamiliesTests(unittest.TestCase):
         self.assertEqual(result['decodedPayloadSha256'],digest(payload))
         for row in result['records']:
             self.assertTrue(payload[row['payloadByteOffset']:].startswith(row['rawLine'].encode('ascii')))
-        self.assertEqual(decode_localization111(encrypted(payload)),payload)
-        raw=encrypted(payload)
+        raw=encoded_lineage2_ver111_text(payload)
+        self.assertEqual(decode_lineage2_ver111_text(raw),(payload,result['sourceFraming']))
         framing=result['sourceFraming']
         for name in ('header','footer'):
             block=framing[name]
             self.assertEqual(raw[block['offset']:block['offset']+block['bytes']],bytes.fromhex(block['hex']))
-            self.assertEqual(digest(bytes.fromhex(block['hex'])),block['sha256'])
-        self.assertEqual(framing['encryptedPayload']['bytes'],len(payload))
+        self.assertEqual((framing['text']['bytes'],framing['footer']['decision']),(len(payload),FOOTER_STRIPPED_WITH_MATCHING_CRC))
 
-    def test_footer_is_required_and_unknown_markers_bad_crc_or_truncation_fail(self):
-        raw=encrypted(b'[MFighter]\nWaitAnimName[1]=wait_1HS_MFighter')
-        malformed=[raw[:-20],raw[:-1],raw+b'\0',raw[:-20]+struct.pack('<5I',0,8,72,zlib.crc32(raw[:-20]),0),
-                   raw[:-8]+b'\0\0\0\0'+raw[-4:],raw[:30]+bytes([raw[30]^1])+raw[31:]]
-        for data in malformed:
-            with self.subTest(tail=data[-20:].hex()), self.assertRaises(FormatError): decode_localization111(data)
+    def test_a_footer_that_fails_the_loc2_rule_is_kept_as_text_and_named_in_the_source_framing(self):
+        payload=b'[MFighter]\nWaitAnimName[1]=wait_1HS_MFighter\n[Later]\n'
+        raw=encrypted_lineage2_ver111_body(payload)+struct.pack('<5I',0,8,72,0x01020304,0)
+        result=build_animation_families(raw,source={'host':'fixture','path':'system/Warrior.int','sha256':digest(raw)},
+                                        section='MFighter',class_defaults=evidence(),class_script_bytes=SCRIPT)
+        self.assertEqual((result['sourceFraming']['footer']['decision'],result['sourceFraming']['footer']['reason']),
+                         (FOOTER_KEPT_AS_TEXT,FOOTER_CRC_MISMATCH_REASON))
+        self.assertEqual((result['decodedPayloadBytes'],result['families'][1]['fields']['WaitAnimName']['value']),(len(payload)+20,'wait_1HS_MFighter'))
 
     def test_repeated_sections_and_keys_take_the_last_row_and_a_numeric_alias_index_is_rejected(self):
         merged=build(b'[MFighter]\nWaitAnimName[1]=x\n[mfighter]\nWaitAnimName[0]=y')
@@ -110,7 +108,7 @@ class AnimationFamiliesTests(unittest.TestCase):
         with self.assertRaisesRegex(FormatError,'leading whitespace is unresolved'): build(b'[MFighter]\nWaitAnimName[1]=  exact_case  ')
 
     def test_wrong_source_or_class_hash_and_class_enum_mismatch_are_rejected(self):
-        raw=encrypted(b'[MFighter]\nWaitAnimName[1]=x')
+        raw=encoded_lineage2_ver111_text(b'[MFighter]\nWaitAnimName[1]=x')
         with self.assertRaisesRegex(FormatError,'source hash'):
             build_animation_families(raw,source={'host':'fixture','path':'x','sha256':'0'*64},section='MFighter',class_defaults=evidence(),class_script_bytes=SCRIPT)
         defaults=evidence()
@@ -129,9 +127,9 @@ class AnimationFamiliesTests(unittest.TestCase):
             with self.subTest(script=script[-60:]), self.assertRaises(FormatError): build(b'[MFighter]\nWaitAnimName[1]=x',script)
 
     def test_unreviewed_wrapper_encoding_and_section_syntax_fail(self):
-        for raw in (b'', encrypted(b'[MFighter]\nA=x').replace(b'1\x001\x001',b'1\x002\x001',1),
-                    encrypted(b'\xff\xfe[MFighter]'), encrypted(b'[MFighter]\0')):
-            with self.subTest(raw=raw[:28]), self.assertRaises(FormatError): decode_localization111(raw)
+        for raw in (b'', encoded_lineage2_ver111_text(b'[MFighter]\nA=x').replace(b'1\x001\x001',b'1\x002\x001',1),
+                    encoded_lineage2_ver111_text(b'\xff\xfe[MFighter]'), encoded_lineage2_ver111_text(b'[MFighter]\0')):
+            with self.subTest(raw=raw[:28]), self.assertRaises(FormatError): decode_lineage2_ver111_text(raw)
         for payload in (b'[MFighter]\nWaitAnimName[1]=\xe9',b'[MFighter]\nMalformed',b'[Other]\nA=x'):
             with self.subTest(payload=payload), self.assertRaises(FormatError): build(payload)
 
@@ -186,7 +184,7 @@ class AnimationFamiliesTests(unittest.TestCase):
         self.assertEqual(result['decodedPayloadSha256'],'a2e5f8e2121d0c32c7e540d04fdac17c725da8c4aac36facccec24586d71b0b9')
         self.assertEqual(result['sourceFraming']['footer']['hex'],'0000000008000000470000003fe71d0900000000')
         codec=folder/'codec-crosscheck/LineageWarrior.decoded.int'
-        if codec.is_file(): self.assertEqual(decode_localization111(raw),codec.read_bytes())
+        if codec.is_file(): self.assertEqual(decode_lineage2_ver111_text(raw)[0],codec.read_bytes())
         self.assertEqual(result['families'][1]['fields']['Atk01AnimName']['value'],'Atk01_1HS_MFighter')
         rows={row['key']:row for row in result['records']}
         self.assertEqual(rows['Atk01AnimRate[1]']['value'],'0.8333')

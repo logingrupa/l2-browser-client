@@ -89,8 +89,8 @@ def npc_profile_tool_pins():
         'native_catalog/extract_ue_defaults.ps1', 'native_catalog/tables.py', 'native_catalog/table_format_pins.py',
         'native_catalog/table_layouts/npcgrp_table_layout.py', 'native_catalog/table_layouts/npcname_table_layout.py',
         'native_catalog/ue2.py', 'native_catalog/client_package_files.py', 'native_assets_lib/gltf.py', 'native_assets_lib/qualified_export_names.py',
-        'native_assets_lib/npc_table_row_audit.py', 'native_animation_families.py', 'actors/npc_animation_families.py',
-        'actors/character_animation_family_recipe.py')}
+        'native_assets_lib/npc_table_row_audit.py', 'native_animation_families.py', 'native_catalog/lineage2_ver111_text.py',
+        'actors/npc_animation_families.py', 'actors/character_animation_family_recipe.py')}
     return {'implementation': implementation, 'uelibSha256': UELIB_SHA256,
         'animationFamilyRecipeSha256': file_hash(REPOSITORY_ROOT / CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH),
         'powershellSha256': file_hash(powershell), 'pythonVersion': '.'.join(map(str, sys.version_info[:3])),

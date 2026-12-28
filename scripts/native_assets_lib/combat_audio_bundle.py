@@ -6,10 +6,10 @@ import re
 
 from native_animation_families import effective_records, section_records_when_present
 from native_assets_lib.animation_audio_bundle import Inputs
-from native_assets_lib.footstep_config import decode_config
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.placement_audio import index
 from native_assets_lib.skill_audio_bundle import REFERENCE, corpus_dependency, reference_candidates
+from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
 from native_store.store_paths import confined_child_path, refuse_reparse_points, require_portable_relative_path
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
@@ -82,11 +82,11 @@ def config_sections(decoded, wanted):
 
 def load_config(inputs, spec):
     require_condition(isinstance(spec, dict) and set(spec) == {'original', 'sections'}, 'Unsupported config pin')
-    decoded, decoder = decode_config(inputs.read(spec['original']))
+    decoded, framing = decode_lineage2_ver111_text(inputs.read(spec['original']))
     values = config_sections(decoded, spec['sections'])
     row = {'source': 'ALAudio.int'}
     for name, entry in values.items(): row[name] = entry.get('number', entry['value'])
-    return [row], {'original': copy.deepcopy(spec['original']), 'decoder': decoder, 'collection': 'config',
+    return [row], {'original': copy.deepcopy(spec['original']), 'framing': framing, 'collection': 'config',
                    'totalRows': 1, 'records': list(values.values())}
 
 

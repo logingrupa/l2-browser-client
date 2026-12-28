@@ -1,18 +1,9 @@
-import struct
-
 from actors.character_animation_family_recipe import CLASS_LOCALIZATION_FILE_TEMPLATE, section_family_assignments
-from native_animation_families import decode_localization111, effective_records, imported_localized_name, section_records_when_present
+from native_animation_families import effective_records, imported_localized_name, section_records_when_present
 from native_assets_lib.sha256_identity import sha256_hex_digest
+from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
 from native_catalog.ue2 import FormatError
 
-LOCALIZATION_FOOTER_BYTES = 20
-REVIEWED_LOCALIZATION_FOOTER_WORDS = (8, 71)
-NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256 = {
-    '2f026530e5b7f3d6ba43bbc208252cc665c965cec4d16a1a84d11e48192eb432': (9, 97),
-    '4b00c3462fa724ecd6d3eb7a6fa5ea5aaae651da4aab5b029b985bb12a2093b9': (14, 90),
-    'e012c859d1ef01aab1aadbe7c35af06b09f5c51d14cd58b50e9d01e6ea8c6377': (4, 71),
-    '079fea46921b9521baf398116f2fa91b62c0f9503f542c39f6e4dfeecb01bd63': (2, 90),
-}
 ANIMATION_FAMILY_KEY_ABSENT_REASON = 'animation-family-key-absent'
 ANIMATION_FAMILY_SECTION_MISSING_REASON = 'animation-family-section-missing'
 ANIMATION_FAMILY_LOCALIZATION_ABSENT_REASON = 'animation-family-localization-absent'
@@ -38,19 +29,6 @@ def require(condition, message):
         raise NpcAnimationFamilyError(message)
 
 
-def decoded_npc_class_localization(encoded, sha256):
-    observed_footer_words = NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256.get(sha256)
-    if observed_footer_words is None:
-        return decode_localization111(encoded)
-    require(len(encoded) > LOCALIZATION_FOOTER_BYTES, f'class localization {sha256} is shorter than its Lineage2Ver111 footer')
-    footer_offset = len(encoded) - LOCALIZATION_FOOTER_BYTES
-    first_word, *footer_words, crc32_word, last_word = struct.unpack('<5I', encoded[footer_offset:])
-    require((first_word, tuple(footer_words), last_word) == (0, observed_footer_words, 0),
-            f'class localization {sha256} differs from its observed Lineage2Ver111 footer words')
-    reviewed_footer = struct.pack('<5I', 0, *REVIEWED_LOCALIZATION_FOOTER_WORDS, crc32_word, 0)
-    return decode_localization111(encoded[:footer_offset] + reviewed_footer)
-
-
 class NpcAnimationFamilyReader:
     def __init__(self, client_access, animation_families):
         self.client_access = client_access
@@ -74,7 +52,7 @@ class NpcAnimationFamilyReader:
         path, sha256 = self.client_access.require_equal_file_with_sha256(relative_path)
         encoded = path.read_bytes()
         require(sha256_hex_digest(encoded) == sha256, f'{relative_path} differs from the sha256 the reference client lock records')
-        return {'path': relative_path, 'bytes': len(encoded), 'sha256': sha256, 'payload': decoded_npc_class_localization(encoded, sha256)}
+        return {'path': relative_path, 'bytes': len(encoded), 'sha256': sha256, 'payload': decode_lineage2_ver111_text(encoded)[0]}
 
     def read_localization_sources(self):
         return [{'path': localization['path'], 'bytes': localization['bytes'], 'sha256': localization['sha256']}

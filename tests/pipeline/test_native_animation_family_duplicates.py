@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from native_animation_families import build_animation_families, section_records, resolve_animation_references
 from native_catalog.ue2 import FormatError
-from test_native_animation_families import SCRIPT, build, digest, encrypted, evidence
+from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text
+from test_native_animation_families import SCRIPT, build, digest, evidence
 
 
 class RepeatedAnimationAssignmentTests(unittest.TestCase):
@@ -78,7 +79,7 @@ class RepeatedAnimationAssignmentTests(unittest.TestCase):
         result = build(payload)
         canonical = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
         self.assertEqual(hashlib.sha256(canonical).hexdigest(),
-                         "f2b66258aefba557c5ab85473833fe3269227b268ae4d0a806677ba539c3ecf0")
+                         "b8c671765139cf58d5ffac1aa16fdc3a14541449f3d032bddbcff40956e0adc7")
         self.assertNotIn("identicalDuplicates", result)
         self.assertTrue(all("supersededBy" not in row for row in result["records"]))
         self.assertNotIn("sourceLines", result["families"][1]["fields"]["WaitAnimName"])
@@ -118,15 +119,18 @@ class RepeatedAnimationAssignmentTests(unittest.TestCase):
         with self.assertRaisesRegex(FormatError, "Too many localization assignments"):
             section_records(b"[MFighter]\n" + row * 4097, "MFighter")
 
-    def test_a_repeated_row_source_still_requires_the_original_hash_and_a_valid_crc(self):
+    def test_a_repeated_row_source_requires_the_original_hash_and_a_changed_row_under_its_old_footer_reads_the_change(self):
         row = b"WaitAnimName[1]=wait_1HS_MFighter\n"
-        raw = encrypted(b"[MFighter]\n" + row + row)
+        text = b"[MFighter]\n" + row + row + b"[Later]\n"
+        raw = encoded_lineage2_ver111_text(text)
         kwargs = {"section": "MFighter", "class_defaults": evidence(), "class_script_bytes": SCRIPT}
         with self.assertRaisesRegex(FormatError, "source hash"):
             build_animation_families(raw, source={"host": "fixture", "path": "x", "sha256": "0" * 64}, **kwargs)
-        corrupt = raw[:30] + bytes([raw[30] ^ 1]) + raw[31:]
-        with self.assertRaisesRegex(FormatError, "CRC32 mismatch"):
-            build_animation_families(corrupt, source={"host": "fixture", "path": "x", "sha256": digest(corrupt)}, **kwargs)
+        changed_offset = 28 + text.rindex(b"wait_1HS")
+        changed = raw[:changed_offset] + bytes([raw[changed_offset] ^ ord("w") ^ ord("b")]) + raw[changed_offset + 1:]
+        result = build_animation_families(changed, source={"host": "fixture", "path": "x", "sha256": digest(changed)}, **kwargs)
+        self.assertEqual(result["sourceFraming"]["footer"]["reason"], "crc-mismatch")
+        self.assertEqual(result["families"][1]["fields"]["WaitAnimName"]["value"], "bait_1HS_MFighter")
 
 
 SOURCE = ROOT / "artifacts/native-parity/inputs/IMPORTA-PC/system/LineageWarrior.int"

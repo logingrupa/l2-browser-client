@@ -2,12 +2,10 @@ import copy
 import io
 import json
 from pathlib import Path
-import struct
 import sys
 import tempfile
 import unittest
 import wave
-import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -15,6 +13,7 @@ from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib import combat_audio_bundle as subject
 from native_assets_lib.sha256_identity import sha256_hex_digest
+from native_catalog.lineage2_ver111_text import FOOTER_STRIPPED_WITH_MATCHING_CRC
 from actors.actor_sound_table_layouts import ACTOR_SOUND_TABLE_LAYOUTS
 from native_catalog.table_format_pins import MTX_DEFINITION_EVIDENCE
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
@@ -23,6 +22,7 @@ from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_paths import lane_store_root
 from native_store.write_lane_catalog import write_lane_catalog
+from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text
 
 
 def snapshot(root):
@@ -31,8 +31,7 @@ def snapshot(root):
 
 
 def ver111(text):
-    body = 'Lineage2Ver111'.encode('utf-16le') + bytes(value ^ 0xac for value in text.encode('ascii'))
-    return body + struct.pack('<5I', 0, 8, 71, zlib.crc32(body), 0)
+    return encoded_lineage2_ver111_text(text.encode('ascii'), (10, 90))
 
 
 ALAUDIO = ('[Public]\r\nObject=(Name=X)\r\n\r\n[ItemSound]\r\nRandom=100\r\nVol=250.0\r\nRadius=40.0\r\n\r\n'
@@ -235,7 +234,7 @@ class CombatAudioBundleTests(CombatAudioFixture):
         offset = records['CharSound.Random']['payloadByteOffset']
         self.assertEqual(ALAUDIO.encode('ascii')[offset:offset + 9], b'Random=50')
         self.assertNotIn('alaudio', manifest['tables'])
-        self.assertEqual(manifest['config']['alaudio']['decoder']['adapter'], 'native_animation_families.decode_localization111')
+        self.assertEqual(manifest['config']['alaudio']['framing']['footer']['decision'], FOOTER_STRIPPED_WITH_MATCHING_CRC)
 
     def test_config_refuses_missing_or_tampered_values(self):
         self.add_config(sections={'CharSound': ['Random'], 'LobbySound': ['Missing']})

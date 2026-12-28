@@ -1,10 +1,8 @@
 from pathlib import Path
 import hashlib
-import struct
 import sys
 from types import SimpleNamespace
 import unittest
-import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -14,10 +12,11 @@ from actors.character_animation_family_recipe import WAIT_POSE_FAMILY_READERS, r
 from actors.npc_animation_families import (ANIMATION_FAMILY_KEY_ABSENT_REASON, ANIMATION_FAMILY_LOCALIZATION_ABSENT_REASON,
                                            ANIMATION_FAMILY_ROW_EMPTY_REASON, ANIMATION_FAMILY_ROW_PAST_WEAPON_TYPES_REASON,
                                            ANIMATION_FAMILY_ROW_WITHOUT_INDEX_REASON, ANIMATION_FAMILY_SECTION_MISSING_REASON,
-                                           ANIMATION_FAMILY_SECTION_REFUSED_REASON_PREFIX, NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256,
+                                           ANIMATION_FAMILY_SECTION_REFUSED_REASON_PREFIX,
                                            SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON, NpcAnimationFamilyError, NpcAnimationFamilyReader,
-                                           class_localization_input_paths, decoded_npc_class_localization)
-from native_catalog.ue2 import FormatError
+                                           class_localization_input_paths)
+from native_catalog.lineage2_ver111_text import (FOOTER_CRC_MISMATCH_REASON, FOOTER_KEPT_AS_TEXT, FOOTER_STRIPPED_WITH_MATCHING_CRC,
+                                                 decode_lineage2_ver111_text)
 from reference_client_guard import require_reference_client
 from test_character_animation_family_recipe import encoded_localization
 
@@ -32,6 +31,8 @@ SYNTHETIC_MONSTER_TEXT = ('[fox]\r\nWaitAnimName[0]=wait\t\t\r\nRunAnimName[0]=r
                           '[broken_fox]\r\nWaitAnimName[0]=wait\r\nnot an assignment\r\n'
                           '[bare_fox]\r\nWaitAnimName=wait\r\nRunAnimName[0]=\r\nRunRate=1\r\n')
 PINNED_CLASS_LOCALIZATIONS = ('system/LineageMonster.int', 'system/LineageNpc.int', 'system/lineagemonster2.int', 'system/lineagenpc2.int')
+STRIPPED_FOOTER_CLASS_LOCALIZATIONS = (*PINNED_CLASS_LOCALIZATIONS, 'system/LineageMonster3.int')
+CRC_MISMATCH_CLASS_LOCALIZATION = 'system/LineageNpc_Improved_01.int'
 
 
 def synthetic_client_access(files):
@@ -43,16 +44,11 @@ def synthetic_client_access(files):
         SimpleNamespace(read_bytes=lambda: data_by_path[relative_path.casefold()]), sha256_by_path[relative_path.casefold()]))
 
 
-def observed_framing(text, footer_words, crc32_offset=0):
-    body = 'Lineage2Ver111'.encode('utf-16le') + text.encode('latin-1').translate(bytes(value ^ 0xac for value in range(256)))
-    return body + struct.pack('<5I', 0, *footer_words, zlib.crc32(body) + crc32_offset, 0)
-
-
 def real_client_pins_reason():
     if not CONVERSION_CLIENT_ROOT.is_dir():
         return 'the conversion client E:/Lineage2-client is absent'
     lock = require_reference_client(CONVERSION_CLIENT_ROOT).lock
-    if any(lock.record(path) is None or lock.record(path)['class'] != 'equal' for path in PINNED_CLASS_LOCALIZATIONS):
+    if any(lock.record(path) is None or lock.record(path)['class'] != 'equal' for path in (*STRIPPED_FOOTER_CLASS_LOCALIZATIONS, CRC_MISMATCH_CLASS_LOCALIZATION)):
         return 'the NPC class localizations are not lock-equal in the reference client lock'
     return None
 
@@ -120,23 +116,6 @@ class SyntheticNpcAnimationFamilyTests(unittest.TestCase):
         self.assertEqual(class_localization_input_paths(access, ['LineageMonster.fox', 'lineagemonster.ant', 'LineageDeco.flag_a']),
                          {'system/LineageMonster.int'})
 
-    def test_an_observed_framing_decodes_only_with_its_footer_words(self):
-        sha256, footer_words = next(iter(NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256.items()))
-        self.assertEqual(decoded_npc_class_localization(observed_framing('[fox]\r\nWaitAnimName[0]=wait\r\n', footer_words), sha256),
-                         b'[fox]\r\nWaitAnimName[0]=wait\r\n')
-        with self.assertRaisesRegex(NpcAnimationFamilyError, 'differs from its observed Lineage2Ver111 footer words'):
-            decoded_npc_class_localization(observed_framing('[fox]\r\n', (footer_words[0] + 1, footer_words[1])), sha256)
-        with self.assertRaisesRegex(NpcAnimationFamilyError, 'is shorter than its Lineage2Ver111 footer'):
-            decoded_npc_class_localization(b'\0' * 20, sha256)
-
-    def test_an_observed_framing_still_passes_every_guard_of_the_shared_decoder(self):
-        sha256, footer_words = next(iter(NPC_CLASS_LOCALIZATION_FOOTER_WORDS_BY_SHA256.items()))
-        for encoded, message in ((observed_framing('[fox]\r\n', footer_words, crc32_offset=1), 'Localization111 footer CRC32 mismatch'),
-                                 (observed_framing('\xef\xbb\xbf[fox]\r\nWaitAnimName[0]=wait\r\n', footer_words), 'Unreviewed localization BOM'),
-                                 (observed_framing('', footer_words), 'Native localization size outside bounds')):
-            with self.subTest(message=message), self.assertRaisesRegex(FormatError, message):
-                decoded_npc_class_localization(encoded, sha256)
-
     def test_a_localization_whose_bytes_differ_from_the_lock_is_refused(self):
         access = synthetic_client_access({'system/LineageMonster.int': encoded_localization(SYNTHETIC_MONSTER_TEXT)})
         access.require_equal_file_with_sha256 = lambda relative_path: (SimpleNamespace(read_bytes=lambda: b'other'), 'b' * 64)
@@ -155,6 +134,35 @@ class ServedNpcClassAnimationFamilyTests(unittest.TestCase):
 
     def families_of(self, actor_class):
         return self.reader.class_animation_families(actor_class)
+
+    def footer_of(self, relative_path):
+        path, _ = self.reader.client_access.require_equal_file_with_sha256(relative_path)
+        return decode_lineage2_ver111_text(path.read_bytes())[1]['footer']
+
+    def test_each_npc_class_localization_strips_its_footer_through_the_shared_decoder(self):
+        for relative_path in STRIPPED_FOOTER_CLASS_LOCALIZATIONS:
+            with self.subTest(file=relative_path):
+                footer = self.footer_of(relative_path)
+                self.assertEqual((footer['decision'], footer['storedCrc32Hex']), (FOOTER_STRIPPED_WITH_MATCHING_CRC, footer['computedCrc32Hex']))
+
+    def test_the_improved_npc_localization_keeps_the_lineage_npc_crc_footer_as_text(self):
+        footer = self.footer_of(CRC_MISMATCH_CLASS_LOCALIZATION)
+        self.assertEqual((footer['decision'], footer['reason'], footer['storedCrc32Hex'], footer['computedCrc32Hex']),
+                         (FOOTER_KEPT_AS_TEXT, FOOTER_CRC_MISMATCH_REASON, '167d0ee0', 'fe227a89'))
+
+    def test_a_lineage_monster3_class_reads_its_section_of_lineage_monster3_int(self):
+        served = self.families_of('LineageMonster3.valakas_f')
+        self.assertEqual(served['source'], {'path': 'system/LineageMonster3.int',
+                                            'sha256': '04c4aa4e0a6620cfb66d9d8c2a75a1b2cdc73012488e0c3de25f126d2a9c0c0e'})
+        self.assertEqual(served['families']['RunAnimName'][0], {'index': 0, 'value': 'Run', 'line': 2379})
+        self.assertIn({'key': 'NpcSocialAnimName[2]', 'line': 2413, 'reason': SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON}, served['unreadRows'])
+
+    def test_an_improved_npc_class_reads_its_section_and_the_section_holding_the_kept_footer_is_refused(self):
+        served = self.families_of('LineageNpc_Improved_01.a_teleporter_FHuman')
+        self.assertEqual(served['families']['RunAnimName'][0], {'index': 0, 'value': 'run_hand', 'line': 333})
+        refused = self.families_of('LineageNpc_Improved_01.e_elmore_guard_MHuman')
+        self.assertEqual({gap['reason'] for gap in refused['gaps']},
+                         {ANIMATION_FAMILY_SECTION_REFUSED_REASON_PREFIX + 'Non-ASCII selected animation section; encoding unreviewed'})
 
     def assert_chair_and_death_stand_gaps(self, served):
         self.assertTrue({gap['family'] for gap in served['gaps']} >= set(CHAIR_AND_DEATH_STAND_FAMILIES))

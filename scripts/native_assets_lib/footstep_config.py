@@ -3,10 +3,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 import re
-import struct
-import zlib
 
-from native_animation_families import decode_localization111, localization_lines, section_records_when_present
+from native_animation_families import localization_lines, section_records_when_present
 from native_catalog.ue2 import FormatError
 
 
@@ -15,8 +13,6 @@ PREFIXES = ('DefWalkSound', 'DefRunSound', 'GrassWalkSound', 'GrassRunSound',
             'WaterWalkSound', 'WaterRunSound', 'DefActorWalkSound', 'DefActorRunSound')
 KEYS = tuple(prefix + str(index) for prefix in PREFIXES for index in range(1, 4))
 REFERENCE = re.compile(r'[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)+')
-OBSERVED_CONFIG_SHA256 = '25f4e583409d798cd10cdca79eb8620395ca383a50cdecedd2ab3d501eba803c'
-MAX_CONFIG_BYTES = 8 * 1024 * 1024
 MAX_SOUND_BYTES = 96 * 1024 * 1024
 RUNTIME_FLAGS = {'nativePostLoadObserved': False, 'effectiveRuntimeMapping': None,
                  'worldConnected': False, 'audibleObserved': False, 'nativeParityVerified': False}
@@ -34,31 +30,6 @@ def require(condition, message):
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def decode_config(data):
-    require(48 < len(data) <= MAX_CONFIG_BYTES, 'unsupported-config-size')
-    require(data[:28] == 'Lineage2Ver111'.encode('utf-16le'), 'unsupported-config-framing')
-    footer = struct.unpack('<5I', data[-20:])
-    checksum = zlib.crc32(data[:-20])
-    if digest(data) == OBSERVED_CONFIG_SHA256:
-        require((footer[0], footer[1], footer[2], footer[4]) == (0, 10, 90, 0),
-                'observed-config-footer-mismatch')
-        require(footer[3] == checksum, 'config-footer-crc-mismatch')
-        decoded = data[28:-20].translate(bytes(value ^ 0xac for value in range(256)))
-        require(b'\0' not in decoded and not decoded.startswith((b'\xef\xbb\xbf', b'\xff\xfe', b'\xfe\xff')),
-                'unsupported-config-text-encoding')
-        adapter = 'exact-ALAudio-25f4e583-Ver111-XOR0xAC-footer20'
-    else:
-        decoded = decode_localization111(data)
-        adapter = 'native_animation_families.decode_localization111'
-    return decoded, {'adapter': adapter, 'wrapper': 'Lineage2Ver111',
-        'sourceHeaderHex': data[:28].hex(), 'encodedTextOffset': 28,
-        'encodedTextBytes': len(data)-48, 'footerOffset': len(data)-20,
-        'footerHex': data[-20:].hex(), 'footerUint32': list(footer),
-        'crc32Hex': f'{checksum:08x}', 'crc32Verified': True,
-        'unknownFooterWordsInterpreted': False,
-        'decodedBytes': len(decoded), 'decodedSha256': digest(decoded)}
 
 
 def selected_records(decoded):

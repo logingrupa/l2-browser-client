@@ -17,9 +17,9 @@ from actors.skill_sound_row_join import (ROW_ORDINAL_FIELD, same_identity_skill_
                                          skill_sound_row_identity_match, skill_sound_row_ordinals_by_identity)
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
 from native_animation_families import effective_records, localization_section_names, section_records_when_present
-from native_assets_lib.footstep_config import decode_config
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.sha256_identity import sha256_hex_digest
+from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
 from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.verified_file_writes import replace_file
@@ -235,7 +235,7 @@ def config_routes(run):
         return {'routes': {}, 'unresolved': {role: {'reason': f'combat-role-route-unresolved:alaudio/{role}', 'detail': str(error)}
                                              for role in ('critical', 'soulshot')}}
     original = path.read_bytes()
-    decoded, _ = decode_config(original)
+    decoded, _ = decode_lineage2_ver111_text(original)
     return bind_combat_role_routes(combat_route_config_manifest(sha256_hex_digest(original), decoded_config_keys(decoded)), run.route_proof,
                                    run.route_recipe)
 

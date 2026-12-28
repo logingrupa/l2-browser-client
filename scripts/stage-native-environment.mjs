@@ -82,11 +82,13 @@ function verifySources(manifest, payloads, records) {
     const original = payloads.get(`original/${source.name}`), decoded = payloads.get(`decoded/${source.name}.bin`);
     require(!!original && !!decoded && original.length === source.originalBytes && hash(original) === source.originalSha256,
       `source identity mismatch: ${source.name}`);
-    require(original.length === decoded.length + 48 && original.subarray(0, 28).equals(Buffer.from("Lineage2Ver111", "utf16le")) &&
-      decoded.every((byte, index) => (original[28 + index] ^ 0xac) === byte), `source/decoded span mismatch: ${source.name}`);
     const entries = records.files.filter(file => file.name === source.name);
     require(entries.length === 1, `missing or ambiguous source record: ${source.name}`);
-    const entry = entries[0];
+    const entry = entries[0], footerDecision = object(entry.framing) && object(entry.framing.footer) ? entry.framing.footer.decision : undefined;
+    require(footerDecision === "stripped-crc-match" || footerDecision === "kept-as-text", `unsupported footer decision: ${source.name}`);
+    require(original.length === decoded.length + 28 + (footerDecision === "stripped-crc-match" ? 20 : 0) &&
+      original.subarray(0, 28).equals(Buffer.from("Lineage2Ver111", "utf16le")) &&
+      decoded.every((byte, index) => (original[28 + index] ^ 0xac) === byte), `source/decoded span mismatch: ${source.name}`);
     require(entry.originalBytes === original.length && entry.originalSha256 === source.originalSha256 &&
       entry.decodedBytes === decoded.length && entry.decodedSha256 === hash(decoded) && Array.isArray(entry.records),
     `source-record identity mismatch: ${source.name}`);
