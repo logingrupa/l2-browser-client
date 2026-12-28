@@ -5,7 +5,7 @@ import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
 import { checkHarnessLoadKey } from "./support/loadCheckRecords";
-import { drawnParts, expectArmorSlotOutcomeAsReported, localMeshType, primaryColumnRecord, servedArmorModels, servedCatalogModels, servedCatalogPath,
+import { drawnParts, expectArmorSlotOutcomeAsReported, firstArmorRecordDrawingAnotherTexture, localMeshType, servedCatalogModels, servedCatalogPath,
   settledArmorSlotsOfItem } from "./support/armorSlotOutcomes";
 import type { BodyPartEquipmentSlot } from "../../src/world/worldTypes";
 
@@ -27,18 +27,17 @@ const itemLoadTimeout = 90_000;
 const weaponItemId = 1;
 const rightHandRenderSlotAttachmentId = "render-slot:10";
 const localPlayerId = "local-player";
-const itemModelRecordIdPattern = /^interlude:item:(\d+):body-part:(\d+):(weapon|armor:\d+)$/;
+const weaponModelRecordIdPattern = /^interlude:item:(\d+):body-part:(\d+):weapon$/;
 const characterCatalogKeyPattern = /^character:(0|[1-9]\d*)$/;
-const armorRenderFieldBodyParts: readonly number[] = [9, 10, 11, 12, 15, 16];
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=actors DEV_PORT=5175");
 test.skip(!existsSync(laneCatalogPath), "the actors lane store has no catalog; run scripts/actors/convert_actors.py --item 1 first");
 
-function itemModelsOfKind(models: readonly { readonly id: string }[], kind: "weapon" | "armor"): readonly EquippableItem[] {
+function weaponItemsOf(models: readonly { readonly id: string }[]): readonly EquippableItem[] {
   return models.flatMap((model): EquippableItem[] => {
-    const match = itemModelRecordIdPattern.exec(model.id);
-    if (!match || !match[3]!.startsWith(kind)) return [];
+    const match = weaponModelRecordIdPattern.exec(model.id);
+    if (!match) return [];
     const bodyPart = Number(match[2]);
     return [{ itemId: Number(match[1]), slot: `body-part:${bodyPart}`, bodyPart }];
   });
@@ -46,16 +45,9 @@ function itemModelsOfKind(models: readonly { readonly id: string }[], kind: "wea
 
 function weaponItem(itemId: number): EquippableItem {
   const models = (JSON.parse(readFileSync(laneCatalogPath, "utf8")) as { models: { id: string }[] }).models;
-  const matches = itemModelsOfKind(models, "weapon").filter(item => item.itemId === itemId);
+  const matches = weaponItemsOf(models).filter(item => item.itemId === itemId);
   if (matches.length !== 1) throw new Error(`the actors lane catalog holds ${matches.length} weapon records for item ${itemId}`);
   return matches[0]!;
-}
-
-async function firstServedArmorRenderFieldItem(page: Page): Promise<EquippableItem> {
-  const armor = [...itemModelsOfKind(await servedCatalogModels(page), "armor")].filter(item => armorRenderFieldBodyParts.includes(item.bodyPart))
-    .sort((left, right) => left.itemId - right.itemId || left.bodyPart - right.bodyPart)[0];
-  if (!armor) throw new Error("the served catalog holds no converted armor record in an armor render field; run the items batch slice");
-  return armor;
 }
 
 async function servedJson(request: APIRequestContext, path: string): Promise<unknown> {
@@ -121,11 +113,11 @@ async function expectWeaponUnderHandAnchor(page: Page): Promise<void> {
 }
 
 async function equipWeaponAndArmorOnTheLocalPlayer(page: Page): Promise<EquippableItem> {
-  const weapon = weaponItem(weaponItemId), armor = await firstServedArmorRenderFieldItem(page);
-  await equip(page, weapon);
+  await equip(page, weaponItem(weaponItemId));
   await expectWeaponUnderHandAnchor(page);
   const partsBeforeEquip = await drawnParts(page, localPlayerId);
-  const expectedRecord = primaryColumnRecord(await servedArmorModels(page, armor.itemId, armor.bodyPart), await localMeshType(page));
+  const { itemId, bodyPart, record: expectedRecord } = firstArmorRecordDrawingAnotherTexture(await servedCatalogModels(page), await localMeshType(page), partsBeforeEquip);
+  const armor: EquippableItem = { itemId, slot: `body-part:${bodyPart}`, bodyPart };
   await equip(page, armor);
   for (const outcome of await settledArmorSlotsOfItem(page, localPlayerId, armor.itemId)) {
     const reported = await expectArmorSlotOutcomeAsReported(page, localPlayerId, armor.itemId, outcome, expectedRecord, partsBeforeEquip);

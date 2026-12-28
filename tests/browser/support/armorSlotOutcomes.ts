@@ -28,8 +28,31 @@ export async function servedArmorModels(page: Page, itemId: number, bodyPart: nu
   return (await servedCatalogModels(page)).filter(model => model.id.startsWith(`interlude:item:${itemId}:body-part:${bodyPart}:armor:`));
 }
 
+export interface ServedArmorRecordOfItem { readonly itemId: number; readonly bodyPart: number; readonly record: ServedArmorModel }
+
+const armorRenderFieldBodyParts: readonly number[] = [9, 10, 11, 12, 15, 16];
+const armorRecordIdPattern = /^interlude:item:(\d+):body-part:(\d+):armor:\d+$/;
+
+const isPrimaryColumnRecord = (model: ServedArmorModel, meshType: number) => model.id.endsWith(`:armor:${2 * meshType}`);
+
 export function primaryColumnRecord(models: readonly ServedArmorModel[], meshType: number): ServedArmorModel | null {
-  return models.find(model => model.id.endsWith(`:armor:${2 * meshType}`)) ?? null;
+  return models.find(model => isPrimaryColumnRecord(model, meshType)) ?? null;
+}
+
+export function firstArmorRecordDrawingAnotherTexture(models: readonly ServedArmorModel[], meshType: number,
+  partsBeforeEquip: readonly DrawnPart[]): ServedArmorRecordOfItem {
+  const drawnTextureNames = new Set(partsBeforeEquip.filter(part => part.enabled).map(part => objectNameOf(part.material)));
+  const candidates = models.flatMap((record): ServedArmorRecordOfItem[] => {
+    const match = armorRecordIdPattern.exec(record.id);
+    if (!match || !isPrimaryColumnRecord(record, meshType) || !armorRenderFieldBodyParts.includes(Number(match[2]))) return [];
+    const textureName = objectNameOf(record.armorMeshType?.cells?.find(cell => cell.element === 0)?.primaryTexture ?? null);
+    if (textureName === null || drawnTextureNames.has(textureName)) return [];
+    return [{ itemId: Number(match[1]), bodyPart: Number(match[2]), record }];
+  }).sort((left, right) => left.itemId - right.itemId || left.bodyPart - right.bodyPart);
+  if (candidates[0] === undefined) {
+    throw new Error(`The served catalog holds no mesh type ${meshType} primary column armor record in body parts ${armorRenderFieldBodyParts.join(", ")} whose element 0 cell has a primaryTexture other than the drawn default materials ${[...drawnTextureNames].join(", ")}.`);
+  }
+  return candidates[0];
 }
 
 export const meshTypeOfProfile = (sourceEvidence: unknown): number => {
