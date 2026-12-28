@@ -13,7 +13,7 @@ from native_store.store_paths import confined_child_path, refuse_reparse_points,
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_assets_lib.strict_json import decode_strict_json
-from stage_native_players import ID
+from actors.character_store_records import PLAYER_PROFILE_ID_PATTERN
 
 KIND = 'native-combat-audio-dependencies'
 RECIPE_KIND = 'native-combat-audio-bundle'
@@ -203,7 +203,7 @@ def native_numeric(row, mapping, pointer_prefix):
 
 def selection_record(spec, rows, table_name, resolver):
     kind = spec.get('kind')
-    require_condition(kind in SELECTION_KINDS and isinstance(spec.get('id'), str) and ID.fullmatch(spec['id']), 'Invalid combat selection')
+    require_condition(kind in SELECTION_KINDS and isinstance(spec.get('id'), str) and PLAYER_PROFILE_ID_PATTERN.fullmatch(spec['id']), 'Invalid combat selection')
     allowed = {'id', 'kind', 'table', 'match', 'join', 'roles', 'numericFields', 'nativeNumeric', 'catalogId', 'sourceObject',
                'itemId', 'skillId', 'level', 'label'}
     require_condition(set(spec) <= allowed and spec.get('table') == table_name, 'Unsupported combat selection fields: ' + spec['id'])

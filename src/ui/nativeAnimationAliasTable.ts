@@ -123,7 +123,7 @@ function rowInfo(row: NativeAliasCoverageRow, options: NativeAliasTableOptions):
     { name: "alias.clip", value: () => clip ?? "none (unbound)", values: "exact package clip or none", source: `${options.packageLabel} · archive ${shortSha(options.archiveSha256)}`, status: "native" },
     { name: "alias.status", value: () => `${row.status}${row.selectionPath ? ` · ${row.selectionPath}` : ""}`,
       values: "exact | case-only | no-family-value | missing-clip | conflict-unresolved · base-class-direct-getter | unverified",
-      source: "scripts/report-native-animation-aliases.py → prepare-native-player-aliases.py (staged aliasEvidence)",
+      source: "scripts/actors/character_player_profiles.py (served aliasEvidence)",
       status: row.status === "no-evidence" || row.selectionPath === "unverified" ? "unverified" : "native" },
     ...(clip ? [{ name: "alias.preview", value: () => options.previewing() === clip ? "playing" : "stopped", values: "playing | stopped",
       source: "browser clip preview: one pass on the local actor, never a world-state change (presentation choice - native dispatch unverified)", status: "presentation" as const }] : []),

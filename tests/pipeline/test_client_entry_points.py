@@ -24,7 +24,6 @@ KNOWN_CLIENT_ENTRY_POINTS = {
     'scripts/native_effect_bundle.py',
     'scripts/native_effects.py',
     'scripts/native_migration.py',
-    'scripts/prepare-native-player-aliases.py',
     'scripts/report-native-animation-aliases.py',
 }
 

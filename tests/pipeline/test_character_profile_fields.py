@@ -83,13 +83,10 @@ class CharacterCollisionChainTests(unittest.TestCase):
         self.assertEqual(profile['reason'], 'actor-default-unresolved:CollisionRadius')
         self.assertEqual(profile['collision']['collisionRadius']['classChain'], [JOINED_CLASS, 'Engine.Pawn'])
 
-    def test_the_female_fighter_row_is_compared_with_the_audit_values_and_never_adjusted(self):
-        stage = json.loads((ROOT / 'recipes' / 'native-player-ffighter-stage.json').read_bytes())
-        audit_values = {field: entry['previousValue'] for field, entry in stage['profiles'][0]['unresolved'].items()}
+    def test_an_undecoded_class_template_row_keeps_null_collision_and_no_converter_reads_a_previous_value(self):
         row = synthetic_chargrp_row()
         generated = build_character_request(row, 1, None, character_sources([row, row]))
         self.assertEqual((generated['profileFields']['reason'], generated['profileFields']['collision']), (CLASS_TEMPLATE_MAPPING_UNDECODED_REASON, None))
-        self.assertEqual(audit_values, {'collisionRadius': 8, 'collisionHeight': 23.5})
         for module in ('character_requests.py', 'character_conversion.py', 'character_census.py', 'convert_actors.py'):
             self.assertNotIn('previousValue', (ROOT / 'scripts' / 'actors' / module).read_text(encoding='utf-8'))
 

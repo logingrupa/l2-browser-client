@@ -10,7 +10,6 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from native_store import interprocess_lock
 from native_store.interprocess_lock import STORE_LOCK_KEY_PREFIX, lock_file_path
 import stage_native_animation_audio
-import stage_native_players
 import stage_native_runtime
 import stage_native_stepsound_package
 
@@ -38,9 +37,6 @@ class StageWriterPublishLockTests(unittest.TestCase):
             with self.subTest(writer=module.__name__):
                 self.assertEqual(self.held_lock_during(module, 'stage_without_publish_lock', lambda: module.stage(
                     self.project_root / 'bundle', 'a' * 64, 'b' * 64, root=self.project_root)), [self.store_lock_path])
-        with self.subTest(writer='stage_native_players'):
-            self.assertEqual(self.held_lock_during(stage_native_players, 'stage_without_publish_lock', lambda: stage_native_players.stage(
-                self.project_root / 'recipe.json', self.store_root, 'b' * 64)), [self.store_lock_path])
         with self.subTest(writer='stage_native_runtime'):
             self.assertEqual(self.held_lock_during(stage_native_runtime, 'stage_runtime_without_publish_lock', lambda: stage_native_runtime.stage_runtime(
                 self.project_root / 'migration', self.store_root)), [self.store_lock_path])

@@ -8,7 +8,7 @@ from native_store.store_paths import confined_child_path, refuse_reparse_points
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import sha256_hex_digest
 from native_assets_lib.strict_json import decode_strict_json
-from stage_native_players import CATALOG_ID
+from actors.character_store_records import PLAYER_CATALOG_ID_PATTERN
 
 KIND = 'native-footstep-event-inventory'
 RECIPE_KIND = 'native-footstep-event-inventory-recipe'
@@ -67,7 +67,7 @@ def build_footstep_event_inventory(root, recipe_path):
         require_condition(isinstance(selection, dict) and set(selection) == {'catalogId', 'assetId', 'sex', 'archive', 'clips'},
                 'Unsupported actor selection fields')
         catalog_id = selection['catalogId']
-        require_condition(isinstance(catalog_id, str) and CATALOG_ID.fullmatch(catalog_id) is not None and
+        require_condition(isinstance(catalog_id, str) and PLAYER_CATALOG_ID_PATTERN.fullmatch(catalog_id) is not None and
                 catalog_id not in catalog_ids, 'Duplicate/invalid actor catalog ID')
         catalog_ids.add(catalog_id)
         require_condition(selection['sex'] in SEXES, 'Invalid actor sex')

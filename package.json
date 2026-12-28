@@ -25,7 +25,6 @@
 		"test:editor-runtime": "vitest run --config vitest.editor-runtime.config.ts",
 		"test:e2e": "playwright test",
 		"test:setup": "playwright install chromium",
-		"assets:stage": "python -B scripts/stage_native_players.py",
 		"assets:catalog": "python scripts/native_catalog.py",
 		"assets:migrate": "python scripts/native_migration.py",
 		"assets:pipeline": "python -B scripts/native_batch.py",

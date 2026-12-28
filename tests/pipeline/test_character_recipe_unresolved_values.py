@@ -40,12 +40,6 @@ FROZEN_HAIR_PARTS = {
     'ffighter': [('Fighter', 'FFighter_m000_m00_ah'), ('Fighter', 'FFighter_m000_m00_bh')],
 }
 PIPELINE_TWIN_RECIPES = {'ffighter': 'recipes/native-ffighter.json', 'fmagic': 'recipes/native-fmagic.json', 'mmagic': 'recipes/native-mmagic.json'}
-FEMALE_FIGHTER_STAGE_PATH = ROOT / 'recipes' / 'native-player-ffighter-stage.json'
-FEMALE_FIGHTER_PROFILE_ID = 'human-female-fighter'
-FEMALE_FIGHTER_UNRESOLVED_COLLISION = {
-    'collisionRadius': {'reason': 'actor-default-unresolved:CollisionRadius', 'previousValue': 8},
-    'collisionHeight': {'reason': 'actor-default-unresolved:CollisionHeight', 'previousValue': 23.5},
-}
 
 
 def read_json(path):
@@ -119,27 +113,6 @@ class HumanRecipeHairMarkerTests(unittest.TestCase):
                 self.assertNotIn('materials', json.dumps(twin))
                 marked_parts = [part for part in read_json(ROOT / recipe_path)[0]['parts'] if 'unresolved' in part]
                 self.assertEqual(len(marked_parts), 2)
-
-
-class FemaleFighterCollisionMarkerTests(unittest.TestCase):
-    def female_fighter_profile(self):
-        profiles = [profile for profile in read_json(FEMALE_FIGHTER_STAGE_PATH)['profiles'] if profile['id'] == FEMALE_FIGHTER_PROFILE_ID]
-        self.assertEqual(len(profiles), 1)
-        return profiles[0]
-
-    def test_collision_dimensions_are_null_with_recorded_reasons_and_the_old_numbers_kept_for_audit(self):
-        profile = self.female_fighter_profile()
-        self.assertIsNone(profile['collisionRadius'])
-        self.assertIsNone(profile['collisionHeight'])
-        self.assertEqual(profile['unresolved'], FEMALE_FIGHTER_UNRESOLVED_COLLISION)
-        reason_patterns = load_gap_reason_patterns()
-        for marker in profile['unresolved'].values():
-            validate_gap_row(gap_row_with_reason(marker['reason']), reason_patterns)
-
-    def test_source_evidence_no_longer_claims_exact_dimensions(self):
-        class_evidence = self.female_fighter_profile()['sourceEvidence']['class']
-        self.assertNotIn('exact collision dimensions', class_evidence)
-        self.assertIn('actor-default-unresolved', class_evidence)
 
 
 if __name__ == '__main__':

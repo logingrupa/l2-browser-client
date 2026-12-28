@@ -10,7 +10,7 @@ from native_store.store_paths import confined_child_path, refuse_reparse_points
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_assets_lib.strict_json import decode_strict_json
-from stage_native_players import ID
+from actors.character_store_records import PLAYER_PROFILE_ID_PATTERN
 from native_store.verified_file_writes import immutable_write, replace_file
 
 STEPSOUND_PACKAGE_STAGE_DESCRIPTION = (
@@ -34,7 +34,7 @@ def stage(bundle, manifest_sha256, expected_catalog_sha256, **options):
 def stage_without_publish_lock(bundle, manifest_sha256, expected_catalog_sha256, *, bundle_id='stepsound-surfaces',
           plan=False, verify_only=False, root=ROOT):
     require_condition(not (plan and verify_only), 'Plan and verify-only are mutually exclusive')
-    require_condition(isinstance(bundle_id, str) and ID.fullmatch(bundle_id), 'Invalid stepsound bundle identity')
+    require_condition(isinstance(bundle_id, str) and PLAYER_PROFILE_ID_PATTERN.fullmatch(bundle_id), 'Invalid stepsound bundle identity')
     require_condition(SHA256_HEX_PATTERN.fullmatch(manifest_sha256) and SHA256_HEX_PATTERN.fullmatch(expected_catalog_sha256), 'Invalid staging hash')
     root, bundle = refuse_reparse_points(root), refuse_reparse_points(bundle)
     require_condition(bundle.is_relative_to(root) and bundle != root, 'Bundle must be a project child')

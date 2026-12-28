@@ -125,11 +125,10 @@ they live only in the pinned archive `asset.json`. A stored model record is
 reused only when it holds exactly that field set and its `archiveSha256`
 equals the sealed receipt output (`stored_model_record_is_current`); older
 batch records with inline `limitations` are rebuilt on their next batch.
-Two writers outside the batches still put inline `limitations` into the
-served catalog models and no batch rebuilds their records:
-`stage_native_players.py:62` (`model_record`) and
+One writer outside the batches still puts inline `limitations` into the
+served catalog models and no batch rebuilds its records:
 `stage_native_runtime.py:209` (`native_migration.py --stage-runtime`). A guard
-refusing `limitations` in `validate_catalog_record` waits until both write
+refusing `limitations` in `validate_catalog_record` waits until it writes
 the batch field set and no lane, union or served catalog holds one, because
 it would refuse at `merge_lane_store.py:134`, `write_lane_catalog.py:79` and
 `:158`, `union_record_retirement.py:21` and `catalog_index_keys.py:107`;

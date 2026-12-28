@@ -119,7 +119,7 @@ export function nativeAliasCoverage(clips: NativePlayerClips, evidence: NativeAl
     const key = row?.key ?? (definition.field === "PcSocialAnimName" ? `PcSocialAnimName[${definition.alias.slice(6)}]` : `${definition.field}[0]`);
     const status: NativeAliasCoverageStatus = row ? row.status : "no-evidence";
     const unbound = native === null;
-    const reason = row?.reason ?? (unbound ? "This profile carries no staged alias evidence (scripts/prepare-native-player-aliases.py → stage_native_players.py)." : null);
+    const reason = row?.reason ?? (unbound ? "This profile carries no served alias evidence (scripts/actors/character_player_profiles.py writes aliasEvidence)." : null);
     rows.push({ alias: definition.alias, group: definition.group, field: definition.field, key, nativeClip: native,
       status, reason, summary: unbound ? unboundSummaries[row?.status ?? "no-evidence"] ?? "no native clip" : null,
       reference: row?.reference ?? null, line: row?.line ?? null, selectionPath: row?.selectionPath ?? null });
