@@ -35,11 +35,11 @@ function presenterOn(world: CollisionWorld, runStart: PawnRunStart = npcRunsFrom
 }
 
 const moveEvent = (entityId: string, origin: SourcePosition, destination: SourcePosition, moveType = 0): WorldEvent => ({
-  type: "move", entityId, origin, destination, moveType, speeds: { walk: 80, run: 115 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
+  type: "move", entityId, origin, destination, moveType, speeds: { walk: 80, run: 115, nonAttackSpeedRate: 1 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
 });
 
 const swimmingMoveEvent = (entityId: string, origin: SourcePosition, destination: SourcePosition): WorldEvent => ({
-  type: "move", entityId, origin, destination, moveType: 0, speeds: { walk: 80, run: 115, swimWalk: 50, swimRun: 70 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
+  type: "move", entityId, origin, destination, moveType: 0, speeds: { walk: 80, run: 115, swimWalk: 50, swimRun: 70, nonAttackSpeedRate: 1 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
 });
 
 const spawnEvent = (entityId: string, position: WorldPosition, collision: SourceCollisionCylinder | null): WorldEvent => ({
@@ -131,6 +131,14 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     expect(pawnOf(presenter, localPlayerId)).toMatchObject({
       heldReason: "speed-unresolved", isMoving: true, feetPosition: { x: 0, y: 0, z: -300 },
     });
+    expect(intents).toEqual([]);
+  });
+
+  it("holds a move record without a served move multiplier on move-multiplier-unserved without reporting cannot-move", () => {
+    const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent({ ...moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 0, y: 200, z: feetZ }), speeds: { walk: 80, run: 115 } } as WorldEvent);
+    advanceFrames(60);
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: "move-multiplier-unserved", isMoving: true, feetPosition: { x: 0, y: 0 } });
     expect(intents).toEqual([]);
   });
 

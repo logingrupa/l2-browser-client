@@ -1,3 +1,4 @@
+import { moveMultiplierUnservedGapName } from "../scene/world/movement/core/pawnVelocity";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import { throwAttackEndAnswers } from "./meleeAttackAction";
 
@@ -27,9 +28,10 @@ export const constructionClipProfileWaitIndexZeroGap: PawnLocomotionNamedGap = {
     + "The profile binds that alias to WaitAnimName[0], the hand family (aliasEvidence key WaitAnimName[0], APawn::GetWaitAnimName 0x103416e0), "
     + "not to WaitAnimName[CurWeaponType]; what channel 0 holds when a pawn is created before its weapon type is known is not traced." };
 
-export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: "move-multiplier-unserved", detail: "Every ordinary ground PlayAnim rate "
+export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: moveMultiplierUnservedGapName, detail: "Every ordinary ground PlayAnim rate "
   + "multiplies pawn +0x6b4, which UserInfo copies from User +0x1c4 as a float (0x104973b0, 0x104964ff, 0x10435525; q3.json 09f3c723). No server has "
-  + "sent moveMultiplier for this pawn, so run, walk, wait and turn clips play at their source rate." };
+  + "sent moveMultiplier for this pawn, so run, walk, wait and turn clips play at their source rate, and its move is held, since the pawn tick "
+  + "scales every walk and run speed by +0x6b4 (rea-deliveries/20261228-ground-speed-spd1 q1.json 6f2ed4ec, 0x105d40a2)." };
 
 export const runAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn-run-anim-rate-unserved", detail: "GetRunAnimRate 0x1061fe20 reads "
   + "RunAnimRate[CurWeaponType] at pawn +0x1180 (1 when 0); the served animation families carry clip names only, so the run rate stays unserved, "

@@ -84,6 +84,9 @@ const speedProfileAbsent: UnresolvedNativeSliceSpeedProfile = Object.freeze({ is
 function yawFacingTarget(actor: WorldEntity, target: WorldEntity): number {
   return Math.atan2(target.position.x - actor.position.x, target.position.z - actor.position.z);
 }
+export const itemStatSpeedUnmodelledGap = Object.freeze({ name: "item-stat-speed-unmodelled", detail: "The sandbox stands in for the server and "
+  + "keeps sending the aCis level 1 unequipped attackSpeedRate and moveMultiplier while an item is equipped: it models no item, weight or armor "
+  + "grade stat, so an equipped item's attack and move speed changes are missing." });
 function hasEquippedItem(entity: WorldEntity): boolean {
   return Object.values(entity.equipment ?? {}).some(itemId => itemId !== undefined);
 }
@@ -151,6 +154,10 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   initialSpawnEvents(): readonly SpawnEvent[] { return this.getInitialState().map(entity => this.spawnEventOf(entity)); }
   get isPaused(): boolean { return this.paused; }
   get locomotionMode(): LocomotionMode { return this.entities.get("local-player")?.locomotion ?? "run"; }
+  get localPlayerSpeedRateGaps(): readonly (typeof itemStatSpeedUnmodelledGap)[] {
+    const player = this.entities.get("local-player");
+    return this.speed.isSourced && player !== undefined && hasEquippedItem(player) ? [itemStatSpeedUnmodelledGap] : [];
+  }
   get speedProfile(): NativeSliceSpeedProfile { return this.speed; }
   subscribe(listener: (event: WorldEvent) => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   subscribeCommands(listener: (command: WorldCommand) => void): () => void { this.commandListeners.add(listener); return () => this.commandListeners.delete(listener); }
@@ -243,7 +250,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   private localPlayerWithServedSpeedRates(player: WorldEntity): WorldEntity {
     const { attackSpeedRate: _attackSpeedRate, moveMultiplier: _moveMultiplier, ...withoutSpeedRates } = player;
     const speed = this.speed;
-    if (!speed.isSourced || hasEquippedItem(player)) return withoutSpeedRates;
+    if (!speed.isSourced) return withoutSpeedRates;
     return { ...withoutSpeedRates, attackSpeedRate: speed.attackSpeedRate, moveMultiplier: speed.moveMultiplier };
   }
   private setLocomotion(player: WorldEntity, mode: LocomotionMode): void {

@@ -23,8 +23,9 @@ interface RateFactor {
 
 function productOfServedFactors(factors: readonly RateFactor[]): PawnAnimationRate {
   const missingInputs = factors.flatMap(factor => factor.value === null ? [factor.input] : []);
+  const servedValues = factors.flatMap(factor => factor.value === null ? [] : [factor.value]);
   if (missingInputs.length > 0) return { status: "unserved", missingInputs };
-  return { status: "served", rate: factors.reduce((product, factor) => product * (factor.value ?? 1), 1) };
+  return { status: "served", rate: servedValues.reduce((product, value) => product * value, 1) };
 }
 
 export function pawnMovementAnimationRates(moveMultiplier: number | null): PawnMovementAnimationRates {

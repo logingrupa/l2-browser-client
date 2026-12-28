@@ -142,7 +142,7 @@ function readPawnSpeeds(event: MoveEvent): PawnSpeeds {
   const [swimWalk, swimRun, flyWalk, flyRun] = optionalSpeedKeys.map(key => optionalSpeed(event.speeds, key, event.entityId)) as [number | null, number | null, number | null, number | null];
   return {
     walk: requireSpeed(event.speeds, "walk", event.entityId), run: requireSpeed(event.speeds, "run", event.entityId),
-    swimWalk, swimRun, flyWalk, flyRun, nonAttackSpeedRate: optionalSpeed(event.speeds, "nonAttackSpeedRate", event.entityId) ?? 1,
+    swimWalk, swimRun, flyWalk, flyRun, nonAttackSpeedRate: optionalSpeed(event.speeds, "nonAttackSpeedRate", event.entityId),
   };
 }
 

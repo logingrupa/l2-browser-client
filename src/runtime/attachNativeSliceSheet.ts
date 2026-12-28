@@ -119,10 +119,12 @@ function movementSpeedVariable(adapter: NativeSliceAdapter, sourceUnitsPerMetre:
     return { name: "movement.speed", value: () => "speed-unresolved: move-local is refused", values: "no speed (no sourced server speed for this class)",
       source: speed.source, status: "unverified" };
   }
-  return { name: "movement.speed", value: () => `${(adapter.locomotionMode === "walk" ? speed.walkMetresPerSecond : speed.runMetresPerSecond).toFixed(2)} m/s in the next move record`,
+  const gapsText = () => adapter.localPlayerSpeedRateGaps.map(gap => `; ${gap.name}: ${gap.detail}`).join("");
+  return { name: "movement.speed",
+    value: () => `${(adapter.locomotionMode === "walk" ? speed.walkMetresPerSecond : speed.runMetresPerSecond).toFixed(2)} m/s in the next move record${gapsText()}`,
     values: `packet walk ${speed.walkMetresPerSecond.toFixed(2)} | run ${speed.runMetresPerSecond.toFixed(2)} m/s; ground walk `
       + `${(speed.walkMetresPerSecond * speed.moveMultiplier).toFixed(2)} | run ${(speed.runMetresPerSecond * speed.moveMultiplier).toFixed(2)} m/s `
-      + `at moveMultiplier ${speed.moveMultiplier.toFixed(2)} with nothing equipped; run start: ${runStartDescription}`,
+      + `at moveMultiplier ${speed.moveMultiplier.toFixed(2)}; run start: ${runStartDescription}`,
     source: `${speed.source} ÷ sourceUnitsPerMetre ${sourceUnitsPerMetre}. Speeds are server data (no client file holds them). `
       + `${validateLocationSpeedUnportedGap.name}: ${validateLocationSpeedUnportedGap.detail}`,
     status: "presentation" };

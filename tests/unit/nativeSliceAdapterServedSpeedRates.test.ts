@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACIS_HUMAN_FIGHTER_SPEED, NativeSliceAdapter, nativeSliceSpeedProfile } from "../../src/world/NativeSliceAdapter";
+import { ACIS_HUMAN_FIGHTER_SPEED, itemStatSpeedUnmodelledGap, NativeSliceAdapter, nativeSliceSpeedProfile } from "../../src/world/NativeSliceAdapter";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { committedMoveTypes } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
@@ -51,28 +51,29 @@ describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
     for (const update of updates) expect(update).toMatchObject(servedSpeedRates);
   });
 
-  it("drops both while any item is equipped, since the sandbox does not model item stats, and serves them again once the last item is removed", () => {
+  it("keeps both while an item is equipped and names item-stat-speed-unmodelled until the last item is removed", () => {
     const adapter = sandboxAdapter(), events = recordedEvents(adapter);
+    expect(adapter.localPlayerSpeedRateGaps).toEqual([]);
     adapter.dispatch({ type: "equip-item", slot: "body-part:7", itemId: 7826 });
     adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 1101 });
+    expect(adapter.localPlayerSpeedRateGaps).toEqual([itemStatSpeedUnmodelledGap]);
     adapter.dispatch({ type: "equip-item", slot: "body-part:7", itemId: null });
     adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: null });
     const updates = updatedEntities(events);
-    for (const equipped of updates.slice(0, 3)) {
-      expect(equipped).not.toHaveProperty("attackSpeedRate");
-      expect(equipped).not.toHaveProperty("moveMultiplier");
-    }
-    expect(updates[3]).toMatchObject({ equipment: {}, ...servedSpeedRates });
+    for (const update of updates) expect(update).toMatchObject(servedSpeedRates);
+    expect(updates[3]).toMatchObject({ equipment: {} });
+    expect(adapter.localPlayerSpeedRateGaps).toEqual([]);
+    expect(sandboxAdapter("LineageWarrior.MMagic").localPlayerSpeedRateGaps).toEqual([]);
   });
 
-  it("sends the served move multiplier as nonAttackSpeedRate in the move record and leaves it out while an item is equipped", () => {
+  it("sends the served move multiplier as nonAttackSpeedRate in every move record, equipped or not", () => {
     const adapter = sandboxAdapter(), events = recordedEvents(adapter);
     adapter.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 10 } });
     adapter.dispatch({ type: "equip-item", slot: "body-part:7", itemId: 7826 });
     adapter.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 10 } });
     const moveSpeeds = events.flatMap(event => event.type === "move" ? [event.speeds] : []);
     expect(moveSpeeds).toEqual([{ walk: 80, run: 115, swimWalk: 50, swimRun: 50, nonAttackSpeedRate: servedSpeedRates.moveMultiplier },
-      { walk: 80, run: 115, swimWalk: 50, swimRun: 50 }]);
+      { walk: 80, run: 115, swimWalk: 50, swimRun: 50, nonAttackSpeedRate: servedSpeedRates.moveMultiplier }]);
   });
 
   it("serves neither for a class without a sourced server speed, for a spawned character or for a spawned NPC", () => {

@@ -43,7 +43,7 @@ function makeResident(world: CollisionWorld, cellId: string, tileId: string): vo
 
 const localPlayerId = "local-player";
 const moveFrom = (x: number, y: number): WorldEvent => ({
-  type: "move", entityId: localPlayerId, origin: { x, y, z: 0 }, destination: { x, y: y + 400, z: 0 }, moveType: 0, speeds: { walk: 80, run: 115 },
+  type: "move", entityId: localPlayerId, origin: { x, y, z: 0 }, destination: { x, y: y + 400, z: 0 }, moveType: 0, speeds: { walk: 80, run: 115, nonAttackSpeedRate: 1 },
   collision: { radius: 9, height: syntheticPawnHalfHeight },
 });
 

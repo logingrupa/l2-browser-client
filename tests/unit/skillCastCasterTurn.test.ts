@@ -51,7 +51,7 @@ describe("skill cast caster turn", () => {
     advanceFrames(3);
     presenter.endSkillCastTurn(casterId);
     presenter.applyEvent({ type: "move", entityId: casterId, origin: casterFeet, destination: { x: 0, y: -400, z: 3 }, moveType: 0,
-      speeds: { walk: 80, run: 115 }, collision });
+      speeds: { walk: 80, run: 115, nonAttackSpeedRate: 1 }, collision });
     advanceFrames(1);
     expect(headings.at(-1)).toBe(16383 - localYawStepAtSixtyHertz);
   });
@@ -60,7 +60,7 @@ describe("skill cast caster turn", () => {
     const { presenter, headings, advanceFrames } = casterFacingPlusXWithTarget();
     presenter.startSkillCastTurn(casterId, targetId);
     presenter.applyEvent({ type: "move", entityId: casterId, origin: casterFeet, destination: { x: 0, y: 400, z: 3 }, moveType: 0,
-      speeds: { walk: 80, run: 115 }, collision });
+      speeds: { walk: 80, run: 115, nonAttackSpeedRate: 1 }, collision });
     advanceFrames(1);
     expect(headings).toEqual([Math.round(skillCastYawRate * sixtyHertzFrameSeconds)]);
   });

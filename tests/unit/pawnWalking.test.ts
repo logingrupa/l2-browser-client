@@ -99,6 +99,8 @@ describe("calcVelocity, GetCurSpeed and arrival", () => {
     expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.41 })).toBeCloseTo(126.5, 4);
     expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.4 })).toBeCloseTo(88, 4);
     expect(currentPawnSpeed({ ...query, runs: false, moveTimerSeconds: 3 })).toBeCloseTo(88, 4);
+    expect(currentPawnSpeed({ ...query, speeds: { ...groundSpeeds, nonAttackSpeedRate: null }, moveTimerSeconds: 3 })).toBe("move-multiplier-unserved");
+    expect(currentPawnSpeed({ ...query, speeds: { ...groundSpeeds, nonAttackSpeedRate: null }, environment: "water", moveTimerSeconds: 3 })).toBe("move-multiplier-unserved");
   });
 });
 
