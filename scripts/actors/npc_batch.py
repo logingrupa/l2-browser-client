@@ -1,6 +1,7 @@
 import json
 
 from actors.actor_unit_inventory import NPC_PART_NAME, decoded_table_identity, model_record_capacity
+from actors.npc_animation_families import class_localization_input_paths
 from actors.npc_batch_planning import NPC_PROFILE_PACK_ID_PREFIX, planning_gap_row
 from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX,
                                  EVERY_PROFILE_ACTOR_DEFAULT_UNRESOLVED_REASON, FAILED_STATUS, GAP_STATUS, MEMBER_MODEL_UNITS_ARE_GAPS_REASON,
@@ -93,7 +94,8 @@ class NpcBatchSlice:
         resolvable_npc_ids = {row.npc_id for row in resolvable_rows}
         recipe = {**pack.recipe, 'profiles': [profile for profile in pack.recipe['profiles'] if profile['npcId'] in resolvable_npc_ids]}
         mesh_paths = {self.run.units_by_key[unit_key]['sourceIdentity']['path'] for unit_key in passed_unit_keys}
-        inputs = locked_input_records(sorted({self.run.npcgrp['source'], self.run.npcname['source'], *mesh_paths}))
+        class_localization_paths = class_localization_input_paths(self.run.client_access, [row.npcgrp_row['class_name'] for row in resolvable_rows])
+        inputs = locked_input_records(sorted({self.run.npcgrp['source'], self.run.npcname['source'], *mesh_paths, *class_localization_paths}))
         config = {'packNpcIds': [row.npc_id for row in pack.rows], 'recipe': recipe, 'profileToolPins': self.profile_tool_pins}
         fingerprint = self.pack_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
         return resolvable_rows, recipe, inputs, config, fingerprint

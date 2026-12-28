@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import sys
 
+from actors.character_animation_family_recipe import CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH, read_character_animation_families
+from actors.npc_animation_families import NPC_ANIMATION_FAMILY_LIMITATION, NpcAnimationFamilyReader
 from native_assets_lib.class_default_inheritance import DefaultReader, class_default_tool_paths
 from native_assets_lib.gltf import safe_name
 from native_assets_lib.npc_table_row_audit import audited_npc_table_row, npc_table_row_spans
@@ -20,6 +22,7 @@ from native_catalog.tables import decode413, decode_table, table_definition_pins
 from native_catalog.ue2 import FormatError
 from reference_client_guard import require_reference_client
 
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 OWNER_FILE = '.native-npc-profiles-owner.json'
 KIND = 'native-npc-profiles'
 SUPPORT = 'source-profile-fields-ready'
@@ -86,8 +89,10 @@ def npc_profile_tool_pins():
         'native_catalog/extract_ue_defaults.ps1', 'native_catalog/tables.py', 'native_catalog/table_format_pins.py',
         'native_catalog/table_layouts/npcgrp_table_layout.py', 'native_catalog/table_layouts/npcname_table_layout.py',
         'native_catalog/ue2.py', 'native_catalog/client_package_files.py', 'native_assets_lib/gltf.py', 'native_assets_lib/qualified_export_names.py',
-        'native_assets_lib/npc_table_row_audit.py')}
+        'native_assets_lib/npc_table_row_audit.py', 'native_animation_families.py', 'actors/npc_animation_families.py',
+        'actors/character_animation_family_recipe.py')}
     return {'implementation': implementation, 'uelibSha256': UELIB_SHA256,
+        'animationFamilyRecipeSha256': file_hash(REPOSITORY_ROOT / CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH),
         'powershellSha256': file_hash(powershell), 'pythonVersion': '.'.join(map(str, sys.version_info[:3])),
         'formatDefinitions': {name: table_definition_pins(pin) for name, pin in NPC_PROFILE_TABLE_LAYOUTS.items()}}
 
@@ -119,11 +124,11 @@ def trusted_decoded_table(client, table):
     return decoded
 
 
-def resolved_profile(selection, definition, units, mesh_export):
+def resolved_profile(selection, definition, units, mesh_export, animation_families):
     properties = definition['effectiveProperties']
     profile = {'id': 'npc:' + str(selection['npcId']), 'npcId': selection['npcId'],
         'name': selection['expectedName'], 'mesh': mesh_export,
-        'actorClass': selection['expectedActorClass'], 'sourceUnitsPerMetre': units}
+        'actorClass': selection['expectedActorClass'], 'sourceUnitsPerMetre': units, 'animationFamilies': animation_families}
     if MODEL_CATALOG_ID_FIELD in selection:
         profile[MODEL_CATALOG_ID_FIELD] = selection[MODEL_CATALOG_ID_FIELD]
     for native, field in (('DrawScale', 'drawScale'), ('CollisionRadius', 'collisionRadius'), ('CollisionHeight', 'collisionHeight')):
@@ -160,6 +165,7 @@ def _extract_bundle(client, recipe, output, save):
                  for name, table in tables.items()}
     packages = SourcePackages(client)
     defaults = DefaultReader(client, packages, output / '.work', save, None)
+    animation_family_reader = NpcAnimationFamilyReader(require_reference_client(client), read_character_animation_families(REPOSITORY_ROOT))
     profiles, selections, mesh_sources, excluded_profiles = [], [], [], []
     for selection in recipe['profiles']:
         rows = select_exact_npc_rows_without_mesh_substitution(tables['npcname'], tables['npcgrp'], selection)
@@ -177,7 +183,8 @@ def _extract_bundle(client, recipe, output, save):
                                                    UNMATCHED_NPC_MESH_MESSAGE)
         mesh, _, _ = packages.resolve(selection['expectedMesh'], NATIVE_SKELETAL_MESH_EXPORT_KIND)
         try:
-            profile = resolved_profile(selection, definition, recipe['sourceUnitsPerMetre'], mesh_match.export)
+            profile = resolved_profile(selection, definition, recipe['sourceUnitsPerMetre'], mesh_match.export,
+                                       animation_family_reader.class_animation_families(class_match.export))
         except UnresolvedActorDefaultError as error:
             excluded_profiles.append({'npcId': selection['npcId'], 'field': error.field})
             continue
@@ -204,16 +211,19 @@ def _extract_bundle(client, recipe, output, save):
     for definition in classes:
         source(definition['source']['package'], definition['source']['packageSha256'])
         save('source/classes/' + definition['object'] + '.json', json_bytes(definition))
+    for localization in animation_family_reader.read_localization_sources():
+        source_files.setdefault(localization['path'], localization)
     save('source/npc-selections.json', json_bytes({'tables': {name: {key: value for key, value in table.items() if key != 'data'}
         for name, table in tables.items()}, 'selections': selections}))
     return {'profiles': profiles, 'sourceFiles': [source_files[key] for key in sorted(source_files)],
         'sourceSelections': 'source/npc-selections.json', 'classDefinitions': [row['object'] for row in classes],
         'excludedProfiles': sorted(excluded_profiles, key=lambda excluded: excluded['npcId']),
-        'support': SUPPORT, 'coverage': {'requestedProfiles': len(recipe['profiles']), 'resolvedProfiles': len(profiles),
+        'animationFamilies': animation_family_reader.recipe_identity, 'support': SUPPORT, 'coverage': {'requestedProfiles': len(recipe['profiles']), 'resolvedProfiles': len(profiles),
             'nativeNameRows': len(tables['npcname']['data']['npc']), 'nativePresentationRows': len(tables['npcgrp']['data']['npc'])},
         'gaps': ['Source profile fields only; complete native actor placement, collision sweeps and runtime resource overrides are not certified.',
             'No NPC gameplay/server statistics or full NPC coverage is claimed.',
-            'Unproven native fields remain in each profile unsupportedFields list; mesh origin and skeletal import offsets remain in the unchanged model asset.'],
+            'Unproven native fields remain in each profile unsupportedFields list; mesh origin and skeletal import offsets remain in the unchanged model asset.',
+            NPC_ANIMATION_FAMILY_LIMITATION],
         'unsupported': [], 'visualAcceptance': 'unverified'}
 
 

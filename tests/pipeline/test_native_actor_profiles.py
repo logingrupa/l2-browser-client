@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import native_actor_profiles as profiles
 from native_catalog.ue2 import FormatError
 from reference_client_lock_fixture import lock_client_as_reference_root
+from test_character_animation_family_recipe import encoded_localization
 
 
 def recipe():
@@ -77,13 +78,21 @@ class ProfileBoundTests(unittest.TestCase):
                 profiles._recipe(self.recipe_with_profiles(count))
 
 
+SERVED_ANIMATION_FAMILIES = {'source': None, 'section': 'field_stalker', 'families': {},
+                             'gaps': [{'family': 'WaitAnimName', 'reason': 'animation-family-localization-absent'}]}
+
+
 class NativeFieldTests(unittest.TestCase):
     def setUp(self):
         self.native = {'DrawScale': 1.2, 'DrawScale3D': {'X': 1, 'Y': 1, 'Z': 1},
             'CollisionRadius': 18, 'CollisionHeight': 36, 'bCanJump': True}
 
     def resolve(self, value):
-        return profiles.resolved_profile(recipe()['profiles'][0], {'effectiveProperties': value}, 100, recipe()['profiles'][0]['expectedMesh'])
+        return profiles.resolved_profile(recipe()['profiles'][0], {'effectiveProperties': value}, 100, recipe()['profiles'][0]['expectedMesh'],
+                                         SERVED_ANIMATION_FAMILIES)
+
+    def test_the_profile_serves_the_animation_families_of_its_class_as_given(self):
+        self.assertEqual(self.resolve(self.native)['animationFamilies'], SERVED_ANIMATION_FAMILIES)
 
     def test_actor_scale_does_not_rescale_collision_or_invent_missing_pivot(self):
         result = self.resolve(self.native)
@@ -271,6 +280,8 @@ class SyntheticSourceFile:
         return SimpleNamespace(st_size=1)
 
     def read_bytes(self):
+        if self.relative_path in SYNTHETIC_CLASS_LOCALIZATION_BYTES:
+            return SYNTHETIC_CLASS_LOCALIZATION_BYTES[self.relative_path]
         self.read_paths.append(self.relative_path)
         return self.relative_path.encode('utf-8')
 
@@ -282,8 +293,12 @@ NO_HEIGHT_PROFILE = {'npcId': 42, 'expectedName': 'No height', 'expectedMesh': '
 SYNTHETIC_EXPORT_OBJECTS = ('LineageMonster.resolved', 'LineageMonster.no_height', 'LineageMonsters.resolved_m00', 'LineageMonsters.no_height_m00')
 
 
+SYNTHETIC_CLASS_LOCALIZATION_PATH = 'system/LineageMonster.int'
+SYNTHETIC_CLASS_LOCALIZATION_BYTES = {SYNTHETIC_CLASS_LOCALIZATION_PATH: encoded_localization(
+    '[resolved]\r\nWaitAnimName[0]=wait\r\nRunAnimName[1]=run_1HS\r\n')}
 REFERENCE_SOURCE_SHA256S = {'system/npcgrp.dat': 'a' * 64, 'system/npcname-e.dat': 'b' * 64, SYNTHETIC_MESH_PACKAGE_PATH: 'd' * 64,
-                            'system/LineageMonster.u': 'e' * 64}
+                            'system/LineageMonster.u': 'e' * 64,
+                            SYNTHETIC_CLASS_LOCALIZATION_PATH: hashlib.sha256(SYNTHETIC_CLASS_LOCALIZATION_BYTES[SYNTHETIC_CLASS_LOCALIZATION_PATH]).hexdigest()}
 DECODED_TABLE_PAYLOADS = {'system/npcgrp.dat': b'decoded npcgrp', 'system/npcname-e.dat': b'decoded npcname'}
 
 
@@ -303,7 +318,8 @@ class ExtractBundleTests(unittest.TestCase):
             self.reference_hash_requests.append(relative_path)
             return SyntheticSourceFile(relative_path), reference_source_sha256s[relative_path]
 
-        guard = SimpleNamespace(require_equal_file_with_sha256=require_equal_file_with_sha256,
+        lock = SimpleNamespace(record=lambda relative_path: {'class': 'equal'} if relative_path in reference_source_sha256s else None)
+        guard = SimpleNamespace(require_equal_file_with_sha256=require_equal_file_with_sha256, lock=lock,
                                 require_equal_file=lambda relative_path: SyntheticSourceFile(relative_path, self.table_reads))
         recipe = {'schemaVersion': 1, 'id': 'interlude:npc-profiles:pack-0123456789abcdef', 'nameTable': 'npcname-e.dat',
                   'sourceUnitsPerMetre': 100, 'profiles': list(recipe_profiles)}
@@ -331,6 +347,26 @@ class ExtractBundleTests(unittest.TestCase):
         self.assertEqual(bundle['excludedProfiles'], [{'npcId': 42, 'field': 'CollisionHeight'}])
         self.assertEqual(bundle['unsupported'], [])
         self.assertEqual((bundle['coverage']['requestedProfiles'], bundle['coverage']['resolvedProfiles']), (2, 1))
+
+    def test_each_profile_serves_the_animation_families_of_its_class_section_and_the_bundle_names_the_recipe(self):
+        bundle, _ = self.extract_bundle([RESOLVED_PROFILE])
+        families = bundle['profiles'][0]['animationFamilies']
+        self.assertEqual((families['source']['path'], families['section']), (SYNTHETIC_CLASS_LOCALIZATION_PATH, 'resolved'))
+        self.assertEqual((families['families']['WaitAnimName'], families['families']['RunAnimName']),
+                         ([{'index': 0, 'value': 'wait', 'line': 2}], [{'index': 1, 'value': 'run_1HS', 'line': 3}]))
+        self.assertIn({'family': 'Atk01AnimName', 'reason': 'animation-family-key-absent'}, families['gaps'])
+        committed = profiles.read_character_animation_families(ROOT)
+        self.assertEqual(bundle['animationFamilies'], {'recipe': committed['path'], 'recipeSha256': committed['sha256'],
+                                                       'weaponTypes': committed['weaponTypes'], 'families': list(committed['getters'])})
+        self.assertIn(profiles.NPC_ANIMATION_FAMILY_LIMITATION, bundle['gaps'])
+
+    def test_a_class_package_without_a_localization_serves_every_family_as_a_named_gap(self):
+        without_localization = {path: sha256 for path, sha256 in REFERENCE_SOURCE_SHA256S.items() if path != SYNTHETIC_CLASS_LOCALIZATION_PATH}
+        bundle, _ = self.extract_bundle([RESOLVED_PROFILE], reference_source_sha256s=without_localization)
+        families = bundle['profiles'][0]['animationFamilies']
+        self.assertEqual((families['source'], families['families']), (None, {}))
+        self.assertEqual({gap['reason'] for gap in families['gaps']}, {'animation-family-localization-absent'})
+        self.assertNotIn(SYNTHETIC_CLASS_LOCALIZATION_PATH, [record['path'] for record in bundle['sourceFiles']])
 
     def test_each_npc_table_is_row_audited_under_its_own_table_name(self):
         self.extract_bundle([RESOLVED_PROFILE])

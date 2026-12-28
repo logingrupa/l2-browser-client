@@ -11,14 +11,16 @@ import zlib
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from actors.character_animation_family_recipe import (CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH, CharacterAnimationFamilyRecipeError,
-                                                      character_animation_family_document, read_character_animation_families,
-                                                      write_character_animation_families)
+from actors.character_animation_family_recipe import (CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH, WAIT_SELECTION_ANSWER, WAIT_TYPE_CHANGE_ANSWER,
+                                                      CharacterAnimationFamilyRecipeError, character_animation_family_document,
+                                                      read_character_animation_families, write_character_animation_families)
 from actors.pinned_answer_files import PinnedAnswerFileError
 from native_store.canonical_json import canonical_json_bytes
 
 WEAPON_TYPES = ['WT_HAND', 'WT_1HS', 'WT_THROW']
 FAMILIES = ['RunAnimName', 'WaitAnimName']
+WAIT_POSE_FAMILIES = ['ChairWaitAnimName', 'ChairStandAnimName', 'DeathStandAnimName']
+WAIT_POSE_TEXT = '[MFighter]\r\nChairWaitAnimName[0]=ChairWait_MFighter\r\nDeathStandAnimName[1]=Rebirth_MFighter\r\nchairwaitanimname[0]=ChairWait_last\r\n'
 ENGINE_SHA256 = '4' * 64
 PLAYER_ANIMATION_FACTS = '# Verified player animation names, RM-7 (2026-11-16)\n\nReplay on E:.\n'.encode('utf-8')
 CHARACTER_FACTS = ('# Verified character animation sources (2026-11-14)\n\nReplay on E: (wf_f33ef63c-301).\n'
@@ -40,6 +42,14 @@ AUTHORED_VALUES = {('MFighter', 'RunAnimName', 0): 'run_Hand_MFighter', ('MFight
 def encoded_localization(text):
     body = 'Lineage2Ver111'.encode('utf-16le') + text.encode('ascii').translate(bytes(value ^ 0xac for value in range(256)))
     return body + struct.pack('<5I', 0, 8, 71, zlib.crc32(body), 0)
+
+
+def wait_pose_answers(wait_selection_pseudocode='if pose==4: return ChairWaitAnimName[w]'):
+    return {WAIT_SELECTION_ANSWER: json.dumps({'claims': [{'addresses': ['0x10617200'],
+                                                           'pseudocode': 'w=byte(pawn+0x71d); ' + wait_selection_pseudocode}]}).encode('utf-8'),
+            WAIT_TYPE_CHANGE_ANSWER: json.dumps({'claims': [{'addresses': ['0x1049bbc0'],
+                                                             'pseudocode': 'PlayAnim(0, ChairStandAnimName[w]); PlayAnim(0, DeathStandAnimName[w])',
+                                                             'replay': [{'disasm': 'movzx edx, byte ptr [ecx + 0x71d]'}]}]}).encode('utf-8')}
 
 
 def replay_file(sha256):
@@ -101,25 +111,61 @@ class CharacterAnimationFamilyRecipeTests(unittest.TestCase):
         self.localization_sha256 = hashlib.sha256(self.localization).hexdigest()
         self.lock = SyntheticLock({'system/lineagewarrior.int': self.localization_sha256, 'system/engine.dll': ENGINE_SHA256})
 
-    def document(self, localization=None, lock=None, answer=None):
+    def document(self, localization=None, lock=None, answer=None, wait_pose_answer_payloads=None):
         return character_animation_family_document(PLAYER_ANIMATION_FACTS, json_payload(answer or synthetic_answer(self.localization_sha256)), MANIFEST,
-                                                   CHARACTER_FACTS, json_payload(root_mesh_replay()), localization or self.localization,
-                                                   lock or self.lock)
+                                                   CHARACTER_FACTS, json_payload(root_mesh_replay()), wait_pose_answer_payloads or wait_pose_answers(),
+                                                   localization or self.localization, lock or self.lock)
+
+    def wait_pose_document(self):
+        localization = encoded_localization(LOCALIZATION_TEXT + WAIT_POSE_TEXT)
+        localization_sha256 = hashlib.sha256(localization).hexdigest()
+        lock = SyntheticLock({'system/lineagewarrior.int': localization_sha256, 'system/engine.dll': ENGINE_SHA256})
+        return self.document(localization, lock, synthetic_answer(localization_sha256))
 
     def test_each_mesh_type_takes_every_family_by_weapon_type_with_its_line_and_an_absent_slot_is_none(self):
         document = self.document()
         self.assertEqual([(row['meshType'], row['class'], row['section']) for row in document['meshTypes']],
                          [(0, 'LineageWarrior.MFighter', 'MFighter'), (1, 'LineageWarrior.FFighter', 'FFighter')])
+        absent_wait_pose_values = {family: None for family in WAIT_POSE_FAMILIES}
         self.assertEqual(document['meshTypes'][0]['weaponTypes'], [
-            {'weaponType': 'WT_HAND', 'index': 0, 'values': {'RunAnimName': 'run_Hand_MFighter', 'WaitAnimName': 'wait_Hand_MFighter'},
+            {'weaponType': 'WT_HAND', 'index': 0, 'values': {'RunAnimName': 'run_Hand_MFighter', 'WaitAnimName': 'wait_Hand_MFighter',
+                                                             **absent_wait_pose_values},
              'lines': {'RunAnimName': 2, 'WaitAnimName': 3}},
-            {'weaponType': 'WT_1HS', 'index': 1, 'values': {'RunAnimName': 'run_1HS_MFighter', 'WaitAnimName': 'wait_1HS_MFighter'},
+            {'weaponType': 'WT_1HS', 'index': 1, 'values': {'RunAnimName': 'run_1HS_MFighter', 'WaitAnimName': 'wait_1HS_MFighter',
+                                                            **absent_wait_pose_values},
              'lines': {'RunAnimName': 4, 'WaitAnimName': 5}},
-            {'weaponType': 'WT_THROW', 'index': 2, 'values': {'RunAnimName': None, 'WaitAnimName': None}, 'lines': {}}])
+            {'weaponType': 'WT_THROW', 'index': 2, 'values': {'RunAnimName': None, 'WaitAnimName': None, **absent_wait_pose_values}, 'lines': {}}])
         self.assertEqual(document['absentValue'], {'effectiveFName': 'None', 'effectiveFNameIndex': 0, 'fallbackWeaponIndex': None})
         self.assertEqual(document['families'], [
             {'family': 'RunAnimName', 'getter': 'APawn::GetRunAnimName', 'address': '0x10341640', 'selectorOffset': '0x71d'},
-            {'family': 'WaitAnimName', 'getter': 'APawn::GetWaitAnimName', 'address': '0x103416e0', 'selectorOffset': '0x71d'}])
+            {'family': 'WaitAnimName', 'getter': 'APawn::GetWaitAnimName', 'address': '0x103416e0', 'selectorOffset': '0x71d'},
+            {'family': 'ChairWaitAnimName', 'getter': 'APawn::GetCurWaitAnimName', 'address': '0x10617200', 'selectorOffset': '0x71d'},
+            {'family': 'ChairStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'selectorOffset': '0x71d'},
+            {'family': 'DeathStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'selectorOffset': '0x71d'}])
+
+    def test_the_chair_and_death_stand_families_come_from_the_section_by_weapon_type_with_their_last_row_or_stay_none(self):
+        weapon_types = self.wait_pose_document()['meshTypes'][0]['weaponTypes']
+        self.assertEqual([{family: slot['values'][family] for family in WAIT_POSE_FAMILIES} for slot in weapon_types], [
+            {'ChairWaitAnimName': 'ChairWait_last', 'ChairStandAnimName': None, 'DeathStandAnimName': None},
+            {'ChairWaitAnimName': None, 'ChairStandAnimName': None, 'DeathStandAnimName': 'Rebirth_MFighter'},
+            {'ChairWaitAnimName': None, 'ChairStandAnimName': None, 'DeathStandAnimName': None}])
+        self.assertEqual((weapon_types[0]['lines']['ChairWaitAnimName'], weapon_types[1]['lines']['DeathStandAnimName']), (16, 15))
+
+    def test_the_chair_and_death_stand_families_leave_the_standard_families_and_their_absent_count_unchanged(self):
+        standard, wait_pose = self.document()['meshTypes'], self.wait_pose_document()['meshTypes']
+        self.assertEqual([[{family: slot['values'][family] for family in FAMILIES} for slot in row['weaponTypes']] for row in standard],
+                         [[{family: slot['values'][family] for family in FAMILIES} for slot in row['weaponTypes']] for row in wait_pose])
+
+    def test_the_recipe_pins_both_wait_pose_answers_by_the_families_they_name(self):
+        payloads = wait_pose_answers()
+        self.assertEqual(self.document()['verification']['waitPoseAnswers'], [
+            {'answer': WAIT_SELECTION_ANSWER, 'sha256': hashlib.sha256(payloads[WAIT_SELECTION_ANSWER]).hexdigest(), 'families': ['ChairWaitAnimName']},
+            {'answer': WAIT_TYPE_CHANGE_ANSWER, 'sha256': hashlib.sha256(payloads[WAIT_TYPE_CHANGE_ANSWER]).hexdigest(),
+             'families': ['ChairStandAnimName', 'DeathStandAnimName']}])
+
+    def test_a_wait_pose_answer_that_states_no_weapon_type_read_of_its_family_is_refused(self):
+        with self.assertRaisesRegex(CharacterAnimationFamilyRecipeError, r'RW-1 q1 states no ChairWaitAnimName\[CurWeaponType 0x71d\] read at 0x10617200'):
+            self.document(wait_pose_answer_payloads=wait_pose_answers('if pose==4: return ChairWaitAnimName'))
 
     def test_the_recipe_pins_the_verified_note_the_answer_the_manifest_and_the_root_mesh_facts(self):
         verification = self.document()['verification']
