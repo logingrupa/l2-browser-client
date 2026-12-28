@@ -5,6 +5,8 @@ import { equippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
 import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeEquipmentGapNames";
 import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
 import { isWeaponHandSlot } from "./nativeWeaponAnimType";
+import { loadMaterialOfName, materialFindMostRecentInMemoryUnportedGap, materialLoadOfNameRule, packageObjectKeyOfName,
+  type NativeMaterialLoadOfName } from "./nativeMaterialLoadOfName";
 import { playerMeshTypeOfClass } from "./playerMeshTypeOfClass";
 
 export const armorRenderSlots = [0, 1, 2, 3] as const;
@@ -17,6 +19,8 @@ export const armorEquipApplyActionEndQueueUnportedGap = "armor-equip-apply-actio
 export const armorAddMeshRouteUnportedReasonPrefix = "armor-add-mesh-route-unported:";
 export const armorChestFieldTwoItemsReason = "armor-chest-field-two-items";
 export const elfGloveSwapChestUnresolvedReasonPrefix = "elf-glove-swap-chest-unresolved:";
+export const armorTextureNameAbsentInPackageReasonPrefix = "armor-texture-name-absent-in-package:";
+export const armorTextureExportTableUnservedReasonPrefix = "armor-texture-export-table-unserved:";
 
 const armorAddMeshRouteUnportedRule = `${armorAddMeshRouteUnportedReasonPrefix}<item>:<q>: SetPawnResource calls SetExMeshesNTexes 0x1062c880`
   + " (render slot, _add mesh, _add texture) for render slots 0 to 15 on every refresh; the pawn keeps a list at pawn+0x66c (count +0x670) of"
@@ -44,6 +48,11 @@ const eq3LimitsRule = "EQ-3 limits: offline viewer with fixture packets and no s
   + " branch run, q3 through the getters only with nothing rendered, hair styles above 1, hair accessories and the hair cloth branch not studied,"
   + " bone names compared only for MFighter, and the 6408 skirt run on the MFighter pawn with a forced female animation";
 
+const armorTextureConfirmationRule = `cell texture against the served material slot 0: ${materialLoadOfNameRule}; a name EQ-4 loaded must be served`
+  + ` as that export and class, a name EQ-4 found absent keeps the default with ${armorTextureNameAbsentInPackageReasonPrefix}<item>:<q>, and any other`
+  + ` name served with its package and object name keeps the default with ${armorTextureExportTableUnservedReasonPrefix}<item>:<q>, a converter`
+  + " input gap until the package material export table is served; every other mismatch refuses";
+
 export const armorRenderSlotRule = "render slots 0 boots User+0xc8, 1 legs +0xc4, 2 chest +0xc0, 3 gloves +0xbc; without an item the slot draws the"
   + " chargrp default; cell mesh primary[q][k], texture tex[q][k], extra _add[q][k]; chest body_part 15 covers slot 1 with q 1, body_part 16 covers"
   + " slot 1 q 1, slot 3 q 2 and slot 0 q 3, a covered slot takes the chest item and skips its stored item, stored fields are not cleared; a None"
@@ -53,9 +62,10 @@ export const armorRenderSlotRule = "render slots 0 boots User+0xc8, 1 legs +0xc4
   + " class IDs, and this owner resolves player pawns (EQ-3 q4 c6da6140); OnEquipItem 0x10491610 writes no field and only calls SetPawnResource"
   + ` when the pawn is idle (pawn+0x62c 0) or queues a ChangeItemAction that calls it when the running action ends (${armorEquipApplyActionEndQueueUnportedGap});`
   + ` k from the served profile mesh class through the skillsoundgrp caster mesh types (${getMeshTypeUserIdsUnwiredGap}); ${elfGloveSwapRule};`
-  + ` ${hardCodedSwapsUnportedRule}; ${armorAddMeshRouteUnportedRule}; ${eq3LimitsRule}`;
+  + ` ${hardCodedSwapsUnportedRule}; ${armorAddMeshRouteUnportedRule}; ${eq3LimitsRule}; ${armorTextureConfirmationRule}`;
 
-const armorRenderSlotNamedGaps = [getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, armorEquipApplyActionEndQueueUnportedGap] as const;
+const armorRenderSlotNamedGaps = [getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, armorEquipApplyActionEndQueueUnportedGap,
+  materialFindMostRecentInMemoryUnportedGap] as const;
 
 interface ElfGloveSwap {
   readonly chestMeshMarker: string;
@@ -147,6 +157,7 @@ export interface ArmorRenderSlotsResolution {
 export interface ArmorCellPackageIdentity {
   readonly sourceObject: string;
   readonly materialZeroObject: string | null;
+  readonly materialZeroClass: string | null;
 }
 
 interface EquippedArmorItem {
@@ -292,25 +303,34 @@ function sameObjectName(left: string, right: string): boolean {
   return left.toLowerCase() === right.toLowerCase();
 }
 
-function isGroupOmittedFromArmorTexture(materialZero: string, primaryTexture: string): boolean {
-  const materialSegments = materialZero.toLowerCase().split("."), textureSegments = primaryTexture.toLowerCase().split(".");
-  return textureSegments.length === 2 && materialSegments.length >= 3 && materialSegments[0] === textureSegments[0]
-    && materialSegments[materialSegments.length - 1] === textureSegments[1];
+function describeMaterialLoad(load: NativeMaterialLoadOfName): string {
+  if (load.status !== "loaded") return load.status;
+  const { materialClass, object, exportIndex } = load.materialExport;
+  return `${materialClass} ${object} export ${exportIndex}`;
+}
+
+function refuseArmorCellMaterial(cell: ArmorRenderSlotCell, identity: ArmorCellPackageIdentity, loadDescription: string): never {
+  throw new Error(`Native armor item model ${cell.catalogId} element ${cell.element} material slot 0 is ${String(identity.materialZeroClass)}`
+    + ` ${String(identity.materialZeroObject)}, but the served primaryTexture ${String(cell.primaryTexture)} loads ${loadDescription}.`);
+}
+
+function isServedMaterialZeroOfLoad(identity: ArmorCellPackageIdentity, load: NativeMaterialLoadOfName, primaryTexture: string): boolean {
+  const object = identity.materialZeroObject;
+  if (object === null || load.status === "absent") return false;
+  if (load.status === "loaded") return sameObjectName(object, load.materialExport.object) && identity.materialZeroClass === load.materialExport.materialClass;
+  return packageObjectKeyOfName(object) === packageObjectKeyOfName(primaryTexture);
 }
 
 export function confirmArmorCellPackage(cell: ArmorRenderSlotCell, identity: ArmorCellPackageIdentity): ArmorRenderSlotCell | ArmorRenderSlotDefault {
-  const { slot, itemId, element, catalogId, primaryTexture } = cell;
+  const { slot, itemId, element, primaryTexture } = cell;
   if (!sameObjectName(identity.sourceObject, cell.primaryMesh)) {
     return { status: "default", slot, itemId, reason: `armor-element-model-record-unserved:${itemId}:${element}` };
   }
-  const materialZero = identity.materialZeroObject;
-  if (materialZero === null && primaryTexture === null) return cell;
-  if (materialZero !== null && primaryTexture !== null) {
-    if (sameObjectName(materialZero, primaryTexture)) return cell;
-    if (isGroupOmittedFromArmorTexture(materialZero, primaryTexture)) {
-      return { status: "default", slot, itemId, reason: `armor-texture-group-resolution-unverified:${itemId}:${element}` };
-    }
+  if (primaryTexture === null) return identity.materialZeroObject === null ? cell : refuseArmorCellMaterial(cell, identity, "no material");
+  const load = loadMaterialOfName(primaryTexture);
+  if (load.status === "absent" && identity.materialZeroObject === null) {
+    return { status: "default", slot, itemId, reason: `${armorTextureNameAbsentInPackageReasonPrefix}${itemId}:${element}` };
   }
-  throw new Error(`Native armor item model ${catalogId} element ${element} material slot 0 is ${String(materialZero)}, `
-    + `but the served primaryTexture is ${String(primaryTexture)}.`);
+  if (!isServedMaterialZeroOfLoad(identity, load, primaryTexture)) return refuseArmorCellMaterial(cell, identity, describeMaterialLoad(load));
+  return load.status === "loaded" ? cell : { status: "default", slot, itemId, reason: `${armorTextureExportTableUnservedReasonPrefix}${itemId}:${element}` };
 }

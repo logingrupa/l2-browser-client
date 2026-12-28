@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { armorMeshTypeUnservedReason, type NativeArmorMeshTypeCell, type NativeArmorMeshTypeRead } from "../../src/assets/native/nativeArmorMeshType";
-import { armorChestFieldTwoItemsReason, armorEquipApplyActionEndQueueUnportedGap, confirmArmorCellPackage, elfGloveSwapChestUnresolvedReasonPrefix,
+import { armorChestFieldTwoItemsReason, armorEquipApplyActionEndQueueUnportedGap, armorTextureExportTableUnservedReasonPrefix, confirmArmorCellPackage,
+  elfGloveSwapChestUnresolvedReasonPrefix,
   getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, readArmorMeshTypeOfProfile, resolveArmorRenderSlots, type ArmorMeshTypeOfProfile, type ArmorRenderSlotCell,
   type ArmorRenderSlotRead,
 } from "../../src/assets/native/nativeArmorRenderSlots";
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
+import { materialFindMostRecentInMemoryUnportedGap } from "../../src/assets/native/nativeMaterialLoadOfName";
 import { playerMeshTypeOfClass } from "../../src/assets/native/playerMeshTypeOfClass";
 import type { EquipmentSlot } from "../../src/world/worldTypes";
 
@@ -134,28 +136,14 @@ describe("armor render slots", () => {
       .toEqual(cellRead(2, 22, recordId(22, 10, 2), 0, "Fighter.FFighter_m001_u", "FFighter.FFighter_m001_t04_u"));
   });
 
-  it("draws the item 1124 MFighter boots cell on slot 0 and confirms it against the served package 30fe8afb", () => {
+  it("draws the item 1124 MFighter boots cell on slot 0 and keeps it on the default until the served package 30fe8afb carries its export table", () => {
     const ordinals = new Map(servedItem1124BootsOrdinals.map(ordinal => [ordinal, ordinal === 0 ? pinnedItem1124MaleFighter : unserved]));
     const slots = slotsOf({ "body-part:12": 1124 }, maleFighter, { 1124: armorLookup(1124, 12, ordinals) });
     const boots = cellRead(0, 1124, recordId(1124, 12, 0), 0, "Fighter.MFighter_m003_b", "MFighter.Boots.MFighter_m003_t40_b");
     expect(slots).toEqual([boots, defaultSlot(1), defaultSlot(2), defaultSlot(3)]);
     expect(confirmArmorCellPackage(boots as ArmorRenderSlotCell,
-      { sourceObject: "Fighter.MFighter_m003_b", materialZeroObject: "MFighter.Boots.MFighter_m003_t40_b" })).toEqual(boots);
-  });
-
-  it("keeps the default when the served item 22 package a05c107f names material 0 in a group that the armorgrp texture omits", () => {
-    const chest = slotsOf({ "body-part:10": 22 }, maleFighter, { 22: armorLookup(22, 10, new Map([[0, pinnedItem22MaleFighter]])) })[2] as ArmorRenderSlotCell;
-    expect(confirmArmorCellPackage(chest, { sourceObject: "Fighter.MFighter_m001_u", materialZeroObject: "MFighter.UpBody.MFighter_m001_t04_u" }))
-      .toEqual({ status: "default", slot: 2, itemId: 22, reason: "armor-texture-group-resolution-unverified:22:0" });
-  });
-
-  it("refuses a material 0 group that differs from the armorgrp texture group, and a group the package omits", () => {
-    const groupedTexture = armorLookup(22, 10, new Map([[0, servedPrimary(0, [cell(0, "Fighter.MFighter_m001_u", "MFighter.UpBody.MFighter_m001_t04_u")])]]));
-    const chest = slotsOf({ "body-part:10": 22 }, maleFighter, { 22: groupedTexture })[2] as ArmorRenderSlotCell;
-    expect(() => confirmArmorCellPackage(chest, { sourceObject: "Fighter.MFighter_m001_u", materialZeroObject: "MFighter.Boots.MFighter_m001_t04_u" }))
-      .toThrow("material slot 0 is MFighter.Boots.MFighter_m001_t04_u, but the served primaryTexture is MFighter.UpBody.MFighter_m001_t04_u.");
-    expect(() => confirmArmorCellPackage(chest, { sourceObject: "Fighter.MFighter_m001_u", materialZeroObject: "MFighter.MFighter_m001_t04_u" }))
-      .toThrow("material slot 0 is MFighter.MFighter_m001_t04_u, but the served primaryTexture is MFighter.UpBody.MFighter_m001_t04_u.");
+      { sourceObject: "Fighter.MFighter_m003_b", materialZeroObject: "MFighter.Boots.MFighter_m003_t40_b", materialZeroClass: "Shader" }))
+      .toEqual({ status: "default", slot: 0, itemId: 1124, reason: `${armorTextureExportTableUnservedReasonPrefix}1124:0` });
   });
 
   it(`keeps the default with mesh-texture-pairing-undecoded on every slot items 60 and 6408 cover, as ${itemCensusPath} names them today`, () => {
@@ -205,12 +193,15 @@ describe("armor render slots", () => {
     const singleMeshColumn = armorLookup(22, 10, new Map([[0, servedPrimary(0, [cell(0, "Fixture.ElementZeroMesh", "Fixture.ElementZeroTexture"),
       cell(1, "Fixture.ElementOneMesh", "Fixture.ElementOneTexture")])]]));
     const chest = slotsOf({ "body-part:10": 22 }, maleFighter, { 22: singleMeshColumn })[2] as ArmorRenderSlotCell;
-    expect(confirmArmorCellPackage(chest, { sourceObject: "Fixture.ElementOneMesh", materialZeroObject: "Fixture.ElementOneTexture" }))
+    expect(confirmArmorCellPackage(chest, { sourceObject: "Fixture.ElementOneMesh", materialZeroObject: "Fixture.ElementOneTexture", materialZeroClass: "Texture" }))
       .toEqual({ status: "default", slot: 2, itemId: 22, reason: "armor-element-model-record-unserved:22:0" });
-    expect(confirmArmorCellPackage(chest, { sourceObject: "fixture.elementzeromesh", materialZeroObject: "Fixture.ElementZeroTexture" })).toEqual(chest);
-    expect(() => confirmArmorCellPackage(chest, { sourceObject: "Fixture.ElementZeroMesh", materialZeroObject: "Fixture.OtherTexture" }))
-      .toThrow(`Native armor item model ${recordId(22, 10, 0)} element 0 material slot 0 is Fixture.OtherTexture, but the served primaryTexture is Fixture.ElementZeroTexture.`);
-    expect(() => confirmArmorCellPackage(chest, { sourceObject: "Fixture.ElementZeroMesh", materialZeroObject: null })).toThrow("material slot 0 is null");
+    expect(confirmArmorCellPackage(chest, { sourceObject: "fixture.elementzeromesh", materialZeroObject: "Fixture.Group.ElementZeroTexture", materialZeroClass: "Texture" }))
+      .toEqual({ status: "default", slot: 2, itemId: 22, reason: `${armorTextureExportTableUnservedReasonPrefix}22:0` });
+    expect(() => confirmArmorCellPackage(chest, { sourceObject: "Fixture.ElementZeroMesh", materialZeroObject: "Fixture.OtherTexture", materialZeroClass: "Texture" }))
+      .toThrow(`Native armor item model ${recordId(22, 10, 0)} element 0 material slot 0 is Texture Fixture.OtherTexture, but the served primaryTexture`
+        + " Fixture.ElementZeroTexture loads export-table-unserved.");
+    expect(() => confirmArmorCellPackage(chest, { sourceObject: "Fixture.ElementZeroMesh", materialZeroObject: null, materialZeroClass: null }))
+      .toThrow("material slot 0 is null null");
   });
 
   it("keeps every equipped slot on its default with the class gap when the profile mesh class is unmapped", () => {
@@ -234,7 +225,8 @@ describe("armor render slots", () => {
       { status: "gap", bodyPart: 6, itemId: 26, reason: "equipment-slot-meaning-undecoded:6" },
       { status: "gap", bodyPart: 17, itemId: 1, reason: "equipment-slot-meaning-undecoded:17" },
       { status: "gap", bodyPart: 0, itemId: 2, reason: "equipment-slot-meaning-undecoded:0" }]);
-    expect(resolution.namedGaps).toEqual([getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, armorEquipApplyActionEndQueueUnportedGap]);
+    expect(resolution.namedGaps).toEqual([getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, armorEquipApplyActionEndQueueUnportedGap,
+      materialFindMostRecentInMemoryUnportedGap]);
     expect(resolution.namedGaps).not.toContain("user-item-field-writer-unverified");
     expect(resolution.rule).toContain("verified-equipment.md Q6, EQ-1 q4 f84691ad, EQ-2 q6 c9d2fdc5");
   });

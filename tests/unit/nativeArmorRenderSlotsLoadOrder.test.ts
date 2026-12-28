@@ -10,6 +10,6 @@ describe("native armor render slots load order", () => {
     expect(resolution.gaps).toEqual([{ status: "gap", bodyPart: 6, itemId: 26, reason: "equipment-slot-meaning-undecoded:6" }]);
     expect(armorRenderSlotRule).toContain("(armor-equip-apply-action-end-queue-unported)");
     expect(resolution.namedGaps).toEqual(["get-mesh-type-user-ids-unwired", "get-pc-mesh-name-hard-coded-swaps-unported",
-      "armor-equip-apply-action-end-queue-unported"]);
+      "armor-equip-apply-action-end-queue-unported", "material-find-most-recent-in-memory-unported"]);
   });
 });
