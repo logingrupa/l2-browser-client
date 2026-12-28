@@ -97,7 +97,7 @@ Item 2, female fighter collision:
 - Census: `docs/parts/player-characters/character-census.json` (`--batch characters --limit 14`, 2026-11-12).
 - Generator: `scripts/actors/character_requests.py`, `scripts/actors/character_conversion.py`, `scripts/actors/character_census.py`, run through `scripts/actors/convert_actors.py --character <index>` and `--batch characters --limit <n>`.
 - Recipes with decision H markers: `recipes/native-mfighter.json`, `recipes/native-ffighter.json`, `recipes/native-mmagic.json`, `recipes/native-fmagic.json`.
-- Loader: `src/assets/native/loadNativePlayerProfiles.ts` (`{ profiles, unresolved }`) and `src/assets/native/loadNativeCatalog.ts` (the `has unresolved` throw).
+- Loader: `src/assets/native/loadNativePlayerProfiles.ts` (returns the profiles map and refuses a profile carrying `unresolved` or a null collision as malformed) and `src/assets/native/loadNativeCatalog.ts`.
 - Pipeline tests: `tests/pipeline/test_character_class_sources.py`, `tests/pipeline/test_character_requests.py` (with the row 0 cross-check against `recipes/native-mfighter.json`), `tests/pipeline/test_character_conversion_run.py` and `tests/pipeline/test_character_recipe_unresolved_values.py`.
 - Unit tests: `tests/unit/nativePlayerProfiles.test.ts` and `tests/unit/nativeCatalogIndex.test.ts`.
 - Browser: `tests/browser/sandbox-characters.spec.ts`. Load checks: `artifacts/lane-store/actors/load-checks/5dcadf8f53fa16eb381cdb7c37a05e238d19ef24f4d5709ecd6d6c264e927b1d.json`.
