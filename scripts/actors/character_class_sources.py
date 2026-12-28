@@ -9,8 +9,9 @@ import argparse
 import hashlib
 import json
 
+from actors.actor_unit_inventory import CHARGRP_TABLE_NAME
 from actors.character_requests import (ADOPTED_CLASS_SOURCES_VERDICT, BODY_MESH_GROUP, CHARACTER_CLASS_SOURCES_RELATIVE_PATH, CLASS_MESH_FIELD,
-                                       CHARGRP_ROW_COLLECTION, CHARGRP_TABLE_NAME, FACE_MESH_FIELD, FACE_MESH_GROUP, HEAD_BONE_FIELD,
+                                       CHARGRP_ROW_COLLECTION, FACE_MESH_FIELD, FACE_MESH_GROUP, HEAD_BONE_FIELD,
                                        NOT_DECIDED_CLASS_SOURCES_VERDICT, SUB_MESHES_FIELD, is_padding_row)
 from data.hair_table_adapter import HAIR_TABLE_PARSERS
 from native_assets_lib.class_defaults import ReferenceClientClassScripts, class_default_parser_sha256, read_class_defaults_with_provenance

@@ -16,8 +16,8 @@ sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors import convert_actors, npc_conversion
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
-from actors.npc_requests import (animation_reference_gap_reason, label_npc_sound_identities, npc_effect_binding_record, npc_model_request,
-                                 npc_profile_recipe)
+from actors.npc_requests import (NPC_SKINS_LOAD_LIMITATION, animation_reference_gap_reason, label_npc_sound_identities,
+                                 npc_effect_binding_record, npc_model_request, npc_profile_recipe)
 import native_actor_profiles
 from native_assets_lib.source_table_binding import verify_source_table_binding
 from native_catalog.ue2 import FormatError
@@ -66,7 +66,7 @@ class NpcModelRequestTests(unittest.TestCase):
         self.assertEqual((request['kind'], request['package'], request['object']), ('model', 'SyntheticMonsters', 'synthetic_m00'))
         self.assertEqual(request['name'], self.unit['key'].replace(':', '-'))
         self.assertTrue(request['withEventAudio'])
-        self.assertTrue(any('unverified presentation' in limitation for limitation in request['limitations']))
+        self.assertIn(NPC_SKINS_LOAD_LIMITATION, request['limitations'])
 
     def test_request_animation_is_only_the_given_serialized_reference(self):
         self.assertEqual(npc_model_request(self.unit, self.table, 1, SYNTHETIC_ANIMATION)['animation'], SYNTHETIC_ANIMATION)
@@ -85,7 +85,7 @@ class NpcModelRequestTests(unittest.TestCase):
         self.assertEqual(request['materials'], [f'0={textures[0]}', f'2={textures[2]}'])
         evidence = verify_source_table_binding(request, {**table, 'schema': {'layout': 'synthetic'}, 'decodedSha256': 'd' * 64})
         self.assertEqual([(slot['slot'], slot['textureReference']) for slot in evidence['slotBindings']], list(enumerate(textures)))
-        self.assertTrue(any('unverified presentation' in limitation for limitation in request['limitations']))
+        self.assertIn(NPC_SKINS_LOAD_LIMITATION, request['limitations'])
 
     def test_request_refuses_a_row_that_names_another_mesh_or_texture(self):
         with self.assertRaisesRegex(ValueError, 'exact mesh and textures'):

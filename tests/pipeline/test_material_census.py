@@ -175,7 +175,7 @@ class ReferenceClientMaterialCensusTests(unittest.TestCase):
         package = Package(package_path.read_bytes(), package_path.name)
         self.assertEqual([tables.object_name(export['classIndex']) or 'Core.Class' for export in tables.exports],
                          [export['classObject'] for export in package.exports])
-        resolver = material_census.MaterialClassResolver(client_access)
+        resolver = material_census.material_class_resolver(client_access)
         material_counts = Counter(package_export['classObject'] for package_export in package.exports
                                   if package_export['classObject'] not in ('Core.Class', 'Core.Package')
                                   and resolver.is_material_class(package_export['classObject']))

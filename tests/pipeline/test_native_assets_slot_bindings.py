@@ -92,7 +92,7 @@ class ConverterSlotBindingTests(unittest.TestCase):
             document = three_material_document(work)
             dump = 'Sections[0] = { Material = None }\nSections[1] = { Material = None }\nSections[2] = { Material = None }\n'
             overrides = {0: FIXTURE_FIRST_TEXTURE, 1: FIXTURE_SECOND_TEXTURE}
-            with patch.object(Converter, 'material_texture', side_effect=lambda work_directory, reference: (ONE_PIXEL_PNG, {}, reference, [])):
+            with patch.object(Converter, 'material_texture_of_reference', side_effect=lambda work_directory, reference: (ONE_PIXEL_PNG, {}, reference, [])):
                 slots, _ = converter.materials(work, PackageStub(), document, dump, overrides, 'native-table-selection')
             materials = document.data['materials']
             self.assertEqual([slot['binding'] for slot in slots], ['native-table-selection', 'native-table-selection', 'unbound-source-slot'])

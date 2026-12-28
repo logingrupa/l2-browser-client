@@ -54,7 +54,7 @@ def surface_fallback_png(identity, outcome, converter):
     if root_texture_png is not None:
         return root_texture_png.png
     with tempfile.TemporaryDirectory(dir=converter.output) as work:
-        png, _, _, _ = converter.material_texture(Path(work), identity)
+        png, _, _, _ = converter.material_texture_of_reference(Path(work), identity)
     return png
 
 

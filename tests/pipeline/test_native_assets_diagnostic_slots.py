@@ -73,18 +73,18 @@ class DiagnosticSlotTests(unittest.TestCase):
         work.mkdir()
         document = two_material_document(work)
         dump = 'Sections[0] = { Material = None }\nSections[1] = { Material = None }\n'
-        with patch.object(Converter, 'material_texture', side_effect=texture_or_unsupported_adapter):
+        with patch.object(Converter, 'material_texture_of_reference', side_effect=texture_or_unsupported_adapter):
             slots, limitations = converter.materials(work, PackageStub(), document, dump, {}, native_materials=native_static_material_slots(references_and_properties))
         return document.data['materials'], slots, limitations
 
     def test_material_without_a_diffuse_adapter_raises_the_named_unsupported_adapter_error(self):
         with tempfile.TemporaryDirectory() as directory:
             converter = self.converter_on_temporary_client(Path(directory))
-            combiner = {'object': FIXTURE_COMBINER, 'className': 'Combiner'}
+            combiner = {'object': FIXTURE_COMBINER, 'className': 'Combiner', 'exportIndex': 1}
             with patch.object(Converter, 'package', return_value=(Path('FixtureFx.utx'), PackageStub())), \
                     patch.object(Converter, 'select', return_value=combiner):
                 with self.assertRaises(UnsupportedMaterialAdapter) as raised:
-                    converter.material_texture(Path(directory), FIXTURE_COMBINER)
+                    converter.material_texture_of_reference(Path(directory), FIXTURE_COMBINER)
             self.assertEqual((raised.exception.class_name, raised.exception.object_name), ('Combiner', FIXTURE_COMBINER))
             self.assertEqual(str(raised.exception), f'No diffuse material adapter for Combiner: {FIXTURE_COMBINER}')
 
@@ -122,7 +122,7 @@ class DiagnosticSlotTests(unittest.TestCase):
         work.mkdir()
         document = two_material_document(work)
         cyclic = ValueError('Cyclic or excessive native material graph')
-        with patch.object(Converter, 'material_texture', side_effect=cyclic):
+        with patch.object(Converter, 'material_texture_of_reference', side_effect=cyclic):
             with self.assertRaisesRegex(ValueError, 'Cyclic or excessive native material graph'):
                 converter.materials(work, PackageStub(), document, '', {},
                                     native_materials=native_static_material_slots([(FIXTURE_TEXTURE, {}), (FIXTURE_COMBINER, {})]))

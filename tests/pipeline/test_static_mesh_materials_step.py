@@ -216,7 +216,7 @@ class SharedProgramPathTests(unittest.TestCase):
     def test_bsp_surface_programs_keep_the_bytes_they_had_before_the_shared_module(self):
         map_sources = synthetic_map_sources()
         converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-bytes-'), texture=lambda work, reference: (synthetic_png_bytes(), {}, reference),
-                                    material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, []))
+                                    material_texture_of_reference=lambda work, identity: (synthetic_png_bytes(), {}, identity, []))
         store_root = scratch_work_root(self, 'bsp-bytes-store-') / 'l2'
         use_synthetic_mapping_class_defaults(self)
         use_synthetic_textures_without_a_native_body(self)
