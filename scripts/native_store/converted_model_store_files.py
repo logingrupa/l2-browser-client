@@ -10,6 +10,7 @@ from native_store.verified_file_writes import StorePayloadIntegrityError, sha256
 MODEL_ARCHIVE_FILE_NAME = 'asset.l2asset'
 MODEL_STORE_FILE_NAME = 'model.glb'
 PAYLOAD_CHANGED_IN_MEMORY = 'payload changed in memory since verification'
+MODEL_RECORD_FIELD_NAMES = frozenset({'id', 'assetId', 'source', 'archive', 'archiveSha256', 'model', 'modelSha256', 'nativeSkinAdapter'})
 
 
 def unreadable_archive_error(archive_path, error):
@@ -57,5 +58,11 @@ def converted_model_store_files_and_record(record_id, archive_path):
     record = {'id': record_id, 'assetId': manifest['id'], 'source': manifest['source'],
               'archive': f'{NATIVE_RESOURCE_PREFIX}{archive_sha256}/{MODEL_ARCHIVE_FILE_NAME}', 'archiveSha256': archive_sha256,
               'model': f'{NATIVE_RESOURCE_PREFIX}{archive_sha256}/{MODEL_STORE_FILE_NAME}', 'modelSha256': model_sha256,
-              'nativeSkinAdapter': manifest['model'].get('nativeSkinAdapter'), 'limitations': manifest['limitations']}
+              'nativeSkinAdapter': manifest['model'].get('nativeSkinAdapter')}
     return files, record
+
+
+def stored_model_record_is_current(stored_record, sealed_archive_sha256, served_record_fields):
+    return (stored_record is not None and stored_record.keys() == MODEL_RECORD_FIELD_NAMES | served_record_fields.keys()
+            and stored_record['archiveSha256'] == sealed_archive_sha256
+            and all(stored_record[field] == value for field, value in served_record_fields.items()))

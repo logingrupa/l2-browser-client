@@ -26,6 +26,7 @@ from test_lane_catalog_writer import (GOLDEN_CATALOG_BYTES, MODEL_VERSION_ONE_AR
                                       MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES, MODEL_VERSION_TWO_RECORD, snapshot_tree)
 
 RESEALED_MODEL_VERSION_TWO_RECORD = dict(MODEL_VERSION_TWO_RECORD, source={'object': 'SyntheticFixture.ResealedVersionTwo'})
+MOVED_ON_MODEL_VERSION_TWO_RECORD = dict(MODEL_VERSION_TWO_RECORD, source={'object': 'SyntheticFixture.MovedOnVersionTwo'})
 UNION_LANE_NAMES = ('world', 'actors')
 SKILLS_BATCH_SUMMARY = {'convertedRoots': 3, 'alreadySealedRoots': 478}
 
@@ -147,7 +148,7 @@ class PublishChangedUnitsTests(unittest.TestCase):
         replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_TWO_RECORD])
         catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
         catalog_path.write_bytes(json_bytes(dict(json.loads(catalog_path.read_bytes()),
-                                                 models=[MODEL_VERSION_ONE_RECORD, dict(MODEL_VERSION_TWO_RECORD, limitations=['moved on'])])))
+                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_TWO_RECORD])))
         integration_catalog = (lane_store_root(self.project, 'integration') / 'catalog.json').read_bytes()
         with self.assertRaisesRegex(PublishStepRefusedError, '^rebase world refused: lane world catalog models record '):
             self.publish()
@@ -186,7 +187,7 @@ class PublishChangedUnitsTests(unittest.TestCase):
     def test_a_plan_reports_the_refusals_the_owners_would_give_now(self):
         catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
         catalog_path.write_bytes(json_bytes(dict(json.loads(catalog_path.read_bytes()),
-                                                 models=[MODEL_VERSION_ONE_RECORD, dict(MODEL_VERSION_TWO_RECORD, limitations=['moved on'])])))
+                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_TWO_RECORD])))
         plan = changed_units_plan(self.project, [], ['world'], 'integration', ['world', 'world'], catalog_path.read_bytes())
         self.assertRegex(plan['rebases'][0]['refusedNow'], '^lane world catalog models record ')
         self.assertEqual(plan['union']['refusedNow'], 'union lane world is listed twice')
@@ -241,7 +242,7 @@ class PublishChangedUnitsTests(unittest.TestCase):
         replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_TWO_RECORD])
         catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
         catalog_path.write_bytes(json_bytes(dict(json.loads(catalog_path.read_bytes()),
-                                                 models=[MODEL_VERSION_ONE_RECORD, dict(MODEL_VERSION_TWO_RECORD, limitations=['moved on'])])))
+                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_TWO_RECORD])))
         exit_code, output, errors = self.run_main(['--rebase', 'world', *lanes])
         self.assertEqual((exit_code, output, json.loads(errors)['step']), (1, '', 'rebase world'))
 

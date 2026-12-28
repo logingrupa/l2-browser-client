@@ -15,13 +15,15 @@ from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
 from native_store import converted_model_store_files
 from native_store.catalog_writer import StoreFileEntry
-from native_store.converted_model_store_files import converted_model_store_files_and_record
+from native_store.converted_model_store_files import (MODEL_RECORD_FIELD_NAMES, converted_model_store_files_and_record,
+                                                      stored_model_record_is_current)
 from native_store.verified_file_writes import StorePayloadIntegrityError
 
 MODEL_BYTES = b'synthetic model glb bytes of one converted static mesh'
 PROVENANCE_BYTES = json_bytes({'metadata': {}})
 RECORD_ID = 'interlude:Synthetic.Rock'
 REAL_READ_BYTES = Path.read_bytes
+ARMOR_MESH_TYPE_SERVED_FIELDS = {'armorMeshType': {'meshType': 0, 'matrix': 'primary'}}
 
 
 def sha256_hex(payload):
@@ -80,6 +82,38 @@ class ConvertedModelStoreFilesTests(unittest.TestCase):
         self.assertEqual(list(files.values()), [StoreFileEntry(f'{archive_sha256}/asset.l2asset', archive, archive_sha256),
                                                 StoreFileEntry(f'{archive_sha256}/model.glb', MODEL_BYTES, sha256_hex(MODEL_BYTES))])
         self.assertEqual((record['archiveSha256'], record['modelSha256']), (archive_sha256, sha256_hex(MODEL_BYTES)))
+
+    def test_the_record_holds_exactly_the_exported_field_names_and_its_limitations_stay_in_the_archive_asset_json(self):
+        archive = converted_archive_bytes()
+        self.archive_path.write_bytes(archive)
+        _, record = converted_model_store_files_and_record(RECORD_ID, self.archive_path)
+        self.assertEqual(record.keys(), MODEL_RECORD_FIELD_NAMES)
+        with zipfile.ZipFile(io.BytesIO(archive)) as archive_file:
+            self.assertEqual(json.loads(archive_file.read('asset.json'))['limitations'], ['Synthetic converted model fixture.'])
+
+    def built_record(self):
+        archive = converted_archive_bytes()
+        self.archive_path.write_bytes(archive)
+        return sha256_hex(archive), converted_model_store_files_and_record(RECORD_ID, self.archive_path)[1]
+
+    def test_a_stored_record_equal_to_the_builder_fields_plus_its_served_fields_with_the_sealed_archive_sha256_is_current(self):
+        archive_sha256, record = self.built_record()
+        self.assertTrue(stored_model_record_is_current(record, archive_sha256, {}))
+        self.assertTrue(stored_model_record_is_current({**record, **ARMOR_MESH_TYPE_SERVED_FIELDS}, archive_sha256, ARMOR_MESH_TYPE_SERVED_FIELDS))
+
+    def test_a_stored_record_is_not_current_when_it_misses_pins_another_archive_or_holds_another_field_set(self):
+        archive_sha256, record = self.built_record()
+        armor_record = {**record, **ARMOR_MESH_TYPE_SERVED_FIELDS}
+        for name, stored_record, served_record_fields in (
+                ('missing', None, {}),
+                ('weapon with an older archive', {**record, 'archiveSha256': '1' * 64}, {}),
+                ('armor with an older archive', {**armor_record, 'archiveSha256': '1' * 64}, ARMOR_MESH_TYPE_SERVED_FIELDS),
+                ('weapon with inline limitations', {**record, 'limitations': ['moved to the archive']}, {}),
+                ('armor with inline limitations', {**armor_record, 'limitations': ['moved to the archive']}, ARMOR_MESH_TYPE_SERVED_FIELDS),
+                ('armor without its served field', record, ARMOR_MESH_TYPE_SERVED_FIELDS),
+                ('armor with another served value', {**armor_record, 'armorMeshType': {'meshType': 1}}, ARMOR_MESH_TYPE_SERVED_FIELDS)):
+            with self.subTest(name):
+                self.assertFalse(stored_model_record_is_current(stored_record, archive_sha256, served_record_fields))
 
     def test_two_reads_of_the_archive_that_disagree_by_one_flipped_byte_raise_an_integrity_error_naming_the_archive(self):
         self.archive_path.write_bytes(converted_archive_bytes())

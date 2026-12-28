@@ -113,12 +113,18 @@ def fake_profile_bundle_store_files_and_record(client_root, bundle_root):
                    'manifestSha256': manifest_sha256, 'manifestBytes': len(manifest_bytes)}
 
 
+def synthetic_model_record(record_id, archive_sha256):
+    archive = f'/l2/{archive_sha256}/asset.l2asset'
+    return {'id': record_id, 'assetId': record_id, 'source': {'object': record_id}, 'archive': archive, 'archiveSha256': archive_sha256,
+            'model': archive, 'modelSha256': archive_sha256, 'nativeSkinAdapter': None}
+
+
 def fake_converted_model_store_files_and_record(record_id, archive_path):
     archive_bytes = Path(archive_path).read_bytes()
     archive_sha256 = hashlib.sha256(archive_bytes).hexdigest()
     files = {}
     add_store_file(files, f'{archive_sha256}/asset.l2asset', archive_bytes)
-    return files, {'id': record_id, 'archive': f'/l2/{archive_sha256}/asset.l2asset', 'archiveSha256': archive_sha256}
+    return files, synthetic_model_record(record_id, archive_sha256)
 
 
 class NpcBatchFixture(unittest.TestCase):

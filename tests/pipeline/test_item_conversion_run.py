@@ -19,8 +19,9 @@ from actors.item_conversion import ItemConversionRun
 from actors.item_requests import ARMOR_MESH_TYPE_FIELD
 from actors.item_unit_inventory import armor_column_selection, weapon_selection
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX
-from catalog_store_fixture import model_record, write_store_catalog
+from catalog_store_fixture import write_store_catalog
 from native_store.catalog_writer import read_store_catalog
+from native_store.converted_model_store_files import MODEL_RECORD_FIELD_NAMES
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import locked_input_records
 from test_item_requests import ARMOR_COLUMNS, armor_cell, item_sources, synthetic_armor_row, synthetic_weapon_row
@@ -81,7 +82,21 @@ class RefusingItemRun(SyntheticItemRun):
 
 
 def synthetic_model_store_files_and_record(record_id, archive_path):
-    return {}, model_record(record_id, 'LineageWeapons.small_sword_m00_wp')
+    archive_sha256 = hashlib.sha256(Path(archive_path).read_bytes()).hexdigest()
+    record = {'id': record_id, 'assetId': record_id, 'source': {'object': 'LineageWeapons.small_sword_m00_wp'},
+              'archive': f'/l2/{archive_sha256}/asset.l2asset', 'archiveSha256': archive_sha256,
+              'model': f'/l2/{archive_sha256}/model.glb', 'modelSha256': 'a' * 64, 'nativeSkinAdapter': None}
+    if record.keys() != MODEL_RECORD_FIELD_NAMES:
+        raise AssertionError(f'the synthetic model record holds {sorted(record)}, not the builder field names')
+    return {}, record
+
+
+def record_pinning_an_older_archive(record):
+    return {**record, 'archiveSha256': '1' * 64}
+
+
+def record_with_inline_limitations(record):
+    return {**record, 'limitations': ['a limitation the archive asset.json holds']}
 
 
 class ItemConversionRunTests(unittest.TestCase):
@@ -171,6 +186,39 @@ class ItemConversionRunTests(unittest.TestCase):
     def catalog_models_by_id(self):
         catalog, _ = read_store_catalog(lane_store_root(self.project_root, 'actors'))
         return {record['id']: record for record in catalog['models']}
+
+    def replace_stored_model_records(self, replaced_record):
+        store_root = lane_store_root(self.project_root, 'actors')
+        catalog, _ = read_store_catalog(store_root)
+        write_store_catalog(store_root, {**catalog, 'models': [replaced_record(record) for record in catalog['models']]})
+
+    def assert_cached_units_rebuild_every_replaced_record_once(self, item_run, limit, replaced_record):
+        run_item_batch(item_run(self.project_root, self.client_root), limit, lambda: None)
+        current_records = self.catalog_models_by_id()
+        self.replace_stored_model_records(replaced_record)
+        self.converted_model_store_files_and_record.reset_mock()
+        outcomes = run_item_batch(item_run(self.project_root, self.client_root), limit, lambda: None)
+        self.assertEqual([outcome['cacheHit'] for outcome in outcomes], [True] * len(outcomes))
+        self.assertEqual((self.converted_model_store_files_and_record.call_count, self.catalog_models_by_id()), (len(outcomes), current_records))
+        self.write_store.reset_mock()
+        run_item_batch(item_run(self.project_root, self.client_root), limit, lambda: None)
+        self.assertEqual(self.write_store.call_count, 0)
+
+    def test_a_cached_weapon_record_that_pins_an_older_archive_or_holds_inline_limitations_is_rebuilt_once(self):
+        for replaced_record in (record_pinning_an_older_archive, record_with_inline_limitations):
+            with self.subTest(replaced_record.__name__):
+                self.assert_cached_units_rebuild_every_replaced_record_once(SyntheticItemRun, 4, replaced_record)
+
+    def test_a_cached_armor_record_that_pins_an_older_archive_or_holds_inline_limitations_is_rebuilt_once(self):
+        write_actor_unit_census(self.project_root, (), (LEATHER_SHIRT_ROW,))
+        for replaced_record in (record_pinning_an_older_archive, record_with_inline_limitations):
+            with self.subTest(replaced_record.__name__):
+                self.assert_cached_units_rebuild_every_replaced_record_once(SyntheticArmorItemRun, 31, replaced_record)
+
+    def test_a_written_item_record_holds_the_builder_field_names_plus_its_served_fields_only(self):
+        write_actor_unit_census(self.project_root, (), (LEATHER_SHIRT_ROW,))
+        run_item_batch(SyntheticArmorItemRun(self.project_root, self.client_root), 31, lambda: None)
+        self.assertEqual(self.catalog_models_by_id()[LEATHER_SHIRT_PRIMARY_RECORD_ID].keys(), MODEL_RECORD_FIELD_NAMES | {ARMOR_MESH_TYPE_FIELD})
 
     def test_an_armor_record_serves_its_mesh_type_cells_and_a_cached_record_without_them_is_rewritten_once(self):
         write_actor_unit_census(self.project_root, (), (LEATHER_SHIRT_ROW,))

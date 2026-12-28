@@ -115,8 +115,19 @@ differ.
 `/l2/catalog.json` is schemaVersion 1. Its slices are `models`, `textures`,
 `sections`, `movers`, `npcProfiles`, `playerProfiles`, `animationAudio`,
 `combatAudio`, `worldAudio`, `effectComponents`, `tiles`, `tables` and
-`windows`. A model record carries `id`, `archive`
-(`/l2/<archiveSha256>/asset.l2asset`), `archiveSha256` and `source.object`;
+`windows`. A model record carries exactly `MODEL_RECORD_FIELD_NAMES` of
+`scripts/native_store/converted_model_store_files.py`: `id`, `assetId`,
+`source`, `archive` (`/l2/<archiveSha256>/asset.l2asset`), `archiveSha256`,
+`model`, `modelSha256` and `nativeSkinAdapter`, plus the served fields of its
+request (an armor record adds `armorMeshType`). It holds no `limitations`:
+they live only in the pinned archive `asset.json`. A stored model record is
+reused only when it holds exactly that field set and its `archiveSha256`
+equals the sealed receipt output (`stored_model_record_is_current`); older
+records with inline `limitations` are rebuilt on their next batch. A guard
+refusing `limitations` in `validate_catalog_record` waits until no lane,
+union or served catalog holds one, because it would refuse at
+`merge_lane_store.py:134`, `write_lane_catalog.py:79` and `:158`,
+`union_record_retirement.py:21` and `catalog_index_keys.py:107`;
 manifest records carry `id`, `manifest`, `manifestSha256` and
 `manifestBytes`. A lane catalog also carries the top-level
 `sourceCatalogSha256`: the SHA-256 of the shared catalog it was built on

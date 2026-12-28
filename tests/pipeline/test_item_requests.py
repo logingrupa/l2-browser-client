@@ -25,7 +25,7 @@ ARMOR_COLUMNS = ('m_HumnFigh', 'm_HumnFigh_add', 'f_HumnFigh', 'f_HumnFigh_add',
                  'm_Dorf', 'm_Dorf_add', 'f_Dorf', 'f_Dorf_add', 'm_Elf', 'm_Elf_add', 'f_Elf', 'f_Elf_add', 'm_HumnMyst', 'm_HumnMyst_add',
                  'f_HumnMyst', 'f_HumnMyst_add', 'm_OrcFigh', 'm_OrcFigh_add', 'f_OrcFigh', 'f_OrcFigh_add', 'm_OrcMage', 'm_OrcMage_add',
                  'f_OrcMage', 'f_OrcMage_add', 'Unknown_MT', 'NPC', 'AAC')
-ITEM_MODEL_RECORD_FIELDS = {'id', 'assetId', 'source', 'archive', 'archiveSha256', 'model', 'modelSha256', 'nativeSkinAdapter', 'limitations'}
+ITEM_MODEL_RECORD_FIELDS = {'id', 'assetId', 'source', 'archive', 'archiveSha256', 'model', 'modelSha256', 'nativeSkinAdapter'}
 EQ2_STATIC_FIXTURE = 'rea-in/20261227-equipment-eq2/eq2-static.jsonl e22191591d2c'
 TABLE_IDENTITIES = {table: {'path': f'system/{table}.dat', 'sha256': character * 64}
                     for table, character in (('weapongrp', 'e'), ('armorgrp', 'f'), ('itemname-e', 'a'), ('etcitemgrp', 'b'))}
