@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  actorMaterialProgramsOfCatalog, actorSlotMaterialNoneReason, actorSlotMaterialUnlistedReason, parseActorMaterialProgramListing,
+  actorMaterialProgramsOfCatalog, actorSlotMaterialExportDiffersReasonPrefix, actorSlotMaterialNoneReason, actorSlotMaterialUnlistedReason,
+  parseActorMaterialProgramListing,
   readActorModelSlotSourceObjects,
 } from "../../src/assets/native/actorMaterialPrograms";
 import { sha256, type AssetPackage } from "../../src/assets/package/readAssetPackage";
@@ -12,7 +13,7 @@ const tallumShaderPath = "LineageWeaponsTex.tallum_blade.tallum_blade_t00_wp";
 const signal = () => new AbortController().signal;
 
 function listing(fields: Record<string, unknown> = {}) {
-  return { kind: "native-actor-material-program", schemaVersion: 1, sourceObject: portedObject,
+  return { kind: "native-actor-material-program", schemaVersion: 1, sourceObject: portedObject, exportIndex: null,
     program: { directory: `native-materials/${programSha256}`, programSha256 }, rootPorted: true, gapReasons: [],
     files: { [`${programSha256}/program.json`]: { sha256: programSha256, bytes: 10 } }, ...fields };
 }
@@ -43,7 +44,9 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("the actor material program listing", () => {
   it("parses a ported program and an unported root with its reasons", () => {
-    expect(parseActorMaterialProgramListing(listing(), portedObject)).toEqual({ sourceObject: portedObject, programMaterialId: programSha256, rootPorted: true, gapReasons: [] });
+    expect(parseActorMaterialProgramListing(listing(), portedObject))
+      .toEqual({ sourceObject: portedObject, exportIndex: null, programMaterialId: programSha256, rootPorted: true, gapReasons: [] });
+    expect(parseActorMaterialProgramListing(listing({ sourceObject: tallumShaderPath, exportIndex: 822 }), tallumShaderPath)).toMatchObject({ exportIndex: 822 });
     expect(parseActorMaterialProgramListing(listing({ sourceObject: unportedObject, rootPorted: false, gapReasons: ["material-class-unported:Engine.GlowModifier"] }), unportedObject))
       .toMatchObject({ rootPorted: false, gapReasons: ["material-class-unported:Engine.GlowModifier"] });
   });
@@ -54,6 +57,8 @@ describe("the actor material program listing", () => {
     ["a ported root without a program", listing({ program: null }), portedObject, "ported root without a program"],
     ["a program pin naming another directory", listing({ program: { directory: "native-materials/other", programSha256 } }), portedObject, "no native-materials program pin"],
     ["an extra field", listing({ extra: true }), portedObject, "holding exactly"],
+    ["no export index field", Object.fromEntries(Object.entries(listing()).filter(([field]) => field !== "exportIndex")), portedObject, "holding exactly"],
+    ["an export index that is no export", listing({ exportIndex: 0 }), portedObject, "exportIndex must be null or an export index"],
   ])("refuses %s", (_description, value, expected, message) => {
     expect(() => parseActorMaterialProgramListing(value, expected)).toThrow(message);
   });
@@ -63,7 +68,7 @@ describe("the slot to program join of the materialPrograms catalog slice", () =>
   it("joins an object whose UE2 name holds an apostrophe", async () => {
     const apostrophe = "LineageWeaponsTex.knife_o'_silenus.knife_o'_silenus_t00_wp";
     const { records } = await servedListings([listing({ sourceObject: apostrophe })]);
-    expect(await actorMaterialProgramsOfCatalog({ materialPrograms: records }).joinSlot(apostrophe, signal()))
+    expect(await actorMaterialProgramsOfCatalog({ materialPrograms: records }).joinSlot(apostrophe, null, signal()))
       .toEqual({ kind: "program", sourceObject: apostrophe, programMaterialId: programSha256 });
   });
 
@@ -71,8 +76,8 @@ describe("the slot to program join of the materialPrograms catalog slice", () =>
     const { records, fetchResource } = await servedListings([listing()]);
     const programs = actorMaterialProgramsOfCatalog({ materialPrograms: records });
     const expected = { kind: "program", sourceObject: portedObject, programMaterialId: programSha256 };
-    expect(await programs.joinSlot(portedObject.toUpperCase(), signal())).toEqual(expected);
-    expect(await programs.joinSlot(portedObject, signal())).toEqual(expected);
+    expect(await programs.joinSlot(portedObject.toUpperCase(), null, signal())).toEqual(expected);
+    expect(await programs.joinSlot(portedObject, null, signal())).toEqual(expected);
     expect(fetchResource).toHaveBeenCalledTimes(1);
   });
 
@@ -81,29 +86,30 @@ describe("the slot to program join of the materialPrograms catalog slice", () =>
     const { records, served } = await servedListings([listing(), unported]);
     served.set(records[0]!.manifest, new TextEncoder().encode("{}"));
     const programs = actorMaterialProgramsOfCatalog({ materialPrograms: records });
-    expect(await programs.joinSlot(unportedObject, signal())).toEqual({ kind: "gap", sourceObject: unportedObject, reasons: ["material-class-unported:Engine.GlowModifier"] });
-    expect(await programs.joinSlot("Other.Material", signal())).toEqual({ kind: "gap", sourceObject: "Other.Material", reasons: [actorSlotMaterialUnlistedReason] });
-    expect(await programs.joinSlot(null, signal())).toEqual({ kind: "gap", sourceObject: null, reasons: [actorSlotMaterialNoneReason] });
-    const tampered = await programs.joinSlot(portedObject, signal());
+    expect(await programs.joinSlot(unportedObject, null, signal())).toEqual({ kind: "gap", sourceObject: unportedObject, reasons: ["material-class-unported:Engine.GlowModifier"] });
+    expect(await programs.joinSlot("Other.Material", null, signal())).toEqual({ kind: "gap", sourceObject: "Other.Material", reasons: [actorSlotMaterialUnlistedReason] });
+    expect(await programs.joinSlot(null, null, signal())).toEqual({ kind: "gap", sourceObject: null, reasons: [actorSlotMaterialNoneReason] });
+    const tampered = await programs.joinSlot(portedObject, null, signal());
     expect(tampered).toMatchObject({ kind: "gap", sourceObject: portedObject });
     expect(tampered.kind === "gap" && tampered.reasons[0]).toMatch(/^actor-material-program-invalid:Native resource hash\/length mismatch/);
   });
 
-  it("joins a slot that names an export index to the record of that export, else to the record of its path", async () => {
-    const { records, fetchResource } = await servedListings([listing({ sourceObject: `${tallumShaderPath}#822` }), listing()]);
+  it("joins a slot by its path and refuses a slot whose export index differs from the listing export index", async () => {
+    const { records, fetchResource } = await servedListings([listing({ sourceObject: tallumShaderPath, exportIndex: 822 }), listing()]);
     const programs = actorMaterialProgramsOfCatalog({ materialPrograms: records });
-    expect(await programs.joinSlot(`${tallumShaderPath}#822`, signal()))
-      .toEqual({ kind: "program", sourceObject: `${tallumShaderPath}#822`, programMaterialId: programSha256 });
-    expect(await programs.joinSlot(`${portedObject}#5`, signal())).toEqual({ kind: "program", sourceObject: portedObject, programMaterialId: programSha256 });
-    expect(await programs.joinSlot(portedObject, signal())).toEqual({ kind: "program", sourceObject: portedObject, programMaterialId: programSha256 });
-    expect(await programs.joinSlot(`${tallumShaderPath}#963`, signal()))
-      .toEqual({ kind: "gap", sourceObject: `${tallumShaderPath}#963`, reasons: [actorSlotMaterialUnlistedReason] });
+    expect(await programs.joinSlot(tallumShaderPath, 822, signal())).toEqual({ kind: "program", sourceObject: tallumShaderPath, programMaterialId: programSha256 });
+    expect(await programs.joinSlot(tallumShaderPath, 963, signal()))
+      .toEqual({ kind: "gap", sourceObject: tallumShaderPath, reasons: [`${actorSlotMaterialExportDiffersReasonPrefix}listing 822 slot 963`] });
+    expect(await programs.joinSlot(tallumShaderPath, null, signal()))
+      .toEqual({ kind: "gap", sourceObject: tallumShaderPath, reasons: [`${actorSlotMaterialExportDiffersReasonPrefix}listing 822 slot null`] });
+    expect(await programs.joinSlot(portedObject, 5, signal()))
+      .toEqual({ kind: "gap", sourceObject: portedObject, reasons: [`${actorSlotMaterialExportDiffersReasonPrefix}listing null slot 5`] });
     expect(fetchResource).toHaveBeenCalledTimes(2);
   });
 
   it("refuses a catalog record that is no pinned listing and an object listed twice", async () => {
     const { records } = await servedListings([listing()]);
-    for (const id of ["material-program:NoGroup", `material-program:${portedObject}#0`, `material-program:${portedObject}#`]) {
+    for (const id of ["material-program:NoGroup", `material-program:${portedObject}#822`]) {
       expect(() => actorMaterialProgramsOfCatalog({ materialPrograms: [{ ...records[0]!, id }] })).toThrow("materialPrograms entry is invalid");
     }
     expect(() => actorMaterialProgramsOfCatalog({ materialPrograms: [records[0]!, { ...records[0]!, id: records[0]!.id.toUpperCase().replace("MATERIAL-PROGRAM:", "material-program:") }] }))
@@ -118,11 +124,11 @@ describe("the slot source objects of an actor model package", () => {
       { sourceReference: "Pack.Texture", texture: "Pack.Group.TextureRoot" },
       { sourceReference: "Pack.Combiner", unsupportedMaterialAdapter: { class: "Combiner", object: "pack.group.combinerroot" } },
       { binding: "unbound-source-slot" }] } })))
-      .toEqual({ kind: "slots", sourceObjects: [portedObject, "Pack.Group.TextureRoot", "pack.group.combinerroot", null] });
+      .toEqual({ kind: "slots", sourceObjects: [portedObject, "Pack.Group.TextureRoot", "pack.group.combinerroot", null], exportIndexes: [null, null, null, null] });
     expect(readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { parts: [{ materialSlots: [{ texture: "A.B" }] }, { materialSlots: [{ texture: "C.D" }] }] } })))
-      .toEqual({ kind: "slots", sourceObjects: ["A.B", "C.D"] });
+      .toEqual({ kind: "slots", sourceObjects: ["A.B", "C.D"], exportIndexes: [null, null] });
     expect(readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [{ texture: "LineageWeaponsTex.knife_o'_silenus.knife_o'_silenus_t00_wp" }] } })))
-      .toEqual({ kind: "slots", sourceObjects: ["LineageWeaponsTex.knife_o'_silenus.knife_o'_silenus_t00_wp"] });
+      .toEqual({ kind: "slots", sourceObjects: ["LineageWeaponsTex.knife_o'_silenus.knife_o'_silenus_t00_wp"], exportIndexes: [null] });
   });
 
   it("names the export index the converter chose for a slot root", () => {
@@ -130,8 +136,8 @@ describe("the slot source objects of an actor model package", () => {
       { nativeMaterialGraph: [{ object: tallumShaderPath, exportIndex: 822, class: "Shader" }], texture: "LineageWeaponsTex.tallum_blade.tallum_blade_t00_sp", textureExportIndex: 52 },
       { nativeMaterialGraph: [], texture: "LineageWeaponsTex.dragon_flame_head.dragon_flame_head_t00_wp", textureExportIndex: 71 },
       { unsupportedMaterialAdapter: { class: "GlowModifier", object: "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp", exportIndex: 1116 } }] } })))
-      .toEqual({ kind: "slots", sourceObjects: [`${tallumShaderPath}#822`, "LineageWeaponsTex.dragon_flame_head.dragon_flame_head_t00_wp#71",
-        "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp#1116"] });
+      .toEqual({ kind: "slots", sourceObjects: [tallumShaderPath, "LineageWeaponsTex.dragon_flame_head.dragon_flame_head_t00_wp",
+        "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp"], exportIndexes: [822, 71, 1116] });
     for (const exportIndex of [0, 1.5, "822"]) {
       expect(() => readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [{ texture: "A.B", textureExportIndex: exportIndex }] } })))
         .toThrow("which is no export index");
