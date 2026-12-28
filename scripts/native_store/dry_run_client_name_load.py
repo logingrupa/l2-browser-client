@@ -12,7 +12,6 @@ from actors.character_conversion import CHARACTER_ALGORITHM_VERSION
 from actors.character_requests import CHARACTER_STEP
 from actors.item_conversion import ITEM_ALGORITHM_VERSION
 from actors.item_requests import ITEM_STEP
-from actors.npc_batch import NPC_PROFILE_PACK_ALGORITHM_VERSION, NPC_PROFILE_PACK_STEP
 from actors.npc_conversion import NPC_MODEL_ALGORITHM_VERSION, NPC_MODEL_STEP
 from native_assets import exact_export_of_reference
 from native_assets_lib.material_class_ancestry import MaterialClassResolver
@@ -22,14 +21,14 @@ from native_assets_lib.material_name_load import (MaterialNameAbsentError, clien
 from native_assets_lib.source_table_binding import material_overrides_by_slot
 from native_assets_lib.texture_package_118 import read_unreal_package
 from native_assets_lib.umodel_import_closure import UMODEL_PACKAGE_SUFFIXES
-from native_store.gap_rows import read_gap_rows
+from native_store.dry_run_profile_pack_joins import npc_batch_run_and_plan, profile_pack_join_reports
 from native_store.store_paths import REPOSITORY_ROOT, lane_work_root
 from native_store.unit_ledger import UnitLedger, require_batch_preflight, run_at_below_normal_priority
 from reference_client_guard import require_reference_client
 
 DRY_RUN_DESCRIPTION = ('Read-only: for every sealed unit request materials name of one lane store, print the export the exact selection '
                        'chose and the export the client name load chooses where they differ, then whether one model unit resolves all '
-                       'its materials and which named NPC profiles would join their sealed profile packs.')
+                       'its materials and which named NPC profiles would join their NPC batch plan profile packs.')
 MODEL_REQUEST_STEP_VERSIONS = ((NPC_MODEL_STEP, NPC_MODEL_ALGORITHM_VERSION), (ITEM_STEP, ITEM_ALGORITHM_VERSION),
                                (CHARACTER_STEP, CHARACTER_ALGORITHM_VERSION))
 READ_ONLY_RUN_MINIMUM_FREE_BYTES = 0
@@ -127,33 +126,7 @@ def model_unit_report(model_unit_key_prefix, selections, compacted_slots):
     return {'modelUnit': unit_keys[0], 'resolvesAllMaterials': not unresolved, 'unresolvedNames': unresolved}
 
 
-def npc_model_unit_keys(project_root, lane_name, work_root, npc_ids):
-    npc_keys = {f'npc:{npc_id}' for npc_id in npc_ids}
-    unit_keys = {}
-    for row in read_gap_rows(project_root, lane_name):
-        if row['step'] == NPC_MODEL_STEP and row['key'] in npc_keys:
-            receipt = json.loads((work_root.parent / row['evidence']).read_bytes())
-            unit_keys[row['key']] = receipt['unitKey']
-    return unit_keys
-
-
-def profile_pack_reports(project_root, lane_name, work_root, npc_ids, model_report):
-    model_unit_keys = npc_model_unit_keys(project_root, lane_name, work_root, npc_ids)
-    pack_receipts = sealed_receipts_of_step(work_root, NPC_PROFILE_PACK_STEP, NPC_PROFILE_PACK_ALGORITHM_VERSION)
-    reports = []
-    for npc_id in npc_ids:
-        packs = [receipt for receipt in pack_receipts if npc_id in receipt['config']['packNpcIds']]
-        pack = packs[0] if len(packs) == 1 else None
-        in_pack_recipe = pack is not None and npc_id in {profile['npcId'] for profile in pack['config']['recipe']['profiles']}
-        model_unit_key = model_unit_keys.get(f'npc:{npc_id}')
-        joins_pack = (pack is not None and not in_pack_recipe and model_unit_key == model_report['modelUnit']
-                      and model_report['resolvesAllMaterials'])
-        reports.append({'npcId': npc_id, 'modelUnit': model_unit_key, 'pack': pack['unitKey'] if pack else None,
-                        'inPackRecipe': in_pack_recipe, 'joinsPackWhenModelConverts': joins_pack})
-    return reports
-
-
-def dry_run_client_name_load(project_root, lane_name, packages, model_unit_key_prefix, npc_ids):
+def dry_run_client_name_load(project_root, lane_name, packages, model_unit_key_prefix):
     work_root = lane_work_root(project_root, lane_name)
     selections, differences, compacted_slots = [], [], set()
     for step, algorithm_version in MODEL_REQUEST_STEP_VERSIONS:
@@ -167,9 +140,8 @@ def dry_run_client_name_load(project_root, lane_name, packages, model_unit_key_p
             skins_differences, unit_compacted_slots = client_skins_compaction(packages, receipt['unitKey'], request)
             differences += skins_differences
             compacted_slots |= unit_compacted_slots
-    model_report = model_unit_report(model_unit_key_prefix, selections, compacted_slots)
-    return {'materialNames': len(selections), 'differences': differences, 'model': model_report,
-            'profiles': profile_pack_reports(project_root, lane_name, work_root, npc_ids, model_report)}
+    return {'materialNames': len(selections), 'differences': differences,
+            'model': model_unit_report(model_unit_key_prefix, selections, compacted_slots)}
 
 
 def main(argv=None):
@@ -183,14 +155,16 @@ def main(argv=None):
     try:
         require_batch_preflight(arguments.project_root, arguments.lane, READ_ONLY_RUN_MINIMUM_FREE_BYTES)
         run_at_below_normal_priority()
-        packages = LockEqualClientPackages(require_reference_client(arguments.client))
-        report = dry_run_client_name_load(arguments.project_root, arguments.lane, packages, arguments.model_unit, arguments.npc_ids)
+        client_access = require_reference_client(arguments.client)
+        report = dry_run_client_name_load(arguments.project_root, arguments.lane, LockEqualClientPackages(client_access), arguments.model_unit)
+        npc_conversion_run, plan = npc_batch_run_and_plan(arguments.project_root, client_access)
+        profiles = profile_pack_join_reports(npc_conversion_run, plan, arguments.npc_ids, report['model'])
     except (OSError, ValueError) as error:
         print(f'Client name load dry run failed: {error}', file=sys.stderr)
         return 1
     for difference in report['differences']:
         print(json.dumps(difference, sort_keys=True))
-    print(json.dumps({key: report[key] for key in ('materialNames', 'model', 'profiles')}, sort_keys=True, indent=1))
+    print(json.dumps({'materialNames': report['materialNames'], 'model': report['model'], 'profiles': profiles}, sort_keys=True, indent=1))
     return 0
 
 
