@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from native_animation_families import build_animation_families, section_records, resolve_animation_references
+from native_catalog.lineage2_ver111_text import FOOTER_STRIPPED_WITH_MATCHING_CRC
 from native_catalog.ue2 import FormatError
 from support.lineage2_ver111_text_files import encoded_lineage2_ver111_text
 from test_native_animation_families import SCRIPT, build, digest, evidence
@@ -77,9 +78,11 @@ class RepeatedAnimationAssignmentTests(unittest.TestCase):
         payload = (b"[MFighter]\r\nWaitAnimName[1]=wait_1HS_MFighter\r\n"
                    b"Atk01AnimRate[1]=0.833300\r\nUnknown[0]=raw_value  \r\n")
         result = build(payload)
-        canonical = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
+        output_without_framing = {key: value for key, value in result.items() if key != "sourceFraming"}
+        canonical = json.dumps(output_without_framing, sort_keys=True, separators=(",", ":")).encode()
         self.assertEqual(hashlib.sha256(canonical).hexdigest(),
-                         "b8c671765139cf58d5ffac1aa16fdc3a14541449f3d032bddbcff40956e0adc7")
+                         "4921b792614a77d78b6cc28e08fd41b563e0b062ec698ea07ddf2c773cae1678")
+        self.assertEqual(result["sourceFraming"]["footer"]["decision"], FOOTER_STRIPPED_WITH_MATCHING_CRC)
         self.assertNotIn("identicalDuplicates", result)
         self.assertTrue(all("supersededBy" not in row for row in result["records"]))
         self.assertNotIn("sourceLines", result["families"][1]["fields"]["WaitAnimName"])
