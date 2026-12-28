@@ -43,14 +43,14 @@ describe("native slice walk/run speed (aCis server data)", () => {
     expect(native.isSourced).toBe(true);
   });
 
-  it("sends walk 80, run 115 and swim 50 source units per second in every move record, with the committed walk and run move types", () => {
+  it("sends walk 80, run 115, swim 50 and the served move multiplier in every move record, with the committed walk and run move types", () => {
     const value = adapter(), events: WorldEvent[] = [];
     value.subscribe(event => events.push(event));
     value.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 10 } });
     value.dispatch({ type: "set-locomotion", mode: "walk" });
     value.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 10 } });
     const moves = events.flatMap(event => event.type === "move" ? [[event.moveType, event.speeds]] : []);
-    const sourcedSpeeds = { walk: 80, run: 115, swimWalk: 50, swimRun: 50 };
+    const sourcedSpeeds = { walk: 80, run: 115, swimWalk: 50, swimRun: 50, nonAttackSpeedRate: Math.fround(1.1) };
     expect(moves).toEqual([[pawnRules.pawn.runMoveType, sourcedSpeeds], [pawnRules.pawn.walkMoveType, sourcedSpeeds]]);
     expect(player(value).position).toEqual(origin);
   });
@@ -78,7 +78,7 @@ describe("native slice walk/run speed (aCis server data)", () => {
     expect(events).toEqual([{ type: "command-rejected", commandType: "move-local", reason: "speed-unresolved:no-speed-profile" }]);
   });
 
-  it("has its run move record presented at run speed by the movement presenter reading the same rules", () => {
+  it("has its run move record presented at run speed times the served move multiplier by the movement presenter reading the same rules", () => {
     const value = adapter();
     const presenter = createMovementPresenter({
       collisionWorld: boxVolumeWorld([floorSlab(0)]), rules: pawnRules, reportIntent: () => undefined,
@@ -89,6 +89,6 @@ describe("native slice walk/run speed (aCis server data)", () => {
     const frameCount = 30, frameSeconds = 1 / 60;
     for (let frame = 0; frame < frameCount; frame += 1) presenter.advance(frameSeconds);
     const travelled = presenter.inspection().pawns[0]!.feetPosition.y;
-    expect(travelled).toBeCloseTo(115 * frameCount * frameSeconds, 0);
+    expect(travelled).toBeCloseTo(Math.fround(115 * Math.fround(1.1)) * frameCount * frameSeconds, 0);
   });
 });

@@ -53,6 +53,8 @@ export interface SourcedNativeSliceSpeedProfile {
   readonly walkSourceUnitsPerSecond: number;
   readonly runSourceUnitsPerSecond: number;
   readonly swimSourceUnitsPerSecond: number;
+  readonly attackSpeedRate: number;
+  readonly moveMultiplier: number;
   readonly source: string;
 }
 export interface UnresolvedNativeSliceSpeedProfile {
@@ -63,8 +65,14 @@ export interface UnresolvedNativeSliceSpeedProfile {
 export type NativeSliceSpeedProfile = SourcedNativeSliceSpeedProfile | UnresolvedNativeSliceSpeedProfile;
 export type NativeSliceAdapterWithSourcedSpeed = NativeSliceAdapter & { readonly speedProfile: SourcedNativeSliceSpeedProfile };
 export const ACIS_HUMAN_FIGHTER_SPEED = Object.freeze({ walkUnitsPerSecond: 80, runUnitsPerSecond: 115, swimUnitsPerSecond: 50,
-  source: "aCis server data, not client data (humanFighter.xml line 6, sha256 6f7ef9f6b5cb8e5e…, class 0, both sexes: walkSpd 80, runSpd 115, swimSpd 50 UU/s, move multiplier 1.0; " +
-    "UserInfo.java lines 141-146, sha256 199507324bd130da…, writes swimSpd as both the swim run and the swim walk speed; " +
+  attackSpeedRate: Math.fround(1.21), moveMultiplier: Math.fround(1.1),
+  source: "aCis server data, not client data (humanFighter.xml line 6, sha256 6f7ef9f6b5cb8e5e…, class 0, both sexes: walkSpd 80, runSpd 115, swimSpd 50 UU/s, " +
+    "dex 30 on line 5; UserInfo.java lines 141-153, sha256 199507324bd130da…, writes swimSpd as both the swim run and the swim walk speed and then " +
+    "the doubles getMovementSpeedMultiplier and getAttackSpeedMultiplier; CreatureStatus.java lines 784-801, sha256 0dd90961f1822528…: moveSpeed / " +
+    "baseMoveSpeed and 1.1 × pAtkSpd / basePAtkSpd; Creature.java line 201-204, sha256 26886ab105f98ce8…, FuncPAtkSpeed and FuncMoveSpeed multiply " +
+    "both by DEX_BONUS[dex] (Formulas.java line 101, sha256 3962443e1727716c…, floor(1.009^(30 - 19.36) × 100 + 0.5) / 100 = 1.1); basePAtkSpd 300 " +
+    "(CreatureTemplate.java line 58, sha256 60f2669e183902ab…); so with nothing equipped, no buff, weight, armor grade or swamp modifier: pAtkSpd " +
+    "(int)(300 × 1.1) = 330, attack speed rate (float)(1.1 × 330 / 300) = 1.21 and move multiplier (float)(126.5 / 115) = 1.1; " +
     `no acceleration ramp, ${velocityWithoutAccelerationRampRoutine})` });
 const sourcedServerSpeedByPlayerClass: ReadonlyMap<string, typeof ACIS_HUMAN_FIGHTER_SPEED> = new Map([
   ["LineageWarrior.MFighter", ACIS_HUMAN_FIGHTER_SPEED], ["LineageWarrior.FFighter", ACIS_HUMAN_FIGHTER_SPEED]]);
@@ -72,6 +80,9 @@ const speedProfileAbsent: UnresolvedNativeSliceSpeedProfile = Object.freeze({ is
   source: "speed unresolved: the adapter was given no player speed profile" });
 function yawFacingTarget(actor: WorldEntity, target: WorldEntity): number {
   return Math.atan2(target.position.x - actor.position.x, target.position.z - actor.position.z);
+}
+function hasEquippedItem(entity: WorldEntity): boolean {
+  return Object.values(entity.equipment ?? {}).some(itemId => itemId !== undefined);
 }
 function speedUnresolvedReason(speed: UnresolvedNativeSliceSpeedProfile): string { return `speed-unresolved:${speed.playerClass}`; }
 export function nativeSliceSpeedProfile(playerClass: string, sourceUnitsPerMetre: number): NativeSliceSpeedProfile {
@@ -84,7 +95,8 @@ export function nativeSliceSpeedProfile(playerClass: string, sourceUnitsPerMetre
   return Object.freeze({ isSourced: true, walkMetresPerSecond: sourcedServerSpeed.walkUnitsPerSecond / sourceUnitsPerMetre,
     runMetresPerSecond: sourcedServerSpeed.runUnitsPerSecond / sourceUnitsPerMetre,
     walkSourceUnitsPerSecond: sourcedServerSpeed.walkUnitsPerSecond, runSourceUnitsPerSecond: sourcedServerSpeed.runUnitsPerSecond,
-    swimSourceUnitsPerSecond: sourcedServerSpeed.swimUnitsPerSecond, source: sourcedServerSpeed.source });
+    swimSourceUnitsPerSecond: sourcedServerSpeed.swimUnitsPerSecond, attackSpeedRate: sourcedServerSpeed.attackSpeedRate,
+    moveMultiplier: sourcedServerSpeed.moveMultiplier, source: sourcedServerSpeed.source });
 }
 export function isNativeSliceAdapterWithSourcedSpeed(adapter: NativeSliceAdapter): adapter is NativeSliceAdapterWithSourcedSpeed {
   return adapter.speedProfile.isSourced;
@@ -121,14 +133,16 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.skillHitTime = locomotion.skillHitTime ?? skillHitTimeSourceAbsent;
     const speed = locomotion.speed ?? speedProfileAbsent;
     if (speed.isSourced && (![speed.walkMetresPerSecond, speed.runMetresPerSecond, speed.walkSourceUnitsPerSecond, speed.runSourceUnitsPerSecond,
-      speed.swimSourceUnitsPerSecond].every(value => Number.isFinite(value) && value > 0))) throw new Error("Invalid native slice speed profile.");
+      speed.swimSourceUnitsPerSecond, speed.attackSpeedRate, speed.moveMultiplier].every(value => Number.isFinite(value) && value > 0))) {
+      throw new Error("Invalid native slice speed profile.");
+    }
     this.speed = speed;
     this.specialAttackPreviewSupported = locomotion.specialAttackPreviewSupported === true;
     const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: presentation.displayName,
       appearanceId: presentation.appearanceId, health: 100, maximumHealth: 100, animation: "idle", orientationRadians: 0,
       position: { x: origin.x, y: origin.y, z: origin.z },
       ...(presentation.characterTemplateIndex === undefined ? {} : { characterTemplateIndex: presentation.characterTemplateIndex }) };
-    this.entities.set(player.id, player);
+    this.entities.set(player.id, this.localPlayerWithServedSpeedRates(player));
   }
   getInitialState(): readonly WorldEntity[] { return [...this.entities.values()].map(entity => structuredClone(entity)); }
   initialSpawnEvents(): readonly SpawnEvent[] { return this.getInitialState().map(entity => this.spawnEventOf(entity)); }
@@ -167,7 +181,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         break;
       case "equip-item": {
         const equippedEntity = entityWithEquippedItem(this.entities, command);
-        if (equippedEntity) this.update(equippedEntity);
+        if (equippedEntity) this.update(equippedEntity.id === "local-player" ? this.localPlayerWithServedSpeedRates(equippedEntity) : equippedEntity);
         break;
       }
       case "cast-skill":
@@ -223,6 +237,12 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       }
     }
   }
+  private localPlayerWithServedSpeedRates(player: WorldEntity): WorldEntity {
+    const { attackSpeedRate: _attackSpeedRate, moveMultiplier: _moveMultiplier, ...withoutSpeedRates } = player;
+    const speed = this.speed;
+    if (!speed.isSourced || hasEquippedItem(player)) return withoutSpeedRates;
+    return { ...withoutSpeedRates, attackSpeedRate: speed.attackSpeedRate, moveMultiplier: speed.moveMultiplier };
+  }
   private setLocomotion(player: WorldEntity, mode: LocomotionMode): void {
     if ((mode !== "walk" && mode !== "run") || (mode === "walk" && !this.walkSupported) || mode === player.locomotion) return;
     this.update({ ...player, locomotion: mode });
@@ -276,7 +296,8 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.emit({ type: "move", entityId: player.id, origin: worldPositionToSource(origin), destination: worldPositionToSource(destination),
       moveType: this.locomotionMode === "walk" ? this.moveTypes.walk : this.moveTypes.run,
       speeds: { walk: speed.walkSourceUnitsPerSecond, run: speed.runSourceUnitsPerSecond,
-        swimWalk: speed.swimSourceUnitsPerSecond, swimRun: speed.swimSourceUnitsPerSecond },
+        swimWalk: speed.swimSourceUnitsPerSecond, swimRun: speed.swimSourceUnitsPerSecond,
+        ...(player.moveMultiplier === undefined ? {} : { nonAttackSpeedRate: player.moveMultiplier }) },
       collision: { radius: this.localCollision.radius, height: this.localCollision.height } });
   }
   private stopLocalMove(player: WorldEntity): void {
