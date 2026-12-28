@@ -16,8 +16,10 @@ from actors.npc_batch import NPC_PROFILE_PACK_ALGORITHM_VERSION, NPC_PROFILE_PAC
 from actors.npc_conversion import NPC_MODEL_ALGORITHM_VERSION, NPC_MODEL_STEP
 from native_assets import exact_export_of_reference
 from native_assets_lib.material_class_ancestry import MaterialClassResolver
-from native_assets_lib.material_name_load import (CLIENT_SKINS_TABLE_NAME, MATERIAL_NAME_LOAD_TABLE_NAMES, MaterialNameAbsentError,
-                                                  client_name_package_name, material_export_of_client_name)
+from native_assets_lib.material_name_load import (MaterialNameAbsentError, client_name_package_name, client_skins_of_name_load,
+                                                  material_export_of_client_name, request_bound_table_name,
+                                                  request_overrides_compact_to_client_skins, request_overrides_follow_client_name_load)
+from native_assets_lib.source_table_binding import material_overrides_by_slot
 from native_assets_lib.texture_package_118 import read_unreal_package
 from native_assets_lib.umodel_import_closure import UMODEL_PACKAGE_SUFFIXES
 from native_store.gap_rows import read_gap_rows
@@ -64,9 +66,12 @@ def exact_selection(packages, name):
     return export_selection(lambda: exact_export_of_reference(packages.package(client_name_package_name(name)), name))
 
 
+def client_name_export(packages, name):
+    return material_export_of_client_name(packages.package(client_name_package_name(name)), name, packages.material_class_resolver.is_material_class)
+
+
 def client_name_selection(packages, name):
-    return export_selection(lambda: material_export_of_client_name(packages.package(client_name_package_name(name)), name,
-                                                                   packages.material_class_resolver.is_material_class))
+    return export_selection(lambda: client_name_export(packages, name))
 
 
 def sealed_request_of_receipt(receipt):
@@ -74,31 +79,38 @@ def sealed_request_of_receipt(receipt):
     return config.get('request') or (config.get('generated') or {}).get('request')
 
 
-def request_material_names(request):
-    for part_index, part in enumerate(request.get('parts', [request])):
-        table = (part.get('sourceBinding') or {}).get('table')
-        for entry in part.get('materials', []):
-            slot_text, name = entry.split('=', 1)
-            yield part_index, int(slot_text), table, name
+def request_parts(request):
+    return enumerate(request.get('parts', [request]))
 
 
 def unit_material_selections(packages, unit_key, step, request):
     selections = []
-    for part_index, slot, table, name in request_material_names(request):
-        old = exact_selection(packages, name)
-        new = client_name_selection(packages, name) if table in MATERIAL_NAME_LOAD_TABLE_NAMES else old
-        selections.append({'unitKey': unit_key, 'step': step, 'part': part_index, 'slot': slot, 'table': table, 'name': name,
-                           'old': old, 'new': new})
+    for part_index, part in request_parts(request):
+        follows_client_name_load = request_overrides_follow_client_name_load(part)
+        table = request_bound_table_name(part)
+        for slot, name in sorted(material_overrides_by_slot(part.get('materials', [])).items()):
+            old = exact_selection(packages, name)
+            new = client_name_selection(packages, name) if follows_client_name_load else old
+            selections.append({'unitKey': unit_key, 'step': step, 'part': part_index, 'slot': slot, 'table': table, 'name': name,
+                               'old': old, 'new': new})
     return selections
 
 
-def client_skins_difference(unit_key, selections):
-    npcgrp_selections = [selection for selection in selections if selection['table'] == CLIENT_SKINS_TABLE_NAME]
-    absent = [selection['name'] for selection in npcgrp_selections if 'absent' in selection['new']]
-    if not absent:
-        return None
-    return {'unitKey': unit_key, 'skinsTableIndices': [selection['slot'] for selection in npcgrp_selections if 'absent' not in selection['new']],
-            'absentNames': absent}
+def client_skins_differences(packages, unit_key, request):
+    differences = []
+    for part_index, part in request_parts(request):
+        if not request_overrides_compact_to_client_skins(part):
+            continue
+        try:
+            client_skins = client_skins_of_name_load(material_overrides_by_slot(part.get('materials', [])),
+                                                     lambda name: client_name_export(packages, name))
+        except ValueError as error:
+            differences.append({'unitKey': unit_key, 'part': part_index, 'skinsRefused': str(error)})
+            continue
+        if client_skins.limitations:
+            differences.append({'unitKey': unit_key, 'part': part_index, 'skinsTableIndices': list(client_skins.table_indices),
+                                'skinsLimitations': list(client_skins.limitations)})
+    return differences
 
 
 def sealed_receipts_of_step(work_root, step, algorithm_version):
@@ -150,9 +162,7 @@ def dry_run_client_name_load(project_root, lane_name, packages, model_unit_key_p
             unit_selections = unit_material_selections(packages, receipt['unitKey'], step, request)
             selections += unit_selections
             differences += [selection for selection in unit_selections if selection['old'] != selection['new']]
-            skins_difference = client_skins_difference(receipt['unitKey'], unit_selections)
-            if skins_difference:
-                differences.append(skins_difference)
+            differences += client_skins_differences(packages, receipt['unitKey'], request)
     model_report = model_unit_report(model_unit_key_prefix, selections)
     return {'materialNames': len(selections), 'differences': differences, 'model': model_report,
             'profiles': profile_pack_reports(project_root, lane_name, work_root, npc_ids, model_report)}

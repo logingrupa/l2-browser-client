@@ -24,8 +24,8 @@ from native_assets_lib.animation import add_animations
 from native_assets_lib.rigid import RIGID_ATTACHMENT_FIELD, ROOT_PART_FIELD, attach_rigid_head_parts, is_root_rigid
 from native_assets_lib.weights import restore_native_weights
 from native_assets_lib.material_class_ancestry import MaterialClassResolver
-from native_assets_lib.material_name_load import (CLIENT_SKINS_TABLE_NAME, client_name_package_name, client_skins_of_name_load,
-                                                  material_export_of_client_name, request_overrides_follow_client_name_load)
+from native_assets_lib.material_name_load import (client_name_package_name, client_skins_of_name_load, material_export_of_client_name,
+                                                  request_overrides_compact_to_client_skins, request_overrides_follow_client_name_load)
 from native_assets_lib.static_materials import native_static_materials
 from native_assets_lib.source_table_binding import material_overrides_by_slot, verify_source_table_binding
 from native_assets_lib.texture_mips import UnsupportedTextureSource
@@ -471,7 +471,7 @@ class Converter:
         overrides = material_overrides_by_slot(request.get('materials', []))
         evidence = self.verify_binding(request) if request.get('sourceBinding') else None
         client_skins = None
-        if evidence and evidence['table'] == CLIENT_SKINS_TABLE_NAME:
+        if evidence and request_overrides_compact_to_client_skins(request):
             client_skins = client_skins_of_name_load(overrides, self.material_export_and_package_of_client_name)
             overrides = client_skins.overrides_by_skins_slot(overrides)
             evidence = {**evidence, 'slotBindings': client_skins.slot_bindings_with_skins_slots(evidence['slotBindings'])}

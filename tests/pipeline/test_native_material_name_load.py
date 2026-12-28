@@ -5,7 +5,7 @@ from material_name_load_fixture import (fixture_package, material_export, read_s
                                         survey_packages_by_file)
 from native_assets import exact_export_of_reference
 from native_assets_lib.material_name_load import (MATERIAL_NAME_LOAD_TABLE_NAMES, MaterialNameAbsentError, material_export_of_client_name,
-                                                  request_overrides_follow_client_name_load)
+                                                  request_overrides_compact_to_client_skins, request_overrides_follow_client_name_load)
 from native_store.dry_run_client_name_load import LockEqualClientPackages
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, require_reference_client
 
@@ -94,6 +94,12 @@ class MaterialNameLoadTableGateTests(unittest.TestCase):
             self.assertTrue(request_overrides_follow_client_name_load({'sourceBinding': {'table': table}}), table)
         self.assertFalse(request_overrides_follow_client_name_load({'materials': ['0=MFighter.Hair.MFighter_m000_t00_m00_bh']}))
         self.assertFalse(request_overrides_follow_client_name_load({'sourceBinding': {'table': 'staticmesh'}}))
+
+    def test_only_an_npcgrp_bound_request_compacts_its_overrides_to_client_skins(self):
+        self.assertTrue(request_overrides_compact_to_client_skins({'sourceBinding': {'table': 'npcgrp'}}))
+        for table in ('armorgrp', 'weapongrp', 'chargrp', 'staticmesh'):
+            self.assertFalse(request_overrides_compact_to_client_skins({'sourceBinding': {'table': table}}), table)
+        self.assertFalse(request_overrides_compact_to_client_skins({'materials': ['0=MFighter.Hair.MFighter_m000_t00_m00_bh']}))
 
 
 @unittest.skipUnless(CONVERSION_CLIENT_ROOT.is_dir() and REFERENCE_CLIENT_LOCK_PATH.is_file(),

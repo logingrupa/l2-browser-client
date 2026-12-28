@@ -95,8 +95,8 @@ class DryRunClientNameLoadTests(unittest.TestCase):
         tallum = changed[(TALLUM_UNIT_KEY, 'LineageWeaponsTex.tallum_blade_t00_wp')]
         self.assertIn('Object missing or ambiguous', tallum['old']['refused'])
         self.assertEqual((tallum['new']['exportIndex'], tallum['new']['class']), (822, 'Shader'))
-        self.assertEqual(changed[(FARHITE_UNIT_KEY, None)], {'unitKey': FARHITE_UNIT_KEY, 'skinsTableIndices': [0, 2],
-                                                             'absentNames': [NPC_25527_TEXTURES[1]]})
+        self.assertEqual(changed[(FARHITE_UNIT_KEY, None)], {'unitKey': FARHITE_UNIT_KEY, 'part': 0, 'skinsTableIndices': [0, 2],
+                                                             'skinsLimitations': [f'material-name-absent:{NPC_25527_TEXTURES[1]}']})
 
     def test_the_model_unit_resolves_and_its_profiles_outside_the_pack_recipe_would_join(self):
         report = self.dry_run()

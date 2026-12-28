@@ -10,12 +10,14 @@ from material_name_load_fixture import class_chain_script_packages, fixture_pack
 from native_assets import Converter, sha
 from native_assets_lib.gltf import Document
 from native_assets_lib.material_class_ancestry import MaterialClassResolver
-from native_assets_lib.material_name_load import client_skins_of_name_load, material_export_of_client_name
+from native_assets_lib.material_name_load import MaterialNameAbsentError, client_skins_of_name_load, material_export_of_client_name
+from native_catalog.table_layouts.chargrp_table_layout import CHARGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
+from native_catalog.table_layouts.weapongrp_table_layout import WEAPONGRP_TABLE_LAYOUT
 from reference_client_lock_fixture import lock_client_as_reference_root
 
 ONE_PIXEL_PNG = b'\x89PNG\r\n\x1a\n' + b'fixture one-pixel payload'
-NPCGRP_SOURCE_BYTES = b'arbitrary npcgrp bytes'
+BOUND_TABLE_SOURCE_BYTES = b'arbitrary bound table bytes'
 SCRIPT_PACKAGES = class_chain_script_packages(read_survey_names()['classes']['material'])
 MAGEGUILD_GROUP = 'improved_model_npc_01.a_mageguild_master_MHuman_re'
 MAGEGUILD_PACKAGE = fixture_package('improved_model_npc_01', [
@@ -56,6 +58,11 @@ SELF_LINKED_SHADER = material_export('ShaderPkg.Group.Loop', 'Shader', 5)
 IMPORTED_DIFFUSE_PATH = 'OtherTex.Group.Diffuse'
 IMPORTING_SHADER = material_export('ShaderPkg.Group.Skin', 'Shader', 1)
 NO_LINK_SHADER = material_export('ShaderPkg.Group.Bare', 'Shader', 2)
+TALLUM_CLIENT_NAME = 'LinkTex.tallum_blade_t00_wp'
+ABSENT_LINK_CLIENT_NAME = 'LinkTex.tallum_blade_t09_wp'
+EXACT_MATERIAL_CLIENT_NAME = 'ExactMaterialTex.Skin'
+EXACT_MATERIAL_PACKAGE = fixture_package('ExactMaterialTex', [material_export('ExactMaterialTex.Group.Skin', 'Texture', 3),
+                                                              material_export('ExactMaterialTex.Other.Skin', 'Material', 9)])
 
 
 class PropertyReaderAtEnd:
@@ -85,7 +92,7 @@ SHADER_PACKAGE = package_with_properties(
 OTHER_TEXTURE_PACKAGE = fixture_package('OtherTex', [material_export(IMPORTED_DIFFUSE_PATH, 'Shader', 1), material_export(IMPORTED_DIFFUSE_PATH, 'Texture', 2)])
 FIXTURE_PACKAGES = {'improved_model_npc_01': MAGEGUILD_PACKAGE, 'LineageMonstersTex3': FARHITE_PACKAGE, 'LineageNpcsTexEV': ICE_SCULPTURE_PACKAGE,
                     'MFighter': MFIGHTER_PACKAGE, 'LineageWeaponsTex': GLOW_MODIFIER_PACKAGE, 'LinkTex': LINK_PACKAGE, 'ShaderPkg': SHADER_PACKAGE,
-                    'OtherTex': OTHER_TEXTURE_PACKAGE, **SCRIPT_PACKAGES}
+                    'OtherTex': OTHER_TEXTURE_PACKAGE, 'ExactMaterialTex': EXACT_MATERIAL_PACKAGE, **SCRIPT_PACKAGES}
 FIXTURE_RESOLVER = MaterialClassResolver(lambda class_object, package_name: SCRIPT_PACKAGES[package_name])
 
 
@@ -111,18 +118,20 @@ def section_dump(count):
     return ''.join(f'Sections[{index}] = {{ Material = None }}\n' for index in range(count))
 
 
-def synthetic_npcgrp_table(textures):
-    return {'schema': {'file': NPCGRP_TABLE_LAYOUT.layout_file, 'sha256': NPCGRP_TABLE_LAYOUT.layout_sha256,
-                       'clientLayoutEvidence': dict(NPCGRP_TABLE_LAYOUT.client_layout_evidence)},
-            'formatDefinitionPins': {NPCGRP_TABLE_LAYOUT.layout_file: NPCGRP_TABLE_LAYOUT.layout_sha256},
-            'sourceSha256': sha(NPCGRP_SOURCE_BYTES), 'decodedSha256': sha(b'synthetic decoded npcgrp'),
-            'data': {'npc': [{'npc_id': 1, 'mesh_name': 'Fixture.mesh', 'texture_name': [{'param_texture_name': texture} for texture in textures]}]}}
+def synthetic_bound_table(layout, textures):
+    schema = {'file': layout.layout_file, 'sha256': layout.layout_sha256}
+    if layout.client_layout_evidence is not None:
+        schema['clientLayoutEvidence'] = dict(layout.client_layout_evidence)
+    return {'schema': schema,
+            'formatDefinitionPins': {layout.layout_file: layout.layout_sha256},
+            'sourceSha256': sha(BOUND_TABLE_SOURCE_BYTES), 'decodedSha256': sha(b'synthetic decoded ' + layout.name.encode()),
+            'data': {layout.name: [{'mesh_name': 'Fixture.mesh', 'texture_name': [{'param_texture_name': texture} for texture in textures]}]}}
 
 
-def npcgrp_request(textures):
+def bound_table_request(layout, textures):
     return {'package': 'Fixture', 'object': 'mesh', 'materials': [f'{slot}={texture}' for slot, texture in enumerate(textures)],
-            'sourceBinding': {'table': 'npcgrp', 'sourceSha256': sha(NPCGRP_SOURCE_BYTES), 'meshPath': ['npc', 0, 'mesh_name'],
-                              'slotBindings': [{'slot': slot, 'texturePath': ['npc', 0, 'texture_name', slot, 'param_texture_name']}
+            'sourceBinding': {'table': layout.name, 'sourceSha256': sha(BOUND_TABLE_SOURCE_BYTES), 'meshPath': [layout.name, 0, 'mesh_name'],
+                              'slotBindings': [{'slot': slot, 'texturePath': [layout.name, 0, 'texture_name', slot, 'param_texture_name']}
                                                for slot in range(len(textures))]}}
 
 
@@ -133,7 +142,8 @@ class ConverterFixtureTestCase(unittest.TestCase):
         self.root = Path(directory.name)
         client = self.root / 'source'
         (client / 'system').mkdir(parents=True)
-        (client / 'system' / 'npcgrp.dat').write_bytes(NPCGRP_SOURCE_BYTES)
+        for layout in (NPCGRP_TABLE_LAYOUT, WEAPONGRP_TABLE_LAYOUT, CHARGRP_TABLE_LAYOUT):
+            (client / 'system' / f'{layout.name}.dat').write_bytes(BOUND_TABLE_SOURCE_BYTES)
         lock_client_as_reference_root(self, client)
         tool = self.root / 'tool.exe'
         tool.write_bytes(b'not executed by the material binding tests')
@@ -239,24 +249,52 @@ class ClientSkinsTests(unittest.TestCase):
 
 
 class ModelPartClientSkinsTests(ConverterFixtureTestCase):
-    def test_an_npcgrp_part_records_its_skins_slots_table_indices_and_skins_limitations(self):
-        self.converter.bound_tables_by_name = {NPCGRP_TABLE_LAYOUT.name: synthetic_npcgrp_table(NPC_25527_TEXTURES)}
-        gltf = section_document(self.work, 3)
+    def model_part_of_bound_textures(self, layout, textures):
+        self.converter.bound_tables_by_name = {layout.name: synthetic_bound_table(layout, textures)}
+        gltf = section_document(self.work, len(textures))
         mesh_package = fixture_package('Fixture', [])
         mesh_package.source_hash = sha(b'fixture mesh package')
-        run = lambda work, path, item, operation='export': section_dump(3) if operation == 'dump' else ''
-        with (patch.object(Converter, 'run', side_effect=run), patch.object(Converter, 'exported', return_value=gltf),
-              patch.object(Converter, 'material_texture_of_export',
-                           side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + ([],))):
+        run = lambda work, path, item, operation='export': section_dump(len(textures)) if operation == 'dump' else ''
+        with patch.object(Converter, 'run', side_effect=run), patch.object(Converter, 'exported', return_value=gltf):
             _, metadata, limitations, _, _, _ = self.converter.model_part(
-                self.work, npcgrp_request(NPC_25527_TEXTURES), mesh_package,
+                self.work, bound_table_request(layout, textures), mesh_package,
                 {'object': 'Fixture.mesh', 'name': 'mesh', 'className': 'Mesh'}, Path('Fixture.fixture'))
+        return metadata, limitations
+
+    def test_an_npcgrp_part_records_its_skins_slots_table_indices_and_skins_limitations(self):
+        with patch.object(Converter, 'material_texture_of_export',
+                          side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + ([],)):
+            metadata, limitations = self.model_part_of_bound_textures(NPCGRP_TABLE_LAYOUT, NPC_25527_TEXTURES)
         self.assertEqual([slot['tableIndex'] for slot in metadata['materialSlots']], [0, 2, None])
         self.assertEqual([slot.get('texture') for slot in metadata['materialSlots']],
                          ['LineageMonstersTex3.ancien_farhite.ancien_farhite_t00', 'LineageMonstersTex3.ancien_farhite.ancien_farhite_t02_wp', None])
         self.assertEqual([entry['skinsSlot'] for entry in metadata['sourceBinding']['slotBindings']], [0, None, 1])
         self.assertIn('material-name-absent:LineageMonstersTex3..ancien_farhite_t02', limitations)
         self.assertIn('section-without-skins-entry-draw-unchecked:2', limitations)
+
+    def test_weapongrp_and_chargrp_parts_load_a_present_name_by_the_client_name_load_without_skins_compaction(self):
+        for layout in (WEAPONGRP_TABLE_LAYOUT, CHARGRP_TABLE_LAYOUT):
+            with self.subTest(table=layout.name):
+                metadata, limitations = self.model_part_of_bound_textures(layout, (TALLUM_CLIENT_NAME,))
+                slot = metadata['materialSlots'][0]
+                self.assertEqual((slot['texture'], [(node['object'], node['class']) for node in slot['nativeMaterialGraph']]),
+                                 (TALLUM_DIFFUSE['object'], [(TALLUM_SHADER['object'], 'Shader')]))
+                self.assertNotIn('tableIndex', slot)
+                self.assertNotIn('skinsSlot', metadata['sourceBinding']['slotBindings'][0])
+                self.assertFalse([limitation for limitation in limitations if limitation.startswith('material-name-absent:')])
+
+    def test_weapongrp_and_chargrp_parts_refuse_an_absent_name_instead_of_compacting_past_it(self):
+        for layout in (WEAPONGRP_TABLE_LAYOUT, CHARGRP_TABLE_LAYOUT):
+            with self.subTest(table=layout.name):
+                with self.assertRaises(MaterialNameAbsentError) as raised:
+                    self.model_part_of_bound_textures(layout, (TALLUM_CLIENT_NAME, ABSENT_LINK_CLIENT_NAME))
+                self.assertEqual(str(raised.exception), f'Material name absent in package: {ABSENT_LINK_CLIENT_NAME}')
+
+    def test_weapongrp_and_chargrp_parts_refuse_a_name_that_loads_an_export_of_exact_class_material(self):
+        for layout in (WEAPONGRP_TABLE_LAYOUT, CHARGRP_TABLE_LAYOUT):
+            with self.subTest(table=layout.name), self.assertRaisesRegex(
+                    ValueError, f'Material export of exact class Material is unported: {EXACT_MATERIAL_CLIENT_NAME}'):
+                self.model_part_of_bound_textures(layout, (EXACT_MATERIAL_CLIENT_NAME,))
 
 
 class UmodelClassArgumentTests(unittest.TestCase):

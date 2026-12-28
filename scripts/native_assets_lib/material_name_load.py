@@ -25,9 +25,17 @@ def client_name_object_name(name):
     return name.rsplit('.', 1)[-1]
 
 
-def request_overrides_follow_client_name_load(request):
+def request_bound_table_name(request):
     binding = request.get('sourceBinding')
-    return binding is not None and binding['table'] in MATERIAL_NAME_LOAD_TABLE_NAMES
+    return None if binding is None else binding['table']
+
+
+def request_overrides_follow_client_name_load(request):
+    return request_bound_table_name(request) in MATERIAL_NAME_LOAD_TABLE_NAMES
+
+
+def request_overrides_compact_to_client_skins(request):
+    return request_bound_table_name(request) == CLIENT_SKINS_TABLE_NAME
 
 
 def material_export_of_client_name(package, name, is_material_class):
