@@ -7,9 +7,9 @@ MAXIMUM_MATERIAL_GRAPH_EXPORTS = 16
 
 
 class UnsupportedMaterialAdapter(ValueError):
-    def __init__(self, class_name, object_name):
+    def __init__(self, class_name, object_name, export_index):
         super().__init__(f'No diffuse material adapter for {class_name}: {object_name}')
-        self.class_name, self.object_name = class_name, object_name
+        self.class_name, self.object_name, self.export_index = class_name, object_name, export_index
 
 
 class MaterialLoader:
@@ -46,15 +46,16 @@ class MaterialLoader:
         visited.add(export_identity)
         if item['className'] == 'Texture':
             payload, properties, qualified = self.converter.texture_of_export(work, path, package, item)
-            return payload, properties, qualified, []
+            return payload, properties, qualified, item['exportIndex'], []
         if item['className'] not in ('Shader', 'FinalBlend'):
-            raise UnsupportedMaterialAdapter(item['className'], item['object'])
+            raise UnsupportedMaterialAdapter(item['className'], item['object'], item['exportIndex'])
         records, reader = package.properties(item)
         properties = {entry['name']: entry.get('value', {'rawHex': entry['payloadHex']}) for entry in records}
         link = properties.get('Diffuse' if item['className'] == 'Shader' else 'Material')
         if not isinstance(link, dict) or not link.get('index'):
             raise ValueError(f'Native material has no explicit diffuse/material reference: {item["object"]}')
-        payload, texture_properties, qualified, graph = self.material_texture_of_export(
+        payload, texture_properties, qualified, texture_export_index, graph = self.material_texture_of_export(
             work, *self.material_link_export(path, package, link['index']), visited)
-        graph.insert(0, {'object': item['object'], 'class': item['className'], 'properties': records, 'trailingHex': reader.take(reader.end - reader.position).hex()})
-        return payload, texture_properties, qualified, graph
+        graph.insert(0, {'object': item['object'], 'exportIndex': item['exportIndex'], 'class': item['className'], 'properties': records,
+                         'trailingHex': reader.take(reader.end - reader.position).hex()})
+        return payload, texture_properties, qualified, texture_export_index, graph

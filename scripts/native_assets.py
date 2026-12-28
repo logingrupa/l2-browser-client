@@ -376,9 +376,9 @@ class Converter:
                                             if overrides_follow_client_name_load and index in overrides
                                             else self.material_loader.material_texture_of_reference)
                 try:
-                    payload, properties, qualified, graph = material_texture_of_name(work, reference)
+                    payload, properties, qualified, texture_export_index, graph = material_texture_of_name(work, reference)
                 except UnsupportedMaterialAdapter as unsupported:
-                    unsupported_adapter = {'class': unsupported.class_name, 'object': unsupported.object_name}
+                    unsupported_adapter = {'class': unsupported.class_name, 'object': unsupported.object_name, 'exportIndex': unsupported.export_index}
             if unsupported_adapter:
                 write_magenta_diagnostic_material(material, f'UNSUPPORTED_MATERIAL_ADAPTER_SLOT_{index}',
                     {'binding': provenance, 'nativeRuntimeStatus': UNSUPPORTED_DIAGNOSTIC_RUNTIME_STATUS, 'unsupportedMaterialAdapter': unsupported_adapter})
@@ -401,7 +401,7 @@ class Converter:
                     limitations.append(f'Material slot {index} {node["object"]}: diffuse/alpha/two-sided preview only; native {node["class"]} blending, specular and environment mapping remain authored metadata.')
                 if properties.get('bAlphaTexture') is True:
                     limitations.append(f'Material slot {index} has bAlphaTexture; native blend/shader behavior is not recovered.')
-                slot.update(texture=qualified, textureSha256=sha(payload), properties=properties, sourceReference=reference, nativeMaterialGraph=graph)
+                slot.update(texture=qualified, textureExportIndex=texture_export_index, textureSha256=sha(payload), properties=properties, sourceReference=reference, nativeMaterialGraph=graph)
             else:
                 write_magenta_diagnostic_material(material, f'UNBOUND_SOURCE_SLOT_{index}', {'unboundSourceMaterial': original})
                 limitations.append(f'Material slot {index}: {original}. Magenta diagnostic preview; native skin assignment has not been resolved.')

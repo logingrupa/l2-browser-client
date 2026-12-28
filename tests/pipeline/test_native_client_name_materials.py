@@ -173,7 +173,7 @@ class ConverterFixtureTestCase(unittest.TestCase):
 class MaterialOverrideGateTests(ConverterFixtureTestCase):
     def chosen_export_index(self, name, follow_client_name_load):
         with patch.object(MaterialLoader, 'material_texture_of_export',
-                          side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + ([],)):
+                          side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + (item['exportIndex'], [])):
             self.materials_of_overrides({0: name}, follow_client_name_load)
         return self.chosen_exports[-1]['exportIndex']
 
@@ -192,24 +192,25 @@ class MaterialOverrideGateTests(ConverterFixtureTestCase):
 
     def test_a_glow_modifier_winner_stays_the_unsupported_adapter_magenta_slot(self):
         slots, limitations = self.materials_of_overrides({0: 'LineageWeaponsTex.doom_hammer_t01_wp'}, True)
-        adapter = {'class': 'GlowModifier', 'object': 'LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp'}
+        adapter = {'class': 'GlowModifier', 'object': 'LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp', 'exportIndex': 1116}
         self.assertEqual(slots[0]['unsupportedMaterialAdapter'], adapter)
         self.assertIn('material-adapter-unsupported:GlowModifier:LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp', limitations)
 
 
 class MaterialLinkTests(ConverterFixtureTestCase):
     def test_a_positive_diffuse_index_links_that_export_of_the_same_package(self):
-        _, _, qualified, graph = self.converter.material_loader.material_texture_of_export(self.work, Path('LinkTex.fixture'), LINK_PACKAGE, TALLUM_SHADER)
-        self.assertEqual((qualified, self.chosen_exports[-1]['exportIndex']), (TALLUM_DIFFUSE['object'], 52))
-        self.assertEqual([(node['object'], node['class']) for node in graph], [(TALLUM_SHADER['object'], 'Shader')])
+        _, _, qualified, texture_export_index, graph = self.converter.material_loader.material_texture_of_export(
+            self.work, Path('LinkTex.fixture'), LINK_PACKAGE, TALLUM_SHADER)
+        self.assertEqual((qualified, texture_export_index, self.chosen_exports[-1]['exportIndex']), (TALLUM_DIFFUSE['object'], 52, 52))
+        self.assertEqual([(node['object'], node['exportIndex'], node['class']) for node in graph], [(TALLUM_SHADER['object'], 822, 'Shader')])
 
     def test_a_negative_diffuse_index_links_the_import_by_its_full_path_and_class(self):
-        _, _, qualified, _ = self.converter.material_loader.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, IMPORTING_SHADER)
+        _, _, qualified, _, _ = self.converter.material_loader.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, IMPORTING_SHADER)
         self.assertEqual((qualified, self.chosen_exports[-1]['exportIndex'], self.chosen_exports[-1]['className']),
                          (IMPORTED_DIFFUSE_PATH, 2, 'Texture'))
 
     def test_a_final_blend_links_the_texture_that_shares_its_full_path_and_a_self_link_stays_a_cycle(self):
-        _, _, qualified, graph = self.converter.material_loader.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, SAME_PATH_FINAL_BLEND)
+        _, _, qualified, _, graph = self.converter.material_loader.material_texture_of_export(self.work, Path('ShaderPkg.fixture'), SHADER_PACKAGE, SAME_PATH_FINAL_BLEND)
         self.assertEqual((qualified, self.chosen_exports[-1]['exportIndex'], [node['class'] for node in graph]),
                          (SAME_PATH_TEXTURE['object'], 3, ['FinalBlend']))
         with self.assertRaisesRegex(ValueError, 'Cyclic or excessive native material graph'):
@@ -264,7 +265,7 @@ class ModelPartClientSkinsTests(ConverterFixtureTestCase):
 
     def test_an_npcgrp_part_records_its_skins_slots_table_indices_and_skins_limitations(self):
         with patch.object(MaterialLoader, 'material_texture_of_export',
-                          side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + ([],)):
+                          side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + (item['exportIndex'], [])):
             metadata, limitations = self.model_part_of_bound_textures(NPCGRP_TABLE_LAYOUT, NPC_25527_TEXTURES)
         self.assertEqual([slot['tableIndex'] for slot in metadata['materialSlots']], [0, 2, None])
         self.assertEqual([slot.get('texture') for slot in metadata['materialSlots']],
@@ -278,8 +279,9 @@ class ModelPartClientSkinsTests(ConverterFixtureTestCase):
             with self.subTest(table=layout.name):
                 metadata, limitations = self.model_part_of_bound_textures(layout, (TALLUM_CLIENT_NAME,))
                 slot = metadata['materialSlots'][0]
-                self.assertEqual((slot['texture'], [(node['object'], node['class']) for node in slot['nativeMaterialGraph']]),
-                                 (TALLUM_DIFFUSE['object'], [(TALLUM_SHADER['object'], 'Shader')]))
+                self.assertEqual((slot['texture'], slot['textureExportIndex'], [(node['object'], node['exportIndex'], node['class'])
+                                                                                for node in slot['nativeMaterialGraph']]),
+                                 (TALLUM_DIFFUSE['object'], 52, [(TALLUM_SHADER['object'], 822, 'Shader')]))
                 self.assertNotIn('tableIndex', slot)
                 self.assertNotIn('skinsSlot', metadata['sourceBinding']['slotBindings'][0])
                 self.assertFalse([limitation for limitation in limitations if limitation.startswith('material-name-absent:')])

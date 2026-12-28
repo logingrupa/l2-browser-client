@@ -1,0 +1,46 @@
+{
+  "file": "LineageWeaponsTex.utx",
+  "packageVersion": 123,
+  "licensee": 28,
+  "exports": [
+    {"name": "tallum_blade", "class": "Core.Package", "properties": []},
+    {"name": "dragon_flame_head", "class": "Core.Package", "properties": []},
+    {
+      "name": "tallum_blade_t00_sp",
+      "class": "Engine.Texture",
+      "exportIndex": 52,
+      "tailHex": "0102030405",
+      "properties": [{"name": "USize", "int": 256}, {"name": "Format", "byte": 3}]
+    },
+    {
+      "name": "dragon_flame_head_t00_wp",
+      "class": "Engine.Texture",
+      "outer": "dragon_flame_head",
+      "exportIndex": 71,
+      "tailHex": "0102030405",
+      "properties": [{"name": "USize", "int": 256}, {"name": "Format", "byte": 3}]
+    },
+    {
+      "name": "tallum_blade_t00_wp",
+      "class": "Engine.Shader",
+      "outer": "tallum_blade",
+      "exportIndex": 822,
+      "properties": [{"name": "Diffuse", "object": "tallum_blade_t00_sp"}]
+    },
+    {
+      "name": "tallum_blade_t00_wp",
+      "class": "Engine.Texture",
+      "outer": "tallum_blade",
+      "exportIndex": 963,
+      "tailHex": "0102030405",
+      "properties": [{"name": "USize", "int": 256}, {"name": "Format", "byte": 3}]
+    },
+    {
+      "name": "dragon_flame_head_t00_wp",
+      "class": "Engine.FinalBlend",
+      "outer": "dragon_flame_head",
+      "exportIndex": 1109,
+      "properties": []
+    }
+  ]
+}

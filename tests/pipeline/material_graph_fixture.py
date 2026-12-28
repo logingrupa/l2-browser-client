@@ -11,6 +11,8 @@ MATERIAL_GRAPH_FIXTURE_ROOT = Path(__file__).resolve().parents[1] / 'fixtures' /
 PROPERTY_SIZE_CODES = {1: 0, 2: 1, 4: 2, 12: 3, 16: 4}
 ARRAY_INDEX_FLAG = 128
 BOOL_TRUE_FLAG = 128
+PADDING_EXPORT_NAME_PREFIX = 'PaddingExport'
+PADDING_EXPORT_CLASS = 'Core.Package'
 
 
 def compact(value):
@@ -95,15 +97,28 @@ def encoded_property(tables, export_indexes, record):
     return encoded + payload
 
 
+def fixture_exports_at_their_export_indexes(fixture_exports):
+    placed = []
+    for export in fixture_exports:
+        while len(placed) + 1 < export.get('exportIndex', len(placed) + 1):
+            placed.append({'name': f'{PADDING_EXPORT_NAME_PREFIX}{len(placed) + 1}', 'class': PADDING_EXPORT_CLASS, 'properties': []})
+        if export.get('exportIndex', len(placed) + 1) != len(placed) + 1:
+            raise ValueError(f'synthetic export {export["name"]} names an export index that an earlier export holds')
+        placed.append(export)
+    return placed
+
+
 def build_synthetic_material_package(fixture_name):
     fixture = json.loads((MATERIAL_GRAPH_FIXTURE_ROOT / fixture_name).read_text(encoding='utf-8'))
     tables = SyntheticPackageTables()
-    export_indexes = {export['name']: index for index, export in enumerate(fixture['exports'], 1)}
+    fixture_exports = fixture_exports_at_their_export_indexes(fixture['exports'])
+    export_indexes = {export['name']: index for index, export in enumerate(fixture_exports, 1)}
     data, exports = bytearray(), []
-    for index, export in enumerate(fixture['exports'], 1):
+    for index, export in enumerate(fixture_exports, 1):
         body = b''.join(encoded_property(tables, export_indexes, record) for record in export['properties'])
         body += compact(tables.name_index('None')) + bytes.fromhex(export.get('tailHex', ''))
-        exports.append({'exportIndex': index, 'classIndex': tables.class_import(export['class']), 'superIndex': 0, 'outerIndex': 0,
+        exports.append({'exportIndex': index, 'classIndex': tables.class_import(export['class']), 'superIndex': 0,
+                        'outerIndex': export_indexes[export['outer']] if 'outer' in export else 0,
                         'name': export['name'], 'flags': 0, 'size': len(body), 'offset': len(data)})
         tables.name_index(export['name'])
         data += body

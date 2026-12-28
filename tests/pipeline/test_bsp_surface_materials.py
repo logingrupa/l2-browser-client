@@ -32,7 +32,7 @@ def blend_root_program(class_name, field_name, members, ordinal):
 
 
 class SurfaceMaterialTests(unittest.TestCase):
-    def textured_surface_outcome(self, convert_texture, bake_material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, []),
+    def textured_surface_outcome(self, convert_texture, bake_material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, 1, []),
                                  identity=TEXTURED_MATERIAL):
         map_sources = SyntheticMapSources(build_synthetic_material_package(TEXTURED_MATERIAL_FIXTURE))
         converted_references = []

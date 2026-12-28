@@ -9,6 +9,7 @@ from native_assets_lib.material_program import derive_material_program
 from native_assets_lib.material_resources import write_material_program_record
 from native_assets_lib.texture_png_alpha import texture_source_or_unsupported
 from native_catalog.ue2 import FormatError
+from native_store.catalog_writer import MATERIAL_EXPORT_INDEX_SEPARATOR
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
 from native_store.store_paths import StorePathError, lane_store_root, lane_work_root
 from world.class_default_reads import kept_material_class_defaults
@@ -54,12 +55,31 @@ def material_package_paths(map_sources, identities):
     return sorted({paths[0] for identity in identities if len(paths := map_sources.paths.get(identity.split('.')[0].casefold(), [])) == 1})
 
 
-def resolve_material_export(map_sources, identity):
-    candidates = map_sources.paths.get(identity.split('.')[0].casefold(), [])
+def material_package_and_exports_at_path(map_sources, path):
+    candidates = map_sources.paths.get(path.split('.')[0].casefold(), [])
     if len(candidates) != 1:
-        raise FormatError(f'material package missing or ambiguous: {identity}')
+        raise FormatError(f'material package missing or ambiguous: {path}')
     package = map_sources.get(candidates[0])
-    matches = [item for item in package.exports if item['object'].casefold() == identity.casefold()]
+    return package, [item for item in package.exports if item['object'].casefold() == path.casefold()]
+
+
+def material_source_identity(map_sources, path, export_index):
+    if export_index is None:
+        return path
+    try:
+        _, matches = material_package_and_exports_at_path(map_sources, path)
+    except FormatError:
+        return path
+    if [item['exportIndex'] for item in matches] == [export_index]:
+        return path
+    return f'{path}{MATERIAL_EXPORT_INDEX_SEPARATOR}{export_index}'
+
+
+def resolve_material_export(map_sources, identity):
+    path, separator, export_index_text = identity.partition(MATERIAL_EXPORT_INDEX_SEPARATOR)
+    package, matches = material_package_and_exports_at_path(map_sources, path)
+    if separator:
+        matches = [item for item in matches if str(item['exportIndex']) == export_index_text]
     if len(matches) != 1:
         raise FormatError(f'material export missing or ambiguous: {identity}')
     return package, matches[0]

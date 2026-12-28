@@ -1,6 +1,7 @@
 import io
 import json
 import re
+from typing import NamedTuple
 import zipfile
 
 from native_assets import implementation_hash
@@ -17,7 +18,8 @@ from native_store.store_paths import confined_child_path, lane_store_root, lane_
 from native_store.unit_ledger import UnitLedger, locked_input_records
 from native_store.catalog_record_replacement import catalog_with_records_replaced
 from world.map_sources import MapSources
-from world.surface_material_programs import WorldMaterialSources, material_package_paths, material_program_outcome, program_root_is_ported
+from world.surface_material_programs import (WorldMaterialSources, material_package_paths, material_program_outcome, material_source_identity,
+                                             program_root_is_ported)
 
 ACTORS_LANE_NAME = 'actors'
 MATERIAL_PROGRAMS_STEP = 'material-programs'
@@ -55,36 +57,49 @@ def provenance_material_slots(metadata, label):
     return [slot for part in parts for slot in part.get('materialSlots', [])]
 
 
-def model_slot_source_objects(store_root, model_record):
+class SlotMaterialExport(NamedTuple):
+    object: str
+    export_index: int | None
+
+
+def model_slot_material_exports(store_root, model_record):
     label = f'actor model {model_record["id"]}'
     archive_bytes = confined_child_path(store_root, model_record['archive'].removeprefix(NATIVE_RESOURCE_PREFIX)).read_bytes()
     if sha256_hex(archive_bytes) != model_record['archiveSha256']:
         raise ActorMaterialProgramError(f'{label} archive differs from its SHA-256 {model_record["archiveSha256"]}')
     with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
         metadata = json.loads(archive.read(PROVENANCE_FILE_NAME))['metadata']
-    source_objects = []
+    material_exports = []
     for slot in provenance_material_slots(metadata, label):
-        material_object = resolved_slot_material_object(slot)
-        if material_object is not None and not (isinstance(material_object, str) and UE2_OBJECT_PATH_PATTERN.fullmatch(material_object)):
+        material_object, export_index = resolved_slot_material_export(slot)
+        if material_object is None:
+            material_exports.append(None)
+            continue
+        if not (isinstance(material_object, str) and UE2_OBJECT_PATH_PATTERN.fullmatch(material_object)):
             raise ActorMaterialProgramError(f'{label} names a slot material that is no qualified object name: {material_object!r}')
-        source_objects.append(material_object)
-    return source_objects
+        if export_index is not None and not (type(export_index) is int and export_index > 0):
+            raise ActorMaterialProgramError(f'{label} names slot material {material_object} at an export index that is no export: {export_index!r}')
+        material_exports.append(SlotMaterialExport(material_object, export_index))
+    return material_exports
 
 
-def resolved_slot_material_object(slot):
+def resolved_slot_material_export(slot):
     if slot.get('unsupportedMaterialAdapter'):
-        return slot['unsupportedMaterialAdapter'].get('object')
+        adapter = slot['unsupportedMaterialAdapter']
+        return adapter.get('object'), adapter.get('exportIndex')
     if slot.get('nativeMaterialGraph'):
-        return slot['nativeMaterialGraph'][0].get('object')
-    return slot.get('texture')
+        root = slot['nativeMaterialGraph'][0]
+        return root.get('object'), root.get('exportIndex')
+    return slot.get('texture'), slot.get('textureExportIndex')
 
 
-def actor_material_object_inventory(store_root, model_records):
+def actor_material_object_inventory(store_root, model_records, map_sources):
     identities = {}
     for model_record in model_records:
-        for material_object in model_slot_source_objects(store_root, model_record):
-            if material_object is not None:
-                identities.setdefault(material_object.casefold(), material_object)
+        for material_export in model_slot_material_exports(store_root, model_record):
+            if material_export is not None:
+                identity = material_source_identity(map_sources, *material_export)
+                identities.setdefault(identity.casefold(), identity)
     return sorted(identities.values(), key=lambda identity: (identity.casefold(), identity))
 
 
@@ -191,8 +206,9 @@ def publish_material_program_records(store_root, records):
 def convert_actor_material_programs(project_root, client_root, converter, store_root, preflight, limit=None, catalog_key=None):
     catalog, _ = read_store_catalog(store_root)
     model_records = catalog['models'] if catalog_key is None else model_records_of_catalog_key(store_root, catalog, catalog_key)
-    source_objects = actor_material_object_inventory(store_root, model_records)
-    units = ActorMaterialProgramUnits(project_root, actor_material_sources(client_root, project_root, converter))
+    sources = actor_material_sources(client_root, project_root, converter)
+    source_objects = actor_material_object_inventory(store_root, model_records, sources.map_sources)
+    units = ActorMaterialProgramUnits(project_root, sources)
     pending = [source_object for source_object in source_objects if units.sealed_product(source_object) is None]
     outcomes = []
     try:

@@ -154,7 +154,7 @@ class PresentationFormatTests(unittest.TestCase):
         converter = object.__new__(Converter)
         package = type('PackageStub', (), {'imports': [{'object': 'Pkg.body', 'name': 'body', 'className': 'Shader'}, {'object': 'Pkg.eyes', 'name': 'eyes', 'className': 'FinalBlend'}], 'exports': []})()
         document = type('DocumentStub', (), {'data': {'materials': [{}, {}]}, 'image': lambda *args: 0})()
-        converter.material_loader = SimpleNamespace(material_texture_of_reference=lambda work, ref: (b'png', {}, ref, []))
+        converter.material_loader = SimpleNamespace(material_texture_of_reference=lambda work, ref: (b'png', {}, ref, 1, []))
         slots, _ = converter.materials(None, package, document, musveren_style_material_dump, {})
         self.assertEqual([slot['sourceReference'] for slot in slots], ['Pkg.body', 'Pkg.eyes'])
 

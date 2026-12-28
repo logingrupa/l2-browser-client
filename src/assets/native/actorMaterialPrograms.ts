@@ -2,7 +2,7 @@ import type { AssetPackage } from "../package/readAssetPackage";
 import { readActorModelProvenanceMetadata } from "./actorModelProvenanceMetadata";
 import { hasExactKeys, isPlainRecord, nativeTileSha256Pattern } from "../../scene/world/nativeManifestRecordGuards";
 import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
-import { readMaterialProgramCatalogRecord, ue2ObjectPathPattern, type NativeMaterialProgramCatalogRecord } from "./nativeCatalogRecords";
+import { materialExportIndexSeparator, readMaterialProgramCatalogRecord, ue2ObjectPathPattern, type NativeMaterialProgramCatalogRecord } from "./nativeCatalogRecords";
 import type { NativeCatalog } from "./readNativeCatalog";
 
 export interface ActorMaterialProgramListing {
@@ -43,6 +43,7 @@ const listingFields = ["kind", "schemaVersion", "sourceObject", "program", "root
 const programPinFields = ["directory", "programSha256"];
 
 const sourceObjectKey = (sourceObject: string) => sourceObject.toLowerCase();
+const materialPathOfSourceIdentity = (sourceIdentity: string) => sourceIdentity.split(materialExportIndexSeparator, 1)[0]!;
 
 function listingError(label: string, problem: string): never {
   throw new Error(`${label} ${problem}`);
@@ -101,10 +102,12 @@ export function actorMaterialProgramsOfCatalog(catalog: Pick<NativeCatalog, "mat
   return {
     async joinSlot(sourceObject, signal) {
       if (sourceObject === null) return { kind: "gap", sourceObject, reasons: [actorSlotMaterialNoneReason] };
-      const record = recordsBySourceObject.get(sourceObjectKey(sourceObject));
+      const record = recordsBySourceObject.get(sourceObjectKey(sourceObject))
+        ?? recordsBySourceObject.get(sourceObjectKey(materialPathOfSourceIdentity(sourceObject)));
       if (record === undefined) return { kind: "gap", sourceObject, reasons: [actorSlotMaterialUnlistedReason] };
-      const loaded = loadedJoins.get(sourceObjectKey(sourceObject)) ?? await loadListingJoin(record, signal);
-      loadedJoins.set(sourceObjectKey(sourceObject), loaded);
+      const recordKey = sourceObjectKey(record.sourceObject);
+      const loaded = loadedJoins.get(recordKey) ?? await loadListingJoin(record, signal);
+      loadedJoins.set(recordKey, loaded);
       return loaded;
     },
   };
@@ -119,18 +122,21 @@ function slotListOfProvenance(metadata: Record<string, unknown>): readonly unkno
 interface ResolvedSlotMaterialRoot {
   readonly object: unknown;
   readonly materialClass: unknown;
+  readonly exportIndex: unknown;
 }
 
 function resolvedSlotMaterialRoot(slot: unknown): ResolvedSlotMaterialRoot | undefined {
   if (!isPlainRecord(slot)) return undefined;
   if (isPlainRecord(slot.unsupportedMaterialAdapter)) {
-    return { object: slot.unsupportedMaterialAdapter.object, materialClass: slot.unsupportedMaterialAdapter.class };
+    const adapter = slot.unsupportedMaterialAdapter;
+    return { object: adapter.object, materialClass: adapter.class, exportIndex: adapter.exportIndex };
   }
   if (Array.isArray(slot.nativeMaterialGraph) && slot.nativeMaterialGraph.length > 0) {
     const root: unknown = slot.nativeMaterialGraph[0];
-    return isPlainRecord(root) ? { object: root.object, materialClass: root.class } : undefined;
+    return isPlainRecord(root) ? { object: root.object, materialClass: root.class, exportIndex: root.exportIndex } : undefined;
   }
-  return { object: slot.texture, materialClass: Array.isArray(slot.nativeMaterialGraph) ? emptyMaterialGraphRootClass : undefined };
+  return { object: slot.texture, materialClass: Array.isArray(slot.nativeMaterialGraph) ? emptyMaterialGraphRootClass : undefined,
+    exportIndex: slot.textureExportIndex };
 }
 
 function qualifiedSlotMaterialObject(asset: AssetPackage, index: number, materialObject: unknown): string | null {
@@ -141,11 +147,20 @@ function qualifiedSlotMaterialObject(asset: AssetPackage, index: number, materia
   return materialObject;
 }
 
+function slotMaterialSourceIdentity(asset: AssetPackage, index: number, root: ResolvedSlotMaterialRoot | undefined): string | null {
+  const materialObject = qualifiedSlotMaterialObject(asset, index, root?.object);
+  if (materialObject === null || root === undefined || root.exportIndex === undefined) return materialObject;
+  if (typeof root.exportIndex !== "number" || !Number.isSafeInteger(root.exportIndex) || root.exportIndex < 1) {
+    throw new Error(`Native actor ${asset.manifest.id} material slot ${index} names ${materialObject} at ${JSON.stringify(root.exportIndex)}, which is no export index.`);
+  }
+  return `${materialObject}${materialExportIndexSeparator}${root.exportIndex}`;
+}
+
 export function readActorModelSlotSourceObjects(asset: AssetPackage): ActorModelSlotSourceObjects {
   const metadata = readActorModelProvenanceMetadata(asset);
   const slots = metadata === null ? null : slotListOfProvenance(metadata);
   if (slots === null || slots.length === 0) return { kind: "absent" };
-  return { kind: "slots", sourceObjects: slots.map((slot, index) => qualifiedSlotMaterialObject(asset, index, resolvedSlotMaterialRoot(slot)?.object)) };
+  return { kind: "slots", sourceObjects: slots.map((slot, index) => slotMaterialSourceIdentity(asset, index, resolvedSlotMaterialRoot(slot))) };
 }
 
 export function readActorModelSlotZeroMaterialRoot(asset: AssetPackage): ActorModelSlotMaterialRoot | null {

@@ -8,6 +8,7 @@ import { sha256, type AssetPackage } from "../../src/assets/package/readAssetPac
 const programSha256 = "ab".repeat(32);
 const portedObject = "LineageNpcsTex.e_teleporter_FHuman.e_teleporter_FHuman_m00_t00_b00";
 const unportedObject = "LineageNpcsTex.Synthetic.UnportedGlow";
+const tallumShaderPath = "LineageWeaponsTex.tallum_blade.tallum_blade_t00_wp";
 const signal = () => new AbortController().signal;
 
 function listing(fields: Record<string, unknown> = {}) {
@@ -88,9 +89,23 @@ describe("the slot to program join of the materialPrograms catalog slice", () =>
     expect(tampered.kind === "gap" && tampered.reasons[0]).toMatch(/^actor-material-program-invalid:Native resource hash\/length mismatch/);
   });
 
+  it("joins a slot that names an export index to the record of that export, else to the record of its path", async () => {
+    const { records, fetchResource } = await servedListings([listing({ sourceObject: `${tallumShaderPath}#822` }), listing()]);
+    const programs = actorMaterialProgramsOfCatalog({ materialPrograms: records });
+    expect(await programs.joinSlot(`${tallumShaderPath}#822`, signal()))
+      .toEqual({ kind: "program", sourceObject: `${tallumShaderPath}#822`, programMaterialId: programSha256 });
+    expect(await programs.joinSlot(`${portedObject}#5`, signal())).toEqual({ kind: "program", sourceObject: portedObject, programMaterialId: programSha256 });
+    expect(await programs.joinSlot(portedObject, signal())).toEqual({ kind: "program", sourceObject: portedObject, programMaterialId: programSha256 });
+    expect(await programs.joinSlot(`${tallumShaderPath}#963`, signal()))
+      .toEqual({ kind: "gap", sourceObject: `${tallumShaderPath}#963`, reasons: [actorSlotMaterialUnlistedReason] });
+    expect(fetchResource).toHaveBeenCalledTimes(2);
+  });
+
   it("refuses a catalog record that is no pinned listing and an object listed twice", async () => {
     const { records } = await servedListings([listing()]);
-    expect(() => actorMaterialProgramsOfCatalog({ materialPrograms: [{ ...records[0]!, id: "material-program:NoGroup" }] })).toThrow("materialPrograms entry is invalid");
+    for (const id of ["material-program:NoGroup", `material-program:${portedObject}#0`, `material-program:${portedObject}#`]) {
+      expect(() => actorMaterialProgramsOfCatalog({ materialPrograms: [{ ...records[0]!, id }] })).toThrow("materialPrograms entry is invalid");
+    }
     expect(() => actorMaterialProgramsOfCatalog({ materialPrograms: [records[0]!, { ...records[0]!, id: records[0]!.id.toUpperCase().replace("MATERIAL-PROGRAM:", "material-program:") }] }))
       .toThrow("lists LINEAGENPCSTEX");
   });
@@ -108,6 +123,19 @@ describe("the slot source objects of an actor model package", () => {
       .toEqual({ kind: "slots", sourceObjects: ["A.B", "C.D"] });
     expect(readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [{ texture: "LineageWeaponsTex.knife_o'_silenus.knife_o'_silenus_t00_wp" }] } })))
       .toEqual({ kind: "slots", sourceObjects: ["LineageWeaponsTex.knife_o'_silenus.knife_o'_silenus_t00_wp"] });
+  });
+
+  it("names the export index the converter chose for a slot root", () => {
+    expect(readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [
+      { nativeMaterialGraph: [{ object: tallumShaderPath, exportIndex: 822, class: "Shader" }], texture: "LineageWeaponsTex.tallum_blade_t00_sp", textureExportIndex: 52 },
+      { nativeMaterialGraph: [], texture: "LineageWeaponsTex.dragon_flame_head.dragon_flame_head_t00_wp", textureExportIndex: 71 },
+      { unsupportedMaterialAdapter: { class: "GlowModifier", object: "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp", exportIndex: 1116 } }] } })))
+      .toEqual({ kind: "slots", sourceObjects: [`${tallumShaderPath}#822`, "LineageWeaponsTex.dragon_flame_head.dragon_flame_head_t00_wp#71",
+        "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp#1116"] });
+    for (const exportIndex of [0, 1.5, "822"]) {
+      expect(() => readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [{ texture: "A.B", textureExportIndex: exportIndex }] } })))
+        .toThrow("which is no export index");
+    }
   });
 
   it("states an absent slot list and refuses a slot reference that is no object name", () => {
