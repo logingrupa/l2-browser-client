@@ -10,7 +10,7 @@ function tickDecisionText(choice: PawnLocomotionAnimationInspection["run"]): str
   return `current clip kept (${choice.reason})`;
 }
 
-function lastPlayedLocomotionClipText(lastPlayed: PawnLocomotionPlayedSelection | null, choice: PawnLocomotionAnimationInspection["run"]): string {
+export function lastPlayedLocomotionClipText(lastPlayed: PawnLocomotionPlayedSelection | null, choice: PawnLocomotionAnimationInspection["run"]): string {
   if (lastPlayed === null) return tickDecisionText(choice);
   const playedText = `${lastPlayed.clip} (${lastPlayed.key})`;
   return choice?.status === "play" ? playedText : `${playedText}; this tick ${tickDecisionText(choice)}`;

@@ -250,7 +250,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
       "pawn-walk-rate-tween-untraced", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-npc-scale-unported", "pawn-run-rate-environment-speed-ratio-unported",
       "pawn-walk-run-start-threshold-unresolved", "pawn-wait-override-unported", "pawn-rider-animations-unported", "pawn-wait-dead-unported",
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
-      "pawn-locomotion-handness-above-one-undecoded", "pawn-locomotion-spawned-pawns-unported"]);
+      "pawn-locomotion-handness-above-one-undecoded"]);
   });
 
   it("cites the live combat stance capture, Wait_1HS_MFighter to AtkWait_1HS_MFighter and back, and narrows the action gate to what stays untraced", () => {

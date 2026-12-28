@@ -48,6 +48,7 @@ import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimTyp
 import { createMeleeAttackAnimation, meleeAttackWeaponTypeFailedReason } from "../animation/meleeAttackAnimation";
 import { createPawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
 import { followPawnLocomotionServerInputs } from "./pawnLocomotionServerInputs";
+import { wireSpawnedPawnLocomotion } from "./spawnedPawnLocomotion";
 import { sessionSeededNativeAppRand } from "../audio/nativeAppRand";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
@@ -189,6 +190,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => adapter.dispose());
     boundaryReleases.push(followEntityEquippedWeaponAnimType(adapter, adapter.initialSpawnEvents(), localPlayerId, localPlayerWeaponAnimType));
     boundaryReleases.push(followPawnLocomotionServerInputs(adapter, adapter.initialSpawnEvents(), localPlayerId, localPlayerLocomotion));
+    const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem });
+    boundaryReleases.push(() => spawnedPawnLocomotion.dispose());
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: committedMovementRules, localPlayerId, collisionWorld,
@@ -238,7 +241,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     registry = new EntityRegistry(scene, adapter, ui.labels, message => ui.showStatus(message), {
       createVisual: sandboxCharacterVisualFactory(catalogIndex,
         sandboxNpcVisualFactory(catalogIndex, nativeCharacterFactory(profiles, catalogEquippedItemSource(servedCatalog, catalogIndex), actorMaterialProgramsOfCatalog(servedCatalog),
-          actionCues, footsteps, clipPreview), sandboxAppearanceOfNpc),
+          actionCues, footsteps, clipPreview, spawnedPawnLocomotion.locomotionOfPawn), sandboxAppearanceOfNpc),
         sandboxAppearanceOfCharacter),
       actorClipPlayer: entityId => clipPreview.actorClipPlayer(entityId),
       movementPose: entityId => movement.pose(entityId),
@@ -374,7 +377,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
     boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),
       adapter, registry, catalogIndex, indexFailure: catalogIndexFailure, skillCastPresentations: skillCasts.presentations,
-      actorSounds: spawnedActorSounds, clipListings: clipPreview, prepareSkillEffects: (skillId, level) => skillCasts.prepareSkill(skillId, level), sandboxTarget, worldSourceGaps }));
+      actorSounds: spawnedActorSounds, spawnedPawnLocomotion, clipListings: clipPreview, prepareSkillEffects: (skillId, level) => skillCasts.prepareSkill(skillId, level), sandboxTarget, worldSourceGaps }));
     const failFlames = (error: unknown) => nativeSliceSheet.failFlames(error);
     const observer = scene.onBeforeRenderObservable.add(() => {
       if (isSceneSuspended(scene)) { audio.setPaused(true); return; }
@@ -410,8 +413,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     });
     boundaryReleases.push(() => { scene.onBeforeRenderObservable.remove(observer); });
     boundaryReleases.push(attachNativeSliceDiagnostics({ scene, camera, registry, adapter, ui, playerProfile, playerChoices, sandboxTarget, sandboxTargetProfile, worldSourceGaps, rightHandBoneAnchor,
-      specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, localSurfaceContact, combatSounds: spawnedActorSounds, meleeAttack, pawnLocomotion: localPlayerLocomotion, effects,
-      skillCast: skillCasts, doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
+      specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, localSurfaceContact, combatSounds: spawnedActorSounds, meleeAttack, pawnLocomotion: localPlayerLocomotion, spawnedPawnLocomotion,
+      effects, skillCast: skillCasts, doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
     return stop;
   } catch (error) { stop(); throw error; }
 }

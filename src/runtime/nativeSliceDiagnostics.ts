@@ -35,6 +35,7 @@ import type { NativeSliceEffects } from "./createNativeSliceEffects";
 import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
 import type { SandboxWorldSourceGap } from "./sandboxWorldSourceGaps";
 import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
+import type { SpawnedPawnLocomotion, SpawnedPawnLocomotionInspection } from "./spawnedPawnLocomotion";
 import type { WorldMovement, WorldMovementCollisionCells, WorldMovementInspection } from "./worldMovementWiring";
 import type { MovementWalkTrace } from "../scene/world/movement/movementPresenter";
 import type { WorldEnvironment, WorldEnvironmentInspection } from "./worldEnvironmentWiring";
@@ -74,6 +75,7 @@ export interface NativeSliceDiagnosticInputs {
   combatSounds: Pick<SpawnedActorSounds, "combatInspection">;
   meleeAttack: Pick<MeleeAttackAnimation, "inspection">;
   pawnLocomotion: Pick<PawnLocomotionAnimation, "inspection">;
+  spawnedPawnLocomotion: Pick<SpawnedPawnLocomotion, "inspection">;
   effects: NativeSliceEffects;
   skillCast: { readonly animation: Pick<SkillCastAnimationWiring, "inspection" | "holdClock" | "releaseClock" | "clockStopReached">; readonly sound: Pick<SkillSoundStages, "inspection">;
     readonly effects: SkillCastWiring["effects"] };
@@ -115,6 +117,7 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
       worldAudio: { failure: worldAudio.failure, loading: worldAudio.loading, ambience: worldAudio.ambience?.inspection() ?? null, music: worldAudio.music?.inspection() ?? null },
       combat: inputs.combatSounds.combatInspection() },
     meleeAttack: inputs.meleeAttack.inspection(), pawnLocomotion: inputs.pawnLocomotion.inspection(),
+    spawnedPawnLocomotion: inputs.spawnedPawnLocomotion.inspection(),
     devSheet: inputs.ui.sheet.inspect(),
     flameReplay: flames.clock ? { ...flames.clock.inspect(), billboardTarget: "browser camera position proxy; native viewport actor equality unverified" } : null,
     nativeTerrain: section ? "source-section-loaded" : "not-loaded-in-actor-scene", phase2Networking: false,
@@ -222,6 +225,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
     combat?: SpawnedActorCombatSoundsInspection };
   meleeAttack?: MeleeAttackAnimationInspection;
   pawnLocomotion?: PawnLocomotionAnimationInspection;
+  spawnedPawnLocomotion?: readonly SpawnedPawnLocomotionInspection[];
   skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection; sound: SkillSoundStagesInspection;
     effects: SkillCastEffectsOutcome };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;

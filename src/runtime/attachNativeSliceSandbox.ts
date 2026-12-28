@@ -7,6 +7,8 @@ import { attachSandboxCommandSheet, type SandboxCommandSheetContext } from "./at
 import { mountSandboxWindowLayer, type SandboxWindowEntitySource } from "./mountSandboxWindowLayer";
 import { createSandboxRuntimeActions, type SandboxRuntimeActionsOptions } from "./sandboxRuntimeActions";
 import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
+import type { SpawnedPawnLocomotion } from "./spawnedPawnLocomotion";
+import { spawnedPawnLocomotionSummary, spawnedPawnLocomotionVariables } from "./spawnedPawnLocomotionVariables";
 import { describeSandboxWorldSourceGap, type SandboxWorldSourceGap } from "./sandboxWorldSourceGaps";
 
 export interface NativeSliceSandboxContext {
@@ -18,6 +20,7 @@ export interface NativeSliceSandboxContext {
   readonly indexFailure: string | null;
   readonly skillCastPresentations: SandboxCommandSheetContext["skillCastPresentations"];
   readonly actorSounds: SandboxCommandSheetContext["actorSounds"];
+  readonly spawnedPawnLocomotion: Pick<SpawnedPawnLocomotion, "inspection">;
   readonly clipListings: SandboxRuntimeActionsOptions["clipListings"];
   readonly prepareSkillEffects: SandboxCommandSheetContext["pickerContext"]["prepareSkillEffects"];
   readonly sandboxTarget: SandboxTargetSpawn;
@@ -37,6 +40,11 @@ export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): ()
       worldSourceGapGroup.note(describeSandboxWorldSourceGap(sourceGap), { tone: "warning", testId: `sandbox-world-source-gap-${sourceGap.gap}` });
     }
   }
+  const { spawnedPawnLocomotion } = context;
+  context.section.group("spawned-pawn-locomotion", "Spawned pawn locomotion").readout({ label: "Locomotion", testId: "sandbox-spawned-pawn-locomotion",
+    value: () => spawnedPawnLocomotionSummary(spawnedPawnLocomotion),
+    hint: "Each spawned character's UpdateMovementAnimation selection: CurWeaponType, the last wait and run clips, and its open gaps.",
+    variables: () => spawnedPawnLocomotionVariables(spawnedPawnLocomotion) });
   const sandboxWindows = mountSandboxWindowLayer(context.interfaceRoot, adapter, registry);
   const detachCommandSheet = attachSandboxCommandSheet({ section: context.section, indexFailure: context.indexFailure,
     skillCastPresentations: context.skillCastPresentations, actorSounds: context.actorSounds, pickerContext: {
