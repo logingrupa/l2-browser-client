@@ -19,7 +19,6 @@ async function actorCatalogStore(npcManifests: readonly { bytes: Uint8Array; rec
   const catalog = { schemaVersion: 1, playerProfiles: [playerManifest.record], npcProfiles: npcManifests.map(manifest => manifest.record),
     models: [
       { id: fixturePlayerProfile.catalogId, archive: body.archive, archiveSha256: body.archiveSha256 },
-      { id: fixturePlayerProfile.upperItems[0]!.catalogId, archive: body.archive, archiveSha256: body.archiveSha256 },
       { id: "musveren:0", archive: npcModel.archive, archiveSha256: npcModel.archiveSha256, source: { object: profile.mesh } },
       ...extraModels,
     ] };
@@ -40,7 +39,7 @@ describe("source-backed native NPC profile loading", () => {
     const loaded = catalog.npcProfiles.get("npc:21622");
     expect(loaded).toMatchObject({ npcId: 21622, actorClass: profile.actorClass, drawScale: 1.2, collisionHeight: 36, drawScale3D: [1, 1, 1] });
     expect(loaded).not.toHaveProperty("prePivot");
-    expect([...catalog.models.keys()]).toEqual([fixturePlayerProfile.catalogId, fixturePlayerProfile.upperItems[0]!.catalogId]);
+    expect([...catalog.models.keys()]).toEqual([fixturePlayerProfile.catalogId]);
     const prefix = protocol === "file:" ? "l2/" : "/l2/", served = (path: string) => path.replace("/l2/", prefix);
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([served("/l2/catalog.json"), served(npcManifest.record.manifest),
       served(store.playerManifest.record.manifest), served(store.body.archive)]);
@@ -53,7 +52,7 @@ describe("source-backed native NPC profile loading", () => {
       [unservedModel(unitModelId(20842), profile.mesh), unservedModel(unitModelId(20843), profile.mesh)]);
     const fetcher = serveStoreFiles(store.files);
     const catalog = await loadNativeActorCatalog(new AbortController().signal, fixturePlayerProfile.id);
-    expect([...catalog.models.keys()]).toEqual([fixturePlayerProfile.catalogId, fixturePlayerProfile.upperItems[0]!.catalogId]);
+    expect([...catalog.models.keys()]).toEqual([fixturePlayerProfile.catalogId]);
     expect(fetcher.mock.calls.some(([url]) => url.includes(unservedArchiveSha256) || url === store.npcModel.archive)).toBe(false);
     expect(catalog.npcProfiles.get("npc:21622")).toMatchObject({ npcId: 21622 });
     expect(catalog.npcProfiles.get("npc:20842")).toMatchObject({ modelCatalogId: unitModelId(20842) });

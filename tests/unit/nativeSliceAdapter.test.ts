@@ -81,12 +81,12 @@ describe("native slice adapter boundary", () => {
     adapter.dispatch({ type: "set-health", entityId: "local-player", health: 999 });
     adapter.dispatch({ type: "set-paused", isPaused: true });
     expect(adapter.isPaused).toBe(true);
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22 });
-    expect(player(adapter)).toMatchObject({ health: 100, position: origin, equipment: { upper: 22 } });
-    for (const itemId of [-1, .5, Number.NaN]) adapter.dispatch({ type: "equip-item", slot: "upper", itemId });
-    expect(player(adapter).equipment).toEqual({ upper: 22 });
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: null });
-    expect(player(adapter).equipment?.upper).toBeUndefined();
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22 });
+    expect(player(adapter)).toMatchObject({ health: 100, position: origin, equipment: { "body-part:10": 22 } });
+    for (const itemId of [-1, .5, Number.NaN]) adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId });
+    expect(player(adapter).equipment).toEqual({ "body-part:10": 22 });
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: null });
+    expect(player(adapter).equipment?.["body-part:10"]).toBeUndefined();
     adapter.dispose();
   });
 

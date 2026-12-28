@@ -254,43 +254,6 @@ describe("native character presentation boundary", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0, looping: false });
   });
 
-  it("preserves the equipped appearance on failure and can still restore the starter part afterward", async () => {
-    const upperItems = new Map([
-      [22, await nativeVisualFixture({ parts: ["Upper"], material: "leather" })],
-      [23, await nativeVisualFixture({ parts: ["Upper"], material: "invalid", omitDeath: true })],
-    ]);
-    const { visual, status } = await create({ upperItems }, { ...initial, equipment: { upper: 22 } });
-    await visual.ready;
-    expect(materials()).toEqual(["base:Lower", "leather:Upper"]);
-    update(visual, { ...initial, equipment: { upper: 23 } });
-    await vi.waitFor(() => expect(status).toHaveBeenCalledWith(expect.stringContaining("Previous appearance retained")));
-    expect(materials()).toEqual(["base:Lower", "leather:Upper"]);
-    update(visual, { ...initial, equipment: {} });
-    await vi.waitFor(() => expect(materials()).toEqual(["base:Lower", "base:Upper"]));
-  });
-
-  it("attempts a rejected equip once per equipment change instead of on every movement update", async () => {
-    const upperItems = new Map([[23, await nativeVisualFixture({ parts: ["Upper"], material: "invalid", omitDeath: true })]]);
-    const { visual, status } = await create({ upperItems });
-    await visual.ready;
-    const replacePart = vi.spyOn(NativeActor.prototype, "replacePart");
-    const flushEquipmentTasks = () => new Promise(resolve => setTimeout(resolve, 0));
-    const retainedStatuses = () => status.mock.calls.filter(([message]) => message.includes("Previous appearance retained"));
-    const moveWearing = async (upper: number) => {
-      for (const x of [1, 2, 3, 4, 5]) { update(visual, { ...initial, position: { x, y: 0, z: 0 }, equipment: { upper } }); await flushEquipmentTasks(); }
-    };
-    await moveWearing(23);
-    await vi.waitFor(() => expect(retainedStatuses()).toHaveLength(1));
-    expect(replacePart).toHaveBeenCalledTimes(1);
-    await moveWearing(999);
-    await vi.waitFor(() => expect(retainedStatuses()).toHaveLength(2));
-    expect(retainedStatuses()[1]![0]).toContain("Native item 999 has no verified upper-body binding");
-    await moveWearing(23);
-    await vi.waitFor(() => expect(retainedStatuses()).toHaveLength(3));
-    expect(replacePart).toHaveBeenCalledTimes(2);
-    expect(materials()).toEqual(["base:Lower", "base:Upper"]);
-  });
-
   it("disposes a late load after visual removal without resurrecting meshes or sending a loaded status", async () => {
     const gate = gateCreate(), { visual, status } = await create();
     const actor = await gate.ready; visual.dispose(); visual.dispose();
@@ -326,73 +289,7 @@ describe("native character presentation boundary", () => {
     expect(onReady).toHaveBeenCalledOnce(); expect(visual.hasNativeModel).toBe(true);
   });
 
-  it("waits for initial equipment, tags its meshes and never enables the starter appearance first", async () => {
-    let release!: () => void;
-    const gate = new Promise<void>(resolve => { release = resolve; }); releases.push(release);
-    const actual = NativeActor.prototype.replacePart;
-    const replace = vi.spyOn(NativeActor.prototype, "replacePart").mockImplementationOnce(async function (this: NativeActor, object, replacement) {
-      await gate; return actual.call(this, object, replacement);
-    });
-    const { visual } = await create({ upperItems: new Map([[22, await nativeVisualFixture({ parts: ["Upper"], material: "leather" })]]) },
-      { ...initial, equipment: { upper: 22 } });
-    const onReady = vi.fn(); void visual.ready.then(onReady);
-    await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
-    expect(materials()).toEqual([]); expect(onReady).not.toHaveBeenCalled(); expect(visual.hasNativeModel).toBe(false);
-    release(); await visual.ready;
-    expect(materials()).toEqual(["base:Lower", "leather:Upper"]);
-    for (const mesh of visual.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() && mesh.isEnabled())) {
-      expect(mesh.metadata?.clientEntityId).toBe(initial.id); expect(mesh.isPickable).toBe(true);
-    }
-  });
-
-  it("rejects invalid initial equipment and cleans the entire unpublished assembly", async () => {
-    const { visual, status } = await create({ upperItems: new Map([[22, await nativeVisualFixture({ parts: ["Upper"], omitDeath: true })]]) },
-      { ...initial, equipment: { upper: 22 } });
-    await expect(visual.ready).rejects.toThrow("original native animation relationships");
-    expect(status).not.toHaveBeenCalledWith(expect.stringContaining("native model loaded"));
-    expect(scene.meshes).toHaveLength(0); expect(scene.transformNodes).toHaveLength(0);
-    expect(scene.animationGroups).toHaveLength(0); expect(visual.modelId).toBeNull();
-  });
-
-  it("uses the latest equipment and animation if an update arrives during startup", async () => {
-    let release!: () => void;
-    const gate = new Promise<void>(resolve => { release = resolve; }); releases.push(release);
-    const actual = NativeActor.prototype.replacePart;
-    const replace = vi.spyOn(NativeActor.prototype, "replacePart").mockImplementationOnce(async function (this: NativeActor, object, replacement) {
-      await actual.call(this, object, replacement); await gate;
-    });
-    const upperItems = new Map([
-      [22, await nativeVisualFixture({ parts: ["Upper"], material: "leather" })],
-      [24, await nativeVisualFixture({ parts: ["Upper"], material: "chain" })],
-    ]);
-    const { visual } = await create({ upperItems }, { ...initial, equipment: { upper: 22 } });
-    await vi.waitFor(() => expect(scene.materials.some(material => material.name === "leather:Upper")).toBe(true));
-    update(visual, { ...initial, animation: "run", equipment: { upper: 24 } });
-    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(2));
-    expect(materials()).toEqual([]);
-    release(); await visual.ready;
-    expect(materials()).toEqual(["base:Lower", "chain:Upper"]);
-    expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run);
-  });
-
-  it("settles readiness immediately when disposed during initial equipment loading", async () => {
-    let release!: () => void;
-    const gate = new Promise<void>(resolve => { release = resolve; }); releases.push(release);
-    const actual = NativeActor.prototype.replacePart;
-    const replace = vi.spyOn(NativeActor.prototype, "replacePart").mockImplementationOnce(async function (this: NativeActor, object, replacement) {
-      await actual.call(this, object, replacement); await gate;
-    });
-    const { visual } = await create({ upperItems: new Map([[22, await nativeVisualFixture({ parts: ["Upper"], material: "leather" })]]) },
-      { ...initial, equipment: { upper: 22 } });
-    await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
-    visual.dispose(); await expect(visual.ready).rejects.toHaveProperty("name", "AbortError");
-    release(); await Promise.resolve();
-    expect(scene.meshes).toHaveLength(0); expect(scene.transformNodes).toHaveLength(0);
-  });
-
-  it("rejects unsupported initial equipment and absent profiles instead of declaring readiness", async () => {
-    const { visual } = await create({}, { ...initial, equipment: { upper: 999 } });
-    await expect(visual.ready).rejects.toThrow("Native item 999 has no verified upper-body binding");
+  it("rejects an absent profile instead of declaring readiness", async () => {
     const missing = nativeCharacterFactory(new Map(), itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, initial); visuals.push(missing);
     await expect(missing.ready).rejects.toThrow("native profile unavailable");
     expect(scene.meshes).toHaveLength(0); expect(scene.transformNodes).toHaveLength(0);

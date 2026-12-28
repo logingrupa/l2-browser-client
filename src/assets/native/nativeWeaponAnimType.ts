@@ -1,5 +1,5 @@
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
-import { equippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
+import { equippedBodyPartItemIds } from "./equippedBodyPartItemIds";
 import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "./weapongrpHandness";
 

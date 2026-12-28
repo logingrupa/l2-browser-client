@@ -7,7 +7,7 @@ import { installMiniDom, type MiniDom } from "./support/miniDom";
 import { attachSandboxSheetWithFakes, fakeCatalogIndexOver } from "./support/sandboxCommandSheetFakes";
 
 const fakeCatalogIndex = fakeCatalogIndexOver(new Map<string, NativeCatalogLookup>([
-  ["item:22", { status: "converted", key: "item:22", namedGaps: [], record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["human-male-fighter"] } }],
+  ["item:22", { status: "converted", key: "item:22", namedGaps: [], record: { itemId: 22, slot: "body-part:10", catalogIds: ["interlude:item:22:body-part:10:armor:0"] } }],
   ["skill:3:1", { status: "converted", key: "skill:3:1", namedGaps: [], record: { skillId: 3, level: 1, effectComponentId: "interlude:skill:3:level:1:raw-source-dispatch" } }],
   ["npc:21622", { status: "converted", key: "npc:21622", namedGaps: [], record: { npcId: 21622, profileId: "native-npc-profiles", modelCatalogId: "musveren:0", join: "legacy-single-mesh-match" } }],
   ["window:StatusWnd", { status: "converted", key: "window:StatusWnd", namedGaps: [], record: { window: "StatusWnd", manifest: "/l2/windows/statuswnd/manifest.json", manifestSha256: "0".repeat(64), manifestBytes: 1 } }],
@@ -82,10 +82,10 @@ describe("sandbox pickers dispatch through the runtime host", () => {
     expect(note("sandbox-spawn-note")[0]!.dataset.tone).toBe("warning");
   });
 
-  it("equips converted item 22 in the upper slot and notes it as converted", async () => {
+  it("equips converted item 22 in the chest slot body-part:10 and notes it as converted", async () => {
     const { dispatched, submit, note } = attachWithFakes();
     await submit("sandbox-equip-item", { itemId: "22" });
-    expect(dispatched).toEqual([{ type: "equip-item", slot: "upper", itemId: 22 }]);
+    expect(dispatched).toEqual([{ type: "equip-item", slot: "body-part:10", itemId: 22 }]);
     expect(note("sandbox-equip-note")[0]!.textContent).toBe("item:22 converted");
     expect(note("sandbox-equip-note")[0]!.dataset.tone).toBe("info");
   });

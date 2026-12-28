@@ -58,21 +58,19 @@ describe("native catalog L2-ID index", () => {
     expect(index.keys("npc:")).toEqual(["npc:20001", "npc:21622"]);
   });
 
-  it("answers item keys from item model records with the body-part slot built from the record id, after a staged profile upper item", async () => {
-    const fighterUpperItemProfile = { ...fixturePlayerProfile, id: "fighter-upper-item-fixture",
-      upperItems: [{ itemId: 22, catalogId: "fighter-equipment:0", sourceObject: "Fighter.MFighter_m001_u", sourceSha256: "a".repeat(64) }] };
-    const catalog = await profileCatalog([musverenProfile], [fighterUpperItemProfile], [model("fighter-equipment:0", "Fighter.MFighter_m001_u"),
+  it("answers item keys from item model records with the body-part slot built from the record id", async () => {
+    const catalog = await profileCatalog([musverenProfile], [fixturePlayerProfile], [
       model("interlude:item:1:body-part:7:weapon", "LineageWeapons.small_sword_m00_wp"),
       model("interlude:item:26:body-part:6:armor:2", "Fighter.FFighter_m002_l"), model("interlude:item:26:body-part:6:armor:0", "Fighter.MFighter_m002_l"),
       model("interlude:item:22:body-part:10:armor:0", "Fighter.MFighter_m001_u")]);
     const index = await buildNativeCatalogIndex(catalog, new AbortController().signal);
     expect(index.lookup(itemCatalogKey(1))).toEqual({ status: "converted", key: "item:1", namedGaps: [],
-      record: { itemId: 1, slot: "body-part:7", catalogIds: ["interlude:item:1:body-part:7:weapon"], playerProfileIds: [] } });
+      record: { itemId: 1, slot: "body-part:7", catalogIds: ["interlude:item:1:body-part:7:weapon"] } });
     expect(index.lookup(itemCatalogKey(26))).toEqual({ status: "converted", key: "item:26", namedGaps: [], record: { itemId: 26, slot: "body-part:6",
-      catalogIds: ["interlude:item:26:body-part:6:armor:0", "interlude:item:26:body-part:6:armor:2"], playerProfileIds: [],
+      catalogIds: ["interlude:item:26:body-part:6:armor:0", "interlude:item:26:body-part:6:armor:2"],
       armorMeshTypeByCatalogId: { "interlude:item:26:body-part:6:armor:0": armorMeshTypeUnserved, "interlude:item:26:body-part:6:armor:2": armorMeshTypeUnserved } } });
-    expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "converted", key: "item:22", namedGaps: [],
-      record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["fighter-upper-item-fixture"] } });
+    expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "converted", key: "item:22", namedGaps: [], record: { itemId: 22, slot: "body-part:10",
+      catalogIds: ["interlude:item:22:body-part:10:armor:0"], armorMeshTypeByCatalogId: { "interlude:item:22:body-part:10:armor:0": armorMeshTypeUnserved } } });
     expect(index.keys("item:")).toEqual(["item:1", "item:22", "item:26"]);
   });
 
@@ -86,7 +84,7 @@ describe("native catalog L2-ID index", () => {
       armorRecord(2, "Fighter.FFighter_m001_u", femaleFighter), armorRecord(30, "NpcArmor.a_u", npcColumn)];
     const index = await buildNativeCatalogIndex(catalogWith({ models: records }), new AbortController().signal);
     const lookup = index.lookup(itemCatalogKey(22));
-    expect(lookup.status === "converted" && lookup.record).toEqual({ itemId: 22, slot: "body-part:10", playerProfileIds: [],
+    expect(lookup.status === "converted" && lookup.record).toEqual({ itemId: 22, slot: "body-part:10",
       catalogIds: records.map(record => record.id).sort(), armorMeshTypeByCatalogId: {
         [records[0]!.id]: { status: "served", armorMeshType: maleFighter }, [records[1]!.id]: { status: "served", armorMeshType: maleFighterAdd },
         [records[2]!.id]: { status: "served", armorMeshType: femaleFighter }, [records[3]!.id]: { status: "served", armorMeshType: npcColumn } } });

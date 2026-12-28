@@ -1,0 +1,171 @@
+{
+ "source": "integration store catalog 2bd3bd82, provenance.json metadata.parts[].sourceObject and sourceBinding.meshPath/meshReference, asset.json source.object and source.assembly",
+ "characters": {
+  "character-model:0": {
+   "archive": "/l2/bbcb57eacc0802f13199ecf8bfc3b49af37022832a89b6a8ed1e03362c7131a4/asset.l2asset",
+   "assetId": "interlude:assembly:character-0",
+   "sourceObject": "Fighter.MFighter_m001_u",
+   "assembly": [
+    "Fighter.MFighter_m001_u",
+    "Fighter.MFighter_m001_l",
+    "Fighter.MFighter_m001_g",
+    "Fighter.MFighter_m001_b",
+    "Fighter.MFighter_m000_f",
+    "Fighter.MFighter_m000_m00_bh",
+    "Fighter.MFighter_m000_m00_ah"
+   ],
+   "parts": [
+    {
+     "sourceObject": "Fighter.MFighter_m001_u",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       0,
+       "body_mesh",
+       "body_mesh1"
+      ],
+      "meshReference": "Fighter.MFighter_m001_u"
+     }
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m001_l",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       0,
+       "body_mesh",
+       "body_mesh2"
+      ],
+      "meshReference": "Fighter.MFighter_m001_l"
+     }
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m001_g",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       0,
+       "body_mesh",
+       "body_mesh3"
+      ],
+      "meshReference": "Fighter.MFighter_m001_g"
+     }
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m001_b",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       0,
+       "body_mesh",
+       "body_mesh4"
+      ],
+      "meshReference": "Fighter.MFighter_m001_b"
+     }
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m000_f",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       0,
+       "face_mesh",
+       0,
+       "param_face_mesh"
+      ],
+      "meshReference": "Fighter.MFighter_m000_f"
+     }
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m000_m00_bh"
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m000_m00_ah"
+    }
+   ]
+  },
+  "character-model:1": {
+   "archive": "/l2/5a56b3a6cb3418e14548ed3c9f6feee7386bc9e5d9d1ffd4359c628354344383/asset.l2asset",
+   "assetId": "interlude:assembly:character-1",
+   "sourceObject": "Fighter.FFighter_m001_u",
+   "assembly": [
+    "Fighter.FFighter_m001_u",
+    "Fighter.FFighter_m001_l",
+    "Fighter.FFighter_m001_g",
+    "Fighter.FFighter_m001_b",
+    "Fighter.FFighter_m000_f",
+    "Fighter.FFighter_m000_m00_bh",
+    "Fighter.FFighter_m000_m00_ah"
+   ],
+   "parts": [
+    {
+     "sourceObject": "Fighter.FFighter_m001_u",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       1,
+       "body_mesh",
+       "body_mesh1"
+      ],
+      "meshReference": "Fighter.FFighter_m001_u"
+     }
+    },
+    {
+     "sourceObject": "Fighter.FFighter_m001_l",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       1,
+       "body_mesh",
+       "body_mesh2"
+      ],
+      "meshReference": "Fighter.FFighter_m001_l"
+     }
+    },
+    {
+     "sourceObject": "Fighter.FFighter_m001_g",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       1,
+       "body_mesh",
+       "body_mesh3"
+      ],
+      "meshReference": "Fighter.FFighter_m001_g"
+     }
+    },
+    {
+     "sourceObject": "Fighter.FFighter_m001_b",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       1,
+       "body_mesh",
+       "body_mesh4"
+      ],
+      "meshReference": "Fighter.FFighter_m001_b"
+     }
+    },
+    {
+     "sourceObject": "Fighter.FFighter_m000_f",
+     "sourceBinding": {
+      "meshPath": [
+       "Char",
+       1,
+       "face_mesh",
+       0,
+       "param_face_mesh"
+      ],
+      "meshReference": "Fighter.FFighter_m000_f"
+     }
+    },
+    {
+     "sourceObject": "Fighter.FFighter_m000_m00_bh"
+    },
+    {
+     "sourceObject": "Fighter.FFighter_m000_m00_ah"
+    }
+   ]
+  }
+ }
+}

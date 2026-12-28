@@ -1,4 +1,4 @@
-import committedCombatSoundRoutesText from "../../recipes/actors/combat-sound-routes.json?raw";
+import committedCombatSoundRoutesText from "../../../recipes/actors/combat-sound-routes.json?raw";
 
 const combatSoundRoutesPath = "recipes/actors/combat-sound-routes.json";
 const skillSoundTableName = "skillsoundgrp";
@@ -27,7 +27,7 @@ function sameMeshTypes(left: ReadonlyMap<string, number>, right: ReadonlyMap<str
   return left.size === right.size && [...left].every(([meshClass, meshType]) => right.get(meshClass) === meshType);
 }
 
-export function parseSkillSoundCasterMeshTypes(document: unknown): ReadonlyMap<string, number> {
+export function parsePlayerMeshTypeOfClass(document: unknown): ReadonlyMap<string, number> {
   if (!isRecord(document) || !Array.isArray(document.casterIndexedRoutes)) throw new Error(`${combatSoundRoutesPath} has no casterIndexedRoutes list.`);
   const routes = document.casterIndexedRoutes.filter((route): route is Record<string, unknown> => isRecord(route) && route.table === skillSoundTableName);
   const [first, ...others] = routes.map(meshTypeOfClassOfRoute);
@@ -36,4 +36,4 @@ export function parseSkillSoundCasterMeshTypes(document: unknown): ReadonlyMap<s
   return first;
 }
 
-export const skillSoundCasterMeshTypeOfClass = parseSkillSoundCasterMeshTypes(JSON.parse(committedCombatSoundRoutesText));
+export const playerMeshTypeOfClass = parsePlayerMeshTypeOfClass(JSON.parse(committedCombatSoundRoutesText));

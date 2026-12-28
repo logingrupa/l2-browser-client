@@ -22,6 +22,17 @@ export interface ActorMaterialPrograms {
 
 export type ActorModelSlotSourceObjects = { readonly kind: "slots"; readonly sourceObjects: readonly (string | null)[] } | { readonly kind: "absent" };
 
+export interface ActorModelSlotMaterialRoot {
+  readonly object: string;
+  readonly materialClass: string;
+}
+
+const emptyMaterialGraphRootClass = "Texture";
+
+export const servedSlotMaterialRootRule = "a served material slot root is the unsupportedMaterialAdapter object and class, else"
+  + " nativeMaterialGraph[0] object and class, else the texture name as a Texture when nativeMaterialGraph is empty, because"
+  + " Converter.material_texture in scripts/native_assets.py returns an empty graph only for the Texture class and the slot carries no class field";
+
 export const actorSlotMaterialNoneReason = "actor-slot-material-none";
 export const actorSlotMaterialUnlistedReason = "actor-slot-material-unlisted";
 export const actorSlotProvenanceAbsentReason = "actor-slot-provenance-absent";
@@ -105,29 +116,48 @@ function slotListOfProvenance(metadata: Record<string, unknown>): readonly unkno
   return metadata.parts.flatMap(part => isPlainRecord(part) && Array.isArray(part.materialSlots) ? part.materialSlots as unknown[] : []);
 }
 
-function resolvedSlotMaterialObject(slot: unknown): unknown {
+interface ResolvedSlotMaterialRoot {
+  readonly object: unknown;
+  readonly materialClass: unknown;
+}
+
+function resolvedSlotMaterialRoot(slot: unknown): ResolvedSlotMaterialRoot | undefined {
   if (!isPlainRecord(slot)) return undefined;
-  if (isPlainRecord(slot.unsupportedMaterialAdapter)) return slot.unsupportedMaterialAdapter.object;
+  if (isPlainRecord(slot.unsupportedMaterialAdapter)) {
+    return { object: slot.unsupportedMaterialAdapter.object, materialClass: slot.unsupportedMaterialAdapter.class };
+  }
   if (Array.isArray(slot.nativeMaterialGraph) && slot.nativeMaterialGraph.length > 0) {
     const root: unknown = slot.nativeMaterialGraph[0];
-    return isPlainRecord(root) ? root.object : undefined;
+    return isPlainRecord(root) ? { object: root.object, materialClass: root.class } : undefined;
   }
-  return slot.texture;
+  return { object: slot.texture, materialClass: Array.isArray(slot.nativeMaterialGraph) ? emptyMaterialGraphRootClass : undefined };
+}
+
+function qualifiedSlotMaterialObject(asset: AssetPackage, index: number, materialObject: unknown): string | null {
+  if (materialObject === undefined || materialObject === null) return null;
+  if (typeof materialObject !== "string" || !ue2ObjectPathPattern.test(materialObject)) {
+    throw new Error(`Native actor ${asset.manifest.id} material slot ${index} names ${JSON.stringify(materialObject)}, which is no qualified object name.`);
+  }
+  return materialObject;
 }
 
 export function readActorModelSlotSourceObjects(asset: AssetPackage): ActorModelSlotSourceObjects {
   const metadata = readActorModelProvenanceMetadata(asset);
   const slots = metadata === null ? null : slotListOfProvenance(metadata);
   if (slots === null || slots.length === 0) return { kind: "absent" };
-  return {
-    kind: "slots",
-    sourceObjects: slots.map((slot, index) => {
-      const materialObject = resolvedSlotMaterialObject(slot);
-      if (materialObject === undefined || materialObject === null) return null;
-      if (typeof materialObject !== "string" || !ue2ObjectPathPattern.test(materialObject)) {
-        throw new Error(`Native actor ${asset.manifest.id} material slot ${index} names ${JSON.stringify(materialObject)}, which is no qualified object name.`);
-      }
-      return materialObject;
-    }),
-  };
+  return { kind: "slots", sourceObjects: slots.map((slot, index) => qualifiedSlotMaterialObject(asset, index, resolvedSlotMaterialRoot(slot)?.object)) };
+}
+
+export function readActorModelSlotZeroMaterialRoot(asset: AssetPackage): ActorModelSlotMaterialRoot | null {
+  const metadata = readActorModelProvenanceMetadata(asset);
+  const slots = metadata === null ? null : slotListOfProvenance(metadata);
+  if (slots === null) throw new Error(`Native actor ${asset.manifest.id} serves no provenance material slot list.`);
+  const root = resolvedSlotMaterialRoot(slots[0]);
+  if (root === undefined) return null;
+  const object = qualifiedSlotMaterialObject(asset, 0, root.object);
+  if (object === null) return null;
+  if (typeof root.materialClass !== "string" || root.materialClass === "") {
+    throw new Error(`Native actor ${asset.manifest.id} material slot 0 ${object} serves no material class.`);
+  }
+  return { object, materialClass: root.materialClass };
 }

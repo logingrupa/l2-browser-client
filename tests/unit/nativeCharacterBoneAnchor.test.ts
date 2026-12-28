@@ -8,8 +8,9 @@ import { resolveNativeCharacterBoneAnchor } from "../../src/assets/native/native
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import type { WorldEntity } from "../../src/world/worldTypes";
-import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { armorCharacterFixture, armorChestPartFixture, armorEquippedItemSource, chestCell, chestItemLookup, fixtureChestCatalogId, maleFighterArmorProfile }
+  from "../fixtures/nativeArmorVisualFixture";
 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
@@ -56,14 +57,15 @@ describe("rig anchors cross the character presentation boundary", () => {
     const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
     scene.useRightHandedSystem = true;
     releases.push(() => { scene.dispose(); engine.dispose(); });
-    const asset = await nativeVisualFixture({ skinned: true, nativeParentTranslation: [3, 4, 5] });
-    const replacement = await nativeVisualFixture({ skinned: true, parts: ["Upper"], material: "leather", nativeParentTranslation: [3, 4, 5] });
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, boneAnchors: bindings,
-      upperItems: new Map([[22, replacement]]), actorScale: new Vector3(1.2, 1.2, 1.2) }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, initial);
+    const asset = await armorCharacterFixture({ nativeParentTranslation: [3, 4, 5] });
+    const armor = await armorChestPartFixture("leather", { nativeParentTranslation: [3, 4, 5] });
+    const armorSource = armorEquippedItemSource(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), armor]]));
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, boneAnchors: bindings, armorProfile: maleFighterArmorProfile,
+      actorScale: new Vector3(1.2, 1.2, 1.2) }]]), armorSource, unlistedActorMaterialPrograms)(scene, initial);
     releases.push(() => visual.dispose()); return { visual, scene };
   }
 
-  it("exposes animated base-rig identity through shirt changes without changing source keys", async () => {
+  it("exposes animated base-rig identity through chest armor changes without changing source keys", async () => {
     const { visual, scene } = await create(); await visual.ready;
     visual.root.position.set(13, 3, -8); visual.root.rotation.y = .6;
     const inspect = () => visual.attachmentSnapshot()[0]!;
@@ -81,7 +83,7 @@ describe("rig anchors cross the character presentation boundary", () => {
     expect(visual.sourceClock()).toMatchObject({ clip: nativeVisualClips.attack, mode: "once", elapsedSeconds: .5 });
     expect(moved.anchorWorldMatrix).toEqual(moved.linkedJointWorldMatrix);
     expect(moved.anchorWorldMatrix).not.toEqual(first.anchorWorldMatrix);
-    visual.setEntity({ ...initial, animation: "attack", equipment: { upper: 22 } });
+    visual.setEntity({ ...initial, animation: "attack", equipment: { "body-part:10": 22 } });
     await vi.waitFor(() => expect(scene.materials.some(material => material.name === "leather:Upper")).toBe(true));
     await vi.waitFor(() => expect(visual.root.getChildMeshes().some(mesh => mesh.material?.name === "leather:Upper" && mesh.isEnabled())).toBe(true));
     expect(inspect()).toMatchObject({ anchorId: first.anchorId, linkedNodeUniqueId: first.linkedNodeUniqueId, status: "ready" });
@@ -104,7 +106,7 @@ describe("rig anchors cross the character presentation boundary", () => {
     const effect = MeshBuilder.CreatePlane("Foreign hand component", {}, scene);
     effect.parent = visual.attachmentAnchor("right-hand")!.root;
     effect.isPickable = false; const metadata = { owner: "component-preview" }; effect.metadata = metadata;
-    visual.setEntity({ ...initial, equipment: { upper: 22 } });
+    visual.setEntity({ ...initial, equipment: { "body-part:10": 22 } });
     await vi.waitFor(() => expect(scene.meshes.some(mesh => mesh.material?.name === "leather:Upper" &&
       mesh.isEnabled() && mesh.isPickable && mesh.metadata?.clientEntityId === initial.id)).toBe(true));
     expect(effect.isPickable).toBe(false); expect(effect.metadata).toBe(metadata);

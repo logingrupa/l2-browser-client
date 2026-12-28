@@ -22,7 +22,7 @@ import { servedWeapongrpRowOfItem } from "../fixtures/weaponAttachFixture";
 
 const loadedProfileId = "character-0";
 const loadedAppearanceId = `native-player:${loadedProfileId}`;
-const characterOneProfile = { ...fixturePlayerProfile, id: "character-1", chargrpIndex: 1, catalogId: "character-model:1", upperItems: [],
+const characterOneProfile = { ...fixturePlayerProfile, id: "character-1", chargrpIndex: 1, catalogId: "character-model:1",
   actorScale: [1, 2, 3] as const };
 
 function characterAppearanceSources(catalog = catalogWith({})) {
@@ -62,7 +62,7 @@ describe("spawn-character presentation through the catalog index", () => {
       const visual: CharacterVisual = { root, animation, hasNativeModel: true, modelId: entity.appearanceId ?? null,
         bounds: { minimum: Vector3.Zero(), maximum: Vector3.One(), labelHeight: 1, selectionRadius: .5 },
         ready: Promise.resolve(), forwardDirection: null, missingAssetDiagnostic: null,
-        attachmentSnapshot: () => [], attachmentAnchor: () => null, sourceClock: () => null, setEntity() {},
+        attachmentSnapshot: () => [], armorRenderSlots: () => [], attachmentAnchor: () => null, sourceClock: () => null, setEntity() {},
         dispose() { animation.dispose(); root.dispose(); } };
       return visual;
     });
@@ -167,7 +167,7 @@ describe("spawn-character presentation through the catalog index", () => {
   });
 
   it("refuses a converted character key that holds another record kind", () => {
-    const index = catalogIndexOver([{ status: "converted", key: "character:2", namedGaps: [], record: { itemId: 2, slot: "upper", catalogIds: [], playerProfileIds: [] } }]);
+    const index = catalogIndexOver([{ status: "converted", key: "character:2", namedGaps: [], record: { itemId: 2, slot: "body-part:10", catalogIds: [] } }]);
     expect(() => resolveSandboxCharacterPresentation(index, 2, appearanceOfCharacterRecord)).toThrow("character:2 does not hold a character catalog record.");
   });
 

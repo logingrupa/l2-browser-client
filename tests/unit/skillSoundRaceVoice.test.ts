@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { NativeCombatAudioBundle, NativeCombatSelection } from "../../src/audio/loadNativeCombatAudio";
-import { parseSkillSoundCasterMeshTypes, skillSoundCasterMeshTypeOfClass } from "../../src/audio/skillSoundCasterMeshTypes";
 import {
   servedPowerStrikeCastSoundKey, servedPowerStrikeRowBundle, servedPowerStrikeShotSoundKey, skillSoundCasterMeshTypeSelection, skillSoundRowBundle,
 } from "./support/servedPowerStrikeSkillSoundRowFixture";
@@ -102,24 +101,5 @@ describe("skill sound race voice", () => {
     await settle();
     stage(shotTransition);
     expect(sounds.inspection().lastCast?.gaps).toEqual(["skill-sound-member-unadmitted:skill-sound-row-2-skillsoundgrp-shot-caster-mesh-type-0:2"]);
-  });
-});
-
-describe("skill sound caster mesh types", () => {
-  it("reads the 14 skillsoundgrp caster mesh types from the combat sound route recipe", () => {
-    expect(skillSoundCasterMeshTypeOfClass.size).toBe(14);
-    expect(skillSoundCasterMeshTypeOfClass.get(reviewedFighterMeshClass)).toBe(0);
-    expect(skillSoundCasterMeshTypeOfClass.get("LineageWarrior.FDwarf")).toBe(5);
-    expect(skillSoundCasterMeshTypeOfClass.get("LineageWarrior.FShaman")).toBe(13);
-  });
-
-  it("refuses a recipe without caster indexed routes, a repeated mesh class and routes that disagree on the mesh types", () => {
-    const route = (role: string, meshTypes: readonly unknown[]) => ({ table: "skillsoundgrp", role, meshTypes });
-    const fighter = { meshType: 0, meshClass: reviewedFighterMeshClass };
-    expect(() => parseSkillSoundCasterMeshTypes({})).toThrow("has no casterIndexedRoutes list");
-    expect(() => parseSkillSoundCasterMeshTypes({ casterIndexedRoutes: [] })).toThrow("has no skillsoundgrp caster indexed route");
-    expect(() => parseSkillSoundCasterMeshTypes({ casterIndexedRoutes: [route("cast", [fighter, { ...fighter, meshType: 1 }])] })).toThrow("repeats mesh class");
-    expect(() => parseSkillSoundCasterMeshTypes({ casterIndexedRoutes: [route("cast", [fighter]), route("shot", [{ ...fighter, meshType: 1 }])] }))
-      .toThrow("disagree on the mesh types");
   });
 });

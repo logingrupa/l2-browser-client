@@ -56,8 +56,7 @@ export async function loadNativeActorCatalog(signal: AbortSignal, profileId: str
   }
   const playerProfile = playerProfiles.get(profileId);
   if (!playerProfile) throw new Error(`Native player profile ${profileId} is not staged.`);
-  const models = await loadNativeModelPackages(catalog, signal,
-    [playerProfile.catalogId, ...playerProfile.upperItems.map(item => item.catalogId)]);
+  const models = await loadNativeModelPackages(catalog, signal, [playerProfile.catalogId]);
   validateNativePlayerAssets(playerProfile, models);
   const archiveHashes = new Map((catalog.models as readonly { id: string; archiveSha256: string }[])
     .filter(record => models.has(record.id)).map(record => [record.id, record.archiveSha256]));

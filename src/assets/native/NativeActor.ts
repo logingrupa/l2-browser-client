@@ -2,13 +2,16 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { InstantiatedEntries } from "@babylonjs/core/assetContainer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import type { Skeleton } from "@babylonjs/core/Bones/skeleton";
+import type { Matrix } from "@babylonjs/core/Maths/math.vector";
+import type { Node } from "@babylonjs/core/node";
 import type { AssetPackage } from "../package/readAssetPackage";
 import { createNativeClipPlayback, type NativeClipPlayback } from "../package/nativeClipPlayback";
 import { instantiateNativeModel, leaseNativeModelTemplate, type NativeModelNodes } from "./nativeModelTemplates";
 import { loadNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import { FOG_DISABLED, type FogState } from "../../materials/ue2/babylon/material";
 import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
-import { readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
+import { readGlbSkinUsage, readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
 import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { bindSkeletalSlotMaterials, type SkeletalSlotLighting, type SkeletalSlotMaterialBinding } from "./nativeSkeletalMaterials";
 import { readMeshSectionKinds } from "./nativeSectionKinds";
@@ -71,7 +74,37 @@ export interface NativeBoneAnchor extends NativeBoneAnchorView {
   dispose(): void;
 }
 
+export type ArmorPartBinding = { readonly status: "bound" } | { readonly status: "gap"; readonly reason: string };
+
+interface BoundArmorPart {
+  readonly model: NativeModel | null;
+  readonly armorSourceObject: string | null;
+}
+
+interface BodySkinZero {
+  readonly skeleton: Skeleton;
+  readonly jointCount: number;
+  readonly meshParent: TransformNode;
+}
+
+export const armorMeshOriginDiffersFromBodySkinReasonPrefix = "armor-mesh-origin-differs-from-body-skin:";
+export const armorPartRawBoneIndexRule = "0x106c5070 builds one set of skinning matrices from the character, its animated bones times the inverse"
+  + " reference pose of its body mesh, and each armor vertex selects a matrix by its stored raw bone index; the armor's own bone names, count and"
+  + " reference pose are never read (EQ-3 q1 894886cc); the served armor GLB keeps that raw index in _L2_NATIVE_JOINTS with its float weights in"
+  + " _L2_NATIVE_WEIGHTS, and body skin 0 carries the inverse reference pose of the body mesh within 1e-5 (46-armor-raw-bone-index-check.md),"
+  + " so armor joint i skins with body skin 0 bone i, never by joint name and never through JOINTS_0 and WEIGHTS_0; an armor mesh placed by another"
+  + ` mesh origin than body skin 0 keeps the default with ${armorMeshOriginDiffersFromBodySkinReasonPrefix}<armor object>`;
+
+const bodySkinIndex = 0;
+const servedArmorSkinIndex = 0;
 const withoutViewFog = () => {};
+
+function worldMatrixThroughAncestors(node: TransformNode): Matrix {
+  const ancestors: TransformNode[] = [];
+  for (let current: Node | null = node; current instanceof TransformNode; current = current.parent) ancestors.unshift(current);
+  for (const ancestor of ancestors) ancestor.computeWorldMatrix(true);
+  return node.getWorldMatrix().clone();
+}
 
 function gltfPointers(node: TransformNode): readonly string[] {
   const pointers: unknown = node._internalMetadata?.gltf?.pointers;
@@ -114,8 +147,9 @@ async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNod
 export class NativeActor {
   readonly root: TransformNode;
   private readonly lifetime = new AbortController();
-  private readonly replacements = new Map<string, NativeModel>();
-  private readonly pending = new Map<string, AbortController>();
+  private readonly armorParts = new Map<string, BoundArmorPart>();
+  private readonly pendingArmorParts = new Map<string, AbortController>();
+  private bodySkinZero: BodySkinZero | undefined;
   private readonly boneAnchors = new Set<NativeBoneAnchor>();
   private currentClip: string | undefined;
   private currentMode: "loop" | "once" = "loop";
@@ -159,19 +193,21 @@ export class NativeActor {
     return [...this.base.clips].map(([name, clip]) => ({ name, durationSeconds: clip.duration }));
   }
 
-  private models(): NativeModel[] { return [this.base, ...this.replacements.values()]; }
+  private models(): NativeModel[] {
+    return [this.base, ...[...this.armorParts.values()].flatMap(part => part.model ? [part.model] : [])];
+  }
 
   ownedMeshes(): readonly AbstractMesh[] {
     return this.disposed ? [] : this.models().flatMap(model => model.nodes.meshes);
   }
 
-  private start(model: NativeModel, name: string, mode: "loop" | "once", time = 0, playing = true): void {
-    const clip = model.clips.get(name);
+  private start(name: string, mode: "loop" | "once"): void {
+    const base = this.base, clip = base.clips.get(name);
     if (!clip) throw new Error(`Native part has no exact clip ${name}.`);
-    model.playback?.pause();
-    model.playback = createNativeClipPlayback(model.nodes.animationGroups[clip.index]!, clip.duration, mode);
-    model.playback.seek(time);
-    if (playing) model.playback.play();
+    base.playback?.pause();
+    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.duration, mode);
+    base.playback.seek(0);
+    base.playback.play();
   }
 
   play(name: string, mode: "loop" | "once", restart = true, pacing: ActorClipPacing = sourcePacedClipPlay): void {
@@ -179,11 +215,11 @@ export class NativeActor {
     if (!(Number.isFinite(pacing.rate) && pacing.rate > 0 && Number.isFinite(pacing.tweenSeconds) && pacing.tweenSeconds >= 0)) {
       throw new Error("Native clip rate must be finite and positive and its tween finite and non-negative.");
     }
-    for (const model of this.models()) if (!model.clips.has(name)) throw new Error(`Native part has no exact clip ${name}.`);
+    if (!this.base.clips.has(name)) throw new Error(`Native part has no exact clip ${name}.`);
     if (restart || this.currentClip !== name || this.currentMode !== mode) {
       this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing; this.tweenRemainingSeconds = pacing.tweenSeconds;
-      for (const model of this.models()) this.start(model, name, mode);
-    } else for (const model of this.models()) model.playback?.play();
+      this.start(name, mode);
+    } else this.base.playback?.play();
   }
 
   get playRate(): number { return this.currentPacing.rate; }
@@ -198,14 +234,14 @@ export class NativeActor {
     for (const model of this.models()) model.slotMaterials.setFog(fog);
   }
 
-  pause(): void { for (const model of this.models()) model.playback?.pause(); }
-  seek(timeSeconds: number): void { for (const model of this.models()) model.playback?.seek(timeSeconds); }
+  pause(): void { this.base.playback?.pause(); }
+  seek(timeSeconds: number): void { this.base.playback?.seek(timeSeconds); }
   update(deltaSeconds: number): void {
     if (this.disposed) return;
     const tweenSpentSeconds = this.base.playback?.playing ? Math.min(this.tweenRemainingSeconds, deltaSeconds) : 0;
     this.tweenRemainingSeconds -= tweenSpentSeconds;
     const clipSeconds = (deltaSeconds - tweenSpentSeconds) * this.currentPacing.rate;
-    for (const model of this.models()) model.playback?.advance(clipSeconds);
+    this.base.playback?.advance(clipSeconds);
   }
 
   clock(): NativeActorClock {
@@ -294,33 +330,97 @@ export class NativeActor {
     return handle;
   }
 
-  async replacePart(sourceObject: string, replacement: AssetPackage | null): Promise<void> {
-    if (this.disposed) return;
-    const original = this.originalPart(sourceObject);
-    this.pending.get(sourceObject)?.abort();
-    if (!replacement) {
-      this.pending.delete(sourceObject); this.replacements.get(sourceObject)?.dispose(); this.replacements.delete(sourceObject);
-      for (const mesh of original) mesh.setEnabled(true); return;
+  private readBodySkinZero(): BodySkinZero {
+    if (this.bodySkinZero) return this.bodySkinZero;
+    const usage = readGlbSkinUsage(this.asset, bodySkinIndex);
+    const meshes = this.base.nodes.meshes.filter(mesh => mesh.getTotalVertices() > 0
+      && gltfPointers(mesh).some(pointer => usage.meshPointers.some(meshPointer => pointer.startsWith(`${meshPointer}/primitives/`))));
+    const skeleton = meshes[0]?.skeleton, meshParent = meshes[0]?.parent;
+    if (!skeleton || !(meshParent instanceof TransformNode) || meshes.some(mesh => mesh.skeleton !== skeleton || mesh.parent !== meshParent)
+      || !this.base.nodes.skeletons.includes(skeleton)) {
+      throw new Error(`Native character ${this.asset.manifest.id} glTF skin ${bodySkinIndex} has no one loaded skeleton and mesh parent.`);
     }
-    if (replacement.manifest.source.object !== sourceObject || replacement.manifest.source.assembly !== undefined) throw new Error("Equipment must preserve the exact replaced native mesh identity.");
-    const request = new AbortController(); this.pending.set(sourceObject, request);
+    this.bodySkinZero = { skeleton, jointCount: usage.jointCount, meshParent };
+    return this.bodySkinZero;
+  }
+
+  private setDefaultPartShown(defaultSourceObject: string, shown: boolean): void {
+    for (const mesh of this.originalPart(defaultSourceObject)) mesh.setEnabled(shown);
+  }
+
+  private replaceArmorPart(defaultSourceObject: string, part: BoundArmorPart | null): void {
+    this.pendingArmorParts.get(defaultSourceObject)?.abort();
+    this.pendingArmorParts.delete(defaultSourceObject);
+    this.armorParts.get(defaultSourceObject)?.model?.dispose();
+    if (part) this.armorParts.set(defaultSourceObject, part);
+    else this.armorParts.delete(defaultSourceObject);
+  }
+
+  restoreDefaultPart(defaultSourceObject: string): void {
+    if (this.disposed) return;
+    this.originalPart(defaultSourceObject);
+    this.replaceArmorPart(defaultSourceObject, null);
+    this.setDefaultPartShown(defaultSourceObject, true);
+  }
+
+  hideDefaultPart(defaultSourceObject: string): void {
+    if (this.disposed) return;
+    this.originalPart(defaultSourceObject);
+    this.replaceArmorPart(defaultSourceObject, { model: null, armorSourceObject: null });
+    this.setDefaultPartShown(defaultSourceObject, false);
+  }
+
+  private pointArmorAtBodySkinZero(armor: AssetPackage, model: NativeModel, bodySkin: BodySkinZero): ArmorPartBinding {
+    const skinnedMeshes = model.nodes.meshes.filter(mesh => mesh.getTotalVertices() > 0);
+    const armorSkeleton = skinnedMeshes[0]?.skeleton;
+    if (!armorSkeleton || skinnedMeshes.some(mesh => mesh.skeleton !== armorSkeleton)) {
+      throw new Error(`Native armor ${armor.manifest.id} has no one skeleton over every primitive.`);
+    }
+    const armorJointCount = readGlbSkinUsage(armor, servedArmorSkinIndex).jointCount;
+    if (armorJointCount > bodySkin.jointCount) {
+      throw new Error(`Native armor ${armor.manifest.id} skins ${armorJointCount} raw bone indices, past the ${bodySkin.jointCount} bones of body skin ${bodySkinIndex}.`);
+    }
+    if (skinnedMeshes.some(mesh => mesh.metadata?.l2NativeSkinWeights?.applied !== true)) {
+      throw new Error(`Native armor ${armor.manifest.id} serves a primitive without _L2_NATIVE_JOINTS and _L2_NATIVE_WEIGHTS.`);
+    }
+    const bodyMeshOrigin = worldMatrixThroughAncestors(bodySkin.meshParent);
+    const armorMeshParents = new Set(skinnedMeshes.map(mesh => mesh.parent));
+    for (const parent of armorMeshParents) {
+      if (!(parent instanceof TransformNode) || !worldMatrixThroughAncestors(parent).equals(bodyMeshOrigin)) {
+        return { status: "gap", reason: `${armorMeshOriginDiffersFromBodySkinReasonPrefix}${armor.manifest.source.object}` };
+      }
+    }
+    for (const mesh of skinnedMeshes) mesh.skeleton = bodySkin.skeleton;
+    for (const bone of armorSkeleton.bones) bone.getTransformNode()?.dispose(true);
+    for (const group of model.nodes.animationGroups) group.dispose();
+    armorSkeleton.dispose();
+    return { status: "bound" };
+  }
+
+  async bindArmorPartByRawIndex(defaultSourceObject: string, armor: AssetPackage): Promise<ArmorPartBinding> {
+    if (this.disposed) throw new Error("Cannot bind armor to a disposed native actor.");
+    this.originalPart(defaultSourceObject);
+    const bodySkin = this.readBodySkinZero();
+    this.pendingArmorParts.get(defaultSourceObject)?.abort();
+    const request = new AbortController(); this.pendingArmorParts.set(defaultSourceObject, request);
     const signal = AbortSignal.any([request.signal, this.lifetime.signal]);
     let candidate: NativeModel | undefined;
     try {
-      candidate = await loadModel(this.scene, replacement, this.root, this.materialPrograms, this.lighting.slotLighting, signal);
-      if (candidate.clips.size !== this.base.clips.size || [...this.base.clips].some(([name, clip]) => candidate!.clips.get(name)?.duration !== clip.duration)) {
-        throw new Error("Equipment does not share the original native animation relationships.");
-      }
+      candidate = await loadModel(this.scene, armor, this.root, this.materialPrograms, this.lighting.slotLighting, signal);
       signal.throwIfAborted();
+      const binding = this.pointArmorAtBodySkinZero(armor, candidate, bodySkin);
+      if (binding.status === "gap") return binding;
       candidate.slotMaterials.setFog(this.fog);
-      const clock = this.base.playback;
-      if (this.currentClip) this.start(candidate, this.currentClip, this.currentMode, clock?.elapsedSeconds ?? 0, clock?.playing ?? false);
-      this.replacements.get(sourceObject)?.dispose();
-      this.replacements.set(sourceObject, candidate); candidate.root.setEnabled(true); for (const mesh of original) mesh.setEnabled(false);
+      const bound: NativeModel = { ...candidate, nodes: { meshes: candidate.nodes.meshes,
+        transformNodes: candidate.nodes.transformNodes.filter(node => !node.isDisposed()), skeletons: [], animationGroups: [] } };
+      this.replaceArmorPart(defaultSourceObject, { model: bound, armorSourceObject: armor.manifest.source.object });
+      bound.root.setEnabled(true);
+      this.setDefaultPartShown(defaultSourceObject, false);
       candidate = undefined;
+      return binding;
     } finally {
       candidate?.dispose();
-      if (this.pending.get(sourceObject) === request) this.pending.delete(sourceObject);
+      if (this.pendingArmorParts.get(defaultSourceObject) === request) this.pendingArmorParts.delete(defaultSourceObject);
     }
   }
 
@@ -329,7 +429,7 @@ export class NativeActor {
     return { id: this.asset.manifest.id, clip: this.currentClip ?? null, mode: this.currentMode,
       timeSeconds: clock?.timeSeconds ?? 0, durationSeconds: clock?.durationSeconds ?? 0,
       playing: clock?.playing ?? false, completed: clock?.completed ?? false, unitScale: this.root.scaling.asArray(),
-      replacements: [...this.replacements.keys()],
+      armorParts: [...this.armorParts].map(([defaultSourceObject, part]) => ({ defaultSourceObject, armorSourceObject: part.armorSourceObject })),
       parts: this.models().flatMap(model => model.nodes.meshes.filter(mesh => mesh.getTotalVertices()).map(mesh => ({
         name: mesh.name, enabled: mesh.isEnabled(), material: mesh.material?.name ?? null,
         bones: mesh.skeleton?.bones.length ?? 0, nativeSkin: mesh.metadata?.l2NativeSkinWeights ?? null,
@@ -344,7 +444,8 @@ export class NativeActor {
     if (this.disposed) return;
     this.disposed = true; this.lifetime.abort(); this.releaseViewFog();
     for (const anchor of [...this.boneAnchors]) anchor.dispose();
+    for (const request of this.pendingArmorParts.values()) request.abort();
     this.pause(); for (const model of this.models()) model.dispose();
-    this.replacements.clear(); this.pending.clear(); this.root.dispose();
+    this.armorParts.clear(); this.pendingArmorParts.clear(); this.root.dispose();
   }
 }

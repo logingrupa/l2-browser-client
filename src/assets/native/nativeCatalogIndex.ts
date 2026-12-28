@@ -9,7 +9,7 @@ import type { NativeCatalog } from "./readNativeCatalog";
 import { parseSkillEffectComponentId } from "../../effects/castSkillIndex";
 import { readNativeCoverageUnlessAbsent, type NativeCoverageStatus } from "./readNativeCoverage";
 import { equipmentSlotForBodyPart } from "../../world/sandboxCommands";
-import type { EquipmentSlot } from "../../world/worldTypes";
+import type { BodyPartEquipmentSlot } from "../../world/worldTypes";
 import { generatedActorSoundBundlePrefix } from "../../audio/generatedActorSoundBundlePrefix";
 import { readNativeArmorMeshType, type NativeArmorMeshTypeRead } from "./nativeArmorMeshType";
 
@@ -17,7 +17,7 @@ export interface NativeNpcCatalogRecord {
   readonly npcId: number; readonly profileId: string; readonly modelCatalogId: string; readonly join: NativeNpcModelJoinKind;
 }
 export interface NativeItemCatalogRecord {
-  readonly itemId: number; readonly slot: EquipmentSlot; readonly catalogIds: readonly string[]; readonly playerProfileIds: readonly string[];
+  readonly itemId: number; readonly slot: BodyPartEquipmentSlot; readonly catalogIds: readonly string[];
   readonly armorMeshTypeByCatalogId?: Readonly<Record<string, NativeArmorMeshTypeRead>>;
 }
 export type NativeItemModelUnitKind = "weapon" | "armor";
@@ -135,21 +135,6 @@ function npcCatalogLookup(profile: NativeNpcProfile, sourceObjectsByModelId: Rea
   return convertedLookup(key, { npcId: profile.npcId, profileId: profile.id, modelCatalogId: modelJoin.modelCatalogId, join: modelJoin.join });
 }
 
-function upperItemLookups(playerProfiles: Iterable<NativePlayerProfile>, sourceObjectsByModelId: ReadonlyMap<string, string | null>): NativeCatalogLookup[] {
-  const upperItems = new Map<number, { catalogIds: Set<string>; playerProfileIds: Set<string> }>();
-  for (const profile of playerProfiles) {
-    for (const item of profile.upperItems) {
-      if (!sourceObjectsByModelId.has(item.catalogId)) continue;
-      const staged = upperItems.get(item.itemId) ?? { catalogIds: new Set<string>(), playerProfileIds: new Set<string>() };
-      staged.catalogIds.add(item.catalogId);
-      staged.playerProfileIds.add(profile.id);
-      upperItems.set(item.itemId, staged);
-    }
-  }
-  return [...upperItems].map(([itemId, staged]) => convertedLookup(itemCatalogKey(itemId), { itemId, slot: "upper",
-    catalogIds: [...staged.catalogIds].sort(), playerProfileIds: [...staged.playerProfileIds].sort() }));
-}
-
 export function parseItemModelRecordId(id: string): NativeItemModelRecordIdentity | null {
   const match = itemModelRecordIdPattern.exec(id);
   if (!match) return null;
@@ -180,7 +165,7 @@ function itemModelLookups(models: readonly unknown[]): NativeCatalogLookup[] {
     modelsByItem.set(identity.itemId, staged);
   }
   return [...modelsByItem].map(([itemId, staged]) => convertedLookup(itemCatalogKey(itemId), { itemId,
-    slot: equipmentSlotForBodyPart(staged.identity.bodyPart)!, catalogIds: staged.catalogIds.sort(), playerProfileIds: [],
+    slot: equipmentSlotForBodyPart(staged.identity.bodyPart)!, catalogIds: staged.catalogIds.sort(),
     ...(staged.identity.unitKind === "armor" ? { armorMeshTypeByCatalogId: staged.armorMeshTypeByCatalogId } : {}) }));
 }
 
@@ -242,8 +227,7 @@ export async function buildNativeCatalogIndex(catalog: NativeCatalog, signal: Ab
 
   for (const profile of (await loadNativeNpcProfiles(catalog.npcProfiles, signal)).values()) addEntry(npcCatalogLookup(profile, sourceObjectsByModelId));
   const playerProfiles = [...(await loadNativePlayerProfiles(catalog.playerProfiles, signal)).profiles.values()];
-  for (const lookup of upperItemLookups(playerProfiles, sourceObjectsByModelId)) addEntry(lookup);
-  for (const lookup of itemModelLookups(catalog.models)) if (!entries.has(lookup.key)) addEntry(lookup);
+  for (const lookup of itemModelLookups(catalog.models)) addEntry(lookup);
   for (const profile of playerProfiles) {
     if (profile.chargrpIndex !== undefined) addEntry(characterLookup(profile, profile.chargrpIndex, sourceObjectsByModelId));
   }

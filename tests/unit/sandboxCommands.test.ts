@@ -85,23 +85,23 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
     adapter.dispose();
   });
 
-  it("equips an item by ID into the upper slot, clears it with null, and confirms a request the slot already holds", () => {
+  it("equips an item by ID into the chest slot body-part:10, clears it with null, and confirms a request the slot already holds", () => {
     const adapter = createAdapter();
     const receivedEvents = recordEvents(adapter);
-    const upperItemOfEvent = (event: WorldEvent | undefined) => event?.type === "update" ? event.entity.equipment?.upper : "not an update";
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22 });
+    const chestItemOfEvent = (event: WorldEvent | undefined) => event?.type === "update" ? event.entity.equipment?.["body-part:10"] : "not an update";
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22 });
     expect(receivedEvents).toHaveLength(1);
-    expect(receivedEvents[0]).toMatchObject({ type: "update", entity: { id: "local-player", equipment: { upper: 22 } } });
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22 });
+    expect(receivedEvents[0]).toMatchObject({ type: "update", entity: { id: "local-player", equipment: { "body-part:10": 22 } } });
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22 });
     expect(receivedEvents).toHaveLength(2);
-    expect(receivedEvents[1]).toMatchObject({ type: "update", entity: { id: "local-player", equipment: { upper: 22 } } });
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: null });
+    expect(receivedEvents[1]).toMatchObject({ type: "update", entity: { id: "local-player", equipment: { "body-part:10": 22 } } });
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: null });
     expect(receivedEvents).toHaveLength(3);
-    expect(upperItemOfEvent(receivedEvents[2])).toBeUndefined();
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: null });
+    expect(chestItemOfEvent(receivedEvents[2])).toBeUndefined();
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: null });
     expect(receivedEvents).toHaveLength(4);
-    expect(upperItemOfEvent(receivedEvents[3])).toBeUndefined();
-    expect(adapter.getInitialState().find(entity => entity.id === "local-player")?.equipment?.upper).toBeUndefined();
+    expect(chestItemOfEvent(receivedEvents[3])).toBeUndefined();
+    expect(adapter.getInitialState().find(entity => entity.id === "local-player")?.equipment?.["body-part:10"]).toBeUndefined();
     adapter.dispose();
   });
 
@@ -110,10 +110,10 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
     const receivedEvents = recordEvents(adapter);
     adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
     const npc = spawnedEntities(receivedEvents)[0]!;
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22, entityId: npc.id });
-    expect(receivedEvents.at(-1)).toMatchObject({ type: "update", entity: { id: npc.id, npcId: 12345, equipment: { upper: 22 } } });
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22, entityId: "no-such-entity" });
-    for (const itemId of [-1, .5, Number.NaN]) adapter.dispatch({ type: "equip-item", slot: "upper", itemId });
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22, entityId: npc.id });
+    expect(receivedEvents.at(-1)).toMatchObject({ type: "update", entity: { id: npc.id, npcId: 12345, equipment: { "body-part:10": 22 } } });
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22, entityId: "no-such-entity" });
+    for (const itemId of [-1, .5, Number.NaN]) adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId });
     expect(receivedEvents).toHaveLength(2);
     adapter.dispose();
   });
@@ -284,7 +284,7 @@ describe("play-clip on NativeSliceAdapter", () => {
 
   it("emits one update carrying the exact clip name and request sequence and changes no gameplay state", () => {
     const adapter = createAdapter();
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22 });
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22 });
     const playerBefore = localPlayer(adapter);
     const receivedEvents = recordEvents(adapter);
     adapter.dispatch({ type: "play-clip", entityId: "local-player", clipName: "Wait" });

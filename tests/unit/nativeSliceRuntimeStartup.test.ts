@@ -90,7 +90,7 @@ describe("native slice runtime startup", () => {
 
   it("rejects an incomplete native catalog before allocating runtime actors", async () => {
     runtimeBoundaryMocks.load.mockResolvedValueOnce({ ...servedCharacterZeroCatalogSelection, models: new Map(), npcProfiles: new Map() });
-    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("The selected native character or equipment package is unavailable.");
+    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("The selected native character package is unavailable.");
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]); expect(runtimeBoundaryMocks.section).not.toHaveBeenCalled();
   });
 

@@ -2,11 +2,15 @@ import type { AssetPackage } from "../package/readAssetPackage";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import { describeNativeCatalogLookup, parseItemModelRecordId, type NativeCatalogLookup } from "./nativeCatalogIndex";
 import { resolveNativeCharacterBoneAnchor, type BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
+import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeEquipmentGapNames";
 import { sortedEquippedHandSlotItemIds } from "./nativeWeaponAnimType";
 import { resolveWeaponAttachRenderSlots, type WeaponAttachIdMode, type WeaponAttachRenderSlot,
   type WeaponAttachRenderSlotRoute } from "./nativeWeaponAttachSlot";
 import { weaponAttachScale, type WeaponAttachScale, type WeaponAttachScaleInputs } from "./nativeWeaponAttachTransform";
 import type { WeaponHandnessOfItem } from "./weapongrpHandness";
+import type { ArmorRenderSlot, ArmorRenderSlotCell, ArmorRenderSlotsResolution } from "./nativeArmorRenderSlots";
+import type { CharacterDefaultBodyPart } from "./nativeCharacterDefaultBodyParts";
+import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
 
 export type EquippedItemPresentation =
   | { readonly kind: "weapon-attach"; readonly catalogId: string; readonly sourceObject: string; readonly boneName: string;
@@ -18,9 +22,12 @@ export interface PawnWeaponAttachInputs {
   readonly collision: WeaponAttachScaleInputs;
 }
 
+export type ArmorProfile = Pick<NativePlayerProfile, "id" | "sourceEvidence">;
+
 export interface EquippedItemCharacter {
   readonly asset: AssetPackage;
   readonly boneAnchorProfile?: BoneAnchorProfile;
+  readonly armorProfile?: ArmorProfile;
   readonly weaponAttach?: PawnWeaponAttachInputs & { readonly idMode: WeaponAttachIdMode };
 }
 
@@ -28,16 +35,15 @@ export type WeaponRenderSlotStep =
   | { readonly kind: "present"; readonly route: WeaponAttachRenderSlotRoute; readonly scale: WeaponAttachScale }
   | { readonly kind: "gap"; readonly diagnostic: string };
 
-const equipmentSlotMeaningUndecodedReasonPrefix = "equipment-slot-meaning-undecoded:";
 const weaponBodyPartRouteUndecodedReasonPrefix = "weapon-attach-body-part-route-undecoded:";
 const npcPawnWeaponAttachReason = "weapon-attach-remote-pawn-class-id-path-unwired";
 
-export function weaponRenderSlotDiagnostic(slot: WeaponAttachRenderSlot, diagnostic: string): string {
+export function renderSlotDiagnostic(slot: WeaponAttachRenderSlot | ArmorRenderSlot, diagnostic: string): string {
   return `slot ${slot} ${diagnostic}`;
 }
 
-export function weaponRenderSlotDiagnosticOf(diagnostics: readonly string[], slot: WeaponAttachRenderSlot): string | null {
-  const prefix = weaponRenderSlotDiagnostic(slot, "");
+export function renderSlotDiagnosticOf(diagnostics: readonly string[], slot: WeaponAttachRenderSlot | ArmorRenderSlot): string | null {
+  const prefix = renderSlotDiagnostic(slot, "");
   return diagnostics.find(diagnostic => diagnostic.startsWith(prefix))?.slice(prefix.length) ?? null;
 }
 
@@ -74,7 +80,7 @@ export async function weaponRenderSlotSteps(equipment: WorldEntity["equipment"],
   const scale = weaponAttachScale(weaponAttach.collision);
   return reads.flatMap((read): WeaponRenderSlotStep[] => {
     if (read.status === "empty") return [];
-    if (read.status === "gap") return [{ kind: "gap", diagnostic: weaponRenderSlotDiagnostic(read.slot, `item:${read.itemId} gap: ${read.reason}`) }];
+    if (read.status === "gap") return [{ kind: "gap", diagnostic: renderSlotDiagnostic(read.slot, `item:${read.itemId} gap: ${read.reason}`) }];
     return [{ kind: "present", route: read, scale }];
   });
 }
@@ -90,4 +96,36 @@ export function presentWeaponAttachRoute(step: Extract<WeaponRenderSlotStep, { r
   if (!boneAnchor.binding) return gap(`${lookup.key} gap: ${boneAnchor.reason}`);
   return { kind: "weapon-attach", catalogId: read.catalogId, sourceObject: boneAnchor.binding.sourceObject, boneName: boneAnchor.binding.boneName,
     route, scale };
+}
+
+export const armorPawnPlayerProfileAbsentReason = "armor-pawn-player-profile-absent";
+const armorHardCodedSwapPackageUnservedReasonPrefix = "armor-hard-coded-swap-package-unserved:";
+
+export type ArmorRenderSlotStep =
+  | { readonly kind: "default"; readonly slot: ArmorRenderSlot; readonly itemId: number | null; readonly defaultSourceObject: string | null;
+    readonly gap: string | null }
+  | { readonly kind: "empty"; readonly slot: ArmorRenderSlot; readonly itemId: number; readonly defaultSourceObject: string; readonly catalogId: string;
+    readonly element: number; readonly namedGaps: readonly string[] }
+  | { readonly kind: "cell"; readonly slot: ArmorRenderSlot; readonly itemId: number; readonly defaultSourceObject: string; readonly cell: ArmorRenderSlotCell };
+
+export function armorItemGap(itemId: number | null, reason: string): string {
+  return `${itemId === null ? "item:none" : `item:${itemId}`} gap: ${reason}`;
+}
+
+export function armorRenderSlotSteps(resolution: ArmorRenderSlotsResolution, defaultBodyParts: readonly CharacterDefaultBodyPart[]): readonly ArmorRenderSlotStep[] {
+  return resolution.slots.map((read): ArmorRenderSlotStep => {
+    const { slot, itemId } = read, defaultBodyPart = defaultBodyParts.find(part => part.slot === slot);
+    if (defaultBodyPart === undefined) throw new Error(`Character default body parts hold no render slot ${slot}.`);
+    const defaultSourceObject = defaultBodyPart.status === "served" ? defaultBodyPart.sourceObject : null;
+    if (read.status === "default") return { kind: "default", slot, itemId, defaultSourceObject, gap: read.reason === null ? null : armorItemGap(itemId, read.reason) };
+    if (read.status === "hard-coded-swap") {
+      return { kind: "default", slot, itemId, defaultSourceObject, gap: armorItemGap(itemId, `${armorHardCodedSwapPackageUnservedReasonPrefix}${read.primaryMesh}`) };
+    }
+    if (defaultBodyPart.status === "gap") return { kind: "default", slot, itemId, defaultSourceObject, gap: armorItemGap(itemId, defaultBodyPart.reason) };
+    if (read.status === "empty") {
+      return { kind: "empty", slot, itemId: read.itemId, defaultSourceObject: defaultBodyPart.sourceObject, catalogId: read.catalogId, element: read.element,
+        namedGaps: read.namedGaps };
+    }
+    return { kind: "cell", slot, itemId: read.itemId, defaultSourceObject: defaultBodyPart.sourceObject, cell: read };
+  });
 }

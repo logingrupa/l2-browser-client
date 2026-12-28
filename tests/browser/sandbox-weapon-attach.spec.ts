@@ -15,6 +15,7 @@ const capturedBow = { slot: "body-part:14", itemId: 13 } as const;
 const capturedShield = { slot: "body-part:8", itemId: 20 } as const;
 const servedLeftHandOneHander = { slot: "body-part:8", itemId: 5802 } as const;
 const servedLegArmor = { slot: "body-part:11", itemId: 1103 } as const;
+const servedLegArmorRenderSlot = 1;
 const playerMeshTypesFFighterCollision = { collisionRadius: 8, collisionHeight: 23.5 } as const;
 const plan14FFighterAttachScale = "0.95300";
 const collisionScaleReference = 207;
@@ -140,13 +141,16 @@ test.describe("weapon attach render slots 10..13 on the served store", () => {
       expect(pageErrors).toEqual([]);
     });
 
-    test("names the unserved left bones for bow 13, the (8,1) one-hander 5802 and shield 20 and the armor gap, and hangs no mesh for them", async ({ page }) => {
+    test("names the unserved left bones for bow 13, the (8,1) one-hander 5802 and shield 20, settles leg armor 1103 on armor slot 1, and hangs no weapon mesh", async ({ page }) => {
       test.setTimeout(sandboxWorldReadyTimeout + attachSettleTimeout * 4);
       const pageErrors = await openWorld(page);
       test.skip(await servedClassDefaultBone(page, "LeftHandBone") !== null || await servedClassDefaultBone(page, "LeftArmBone") !== null,
         "the served profile already carries the left bones (after A1)");
       await equipItems(page, [capturedBow, servedLegArmor]);
-      await expectDiagnosticGaps(page, ["slot 11 item:13 gap: actor-default-unresolved:LeftHandBone", "item:1103 gap: equipment-slot-meaning-undecoded:11"]);
+      await expectDiagnosticGaps(page, ["slot 11 item:13 gap: actor-default-unresolved:LeftHandBone"]);
+      await expect.poll(async () => (await entityOf(page, localPlayerId)).armorRenderSlots.find(slot => slot.slot === servedLegArmorRenderSlot)
+        ?.status ?? null, { timeout: attachSettleTimeout }).toMatch(/^(bound|empty|default)$/);
+      expect((await entityOf(page, localPlayerId)).armorRenderSlots.find(slot => slot.slot === servedLegArmorRenderSlot)?.itemId).toBe(servedLegArmor.itemId);
       await equipItems(page, [{ slot: capturedBow.slot, itemId: null }, servedLeftHandOneHander]);
       await expectDiagnosticGaps(page, ["slot 11 item:5802 gap: actor-default-unresolved:LeftHandBone"]);
       await equipItems(page, [capturedShield]);

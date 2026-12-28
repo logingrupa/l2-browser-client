@@ -5,6 +5,7 @@ import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfi
 import { footstepBaseLabel } from "../../src/audio/nativeFootstepNotifyRule";
 import { defaultPhysicsVolume } from "../../src/runtime/footstepNotifyContext";
 import { weaponAttachSelectorRule } from "../../src/assets/native/nativeWeaponAttachSlot";
+import { armorPartRawBoneIndexRule } from "../../src/assets/native/NativeActor";
 
 describe("native slice runtime developer sheet", () => {
   const harness = useNativeSliceRuntimeHarness();
@@ -66,6 +67,29 @@ describe("native slice runtime developer sheet", () => {
     expect([...variables.keys()].filter(name => name.startsWith("weapon.slot"))).toEqual(["weapon.slot10", "weapon.slot11", "weapon.slot12", "weapon.slot13"]);
     expect(variables.get("weapon.slot11")!.source).toBe(weaponAttachSelectorRule("object-id", 11));
     expect(variables.get("weapon.namedGaps")!.value()).toBe("weapon-hide-right-hand-throw-unported");
+  });
+
+  it("lists one armor line per render slot 0..3 with the bound armor, an empty cell or the default and its gap", async () => {
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    const readout = runtimeBoundaryMocks.sheetReadouts.get("native-armor-slots")!;
+    expect(readout.value()).toBe("no armor render slots");
+    const slot = (renderSlot: number, fields: Record<string, unknown>) => ({ slot: renderSlot, status: "default", itemId: null, defaultSourceObject: null,
+      catalogId: null, element: null, armorSourceObject: null, primaryTexture: null, materialZeroObject: null, gap: null, namedGaps: [], ...fields });
+    const [registry] = runtimeBoundaryMocks.registries;
+    registry!.armorRenderSlots.mockReturnValue([
+      slot(0, { itemId: 1124, defaultSourceObject: "Fighter.MFighter_m001_b", gap: "item:1124 gap: armor-texture-export-table-unserved:1124:0" }),
+      slot(1, { status: "empty", itemId: 34, defaultSourceObject: "Fighter.MFighter_m001_l" }),
+      slot(2, { status: "bound", itemId: 22, defaultSourceObject: "Fighter.MFighter_m001_u", catalogId: "interlude:item:22:body-part:10:armor:0",
+        armorSourceObject: "Fighter.MFighter_m001_u", materialZeroObject: "MFighter.UpBody.MFighter_m001_t04_u" }),
+      slot(3, { defaultSourceObject: "Fighter.MFighter_m001_g" })]);
+    expect(readout.value()).toBe("slot 0 · default Fighter.MFighter_m001_b · item:1124 gap: armor-texture-export-table-unserved:1124:0"
+      + " | slot 1 · empty cell · item 34 · Fighter.MFighter_m001_l hidden"
+      + " | slot 2 · Fighter.MFighter_m001_u · MFighter.UpBody.MFighter_m001_t04_u · item 22 · interlude:item:22:body-part:10:armor:0"
+      + " | slot 3 · default Fighter.MFighter_m001_g");
+    const variables = new Map(readout.variables!().map(variable => [variable.name, variable]));
+    expect([...variables.keys()]).toEqual(["armor.slot0", "armor.slot1", "armor.slot2", "armor.slot3", "armor.binding"]);
+    expect(variables.get("armor.binding")!.value()).toBe("1");
+    expect(variables.get("armor.binding")!.source).toBe(armorPartRawBoneIndexRule);
   });
 
   it("adds no catalog index note when the index builds", async () => {

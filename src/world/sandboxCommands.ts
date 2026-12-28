@@ -1,4 +1,4 @@
-import type { BodyPartEquipmentSlot, EquipmentSlot, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
+import type { BodyPartEquipmentSlot, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import type { WorldPosition } from "./sourceFrame";
 
 type EquipItemCommand = Extract<WorldCommand, { readonly type: "equip-item" }>;
@@ -10,7 +10,6 @@ type PositionedCommand = Extract<WorldCommand, { readonly type: "report-position
 export const reportedPositionNotFiniteReason = "reported-position-not-finite";
 export const reportedHeadingNotIntegerReason = "reported-heading-not-integer";
 
-const upperEquipmentSlot = "upper";
 const bodyPartEquipmentSlotPrefix = "body-part:";
 const canonicalBodyPartEquipmentSlotPattern = /^body-part:(0|[1-9][0-9]*)$/;
 
@@ -27,8 +26,7 @@ export function isLineageIdentifier(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
-export function isEquipmentSlot(value: string): value is EquipmentSlot {
-  if (value === upperEquipmentSlot) return true;
+export function isEquipmentSlot(value: string): value is BodyPartEquipmentSlot {
   const bodyPartMatch = canonicalBodyPartEquipmentSlotPattern.exec(value);
   return bodyPartMatch !== null && isLineageIdentifier(Number(bodyPartMatch[1]));
 }
@@ -98,7 +96,7 @@ export function entityWithEquippedItem(entities: ReadonlyMap<string, WorldEntity
 }
 
 function equipmentSlotSortValue(slot: string): number {
-  return slot === upperEquipmentSlot ? -1 : Number(slot.slice(bodyPartEquipmentSlotPrefix.length));
+  return Number(slot.slice(bodyPartEquipmentSlotPrefix.length));
 }
 
 function orderEquipmentSlotsCanonically<Entry extends readonly [string, number | undefined]>(entries: readonly Entry[]): Entry[] {

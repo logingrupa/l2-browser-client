@@ -26,7 +26,7 @@ function deferred<Value>(): Deferred<Value> {
 
 const weaponCatalogId = (itemId: number) => `interlude:item:${itemId}:body-part:7:weapon`;
 const convertedWeapon = (itemId: number): NativeCatalogLookup => ({ status: "converted", key: `item:${itemId}`, namedGaps: [],
-  record: { itemId, slot: "body-part:7", catalogIds: [weaponCatalogId(itemId)], playerProfileIds: [] } });
+  record: { itemId, slot: "body-part:7", catalogIds: [weaponCatalogId(itemId)] } });
 const boneAnchorProfile: BoneAnchorProfile = { sourceObject: "Fixture.Upper", sourceEvidence: { actorClassDefaults: {
   class: "LineageWarrior.Fixture", classPackageSha256: "b".repeat(64), HeadBone: "NativeRoot", RightHandBone: "NativeBone" } } };
 const oneHandedWeaponRows: PawnWeaponAttachInputs = { collision: servedMFighterCollision,
@@ -64,7 +64,7 @@ async function fixture() {
     },
   };
   const diagnostics: string[] = [];
-  const items = new NativeEquippedBodyPartItems(source, lifetime.signal, diagnostic => diagnostics.push(diagnostic));
+  const items = new NativeEquippedBodyPartItems(source, lifetime.signal, diagnostic => diagnostics.push(diagnostic), () => {});
   releases.push(() => items.dispose());
   const createdModels = vi.spyOn(character, "createAttachedActor");
   const modelCreationsSettled = async () => { await Promise.allSettled(createdModels.mock.results.map(result => result.value)); await drainPendingCallbacks(); };

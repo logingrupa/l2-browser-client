@@ -25,6 +25,23 @@ function readGlbJsonDocument(asset: AssetPackage): GlbJsonDocument {
   return JSON.parse(new TextDecoder().decode(bytes.subarray(glbJsonChunkDataOffset, glbJsonChunkDataOffset + jsonSize))) as GlbJsonDocument;
 }
 
+export interface NativeGlbSkinUsage {
+  readonly jointCount: number;
+  readonly meshPointers: readonly string[];
+}
+
+export function readGlbSkinUsage(asset: AssetPackage, skinIndex: number): NativeGlbSkinUsage {
+  const document = readGlbJsonDocument(asset);
+  const joints = document.skins?.[skinIndex]?.joints;
+  if (!Array.isArray(joints) || joints.length === 0 || joints.some(index => !Number.isInteger(index) || index < 0 || !document.nodes?.[index])
+    || new Set(joints).size !== joints.length) {
+    throw new Error(`Native model ${asset.manifest.id} glTF skin ${skinIndex} joints are missing or ambiguous.`);
+  }
+  const meshPointers = (document.nodes ?? []).flatMap(node => node.skin === skinIndex && Number.isInteger(node.mesh) ? [`/meshes/${node.mesh}`] : []);
+  if (meshPointers.length === 0) throw new Error(`Native model ${asset.manifest.id} glTF skin ${skinIndex} skins no mesh.`);
+  return { jointCount: joints.length, meshPointers };
+}
+
 export function readRetainedGlbBoneIdentity(asset: AssetPackage, sourceObject: string, boneName: string): NativeGlbBoneIdentity {
   const document = readGlbJsonDocument(asset);
   const name = sourceObject.split(".").at(-1);

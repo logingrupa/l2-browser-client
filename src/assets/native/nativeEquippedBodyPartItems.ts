@@ -1,7 +1,6 @@
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
-import { isEquipmentSlot } from "../../world/sandboxCommands";
 import type { NativeActor, NativeBoneAnchor, NativeBoneAnchorInspection } from "./NativeActor";
-import { bodyPartItemGapReason, presentWeaponAttachRoute, weaponRenderSlotDiagnostic, weaponRenderSlotSteps, type EquippedItemCharacter,
+import { bodyPartItemGapReason, presentWeaponAttachRoute, renderSlotDiagnostic, weaponRenderSlotSteps, type EquippedItemCharacter,
   type WeaponRenderSlotStep } from "./nativeEquippedItemPresentation";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
 import { readWeaponArchiveMeshTransform } from "./nativeWeaponArchiveMeshTransform";
@@ -9,6 +8,9 @@ import { createNativeWeaponAttachPose, type NativeWeaponAttachInspection, type N
 import type { WeaponAttachRenderSlot } from "./nativeWeaponAttachSlot";
 import { weaponAttachOriginCorrectionGap } from "./nativeWeaponAttachTransform";
 import { equippedHandSlotItemsKey, isWeaponHandSlot } from "./nativeWeaponAnimType";
+import { equippedBodyPartItemIds } from "./equippedBodyPartItemIds";
+import { isArmorFieldEquipmentSlot } from "./nativeArmorRenderSlots";
+import { NativeEquippedArmorRenderSlots, type ArmorRenderSlotInspection } from "./nativeEquippedArmorRenderSlots";
 
 type PresentStep = Extract<WeaponRenderSlotStep, { readonly kind: "present" }>;
 
@@ -38,20 +40,6 @@ export function weaponRenderSlotAttachmentId(slot: WeaponAttachRenderSlot): stri
   return `render-slot:${slot}`;
 }
 
-function isBodyPartSlot(slot: string): slot is BodyPartEquipmentSlot {
-  return slot !== "upper" && isEquipmentSlot(slot);
-}
-
-export function equippedBodyPartItemIds(equipment: WorldEntity["equipment"]): ReadonlyMap<BodyPartEquipmentSlot, number> {
-  const itemIds = new Map<BodyPartEquipmentSlot, number>();
-  for (const [slot, itemId] of Object.entries(equipment ?? {})) if (isBodyPartSlot(slot) && itemId !== undefined) itemIds.set(slot, itemId);
-  return itemIds;
-}
-
-export function sortedEquippedBodyPartItemIds(equipment: WorldEntity["equipment"]): readonly number[] {
-  return [...equippedBodyPartItemIds(equipment).values()].sort((first, second) => first - second);
-}
-
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "could not be presented";
 }
@@ -60,11 +48,16 @@ export class NativeEquippedBodyPartItems {
   private readonly bodyPartGaps = new Map<BodyPartEquipmentSlot, BodyPartItemGap>();
   private canonicalSlotOrder: readonly BodyPartEquipmentSlot[] = [];
   private weaponHands: WeaponHandsPresentation | null = null;
+  private readonly armorRenderSlots: NativeEquippedArmorRenderSlots;
 
-  constructor(private readonly source: NativeEquippedItemSource, private readonly lifetime: AbortSignal, private readonly reportDiagnostic: (diagnostic: string) => void) {}
+  constructor(private readonly source: NativeEquippedItemSource, private readonly lifetime: AbortSignal, private readonly reportDiagnostic: (diagnostic: string) => void,
+    onArmorPartBound: () => void) {
+    this.armorRenderSlots = new NativeEquippedArmorRenderSlots(source, lifetime, reportDiagnostic, onArmorPartBound);
+  }
 
   update(actor: NativeActor, equipment: WorldEntity["equipment"], character: EquippedItemCharacter): void {
-    const wanted = new Map([...equippedBodyPartItemIds(equipment)].filter(([slot]) => !isWeaponHandSlot(slot)));
+    this.armorRenderSlots.update(actor, equipment, character);
+    const wanted = new Map([...equippedBodyPartItemIds(equipment)].filter(([slot]) => !isWeaponHandSlot(slot) && !isArmorFieldEquipmentSlot(slot)));
     this.canonicalSlotOrder = [...wanted.keys()];
     for (const [slot, item] of [...this.bodyPartGaps]) if (wanted.get(slot) !== item.itemId) this.removeBodyPartGap(slot);
     for (const [slot, itemId] of wanted) if (!this.bodyPartGaps.has(slot)) this.presentBodyPartGap(slot, itemId);
@@ -100,7 +93,7 @@ export class NativeEquippedBodyPartItems {
         hands.attachments.push(attachment);
         if (step.kind === "gap") { this.recordDiagnostic(attachment, step.diagnostic); continue; }
         void this.attachRenderSlot(actor, step, character, signal, attachment).catch((error: unknown) => {
-          if (!signal.aborted) this.recordDiagnostic(attachment, weaponRenderSlotDiagnostic(step.route.slot, `item:${step.route.itemId} ${errorText(error)}`));
+          if (!signal.aborted) this.recordDiagnostic(attachment, renderSlotDiagnostic(step.route.slot, `item:${step.route.itemId} ${errorText(error)}`));
         });
       }
     }).catch((error: unknown) => {
@@ -121,13 +114,13 @@ export class NativeEquippedBodyPartItems {
     const { slot, itemId } = step.route;
     const presentation = presentWeaponAttachRoute(step, await this.source.lookup(itemId, signal), character);
     signal.throwIfAborted();
-    if (presentation.kind === "gap") { this.recordDiagnostic(state, weaponRenderSlotDiagnostic(slot, presentation.reason)); return; }
+    if (presentation.kind === "gap") { this.recordDiagnostic(state, renderSlotDiagnostic(slot, presentation.reason)); return; }
     const asset = await this.source.loadModel(presentation.catalogId, signal);
     signal.throwIfAborted();
     const meshTransform = readWeaponArchiveMeshTransform(asset);
-    if (meshTransform.status === "gap") { this.recordDiagnostic(state, weaponRenderSlotDiagnostic(slot, `item:${itemId} gap: ${meshTransform.reason}`)); return; }
+    if (meshTransform.status === "gap") { this.recordDiagnostic(state, renderSlotDiagnostic(slot, `item:${itemId} gap: ${meshTransform.reason}`)); return; }
     const originCorrectionGap = weaponAttachOriginCorrectionGap(meshTransform.transform.meshOrigin);
-    if (originCorrectionGap !== null) { this.recordDiagnostic(state, weaponRenderSlotDiagnostic(slot, `item:${itemId} gap: ${originCorrectionGap}`)); return; }
+    if (originCorrectionGap !== null) { this.recordDiagnostic(state, renderSlotDiagnostic(slot, `item:${itemId} gap: ${originCorrectionGap}`)); return; }
     const model = await actor.createAttachedActor(asset, signal);
     let anchor: NativeBoneAnchor | null = null;
     try {
@@ -155,9 +148,13 @@ export class NativeEquippedBodyPartItems {
   }
 
   get diagnostic(): string | null {
-    const diagnostics = [...this.canonicalSlotOrder.map(slot => this.bodyPartGaps.get(slot)?.diagnostic),
+    const diagnostics = [...this.canonicalSlotOrder.map(slot => this.bodyPartGaps.get(slot)?.diagnostic), ...this.armorRenderSlots.diagnostics,
       ...this.weaponHands?.attachments.map(attachment => attachment.diagnostic) ?? []].filter((diagnostic): diagnostic is string => Boolean(diagnostic));
     return diagnostics.length ? diagnostics.join("; ") : null;
+  }
+
+  armorRenderSlotInspection(): readonly ArmorRenderSlotInspection[] {
+    return this.armorRenderSlots.inspection();
   }
 
   anchorSnapshots(): readonly EquippedBodyPartItemAnchorSnapshot[] {
@@ -169,6 +166,7 @@ export class NativeEquippedBodyPartItems {
   }
 
   dispose(): void {
+    this.armorRenderSlots.dispose();
     for (const slot of [...this.bodyPartGaps.keys()]) this.removeBodyPartGap(slot);
     this.removeWeaponHands();
   }

@@ -20,7 +20,6 @@ export interface NativePlayerProfile {
   readonly collisionRadius: number;
   readonly collisionHeight: number;
   readonly sourceUnitsPerMetre: 100;
-  readonly upperItems: readonly { itemId: number; catalogId: string; sourceObject: string; sourceSha256: string }[];
   readonly sourceEvidence: Readonly<Record<string, unknown>>;
   readonly limitations: readonly string[];
   readonly chargrpIndex?: number;
@@ -149,16 +148,12 @@ function parseProfile(value: unknown): ParsedNativePlayerProfile {
   if (!isConvertedActorForwardAxis(row.forwardAxis)) throw new Error("Native player forward axis must be the converted actor forward axis [1, 0, 0].");
   const scale = row.actorScale;
   if (!Array.isArray(scale) || scale.length !== 3 || !scale.every(v => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 100)) throw new Error("Native player actor scale is invalid.");
-  if (row.sourceUnitsPerMetre !== 100 || !Array.isArray(row.upperItems) || row.upperItems.length > 64 ||
-    !Array.isArray(row.limitations) || !row.limitations.length || row.limitations.length > 64) throw new Error("Native player profile coverage is invalid.");
-  const ids = new Set<number>();
-  const upperItems = row.upperItems.map((value: unknown) => {
-    const item = object(value);
-    if (!Number.isSafeInteger(item.itemId) || (item.itemId as number) <= 0 || ids.has(item.itemId as number)) throw new Error("Native player equipment identity is invalid or duplicated.");
-    ids.add(item.itemId as number);
-    return { itemId: item.itemId as number, catalogId: string(item.catalogId, identity),
-      sourceObject: string(item.sourceObject, qualified), sourceSha256: string(item.sourceSha256, hash) };
-  });
+  if (row.sourceUnitsPerMetre !== 100 || !Array.isArray(row.limitations) || !row.limitations.length || row.limitations.length > 64) {
+    throw new Error("Native player profile coverage is invalid.");
+  }
+  if (row.upperItems !== undefined && (!Array.isArray(row.upperItems) || row.upperItems.length > 0)) {
+    throw new Error(`Native player profile ${String(row.id)} binds upperItems, but armor draws only through the body part render slots 0 to 3.`);
+  }
   const sourceEvidence = object(row.sourceEvidence);
   if (!Object.keys(sourceEvidence).length) throw new Error("Native player profile source evidence is missing.");
   refuseMalformedActorClassDefaultBones(sourceEvidence.actorClassDefaults);
@@ -166,7 +161,7 @@ function parseProfile(value: unknown): ParsedNativePlayerProfile {
     assetId: string(row.assetId), sourceObject: string(row.sourceObject, qualified), sourceSha256: string(row.sourceSha256, hash),
     clips, ...(row.aliasEvidence !== undefined ? { aliasEvidence: parseAliasEvidence(row.aliasEvidence, clips) } : {}),
     actorScale: [scale[0], scale[1], scale[2]] as const, sourceUnitsPerMetre: 100 as const,
-    upperItems, sourceEvidence, limitations: row.limitations.map((v: unknown) => string(v)), ...optionalChargrpIndex(row.chargrpIndex) };
+    sourceEvidence, limitations: row.limitations.map((v: unknown) => string(v)), ...optionalChargrpIndex(row.chargrpIndex) };
   if (collisionRadius === null || collisionHeight === null) return { kind: "unresolved", id: profileIdentity.id, fields: unresolvedFields };
   return { kind: "resolved", profile: { ...profileIdentity, collisionRadius, collisionHeight } };
 }
@@ -204,11 +199,4 @@ export function validateNativePlayerAssets(profile: NativePlayerProfile, assets:
   if (!glb) throw new Error("Native player geometry is unavailable.");
   const clips = validatePackageModel(glb).animations;
   for (const name of Object.values(profile.clips)) if (clips.filter(clip => clip.name === name).length !== 1) throw new Error(`Native player clip ${name} is missing or ambiguous.`);
-  const assembly = body.manifest.source.assembly;
-  for (const item of profile.upperItems) {
-    const asset = assets.get(item.catalogId);
-    if (!asset || asset.manifest.kind !== "model" || asset.manifest.source.edition !== "interlude" ||
-      asset.manifest.source.object !== item.sourceObject || asset.manifest.source.sha256 !== item.sourceSha256 ||
-      !Array.isArray(assembly) || !assembly.includes(item.sourceObject)) throw new Error("Native player equipment source identity mismatch.");
-  }
 }

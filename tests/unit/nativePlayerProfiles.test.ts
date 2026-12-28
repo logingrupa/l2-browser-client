@@ -39,13 +39,15 @@ describe("native player profile loading and source boundaries", () => {
     const { profiles } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
     expect([...profiles.keys()]).toEqual([profile.id]); expect(profiles.get(profile.id)).toEqual(profile);
   });
-  it("loads the served character-0 row as chargrp row 0 LineageWarrior.MFighter on character-model:0 with no upper items", async () => {
+  it("loads the served character-0 row as chargrp row 0 LineageWarrior.MFighter on character-model:0 and drops its empty upperItems", async () => {
     const input = await manifest([servedCharacterZeroProfileRow]); serve(new Map([[input.record.manifest, input.bytes]]));
     const { profiles, unresolved } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
     expect([...profiles.keys()]).toEqual(["character-0"]); expect(unresolved.size).toBe(0);
     expect(profiles.get("character-0")).toEqual(servedCharacterZeroPlayerProfile);
     expect(profiles.get("character-0")).toMatchObject({ chargrpIndex: 0, name: "LineageWarrior.MFighter", catalogId: "character-model:0",
-      assetId: "interlude:assembly:character-0", collisionRadius: 9, collisionHeight: 23, upperItems: [] });
+      assetId: "interlude:assembly:character-0", collisionRadius: 9, collisionHeight: 23 });
+    expect(servedCharacterZeroProfileRow.upperItems).toEqual([]);
+    expect(profiles.get("character-0")).not.toHaveProperty("upperItems");
   });
   it.each(["hash", "length", "path"])("rejects %s tampering before using a profile", async field => {
     const input = await manifest(); const record = { ...input.record };
@@ -59,10 +61,14 @@ describe("native player profile loading and source boundaries", () => {
   it.each([
     { actorScale: [0, 1, 1] }, { forwardAxis: [0, 1, 0] }, { forwardAxis: [0, 0, 1] }, { collisionRadius: -1 },
     { sourceUnitsPerMetre: 1 }, { limitations: [] }, { sourceEvidence: {} },
-    { upperItems: [...profile.upperItems, ...profile.upperItems] },
   ])("rejects invalid source/presentation metadata %j", async patch => {
     const input = await manifest([{ ...profile, ...patch }]); serve(new Map([[input.record.manifest, input.bytes]]));
     await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow();
+  });
+  it.each([[[{ itemId: 22, catalogId: "fighter-equipment:0" }]], ["none"]])("refuses the upperItems %j, since armor draws only through render slots 0 to 3", async upperItems => {
+    const input = await manifest([{ ...profile, upperItems }]); serve(new Map([[input.record.manifest, input.bytes]]));
+    await expect(loadNativePlayerProfiles([input.record], new AbortController().signal))
+      .rejects.toThrow(`Native player profile ${profile.id} binds upperItems, but armor draws only through the body part render slots 0 to 3.`);
   });
   it("keeps a chargrpIndex of a staged profile", async () => {
     const input = await manifest([{ ...profile, chargrpIndex: 3 }]); serve(new Map([[input.record.manifest, input.bytes]]));
@@ -93,22 +99,21 @@ describe("native player profile loading and source boundaries", () => {
     const input = await manifest([profile, profile]); serve(new Map([[input.record.manifest, input.bytes]]));
     await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow("duplicated");
   });
-  it("rejects mismatched body, missing clips and equipment from another source", async () => {
+  it("rejects a mismatched body and missing clips", async () => {
     const fixture = await assetFixture("model", { source: { edition: "interlude", package: "Fixture", object: profile.sourceObject,
       sha256: profile.sourceSha256, assembly: [profile.sourceObject] } });
     const asset = await readAssetPackage(fixture.bytes);
-    const assets = new Map([[profile.catalogId, asset], [profile.upperItems[0]!.catalogId, asset]]);
+    const assets = new Map([[profile.catalogId, asset]]);
     expect(() => validateNativePlayerAssets(profile, assets)).not.toThrow();
     expect(() => validateNativePlayerAssets({ ...profile, sourceObject: "Fixture.Other" }, assets)).toThrow("body source");
     expect(() => validateNativePlayerAssets({ ...profile, clips: { ...profile.clips, run: "Run_Other" } }, assets)).toThrow("missing or ambiguous");
-    expect(() => validateNativePlayerAssets({ ...profile, upperItems: [{ ...profile.upperItems[0]!, sourceObject: "Fixture.Other" }] }, assets)).toThrow("equipment source");
   });
-  it("fetches only the selected body and equipment and no NPC model without a joined profile, preserving other catalog families", async () => {
+  it("fetches only the selected body and no NPC model without a joined profile, preserving other catalog families", async () => {
     const input = await manifest();
     const fixture = await assetFixture("model", { source: { edition: "interlude", package: "Fixture", object: profile.sourceObject,
       sha256: profile.sourceSha256, assembly: [profile.sourceObject] } });
     const archiveSha256 = await sha256(fixture.bytes), archive = `/l2/${archiveSha256}/asset.l2asset`;
-    const selected = [profile.catalogId, profile.upperItems[0]!.catalogId];
+    const selected = [profile.catalogId];
     const otherHash = "b".repeat(64), otherArchive = `/l2/${otherHash}/asset.l2asset`;
     const catalog = { schemaVersion: 1, playerProfiles: [input.record], npcProfiles: [],
       models: [...selected.map(id => ({ id, archive, archiveSha256 })),
@@ -123,9 +128,14 @@ describe("native player profile loading and source boundaries", () => {
   });
 });
 
+function withoutLegacyUpperItems<Row extends object>(row: Row): Row {
+  const { upperItems: _legacyStageUpperItems, ...profileRow } = row as Row & { upperItems?: unknown };
+  return profileRow as Row;
+}
+
 describe("unresolved player profile collision fields (decision H)", () => {
   const stageRecipe = JSON.parse(readFileSync(resolve("recipes/native-player-ffighter-stage.json"), "utf8")) as { profiles: Record<string, unknown>[] };
-  const femaleFighter = stageRecipe.profiles.find(row => row.id === "human-female-fighter")!;
+  const femaleFighter = withoutLegacyUpperItems(stageRecipe.profiles.find(row => row.id === "human-female-fighter")!);
   const femaleFighterUnresolvedFields = [
     { field: "collisionRadius", reason: "actor-default-unresolved:CollisionRadius" },
     { field: "collisionHeight", reason: "actor-default-unresolved:CollisionHeight" },
@@ -164,7 +174,8 @@ describe("unresolved player profile collision fields (decision H)", () => {
 });
 
 describe("native animation alias maps", () => {
-  const recipe = JSON.parse(readFileSync(resolve("recipes/native-player-aliases-stage.json"), "utf8")) as { profiles: NativePlayerProfile[] };
+  const recipe = { profiles: (JSON.parse(readFileSync(resolve("recipes/native-player-aliases-stage.json"), "utf8")) as { profiles: NativePlayerProfile[] })
+    .profiles.map(withoutLegacyUpperItems) };
   async function load(rows: unknown[]) {
     const input = await manifest(rows); serve(new Map([[input.record.manifest, input.bytes]]));
     return (await loadNativePlayerProfiles([input.record], new AbortController().signal)).profiles;
@@ -215,7 +226,7 @@ describe("native animation alias maps", () => {
     const fixture = await assetFixture("model", { source: { edition: "interlude", package: "Fixture", object: profile.sourceObject,
       sha256: profile.sourceSha256, assembly: [profile.sourceObject] } });
     const asset = await readAssetPackage(fixture.bytes);
-    const assets = new Map([[profile.catalogId, asset], [profile.upperItems[0]!.catalogId, asset]]);
+    const assets = new Map([[profile.catalogId, asset]]);
     expect(() => validateNativePlayerAssets(withWalk, assets)).not.toThrow();
     expect(() => validateNativePlayerAssets({ ...withWalk, clips: { ...withWalk.clips, swim: "Swim_Missing" } }, assets)).toThrow("missing or ambiguous");
   });

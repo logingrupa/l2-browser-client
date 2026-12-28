@@ -32,7 +32,7 @@ describe("equipped weapon anim type follower", () => {
     follower.follow(oneHanded);
     await settle();
     expect(follower.follow({ ...oneHanded, "body-part:6": 26 })).toBe(false);
-    expect(follower.follow({ ...oneHanded, upper: 22 })).toBe(false);
+    expect(follower.follow({ ...oneHanded, "body-part:10": 22 })).toBe(false);
     expect(follower.current()).toEqual({ status: "resolved", weaponType: 1 });
     expect(reads).toHaveBeenCalledOnce();
   });
