@@ -23,6 +23,8 @@ describe("native slice walk/run speed (aCis server data)", () => {
     expect(ACIS_HUMAN_FIGHTER_SPEED).toMatchObject({ walkUnitsPerSecond: 80, runUnitsPerSecond: 115, swimUnitsPerSecond: 50 });
     expect(native).toMatchObject({ swimSourceUnitsPerSecond: 50 });
     expect(native.source).toContain("swimSpd 50");
+    expect(native.source).toContain("GroundSpeed +0x1550 = GetCurSpeed(0) × +0x6b4 + +0x6d4 at 0x105d40a2");
+    expect(native.source).toContain("manifest 5011f8c7, q1.json 6f2ed4ec");
     expect(nativeSliceSpeedProfile("LineageWarrior.MFighter", 50)).toMatchObject({ walkMetresPerSecond: 1.6 });
     expect(() => nativeSliceSpeedProfile("LineageWarrior.MFighter", 0)).toThrow("units");
     expect(new NativeSliceAdapter(origin, servedCharacterZeroPresentation).speedProfile).toEqual({ isSourced: false, playerClass: "no-speed-profile",

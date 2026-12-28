@@ -73,7 +73,10 @@ export const ACIS_HUMAN_FIGHTER_SPEED = Object.freeze({ walkUnitsPerSecond: 80, 
     "both by DEX_BONUS[dex] (Formulas.java line 101, sha256 3962443e1727716c…, floor(1.009^(30 - 19.36) × 100 + 0.5) / 100 = 1.1); basePAtkSpd 300 " +
     "(CreatureTemplate.java line 58, sha256 60f2669e183902ab…); so with nothing equipped, no buff, weight, armor grade or swamp modifier: pAtkSpd " +
     "(int)(300 × 1.1) = 330, attack speed rate (float)(1.1 × 330 / 300) = 1.21 and move multiplier (float)(126.5 / 115) = 1.1; " +
-    `no acceleration ramp, ${velocityWithoutAccelerationRampRoutine})` });
+    "the client ground speed is the packet walk or run speed times the move multiplier (SPD-1 rea-deliveries/20261228-ground-speed-spd1, manifest " +
+    "5011f8c7, q1.json 6f2ed4ec: the pawn tick 0x105d3f20 sets GroundSpeed +0x1550 = GetCurSpeed(0) × +0x6b4 + +0x6d4 at 0x105d40a2 for run +0x6ec " +
+    "and walk +0x6f0, attack speed +0x6b0 has no movement effect, live 115 × 1.1 = 126.50 and 80 × 1.1 = 88.00), " +
+    `with no acceleration ramp (q2.json b9139e58, ${velocityWithoutAccelerationRampRoutine}))` });
 const sourcedServerSpeedByPlayerClass: ReadonlyMap<string, typeof ACIS_HUMAN_FIGHTER_SPEED> = new Map([
   ["LineageWarrior.MFighter", ACIS_HUMAN_FIGHTER_SPEED], ["LineageWarrior.FFighter", ACIS_HUMAN_FIGHTER_SPEED]]);
 const speedProfileAbsent: UnresolvedNativeSliceSpeedProfile = Object.freeze({ isSourced: false, playerClass: "no-speed-profile",

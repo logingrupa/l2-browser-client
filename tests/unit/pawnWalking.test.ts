@@ -91,6 +91,15 @@ describe("calcVelocity, GetCurSpeed and arrival", () => {
     expect(currentPawnSpeed(query)).toBe(120);
     expect(currentPawnSpeed({ ...query, environment: "water" })).toBe("speed-unresolved");
   });
+
+  it("scales the run and the walk phase of a run start by the served move multiplier, as the SPD-1 pawn tick sets GroundSpeed", () => {
+    const moveMultiplier = Math.fround(1.1);
+    const query = { speeds: { ...groundSpeeds, nonAttackSpeedRate: moveMultiplier }, environment: "ground" as const, runs: true, runStart: servedRunStart };
+    expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.41 })).toBe(Math.fround(115 * moveMultiplier));
+    expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.41 })).toBeCloseTo(126.5, 4);
+    expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.4 })).toBeCloseTo(88, 4);
+    expect(currentPawnSpeed({ ...query, runs: false, moveTimerSeconds: 3 })).toBeCloseTo(88, 4);
+  });
 });
 
 describe("fixed-rate yaw", () => {
