@@ -96,32 +96,34 @@ def unit_material_selections(packages, unit_key, step, request):
     return selections
 
 
-def client_skins_differences(packages, unit_key, request):
-    differences = []
+def client_skins_compaction(packages, unit_key, request):
+    differences, compacted_slots = [], set()
     for part_index, part in request_parts(request):
         if not request_overrides_compact_to_client_skins(part):
             continue
+        overrides = material_overrides_by_slot(part.get('materials', []))
         try:
-            client_skins = client_skins_of_name_load(material_overrides_by_slot(part.get('materials', [])),
-                                                     lambda name: client_name_export(packages, name))
+            client_skins = client_skins_of_name_load(overrides, lambda name: client_name_export(packages, name))
         except ValueError as error:
             differences.append({'unitKey': unit_key, 'part': part_index, 'skinsRefused': str(error)})
             continue
+        compacted_slots.update((unit_key, part_index, slot) for slot in overrides if slot not in client_skins.table_indices)
         if client_skins.limitations:
             differences.append({'unitKey': unit_key, 'part': part_index, 'skinsTableIndices': list(client_skins.table_indices),
                                 'skinsLimitations': list(client_skins.limitations)})
-    return differences
+    return differences, compacted_slots
 
 
 def sealed_receipts_of_step(work_root, step, algorithm_version):
     return UnitLedger(work_root, step, algorithm_version).sealed_receipts()
 
 
-def model_unit_report(model_unit_key_prefix, selections):
+def model_unit_report(model_unit_key_prefix, selections, compacted_slots):
     unit_keys = sorted({selection['unitKey'] for selection in selections if selection['unitKey'].startswith(model_unit_key_prefix)})
     if len(unit_keys) != 1:
         raise ValueError(f'sealed requests hold {len(unit_keys)} units starting with {model_unit_key_prefix}, not one')
-    unresolved = [selection['name'] for selection in selections if selection['unitKey'] == unit_keys[0] and 'object' not in selection['new']]
+    unresolved = [selection['name'] for selection in selections if selection['unitKey'] == unit_keys[0] and 'object' not in selection['new']
+                  and (selection['unitKey'], selection['part'], selection['slot']) not in compacted_slots]
     return {'modelUnit': unit_keys[0], 'resolvesAllMaterials': not unresolved, 'unresolvedNames': unresolved}
 
 
@@ -153,7 +155,7 @@ def profile_pack_reports(project_root, lane_name, work_root, npc_ids, model_repo
 
 def dry_run_client_name_load(project_root, lane_name, packages, model_unit_key_prefix, npc_ids):
     work_root = lane_work_root(project_root, lane_name)
-    selections, differences = [], []
+    selections, differences, compacted_slots = [], [], set()
     for step, algorithm_version in MODEL_REQUEST_STEP_VERSIONS:
         for receipt in sealed_receipts_of_step(work_root, step, algorithm_version):
             request = sealed_request_of_receipt(receipt)
@@ -162,8 +164,10 @@ def dry_run_client_name_load(project_root, lane_name, packages, model_unit_key_p
             unit_selections = unit_material_selections(packages, receipt['unitKey'], step, request)
             selections += unit_selections
             differences += [selection for selection in unit_selections if selection['old'] != selection['new']]
-            differences += client_skins_differences(packages, receipt['unitKey'], request)
-    model_report = model_unit_report(model_unit_key_prefix, selections)
+            skins_differences, unit_compacted_slots = client_skins_compaction(packages, receipt['unitKey'], request)
+            differences += skins_differences
+            compacted_slots |= unit_compacted_slots
+    model_report = model_unit_report(model_unit_key_prefix, selections, compacted_slots)
     return {'materialNames': len(selections), 'differences': differences, 'model': model_report,
             'profiles': profile_pack_reports(project_root, lane_name, work_root, npc_ids, model_report)}
 

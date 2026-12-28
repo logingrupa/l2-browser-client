@@ -70,19 +70,19 @@ class DryRunClientNameLoadTests(unittest.TestCase):
         work_root = lane_folder / 'work'
         work_root.mkdir(parents=True)
         mageguild_evidence = write_sealed_receipt(work_root, MAGEGUILD_UNIT_KEY, 'npc-model', {'request': bound_request('npcgrp', NPC_30017_TEXTURES)})
-        write_sealed_receipt(work_root, FARHITE_UNIT_KEY, 'npc-model', {'request': bound_request('npcgrp', NPC_25527_TEXTURES)})
+        farhite_evidence = write_sealed_receipt(work_root, FARHITE_UNIT_KEY, 'npc-model', {'request': bound_request('npcgrp', NPC_25527_TEXTURES)})
         write_sealed_receipt(work_root, GAP_UNIT_KEY, 'npc-model', {'selection': {}, 'censusReason': 'animation-reference-missing'})
         write_sealed_receipt(work_root, TALLUM_UNIT_KEY, 'items', {'request': bound_request('weapongrp', ['LineageWeaponsTex.tallum_blade_t00_wp'])})
         write_sealed_receipt(work_root, 'character:0', 'characters', {'generated': {'request': {'parts': [
             bound_request('chargrp', ['MFighter.MFighter_m001_t02_u']), {'package': 'Fighter', 'object': 'hair',
                                                                          'materials': ['0=MFighter.Hair.MFighter_m000_t00_m00_bh']}]}}})
-        write_sealed_receipt(work_root, PACK_UNIT_KEY, 'npc-profile-pack', {'packNpcIds': [1, 30017, 30115], 'recipe': {'profiles': [{'npcId': 1}]}})
-        write_npc_model_gap_rows(lane_folder, {30017: mageguild_evidence, 30115: mageguild_evidence})
+        write_sealed_receipt(work_root, PACK_UNIT_KEY, 'npc-profile-pack', {'packNpcIds': [1, 25527, 30017, 30115], 'recipe': {'profiles': [{'npcId': 1}]}})
+        write_npc_model_gap_rows(lane_folder, {25527: farhite_evidence, 30017: mageguild_evidence, 30115: mageguild_evidence})
         resolver = MaterialClassResolver(lambda class_object, package_name: FIXTURE_PACKAGES[package_name])
         self.packages = SimpleNamespace(package=lambda package_name: FIXTURE_PACKAGES[package_name], material_class_resolver=resolver)
 
-    def dry_run(self):
-        return dry_run_client_name_load(self.project_root, 'actors', self.packages, 'npc-model:7f66f9d6', [30017, 30115, 99])
+    def dry_run(self, model_unit_key_prefix='npc-model:7f66f9d6', npc_ids=(30017, 30115, 99)):
+        return dry_run_client_name_load(self.project_root, 'actors', self.packages, model_unit_key_prefix, list(npc_ids))
 
     def test_every_changed_selection_and_the_skins_compaction_are_printed_and_unchanged_names_are_not(self):
         report = self.dry_run()
@@ -105,6 +105,21 @@ class DryRunClientNameLoadTests(unittest.TestCase):
             {'npcId': 30017, 'modelUnit': MAGEGUILD_UNIT_KEY, 'pack': PACK_UNIT_KEY, 'inPackRecipe': False, 'joinsPackWhenModelConverts': True},
             {'npcId': 30115, 'modelUnit': MAGEGUILD_UNIT_KEY, 'pack': PACK_UNIT_KEY, 'inPackRecipe': False, 'joinsPackWhenModelConverts': True},
             {'npcId': 99, 'modelUnit': None, 'pack': None, 'inPackRecipe': False, 'joinsPackWhenModelConverts': False}])
+
+    def test_the_farhite_unit_compacts_its_absent_name_like_the_converter_and_its_profile_would_join(self):
+        report = self.dry_run('npc-model:3f2cbd50', (25527,))
+        self.assertEqual(report['model'], {'modelUnit': FARHITE_UNIT_KEY, 'resolvesAllMaterials': True, 'unresolvedNames': []})
+        self.assertEqual(report['profiles'], [
+            {'npcId': 25527, 'modelUnit': FARHITE_UNIT_KEY, 'pack': PACK_UNIT_KEY, 'inPackRecipe': False, 'joinsPackWhenModelConverts': True}])
+
+    def test_a_refused_name_stays_unresolved_where_no_skins_compaction_covers_it(self):
+        report = self.dry_run('weapon-mesh:', ())
+        self.assertEqual(report['model'], {'modelUnit': TALLUM_UNIT_KEY, 'resolvesAllMaterials': True, 'unresolvedNames': []})
+        write_sealed_receipt(self.project_root / 'artifacts' / 'lane-store' / 'actors' / 'work', 'weapon-mesh:' + '2' * 64, 'items',
+                             {'request': bound_request('weapongrp', [NPC_25527_TEXTURES[1]])})
+        report = self.dry_run('weapon-mesh:2', ())
+        self.assertEqual(report['model'], {'modelUnit': 'weapon-mesh:' + '2' * 64, 'resolvesAllMaterials': False,
+                                           'unresolvedNames': [NPC_25527_TEXTURES[1]]})
 
     def test_the_dry_run_writes_nothing(self):
         before = sorted((path.relative_to(self.project_root).as_posix(), path.read_bytes()) for path in self.project_root.rglob('*') if path.is_file())
