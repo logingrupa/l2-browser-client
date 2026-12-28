@@ -32,7 +32,7 @@ export interface NativePlayerProfile {
   readonly unservedFields: readonly NativeUnservedPlayerProfileField[];
 }
 
-export interface NativeUnservedPlayerProfileField {
+interface NativeUnservedPlayerProfileField {
   readonly field: "prePivot" | "animationRates";
   readonly reason: string;
 }
@@ -56,49 +56,8 @@ function dimension(value: unknown): number {
 }
 export const nativePlayerProfileAcceptedFields: ReadonlySet<string> = new Set(["id", "name", "catalogId", "assetId", "sourceObject", "sourceSha256",
   "clips", "forwardAxis", "actorScale", "collisionRadius", "collisionHeight", "sourceUnitsPerMetre", "upperItems", "sourceEvidence", "limitations",
-  "aliasEvidence", "chargrpIndex", "prePivot", "animationRates", "unresolved"]);
+  "aliasEvidence", "chargrpIndex", "prePivot", "animationRates"]);
 
-export type NativeUnresolvableProfileField = "collisionRadius" | "collisionHeight";
-export interface NativeUnresolvedProfileField {
-  readonly field: NativeUnresolvableProfileField;
-  readonly reason: string;
-}
-export interface NativePlayerProfileCatalog {
-  readonly profiles: ReadonlyMap<string, NativePlayerProfile>;
-  readonly unresolved: ReadonlyMap<string, readonly NativeUnresolvedProfileField[]>;
-}
-const sourceFieldByUnresolvableProfileField: Readonly<Record<NativeUnresolvableProfileField, string>> = {
-  collisionRadius: "CollisionRadius", collisionHeight: "CollisionHeight",
-};
-const unresolvedEntryFields = ["reason", "previousValue"];
-function isUnresolvableProfileField(field: string): field is NativeUnresolvableProfileField {
-  return Object.hasOwn(sourceFieldByUnresolvableProfileField, field);
-}
-function parseUnresolvedFields(value: unknown): readonly NativeUnresolvedProfileField[] {
-  if (value === undefined) return [];
-  const entries = Object.entries(object(value));
-  if (!entries.length || entries.some(([field]) => !isUnresolvableProfileField(field))) throw new Error("Native player profile unresolved field is not a collision dimension.");
-  return entries.map(([field, entryValue]) => {
-    const entry = object(entryValue), profileField = field as NativeUnresolvableProfileField;
-    if (Object.keys(entry).length !== unresolvedEntryFields.length || Object.keys(entry).some(key => !unresolvedEntryFields.includes(key))) {
-      throw new Error(`Native player profile unresolved entry ${field} must hold exactly ${unresolvedEntryFields.join(" and ")}.`);
-    }
-    const reason = `actor-default-unresolved:${sourceFieldByUnresolvableProfileField[profileField]}`;
-    if (entry.reason !== reason) throw new Error(`Native player profile unresolved reason for ${field} must be ${reason}.`);
-    return { field: profileField, reason };
-  });
-}
-type ParsedNativePlayerProfile =
-  | { readonly kind: "resolved"; readonly profile: NativePlayerProfile }
-  | { readonly kind: "unresolved"; readonly id: string; readonly fields: readonly NativeUnresolvedProfileField[] };
-function collisionDimensions(row: Record<string, unknown>, unresolvedFields: readonly NativeUnresolvedProfileField[]) {
-  const listed = new Set(unresolvedFields.map(entry => entry.field));
-  for (const field of listed) if (row[field] !== null) throw new Error(`Native player profile ${field} is unresolved and must be null.`);
-  return {
-    collisionRadius: listed.has("collisionRadius") ? null : dimension(row.collisionRadius),
-    collisionHeight: listed.has("collisionHeight") ? null : dimension(row.collisionHeight),
-  };
-}
 function optionalChargrpIndex(value: unknown): { readonly chargrpIndex?: number } {
   if (value === undefined) return {};
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new Error("Native player profile chargrpIndex is invalid.");
@@ -194,11 +153,10 @@ function refuseMalformedActorClassDefaultBones(classDefaults: unknown): void {
     }
   }
 }
-function parseProfile(value: unknown): ParsedNativePlayerProfile {
+function parseProfile(value: unknown): NativePlayerProfile {
   const row = object(value);
   if (Object.keys(row).some(key => !nativePlayerProfileAcceptedFields.has(key))) throw new Error("Native player profile has unknown fields.");
-  const unresolvedFields = parseUnresolvedFields(row.unresolved);
-  const { collisionRadius, collisionHeight } = collisionDimensions(row, unresolvedFields);
+  const collisionRadius = dimension(row.collisionRadius), collisionHeight = dimension(row.collisionHeight);
   const clips = parseClips(row.clips);
   if (!isConvertedActorForwardAxis(row.forwardAxis)) throw new Error("Native player forward axis must be the converted actor forward axis [1, 0, 0].");
   const scale = row.actorScale;
@@ -214,20 +172,17 @@ function parseProfile(value: unknown): ParsedNativePlayerProfile {
   refuseMalformedActorClassDefaultBones(sourceEvidence.actorClassDefaults);
   const aliasEvidence = row.aliasEvidence === undefined ? undefined : parseAliasEvidence(row.aliasEvidence, clips);
   const served = { ...optionalPrePivot(row.prePivot, sourceEvidence), ...optionalAnimationRates(row.animationRates, aliasEvidence) };
-  const profileIdentity = { id: string(row.id, identity), name: string(row.name), catalogId: string(row.catalogId, identity),
+  return { id: string(row.id, identity), name: string(row.name), catalogId: string(row.catalogId, identity),
     assetId: string(row.assetId), sourceObject: string(row.sourceObject, qualified), sourceSha256: string(row.sourceSha256, hash),
     clips, ...(aliasEvidence ? { aliasEvidence } : {}),
-    actorScale: [scale[0], scale[1], scale[2]] as const, sourceUnitsPerMetre: 100 as const,
+    actorScale: [scale[0], scale[1], scale[2]] as const, collisionRadius, collisionHeight, sourceUnitsPerMetre: 100 as const,
     sourceEvidence, limitations: row.limitations.map((limitation: unknown) => string(limitation)), ...optionalChargrpIndex(row.chargrpIndex),
     ...served, unservedFields: nativePlayerProfileUnservedFields(served) };
-  if (collisionRadius === null || collisionHeight === null) return { kind: "unresolved", id: profileIdentity.id, fields: unresolvedFields };
-  return { kind: "resolved", profile: { ...profileIdentity, collisionRadius, collisionHeight } };
 }
 
-export async function loadNativePlayerProfiles(records: unknown, signal: AbortSignal): Promise<NativePlayerProfileCatalog> {
+export async function loadNativePlayerProfiles(records: unknown, signal: AbortSignal): Promise<ReadonlyMap<string, NativePlayerProfile>> {
   if (!Array.isArray(records) || records.length > 16) throw new Error("Native player profile catalog is invalid.");
   const profiles = new Map<string, NativePlayerProfile>(), bundles = new Set<string>();
-  const unresolved = new Map<string, readonly NativeUnresolvedProfileField[]>();
   for (const value of records) {
     const entry = object(value), id = string(entry.id, identity), expectedHash = string(entry.manifestSha256, hash);
     if (bundles.has(id) || entry.manifest !== `/l2/player-profiles/${expectedHash}/manifest.json` ||
@@ -238,15 +193,13 @@ export async function loadNativePlayerProfiles(records: unknown, signal: AbortSi
     if (manifest.schemaVersion !== 1 || manifest.kind !== "native-player-profiles" || !Array.isArray(manifest.profiles) ||
       !manifest.profiles.length || manifest.profiles.length > 128) throw new Error("Native player manifest is invalid.");
     for (const row of manifest.profiles) {
-      const parsed = parseProfile(row);
-      const id = parsed.kind === "resolved" ? parsed.profile.id : parsed.id;
-      if (profiles.has(id) || unresolved.has(id)) throw new Error("Native player profile identity is duplicated.");
-      if (parsed.kind === "resolved") profiles.set(id, parsed.profile);
-      else unresolved.set(id, parsed.fields);
+      const profile = parseProfile(row);
+      if (profiles.has(profile.id)) throw new Error("Native player profile identity is duplicated.");
+      profiles.set(profile.id, profile);
     }
   }
   signal.throwIfAborted();
-  return { profiles, unresolved };
+  return profiles;
 }
 
 export function validateNativePlayerAssets(profile: NativePlayerProfile, assets: ReadonlyMap<string, AssetPackage>): void {

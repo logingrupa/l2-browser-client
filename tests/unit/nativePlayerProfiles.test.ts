@@ -30,18 +30,18 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe("native player profile loading and source boundaries", () => {
   it("holds no built-in profile and fetches nothing when the catalog lists no player profiles", async () => {
     const fetcher = serve(new Map());
-    expect(await loadNativePlayerProfiles([], new AbortController().signal)).toEqual({ profiles: new Map(), unresolved: new Map() });
+    expect(await loadNativePlayerProfiles([], new AbortController().signal)).toEqual(new Map());
     expect(fetcher).not.toHaveBeenCalled();
   });
   it("loads a staged profile with its own dimensions and equipment", async () => {
     const input = await manifest(); serve(new Map([[input.record.manifest, input.bytes]]));
-    const { profiles } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
+    const profiles = await loadNativePlayerProfiles([input.record], new AbortController().signal);
     expect([...profiles.keys()]).toEqual([profile.id]); expect(profiles.get(profile.id)).toEqual(profile);
   });
   it("loads the served character-0 row as chargrp row 0 LineageWarrior.MFighter on character-model:0 and drops its empty upperItems", async () => {
     const input = await manifest([servedCharacterZeroProfileRow]); serve(new Map([[input.record.manifest, input.bytes]]));
-    const { profiles, unresolved } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
-    expect([...profiles.keys()]).toEqual(["character-0"]); expect(unresolved.size).toBe(0);
+    const profiles = await loadNativePlayerProfiles([input.record], new AbortController().signal);
+    expect([...profiles.keys()]).toEqual(["character-0"]);
     expect(profiles.get("character-0")).toEqual(servedCharacterZeroPlayerProfile);
     expect(profiles.get("character-0")).toMatchObject({ chargrpIndex: 0, name: "LineageWarrior.MFighter", catalogId: "character-model:0",
       assetId: "interlude:assembly:character-0", collisionRadius: 9, collisionHeight: 23 });
@@ -71,7 +71,7 @@ describe("native player profile loading and source boundaries", () => {
   });
   it("keeps a chargrpIndex of a staged profile", async () => {
     const input = await manifest([{ ...profile, chargrpIndex: 3 }]); serve(new Map([[input.record.manifest, input.bytes]]));
-    const { profiles } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
+    const profiles = await loadNativePlayerProfiles([input.record], new AbortController().signal);
     expect(profiles.get(profile.id)!.chargrpIndex).toBe(3);
   });
   it.each([-1, "3", 1.5])("refuses the chargrpIndex %j", async chargrpIndex => {
@@ -82,7 +82,7 @@ describe("native player profile loading and source boundaries", () => {
     const actorClassDefaults = { class: "LineageWarrior.Fixture", RightHandBone: "NativeBone", LeftHandBone: null };
     const input = await manifest([{ ...profile, sourceEvidence: { ...profile.sourceEvidence, actorClassDefaults } }]);
     serve(new Map([[input.record.manifest, input.bytes]]));
-    const { profiles } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
+    const profiles = await loadNativePlayerProfiles([input.record], new AbortController().signal);
     expect(profiles.get(profile.id)!.sourceEvidence.actorClassDefaults).toEqual(actorClassDefaults);
   });
   it.each([
@@ -127,44 +127,28 @@ describe("native player profile loading and source boundaries", () => {
   });
 });
 
-describe("unresolved player profile collision fields (decision H)", () => {
+describe("player profile collision refusals", () => {
   const servedFemaleFighter = servedCharacterOnePlayerProfile;
-  const femaleFighterUnresolved = {
+  const legacyUnresolvedCollision = {
     collisionRadius: { reason: "actor-default-unresolved:CollisionRadius", previousValue: servedFemaleFighter.collisionRadius },
     collisionHeight: { reason: "actor-default-unresolved:CollisionHeight", previousValue: servedFemaleFighter.collisionHeight },
   };
-  const femaleFighter = { ...servedFemaleFighter, collisionRadius: null, collisionHeight: null, unresolved: femaleFighterUnresolved };
-  const femaleFighterUnresolvedFields = Object.entries(femaleFighterUnresolved).map(([field, { reason }]) => ({ field, reason }));
 
-  it("reports the served female fighter row with its collision marked unresolved by its reasons instead of loading it", async () => {
-    const otherProfile = { ...profile, id: "human-female-fighter-fixture" };
-    const input = await manifest([otherProfile, femaleFighter]); serve(new Map([[input.record.manifest, input.bytes]]));
-    const loaded = await loadNativePlayerProfiles([input.record], new AbortController().signal);
-    expect([...loaded.profiles.keys()]).toEqual([otherProfile.id]);
-    expect(loaded.unresolved).toEqual(new Map([[servedFemaleFighter.id, femaleFighterUnresolvedFields]]));
-  });
   it.each([
-    ["a null dimension without an unresolved entry", { ...profile, collisionRadius: null }, "collision dimension is invalid"],
-    ["a listed field that holds a number", { ...femaleFighter, collisionRadius: servedFemaleFighter.collisionRadius }, "must be null"],
-    ["an unresolved field outside the collision dimensions", { ...femaleFighter, unresolved: { ...femaleFighterUnresolved, actorScale: { reason: "actor-default-unresolved:DrawScale3D", previousValue: servedFemaleFighter.actorScale } } }, "unresolved field"],
-    ["a reason that names another source field", { ...femaleFighter, unresolved: { ...femaleFighterUnresolved, collisionRadius: { ...femaleFighterUnresolved.collisionRadius, reason: femaleFighterUnresolved.collisionHeight.reason } } }, "unresolved reason"],
-    ["an entry with extra keys", { ...femaleFighter, unresolved: { ...femaleFighterUnresolved, collisionRadius: { ...femaleFighterUnresolved.collisionRadius, guess: servedFemaleFighter.collisionRadius } } }, "unresolved entry"],
-    ["an empty unresolved object", { ...profile, unresolved: {} }, "unresolved field"],
-  ])("refuses %s", async (_label, row, message) => {
-    const input = await manifest([row]); serve(new Map([[input.record.manifest, input.bytes]]));
+    ["a null collisionRadius", { ...servedFemaleFighter, collisionRadius: null }, "Native player collision dimension is invalid."],
+    ["a null collisionHeight", { ...servedFemaleFighter, collisionHeight: null }, "Native player collision dimension is invalid."],
+    ["an unresolved record beside its served collision", { ...servedFemaleFighter, unresolved: legacyUnresolvedCollision }, "Native player profile has unknown fields."],
+    ["an unresolved record with null collision dimensions",
+      { ...servedFemaleFighter, collisionRadius: null, collisionHeight: null, unresolved: legacyUnresolvedCollision }, "Native player profile has unknown fields."],
+  ])("refuses a profile carrying %s as malformed", async (_label, row, message) => {
+    const input = await manifest([profile, row]); serve(new Map([[input.record.manifest, input.bytes]]));
     await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow(message);
   });
-  it("refuses an unresolved profile and a resolved profile with the same id", async () => {
-    const input = await manifest([{ ...femaleFighter, id: profile.id }, profile]); serve(new Map([[input.record.manifest, input.bytes]]));
-    await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow("duplicated");
-  });
-  it("throws every unresolved field and reason when the actor catalog is asked for the unresolved profile", async () => {
-    const input = await manifest([femaleFighter]);
+  it("refuses the actor catalog when any served profile has a null collision", async () => {
+    const input = await manifest([profile, { ...servedFemaleFighter, collisionRadius: null }]);
     const catalog = { schemaVersion: 1, playerProfiles: [input.record], npcProfiles: [], models: [] };
     serve(new Map([["/l2/catalog.json", encoder.encode(JSON.stringify(catalog))], [input.record.manifest, input.bytes]]));
-    await expect(loadNativeActorCatalog(new AbortController().signal, servedFemaleFighter.id)).rejects.toThrow(
-      `Native player profile ${servedFemaleFighter.id} has unresolved collisionRadius: actor-default-unresolved:CollisionRadius; ` +
-      `Native player profile ${servedFemaleFighter.id} has unresolved collisionHeight: actor-default-unresolved:CollisionHeight`);
+    await expect(loadNativeActorCatalog(new AbortController().signal, profile.id)).rejects.toThrow("Native player collision dimension is invalid.");
   });
 });
 
@@ -174,7 +158,7 @@ describe("native animation alias maps", () => {
     "swim", "swimWait", "swimAtkWait", "swimDeath", "swimDeathWait", ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(index => `social${index}`)];
   async function load(rows: unknown[]) {
     const input = await manifest(rows); serve(new Map([[input.record.manifest, input.bytes]]));
-    return (await loadNativePlayerProfiles([input.record], new AbortController().signal)).profiles;
+    return loadNativePlayerProfiles([input.record], new AbortController().signal);
   }
 
   it("accepts the served character 0, 1 and 8 rows with their 21 standard-family aliases and no damage clip", async () => {

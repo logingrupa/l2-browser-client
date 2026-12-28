@@ -27,14 +27,13 @@ const servedRow = generated.profile;
 const servedRates = servedRow.animationRates as { readonly source: JsonRecord; readonly section: string; readonly arrays: Record<string, JsonRecord> };
 const servedEvidence = servedRow.sourceEvidence as { readonly classChain: { readonly presentation: { readonly prePivot: JsonRecord } } } & JsonRecord;
 const servedPrePivotSource = servedEvidence.classChain.presentation.prePivot;
-const loaderOnlyAcceptedFields = ["unresolved"];
 
 async function loadRows(rows: readonly unknown[]) {
   const bytes = new TextEncoder().encode(JSON.stringify({ schemaVersion: 1, kind: "native-player-profiles", profiles: servedPlayerProfileRows(rows) }));
   const manifestSha256 = await sha256(bytes);
   const record = { id: "native-player-profiles", manifest: `/l2/player-profiles/${manifestSha256}/manifest.json`, manifestSha256, manifestBytes: bytes.length };
   vi.stubGlobal("fetch", async () => new Response(bytes.slice()));
-  return (await loadNativePlayerProfiles([record], new AbortController().signal)).profiles;
+  return loadNativePlayerProfiles([record], new AbortController().signal);
 }
 
 function withPrePivotSource(source: JsonRecord, prePivot: unknown = servedRow.prePivot): JsonRecord {
@@ -45,11 +44,11 @@ function withPrePivotSource(source: JsonRecord, prePivot: unknown = servedRow.pr
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("served player profile prePivot and animation rates", () => {
-  it("accepts exactly the Python player profile fields, plus the unresolved collision record only the browser loader still reads", () => {
+  it("accepts exactly the Python player profile fields with no browser-only field", () => {
     expect(pythonFields.source).toEqual({ commit: "66ddd320", path: "scripts/actors/character_store_records.py",
       sha256: "30191abe53677c7af4d2e1e83da1500db65dc0d802f4fff4c42e169d27a8a762" });
     expect([...nativePlayerProfileAcceptedFields].sort()).toEqual(
-      [...pythonFields.playerProfileFields, ...pythonFields.playerProfileOptionalFields, ...loaderOnlyAcceptedFields].sort());
+      [...pythonFields.playerProfileFields, ...pythonFields.playerProfileOptionalFields].sort());
   });
 
   it("loads the profile the Python store records accept with its zero PrePivot and the MFighter rate arrays, served 0 kept as 0", async () => {
