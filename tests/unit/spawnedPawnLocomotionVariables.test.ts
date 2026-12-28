@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
+import { charInfoRunByteUntracedGap, spawnedNpcLocomotionUnportedGap } from "../../src/animation/pawnLocomotionNamedGaps";
+import type { SpawnedPawnLocomotionInspection } from "../../src/runtime/spawnedPawnLocomotion";
+import { spawnedPawnLocomotionSummary, spawnedPawnLocomotionVariables } from "../../src/runtime/spawnedPawnLocomotionVariables";
+import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterRunAndWaitReferences } from "./support/nativeAnimationFamiliesFixture";
+
+const swordsmanLocomotion = createPawnLocomotionAnimation({ pawnPackage: packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterRunAndWaitReferences)),
+  weaponType: () => ({ status: "resolved", weaponType: 1 }) });
+swordsmanLocomotion.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: null, rate: 1, isLoadedClip: () => true } });
+const inspections: readonly SpawnedPawnLocomotionInspection[] = [
+  { entityId: "character-0-1", pawn: "character", weaponType: { status: "resolved", weaponType: 1 }, locomotion: swordsmanLocomotion.inspection(),
+    namedGaps: [...swordsmanLocomotion.inspection().namedGaps, charInfoRunByteUntracedGap] },
+  { entityId: "character-0-2", pawn: "character", weaponType: null, locomotion: null, namedGaps: [charInfoRunByteUntracedGap] },
+  { entityId: "npc-20101-3", pawn: "npc", namedGaps: [spawnedNpcLocomotionUnportedGap] },
+];
+const source = { inspection: () => inspections };
+
+describe("spawned pawn locomotion on the developer sheet", () => {
+  it("summarises each spawned pawn's CurWeaponType, wait and run clips, or the NPC gap", () => {
+    expect(spawnedPawnLocomotionSummary(source)).toBe("character-0-1: CurWeaponType 1; wait Wait_1HS_MFighter (WaitAnimName[1]); run no selection yet"
+      + " | character-0-2: unread; wait model loading; run model loading | npc-20101-3: pawn-locomotion-spawned-pawns-unported");
+    expect(spawnedPawnLocomotionSummary({ inspection: () => [] })).toBe("no spawned pawns");
+  });
+
+  it("lists weapon type, wait, run and gap variables per character and only the gap variable per NPC", () => {
+    const variables = spawnedPawnLocomotionVariables(source);
+    expect(variables.map(variable => variable.name)).toEqual(["character-0-1.weaponType", "character-0-1.waitClip", "character-0-1.runClip",
+      "character-0-1.namedGaps", "character-0-2.weaponType", "character-0-2.waitClip", "character-0-2.runClip", "character-0-2.namedGaps", "npc-20101-3.namedGaps"]);
+    expect(variables.find(variable => variable.name === "character-0-1.waitClip")?.value()).toBe("Wait_1HS_MFighter (WaitAnimName[1])");
+    expect(variables.find(variable => variable.name === "npc-20101-3.namedGaps")?.value()).toBe("pawn-locomotion-spawned-pawns-unported");
+  });
+});

@@ -51,6 +51,8 @@ const laneName = "integration";
 const storeRoot = resolve("artifacts/lane-store", laneName, "l2");
 const censusPath = resolve("docs/parts/player-characters/character-census.json");
 const evidenceDirectory = resolve("artifacts/ui-evidence");
+const locomotionEvidenceDirectory = resolve("artifacts/locomotion-evidence");
+const capturedSword = { slot: "body-part:7", itemId: 7826 } as const;
 const modelLoadTimeout = 120_000;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const hairPartsRecipePath = resolve("recipes/actors/character-hair-parts.json");
@@ -122,6 +124,22 @@ async function spawnCharacter(page: Page, chargrpIndex: number): Promise<Spawned
 async function expectActiveClip(page: Page, entityId: string, clip: string): Promise<void> {
   await expect.poll(async () => (await spawnedCharacter(page, entityId)).playback?.activeClip ?? null, { timeout: modelLoadTimeout }).toBe(clip);
 }
+
+type SpawnedCharacterSelectionFamily = "standingWait" | "run";
+
+const spawnedCharacterLastPlayed = (page: Page, entityId: string, family: SpawnedCharacterSelectionFamily) => page.evaluate(({ id, selection }) => {
+  const spawned = (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id);
+  return spawned?.pawn === "character" ? spawned.locomotion?.lastPlayed[selection] ?? null : null;
+}, { id: entityId, selection: family });
+
+async function expectSpawnedCharacterPlayed(page: Page, entityId: string, family: SpawnedCharacterSelectionFamily, key: string): Promise<string> {
+  await expect.poll(async () => (await spawnedCharacterLastPlayed(page, entityId, family))?.key ?? null, { timeout: modelLoadTimeout }).toBe(key);
+  const played = await spawnedCharacterLastPlayed(page, entityId, family);
+  await expectActiveClip(page, entityId, played!.clip);
+  return played!.clip;
+}
+
+const templateSectionOfClip = (clip: string) => clip.slice(clip.lastIndexOf("_") + 1);
 
 async function despawnEntity(page: Page, entityId: string): Promise<void> {
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "despawn", entityId: id }), entityId);
@@ -266,6 +284,32 @@ test.describe("chargrp characters on the integration store", () => {
           await page.screenshot({ path: resolve(evidenceDirectory, `rm14-character-${key}-wait-${device}.png`) });
           await despawnEntity(page, character.id);
         }
+      });
+    }
+  });
+
+  test("a spawned character holding sword 7826 waits on Wait_1HS and runs on Run_1HS of its own template, on desktop and the landscape phone", async ({ browser }) => {
+    test.setTimeout((sandboxWorldReadyTimeout + modelLoadTimeout * 3) * 2);
+    const [first] = writtenRows();
+    if (first === undefined) throw new Error("no census character has a written profile");
+    const templateSection = templateSectionOfClip(servedCharacterProfiles().get(first.chargrpIndex)!.clips.idle!);
+    mkdirSync(locomotionEvidenceDirectory, { recursive: true });
+    for (const [device, options] of [["1440x900", { viewport: desktopViewport }], ["932x430", landscapePhone]] as const) {
+      await withPage(browser, options, async page => {
+        await despawnServedGreaterMusveren(page);
+        const character = await spawnCharacter(page, first.chargrpIndex);
+        await page.evaluate(({ entityId, sword }) => window.__nativeSlice!.dispatch({ type: "equip-item", entityId, ...sword }),
+          { entityId: character.id, sword: capturedSword });
+        const waitClip = await expectSpawnedCharacterPlayed(page, character.id, "standingWait", "WaitAnimName[1]");
+        expect(waitClip).toBe(`Wait_1HS_${templateSection}`);
+        await frameCharacter(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
+        await page.screenshot({ path: resolve(locomotionEvidenceDirectory, `remote-wait-1hs-${device}.png`) });
+        await page.evaluate(entityId => window.__nativeSlice!.dispatch({ type: "set-animation", animation: "run", entityId }), character.id);
+        const runClip = await expectSpawnedCharacterPlayed(page, character.id, "run", "RunAnimName[1]");
+        expect(runClip).toBe(`Run_1HS_${templateSection}`);
+        await page.screenshot({ path: resolve(locomotionEvidenceDirectory, `remote-run-1hs-${device}.png`) });
+        expect(await page.evaluate(id => (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id)?.namedGaps
+          .map(gap => gap.name), character.id)).toEqual(expect.arrayContaining(["pawn-charinfo-run-byte-untraced", "pawn-walk-run-start-threshold-unresolved"]));
       });
     }
   });

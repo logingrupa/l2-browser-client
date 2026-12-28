@@ -34,7 +34,7 @@ export interface NativeCharacterProfile {
   readonly boneAnchorProfile?: BoneAnchorProfile;
   readonly armorProfile?: ArmorProfile;
   readonly localPlayerMeleeAttack?: LocalPlayerMeleeAttack;
-  readonly localPlayerLocomotion?: LocalPlayerLocomotionAnimation;
+  readonly localPlayerLocomotion?: PawnLocomotionTicks;
   readonly weaponAttach?: PawnWeaponAttachInputs;
 }
 
@@ -44,11 +44,13 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 
 type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess">;
 
-type LocalPlayerLocomotionAnimation = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
+export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
   | "noteNonLocomotionClipTookChannelZero">;
 
-interface LocalPawnMovementAnimation {
-  readonly animation: LocalPlayerLocomotionAnimation;
+export type SpawnedCharacterLocomotionOfPawn = (entityId: string, pawnPackage: AssetPackage) => PawnLocomotionTicks;
+
+interface PawnMovementAnimation {
+  readonly animation: PawnLocomotionTicks;
   readonly yawRadians: () => number;
 }
 
@@ -82,7 +84,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private channelZeroClipStartsAtAttackEvent = 0;
   constructor(private readonly actor: NativeActor, private readonly clips: NativeCharacterProfile["clips"],
     private readonly cuePlayers: readonly NativeActionCuePlayer[] = [], private readonly meleeAttack?: LocalPlayerMeleeAttack,
-    private readonly pawnMovement?: LocalPawnMovementAnimation) { this.show("idle"); }
+    private readonly pawnMovement?: PawnMovementAnimation) { this.show("idle"); }
   private readonly isLoadedClip = (clip: string): boolean => this.actor.clips.some(loaded => loaded.name === clip);
   private profileClipOf(displayed: ShownState): string {
     const clip = this.clips[displayed];
@@ -117,7 +119,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.previewClip = null; this.previewFollower = null; this.completedPreviewClock = null;
     this.showing = displayed;
   }
-  private tickPawnMovement(pawnMovement: LocalPawnMovementAnimation, deltaSeconds: number): void {
+  private tickPawnMovement(pawnMovement: PawnMovementAnimation, deltaSeconds: number): void {
     if (this.dead) return;
     const shown = this.showing, yawRadians = pawnMovement.yawRadians();
     if (!isPawnMovementState(shown)) {
@@ -204,7 +206,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
 
 export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeCharacterProfile>, equippedItemSource: NativeEquippedItemSource,
   materialPrograms: ActorMaterialPrograms, actionCuePreview?: NativeActionCuePreview, footstepPreview?: Pick<NativeActionCuePreview, "bindActor">,
-  clipPreview?: Pick<NativeClipPreviewHub, "register">): CharacterVisualFactory {
+  clipPreview?: Pick<NativeClipPreviewHub, "register">, spawnedCharacterLocomotion?: SpawnedCharacterLocomotionOfPawn): CharacterVisualFactory {
   return (scene: Scene, initial: WorldEntity, status?: (message: string) => void): CharacterVisual => {
     let unregisterPreview: (() => void) | undefined;
     const root = new TransformNode(`entity:${initial.id}`, scene);
@@ -275,9 +277,11 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       const cuePlayers = [actionCuePreview?.bindActor(initial.id, asset), footstepPreview?.bindActor(initial.id, asset)]
         .filter((player): player is NativeActionCuePlayer => player !== undefined);
       const localPlayer = initial.kind === "local-player";
+      const pawnLocomotion = localPlayer ? profile.localPlayerLocomotion
+        : initial.kind === "remote-player" ? spawnedCharacterLocomotion?.(initial.id, asset) : undefined;
       const candidateDriver = new NativeActorDriver(loaded, profile.clips, cuePlayers,
         localPlayer ? profile.localPlayerMeleeAttack : undefined,
-        localPlayer && profile.localPlayerLocomotion ? { animation: profile.localPlayerLocomotion, yawRadians: () => root.rotation.y } : undefined);
+        pawnLocomotion ? { animation: pawnLocomotion, yawRadians: () => root.rotation.y } : undefined);
       unpublishedDriverOwningCleanup = candidateDriver;
       const idleReferenceBounds = loaded.measureBounds(), idleReferenceSize = idleReferenceBounds.max.subtract(idleReferenceBounds.min);
       if (![...idleReferenceBounds.min.asArray(), ...idleReferenceBounds.max.asArray()].every(Number.isFinite) || idleReferenceSize.y <= 0) {

@@ -29,7 +29,7 @@ export const constructionClipProfileWaitIndexZeroGap: PawnLocomotionNamedGap = {
 
 export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: "move-multiplier-unserved", detail: "Every ordinary ground PlayAnim rate "
   + "multiplies pawn +0x6b4, which UserInfo copies from User +0x1c4 as a float (0x104973b0, 0x104964ff, 0x10435525; q3.json 09f3c723). No server has "
-  + "sent moveMultiplier for the local player, so run, walk, wait and turn clips play at their source rate." };
+  + "sent moveMultiplier for this pawn, so run, walk, wait and turn clips play at their source rate." };
 
 export const runAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn-run-anim-rate-unserved", detail: "GetRunAnimRate 0x1061fe20 reads "
   + "RunAnimRate[CurWeaponType] at pawn +0x1180 (1 when 0); the served animation families carry clip names only, so the run rate stays unserved, "
@@ -53,7 +53,7 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
 
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "
-    + "only the local player is ported." },
+    + "only player pawns are ported." },
   { name: "pawn-run-rate-environment-speed-ratio-unported", detail: "GetRunAnimRate multiplies speed +0x1554 / +0x1550 when envType +0x778 is 1 "
     + "(q3.json 09f3c723); the environment type is not served." },
   { name: "pawn-walk-run-start-threshold-unresolved", detail: "On the moving ground path the pawn runs only when offline and not replaying, or when "
@@ -77,5 +77,11 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-locomotion-handness-above-one-undecoded", detail: "A hand item of weapongrp handness above 1 leaves CurWeaponType unresolved (03-30), "
     + `except a sole handness 5 bow in the both-hands field, which gives WT_BOW 5 as bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (eq1-q1 d118bab8) `
     + "through CharInfo class IDs, and the UserInfo (+0x94 = 1, object IDs) path was not run live; so channel 0 keeps its current clip." },
-  { name: "pawn-locomotion-spawned-pawns-unported", detail: "Only the local player runs UpdateMovementAnimation; spawned pawns keep their profile clips." },
 ];
+
+export const spawnedNpcLocomotionUnportedGap: PawnLocomotionNamedGap = { name: "pawn-locomotion-spawned-pawns-unported", detail: "The local player "
+  + "and spawned characters run UpdateMovementAnimation; a spawned NPC does not, so it keeps its profile clips." };
+
+export const charInfoRunByteUntracedGap: PawnLocomotionNamedGap = { name: "pawn-charinfo-run-byte-untraced", detail: "CharInfo carries the run byte "
+  + "that sets moveByte, which picks the walk or run gait of a remote pawn (asked in RW-2 q3); no server sends it, so a spawned character moves on "
+  + "the gait its entity carries." };
