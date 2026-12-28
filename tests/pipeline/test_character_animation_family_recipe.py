@@ -245,10 +245,10 @@ class CommittedCharacterAnimationFamilyRecipeTests(unittest.TestCase):
         mesh_type = next(row for row in self.document['meshTypes'] if row['section'] == section)
         return next(slot for slot in mesh_type['weaponTypes'] if slot['weaponType'] == weapon_type)
 
-    def test_the_committed_recipe_holds_fourteen_classes_by_eight_weapon_slots_by_twenty_one_families(self):
+    def test_the_committed_recipe_holds_fourteen_classes_by_eight_weapon_slots_by_twenty_four_families(self):
         slots = [slot for row in self.document['meshTypes'] for slot in row['weaponTypes']]
-        self.assertEqual((len(self.document['meshTypes']), len(slots), len(self.document['families'])), (14, 112, 21))
-        self.assertEqual(sum(value is None for slot in slots for value in slot['values'].values()), 294)
+        self.assertEqual((len(self.document['meshTypes']), len(slots), len(self.document['families'])), (14, 112, 24))
+        self.assertEqual(sum(value is None for slot in slots for value in slot['values'].values()), 336)
         self.assertEqual({slot['weaponType'] for slot in slots if None in slot['values'].values()}, {'WT_THROW'})
         self.assertTrue(all(set(slot['values'].values()) == {None} for slot in slots if slot['weaponType'] == 'WT_THROW'))
 
@@ -256,6 +256,12 @@ class CommittedCharacterAnimationFamilyRecipeTests(unittest.TestCase):
         values = self.slot('MFighter', 'WT_1HS')['values']
         self.assertEqual((values['RunAnimName'], values['Atk01AnimName'], values['DeathAnimName'], values['WaitAnimName']),
                          ('run_1HS_MFighter', 'Atk01_1HS_MFighter', 'Death_MFighter', 'wait_1HS_MFighter'))
+
+    def test_male_fighter_bare_hand_chair_and_death_stand_names_come_from_the_wait_pose_answers(self):
+        values = self.slot('MFighter', 'WT_HAND')['values']
+        self.assertEqual((values['ChairWaitAnimName'], values['ChairStandAnimName'], values['DeathStandAnimName']),
+                         ('ChairWait_MFighter', 'ChairStand_MFighter', 'Rebirth_MFighter'))
+        self.assertEqual([row['answer'] for row in self.document['verification']['waitPoseAnswers']], ['RW-1 q1', 'RW-2 q2'])
 
     def test_no_class_has_a_damage_family_and_the_female_mystic_duplicate_lies_outside_the_families(self):
         families = [row['family'] for row in self.document['families']]
