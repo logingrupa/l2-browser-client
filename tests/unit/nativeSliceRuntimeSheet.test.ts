@@ -74,7 +74,8 @@ describe("native slice runtime developer sheet", () => {
     const readout = runtimeBoundaryMocks.sheetReadouts.get("native-armor-slots")!;
     expect(readout.value()).toBe("no armor render slots");
     const slot = (renderSlot: number, fields: Record<string, unknown>) => ({ slot: renderSlot, status: "default", itemId: null, defaultSourceObject: null,
-      catalogId: null, element: null, armorSourceObject: null, primaryTexture: null, materialZeroObject: null, gap: null, namedGaps: [], ...fields });
+      catalogId: null, element: null, armorSourceObject: null, primaryTexture: null, primaryTextureLoad: null, materialZeroObject: null, gap: null, namedGaps: [],
+      ...fields });
     const [registry] = runtimeBoundaryMocks.registries;
     registry!.armorRenderSlots.mockReturnValue([
       slot(0, { itemId: 1124, defaultSourceObject: "Fighter.MFighter_m001_b", gap: "item:1124 gap: armor-texture-export-table-unserved:1124:0" }),

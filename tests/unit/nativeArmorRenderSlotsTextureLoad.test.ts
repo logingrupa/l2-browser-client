@@ -61,16 +61,27 @@ describe(`armor texture name load from ${eq4Delivery}`, () => {
 
   it("confirms the item 22 chest as export 339 in MFighter.utx with the class and object read from the served a05c107f slot 0", () => {
     expect(loadMaterialOfName("MFighter.MFighter_m001_t04_u"))
-      .toEqual({ status: "loaded", materialExport: { object: "MFighter.UpBody.MFighter_m001_t04_u", exportIndex: 339, materialClass: "Texture" } });
+      .toEqual({ status: "survey-single-export", materialExport: { object: "MFighter.UpBody.MFighter_m001_t04_u", exportIndex: 339, materialClass: "Texture" } });
     expect(confirmArmorCellPackage(item22Chest, readArmorCellPackageIdentity(servedA05c107fItem22Package))).toEqual(item22Chest);
   });
 
   it("refuses an item 22 material slot 0 in another group or of another class than export 339", () => {
     expect(() => confirmArmorCellPackage(item22Chest, servedIdentity("Fighter.MFighter_m001_u", "MFighter.Boots.MFighter_m001_t04_u", "Texture")))
       .toThrow("material slot 0 is Texture MFighter.Boots.MFighter_m001_t04_u, but the served primaryTexture MFighter.MFighter_m001_t04_u loads Texture"
-        + " MFighter.UpBody.MFighter_m001_t04_u export 339.");
+        + " MFighter.UpBody.MFighter_m001_t04_u export 339 (survey-single-export).");
     expect(() => confirmArmorCellPackage(item22Chest, servedIdentity("Fighter.MFighter_m001_u", "MFighter.UpBody.MFighter_m001_t04_u", "Shader")))
       .toThrow("material slot 0 is Shader MFighter.UpBody.MFighter_m001_t04_u");
+  });
+
+  it("draws the item 1124 boots cell as survey export 495 with the Shader read from the served 30fe8afb slot 0, and refuses another class or group", () => {
+    const item1124Boots = { ...chestCell(1124, "Fighter.MFighter_m003_b", "MFighter.MFighter_m003_t40_b"), slot: 0 as const,
+      catalogId: "interlude:item:1124:body-part:12:armor:0" };
+    expect(confirmArmorCellPackage(item1124Boots, readArmorCellPackageIdentity(served30fe8afbItem1124Package))).toEqual(item1124Boots);
+    expect(() => confirmArmorCellPackage(item1124Boots, servedIdentity("Fighter.MFighter_m003_b", "MFighter.Boots.MFighter_m003_t40_b", "Texture")))
+      .toThrow("material slot 0 is Texture MFighter.Boots.MFighter_m003_t40_b, but the served primaryTexture MFighter.MFighter_m003_t40_b loads Shader"
+        + " MFighter.Boots.MFighter_m003_t40_b export 495 (survey-single-export).");
+    expect(() => confirmArmorCellPackage(item1124Boots, servedIdentity("Fighter.MFighter_m003_b", "MFighter.Gloves.MFighter_m003_t40_b", "Shader")))
+      .toThrow("loads Shader MFighter.Boots.MFighter_m003_t40_b export 495 (survey-single-export).");
   });
 
   it.each([
@@ -86,13 +97,13 @@ describe(`armor texture name load from ${eq4Delivery}`, () => {
     const duplicateCell = chestCell(duplicate.itemId, "Fixture.DuplicateTextureMesh", duplicate.name);
     expect(confirmArmorCellPackage(duplicateCell, servedIdentity("Fixture.DuplicateTextureMesh", duplicate.object, duplicate.materialClass))).toEqual(duplicateCell);
     expect(() => confirmArmorCellPackage(duplicateCell, servedIdentity("Fixture.DuplicateTextureMesh", duplicate.object, duplicate.otherClass)))
-      .toThrow(`loads ${duplicate.materialClass} ${duplicate.object} export ${duplicate.exportIndex}.`);
+      .toThrow(`loads ${duplicate.materialClass} ${duplicate.object} export ${duplicate.exportIndex} (loaded).`);
   });
 
   it("loads a weapon texture name that exists only as a GlowModifier, with the name compared without case", () => {
-    expect(loadMaterialOfName("LineageWeaponsTex.doom_hammer_t01_wp")).toEqual({ status: "loaded",
+    expect(loadMaterialOfName("LineageWeaponsTex.doom_hammer_t01_wp")).toEqual({ status: "survey-single-export",
       materialExport: { object: "LineageWeaponsTex.doom_hammer.doom_hammer_t01_wp", exportIndex: 1115, materialClass: "GlowModifier" } });
-    expect(loadMaterialOfName("LineageWeaponsTex.knife_t01_wp")).toEqual({ status: "loaded",
+    expect(loadMaterialOfName("LineageWeaponsTex.knife_t01_wp")).toEqual({ status: "survey-single-export",
       materialExport: { object: "LineageWeaponsTex.Knife.Knife_t01_wp", exportIndex: 1116, materialClass: "GlowModifier" } });
   });
 
@@ -111,17 +122,17 @@ describe(`armor texture name load from ${eq4Delivery}`, () => {
 
   it("compares names without case and ignores a group in the name, as the load does", () => {
     expect(loadMaterialOfName("MFIGHTER.mfighter_M001_T06_U"))
-      .toEqual({ status: "loaded", materialExport: { object: "MFighter.UpBody.MFighter_m001_t06_u", exportIndex: 562, materialClass: "Texture" } });
+      .toEqual({ status: "survey-single-export", materialExport: { object: "MFighter.UpBody.MFighter_m001_t06_u", exportIndex: 562, materialClass: "Texture" } });
     expect(confirmArmorCellPackage(item22Chest, servedIdentity("fighter.mfighter_m001_u", "mfighter.upbody.mfighter_m001_t04_u", "Texture"))).toEqual(item22Chest);
     expect(loadMaterialOfName("Icon.upbody_i.armor_hard_leather_shirt_i00"))
       .toEqual({ status: "loaded", materialExport: { object: "Icon.lowbody_i.armor_hard_leather_shirt_i00", exportIndex: 1080, materialClass: "Texture" } });
     expect(loadMaterialOfName("LineageEffectsTextures.Fire.fx_m_t2001"))
       .toEqual({ status: "loaded", materialExport: { object: "LineageEffectsTextures.Etc.fx_m_t2001", exportIndex: 324, materialClass: "Texture" } });
     expect(loadMaterialOfName("FFighter.LowBody.FFighter_m001_t04_u"))
-      .toEqual({ status: "loaded", materialExport: { object: "FFighter.UpBody.FFighter_m001_t04_u", exportIndex: 500, materialClass: "Texture" } });
+      .toEqual({ status: "survey-single-export", materialExport: { object: "FFighter.UpBody.FFighter_m001_t04_u", exportIndex: 500, materialClass: "Texture" } });
   });
 
-  it("keeps a name EQ-4 did not load on its default with the export table gap, and refuses another package or object name", () => {
+  it("keeps a name neither surveyed nor loaded by EQ-4 on its default with the export table gap, and refuses another package or object name", () => {
     const unloadedCell = chestCell(22, "Fixture.UnloadedTextureMesh", "Fixture.UnloadedTexture");
     expect(loadMaterialOfName("Fixture.UnloadedTexture")).toEqual({ status: "export-table-unserved" });
     expect(confirmArmorCellPackage(unloadedCell, servedIdentity("Fixture.UnloadedTextureMesh", "Fixture.SomeGroup.UnloadedTexture", "FinalBlend")))

@@ -136,14 +136,14 @@ describe("armor render slots", () => {
       .toEqual(cellRead(2, 22, recordId(22, 10, 2), 0, "Fighter.FFighter_m001_u", "FFighter.FFighter_m001_t04_u"));
   });
 
-  it("draws the item 1124 MFighter boots cell on slot 0 and keeps it on the default until the served package 30fe8afb carries its export table", () => {
+  it("draws the item 1124 MFighter boots cell on slot 0 and confirms it against the survey export Shader MFighter.Boots.MFighter_m003_t40_b", () => {
     const ordinals = new Map(servedItem1124BootsOrdinals.map(ordinal => [ordinal, ordinal === 0 ? pinnedItem1124MaleFighter : unserved]));
     const slots = slotsOf({ "body-part:12": 1124 }, maleFighter, { 1124: armorLookup(1124, 12, ordinals) });
     const boots = cellRead(0, 1124, recordId(1124, 12, 0), 0, "Fighter.MFighter_m003_b", "MFighter.Boots.MFighter_m003_t40_b");
     expect(slots).toEqual([boots, defaultSlot(1), defaultSlot(2), defaultSlot(3)]);
     expect(confirmArmorCellPackage(boots as ArmorRenderSlotCell,
       { sourceObject: "Fighter.MFighter_m003_b", materialZeroObject: "MFighter.Boots.MFighter_m003_t40_b", materialZeroClass: "Shader" }))
-      .toEqual({ status: "default", slot: 0, itemId: 1124, reason: `${armorTextureExportTableUnservedReasonPrefix}1124:0` });
+      .toEqual(boots);
   });
 
   it(`keeps the default with mesh-texture-pairing-undecoded on every slot items 60 and 6408 cover, as ${itemCensusPath} names them today`, () => {

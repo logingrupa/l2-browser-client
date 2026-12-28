@@ -40,7 +40,8 @@ describe("armor render slots through the character presentation", () => {
     visual.setEntity({ ...initial, equipment: { "body-part:10": 22 } });
     await vi.waitFor(() => expect(chestSlot(visual).status).toBe("bound"));
     expect(chestSlot(visual)).toEqual({ slot: 2, status: "bound", itemId: 22, defaultSourceObject: "Fixture.Upper", catalogId: fixtureChestCatalogId(22),
-      element: 0, armorSourceObject: "Fixture.Upper", primaryTexture: eq4ItemTwentyTwoTextureName, materialZeroObject: eq4ItemTwentyTwoLoadedTexture,
+      element: 0, armorSourceObject: "Fixture.Upper", primaryTexture: eq4ItemTwentyTwoTextureName, primaryTextureLoad: "survey-single-export",
+      materialZeroObject: eq4ItemTwentyTwoLoadedTexture,
       gap: null, namedGaps: [] });
     expect(enabledMaterials()).toEqual(["base:Lower", "leather:Upper"]);
     const armorMeshes = scene.meshes.filter(mesh => mesh.material?.name === "leather:Upper" && mesh.getTotalVertices() > 0);

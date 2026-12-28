@@ -8,6 +8,7 @@ import { readCharacterDefaultBodyParts } from "./nativeCharacterDefaultBodyParts
 import { armorItemGap, armorPawnPlayerProfileAbsentReason, armorRenderSlotSteps, renderSlotDiagnostic, type ArmorRenderSlotStep,
   type EquippedItemCharacter } from "./nativeEquippedItemPresentation";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
+import { loadMaterialOfName, type NativeMaterialLoadOfName } from "./nativeMaterialLoadOfName";
 
 export interface ArmorRenderSlotInspection {
   readonly slot: ArmorRenderSlot;
@@ -18,13 +19,14 @@ export interface ArmorRenderSlotInspection {
   readonly element: number | null;
   readonly armorSourceObject: string | null;
   readonly primaryTexture: string | null;
+  readonly primaryTextureLoad: NativeMaterialLoadOfName["status"] | null;
   readonly materialZeroObject: string | null;
   readonly gap: string | null;
   readonly namedGaps: readonly string[];
 }
 
 const unequippedArmorSlot = (slot: ArmorRenderSlot): ArmorRenderSlotInspection => ({ slot, status: "default", itemId: null, defaultSourceObject: null,
-  catalogId: null, element: null, armorSourceObject: null, primaryTexture: null, materialZeroObject: null, gap: null, namedGaps: [] });
+  catalogId: null, element: null, armorSourceObject: null, primaryTexture: null, primaryTextureLoad: null, materialZeroObject: null, gap: null, namedGaps: [] });
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "could not be presented";
@@ -99,7 +101,8 @@ export class NativeEquippedArmorRenderSlots {
     const asset = await this.source.loadModel(step.cell.catalogId, signal);
     signal.throwIfAborted();
     const identity = readArmorCellPackageIdentity(asset), confirmed = confirmArmorCellPackage(step.cell, identity);
-    const identified = { ...inspection, armorSourceObject: identity.sourceObject, materialZeroObject: identity.materialZeroObject };
+    const primaryTextureLoad = step.cell.primaryTexture === null ? null : loadMaterialOfName(step.cell.primaryTexture).status;
+    const identified = { ...inspection, armorSourceObject: identity.sourceObject, primaryTextureLoad, materialZeroObject: identity.materialZeroObject };
     if (confirmed.status === "default") {
       actor.restoreDefaultPart(step.defaultSourceObject);
       this.recordSlot({ ...identified, status: "default", gap: confirmed.reason === null ? null : armorItemGap(step.itemId, confirmed.reason) });
