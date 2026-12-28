@@ -4,7 +4,7 @@ import { storedPackage } from "./assetPackageFixture";
 export const nativeVisualClips = { idle: "Native_Wait", run: "Native_Run", attack: "Native_Attack", death: "Native_Death" } as const;
 
 export async function nativeVisualFixture(options: {
-  material?: string; parts?: string[]; omitDeath?: boolean; height?: number; minimumY?: number; skinned?: boolean;
+  material?: string; parts?: string[]; omitDeath?: boolean; height?: number; minimumY?: number; skinned?: boolean; nativeSkinWeights?: boolean;
   verticalMotion?: Partial<Record<keyof typeof nativeVisualClips, readonly [number, number]>>;
   nativeParentTranslation?: readonly [number, number, number];
   additionalClipNames?: readonly string[];
@@ -27,6 +27,10 @@ export async function nativeVisualFixture(options: {
   const skinAttributes = options.skinned ? {
     JOINTS_0: accessor(new Uint16Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "VEC4", 4),
     WEIGHTS_0: accessor(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "VEC4", 4),
+    ...options.nativeSkinWeights ? {
+      _L2_NATIVE_JOINTS: accessor(new Uint16Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "VEC4", 4),
+      _L2_NATIVE_WEIGHTS: accessor(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "VEC4", 4),
+    } : {},
   } : {};
   const nodes: Record<string, unknown>[] = [], roots: number[] = [], targets: number[] = [], skins: Record<string, unknown>[] = [];
   for (const [mesh, name] of parts.entries()) {

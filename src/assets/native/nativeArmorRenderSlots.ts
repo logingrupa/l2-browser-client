@@ -3,7 +3,7 @@ import type { AssetPackage } from "../package/readAssetPackage";
 import { readActorModelSlotZeroMaterialRoot, servedSlotMaterialRootRule } from "./actorMaterialPrograms";
 import type { NativeArmorMeshTypeCell, NativeArmorMeshTypeRead } from "./nativeArmorMeshType";
 import { parseItemModelRecordId, type NativeCatalogLookup, type NativeItemCatalogRecord } from "./nativeCatalogIndex";
-import { equippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
+import { equippedBodyPartItemIds } from "./equippedBodyPartItemIds";
 import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeEquipmentGapNames";
 import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
 import { isWeaponHandSlot } from "./nativeWeaponAnimType";
@@ -200,6 +200,10 @@ export function readArmorMeshTypeOfProfile(profile: Pick<NativePlayerProfile, "i
 
 function bodyPartOfEquipmentSlot(slot: BodyPartEquipmentSlot): number {
   return Number(slot.slice(slot.indexOf(":") + 1));
+}
+
+export function isArmorFieldEquipmentSlot(slot: BodyPartEquipmentSlot): boolean {
+  return armorFieldBodyParts.has(bodyPartOfEquipmentSlot(slot));
 }
 
 function equippedArmorFieldItems(equipment: WorldEntity["equipment"]): { readonly armorItems: readonly EquippedArmorItem[]; readonly gaps: readonly ArmorEquipmentGap[] } {

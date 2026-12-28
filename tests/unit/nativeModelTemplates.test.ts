@@ -111,14 +111,14 @@ describe("native model template sharing", () => {
     expect(modelLoadGate.loads).toBe(3);
   });
 
-  it("shares one equipment template between actors and keeps it for the actor that still wears it", async () => {
+  it("shares one armor template between actors and keeps it for the actor that still wears it", async () => {
     const [first, second] = [await create(), await create()];
     const leather = await nativeFixture({ parts: ["Upper"], material: "leather" });
     const loadsBefore = modelLoadGate.loads;
-    await Promise.all([first.replacePart(upper, leather), second.replacePart(upper, leather)]);
+    await Promise.all([first.bindArmorPartByRawIndex(upper, leather), second.bindArmorPartByRawIndex(upper, leather)]);
     expect(modelLoadGate.loads - loadsBefore).toBe(1);
     const leatherTemplate = modelLoadGate.containers[loadsBefore]!;
-    await first.replacePart(upper, null);
+    first.restoreDefaultPart(upper);
     expect(templateContentCounts(leatherTemplate)).not.toEqual(disposedTemplate);
     expect(first.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "base:Upper"]);
     expect(second.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "leather:Upper"]);

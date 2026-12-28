@@ -5,7 +5,6 @@ export type LocomotionMode = "walk" | "run";
 export type SourceActionPreview = "special-attack";
 type EntityKind = "local-player" | "remote-player" | "monster" | "npc";
 export type BodyPartEquipmentSlot = `body-part:${number}`;
-export type EquipmentSlot = "upper" | BodyPartEquipmentSlot;
 
 export interface SourceCollisionCylinder {
   readonly radius: number;
@@ -29,7 +28,7 @@ export interface WorldEntity {
   readonly npcId?: number;
   readonly characterTemplateIndex?: number;
   readonly requestedClip?: { readonly clipName: string; readonly requestSequence: number };
-  readonly equipment?: Readonly<Partial<Record<EquipmentSlot, number>>>;
+  readonly equipment?: Readonly<Partial<Record<BodyPartEquipmentSlot, number>>>;
   readonly moveMultiplier?: number;
 }
 
@@ -85,7 +84,7 @@ export type WorldCommand =
   | { readonly type: "play-clip"; readonly entityId: string; readonly clipName: string }
   | { readonly type: "despawn"; readonly entityId: string }
   | { readonly type: "set-paused"; readonly isPaused: boolean }
-  | { readonly type: "equip-item"; readonly slot: EquipmentSlot; readonly itemId: number | null; readonly entityId?: string }
+  | { readonly type: "equip-item"; readonly slot: BodyPartEquipmentSlot; readonly itemId: number | null; readonly entityId?: string }
   | { readonly type: "cast-skill"; readonly skillId: number; readonly level: number; readonly targetId?: string }
   | { readonly type: "set-health"; readonly entityId: string; readonly health: number }
   | { readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }

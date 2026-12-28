@@ -1,7 +1,7 @@
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify } from "../assets/native/nativeClipNotifies";
-import { sortedEquippedBodyPartItemIds } from "../assets/native/nativeEquippedBodyPartItems";
+import { sortedEquippedBodyPartItemIds } from "../assets/native/equippedBodyPartItemIds";
 import { sortedEquippedHandSlotItemIds } from "../assets/native/nativeWeaponAnimType";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
@@ -212,9 +212,6 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   };
 
   const defenseSound = (attempt: CombatSoundAttempt, target: WorldEntity, targetBundle: NativeCombatAudioBundle) => {
-    if (target.equipment?.upper !== undefined) {
-      remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: "equipped-item-bundles-not-built:armorgrp/defense" }); return;
-    }
     const bodyPartItemIds = sortedEquippedBodyPartItemIds(target.equipment);
     if (bodyPartItemIds.length > 0) {
       remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: `defense-armor-slot-undecoded:${bodyPartItemIds.join(",")}` }); return;

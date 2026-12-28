@@ -6,7 +6,8 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { SceneSerializer } from "@babylonjs/core/Misc/sceneSerializer";
 import "@babylonjs/core/Materials/standardMaterial";
-import { NativeActor } from "../../src/assets/native/NativeActor";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import { armorMeshOriginDiffersFromBodySkinReasonPrefix, armorPartRawBoneIndexRule, NativeActor } from "../../src/assets/native/NativeActor";
 import { actorSkinnedLightingUnportedReason } from "../../src/assets/native/skinnedActorLightingDrive";
 import type { SkeletalSlotMaterialBinding } from "../../src/assets/native/nativeSkeletalMaterials";
 import { createSceneViewFog, provideSceneViewFog } from "../../src/scene/world/sceneViewFog";
@@ -59,89 +60,103 @@ describe("native actor part assembly", () => {
     return nativeBoneX(scene, material);
   }
 
-  it("loads separate native rigs and synchronizes a replacement to the current clock after loading finishes", async () => {
+  function armorMeshOf(material: string) {
+    const mesh = scene.meshes.find(candidate => candidate.material?.name === material && candidate.getTotalVertices() > 0);
+    if (!mesh) throw new Error(`Missing fixture armor mesh ${material}`);
+    return mesh;
+  }
+  function bodySkinZeroSkeleton() {
+    return armorMeshOf("base:Upper").skeleton!;
+  }
+
+  it("binds an armor part to body skin 0 by raw index, keeps it on the character clock and hides the default part", async () => {
     const actor = await create(); actor.play(attack, "loop"); actor.update(2.25);
-    const baseSkins = scene.meshes.filter(mesh => mesh.getTotalVertices()).map(mesh => mesh.skeleton);
-    expect(new Set(baseSkins).size).toBe(2);
-    expect(baseSkins[0]!.bones[1]).not.toBe(baseSkins[1]!.bones[1]);
-    const replacement = await nativeFixture({ parts: ["Upper"], material: "leather" });
-    const gate = gatedModelLoad(), pending = actor.replacePart(upper, replacement); operations.push(pending);
-    await gate.ready; actor.update(.5); gate.release(); await pending;
-    expect(actor.snapshot()).toMatchObject({ clip: attack, timeSeconds: .75, playing: true, replacements: [upper], unitScale: [1, 1, 1] });
-    expect(boneX("base:Lower")).toBeCloseTo(3); expect(boneX("leather:Upper")).toBeCloseTo(3);
+    const binding = await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather", omitAttack: true }));
+    expect(binding).toEqual({ status: "bound" });
+    expect(actor.snapshot().armorParts).toEqual([{ defaultSourceObject: upper, armorSourceObject: upper }]);
+    expect(armorMeshOf("leather:Upper").skeleton).toBe(bodySkinZeroSkeleton());
     expect(actor.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "leather:Upper"]);
-    expect(new Set(scene.meshes.filter(mesh => mesh.getTotalVertices()).map(mesh => mesh.skeleton)).size).toBe(3);
-    actor.update(.5);
-    expect(boneX("base:Lower")).toBeCloseTo(5); expect(boneX("leather:Upper")).toBeCloseTo(5);
-    actor.update(.5);
-    expect(boneX("base:Lower")).toBeCloseTo(3); expect(boneX("leather:Upper")).toBeCloseTo(3);
-    expect(actor.snapshot().parts.every(part => part.bones === 2 && part.nativeSkin?.applied === true)).toBe(true);
+    expect(scene.skeletons).toHaveLength(2);
+    expect(boneX("leather:Upper")).toBeCloseTo(1);
+    actor.update(.5); expect(boneX("base:Lower")).toBeCloseTo(3); expect(boneX("leather:Upper")).toBeCloseTo(3);
+    expect(actor.snapshot().parts.every(part => part.nativeSkin?.applied === true)).toBe(true);
   });
 
-  it("replaces every primitive of a native part while preserving its original rig and other parts", async () => {
-    const actor = await create({ primitives: 2 }); actor.play(attack, "loop"); actor.update(.75);
-    await actor.replacePart(upper, await nativeFixture({ parts: ["Upper"], material: "leather", primitives: 2 }));
-    const parts = actor.snapshot().parts;
-    expect(parts.filter(part => part.material === "base:Upper")).toHaveLength(2);
-    expect(parts.filter(part => part.material === "base:Upper").every(part => !part.enabled)).toBe(true);
-    expect(parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "base:Lower", "leather:Upper", "leather:Upper"]);
-    expect(boneX("base:Upper")).toBeCloseTo(3); expect(boneX("base:Lower")).toBeCloseTo(3); expect(boneX("leather:Upper")).toBeCloseTo(3);
-    await actor.replacePart(upper, null);
-    expect(actor.snapshot().parts).toHaveLength(4);
+  it("binds every primitive of a part and keeps the native float joints and weights of the armor, not the standard WEIGHTS_0", async () => {
+    const actor = await create({ primitives: 2 });
+    await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather", primitives: 2 }));
+    const armorMeshes = scene.meshes.filter(mesh => mesh.material?.name === "leather:Upper" && mesh.getTotalVertices() > 0);
+    expect(armorMeshes).toHaveLength(2);
+    for (const mesh of armorMeshes) {
+      expect(mesh.skeleton).toBe(bodySkinZeroSkeleton());
+      expect(Array.from(mesh.getVerticesData(VertexBuffer.MatricesIndicesKind)!)).toEqual([0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0]);
+      expect(Array.from(mesh.getVerticesData(VertexBuffer.MatricesWeightsKind)!)).toEqual(Array.from(new Float32Array([.600001, .39997, 0, 0, .2, .3, .5, 0, .6, .39997, 0, 0])));
+    }
+    expect(scene.meshes.filter(mesh => mesh.material?.name === "base:Upper").every(mesh => !mesh.isEnabled())).toBe(true);
+  });
+
+  it("hides the default part for an empty cell and restores it, leaving the scene as it was", async () => {
+    const actor = await create(), before = resources();
+    actor.hideDefaultPart(upper);
+    expect(actor.snapshot().parts.filter(part => part.enabled).map(part => part.material)).toEqual(["base:Lower"]);
+    expect(actor.snapshot().armorParts).toEqual([{ defaultSourceObject: upper, armorSourceObject: null }]);
+    actor.restoreDefaultPart(upper);
     expect(actor.snapshot().parts.every(part => part.enabled)).toBe(true);
-  });
-
-  it("preserves paused source time and restores the original slot without resetting either rig", async () => {
-    const actor = await create(); actor.play(attack, "loop"); actor.seek(1); actor.pause();
-    await actor.replacePart(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
-    expect(boneX("leather:Upper")).toBeCloseTo(4);
-    actor.update(10); expect(actor.snapshot()).toMatchObject({ timeSeconds: 1, playing: false });
-    expect(boneX("base:Lower")).toBeCloseTo(4); expect(boneX("leather:Upper")).toBeCloseTo(4);
-    await actor.replacePart(upper, null);
-    expect(actor.snapshot().replacements).toEqual([]);
+    expect(actor.snapshot().armorParts).toEqual([]);
+    await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
+    actor.restoreDefaultPart(upper);
     expect(actor.snapshot().parts.map(part => part.material).sort()).toEqual(["base:Lower", "base:Upper"]);
     expect(actor.snapshot().parts.every(part => part.enabled)).toBe(true);
-    expect(boneX("base:Upper")).toBeCloseTo(4);
+    expect(resources()).toEqual(before);
   });
 
-  it("rolls back invalid clip relationships and durations, preserving the previous appearance and resource counts", async () => {
-    const actor = await create(); actor.play(attack, "loop"); actor.update(.5);
-    await actor.replacePart(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
-    const before = resources();
-    for (const options of [{ omitAttack: true }, { duration: 3 }, { duration: 1 }]) {
-      await expect(actor.replacePart(upper, await nativeFixture({ parts: ["Upper"], material: "invalid", ...options }))).rejects.toThrow();
-      expect(resources()).toEqual(before);
-      expect(actor.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "leather:Upper"]);
-    }
-    actor.update(.25); expect(boneX("base:Lower")).toBeCloseTo(3); expect(boneX("leather:Upper")).toBeCloseTo(3);
+  it("swaps one bound armor for another and leaks no mesh, skeleton, animation group or material", async () => {
+    const actor = await create(); actor.play(attack, "loop");
+    await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
+    const bound = resources();
+    await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "plate" }));
+    expect(resources()).toEqual(bound);
+    expect(scene.meshes.some(mesh => mesh.material?.name === "leather:Upper")).toBe(false);
+    expect(armorMeshOf("plate:Upper").skeleton).toBe(bodySkinZeroSkeleton());
+    actor.dispose(); actors.length = 0;
+    expect(resources()).toEqual(sceneBaseline);
   });
 
-  it("rejects incorrect part identities before loading and leaves the current slot intact", async () => {
+  it("refuses an armor for an undeclared part and a malformed native skin without leaving resources", async () => {
     const actor = await create(), before = resources();
-    await expect(actor.replacePart(upper, await nativeFixture({ parts: ["Lower"] }))).rejects.toThrow("exact replaced native mesh identity");
-    await expect(actor.replacePart("Fixture.Unknown", null)).rejects.toThrow("declared native body part");
+    await expect(actor.bindArmorPartByRawIndex("Fixture.Unknown", await nativeFixture({ parts: ["Upper"] }))).rejects.toThrow("declared native body part");
+    expect(() => actor.hideDefaultPart("Fixture.Unknown")).toThrow("declared native body part");
+    await expect(actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], invalidJoint: true }))).rejects.toThrow("invalid weight or joint");
     expect(resources()).toEqual(before); expect(actor.snapshot().parts.every(part => part.enabled)).toBe(true);
   });
 
-  it("cancels a pending replacement on unequip and disposes its late-loaded rig", async () => {
+  it("keeps the default and names an armor mesh placed by another mesh origin than body skin 0", async () => {
     const actor = await create(), before = resources();
-    const replacement = await nativeFixture({ parts: ["Upper"], material: "late" });
-    const gate = gatedModelLoad(), result = actor.replacePart(upper, replacement).catch(error => error as Error); operations.push(result);
+    expect(await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather", meshOriginTranslation: [0, 0, 1] })))
+      .toEqual({ status: "gap", reason: `${armorMeshOriginDiffersFromBodySkinReasonPrefix}${upper}` });
+    expect(resources()).toEqual(before); expect(actor.snapshot().parts.every(part => part.enabled)).toBe(true);
+    expect(armorPartRawBoneIndexRule).toContain("never by joint name and never through JOINTS_0 and WEIGHTS_0");
+  });
+
+  it("cancels a pending armor load on restore and disposes its late-loaded model", async () => {
+    const actor = await create(), before = resources();
+    const armor = await nativeFixture({ parts: ["Upper"], material: "late" });
+    const gate = gatedModelLoad(), result = actor.bindArmorPartByRawIndex(upper, armor).catch(error => error as Error); operations.push(result);
     const container = await gate.ready;
-    await actor.replacePart(upper, null); gate.release();
+    actor.restoreDefaultPart(upper); gate.release();
     expect(await result).toMatchObject({ name: "AbortError" });
     expect(container.meshes).toHaveLength(0);
     expect(resources()).toEqual(before);
-    expect(actor.snapshot().replacements).toEqual([]); expect(actor.snapshot().parts.every(part => part.enabled)).toBe(true);
+    expect(actor.snapshot().armorParts).toEqual([]); expect(actor.snapshot().parts.every(part => part.enabled)).toBe(true);
   });
 
-  it("makes the latest rapid replacement win even when the older load resolves last", async () => {
+  it("makes the latest armor win even when the older load resolves last", async () => {
     const actor = await create(); actor.play(attack, "loop"); actor.update(.75);
     const oldAsset = await nativeFixture({ parts: ["Upper"], material: "old" });
     const newAsset = await nativeFixture({ parts: ["Upper"], material: "new" });
-    const gate = gatedModelLoad(), oldResult = actor.replacePart(upper, oldAsset).catch(error => error as Error); operations.push(oldResult);
+    const gate = gatedModelLoad(), oldResult = actor.bindArmorPartByRawIndex(upper, oldAsset).catch(error => error as Error); operations.push(oldResult);
     await gate.ready;
-    await actor.replacePart(upper, newAsset);
+    await actor.bindArmorPartByRawIndex(upper, newAsset);
     gate.release(); expect(await oldResult).toMatchObject({ name: "AbortError" });
     expect(actor.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "new:Upper"]);
     expect(scene.meshes.some(mesh => mesh.material?.name === "old:Upper")).toBe(false);
@@ -153,8 +168,8 @@ describe("native actor part assembly", () => {
     const actor = await create();
     expect(actor.root.id).not.toBe(survivor.root.id);
     expect([actor.root.name, survivor.root.name]).toEqual(["Native actor", "Native actor"]);
-    const replacement = await nativeFixture({ parts: ["Upper"], material: "late" });
-    const gate = gatedModelLoad(), result = actor.replacePart(upper, replacement).catch(error => error as Error); operations.push(result);
+    const armor = await nativeFixture({ parts: ["Upper"], material: "late" });
+    const gate = gatedModelLoad(), result = actor.bindArmorPartByRawIndex(upper, armor).catch(error => error as Error); operations.push(result);
     await gate.ready; actor.dispose(); actor.dispose(); gate.release();
     expect(await result).toMatchObject({ name: "AbortError" });
     expect(resources()).toEqual(survivorResources);
@@ -164,11 +179,11 @@ describe("native actor part assembly", () => {
     expect(resources()).toEqual(sceneBaseline);
   });
 
-  it("holds one-shot final keys across a stall and equipment swap, then retriggers every rig explicitly", async () => {
+  it("holds one-shot final keys across a stall and an armor bind, then retriggers the character clock explicitly", async () => {
     const actor = await create(); actor.play(attack, "once"); actor.update(10);
     expect(actor.snapshot()).toMatchObject({ timeSeconds: 2, completed: true, playing: false });
     expect(boneX("base:Upper")).toBe(6); expect(boneX("base:Lower")).toBe(6);
-    await actor.replacePart(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
+    await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
     expect(boneX("leather:Upper")).toBe(6);
     actor.play(attack, "once", false); actor.update(1);
     expect(actor.snapshot()).toMatchObject({ timeSeconds: 2, completed: true, playing: false });
@@ -237,19 +252,18 @@ describe("native actor part assembly", () => {
     actor.dispose(); parent.dispose();
   });
 
-  it("retains the animated original anchor across equipment replacement and unequip", async () => {
+  it("retains the animated original anchor across an armor bind and restore", async () => {
     const actor = await create(); actor.play(attack, "loop"); actor.seek(.5);
     const anchor = actor.createBoneAnchor(upper, "NativeBone"), linked = anchor.root.parent;
     const before = anchor.inspection();
-    await actor.replacePart(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
+    await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
     expect(anchor.root.parent).toBe(linked);
     expect(anchor.inspection().anchorWorldMatrix).toEqual(before.anchorWorldMatrix);
-    const equipmentJoint = scene.meshes.find(mesh => mesh.material?.name === "leather:Upper")!.skeleton!.bones[1]!.getTransformNode();
-    expect(anchor.root.parent).not.toBe(equipmentJoint);
+    expect(armorMeshOf("leather:Upper").skeleton!.bones[1]!.getTransformNode()).toBe(linked);
     actor.update(.5);
     expect(anchor.inspection()).toMatchObject({ status: "ready", clock: { timeSeconds: 1 } });
     expect((linked as TransformNode).position.x).toBeCloseTo(4);
-    await actor.replacePart(upper, null);
+    actor.restoreDefaultPart(upper);
     expect(anchor.root.parent).toBe(linked); expect(anchor.inspection().status).toBe("ready");
   });
 
@@ -350,7 +364,7 @@ describe("native actor view fog and lighting gaps", () => {
     scene.dispose(); engine.dispose();
   });
 
-  it("gives an equipped replacement part the current view fog at once, before any further fog change", async () => {
+  it("gives a bound armor part the current view fog at once, before any further fog change", async () => {
     const engine = new NullEngine(), scene = new Scene(engine);
     const viewFog = createSceneViewFog(scene, startWorldTimeOfDay(scene, dayNightTimeTables(), () => 0), { position: () => null });
     const releaseViewFog = provideSceneViewFog(scene, viewFog);
@@ -361,7 +375,7 @@ describe("native actor view fog and lighting gaps", () => {
     const currentFog = viewFog.environment().fog;
     expect(currentFog).toMatchObject({ enabled: true, source: "camera-zone" });
     const boundBefore = boundSlotMaterials.length;
-    await actor.replacePart(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
+    await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
     const replacementSlots = boundSlotMaterials.slice(boundBefore);
     expect(replacementSlots).toHaveLength(1);
     expect(replacementSlots[0]!.setFog).toHaveBeenCalledExactlyOnceWith(currentFog);

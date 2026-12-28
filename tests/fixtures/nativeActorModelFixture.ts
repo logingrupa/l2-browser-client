@@ -7,6 +7,7 @@ export const attack = "Native_Attack", wait = "Native_Wait", upper = "Fixture.Up
 export async function nativeFixture(options: {
   parts?: string[]; material?: string; omitAttack?: boolean; duration?: number; invalidJoint?: boolean; primitives?: number;
   sectionKinds?: Readonly<Record<string, "softSections" | "rigidSections">>;
+  provenanceMetadata?: Readonly<Record<string, unknown>>; meshOriginTranslation?: readonly [number, number, number];
 } = {}) {
   const parts = options.parts ?? ["Upper", "Lower"], material = options.material ?? "base";
   const bytes: number[] = [], bufferViews: Record<string, unknown>[] = [], accessors: Record<string, unknown>[] = [];
@@ -37,6 +38,11 @@ export async function nativeFixture(options: {
     })) });
     skins.push({ joints: [root, bone], skeleton: root }); roots.push(meshNode, root); targets.push(bone);
   }
+  if (options.meshOriginTranslation) {
+    const meshOrigin = nodes.length;
+    nodes.push({ name: "NativeMeshOriginRotationScale", translation: options.meshOriginTranslation, children: roots.slice() });
+    roots.splice(0, roots.length, meshOrigin);
+  }
   const clips = [{ name: wait, output: waitValues }, ...options.omitAttack ? [] : [{ name: attack, output: attackValues }]];
   const doc = { asset: { version: "2.0", generator: "NativeActor integration fixture" }, buffers: [{ byteLength: bytes.length }], bufferViews, accessors,
     nodes, meshes, skins, scenes: [{ nodes: roots }], scene: 0,
@@ -55,16 +61,19 @@ export async function nativeFixture(options: {
   const sectionKinds = options.sectionKinds;
   const weightsSource = sectionKinds === undefined ? [] : [{ name: "native-weights-source.json", bytes: new TextEncoder().encode(JSON.stringify({
     parts: parts.map(part => ({ sourceObject: `Fixture.${part}`, softSections: [], rigidSections: [], [sectionKinds[part]!]: [{ material: 0, bone: 0, numFaces: 1 }] })) })) }];
+  const provenance = options.provenanceMetadata === undefined ? []
+    : [{ name: "provenance.json", bytes: new TextEncoder().encode(JSON.stringify({ metadata: options.provenanceMetadata })) }];
+  const sidecars = [...weightsSource, ...provenance];
   const manifest: AssetPackageManifest = { schemaVersion: 1, id: `interlude:${material}:${sourceObject}`, name: material, kind: "model",
     source: { edition: "interlude", package: "Fixture", object: sourceObject, sha256: "a".repeat(64),
       ...parts.length > 1 ? { assembly: parts.map(part => `Fixture.${part}`) } : {} },
     model: { file: "model.glb", unit: "metre", sourceUnitsPerMetre: 100, sourceToGltf: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
     files: [{ path: "model.glb", bytes: glb.length, sha256: await sha256(glb), mime: "model/gltf-binary" },
-      ...await Promise.all(weightsSource.map(async file => ({ path: file.name, bytes: file.bytes.length, sha256: await sha256(file.bytes), mime: "application/json" })))],
+      ...await Promise.all(sidecars.map(async file => ({ path: file.name, bytes: file.bytes.length, sha256: await sha256(file.bytes), mime: "application/json" })))],
     limitations: ["Synthetic integration fixture, not native artwork."],
   };
   return readAssetPackage(storedPackage([{ name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "model.glb", bytes: glb },
-    ...weightsSource]));
+    ...sidecars]));
 }
 
 export function sceneResourceCounts(scene: Scene) {

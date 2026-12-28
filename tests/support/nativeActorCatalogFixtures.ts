@@ -15,16 +15,16 @@ function readServedPlayerProfileRow(profileId: string) {
   return (JSON.parse(readFileSync(fixturePath, "utf8")) as ServedPlayerProfileFixture).profile;
 }
 
-function servedPlayerProfileWithoutForwardAxis(profileRow: ServedPlayerProfileFixture["profile"]) {
-  const { forwardAxis: _servedForwardAxis, ...profileFields } = profileRow;
+function servedPlayerProfileOfRow(profileRow: ServedPlayerProfileFixture["profile"]) {
+  const { forwardAxis: _servedForwardAxis, upperItems: _servedEmptyUpperItems, ...profileFields } = profileRow;
   return profileFields as unknown as NativePlayerProfile;
 }
 
 const servedCharacterZeroFixtureRow = readServedPlayerProfileRow("character-0");
 export const servedCharacterZeroProfileRow: Readonly<Record<string, unknown>> = servedCharacterZeroFixtureRow;
-export const servedCharacterZeroPlayerProfile = servedPlayerProfileWithoutForwardAxis(servedCharacterZeroFixtureRow);
-export const servedCharacterOnePlayerProfile = servedPlayerProfileWithoutForwardAxis(readServedPlayerProfileRow("character-1"));
-export const servedCharacterEightPlayerProfile = servedPlayerProfileWithoutForwardAxis(readServedPlayerProfileRow("character-8"));
+export const servedCharacterZeroPlayerProfile = servedPlayerProfileOfRow(servedCharacterZeroFixtureRow);
+export const servedCharacterOnePlayerProfile = servedPlayerProfileOfRow(readServedPlayerProfileRow("character-1"));
+export const servedCharacterEightPlayerProfile = servedPlayerProfileOfRow(readServedPlayerProfileRow("character-8"));
 
 export const servedFighterClassMeshEvidence = { class: "LineageWarrior.MFighter", bonePath: ["HeadBone"], bone: "Bip01_head", meshPath: ["Mesh"],
   mesh: { class: "SkeletalMesh", object: "Fighter.MFighter_m000_f" } };
@@ -47,7 +47,6 @@ export const fixturePlayerProfile: NativePlayerProfile = {
   assetId: "fixture-model", sourceObject: "Fixture.Female", sourceSha256: "a".repeat(64),
   clips: { idle: "Wait_Native", run: "Wait_Native", attack: "Wait_Native", death: "Wait_Native" },
   actorScale: [1, 1, 1], collisionRadius: 8, collisionHeight: 23.5, sourceUnitsPerMetre: 100,
-  upperItems: [{ itemId: 22, catalogId: "female-equipment:0", sourceObject: "Fixture.Female", sourceSha256: "a".repeat(64) }],
   sourceEvidence: { fixture: true }, limitations: ["Synthetic fixture, not native acceptance."],
 };
 

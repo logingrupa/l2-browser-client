@@ -48,7 +48,7 @@ Every key's `characters` step row is a gap: converted rows carry the profile rea
 Census (`--batch characters --limit 14`, 2026-11-12, exit 0): 15 rows, 1 padding (row 14), 14 keys, 9 models converted, 0 profiles written, 14 gap keys, 0 pending.
 
 Rules the generator holds:
-- Body parts follow `body_mesh1` upward with their `body_texture` fields and cite `["Char", <row>, "body_mesh", "body_meshN"]` with the texture field, even an empty one, so the converter binding check passes.
+- Body parts follow `body_mesh1` upward with their `body_texture` fields and cite `["Char", <row>, "body_mesh", "body_meshN"]` with the texture field, even an empty one, so the converter binding check passes. The runtime reads that meshPath for the armor render slot defaults (`nativeCharacterDefaultBodyParts.ts`, pinned on character-model:0 and 1 in `tests/fixtures/players/served-character-body-mesh-parts.json`), and armor binds to body skin 0 by raw bone index (items EVIDENCE).
 - The row 0 body parts equal the four body parts of `recipes/native-mfighter.json` (cross-check test only).
 - The actor class comes from `classinfo-e` first, then from the committed class source result; a `not-decided` result keeps `class-template-mapping-undecoded` with the result path as evidence. The request names the class, the result path and both SHA-256 values.
 - The face part takes the class `Mesh` spelling when it equals the row face mesh without regard to case; a class `Mesh` naming another mesh is `actor-default-unresolved:Mesh`. A face with several `face_texture` entries carries no table binding; the converter checks its mesh against the class `Mesh` default.

@@ -13,7 +13,7 @@ import { keepSequenceAfterClip, listActorClips, sourcePacedClipPlay, type ActorC
   type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 import type { PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
-import type { EquippedItemCharacter, PawnWeaponAttachInputs } from "./nativeEquippedItemPresentation";
+import type { ArmorProfile, EquippedItemCharacter, PawnWeaponAttachInputs } from "./nativeEquippedItemPresentation";
 import { NativeEquippedBodyPartItems } from "./nativeEquippedBodyPartItems";
 import type { BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
 import type { WeaponAttachIdMode } from "./nativeWeaponAttachSlot";
@@ -29,10 +29,10 @@ const yawAligningConvertedActorForwardWithAdapterHeadingZero = -Math.atan2(conve
 export interface NativeCharacterProfile {
   readonly asset: AssetPackage | NativeCharacterAssetLoader;
   readonly clips: Readonly<Record<AnimationState | "death", string> & { walk?: string; specialAttack?: string }>;
-  readonly upperItems?: ReadonlyMap<number, AssetPackage>;
   readonly actorScale?: Vector3;
   readonly boneAnchors?: readonly { id: string; sourceObject: string; boneName: string }[];
   readonly boneAnchorProfile?: BoneAnchorProfile;
+  readonly armorProfile?: ArmorProfile;
   readonly localPlayerMeleeAttack?: LocalPlayerMeleeAttack;
   readonly localPlayerLocomotion?: LocalPlayerLocomotionAnimation;
   readonly weaponAttach?: PawnWeaponAttachInputs;
@@ -221,54 +221,22 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     let resolveReady!: () => void, rejectReady!: (error: unknown) => void;
     const ready = new Promise<void>((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
     void ready.catch(() => undefined);
-    let upper: number | undefined, committedUpper: number | undefined, replacedObject: string | undefined, equipmentRequest = 0;
-    let rejectedEquipment: { readonly upper: number | undefined } | undefined;
-    let equipmentTask = Promise.resolve();
     let bounds: CharacterBounds = { minimum: new Vector3(-.2, 0, -.2), maximum: new Vector3(.2, .45, .2),
       labelHeight: .6, selectionRadius: .25 };
     const profile = profiles.get(initial.appearanceId ?? "");
-    const bodyPartItems = new NativeEquippedBodyPartItems(equippedItemSource, lifetime.signal, message => status?.(message));
     const weaponAttachIdMode = weaponAttachIdModeOfEntityKind[initial.kind];
     const weaponAttach = profile?.weaponAttach && weaponAttachIdMode ? { ...profile.weaponAttach, idMode: weaponAttachIdMode } : undefined;
     const equippedItemCharacter = (asset: AssetPackage): EquippedItemCharacter => ({ asset,
-      ...(profile?.boneAnchorProfile ? { boneAnchorProfile: profile.boneAnchorProfile } : {}), ...(weaponAttach ? { weaponAttach } : {}) });
+      ...(profile?.boneAnchorProfile ? { boneAnchorProfile: profile.boneAnchorProfile } : {}), ...(profile?.armorProfile ? { armorProfile: profile.armorProfile } : {}),
+      ...(weaponAttach ? { weaponAttach } : {}) });
     const updateBodyPartItems = () => {
       if (actor && characterAsset && initialized && !disposed) bodyPartItems.update(actor, current.equipment, equippedItemCharacter(characterAsset));
     };
     const tagMeshes = (owner: NativeActor) => {
       for (const mesh of owner.ownedMeshes()) { mesh.isPickable = mesh.getTotalVertices() > 0; mesh.metadata = { ...mesh.metadata, clientEntityId: initial.id }; }
     };
-    const updateEquipment = (): Promise<void> => {
-      const item = current.equipment?.upper;
-      if (rejectedEquipment && rejectedEquipment.upper !== item) rejectedEquipment = undefined;
-      if (!actor || !profile || upper === item || rejectedEquipment) return equipmentTask;
-      const owner = actor;
-      const replacement = item === undefined ? undefined : profile.upperItems?.get(item);
-      const sourceObject = replacement?.manifest.source.object ?? replacedObject;
-      upper = item;
-      const request = ++equipmentRequest;
-      equipmentTask = Promise.resolve().then(async () => {
-        lifetime.signal.throwIfAborted();
-        if (request !== equipmentRequest) return;
-        if (item !== undefined && !replacement) throw new Error(`Native item ${item} has no verified upper-body binding.`);
-        if (sourceObject) {
-          replacedObject = sourceObject;
-          await owner.replacePart(sourceObject, replacement ?? null);
-        }
-        if (!disposed && request === equipmentRequest) { committedUpper = item; tagMeshes(owner); }
-      }).catch((error: unknown) => {
-        if (!disposed && request === equipmentRequest) {
-          upper = committedUpper;
-          if (initialized && !(error instanceof DOMException && error.name === "AbortError")) {
-            rejectedEquipment = { upper: item };
-            status?.(`${error instanceof Error ? error.message : "Equipment could not be loaded."} Previous appearance retained.`);
-          }
-        }
-        throw error;
-      });
-      void equipmentTask.catch(() => undefined);
-      return equipmentTask;
-    };
+    const bodyPartItems = new NativeEquippedBodyPartItems(equippedItemSource, lifetime.signal, message => status?.(message),
+      () => { if (actor && !disposed) tagMeshes(actor); });
     const dispose = () => {
       if (disposed) return;
       disposed = true; lifetime.abort();
@@ -282,14 +250,6 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       scene.onDisposeObservable.remove(observer);
     };
     const observer = scene.onDisposeObservable.add(dispose);
-    const settleLatestEquipmentRequest = async (): Promise<void> => {
-      for (;;) {
-        const task = updateEquipment();
-        try { await task; } catch (error) { if (task === equipmentTask) throw error; }
-        lifetime.signal.throwIfAborted();
-        if (task === equipmentTask && upper === current.equipment?.upper) return;
-      }
-    };
     const initialize = async (): Promise<void> => {
       if (!profile) throw new Error(`${initial.displayName}: native profile unavailable.`);
       const asset = await loadNativeCharacterAsset(profile.asset, lifetime.signal);
@@ -319,7 +279,6 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
         localPlayer ? profile.localPlayerMeleeAttack : undefined,
         localPlayer && profile.localPlayerLocomotion ? { animation: profile.localPlayerLocomotion, yawRadians: () => root.rotation.y } : undefined);
       unpublishedDriverOwningCleanup = candidateDriver;
-      await settleLatestEquipmentRequest();
       const idleReferenceBounds = loaded.measureBounds(), idleReferenceSize = idleReferenceBounds.max.subtract(idleReferenceBounds.min);
       if (![...idleReferenceBounds.min.asArray(), ...idleReferenceBounds.max.asArray()].every(Number.isFinite) || idleReferenceSize.y <= 0) {
         throw new Error("Native model has no finite visible bounds.");
@@ -360,6 +319,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       get missingAssetDiagnostic() { return loadFailureDiagnostic ?? bodyPartItems.diagnostic; },
       get modelId() { return initialized && characterAsset ? characterAsset.manifest.id : null; },
       attachmentSnapshot: () => [...anchors.map(({ id, handle }) => ({ id, ...handle.inspection() })), ...bodyPartItems.anchorSnapshots()],
+      armorRenderSlots: () => bodyPartItems.armorRenderSlotInspection(),
       attachmentAnchor: id => {
         const handle = anchors.find(row => row.id === id)?.handle;
         return handle?.isValid() ? handle : null;
@@ -377,7 +337,6 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
         driver?.selectActionPreviewWithoutRestartingClip(entity.actionPreview);
         driver?.setDead(entity.health <= 0);
         driver?.setLocomotion(entity.locomotion ?? "run");
-        updateEquipment();
         updateBodyPartItems();
       }, dispose };
   };

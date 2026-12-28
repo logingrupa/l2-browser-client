@@ -39,7 +39,7 @@ describe("explicit special attack preview intent", () => {
 
   it("cancels travel and retriggers only the selected preview without changing gear, heading or another actor", () => {
     const adapter = createAdapter();
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22 });
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22 });
     adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
     adapter.dispatch({ type: "move-local", position: { x: 3, y: 3, z: 6 } });
     const before = player(adapter), monster = adapter.getInitialState()[1]!, events: WorldEvent[] = [];
@@ -47,10 +47,10 @@ describe("explicit special attack preview intent", () => {
     adapter.dispatch(preview);
     expect(events.filter(event => event.type === "stop")).toHaveLength(1);
     expect(player(adapter)).toMatchObject({ position: before.position, orientationRadians: before.orientationRadians,
-      equipment: { upper: 22 }, animation: "attack", actionPreview: "special-attack", animationSequence: 1 });
+      equipment: { "body-part:10": 22 }, animation: "attack", actionPreview: "special-attack", animationSequence: 1 });
     adapter.dispatch(preview); expect(player(adapter).animationSequence).toBe(2);
     expect(adapter.getInitialState()[1]).toEqual(monster);
-    adapter.dispatch({ type: "equip-item", slot: "upper", itemId: null });
+    adapter.dispatch({ type: "equip-item", slot: "body-part:10", itemId: null });
     expect(player(adapter)).toMatchObject({ actionPreview: "special-attack", animationSequence: 2, equipment: {} });
   });
 

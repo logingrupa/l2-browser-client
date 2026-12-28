@@ -30,7 +30,7 @@ function handnessOver(rows: readonly unknown[]) {
 describe("equipped weapon animation type", () => {
   it("gives WT_HAND with no hand item equipped and reads no weapon table", async () => {
     const { readTable, handnessOfItem } = handnessOver([servedShortSwordRow]);
-    expect(await resolveEquippedWeaponAnimType({ upper: 22 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 0 });
+    expect(await resolveEquippedWeaponAnimType({ "body-part:10": 22 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 0 });
     expect(readTable).not.toHaveBeenCalled();
   });
 
@@ -47,7 +47,7 @@ describe("equipped weapon animation type", () => {
     expect(await resolveEquippedWeaponAnimType({ "body-part:6": 26 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 0 });
     expect(readTable).not.toHaveBeenCalled();
     expect(await resolveEquippedWeaponAnimType({ "body-part:6": 26, "body-part:7": 7826 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 1 });
-    expect(sortedEquippedHandSlotItemIds({ upper: 22, "body-part:6": 26, "body-part:14": 8, "body-part:8": 18, "body-part:7": 7826 })).toEqual([8, 18, 7826]);
+    expect(sortedEquippedHandSlotItemIds({ "body-part:10": 22, "body-part:6": 26, "body-part:14": 8, "body-part:8": 18, "body-part:7": 7826 })).toEqual([8, 18, 7826]);
   });
 
   it("gives family 1 for a sole handness 0 shield in the left hand field, as shield 20 at +0xb8 did live in the offline viewer through CharInfo (eq1-q1 d118bab8)", async () => {

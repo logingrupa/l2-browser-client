@@ -8,7 +8,7 @@ import { armorChestFieldTwoItemsReason, armorEquipApplyActionEndQueueUnportedGap
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { materialFindMostRecentInMemoryUnportedGap } from "../../src/assets/native/nativeMaterialLoadOfName";
 import { playerMeshTypeOfClass } from "../../src/assets/native/playerMeshTypeOfClass";
-import type { EquipmentSlot } from "../../src/world/worldTypes";
+import type { BodyPartEquipmentSlot } from "../../src/world/worldTypes";
 
 const integrationCatalogPath = "C:/Users/rolan/.t3/worktrees/l2-browser-client/autonomous-roadmap/artifacts/lane-store/integration/l2/catalog.json";
 const integrationCatalogSha256 = "8e0e2ba5739cd47b151ae48d297707e8df67a13dcf7ebe11afc6b2d0533ba623";
@@ -49,7 +49,7 @@ function recordId(itemId: number, bodyPart: number, ordinal: number): string {
 
 function armorLookup(itemId: number, bodyPart: number, armorMeshTypeOfOrdinal: ReadonlyMap<number, NativeArmorMeshTypeRead>): NativeCatalogLookup {
   const entries = [...armorMeshTypeOfOrdinal].map(([ordinal, read]) => [recordId(itemId, bodyPart, ordinal), read] as const);
-  return { status: "converted", key: `item:${itemId}`, namedGaps: [], record: { itemId, slot: `body-part:${bodyPart}`, playerProfileIds: [],
+  return { status: "converted", key: `item:${itemId}`, namedGaps: [], record: { itemId, slot: `body-part:${bodyPart}`,
     catalogIds: entries.map(([id]) => id).sort(), armorMeshTypeByCatalogId: Object.fromEntries(entries) } };
 }
 
@@ -69,7 +69,7 @@ function lookupsOf(lookups: Readonly<Record<number, NativeCatalogLookup>>): (ite
   };
 }
 
-function slotsOf(equipment: Readonly<Partial<Record<EquipmentSlot, number>>>, meshType: ArmorMeshTypeOfProfile,
+function slotsOf(equipment: Readonly<Partial<Record<BodyPartEquipmentSlot, number>>>, meshType: ArmorMeshTypeOfProfile,
   lookups: Readonly<Record<number, NativeCatalogLookup>>): readonly ArmorRenderSlotRead[] {
   return resolveArmorRenderSlots(equipment, meshType, lookupsOf(lookups)).slots;
 }
@@ -343,7 +343,7 @@ const elfGloveSwapCases: readonly ElfGloveSwapCase[] = [
     chestSlot: ["Elf.FElf_m006_u", "FElf.FElf_m006_t1003_u"], gloveSlot: ["Elf.FElf_m006_g", "FElf.FElf_m006_t1006_g"], swapped: false },
 ];
 
-function elfEquipment(chest: number | null, gloves: number | null): Readonly<Partial<Record<EquipmentSlot, number>>> {
+function elfEquipment(chest: number | null, gloves: number | null): Readonly<Partial<Record<BodyPartEquipmentSlot, number>>> {
   return { ...(chest === null ? {} : { [`body-part:${elfOnePieceBodyPart}`]: chest }), ...(gloves === null ? {} : { [`body-part:${elfGlovesBodyPart}`]: gloves }) };
 }
 

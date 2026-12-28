@@ -87,10 +87,10 @@ async function equipByName(picker: MountedPicker, query: string): Promise<void> 
 }
 
 describe("equip picker", () => {
-  it("equips an item picked by name into the upper slot", async () => {
+  it("equips an item picked by name into the chest slot body-part:10", async () => {
     const picker = mountPicker("equip", { catalog: { "item:22": converted("item:22") }, nameIndexes: { "itemname-e": itemNameIndex } });
     await equipByName(picker, "shirt");
-    expect(picker.fakeHost.dispatched).toEqual([{ type: "equip-item", slot: "upper", itemId: 22 }]);
+    expect(picker.fakeHost.dispatched).toEqual([{ type: "equip-item", slot: "body-part:10", itemId: 22 }]);
     expect(picker.note("sandbox-equip-note")).toBe("item:22 converted");
   });
 
@@ -102,7 +102,7 @@ describe("equip picker", () => {
     const slotVariable = picker.variables("sandbox-equip-item").find(variable => variable.name === "sandbox.equip.slot");
     expect(slotVariable?.value()).toBe(equipmentSlotForBodyPart(10));
     expect(slotVariable?.status).toBe("unverified");
-    expect(slotVariable?.source).toBe("02-41 slot form; body_part meaning undecoded");
+    expect(slotVariable?.source).toBe("02-41 slot form; body_part 10 is the chest field User+0xc0 (EQ-3 q4 c6da6140)");
   });
 
   it("dispatches only slots that pass isEquipmentSlot", async () => {
@@ -111,7 +111,7 @@ describe("equip picker", () => {
     await picker.submit("sandbox-equip-body-part", { bodyPart: "0" });
     await picker.submit("sandbox-equip-item", { itemId: "22" });
     const slots = picker.fakeHost.dispatched.map(command => command.type === "equip-item" ? command.slot : "not an equip command");
-    expect(slots).toEqual(["upper", equipmentSlotForBodyPart(0)]);
+    expect(slots).toEqual([equipmentSlotForBodyPart(10), equipmentSlotForBodyPart(0)]);
     for (const slot of slots) expect(isEquipmentSlot(slot)).toBe(true);
   });
 
@@ -120,7 +120,7 @@ describe("equip picker", () => {
     await picker.submit("sandbox-equip-body-part", { bodyPart: rejected });
     expect(picker.fakeHost.dispatched).toEqual([]);
     expect(picker.message("sandbox-equip-body-part").textContent).toBe("body_part value must be a whole number of at most 9 digits.");
-    expect(picker.byTestId("sandbox-equip-slot")!.querySelectorAll("[role='radio']").map(chip => chip.textContent)).toEqual(["upper"]);
+    expect(picker.byTestId("sandbox-equip-slot")!.querySelectorAll("[role='radio']").map(chip => chip.textContent)).toEqual(["body-part:10"]);
   });
 });
 

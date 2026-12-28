@@ -37,7 +37,7 @@ export function createMissingAssetMarkerVisual(scene: Scene, entity: WorldEntity
   return {
     root, animation, hasNativeModel: false, bounds: missingAssetMarkerPresentationBounds, modelId: null, missingAssetDiagnostic,
     ready: Promise.resolve(), forwardDirection: null,
-    attachmentSnapshot: () => [], attachmentAnchor: () => null, sourceClock: () => null, setEntity() {},
+    attachmentSnapshot: () => [], armorRenderSlots: () => [], attachmentAnchor: () => null, sourceClock: () => null, setEntity() {},
     dispose() { animation.dispose(); root.dispose(); },
   };
 }

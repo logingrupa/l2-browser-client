@@ -12,7 +12,7 @@ const rabbitLookup: NativeCatalogLookup = { status: "gap", key: "npc:20002", rea
 
 const laneLookups: readonly NativeCatalogLookup[] = [
   gremlinLookup, rabbitLookup,
-  { status: "converted", key: "item:22", namedGaps: [], record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["human-male-fighter"] } },
+  { status: "converted", key: "item:22", namedGaps: [], record: { itemId: 22, slot: "body-part:10", catalogIds: ["interlude:item:22:body-part:10:armor:0"] } },
   { status: "gap", key: "item:23", reason: "item-mesh-unresolved", coverageStatus: "pending" },
   { status: "converted", key: "skill:3:1", namedGaps: [], record: { skillId: 3, level: 1, effectComponentId: "interlude:skill:3:level:1:raw-source-dispatch" } },
   { status: "gap", key: "skill:7:1", reason: "native-skill-dispatch-required", coverageStatus: "gap" },
@@ -111,7 +111,7 @@ describe("equip, cast and window picker coverage notes", () => {
     const { dispatched, submit } = attachWithLaneLookups();
     await submit("sandbox-equip-item", { itemId: "23" });
     await submit("sandbox-cast-skill", { skillId: "7", level: "1" });
-    expect(dispatched).toEqual([{ type: "equip-item", slot: "upper", itemId: 23 }, { type: "cast-skill", skillId: 7, level: 1, targetId: "native-musveren" }]);
+    expect(dispatched).toEqual([{ type: "equip-item", slot: "body-part:10", itemId: 23 }, { type: "cast-skill", skillId: 7, level: 1, targetId: "native-musveren" }]);
   });
 
   it("never dispatches a window open, whatever its lookup", async () => {

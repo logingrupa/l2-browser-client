@@ -4,7 +4,7 @@ import { catalogEquippedItemSource } from "../../src/assets/native/nativeEquippe
 import { catalogWith, model } from "../support/nativeCatalogIndexFixtures";
 
 const weaponLookup: NativeCatalogLookup = { status: "converted", key: "item:1", namedGaps: [],
-  record: { itemId: 1, slot: "body-part:7", catalogIds: ["interlude:item:1:body-part:7:weapon"], playerProfileIds: [] } };
+  record: { itemId: 1, slot: "body-part:7", catalogIds: ["interlude:item:1:body-part:7:weapon"] } };
 
 function recordingIndex(): NativeCatalogIndex & { readonly requestedKeys: string[] } {
   const requestedKeys: string[] = [];

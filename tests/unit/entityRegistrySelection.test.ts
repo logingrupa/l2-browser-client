@@ -16,7 +16,7 @@ const createInertVisual: CharacterVisualFactory = (scene, entity) => {
     root, hasNativeModel: false, modelId: null, ready: Promise.resolve(), forwardDirection: null, missingAssetDiagnostic: null,
     animation: { state: entity.animation, playback: null, setState() {}, update() {} },
     bounds: { minimum: Vector3.Zero(), maximum: Vector3.One(), labelHeight: 1, selectionRadius: 0.5 },
-    attachmentSnapshot: () => [], attachmentAnchor: () => null, sourceClock: () => null, setEntity() {}, dispose: () => root.dispose(),
+    attachmentSnapshot: () => [], armorRenderSlots: () => [], attachmentAnchor: () => null, sourceClock: () => null, setEntity() {}, dispose: () => root.dispose(),
   } as unknown as CharacterVisual;
 };
 

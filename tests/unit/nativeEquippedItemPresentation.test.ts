@@ -19,12 +19,10 @@ import { servedBastardSwordMeshTransform, servedFFighterCollision, servedMFighte
 
 const weaponRecordId = (itemId: number, slot: BodyPartEquipmentSlot) => `interlude:item:${itemId}:${slot}:weapon`;
 const convertedWeapon = (itemId: number, slot: BodyPartEquipmentSlot, catalogIds = [weaponRecordId(itemId, slot)]): NativeCatalogLookup => ({
-  status: "converted", key: `item:${itemId}`, namedGaps: [], record: { itemId, slot, catalogIds, playerProfileIds: [] } });
+  status: "converted", key: `item:${itemId}`, namedGaps: [], record: { itemId, slot, catalogIds } });
 const weaponLookup = convertedWeapon(1, "body-part:7");
 const armorLookup: NativeCatalogLookup = { status: "converted", key: "item:26", namedGaps: [], record: { itemId: 26, slot: "body-part:6",
-  catalogIds: ["interlude:item:26:body-part:6:armor:0", "interlude:item:26:body-part:6:armor:2"], playerProfileIds: [] } };
-const upperLookup: NativeCatalogLookup = { status: "converted", key: "item:22", namedGaps: [],
-  record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["human-male-fighter"] } };
+  catalogIds: ["interlude:item:26:body-part:6:armor:0", "interlude:item:26:body-part:6:armor:2"] } };
 const classDefaults = { class: "LineageWarrior.Fixture", classPackageSha256: "b".repeat(64), HeadBone: "NativeRoot", RightHandBone: "NativeBone" };
 const leftBoneClassDefaults = { ...classDefaults, LeftHandBone: "NativeRoot", LeftArmBone: "NativeRoot", RightArmBone: "NativeBone" };
 const boneAnchorProfile: BoneAnchorProfile = { sourceObject: "Fixture.Upper", sourceEvidence: { actorClassDefaults: classDefaults } };
@@ -42,7 +40,6 @@ describe("body-part items outside the hand fields", () => {
     ["a weapon record converted for a body part outside the hand fields", convertedWeapon(2505, "body-part:0"), "body-part:0",
       "item:2505 gap: weapon-attach-body-part-route-undecoded:0"],
     ["an item equipped into another body-part slot", weaponLookup, "body-part:3", "item:1 converted for body-part:7, not body-part:3"],
-    ["an upper-slot item equipped into a body-part slot", upperLookup, "body-part:10", "item:22 converted for upper, not body-part:10"],
     ["an item not in the catalog", { status: "not-in-catalog", key: "item:9", reason: "not in catalog" }, "body-part:6", "item:9 not in catalog"],
     ["an item with a coverage gap", { status: "gap", key: "item:5", reason: "no-mesh-in-row", coverageStatus: "gap" }, "body-part:6", "item:5 gap: no-mesh-in-row"],
   ] as const)("gives a gap with the reason text for %s", (_label, lookup, slot, reason) => {

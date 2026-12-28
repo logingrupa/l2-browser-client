@@ -26,6 +26,7 @@ const weaponItemId = 1;
 const rightHandRenderSlotAttachmentId = "render-slot:10";
 const itemModelRecordIdPattern = /^interlude:item:(\d+):body-part:(\d+):(weapon|armor:\d+)$/;
 const characterCatalogKeyPattern = /^character:(0|[1-9]\d*)$/;
+const armorRenderFieldBodyParts: readonly number[] = [9, 10, 11, 12, 15, 16];
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=actors DEV_PORT=5175");
@@ -47,9 +48,10 @@ function weaponItem(itemId: number): EquippableItem {
   return matches[0]!;
 }
 
-function firstBodyPartArmorItem(): EquippableItem {
-  const armor = [...laneItemModels("armor")].sort((left, right) => left.itemId - right.itemId)[0];
-  if (!armor) throw new Error("the actors lane catalog holds no converted armor record; run the items batch slice");
+function firstUndecodedBodyPartArmorItem(): EquippableItem {
+  const armor = [...laneItemModels("armor")].filter(item => !armorRenderFieldBodyParts.includes(item.bodyPart))
+    .sort((left, right) => left.itemId - right.itemId)[0];
+  if (!armor) throw new Error("the actors lane catalog holds no converted armor record outside the armor render fields; run the items batch slice");
   return armor;
 }
 
@@ -116,7 +118,7 @@ async function expectWeaponUnderHandAnchor(page: Page): Promise<void> {
 }
 
 async function equipWeaponAndArmorOnTheLocalPlayer(page: Page): Promise<EquippableItem> {
-  const weapon = weaponItem(weaponItemId), armor = firstBodyPartArmorItem();
+  const weapon = weaponItem(weaponItemId), armor = firstUndecodedBodyPartArmorItem();
   await equip(page, weapon);
   await expectWeaponUnderHandAnchor(page);
   await equip(page, armor);

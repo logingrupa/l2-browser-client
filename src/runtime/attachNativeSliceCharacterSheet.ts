@@ -7,8 +7,11 @@ import { nativeSandboxSettingVariables } from "./presentationConfigurationVariab
 import type { NativeSliceSheetContext } from "./attachNativeSliceSheet";
 import type { NativeWeaponAttachInspection } from "../assets/native/nativeWeaponAttachPose";
 import { weaponRenderSlotAttachmentId } from "../assets/native/nativeEquippedBodyPartItems";
-import { weaponRenderSlotDiagnosticOf } from "../assets/native/nativeEquippedItemPresentation";
+import { renderSlotDiagnosticOf } from "../assets/native/nativeEquippedItemPresentation";
 import { weaponAttachRenderSlots, weaponAttachSelectorRule, type WeaponAttachRenderSlot } from "../assets/native/nativeWeaponAttachSlot";
+import { armorRenderSlotRule, armorRenderSlots } from "../assets/native/nativeArmorRenderSlots";
+import { armorPartRawBoneIndexRule } from "../assets/native/NativeActor";
+import type { ArmorRenderSlotInspection } from "../assets/native/nativeEquippedArmorRenderSlots";
 
 const localPlayerId = "local-player";
 const diagnosticSeparator = "; ";
@@ -24,7 +27,7 @@ function localPlayerWeaponRenderSlots(context: NativeSliceSheetContext): readonl
   const diagnostics = context.registry.missingAssetDiagnostic(localPlayerId)?.split(diagnosticSeparator) ?? [];
   return weaponAttachRenderSlots.map(slot => ({ slot,
     inspection: attachments.find(attachment => attachment.id === weaponRenderSlotAttachmentId(slot))?.weaponAttach ?? null,
-    gap: weaponRenderSlotDiagnosticOf(diagnostics, slot) }));
+    gap: renderSlotDiagnosticOf(diagnostics, slot) }));
 }
 
 function weaponRenderSlotLine(readout: WeaponRenderSlotReadout): string {
@@ -59,12 +62,38 @@ function weaponAttachVariables(context: NativeSliceSheetContext): VariableInfo[]
   ];
 }
 
+function armorRenderSlotLine(inspection: ArmorRenderSlotInspection): string {
+  const { slot, status, itemId, defaultSourceObject, catalogId, armorSourceObject, materialZeroObject, gap } = inspection;
+  if (status === "bound") return `slot ${slot} · ${armorSourceObject} · ${materialZeroObject ?? "no material"} · item ${itemId} · ${catalogId}`;
+  if (status === "empty") return `slot ${slot} · empty cell · item ${itemId} · ${defaultSourceObject} hidden`;
+  if (status === "loading") return `slot ${slot} · loading item ${itemId}`;
+  const drawn = defaultSourceObject === null ? "default" : `default ${defaultSourceObject}`;
+  return gap === null ? `slot ${slot} · ${drawn}` : `slot ${slot} · ${drawn} · ${gap}`;
+}
+
+function localPlayerArmorRenderSlotLines(context: NativeSliceSheetContext): readonly string[] {
+  const inspections = context.registry.armorRenderSlots(localPlayerId);
+  return inspections.length === 0 ? ["no armor render slots"] : inspections.map(armorRenderSlotLine);
+}
+
+function armorRenderSlotVariables(context: NativeSliceSheetContext): VariableInfo[] {
+  const lineOfSlot = (slot: number) => {
+    const inspection = context.registry.armorRenderSlots(localPlayerId).find(candidate => candidate.slot === slot);
+    return inspection ? armorRenderSlotLine(inspection) : "-";
+  };
+  return [
+    ...armorRenderSlots.map((slot): VariableInfo => ({ name: `armor.slot${slot}`, value: () => lineOfSlot(slot),
+      values: "bound armor object, material slot 0, item and catalog id | empty cell | default part with its named gap", source: armorRenderSlotRule,
+      status: "native" })),
+    { name: "armor.binding", value: () => context.registry.armorRenderSlots(localPlayerId).filter(slot => slot.status === "bound").length.toString(),
+      values: "bound armor slots", source: armorPartRawBoneIndexRule, status: "native" },
+  ];
+}
+
 function attachEquipmentGroup(section: DevSection, context: NativeSliceSheetContext): void {
-  const { registry, playerProfile, playerChoices } = context;
+  const { playerProfile, playerChoices } = context;
   const appearanceGroup = section.group("appearance", "Character & equipment");
   const equipmentVariables = (): VariableInfo[] => [
-    { name: "equipment.upper", value: () => { const upper = registry.localPlayer?.equipment?.upper; return upper === undefined ? "none" : `item ${upper}`; },
-      values: "equipped item id | none", source: "equip-item command, slot upper; served profiles bind no upper items", status: "native" },
     { name: "character.profile", value: () => `${playerProfile.id} · ${playerProfile.name}`, values: [...playerChoices.values()].map(choice => choice.name).join(" | "), source: "catalog.playerProfiles (?character=)", status: "native" },
   ];
   if (playerChoices.size > 1) {
@@ -75,6 +104,10 @@ function attachEquipmentGroup(section: DevSection, context: NativeSliceSheetCont
       variables: equipmentVariables,
       onChange: id => { const url = new URL(window.location.href); url.searchParams.set("character", id); window.location.assign(url.href); } });
   }
+  appearanceGroup.readout({ label: "Armor", testId: "native-armor-slots",
+    value: () => localPlayerArmorRenderSlotLines(context).join(" | "),
+    hint: "One line per armor render slot 0..3 of the local player: the bound armor object and material, the hidden default part of an empty cell, or the default part and its named gap.",
+    variables: () => armorRenderSlotVariables(context) });
   appearanceGroup.readout({ label: "Weapon attach", testId: "native-weapon-attach",
     value: () => localPlayerWeaponRenderSlots(context).map(weaponRenderSlotLine).join(" | "),
     hint: "One line per render slot 10..13 of the local player: bone, attach scale, bone property, item and mesh element, or its named gap, or empty.",

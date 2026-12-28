@@ -6,7 +6,8 @@ import { NativeActor, type NativeActorClock } from "../../src/assets/native/Nati
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT, type NativeFootstepDefinition, type NativeFootstepEvent,
   type NativeFootstepPreview, type NativeFootstepPreviewOptions } from "../../src/audio/nativeFootstepPreview";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips } from "../fixtures/nativeVisualFixture";
+import { armorCharacterFixture, armorChestPartFixture } from "../fixtures/nativeArmorVisualFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { moveByteOfTestGait, syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
@@ -243,18 +244,18 @@ describe("original-notify footstep timing", () => {
     expect(() => createNativeFootstepPreview([invalid], mixer())).toThrow(`Native footstep notify Fixture.Broken on Run has an invalid ${field}.`);
   });
 
-  it("uses one real NativeActor base clock across equipment replacement and loop boundaries", async () => {
+  it("uses one real NativeActor base clock across an armor bind, its restore and loop boundaries", async () => {
     const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
-    const body = await nativeVisualFixture(), shirt = await nativeVisualFixture({ parts: ["Upper"], material: "shirt" });
+    const body = await armorCharacterFixture(), shirt = await armorChestPartFixture("shirt");
     const actor = await NativeActor.create(scene, body, unlistedActorMaterialPrograms, new AbortController().signal);
     const { preview, player, output } = setup([definition([event(1, .5), event(2, 1.5)], { asset: body, clip: nativeVisualClips.run, durationSeconds: 2 })]);
     try {
       select(preview); actor.play(nativeVisualClips.run, "loop"); player.start(actor.clock());
       let previous = actor.clock(); actor.update(.6); player.advance(previous, actor.clock()); expect(output.startVoice).toHaveBeenCalledTimes(1);
-      const beforeEquipment = actor.clock(); await actor.replacePart("Fixture.Upper", shirt); expect(actor.clock()).toEqual(beforeEquipment);
+      const beforeEquipment = actor.clock(); await actor.bindArmorPartByRawIndex("Fixture.Upper", shirt); expect(actor.clock()).toEqual(beforeEquipment);
       player.advance(previous, actor.clock()); expect(output.startVoice).toHaveBeenCalledTimes(1);
       previous = actor.clock(); actor.update(1); player.advance(previous, actor.clock()); expect(output.startVoice).toHaveBeenCalledTimes(2);
-      await actor.replacePart("Fixture.Upper", null); previous = actor.clock(); actor.update(1); player.advance(previous, actor.clock());
+      actor.restoreDefaultPart("Fixture.Upper"); previous = actor.clock(); actor.update(1); player.advance(previous, actor.clock());
       expect(output.startVoice).toHaveBeenCalledTimes(3);
       expect(preview.inspection().recent.map(row => row.occurrenceTimeSeconds)).toEqual([.5, 1.5, 2.5]);
       expect(new Set(output.startVoice.mock.calls.map(row => row[1].owner)).size).toBe(1);

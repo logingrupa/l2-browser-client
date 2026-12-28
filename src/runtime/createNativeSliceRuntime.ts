@@ -123,14 +123,11 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
   const appearanceId = servedPlayerAppearanceId(playerProfile.id);
   const assets: ReadonlyMap<string, AssetPackage> = catalog.models;
   validateLifetime();
-  if (![playerProfile.catalogId, ...playerProfile.upperItems.map(item => item.catalogId)].every(id => assets.has(id))) {
-    throw new Error("The selected native character or equipment package is unavailable. Stage its verified player assets.");
-  }
+  if (!assets.has(playerProfile.catalogId)) throw new Error("The selected native character package is unavailable. Stage its verified player assets.");
   const fighter = assets.get(playerProfile.catalogId)!;
   const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
   const profiles = new Map<string, NativeCharacterProfile>([
-    [appearanceId, { ...servedPlayerCharacterProfile(playerProfile, fighter, skillCastTables.handnessOfItem),
-      upperItems: new Map(playerProfile.upperItems.map(item => [item.itemId, assets.get(item.catalogId)!])) }],
+    [appearanceId, servedPlayerCharacterProfile(playerProfile, fighter, skillCastTables.handnessOfItem)],
   ]);
   const sandboxAppearanceOfNpc = sandboxNpcAppearances({ catalog: servedCatalog, npcProfiles: catalog.npcProfiles, characterProfiles: profiles });
   const sandboxAppearanceOfCharacter = sandboxCharacterAppearances({ catalog: servedCatalog, playerProfiles: playerChoices,

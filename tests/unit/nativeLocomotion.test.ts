@@ -14,6 +14,9 @@ import { readAssetPackage, sha256, type AssetPackage } from "../../src/assets/pa
 import { storedPackage } from "../fixtures/assetPackageFixture";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
+import type { NativeEquippedItemSource } from "../../src/assets/native/nativeEquippedItemSource";
+import { armorCharacterFixtureOptions, armorChestPartFixtureOptions, armorEquippedItemSource, chestCell, chestItemLookup, fixtureChestCatalogId,
+  maleFighterArmorProfile } from "../fixtures/nativeArmorVisualFixture";
 import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
@@ -81,19 +84,19 @@ describe("native slice locomotion intent", () => {
   it("keeps pause while changing gait and equipment", () => {
     const value = adapter(); value.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.1 } });
     value.dispatch({ type: "set-paused", isPaused: true });
-    value.dispatch({ type: "set-locomotion", mode: "walk" }); value.dispatch({ type: "equip-item", slot: "upper", itemId: 22 });
+    value.dispatch({ type: "set-locomotion", mode: "walk" }); value.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22 });
     expect(value.isPaused).toBe(true);
-    expect(player(value)).toMatchObject({ position: origin, locomotion: "walk", equipment: { upper: 22 } });
-    value.dispatch({ type: "set-paused", isPaused: false }); value.dispatch({ type: "equip-item", slot: "upper", itemId: null });
+    expect(player(value)).toMatchObject({ position: origin, locomotion: "walk", equipment: { "body-part:10": 22 } });
+    value.dispatch({ type: "set-paused", isPaused: false }); value.dispatch({ type: "equip-item", slot: "body-part:10", itemId: null });
     expect(player(value)).toMatchObject({ position: origin, locomotion: "walk", equipment: {} });
   });
 
   it("sends no move for a dead actor and keeps the gait for the first move after revival", () => {
     const value = adapter(), events = recorded(value);
     value.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
-    value.dispatch({ type: "set-locomotion", mode: "walk" }); value.dispatch({ type: "equip-item", slot: "upper", itemId: 22 });
+    value.dispatch({ type: "set-locomotion", mode: "walk" }); value.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22 });
     value.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.8 } });
-    expect(player(value)).toMatchObject({ position: origin, health: 0, locomotion: "walk", equipment: { upper: 22 } });
+    expect(player(value)).toMatchObject({ position: origin, health: 0, locomotion: "walk", equipment: { "body-part:10": 22 } });
     expect(moveTypes(events)).toEqual([]);
     value.dispatch({ type: "set-health", entityId: "local-player", health: 100 });
     value.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.8 } });
@@ -168,24 +171,29 @@ async function testOnlyWalkingFixtureCopiedFromIdle(options: Parameters<typeof n
   view.setUint32(0, 0x46546c67, true); view.setUint32(4, 2, true); view.setUint32(8, glb.length, true);
   view.setUint32(12, padded, true); view.setUint32(16, 0x4e4f534a, true); glb.fill(32, 20, 20 + padded); glb.set(json, 20);
   view.setUint32(20 + padded, binary.length, true); view.setUint32(24 + padded, 0x004e4942, true); glb.set(binary, 28 + padded);
-  const manifest = structuredClone(input.manifest);
-  manifest.files = [{ path: "model.glb", bytes: glb.length, sha256: await sha256(glb), mime: "model/gltf-binary" }];
-  return readAssetPackage(storedPackage([{ name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "model.glb", bytes: glb }]));
+  const manifest = structuredClone(input.manifest), walkingModel = { path: "model.glb", bytes: glb.length, sha256: await sha256(glb), mime: "model/gltf-binary" };
+  manifest.files = manifest.files.map(file => file.path === "model.glb" ? walkingModel : file);
+  const sidecars = [...input.files].filter(([name]) => name !== "model.glb").map(([name, bytes]) => ({ name, bytes }));
+  return readAssetPackage(storedPackage([{ name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "model.glb", bytes: glb },
+    ...sidecars]));
 }
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Locomotion fixture", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: origin, orientationRadians: 0, animation: "idle" };
 function update(visual: CharacterVisual, state: WorldEntity) { visual.setEntity(state); visual.animation.setState(state.animation); }
-async function createVisual(profile: Partial<NativeCharacterProfile> = {}, footsteps?: ReturnType<typeof createNativeFootstepPreview>, entity = initial) {
+async function createVisual(profile: Partial<NativeCharacterProfile> = {}, footsteps?: ReturnType<typeof createNativeFootstepPreview>, entity = initial,
+  equippedItemSource: NativeEquippedItemSource = itemlessEquippedItemSource) {
   const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
   disposals.push(() => { scene.dispose(); engine.dispose(); });
   const configured: NativeCharacterProfile = { asset: await testOnlyWalkingFixtureCopiedFromIdle(), clips: { ...nativeVisualClips, walk: walkClip }, ...profile };
-  const visual = nativeCharacterFactory(new Map([["fixture", configured]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, footsteps)(scene, entity);
+  const visual = nativeCharacterFactory(new Map([["fixture", configured]]), equippedItemSource, unlistedActorMaterialPrograms, undefined, footsteps)(scene, entity);
   disposals.push(() => visual.dispose()); await visual.ready; return { visual, scene, asset: configured.asset };
 }
 
 describe("native moving gait presentation and source-clock boundary", () => {
-  it("uses the walk clip clock for repeated footsteps and preserves it across ordinary updates and equipment replacement", async () => {
-    const body = await testOnlyWalkingFixtureCopiedFromIdle(), shirt = await testOnlyWalkingFixtureCopiedFromIdle({ parts: ["Upper"], material: "shirt" });
+  it("uses the walk clip clock for repeated footsteps and preserves it across ordinary updates and a chest armor bind", async () => {
+    const body = await testOnlyWalkingFixtureCopiedFromIdle(armorCharacterFixtureOptions);
+    const shirt = await testOnlyWalkingFixtureCopiedFromIdle({ ...armorChestPartFixtureOptions, material: "shirt" });
+    const armorSource = armorEquippedItemSource(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), shirt]]));
     const before = body.files.get("model.glb")!.slice();
     const output = footstepVoiceMixer();
     const notifyRow = syntheticFootstepNotifyRow({ ...syntheticFootstepBanks(), DefaultWalkSound: ["walk", "walk", "walk"], DefaultRunSound: ["run", "run", "run"] });
@@ -195,23 +203,23 @@ describe("native moving gait presentation and source-clock boundary", () => {
       definitionWithLandDefaultArrays("run", nativeVisualClips.run, [.25, 1.25])], output, { initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT,
       notifyContext: (_owner, gait) => terrainFootstepContext({ moveByte: moveByteOfTestGait(gait) }), soundKey: name => name });
     disposals.push(() => footsteps.dispose());
-    const { visual, scene } = await createVisual({ asset: body, upperItems: new Map([[22, shirt]]) }, footsteps);
+    const { visual, scene } = await createVisual({ asset: body, armorProfile: maleFighterArmorProfile }, footsteps, initial, armorSource);
     const walking: WorldEntity = { ...initial, animation: "run", locomotion: "walk" };
     update(visual, walking); visual.animation.update(.6);
     expect(visual.animation.playback).toMatchObject({ activeClip: walkClip, looping: true, playing: true });
     expect(footsteps.inspection().recent.map(row => [row.gait, row.occurrenceTimeSeconds])).toEqual([["walk", .5]]);
     const clockFrame = visual.animation.playback!.frame;
-    update(visual, { ...walking }); update(visual, { ...walking, equipment: { upper: 22 } });
+    update(visual, { ...walking }); update(visual, { ...walking, equipment: { "body-part:10": 22 } });
     await vi.waitFor(() => expect(scene.meshes.some(mesh => mesh.isEnabled() && mesh.material?.name === "shirt:Upper")).toBe(true));
     expect(visual.animation.playback!.frame).toBe(clockFrame); expect(output.startVoice).toHaveBeenCalledTimes(1);
     visual.animation.update(.99); visual.animation.update(.92);
     expect(footsteps.inspection().recent.map(row => [row.gait, row.occurrenceTimeSeconds])).toEqual([["walk", .5], ["walk", 1.5], ["walk", 2.5]]);
-    update(visual, { ...walking, locomotion: "run", equipment: { upper: 22 } });
+    update(visual, { ...walking, locomotion: "run", equipment: { "body-part:10": 22 } });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true, frame: 0 });
     visual.animation.update(.3);
     expect(footsteps.inspection().recent.at(-1)).toMatchObject({ gait: "run", occurrenceTimeSeconds: .25, plays: [{ key: "run" }] });
     expect(output.startVoice.mock.calls.map(call => call[0])).toEqual(["walk", "walk", "walk", "run"]);
-    update(visual, { ...initial, locomotion: "walk", equipment: { upper: 22 } }); visual.animation.update(3);
+    update(visual, { ...initial, locomotion: "walk", equipment: { "body-part:10": 22 } }); visual.animation.update(3);
     expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle); expect(output.startVoice).toHaveBeenCalledTimes(4);
     expect(body.files.get("model.glb")).toEqual(before);
     expect(footsteps.inspection()).toMatchObject({ invalidClocks: 0, skippedByCatchup: 0, skippedClockGap: 0 });

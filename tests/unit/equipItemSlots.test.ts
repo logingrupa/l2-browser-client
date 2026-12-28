@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import { equipmentSlotForBodyPart, isEquipmentSlot } from "../../src/world/sandboxCommands";
-import type { EquipmentSlot, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import type { BodyPartEquipmentSlot, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const origin = { x: 0, y: 0, z: 0 };
@@ -14,7 +14,7 @@ const adapterBuilds: readonly (readonly [string, () => NativeSliceAdapter])[] = 
 ];
 
 const nonCanonicalSlotSpellings: readonly string[] = [
-  "body-part:07", "body-part:+7", "body-part: 7", "body-part:7.0", "body-part:-1", "BODY-PART:7", "body-part:9007199254740992", "upper2", "",
+  "body-part:07", "body-part:+7", "body-part: 7", "body-part:7.0", "body-part:-1", "BODY-PART:7", "body-part:9007199254740992", "upper", "upper2", "",
 ];
 
 function recordEvents(adapter: NativeSliceAdapter): WorldEvent[] {
@@ -33,7 +33,7 @@ function updatedEquipment(events: readonly WorldEvent[]) {
   return events.flatMap(event => event.type === "update" ? [event.entity.equipment] : []);
 }
 
-function equip(adapter: NativeSliceAdapter, slot: EquipmentSlot, itemId: number | null): void {
+function equip(adapter: NativeSliceAdapter, slot: BodyPartEquipmentSlot, itemId: number | null): void {
   adapter.dispatch({ type: "equip-item", slot, itemId });
 }
 
@@ -54,15 +54,15 @@ describe.each(adapterBuilds)("body-part equipment slots on NativeSliceAdapter wi
     const adapter = buildAdapter();
     const receivedEvents = recordEvents(adapter);
     for (const slot of nonCanonicalSlotSpellings) {
-      adapter.dispatch({ type: "equip-item", slot: slot as EquipmentSlot, itemId: 1 });
-      adapter.dispatch({ type: "equip-item", slot: slot as EquipmentSlot, itemId: null });
+      adapter.dispatch({ type: "equip-item", slot: slot as BodyPartEquipmentSlot, itemId: 1 });
+      adapter.dispatch({ type: "equip-item", slot: slot as BodyPartEquipmentSlot, itemId: null });
     }
     expect(receivedEvents).toEqual([]);
     expect(localPlayer(adapter)).not.toHaveProperty("equipment");
     adapter.dispose();
   });
 
-  it("replaces the item in a body-part slot, confirms a repeat equip without a change and keeps upper as a separate key", () => {
+  it("replaces the item in a body-part slot, confirms a repeat equip without a change and keeps the chest field as a separate key", () => {
     const adapter = buildAdapter();
     const receivedEvents = recordEvents(adapter);
     equip(adapter, "body-part:7", 1);
@@ -72,9 +72,9 @@ describe.each(adapterBuilds)("body-part equipment slots on NativeSliceAdapter wi
     equip(adapter, "body-part:7", 2);
     expect(receivedEvents).toHaveLength(3);
     expect(receivedEvents[2]).toEqual({ type: "update", entity: playerBeforeRepeat });
-    equip(adapter, "upper", 22);
-    expect(localPlayer(adapter).equipment).toEqual({ upper: 22, "body-part:7": 2 });
-    equip(adapter, "upper", null);
+    equip(adapter, "body-part:10", 22);
+    expect(localPlayer(adapter).equipment).toEqual({ "body-part:7": 2, "body-part:10": 22 });
+    equip(adapter, "body-part:10", null);
     expect(localPlayer(adapter).equipment).toEqual({ "body-part:7": 2 });
     adapter.dispose();
   });
@@ -92,18 +92,18 @@ describe.each(adapterBuilds)("body-part equipment slots on NativeSliceAdapter wi
     adapter.dispose();
   });
 
-  it("orders keys upper first then body-part slots by ascending value, whatever the equip order", () => {
+  it("orders body-part slots by ascending value, whatever the equip order", () => {
     const forwardAdapter = buildAdapter();
     const reverseAdapter = buildAdapter();
     equip(forwardAdapter, "body-part:12", 1);
     equip(forwardAdapter, "body-part:3", 2);
-    equip(forwardAdapter, "upper", 22);
-    equip(reverseAdapter, "upper", 22);
+    equip(forwardAdapter, "body-part:10", 22);
+    equip(reverseAdapter, "body-part:10", 22);
     equip(reverseAdapter, "body-part:3", 2);
     equip(reverseAdapter, "body-part:12", 1);
     expect(forwardAdapter.getInitialState()).toEqual(reverseAdapter.getInitialState());
-    expect(Object.keys(localPlayer(forwardAdapter).equipment ?? {})).toEqual(["upper", "body-part:3", "body-part:12"]);
-    expect(Object.keys(localPlayer(reverseAdapter).equipment ?? {})).toEqual(["upper", "body-part:3", "body-part:12"]);
+    expect(Object.keys(localPlayer(forwardAdapter).equipment ?? {})).toEqual(["body-part:3", "body-part:10", "body-part:12"]);
+    expect(Object.keys(localPlayer(reverseAdapter).equipment ?? {})).toEqual(["body-part:3", "body-part:10", "body-part:12"]);
     forwardAdapter.dispose();
     reverseAdapter.dispose();
   });
@@ -122,7 +122,7 @@ describe.each(adapterBuilds)("body-part equipment slots on NativeSliceAdapter wi
     const adapter = buildAdapter();
     const { equipment: _equipmentBefore, ...playerBefore } = localPlayer(adapter);
     equip(adapter, "body-part:7", 1);
-    equip(adapter, "upper", 22);
+    equip(adapter, "body-part:10", 22);
     const { equipment: _equipmentAfter, ...playerAfter } = localPlayer(adapter);
     expect(playerAfter).toEqual(playerBefore);
     adapter.dispose();
@@ -130,8 +130,8 @@ describe.each(adapterBuilds)("body-part equipment slots on NativeSliceAdapter wi
 });
 
 describe("equipment slot helpers", () => {
-  it("accepts upper and canonical body-part slots and refuses every other spelling", () => {
-    for (const slot of ["upper", "body-part:0", "body-part:7", "body-part:9007199254740991"]) expect(isEquipmentSlot(slot), slot).toBe(true);
+  it("accepts canonical body-part slots and refuses upper and every other spelling", () => {
+    for (const slot of ["body-part:0", "body-part:7", "body-part:9007199254740991"]) expect(isEquipmentSlot(slot), slot).toBe(true);
     for (const slot of nonCanonicalSlotSpellings) expect(isEquipmentSlot(slot), slot).toBe(false);
   });
 

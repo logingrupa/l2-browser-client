@@ -5,6 +5,7 @@ import type { CharacterAnimator } from "../animation/CharacterAnimator";
 import type { WorldEntity } from "../world/worldTypes";
 import type { NativeActorClock, NativeBoneAnchorView } from "./native/NativeActor";
 import type { EquippedBodyPartItemAnchorSnapshot } from "./native/nativeEquippedBodyPartItems";
+import type { ArmorRenderSlotInspection } from "./native/nativeEquippedArmorRenderSlots";
 
 export interface CharacterBounds {
   readonly minimum: Vector3;
@@ -23,6 +24,7 @@ export interface CharacterVisual {
   readonly forwardDirection: Vector3 | null;
   readonly missingAssetDiagnostic: string | null;
   attachmentSnapshot(): readonly EquippedBodyPartItemAnchorSnapshot[];
+  armorRenderSlots(): readonly ArmorRenderSlotInspection[];
   attachmentAnchor(id: string): NativeBoneAnchorView | null;
   sourceClock(): NativeActorClock | null;
   setEntity(entity: WorldEntity): void;

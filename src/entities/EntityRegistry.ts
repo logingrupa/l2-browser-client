@@ -97,6 +97,10 @@ export class EntityRegistry {
     return this.isDisposed ? [] : this.entities.get(entityId)?.visual.attachmentSnapshot() ?? [];
   }
 
+  armorRenderSlots(entityId: string) {
+    return this.isDisposed ? [] : this.entities.get(entityId)?.visual.armorRenderSlots() ?? [];
+  }
+
   sourceClock(entityId: string) {
     return this.isDisposed ? null : this.entities.get(entityId)?.visual.sourceClock() ?? null;
   }
@@ -214,6 +218,7 @@ export class EntityRegistry {
       clipNames: this.options.actorClipPlayer?.(entity.id)?.listing.clips.map(clip => clip.name) ?? [],
       modelId: visual.modelId, playback: visual.animation.playback, animationSequence: entity.animationSequence ?? 0,
       attachments: visual.attachmentSnapshot(),
+      armorRenderSlots: visual.armorRenderSlots(),
       bounds: { minimum: visual.bounds.minimum.asArray(), maximum: visual.bounds.maximum.asArray(), labelHeight: visual.bounds.labelHeight, selectionRadius: visual.bounds.selectionRadius },
       skeletons: [...new Set(visual.root.getChildMeshes().flatMap(mesh => mesh.skeleton ? [mesh.skeleton] : []))].map(skeleton => ({ name: skeleton.name, bones: skeleton.bones.length })),
       parts: visual.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0).map(mesh => ({ name: mesh.name, enabled: mesh.isEnabled(), vertices: mesh.getTotalVertices(), material: mesh.material?.name ?? null })),

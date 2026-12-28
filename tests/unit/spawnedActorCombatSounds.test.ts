@@ -281,14 +281,14 @@ describe("player combat sounds on a supplied attack", () => {
     expect(combat.inspection().recent.find(record => record.role === "attackItem")?.detail).toBe("chargrp.attack_sound[4/4] is an unadmitted original slot");
   });
 
-  it("lists the attackItem of an attacker with an undecoded hand slot item and the armorgrp defense of a target in upper armor", () => {
+  it("lists the attackItem of an attacker with an undecoded hand slot item and the undecoded defense armor slot of a target in a chest item", () => {
     const scene = combatScene({ draws: [0, 0, 0, 0], fighter: { equipment: { "body-part:7": 2369 } },
-      target: baseEntity("character-0-2", { characterTemplateIndex: 0, equipment: { upper: 1101 } }) });
+      target: baseEntity("character-0-2", { characterTemplateIndex: 0, equipment: { "body-part:10": 1101 } }) });
     scene.attack(0);
     scene.advanceTo(.5);
     expect(scene.records().map(([role, outcome, detail]) => [role, outcome, outcome === "played" ? "" : detail])).toEqual([
       ["attackVoice", "played", ""], ["attackItem", "listed", "attack-item-hand-slot-undecoded:2369"],
-      ["defense", "listed", "equipped-item-bundles-not-built:armorgrp/defense"], ["damage", "played", ""]]);
+      ["defense", "listed", "defense-armor-slot-undecoded:1101"], ["damage", "played", ""]]);
   });
 
   it("lists the unbuilt weapongrp attackItem bundle of an attacker whose hand items decode to a weapon type, WT_BOW included, and the hand slot ids while they do not", () => {
@@ -315,8 +315,8 @@ describe("player combat sounds on a supplied attack", () => {
       .toMatchObject({ outcome: "played", pawnId: "local-player", object: expect.stringMatching(/^ItemSound\.fist_/) });
   });
 
-  it("plays the chargrp attackItem of an attacker in upper armor only, and lists the defense of a target with only undecoded body-part items", () => {
-    const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment: { upper: 1101 } },
+  it("plays the chargrp attackItem of an attacker in chest armor only, and lists the defense of a target with only undecoded body-part items", () => {
+    const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment: { "body-part:10": 1101 } },
       target: baseEntity("character-0-2", { characterTemplateIndex: 0, equipment: { "body-part:7": 2369 } }) });
     scene.attack(0);
     scene.advanceTo(.5);
