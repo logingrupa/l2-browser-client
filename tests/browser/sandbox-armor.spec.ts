@@ -22,7 +22,10 @@ interface ArmorSlotOutcome {
   readonly armorSourceObject: string | null; readonly primaryTexture: string | null; readonly materialZeroObject: string | null; readonly gap: string | null;
 }
 
+interface DrawnPart { readonly name: string; readonly enabled: boolean; readonly material: string | null }
+
 const objectNameOf = (qualifiedName: string | null) => qualifiedName?.split(".").at(-1)?.toLowerCase() ?? null;
+const partNameOf = (sourceObject: string) => sourceObject.split(".").at(-1)!;
 
 async function openWorld(page: Page): Promise<string[]> {
   const pageErrors: string[] = [];
@@ -80,57 +83,86 @@ async function settledArmorSlot(page: Page, item: ArmorItem, entityId = localPla
   return outcome!;
 }
 
-async function partStates(page: Page, entityId: string, partName: string): Promise<readonly boolean[]> {
-  return page.evaluate(({ entityId, partName }) => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === entityId)!.parts
-    .filter(part => part.name === partName).map(part => part.enabled), { entityId, partName });
+async function drawnParts(page: Page, entityId: string): Promise<readonly DrawnPart[]> {
+  return page.evaluate(id => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === id)!.parts
+    .map(part => ({ name: part.name, enabled: part.enabled, material: part.material })), entityId);
+}
+
+async function partsNamed(page: Page, entityId: string, partName: string): Promise<readonly DrawnPart[]> {
+  return (await drawnParts(page, entityId)).filter(part => part.name === partName);
+}
+
+function defaultPartMaterial(partsBeforeEquip: readonly DrawnPart[], partName: string): string {
+  const defaults = partsBeforeEquip.filter(part => part.name === partName);
+  if (defaults.length !== 1 || !defaults[0]!.enabled || defaults[0]!.material === null) {
+    throw new Error(`Before the equip the character draws ${defaults.length} parts named ${partName}, not one enabled default part with a material.`);
+  }
+  return defaults[0]!.material;
 }
 
 async function slotDiagnostic(page: Page, entityId: string): Promise<string> {
   return page.evaluate(id => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === id)?.missingAssetDiagnostic ?? "", entityId);
 }
 
-async function expectDefaultDrawnWithGap(page: Page, entityId: string, item: ArmorItem, outcome: ArmorSlotOutcome, gap: string): Promise<void> {
+async function expectDefaultDrawnWithGap(page: Page, entityId: string, item: ArmorItem, outcome: ArmorSlotOutcome, gap: string,
+  partsBeforeEquip: readonly DrawnPart[]): Promise<void> {
   expect(outcome).toMatchObject({ status: "default", itemId: item.itemId, gap: `item:${item.itemId} gap: ${gap}` });
   expect(await slotDiagnostic(page, entityId)).toContain(`slot ${item.renderSlot} item:${item.itemId} gap: ${gap}`);
   expect(outcome.defaultSourceObject).not.toBeNull();
-  expect(await partStates(page, entityId, outcome.defaultSourceObject!.split(".").at(-1)!)).toContain(true);
+  const defaultPartName = partNameOf(outcome.defaultSourceObject!);
+  expect(await partsNamed(page, entityId, defaultPartName))
+    .toEqual([{ name: defaultPartName, enabled: true, material: defaultPartMaterial(partsBeforeEquip, defaultPartName) }]);
 }
 
-async function expectBoundCell(page: Page, entityId: string, record: ServedArmorModel, outcome: ArmorSlotOutcome): Promise<void> {
+async function expectBoundCell(page: Page, entityId: string, record: ServedArmorModel, outcome: ArmorSlotOutcome,
+  partsBeforeEquip: readonly DrawnPart[]): Promise<void> {
   const cell = record.armorMeshType!.cells!.find(candidate => candidate.element === 0)!;
   expect(outcome).toMatchObject({ status: "bound", catalogId: record.id, primaryTexture: cell.primaryTexture, gap: null });
   expect(objectNameOf(outcome.armorSourceObject)).toBe(objectNameOf(cell.primaryMesh));
   expect(objectNameOf(outcome.materialZeroObject)).toBe(objectNameOf(cell.primaryTexture));
-  const defaultPartName = outcome.defaultSourceObject!.split(".").at(-1)!, armorPartName = outcome.armorSourceObject!.split(".").at(-1)!;
-  const defaultStates = await partStates(page, entityId, defaultPartName);
-  if (defaultPartName === armorPartName) expect([...defaultStates].sort()).toEqual([false, true]);
-  else { expect(defaultStates).toEqual([false]); expect(await partStates(page, entityId, armorPartName)).toContain(true); }
+  const defaultPartName = partNameOf(outcome.defaultSourceObject!), armorPartName = partNameOf(outcome.armorSourceObject!);
+  const defaultMaterial = defaultPartMaterial(partsBeforeEquip, defaultPartName);
+  const parts = [...await partsNamed(page, entityId, defaultPartName), ...defaultPartName === armorPartName ? [] : await partsNamed(page, entityId, armorPartName)];
+  const drawn = parts.filter(part => part.enabled), hidden = parts.filter(part => !part.enabled);
+  expect(hidden).toEqual([{ name: defaultPartName, enabled: false, material: defaultMaterial }]);
+  expect(drawn).toHaveLength(1);
+  expect(drawn[0]!.name).toBe(armorPartName);
+  expect(drawn[0]!.material).not.toBe(defaultMaterial);
+  expect(drawn[0]!.material?.toLowerCase()).toContain(objectNameOf(outcome.materialZeroObject));
 }
 
-async function expectServedChestOutcome(page: Page, entityId: string, meshType: number, outcome: ArmorSlotOutcome): Promise<string> {
+async function equipAndSettle(page: Page, item: ArmorItem, entityId = localPlayerId): Promise<{ readonly outcome: ArmorSlotOutcome; readonly partsBeforeEquip: readonly DrawnPart[] }> {
+  const partsBeforeEquip = await drawnParts(page, entityId);
+  await equipArmor(page, item, entityId);
+  return { outcome: await settledArmorSlot(page, item, entityId), partsBeforeEquip };
+}
+
+async function expectServedChestOutcome(page: Page, entityId: string, meshType: number): Promise<string> {
+  const { outcome, partsBeforeEquip } = await equipAndSettle(page, chestItem, entityId);
   const record = primaryColumnRecord(await servedArmorModels(page, chestItem.itemId, chestItem.bodyPart), meshType);
   if (record === null) {
-    await expectDefaultDrawnWithGap(page, entityId, chestItem, outcome, `armor-column-record-absent:${chestItem.itemId}:${2 * meshType}`);
+    await expectDefaultDrawnWithGap(page, entityId, chestItem, outcome, `armor-column-record-absent:${chestItem.itemId}:${2 * meshType}`, partsBeforeEquip);
     return "armor-column-record-absent";
   }
   if (record.armorMeshType === undefined) {
-    await expectDefaultDrawnWithGap(page, entityId, chestItem, outcome, armorMeshTypeUnservedReason);
+    await expectDefaultDrawnWithGap(page, entityId, chestItem, outcome, armorMeshTypeUnservedReason, partsBeforeEquip);
     return armorMeshTypeUnservedReason;
   }
-  await expectBoundCell(page, entityId, record, outcome);
+  await expectBoundCell(page, entityId, record, outcome, partsBeforeEquip);
   return "bound";
 }
 
-async function expectServedBootsOutcome(page: Page, meshType: number, outcome: ArmorSlotOutcome): Promise<string> {
+async function expectServedBootsOutcome(page: Page, meshType: number): Promise<string> {
+  const { outcome, partsBeforeEquip } = await equipAndSettle(page, bootsItem);
   const record = primaryColumnRecord(await servedArmorModels(page, bootsItem.itemId, bootsItem.bodyPart), meshType);
   if (record === null) throw new Error(`The served catalog holds no item ${bootsItem.itemId} record for mesh type ${meshType}.`);
   if (record.armorMeshType === undefined) {
-    await expectDefaultDrawnWithGap(page, localPlayerId, bootsItem, outcome, armorMeshTypeUnservedReason);
+    await expectDefaultDrawnWithGap(page, localPlayerId, bootsItem, outcome, armorMeshTypeUnservedReason, partsBeforeEquip);
     return armorMeshTypeUnservedReason;
   }
-  if (outcome.status === "bound") { await expectBoundCell(page, localPlayerId, record, outcome); return "bound"; }
+  if (outcome.status === "bound") { await expectBoundCell(page, localPlayerId, record, outcome, partsBeforeEquip); return "bound"; }
   expect(outcome.gap).toMatch(new RegExp(`^item:${bootsItem.itemId} gap: `));
-  await expectDefaultDrawnWithGap(page, localPlayerId, bootsItem, outcome, outcome.gap!.slice(`item:${bootsItem.itemId} gap: `.length));
+  await expectDefaultDrawnWithGap(page, localPlayerId, bootsItem, outcome, outcome.gap!.slice(`item:${bootsItem.itemId} gap: `.length), partsBeforeEquip);
   return outcome.gap!;
 }
 
@@ -149,8 +181,7 @@ test.describe("armor render slots 0 to 3 on the served store", () => {
     test("draws item 22 on the MFighter chest field body-part:10 as the resolver decides, one sheet line per slot", async ({ page }) => {
       test.setTimeout(worldReadyTimeout + armorSettleTimeout * 2);
       const pageErrors = await openWorld(page);
-      await equipArmor(page, chestItem);
-      const chestOutcome = await expectServedChestOutcome(page, localPlayerId, await localMeshType(page), await settledArmorSlot(page, chestItem));
+      const chestOutcome = await expectServedChestOutcome(page, localPlayerId, await localMeshType(page));
       test.info().annotations.push({ type: "item 22 MFighter", description: chestOutcome });
       await openArmorSheet(page);
       await expect(page.getByTestId("native-armor-slots")).toContainText("slot 0 · ");
@@ -164,8 +195,7 @@ test.describe("armor render slots 0 to 3 on the served store", () => {
       test.setTimeout(worldReadyTimeout + armorSettleTimeout * 3);
       const pageErrors = await openWorld(page);
       const ffighter = await spawnFFighter(page);
-      await equipArmor(page, chestItem, ffighter.entityId);
-      const chestOutcome = await expectServedChestOutcome(page, ffighter.entityId, ffighter.meshType, await settledArmorSlot(page, chestItem, ffighter.entityId));
+      const chestOutcome = await expectServedChestOutcome(page, ffighter.entityId, ffighter.meshType);
       test.info().annotations.push({ type: "item 22 FFighter", description: chestOutcome });
       await page.screenshot({ path: resolve(evidenceDirectory, "armor-22-ffighter-1440x900.png") });
       expect(pageErrors).toEqual([]);
@@ -174,8 +204,7 @@ test.describe("armor render slots 0 to 3 on the served store", () => {
     test("draws boots 1124 on the MFighter feet field body-part:12 as the texture resolver decides", async ({ page }) => {
       test.setTimeout(worldReadyTimeout + armorSettleTimeout * 2);
       const pageErrors = await openWorld(page);
-      await equipArmor(page, bootsItem);
-      const bootsOutcome = await expectServedBootsOutcome(page, await localMeshType(page), await settledArmorSlot(page, bootsItem));
+      const bootsOutcome = await expectServedBootsOutcome(page, await localMeshType(page));
       test.info().annotations.push({ type: "item 1124 MFighter", description: bootsOutcome });
       await page.screenshot({ path: resolve(evidenceDirectory, "armor-1124-mfighter-1440x900.png") });
       expect(pageErrors).toEqual([]);
@@ -189,10 +218,8 @@ test.describe("armor render slots 0 to 3 on the served store", () => {
       test.setTimeout(worldReadyTimeout + armorSettleTimeout * 3);
       const pageErrors = await openWorld(page);
       const meshType = await localMeshType(page);
-      await equipArmor(page, chestItem);
-      await expectServedChestOutcome(page, localPlayerId, meshType, await settledArmorSlot(page, chestItem));
-      await equipArmor(page, bootsItem);
-      await expectServedBootsOutcome(page, meshType, await settledArmorSlot(page, bootsItem));
+      await expectServedChestOutcome(page, localPlayerId, meshType);
+      await expectServedBootsOutcome(page, meshType);
       await openArmorSheet(page);
       await page.screenshot({ path: resolve(evidenceDirectory, "armor-22-1124-mfighter-932x430.png") });
       expect(pageErrors).toEqual([]);
