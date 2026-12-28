@@ -63,6 +63,11 @@ function weaponAttachVariables(context: NativeSliceSheetContext): VariableInfo[]
 }
 
 function armorRenderSlotLine(inspection: ArmorRenderSlotInspection): string {
+  const { primaryTextureLoad } = inspection;
+  return `${armorRenderSlotStateText(inspection)} · ${primaryTextureLoad === null ? "no texture load" : `texture load ${primaryTextureLoad}`}`;
+}
+
+function armorRenderSlotStateText(inspection: ArmorRenderSlotInspection): string {
   const { slot, status, itemId, defaultSourceObject, catalogId, armorSourceObject, materialZeroObject, gap } = inspection;
   if (status === "bound") return `slot ${slot} · ${armorSourceObject} · ${materialZeroObject ?? "no material"} · item ${itemId} · ${catalogId}`;
   if (status === "empty") return `slot ${slot} · empty cell · item ${itemId} · ${defaultSourceObject} hidden`;
@@ -83,7 +88,8 @@ function armorRenderSlotVariables(context: NativeSliceSheetContext): VariableInf
   };
   return [
     ...armorRenderSlots.map((slot): VariableInfo => ({ name: `armor.slot${slot}`, value: () => lineOfSlot(slot),
-      values: "bound armor object, material slot 0, item and catalog id | empty cell | default part with its named gap", source: armorRenderSlotRule,
+      values: "bound armor object, material slot 0, item and catalog id | empty cell | default part with its named gap, each with its primary texture load kind",
+      source: armorRenderSlotRule,
       status: "native" })),
     { name: "armor.binding", value: () => context.registry.armorRenderSlots(localPlayerId).filter(slot => slot.status === "bound").length.toString(),
       values: "bound armor slots", source: armorPartRawBoneIndexRule, status: "native" },
@@ -106,7 +112,7 @@ function attachEquipmentGroup(section: DevSection, context: NativeSliceSheetCont
   }
   appearanceGroup.readout({ label: "Armor", testId: "native-armor-slots",
     value: () => localPlayerArmorRenderSlotLines(context).join(" | "),
-    hint: "One line per armor render slot 0..3 of the local player: the bound armor object and material, the hidden default part of an empty cell, or the default part and its named gap.",
+    hint: "One line per armor render slot 0..3 of the local player: the bound armor object and material, the hidden default part of an empty cell, or the default part and its named gap, then the primary texture load kind.",
     variables: () => armorRenderSlotVariables(context) });
   appearanceGroup.readout({ label: "Weapon attach", testId: "native-weapon-attach",
     value: () => localPlayerWeaponRenderSlots(context).map(weaponRenderSlotLine).join(" | "),

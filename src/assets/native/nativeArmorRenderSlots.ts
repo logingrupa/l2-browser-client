@@ -7,7 +7,7 @@ import { equippedBodyPartItemIds } from "./equippedBodyPartItemIds";
 import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeEquipmentGapNames";
 import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
 import { isWeaponHandSlot } from "./nativeWeaponAnimType";
-import { loadMaterialOfName, materialFindMostRecentInMemoryUnportedGap, materialLoadOfNameRule, packageObjectKeyOfName,
+import { loadMaterialOfName, materialExportOfLoad, materialFindMostRecentInMemoryUnportedGap, materialLoadOfNameRule, packageObjectKeyOfName,
   type NativeMaterialLoadOfName } from "./nativeMaterialLoadOfName";
 import { playerMeshTypeOfClass } from "./playerMeshTypeOfClass";
 
@@ -50,10 +50,11 @@ const eq3LimitsRule = "EQ-3 limits: offline viewer with fixture packets and no s
   + " branch run, q3 through the getters only with nothing rendered, hair styles above 1, hair accessories and the hair cloth branch not studied,"
   + " bone names compared only for MFighter, and the 6408 skirt run on the MFighter pawn with a forced female animation";
 
-const armorTextureConfirmationRule = `cell texture against the served material slot 0, where ${servedSlotMaterialRootRule}: ${materialLoadOfNameRule}; a name EQ-4 loaded must be served`
-  + ` as that export and class, a name EQ-4 found absent keeps the default with ${armorTextureNameAbsentInPackageReasonPrefix}<item>:<q>, and any other`
-  + ` name served with its package and object name keeps the default with ${armorTextureExportTableUnservedReasonPrefix}<item>:<q>, a converter`
-  + " input gap until the package material export table is served; every other mismatch refuses";
+const armorTextureConfirmationRule = `cell texture against the served material slot 0, where ${servedSlotMaterialRootRule}: ${materialLoadOfNameRule}; a name`
+  + " EQ-4 loaded or the survey lists with one export must be served as that export and class and draws the cell, a name found absent keeps the default"
+  + ` with ${armorTextureNameAbsentInPackageReasonPrefix}<item>:<q>, and any other name served with its package and object name keeps the default with`
+  + ` ${armorTextureExportTableUnservedReasonPrefix}<item>:<q>, a converter input gap until the package material export table is served; every other`
+  + " mismatch refuses";
 
 export const armorRenderSlotRule = "render slots 0 boots User+0xc8, 1 legs +0xc4, 2 chest +0xc0, 3 gloves +0xbc; without an item the slot draws the"
   + " chargrp default; cell mesh primary[q][k], texture tex[q][k], extra _add[q][k]; chest body_part 15 covers slot 1 with q 1, body_part 16 covers"
@@ -310,9 +311,9 @@ function sameObjectName(left: string, right: string): boolean {
 }
 
 function describeMaterialLoad(load: NativeMaterialLoadOfName): string {
-  if (load.status !== "loaded") return load.status;
-  const { materialClass, object, exportIndex } = load.materialExport;
-  return `${materialClass} ${object} export ${exportIndex}`;
+  const loadedExport = materialExportOfLoad(load);
+  if (loadedExport === null) return load.status;
+  return `${loadedExport.materialClass} ${loadedExport.object} export ${loadedExport.exportIndex} (${load.status})`;
 }
 
 function refuseArmorCellMaterial(cell: ArmorRenderSlotCell, identity: ArmorCellPackageIdentity, loadDescription: string): never {
@@ -323,7 +324,8 @@ function refuseArmorCellMaterial(cell: ArmorRenderSlotCell, identity: ArmorCellP
 function isServedMaterialZeroOfLoad(identity: ArmorCellPackageIdentity, load: NativeMaterialLoadOfName, primaryTexture: string): boolean {
   const object = identity.materialZeroObject;
   if (object === null || load.status === "absent") return false;
-  if (load.status === "loaded") return sameObjectName(object, load.materialExport.object) && identity.materialZeroClass === load.materialExport.materialClass;
+  const loadedExport = materialExportOfLoad(load);
+  if (loadedExport !== null) return sameObjectName(object, loadedExport.object) && identity.materialZeroClass === loadedExport.materialClass;
   return packageObjectKeyOfName(object) === packageObjectKeyOfName(primaryTexture);
 }
 
@@ -343,5 +345,5 @@ export function confirmArmorCellPackage(cell: ArmorRenderSlotCell, identity: Arm
     return { status: "default", slot, itemId, reason: `${armorTextureNameAbsentInPackageReasonPrefix}${itemId}:${element}` };
   }
   if (!isServedMaterialZeroOfLoad(identity, load, primaryTexture)) return refuseArmorCellMaterial(cell, identity, describeMaterialLoad(load));
-  return load.status === "loaded" ? cell : { status: "default", slot, itemId, reason: `${armorTextureExportTableUnservedReasonPrefix}${itemId}:${element}` };
+  return materialExportOfLoad(load) !== null ? cell : { status: "default", slot, itemId, reason: `${armorTextureExportTableUnservedReasonPrefix}${itemId}:${element}` };
 }

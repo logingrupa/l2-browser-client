@@ -5,7 +5,7 @@ export interface ServedArmorModel { readonly id: string; readonly armorMeshType?
 export interface ArmorSlotOutcome {
   readonly slot: number; readonly status: string; readonly itemId: number | null; readonly defaultSourceObject: string | null;
   readonly catalogId: string | null; readonly element: number | null; readonly armorSourceObject: string | null;
-  readonly primaryTexture: string | null; readonly materialZeroObject: string | null; readonly gap: string | null;
+  readonly primaryTexture: string | null; readonly primaryTextureLoad: string | null; readonly materialZeroObject: string | null; readonly gap: string | null;
 }
 export interface DrawnPart { readonly name: string; readonly enabled: boolean; readonly material: string | null }
 

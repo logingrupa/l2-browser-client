@@ -3,8 +3,9 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { sandboxStartRoute } from "./nativeSandboxRoute";
-import { drawnParts, expectArmorSlotOutcomeAsReported, expectBoundCell, expectDefaultDrawnWithGap, localMeshType, meshTypeOfProfile, primaryColumnRecord,
+import { drawnParts, expectBoundCell, expectDefaultDrawnWithGap, localMeshType, meshTypeOfProfile, primaryColumnRecord,
   servedArmorModels, settledArmorSlotsOfItem, type ArmorSlotOutcome, type DrawnPart } from "./support/armorSlotOutcomes";
+import { loadMaterialOfName, materialExportOfLoad } from "../../src/assets/native/nativeMaterialLoadOfName";
 
 const evidenceDirectory = resolve("artifacts/item-evidence");
 const worldReadyTimeout = 240_000;
@@ -77,7 +78,14 @@ async function expectServedBootsOutcome(page: Page, meshType: number): Promise<s
     await expectDefaultDrawnWithGap(page, localPlayerId, bootsItem.itemId, outcome, armorMeshTypeUnservedReason, partsBeforeEquip);
     return armorMeshTypeUnservedReason;
   }
-  return expectArmorSlotOutcomeAsReported(page, localPlayerId, bootsItem.itemId, outcome, record, partsBeforeEquip);
+  const cell = record.armorMeshType.cells?.find(candidate => candidate.element === 0);
+  if (cell === undefined || cell.primaryMesh === null || cell.primaryTexture === null) throw new Error(`The served ${record.id} has no element 0 cell with a mesh and a texture.`);
+  const textureLoad = loadMaterialOfName(cell.primaryTexture), textureExport = materialExportOfLoad(textureLoad);
+  if (textureExport === null) throw new Error(`The resolver loads ${textureLoad.status} for the item ${bootsItem.itemId} texture ${cell.primaryTexture}.`);
+  expect(outcome).toMatchObject({ status: "bound", armorSourceObject: cell.primaryMesh, primaryTextureLoad: textureLoad.status });
+  expect(outcome.materialZeroObject?.toLowerCase()).toBe(textureExport.object.toLowerCase());
+  await expectBoundCell(page, localPlayerId, record, outcome, partsBeforeEquip);
+  return `${textureLoad.status} ${textureExport.materialClass} ${textureExport.object} export ${textureExport.exportIndex}`;
 }
 
 async function openArmorSheet(page: Page): Promise<void> {
@@ -115,7 +123,7 @@ test.describe("armor render slots 0 to 3 on the served store", () => {
       expect(pageErrors).toEqual([]);
     });
 
-    test("draws boots 1124 on the MFighter feet field body-part:12 as the texture resolver decides", async ({ page }) => {
+    test("draws boots 1124 on the MFighter feet field body-part:12 with the texture export the resolver loads, the default boots hidden", async ({ page }) => {
       test.setTimeout(worldReadyTimeout + armorSettleTimeout * 2);
       const pageErrors = await openWorld(page);
       const bootsOutcome = await expectServedBootsOutcome(page, await localMeshType(page));

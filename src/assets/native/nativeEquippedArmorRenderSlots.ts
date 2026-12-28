@@ -8,6 +8,7 @@ import { readCharacterDefaultBodyParts } from "./nativeCharacterDefaultBodyParts
 import { armorItemGap, armorPawnPlayerProfileAbsentReason, armorRenderSlotSteps, renderSlotDiagnostic, type ArmorRenderSlotStep,
   type EquippedItemCharacter } from "./nativeEquippedItemPresentation";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
+import { loadMaterialOfName, type NativeMaterialLoadOfName } from "./nativeMaterialLoadOfName";
 
 export interface ArmorRenderSlotInspection {
   readonly slot: ArmorRenderSlot;
@@ -18,13 +19,14 @@ export interface ArmorRenderSlotInspection {
   readonly element: number | null;
   readonly armorSourceObject: string | null;
   readonly primaryTexture: string | null;
+  readonly primaryTextureLoad: NativeMaterialLoadOfName["status"] | null;
   readonly materialZeroObject: string | null;
   readonly gap: string | null;
   readonly namedGaps: readonly string[];
 }
 
 const unequippedArmorSlot = (slot: ArmorRenderSlot): ArmorRenderSlotInspection => ({ slot, status: "default", itemId: null, defaultSourceObject: null,
-  catalogId: null, element: null, armorSourceObject: null, primaryTexture: null, materialZeroObject: null, gap: null, namedGaps: [] });
+  catalogId: null, element: null, armorSourceObject: null, primaryTexture: null, primaryTextureLoad: null, materialZeroObject: null, gap: null, namedGaps: [] });
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "could not be presented";
@@ -87,8 +89,9 @@ export class NativeEquippedArmorRenderSlots {
     const base = { ...unequippedArmorSlot(step.slot), itemId: step.itemId, defaultSourceObject: step.defaultSourceObject };
     if (step.kind === "default") return { ...base, gap: step.gap };
     if (step.kind === "empty") return { ...base, status: "empty", catalogId: step.catalogId, element: step.element, namedGaps: step.namedGaps };
-    return { ...base, status: "loading", catalogId: step.cell.catalogId, element: step.cell.element, primaryTexture: step.cell.primaryTexture,
-      namedGaps: step.cell.namedGaps };
+    const { cell } = step;
+    return { ...base, status: "loading", catalogId: cell.catalogId, element: cell.element, primaryTexture: cell.primaryTexture,
+      primaryTextureLoad: cell.primaryTexture === null ? null : loadMaterialOfName(cell.primaryTexture).status, namedGaps: cell.namedGaps };
   }
 
   private async presentStep(actor: NativeActor, step: ArmorRenderSlotStep, signal: AbortSignal): Promise<void> {

@@ -5,7 +5,6 @@ import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools
 import { Scene } from "@babylonjs/core/scene";
 import type { Skeleton } from "@babylonjs/core/Bones/skeleton";
 import { NativeActor } from "../../src/assets/native/NativeActor";
-import { armorTextureExportTableUnservedReasonPrefix } from "../../src/assets/native/nativeArmorRenderSlots";
 import { NativeEquippedArmorRenderSlots } from "../../src/assets/native/nativeEquippedArmorRenderSlots";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
@@ -64,23 +63,24 @@ describe(`armor bound by raw bone index on the served ${armorRawBoneIndexFixture
     expect(verticesOffByName).toBe(verticesOffByNameOfItem[itemId]);
   });
 
-  it(`keeps the default ${replacedPartOfItem[1124]!.sourceObject} the served provenance names for slot 0 while item 1124 boots wait on the export table`, async () => {
+  it(`binds item 1124 boots by survey export 495 on slot 0 and hides the default ${replacedPartOfItem[1124]!.sourceObject} the served provenance names`, async () => {
     const { bootsCell } = servedArmorRawBoneIndex, boots = servedArmorItem(bootsCell.itemId);
     const source = armorEquippedItemSource(new Map([[bootsCell.itemId, servedBootsLookup()]]), new Map([[bootsCell.catalogId, await servedArmorPackage(boots)]]));
     const lifetime = new AbortController(), reportDiagnostic = vi.fn<(diagnostic: string) => void>(), onArmorPartBound = vi.fn();
     const slots = new NativeEquippedArmorRenderSlots(source, lifetime.signal, reportDiagnostic, onArmorPartBound);
     const bodySkeletons = [...scene.skeletons];
     slots.update(actor, { "body-part:12": bootsCell.itemId }, { asset: body, armorProfile: maleFighterArmorProfile });
-    const gap = `item:${bootsCell.itemId} gap: ${armorTextureExportTableUnservedReasonPrefix}${bootsCell.itemId}:0`;
-    await vi.waitFor(() => expect(slots.inspection()[0]!.gap).toBe(gap));
-    expect(slots.inspection()[0]).toEqual({ slot: 0, status: "default", itemId: bootsCell.itemId, defaultSourceObject: replacedPartOfItem[1124]!.sourceObject,
+    await vi.waitFor(() => expect(slots.inspection()[0]!.status).toBe("bound"));
+    expect(slots.inspection()[0]).toEqual({ slot: 0, status: "bound", itemId: bootsCell.itemId, defaultSourceObject: replacedPartOfItem[1124]!.sourceObject,
       catalogId: bootsCell.catalogId, element: 0, armorSourceObject: boots.sourceObject, primaryTexture: bootsCell.armorMeshType.cells[0]!.primaryTexture,
-      materialZeroObject: "MFighter.Boots.MFighter_m003_t40_b", gap, namedGaps: [] });
+      primaryTextureLoad: "survey-single-export", materialZeroObject: "MFighter.Boots.MFighter_m003_t40_b", gap: null, namedGaps: [] });
     expect(source.loads).toEqual([bootsCell.catalogId]);
-    expect(partMeshes(replacedPartOfItem[1124]!.sourceObject).every(mesh => mesh.isEnabled())).toBe(true);
-    expect(partMeshes(boots.sourceObject)).toHaveLength(0);
+    expect(partMeshes(replacedPartOfItem[1124]!.sourceObject).every(mesh => !mesh.isEnabled())).toBe(true);
+    expect(partMeshes(boots.sourceObject).length).toBeGreaterThan(0);
+    expect(partMeshes(boots.sourceObject).every(mesh => mesh.isEnabled())).toBe(true);
     expect(scene.skeletons).toEqual(bodySkeletons);
-    expect(onArmorPartBound).not.toHaveBeenCalled();
+    expect(onArmorPartBound).toHaveBeenCalledTimes(1);
+    expect(reportDiagnostic).not.toHaveBeenCalled();
     slots.dispose(); lifetime.abort();
   });
 });

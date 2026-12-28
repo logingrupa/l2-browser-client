@@ -40,7 +40,8 @@ describe("armor render slots through the character presentation", () => {
     visual.setEntity({ ...initial, equipment: { "body-part:10": 22 } });
     await vi.waitFor(() => expect(chestSlot(visual).status).toBe("bound"));
     expect(chestSlot(visual)).toEqual({ slot: 2, status: "bound", itemId: 22, defaultSourceObject: "Fixture.Upper", catalogId: fixtureChestCatalogId(22),
-      element: 0, armorSourceObject: "Fixture.Upper", primaryTexture: eq4ItemTwentyTwoTextureName, materialZeroObject: eq4ItemTwentyTwoLoadedTexture,
+      element: 0, armorSourceObject: "Fixture.Upper", primaryTexture: eq4ItemTwentyTwoTextureName, primaryTextureLoad: "survey-single-export",
+      materialZeroObject: eq4ItemTwentyTwoLoadedTexture,
       gap: null, namedGaps: [] });
     expect(enabledMaterials()).toEqual(["base:Lower", "leather:Upper"]);
     const armorMeshes = scene.meshes.filter(mesh => mesh.material?.name === "leather:Upper" && mesh.getTotalVertices() > 0);
@@ -96,6 +97,17 @@ describe("armor render slots through the character presentation", () => {
     expect(source.lookups).toEqual([22]); expect(source.loads).toEqual([fixtureChestCatalogId(22)]);
     visual.setEntity({ ...initial, equipment: { "body-part:10": 9 } });
     await vi.waitFor(() => expect(chestSlot(visual).gap).toBe("item:9 gap: not in catalog"));
+  });
+
+  it("keeps the survey load kind on a slot whose served material slot 0 refuses the primary texture", async () => {
+    const mismatched = await armorChestPartFixture("leather", { provenanceMetadata: { materialSlots: [{ texture: "Fixture.Mismatch.Material", nativeMaterialGraph: [] }] } });
+    const { visual } = await create(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), mismatched]]));
+    visual.setEntity({ ...initial, equipment: { "body-part:10": 22 } });
+    await vi.waitFor(() => expect(chestSlot(visual).gap).toContain("material slot 0"));
+    expect(chestSlot(visual)).toMatchObject({ status: "default", itemId: 22, primaryTexture: eq4ItemTwentyTwoTextureName,
+      primaryTextureLoad: "survey-single-export" });
+    expect(chestSlot(visual).gap).toContain("Fixture.Mismatch.Material");
+    expect(enabledMaterials()).toEqual(["base:Lower", "base:Upper"]);
   });
 
   it("names the absent player profile of an NPC pawn and an unserved default part for a slot", async () => {
