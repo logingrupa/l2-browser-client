@@ -83,12 +83,20 @@ SYNTHETIC_GETTERS = {family: {'family': family, 'getter': f'APawn::Get{family}',
                      for index, family in enumerate(SYNTHETIC_HAND_VALUES)}
 
 
+SYNTHETIC_ANIMATION_RATES = {
+    'Atk01AnimRate': {'values': [0.8333, 0], 'rows': [{'index': 0, 'key': 'Atk01AnimRate[0]', 'text': '0.8333', 'line': 20}],
+                      'absent': {'indexes': [1], 'reason': 'animation-rate-row-absent'}},
+    'RunAnimRate': {'values': [0, 0], 'rows': [], 'absent': {'indexes': [0, 1], 'reason': 'animation-rate-row-absent'}}}
+SYNTHETIC_UNREAD_RATE_ROWS = [{'key': 'sitanimrate', 'text': '1.27451', 'line': 21}, {'key': 'standanimrate', 'text': '1.01307', 'line': 22}]
+
+
 def synthetic_animation_families(class_reference=None, hand_values=None):
     values = SYNTHETIC_HAND_VALUES if hand_values is None else hand_values
     by_class = {class_reference: {'class': class_reference, 'meshType': 0, 'section': 'SyntheticFighter', 'weaponTypes': [
         {'weaponType': 'WT_HAND', 'index': 0, 'values': dict(values),
          'lines': {family: line for line, (family, value) in enumerate(values.items(), 3) if value is not None}},
-        {'weaponType': 'WT_THROW', 'index': 1, 'values': {family: None for family in values}, 'lines': {}}]}}
+        {'weaponType': 'WT_THROW', 'index': 1, 'values': {family: None for family in values}, 'lines': {}}],
+        'animationRates': SYNTHETIC_ANIMATION_RATES, 'unreadRateRows': SYNTHETIC_UNREAD_RATE_ROWS}}
     return {'path': ANIMATION_FAMILIES_RECIPE_PATH, 'sha256': ANIMATION_FAMILIES_RECIPE_SHA256, 'source': SYNTHETIC_FAMILY_SOURCE,
             'weaponTypeSelectorClass': 'Engine.Pawn', 'getters': SYNTHETIC_GETTERS, 'byClass': by_class if class_reference else {}}
 

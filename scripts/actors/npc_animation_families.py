@@ -1,3 +1,4 @@
+from actors.animation_rate_rows import animation_rate_row_reason, section_animation_rates
 from actors.character_animation_family_recipe import CLASS_LOCALIZATION_FILE_TEMPLATE, section_family_assignments
 from native_animation_families import effective_records, imported_localized_name, section_records_when_present
 from native_assets_lib.sha256_identity import sha256_hex_digest
@@ -16,8 +17,9 @@ NPC_ANIMATION_FAMILY_LIMITATION = (
     'NPC animation families are read from the class section of the class package .int, as UObject::LoadLocalized 0x1015f5e0 reads a class '
     'default (LOC-1 q1), with the last row of a repeated key (LOC-1 q2, q3). A family with no row in that section is a named gap: the value the '
     'class default inherits from its parent class is not followed. Every other row of the section is named in unreadRows with its reason: '
-    'a row outside the family recipe, such as SpAtk01AnimName to SpAtk06AnimName, NpcSocialAnimName, SitDeathAnimName, FallAnimName, SwimAnimName '
-    'or an AnimRate, is not served; a family row past the weapon types, without an index or with an empty value is not served either.')
+    'a row outside the family and rate recipe, such as SpAtk01AnimName to SpAtk06AnimName, NpcSocialAnimName, SitDeathAnimName, FallAnimName, '
+    'SwimAnimName, SitAnimRate, StandAnimRate, WaitAnimRate, AtkWaitAnimRate or DeathAnimRate, is not served; a family or rate row past the weapon '
+    'types or without an index, a family row with an empty value and a rate row whose value is not a plain decimal are not served either.')
 
 
 class NpcAnimationFamilyError(ValueError):
@@ -34,9 +36,12 @@ class NpcAnimationFamilyReader:
         self.client_access = client_access
         self.families = list(animation_families['getters'])
         self.folded_families = {family.casefold() for family in self.families}
+        self.rate_arrays = list(animation_families['rates'])
+        self.folded_rate_arrays = {array.casefold() for array in self.rate_arrays}
         self.weapon_type_count = len(animation_families['weaponTypes'])
         self.recipe_identity = {'recipe': animation_families['path'], 'recipeSha256': animation_families['sha256'],
-                                'weaponTypes': list(animation_families['weaponTypes']), 'families': list(self.families)}
+                                'weaponTypes': list(animation_families['weaponTypes']), 'families': list(self.families),
+                                'rates': list(animation_families['rates'].values()), 'absentRate': animation_families['absentRate']}
         self.localization_by_folded_path = {}
 
     def class_localization(self, package):
@@ -59,22 +64,29 @@ class NpcAnimationFamilyReader:
         return [{key: localization[key] for key in ('path', 'bytes', 'sha256', 'footer')}
                 for localization in self.localization_by_folded_path.values() if localization is not None]
 
-    def every_family_gap(self, section, source, reason):
-        return {'source': source, 'section': section, 'families': {},
-                'gaps': [{'family': family, 'reason': reason} for family in self.families]}
+    def every_family_and_rate_gap(self, section, source, reason):
+        return {'animationFamilies': {'source': source, 'section': section, 'families': {},
+                                      'gaps': [{'family': family, 'reason': reason} for family in self.families]},
+                'animationRates': {'source': source, 'section': section, 'arrays': {},
+                                   'gaps': [{'array': array, 'reason': reason} for array in self.rate_arrays]}}
 
-    def class_animation_families(self, actor_class):
+    def class_animation(self, actor_class):
         package, section = actor_class.split('.', 1)
         localization = self.class_localization(package)
         if localization is None:
-            return self.every_family_gap(section, None, ANIMATION_FAMILY_LOCALIZATION_ABSENT_REASON)
+            return self.every_family_and_rate_gap(section, None, ANIMATION_FAMILY_LOCALIZATION_ABSENT_REASON)
         source = {'path': localization['path'], 'sha256': localization['sha256']}
         try:
             records = section_records_when_present(localization['payload'], section)
         except FormatError as error:
-            return self.every_family_gap(section, source, ANIMATION_FAMILY_SECTION_REFUSED_REASON_PREFIX + str(error))
+            return self.every_family_and_rate_gap(section, source, ANIMATION_FAMILY_SECTION_REFUSED_REASON_PREFIX + str(error))
         if records is None:
-            return self.every_family_gap(section, source, ANIMATION_FAMILY_SECTION_MISSING_REASON)
+            return self.every_family_and_rate_gap(section, source, ANIMATION_FAMILY_SECTION_MISSING_REASON)
+        return {'animationFamilies': self.section_animation_families(records, source, section),
+                'animationRates': {'source': source, 'section': section,
+                                   'arrays': section_animation_rates(records, self.rate_arrays, self.weapon_type_count)}}
+
+    def section_animation_families(self, records, source, section):
         assignments = section_family_assignments(records, self.families)
         families = {family: [{'index': index, 'value': name, 'line': line}
                              for (assigned_family, index), (name, line) in sorted(assignments.items(), key=lambda item: item[0][1])
@@ -83,13 +95,15 @@ class NpcAnimationFamilyReader:
         served = {'source': source, 'section': section, 'families': {family: slots for family, slots in families.items() if slots},
                   'gaps': [{'family': family, 'reason': ANIMATION_FAMILY_KEY_ABSENT_REASON} for family, slots in families.items() if not slots]}
         served_lines = {slot['line'] for slots in families.values() for slot in slots}
-        unread_rows = [{'key': row['key'], 'line': row['line'], 'reason': self.unread_row_reason(row)}
-                       for row in effective_records(records) if row['line'] not in served_lines]
+        unread_rows = [{'key': row['key'], 'line': row['line'], 'reason': reason} for row in effective_records(records)
+                       if row['line'] not in served_lines and (reason := self.unread_row_reason(row)) is not None]
         if unread_rows:
             served['unreadRows'] = unread_rows
         return served
 
     def unread_row_reason(self, row):
+        if row['arrayName'].casefold() in self.folded_rate_arrays:
+            return animation_rate_row_reason(row, self.weapon_type_count)
         if row['arrayName'].casefold() not in self.folded_families:
             return SECTION_ROW_OUTSIDE_FAMILY_RECIPE_REASON
         if row['index'] is None:
@@ -97,6 +111,7 @@ class NpcAnimationFamilyReader:
         if imported_localized_name(row['value']) is None:
             return ANIMATION_FAMILY_ROW_EMPTY_REASON
         return ANIMATION_FAMILY_ROW_PAST_WEAPON_TYPES_REASON
+
 
 def class_localization_input_paths(client_access, class_names):
     paths_by_folded_path = {}

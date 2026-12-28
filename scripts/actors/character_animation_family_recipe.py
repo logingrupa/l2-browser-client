@@ -9,6 +9,9 @@ import argparse
 import json
 import re
 
+from actors.animation_rate_rows import (ANIMATION_RATE_ABSENT_VALUE, ANIMATION_RATE_ABSENT_VALUE_READ_AS, ANIMATION_RATE_ROW_ABSENT_REASON,
+                                        animation_rate_row_reason, animation_rate_rows, section_animation_rates, unread_animation_rate_rows)
+from actors.pawn_pre_pivot import PRE_PIVOT_ZERO_ANSWER_SHA256, pre_pivot_zero_answer_identity
 from actors.pinned_answer_files import pinned_bytes, require_lock_equal, sha256_hex
 from native_animation_families import effective_records, imported_localized_name, section_records
 from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
@@ -38,8 +41,21 @@ WAIT_POSE_FAMILY_READERS = (
     {'family': 'ChairWaitAnimName', 'getter': 'APawn::GetCurWaitAnimName', 'address': '0x10617200', 'answer': WAIT_SELECTION_ANSWER},
     {'family': 'ChairStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'answer': WAIT_TYPE_CHANGE_ANSWER},
     {'family': 'DeathStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'answer': WAIT_TYPE_CHANGE_ANSWER})
+ATTACK_RATE_ANSWER = 'AR-1 q1'
+RUN_WALK_RATE_ANSWER = 'RW-2 q4'
+ANIMATION_RATE_ANSWER_SHA256_BY_ANSWER = {ATTACK_RATE_ANSWER: 'cd2a0f9f00cf47b4d9c7d44591358242136aba9d8631b9c444440b88d522907e',
+                                          RUN_WALK_RATE_ANSWER: '55c00668df1a50b19ca96f9f8a71c43b511f39aaeeae5edfebe80cf51bb63a18'}
+ZERO_RATE_READ_AS_ONE_PSEUDOCODE_BY_ANSWER = {ATTACK_RATE_ANSWER: 'return x == 0 ? 1.0 : x', RUN_WALK_RATE_ANSWER: 'if r == 0: r = 1'}
+NPC_CLASS_RATE_ROW_COUNT_BY_ANSWER = {ATTACK_RATE_ANSWER: lambda outputs: outputs['monsterRows'], RUN_WALK_RATE_ANSWER: lambda outputs: len(outputs['intRows'])}
+ANIMATION_RATE_ARRAY_READERS = (
+    {'array': 'Atk01AnimRate', 'getter': 'APawn::GetAtk01AnimRate', 'address': '0x103421c0', 'offset': '0x11a0', 'answer': ATTACK_RATE_ANSWER},
+    {'array': 'Atk02AnimRate', 'getter': 'APawn::GetAtk02AnimRate', 'address': '0x10342200', 'offset': '0x11c0', 'answer': ATTACK_RATE_ANSWER},
+    {'array': 'Atk03AnimRate', 'getter': 'APawn::GetAtk03AnimRate', 'address': '0x10342240', 'offset': '0x11e0', 'answer': ATTACK_RATE_ANSWER},
+    {'array': 'RunAnimRate', 'getter': 'APawn::GetRunAnimRate', 'address': '0x1061fe20', 'offset': '0x1180', 'answer': RUN_WALK_RATE_ANSWER},
+    {'array': 'WalkAnimRate', 'getter': 'APawn::GetWalkAnimRate', 'address': '0x1061fd60', 'offset': '0x1160', 'answer': RUN_WALK_RATE_ANSWER})
 WEAPON_TYPE_INDEXED_READ_SUFFIX = '[w]'
 LOCALIZATION_RELATIVE_PATH = 'system/lineagewarrior.int'
+LOCALIZATION_FILE_NAME = LOCALIZATION_RELATIVE_PATH.rsplit('/', 1)[1]
 CLASS_LOCALIZATION_FILE_TEMPLATE = 'system/{}.int'
 ENGINE_RELATIVE_PATH = 'system/engine.dll'
 WEAPON_TYPE_SELECTOR_PROPERTY = 'Engine.Pawn.CurWeaponType'
@@ -52,7 +68,8 @@ FACTS_WORKFLOW = re.compile(r'\bwf_[0-9a-f]{8}-[0-9a-f]{3}\b')
 SOURCE_ROW_IDENTITY = 'line-{}'
 CHARACTER_ANIMATION_FAMILY_RECIPE_DESCRIPTION = (
     'Generate recipes/actors/character-animation-families.json from the verified RM-7 player animation answer, the verified character '
-    'facts with their root mesh replay, the RW-1 q1 and RW-2 q2 wait pose answers and the lock-equal system/lineagewarrior.int. '
+    'facts with their root mesh replay, the RW-1 q1 and RW-2 q2 wait pose answers, the AR-1 q1 and RW-2 q4 animation rate answers, the '
+    'RW-2 q5 PrePivot answer and the lock-equal system/lineagewarrior.int. '
     '--check compares and writes nothing.')
 
 
@@ -164,6 +181,50 @@ def wait_pose_answer_identities(wait_pose_answer_payloads):
             for answer, payload in wait_pose_answer_payloads.items()]
 
 
+def animation_rate_answer_claim(rate_answer_payloads, reader, selector_offset):
+    claims = [claim for claim in json.loads(rate_answer_payloads[reader['answer']])['claims']
+              if reader['address'] in claim['addresses'] and reader['array'] in claim['answer'] and '+' + reader['offset'] in claim['pseudocode']
+              and ZERO_RATE_READ_AS_ONE_PSEUDOCODE_BY_ANSWER[reader['answer']] in claim['pseudocode'] and selector_offset in json.dumps(claim)]
+    require(len(claims) == 1, f'{reader["answer"]} states no {reader["array"]}[CurWeaponType {selector_offset}] read at {reader["address"]} '
+                              f'+{reader["offset"]} with 0 read as 1')
+    return claims[0]
+
+
+def animation_rate_array_rows(rate_answer_payloads, selector_offset):
+    for reader in ANIMATION_RATE_ARRAY_READERS:
+        animation_rate_answer_claim(rate_answer_payloads, reader, selector_offset)
+    return [{**reader, 'selectorOffset': selector_offset} for reader in ANIMATION_RATE_ARRAY_READERS]
+
+
+def animation_rate_answer_identities(rate_answer_payloads, selector_offset):
+    identities = []
+    for answer, payload in rate_answer_payloads.items():
+        readers = [reader for reader in ANIMATION_RATE_ARRAY_READERS if reader['answer'] == answer]
+        outputs = animation_rate_answer_claim(rate_answer_payloads, readers[0], selector_offset)['fixture']['outputs']
+        identities.append({'answer': answer, 'sha256': sha256_hex(payload), 'arrays': [reader['array'] for reader in readers],
+                           'npcClassRows': NPC_CLASS_RATE_ROW_COUNT_BY_ANSWER[answer](outputs)})
+    return identities
+
+
+def require_player_rates_match_answers(rate_rows_by_section, rate_answer_payloads, selector_offset):
+    attack_reader, run_walk_reader = (next(reader for reader in ANIMATION_RATE_ARRAY_READERS if reader['answer'] == answer)
+                                      for answer in (ATTACK_RATE_ANSWER, RUN_WALK_RATE_ANSWER))
+    attack_claim = animation_rate_answer_claim(rate_answer_payloads, attack_reader, selector_offset)
+    run_walk_claim = animation_rate_answer_claim(rate_answer_payloads, run_walk_reader, selector_offset)
+    attack_arrays = {reader['array'] for reader in ANIMATION_RATE_ARRAY_READERS if reader['answer'] == ATTACK_RATE_ANSWER}
+    attack_rows = {(section, row['key'], row['value'], row['line']) for section, rows in rate_rows_by_section.items()
+                   for array, row in rows if array in attack_arrays}
+    outputs = attack_claim['fixture']['outputs']
+    exceptions = {(row['section'], row['key'], row['value'], row['line']) for row in outputs['exceptions']
+                  if row['file'].casefold() == LOCALIZATION_FILE_NAME}
+    common_values = {value for _, _, value, _ in attack_rows - exceptions}
+    require(len(attack_rows) == outputs['playerRows'] and exceptions <= attack_rows and len(common_values) <= 1
+            and common_values <= set(attack_claim['answer'].split()), f'the player attack rate rows differ from {ATTACK_RATE_ANSWER}')
+    run_walk_rows = [row for rows in rate_rows_by_section.values() for array, row in rows if array not in attack_arrays]
+    require(not run_walk_rows and all(row['file'].casefold() != LOCALIZATION_FILE_NAME for row in run_walk_claim['fixture']['outputs']['intRows']),
+            f'{RUN_WALK_RATE_ANSWER} states no player run or walk rate row')
+
+
 def absent_value_rule(answer):
     throw = answer['wtThrow']
     require(throw['fallbackWeaponIndex'] is None and throw['effectiveFName'] == 'None',
@@ -202,24 +263,31 @@ def weapon_slot_families(assignments, families, wait_pose_families, weapon_index
     return {'weaponType': weapon_type, 'index': weapon_index, 'values': values, 'lines': lines}
 
 
-def mesh_type_animation_families(localization_payload, answer, mesh_types, weapon_types, families, wait_pose_families, absent_rule):
+def mesh_type_animation_families(localization_payload, answer, mesh_types, weapon_types, families, wait_pose_families, absent_rule, rate_arrays):
     decoded_localization, _ = decode_lineage2_ver111_text(localization_payload)
     profiles = answer_profiles_by_slot(answer, mesh_types, weapon_types)
-    rows = []
+    rows, rate_rows_by_section = [], {}
     for mesh_type in mesh_types:
-        assignments = section_family_assignments(section_records(decoded_localization, mesh_type['section']), families + wait_pose_families)
+        records = section_records(decoded_localization, mesh_type['section'])
+        assignments = section_family_assignments(records, families + wait_pose_families)
         require(all(index < len(weapon_types) for _, index in assignments), f'section {mesh_type["section"]} holds a family key outside the weapon types')
+        rate_rows_by_section[mesh_type['section']] = animation_rate_rows(records, rate_arrays)
+        require(all(animation_rate_row_reason(row, len(weapon_types)) is None for _, row in rate_rows_by_section[mesh_type['section']]),
+                f'section {mesh_type["section"]} holds an animation rate row that is not read')
         rows.append({**mesh_type, 'weaponTypes': [weapon_slot_families(assignments, families, wait_pose_families, index, weapon_type,
                                                                        profiles[(mesh_type['meshType'], index)], absent_rule)
-                                                  for index, weapon_type in enumerate(weapon_types)]})
+                                                  for index, weapon_type in enumerate(weapon_types)],
+                     'animationRates': section_animation_rates(records, rate_arrays, len(weapon_types)),
+                     'unreadRateRows': unread_animation_rate_rows(records, rate_arrays)})
     absent = sum(slot['values'][family] is None for row in rows for slot in row['weaponTypes'] for family in families)
     require(absent == answer['counts']['resolvedEmptyStandardValues'] and len(rows) == answer['counts']['meshTypes'],
             'the decoded family values differ from the answer counts')
-    return rows
+    return rows, rate_rows_by_section
 
 
 def character_animation_family_document(player_animation_facts_payload, answer_payload, manifest_payload, character_facts_payload,
-                                        root_mesh_replay_payload, wait_pose_answer_payloads, localization_payload, lock):
+                                        root_mesh_replay_payload, wait_pose_answer_payloads, rate_answer_payloads, pre_pivot_answer_payload,
+                                        localization_payload, lock):
     answer, root_mesh_replay = json.loads(answer_payload), json.loads(root_mesh_replay_payload)
     require(answer['verification']['status'] == PASSED_VERIFICATION_STATUS, 'the answer verification did not pass')
     localization_sha256 = sha256_hex(localization_payload)
@@ -232,6 +300,10 @@ def character_animation_family_document(player_animation_facts_payload, answer_p
     getter_rows = family_getter_rows(answer, families)
     family_rows = getter_rows + wait_pose_family_rows(wait_pose_answer_payloads, getter_rows[0]['selectorOffset'])
     wait_pose_families = [row['family'] for row in family_rows[len(getter_rows):]]
+    rate_rows = animation_rate_array_rows(rate_answer_payloads, getter_rows[0]['selectorOffset'])
+    mesh_type_rows, rate_rows_by_section = mesh_type_animation_families(localization_payload, answer, mesh_types, weapon_types, families,
+                                                                        wait_pose_families, absent_rule, [row['array'] for row in rate_rows])
+    require_player_rates_match_answers(rate_rows_by_section, rate_answer_payloads, getter_rows[0]['selectorOffset'])
     return {'schemaVersion': CHARACTER_ANIMATION_FAMILIES_SCHEMA_VERSION, 'kind': CHARACTER_ANIMATION_FAMILIES_KIND,
             'verification': {'playerAnimations': facts_identity(VERIFIED_PLAYER_ANIMATIONS_FILE_NAME, player_animation_facts_payload),
                              'answer': {'file': PLAYER_ANIMATION_ANSWER_FILE_NAME, 'sha256': sha256_hex(answer_payload)},
@@ -241,18 +313,21 @@ def character_animation_family_document(player_animation_facts_payload, answer_p
                              'rootMeshAnimationReplay': {'path': ROOT_MESH_ANIMATION_REPLAY_RESULT_RELATIVE_PATH,
                                                          'sha256': sha256_hex(root_mesh_replay_payload),
                                                          **replay_counts(root_mesh_replay, 'root mesh animation')},
-                             'waitPoseAnswers': wait_pose_answer_identities(wait_pose_answer_payloads)},
+                             'waitPoseAnswers': wait_pose_answer_identities(wait_pose_answer_payloads),
+                             'animationRateAnswers': animation_rate_answer_identities(rate_answer_payloads, getter_rows[0]['selectorOffset']),
+                             'prePivotZeroAnswer': pre_pivot_zero_answer_identity(pre_pivot_answer_payload)},
             'engine': {**require_lock_equal(lock, ENGINE_RELATIVE_PATH, engine_sha256, CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH), 'imageBase': root_mesh_replay['engineImageBase']},
             'source': require_lock_equal(lock, LOCALIZATION_RELATIVE_PATH, localization_sha256, CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH),
             'weaponTypeSelector': WEAPON_TYPE_SELECTOR_PROPERTY, 'weaponTypes': weapon_types,
-            'families': family_rows, 'absentValue': absent_rule,
-            'meshTypes': mesh_type_animation_families(localization_payload, answer, mesh_types, weapon_types, families, wait_pose_families,
-                                                      absent_rule),
+            'families': family_rows, 'absentValue': absent_rule, 'rates': rate_rows,
+            'absentRate': {'value': ANIMATION_RATE_ABSENT_VALUE, 'readAs': ANIMATION_RATE_ABSENT_VALUE_READ_AS, 'reason': ANIMATION_RATE_ROW_ABSENT_REASON},
+            'meshTypes': mesh_type_rows,
             'rootMeshAnimation': {'fact': root_mesh_animation_fact(character_facts_payload),
                                   'replayedPairs': root_mesh_animation_pairs(root_mesh_replay)}}
 
 
-def character_animation_family_payload(verification_folder, answer_folder, wait_pose_answer_paths, client_access):
+def character_animation_family_payload(verification_folder, answer_folder, wait_pose_answer_paths, rate_answer_paths, pre_pivot_answer_path,
+                                       client_access):
     verification, answers = Path(verification_folder), Path(answer_folder)
     return canonical_json_bytes(character_animation_family_document(
         pinned_bytes(verification / VERIFIED_PLAYER_ANIMATIONS_FILE_NAME, VERIFIED_PLAYER_ANIMATIONS_SHA256, 'verified facts'),
@@ -261,6 +336,8 @@ def character_animation_family_payload(verification_folder, answer_folder, wait_
         pinned_bytes(verification / VERIFIED_CHARACTERS_FACTS_FILE_NAME, VERIFIED_CHARACTERS_FACTS_SHA256, 'verified facts'),
         pinned_bytes(verification / ROOT_MESH_ANIMATION_REPLAY_RESULT_RELATIVE_PATH, ROOT_MESH_ANIMATION_REPLAY_RESULT_SHA256, 'root mesh replay result'),
         {answer: pinned_bytes(wait_pose_answer_paths[answer], sha256, answer + ' answer') for answer, sha256 in WAIT_POSE_ANSWER_SHA256_BY_ANSWER.items()},
+        {answer: pinned_bytes(rate_answer_paths[answer], sha256, answer + ' answer') for answer, sha256 in ANIMATION_RATE_ANSWER_SHA256_BY_ANSWER.items()},
+        pinned_bytes(pre_pivot_answer_path, PRE_PIVOT_ZERO_ANSWER_SHA256, 'PrePivot answer'),
         client_access.require_equal_file(LOCALIZATION_RELATIVE_PATH).read_bytes(), client_access.lock))
 
 
@@ -283,6 +360,7 @@ def read_character_animation_families(project_root):
     return {'path': CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH, 'sha256': sha256_hex(payload), 'source': document['source'],
             'weaponTypeSelectorClass': document['weaponTypeSelector'].rsplit('.', 1)[0], 'weaponTypes': document['weaponTypes'],
             'getters': {row['family']: row for row in document['families']},
+            'rates': {row['array']: row for row in document['rates']}, 'absentRate': document['absentRate'],
             'byClass': {mesh_type['class']: mesh_type for mesh_type in document['meshTypes']}}
 
 
@@ -292,6 +370,9 @@ def main(argv=None):
     parser.add_argument('--answer-folder', type=Path, required=True)
     parser.add_argument('--wait-selection-answer', type=Path, required=True)
     parser.add_argument('--wait-type-change-answer', type=Path, required=True)
+    parser.add_argument('--attack-rate-answer', type=Path, required=True)
+    parser.add_argument('--run-walk-rate-answer', type=Path, required=True)
+    parser.add_argument('--pre-pivot-answer', type=Path, required=True)
     parser.add_argument('--client', type=Path, required=True)
     parser.add_argument('--check', action='store_true')
     arguments = parser.parse_args(argv)
@@ -299,6 +380,9 @@ def main(argv=None):
         payload = character_animation_family_payload(arguments.verification_folder, arguments.answer_folder,
                                                      {WAIT_SELECTION_ANSWER: arguments.wait_selection_answer,
                                                       WAIT_TYPE_CHANGE_ANSWER: arguments.wait_type_change_answer},
+                                                     {ATTACK_RATE_ANSWER: arguments.attack_rate_answer,
+                                                      RUN_WALK_RATE_ANSWER: arguments.run_walk_rate_answer},
+                                                     arguments.pre_pivot_answer,
                                                      require_reference_client(arguments.client))
         write_character_animation_families(REPOSITORY_ROOT, payload, arguments.check)
     except (OSError, ValueError, KeyError) as error:
@@ -307,7 +391,7 @@ def main(argv=None):
     document = json.loads(payload)
     slots = [slot for mesh_type in document['meshTypes'] for slot in mesh_type['weaponTypes']]
     print(json.dumps({'bytes': len(payload), 'sha256': sha256_hex(payload), 'meshTypes': len(document['meshTypes']), 'weaponProfiles': len(slots),
-                      'families': len(document['families']),
+                      'families': len(document['families']), 'rates': len(document['rates']),
                       'noneValues': sum(value is None for slot in slots for value in slot['values'].values())}, sort_keys=True))
     return 0
 

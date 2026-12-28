@@ -7,8 +7,10 @@ from pathlib import Path
 import re
 import sys
 
+from actors.animation_rate_rows import ANIMATION_RATE_LIMITATION
 from actors.character_animation_family_recipe import CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH, read_character_animation_families
 from actors.npc_animation_families import NPC_ANIMATION_FAMILY_LIMITATION, NpcAnimationFamilyReader
+from actors.pawn_pre_pivot import PRE_PIVOT_ZERO_LIMITATION, pre_pivot_zero_axis_values, pre_pivot_zero_source
 from native_assets_lib.class_default_inheritance import DefaultReader, class_default_tool_paths
 from native_assets_lib.gltf import safe_name
 from native_assets_lib.npc_table_row_audit import audited_npc_table_row, npc_table_row_spans
@@ -90,7 +92,8 @@ def npc_profile_tool_pins():
         'native_catalog/table_layouts/npcgrp_table_layout.py', 'native_catalog/table_layouts/npcname_table_layout.py',
         'native_catalog/ue2.py', 'native_catalog/client_package_files.py', 'native_assets_lib/gltf.py', 'native_assets_lib/qualified_export_names.py',
         'native_assets_lib/npc_table_row_audit.py', 'native_animation_families.py', 'native_catalog/lineage2_ver111_text.py',
-        'actors/npc_animation_families.py', 'actors/character_animation_family_recipe.py')}
+        'actors/npc_animation_families.py', 'actors/character_animation_family_recipe.py', 'actors/animation_rate_rows.py',
+        'actors/pawn_pre_pivot.py', 'native_assets_lib/finite_vectors.py')}
     return {'implementation': implementation, 'uelibSha256': UELIB_SHA256,
         'animationFamilyRecipeSha256': file_hash(REPOSITORY_ROOT / CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH),
         'powershellSha256': file_hash(powershell), 'pythonVersion': '.'.join(map(str, sys.version_info[:3])),
@@ -124,11 +127,11 @@ def trusted_decoded_table(client, table):
     return decoded
 
 
-def resolved_profile(selection, definition, units, mesh_export, animation_families):
+def resolved_profile(selection, definition, units, mesh_export, class_animation):
     properties = definition['effectiveProperties']
     profile = {'id': 'npc:' + str(selection['npcId']), 'npcId': selection['npcId'],
         'name': selection['expectedName'], 'mesh': mesh_export,
-        'actorClass': selection['expectedActorClass'], 'sourceUnitsPerMetre': units, 'animationFamilies': animation_families}
+        'actorClass': selection['expectedActorClass'], 'sourceUnitsPerMetre': units, **class_animation}
     if MODEL_CATALOG_ID_FIELD in selection:
         profile[MODEL_CATALOG_ID_FIELD] = selection[MODEL_CATALOG_ID_FIELD]
     for native, field in (('DrawScale', 'drawScale'), ('CollisionRadius', 'collisionRadius'), ('CollisionHeight', 'collisionHeight')):
@@ -138,8 +141,8 @@ def resolved_profile(selection, definition, units, mesh_export, animation_famili
         profile[field] = value
     for native, field in (('DrawScale3D', 'drawScale3D'), ('PrePivot', 'prePivot')):
         if native not in properties and native == 'PrePivot':
-            profile['unsupportedFields'] = [{'field': field,
-                'reason': 'No authored or inherited PrePivot default. Native constructor/zero-initialization value is not proven by this adapter; no offset is synthesized.'}]
+            profile[field] = pre_pivot_zero_axis_values()
+            profile['prePivotSource'] = pre_pivot_zero_source()
             continue
         vector = properties.get(native)
         if (not isinstance(vector, dict) or set(vector) != set('XYZ')
@@ -184,7 +187,7 @@ def _extract_bundle(client, recipe, output, save):
         mesh, _, _ = packages.resolve(selection['expectedMesh'], NATIVE_SKELETAL_MESH_EXPORT_KIND)
         try:
             profile = resolved_profile(selection, definition, recipe['sourceUnitsPerMetre'], mesh_match.export,
-                                       animation_family_reader.class_animation_families(class_match.export))
+                                       animation_family_reader.class_animation(class_match.export))
         except UnresolvedActorDefaultError as error:
             excluded_profiles.append({'npcId': selection['npcId'], 'field': error.field})
             continue
@@ -223,7 +226,7 @@ def _extract_bundle(client, recipe, output, save):
         'gaps': ['Source profile fields only; complete native actor placement, collision sweeps and runtime resource overrides are not certified.',
             'No NPC gameplay/server statistics or full NPC coverage is claimed.',
             'Unproven native fields remain in each profile unsupportedFields list; mesh origin and skeletal import offsets remain in the unchanged model asset.',
-            NPC_ANIMATION_FAMILY_LIMITATION],
+            NPC_ANIMATION_FAMILY_LIMITATION, ANIMATION_RATE_LIMITATION, PRE_PIVOT_ZERO_LIMITATION],
         'unsupported': [], 'visualAcceptance': 'unverified'}
 
 

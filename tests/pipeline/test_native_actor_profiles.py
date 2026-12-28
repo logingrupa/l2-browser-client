@@ -13,6 +13,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import native_actor_profiles as profiles
+from actors import animation_rate_rows, pawn_pre_pivot
+from native_assets_lib import finite_vectors
 from native_catalog.ue2 import FormatError
 from reference_client_lock_fixture import lock_client_as_reference_root
 from test_character_animation_family_recipe import encoded_localization
@@ -80,6 +82,8 @@ class ProfileBoundTests(unittest.TestCase):
 
 SERVED_ANIMATION_FAMILIES = {'source': None, 'section': 'field_stalker', 'families': {},
                              'gaps': [{'family': 'WaitAnimName', 'reason': 'animation-family-localization-absent'}]}
+SERVED_ANIMATION_RATES = {'source': None, 'section': 'field_stalker', 'arrays': {},
+                          'gaps': [{'array': 'RunAnimRate', 'reason': 'animation-family-localization-absent'}]}
 
 
 class NativeFieldTests(unittest.TestCase):
@@ -89,22 +93,28 @@ class NativeFieldTests(unittest.TestCase):
 
     def resolve(self, value):
         return profiles.resolved_profile(recipe()['profiles'][0], {'effectiveProperties': value}, 100, recipe()['profiles'][0]['expectedMesh'],
-                                         SERVED_ANIMATION_FAMILIES)
+                                         {'animationFamilies': SERVED_ANIMATION_FAMILIES, 'animationRates': SERVED_ANIMATION_RATES})
 
-    def test_the_profile_serves_the_animation_families_of_its_class_as_given(self):
-        self.assertEqual(self.resolve(self.native)['animationFamilies'], SERVED_ANIMATION_FAMILIES)
+    def test_the_profile_serves_the_animation_families_and_rates_of_its_class_as_given(self):
+        result = self.resolve(self.native)
+        self.assertEqual((result['animationFamilies'], result['animationRates']), (SERVED_ANIMATION_FAMILIES, SERVED_ANIMATION_RATES))
 
-    def test_actor_scale_does_not_rescale_collision_or_invent_missing_pivot(self):
+    def test_actor_scale_does_not_rescale_collision_and_an_absent_pivot_is_the_zero_rw2_q5_reads_live(self):
         result = self.resolve(self.native)
         self.assertEqual((result['drawScale'], result['collisionRadius'], result['collisionHeight']), (1.2, 18, 36))
         self.assertEqual(result['drawScale3D'], [1, 1, 1])
         self.assertEqual(result['sourceUnitsPerMetre'], 100)
-        self.assertNotIn('prePivot', result)
-        self.assertEqual(result['unsupportedFields'][0]['field'], 'prePivot')
+        self.assertEqual(result['prePivot'], [0, 0, 0])
+        self.assertEqual(result['prePivotSource'], {
+            'answer': 'RW-2 q5', 'answerSha256': 'bc8a5196f773e22f0ad9562ac4de59659602529bfd8adac176fbd40e4b304738',
+            'unportedWriters': [{'writer': 'APawn::Crouch', 'address': '0x10617f40'}, {'writer': 'undo crouch', 'address': '0x10618340'},
+                                {'writer': 'FNMonsterRaceInfo::SetPrePivot', 'address': '0x104bb9f0'}]})
+        self.assertNotIn('unsupportedFields', result)
 
     def test_authored_nonzero_pivot_is_preserved_in_native_axis_order(self):
         result = self.resolve(dict(self.native, PrePivot={'X': -3, 'Y': 2, 'Z': 7}))
         self.assertEqual(result['prePivot'], [-3, 2, 7])
+        self.assertNotIn('prePivotSource', result)
         self.assertNotIn('unsupportedFields', result)
 
     def test_the_effective_class_chain_bcanjump_is_carried_as_the_pawn_can_jump_flag(self):
@@ -114,7 +124,7 @@ class NativeFieldTests(unittest.TestCase):
     def test_a_class_chain_without_bcanjump_names_the_can_jump_gap_and_synthesizes_no_flag(self):
         result = self.resolve({key: value for key, value in self.native.items() if key != 'bCanJump'})
         self.assertNotIn('canJump', result)
-        self.assertEqual([gap['field'] for gap in result['unsupportedFields']], ['prePivot', 'canJump'])
+        self.assertEqual([gap['field'] for gap in result['unsupportedFields']], ['canJump'])
 
     def test_a_non_boolean_bcanjump_leaves_the_profile_out_under_that_field(self):
         for value in (1, 'true', None):
@@ -231,7 +241,8 @@ class ToolPinTests(unittest.TestCase):
     def test_the_implementation_pins_cover_the_class_default_reader_and_the_table_row_audit_sources(self):
         with patch.object(profiles, 'file_hash', return_value=profiles.UELIB_SHA256):
             implementation = profiles.npc_profile_tool_pins()['implementation']
-        for pinned_function in (profiles.DefaultReader, profiles.audited_npc_table_row):
+        for pinned_function in (profiles.DefaultReader, profiles.audited_npc_table_row, animation_rate_rows.section_animation_rates,
+                                pawn_pre_pivot.pre_pivot_zero_source, finite_vectors.is_finite_vector):
             pinned_source = Path(inspect.getsourcefile(pinned_function)).resolve().relative_to(ROOT / 'scripts').as_posix()
             self.assertIn(pinned_source, implementation)
 
@@ -295,7 +306,7 @@ SYNTHETIC_EXPORT_OBJECTS = ('LineageMonster.resolved', 'LineageMonster.no_height
 
 SYNTHETIC_CLASS_LOCALIZATION_PATH = 'system/LineageMonster.int'
 SYNTHETIC_CLASS_LOCALIZATION_BYTES = {SYNTHETIC_CLASS_LOCALIZATION_PATH: encoded_localization(
-    '[resolved]\r\nWaitAnimName[0]=wait\r\nRunAnimName[1]=run_1HS\r\n')}
+    '[resolved]\r\nWaitAnimName[0]=wait\r\nRunAnimName[1]=run_1HS\r\nRunAnimRate[1]=1.25\r\n')}
 REFERENCE_SOURCE_SHA256S = {'system/npcgrp.dat': 'a' * 64, 'system/npcname-e.dat': 'b' * 64, SYNTHETIC_MESH_PACKAGE_PATH: 'd' * 64,
                             'system/LineageMonster.u': 'e' * 64,
                             SYNTHETIC_CLASS_LOCALIZATION_PATH: hashlib.sha256(SYNTHETIC_CLASS_LOCALIZATION_BYTES[SYNTHETIC_CLASS_LOCALIZATION_PATH]).hexdigest()}
@@ -357,8 +368,21 @@ class ExtractBundleTests(unittest.TestCase):
         self.assertIn({'family': 'Atk01AnimName', 'reason': 'animation-family-key-absent'}, families['gaps'])
         committed = profiles.read_character_animation_families(ROOT)
         self.assertEqual(bundle['animationFamilies'], {'recipe': committed['path'], 'recipeSha256': committed['sha256'],
-                                                       'weaponTypes': committed['weaponTypes'], 'families': list(committed['getters'])})
+                                                       'weaponTypes': committed['weaponTypes'], 'families': list(committed['getters']),
+                                                       'rates': list(committed['rates'].values()), 'absentRate': committed['absentRate']})
         self.assertIn(profiles.NPC_ANIMATION_FAMILY_LIMITATION, bundle['gaps'])
+
+    def test_each_profile_serves_the_rate_arrays_of_its_class_section_and_the_bundle_names_the_rate_and_pivot_rules(self):
+        bundle, _ = self.extract_bundle([RESOLVED_PROFILE])
+        rates = bundle['profiles'][0]['animationRates']
+        self.assertEqual((rates['source']['path'], rates['section'], len(rates['arrays'])), (SYNTHETIC_CLASS_LOCALIZATION_PATH, 'resolved', 5))
+        self.assertEqual(rates['arrays']['RunAnimRate']['values'], [0, 1.25, 0, 0, 0, 0, 0, 0])
+        self.assertEqual(rates['arrays']['RunAnimRate']['rows'], [{'index': 1, 'key': 'RunAnimRate[1]', 'text': '1.25', 'line': 4}])
+        self.assertEqual(rates['arrays']['Atk01AnimRate']['absent'], {'indexes': list(range(8)), 'reason': 'animation-rate-row-absent'})
+        self.assertNotIn('unreadRows', bundle['profiles'][0]['animationFamilies'])
+        self.assertEqual(bundle['profiles'][0]['prePivot'], [0, 0, 0])
+        for limitation in (animation_rate_rows.ANIMATION_RATE_LIMITATION, pawn_pre_pivot.PRE_PIVOT_ZERO_LIMITATION):
+            self.assertIn(limitation, bundle['gaps'])
 
     def test_a_class_package_without_a_localization_serves_every_family_as_a_named_gap(self):
         without_localization = {path: sha256 for path, sha256 in REFERENCE_SOURCE_SHA256S.items() if path != SYNTHETIC_CLASS_LOCALIZATION_PATH}
