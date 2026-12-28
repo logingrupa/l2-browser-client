@@ -76,7 +76,6 @@
         "scripts/native_animation_families.py",
         "scripts/native_effect_bundle.py",
         "scripts/native_effect_registration.mjs",
-        "scripts/report-native-animation-aliases.py",
         "scripts/test_effect_readiness.py",
         "src/animation/**",
         "src/assets/native/**",

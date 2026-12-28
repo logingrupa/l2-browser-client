@@ -72,7 +72,7 @@ Item 1, hair:
 
 Item 2, female fighter collision:
 - The served profile `character-1` (`LineageWarrior.FFighter`) carries 8 / 23.5 from the class defaults, written by `scripts/actors/character_player_profiles.py`. The old stage recipe that marked them unresolved is retired with `stage_native_players.py`.
-- `loadNativePlayerProfiles` returns `{ profiles, unresolved }`. `loadNativeActorCatalog` throws `Native player profile human-female-fighter has unresolved collisionRadius: actor-default-unresolved:CollisionRadius; ...` instead of loading a default.
+- `loadNativePlayerProfiles` returns `{ profiles, unresolved }`. `loadNativeActorCatalog` throws `Native player profile <id> has unresolved collisionRadius: actor-default-unresolved:CollisionRadius; ...` for a profile whose collision is unresolved, instead of loading a default.
 
 | Row | Generated CollisionRadius | Generated CollisionHeight | Old value | Comparison |
 |---|---|---|---|---|
@@ -86,7 +86,7 @@ Item 2, female fighter collision:
 - Face texture: each row lists 3 `face_texture` entries; the slot stays unbound until a source (for example the server's face choice) selects one.
 - Hair and helmet: no decoded key field joins `hairgrp`/`helmetgrp` to `chargrp`.
 - Melee attack: rate getRate[i] and tween, GetAtkShotNum, the WT_BOW action 2 process and the linked pawn are named gaps (`melee-attack-rate-tween-unported`, `attack-shot-count-unported`, `melee-attack-bow-action-unported`, `melee-attack-linked-pawn-unported`). AttackStop's channel 0 wait on a targeted skill cast (SS-2 q1 cea2cd37, NActionStop 0x1049c848) stays `melee-attack-stop-wait-unported`: GetCurWaitAnimName's stance is ported, but GetCurAtkAnimName is not tied to the drawn Atk clip (live in the offline viewer with the local-player bit cleared by the fixture: channel 0 read AtkWait_1HS when the handler returned, ss2-q1 67d8602d). `throw-attack-forced-weapon-type-only`: both throw captures forced the type byte with no real WT_THROW item, so no throw item or projectile is captured or ported. `throw-attack-playable-clip-code-only`: state 4's frame test, the throw item and state 5 with a playable throw clip are read from code only (TA-1 q2), so the port plays such a clip as a sword clip and names its action untraced. Weapon attach (03-30): the local player weapon hangs on slot 10 under the served RightHandBone with the native scale, OrthoRotation and mesh-origin correction (`docs/parts/items/EVIDENCE.md`, branch items/weapon-attach-right-hand), using live in the offline viewer eq1-q2 e1842c6d (both origin gate flags 0 for sword, bow and shield; their setter and field names unknown) and eq1-q3 c7147555 (MFighter bone axes 1.0, root axes 1.03; the OrthoRotation rotator measured in the emulator only); bow, shield, left-hand, dual and remote pawn routes stay named gaps.
-- The shared store still serves the old hair colour 0 and the female fighter 8 / 23.5 until the restage in STATE.md.
+- The shared store still serves the old hair colour 0 until the restage in STATE.md.
 
 ## Evidence
 
