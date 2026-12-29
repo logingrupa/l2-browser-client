@@ -69,7 +69,7 @@ describe("melee attack animation selection", () => {
 
   it("holds the sword attack at action 1, state 1 from the event and draws appRand() % 3 only in the first native tick's state 1, after the shared stream's earlier draws", () => {
     const sharedStream = drawing([0, 2]);
-    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: sharedStream, weaponType: () => weaponType("WT_1HS") });
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, appRand: sharedStream, weaponType: () => weaponType("WT_1HS") });
     expect(melee.runOnAttack(() => true)).toEqual({ action: swordAttackStateOne, clipToPlay: null });
     expect(sharedStream).not.toHaveBeenCalled();
     expect(sharedStream()).toBe(0);
@@ -85,7 +85,7 @@ describe("melee attack animation selection", () => {
     const reads: string[] = [];
     let currentWeaponType = weaponType("WT_1HS");
     const appRand = vi.fn(() => { reads.push("appRand"); return 0; });
-    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand,
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, appRand,
       weaponType: () => { reads.push("CurWeaponType"); return currentWeaponType; } });
     melee.runOnAttack(() => true);
     currentWeaponType = weaponType("WT_HAND");
@@ -105,7 +105,7 @@ describe("melee attack animation selection", () => {
 
   it("stops a sword attack in state 1 without a draw when another clip took channel 0 after the attack event", () => {
     const appRand = drawing([]);
-    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand, weaponType: () => weaponType("WT_1HS") });
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, appRand, weaponType: () => weaponType("WT_1HS") });
     melee.runOnAttack(() => true);
     expect(melee.tickNativeActionProcess({ ...swordChannelZero, clip: "SpAtk01_1HS_MFighter", replacedSinceAttackEvent: true }))
       .toEqual({ action: { process: "none", action: 0, targetHeld: false }, clipToPlay: null });
@@ -114,7 +114,7 @@ describe("melee attack animation selection", () => {
 
   it("counts every attack, names a chosen clip the loaded model lacks and lists the open rate inputs, spawned pawn, linked pawn, AttackStop wait and capture gaps", () => {
     let currentWeaponType = weaponType("WT_1HS");
-    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: drawing([1, 0]), weaponType: () => currentWeaponType });
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, appRand: drawing([1, 0]), weaponType: () => currentWeaponType });
     melee.runOnAttack(() => true);
     expect(melee.tickNativeActionProcess(swordChannelZero)).toMatchObject({ clipToPlay: { clip: "Atk02_1HS_MFighter" } });
     melee.runOnAttack(() => true);
@@ -141,7 +141,7 @@ describe("melee attack animation selection", () => {
   it("redraws the clip on every attack as the six live attacks Atk01, Atk01, Atk03, Atk01, Atk02, Atk01 show, and keeps the wait for a forced WT_THROW", () => {
     const { sixSwordAttacks, forcedThrowAttack } = liveCaptures;
     expect(selectedClips("WT_1HS", [0, 3, 2, 6, 1, 9])).toEqual(sixSwordAttacks.clips);
-    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: drawing([]), weaponType: () => ({ status: "resolved", weaponType: forcedThrowAttack.weaponType }) });
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, appRand: drawing([]), weaponType: () => ({ status: "resolved", weaponType: forcedThrowAttack.weaponType }) });
     melee.runOnAttack(() => true);
     expect(melee.inspection().last).toMatchObject({ status: "keep-current", process: "ThrowAttackProcess", appRandDraw: null });
     for (const pin of [liveCaptureCitation(sixSwordAttacks), liveCaptureCitation(forcedThrowAttack), liveCaptureManifestPrefix, liveCaptures.limit, forcedThrowAttack.keptClip]) {
@@ -155,7 +155,7 @@ describe("melee attack animation selection", () => {
   });
 
   it("advances the forced WT_THROW action one native tick per call and names the playable throw clip path as read from code only", () => {
-    const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: drawing([]), weaponType: () => weaponType("WT_THROW") });
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, appRand: drawing([]), weaponType: () => weaponType("WT_THROW") });
     melee.runOnAttack(() => true);
     const throwChannelZero = { ...swordChannelZero, clip: throwEndTa1.channelZeroClip };
     expect(melee.tickNativeActionProcess(throwChannelZero).action).toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true });
@@ -170,7 +170,7 @@ describe("melee attack animation selection", () => {
   });
 
   it("names unreadable families once per lifetime instead of throwing on attack", () => {
-    const melee = createMeleeAttackAnimation({ pawnPackage: packageWithAnimationFamilies({ schemaVersion: 2 }), appRand: drawing([]), weaponType: () => weaponType("WT_1HS") });
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, pawnPackage: packageWithAnimationFamilies({ schemaVersion: 2 }), appRand: drawing([]), weaponType: () => weaponType("WT_1HS") });
     expect(melee.runOnAttack(() => true)).toMatchObject({ action: { process: "untraced", reason: expect.stringMatching(/^melee-attack-families-unavailable:.*schemaVersion must be 1/) as unknown },
       clipToPlay: null });
   });

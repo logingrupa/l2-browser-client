@@ -8,6 +8,7 @@ export interface PawnLocomotionNamedGap {
 }
 
 const runWaitAnswers = "rea-in/20261204-run-wait-rw1 (manifest 812a0cb7, Engine.dll 4dd2f63c)";
+export const runWalkRateAnswers = "rea-deliveries/20261228-run-wait-rw2 (manifest e03ef9fe, Engine.dll 4dd2f63c)";
 
 export const pawnWeaponTypeUnreadGap: PawnLocomotionNamedGap = { name: "pawn-weapon-type-unread", detail: "Every ordinary ground clip is a "
   + "family entry indexed by CurWeaponType, which is read from the served hand slots; until the first read the weapon type is unknown, so "
@@ -34,12 +35,14 @@ export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: moveMul
   + "scales every walk and run speed by +0x6b4 (rea-deliveries/20261228-ground-speed-spd1 q1.json 6f2ed4ec, 0x105d40a2)." };
 
 export const runAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn-run-anim-rate-unserved", detail: "GetRunAnimRate 0x1061fe20 reads "
-  + "RunAnimRate[CurWeaponType] at pawn +0x1180 (1 when 0); the served animation families carry clip names only, so the run rate stays unserved, "
-  + `and the Run[w] PlayAnim tween is not decoded (${runWaitAnswers} q3.json 09f3c723).` };
+  + `RunAnimRate[CurWeaponType] at pawn +0x1180, 1 when 0 (${runWaitAnswers} q3.json 09f3c723; ${runWalkRateAnswers} q4.json 55c00668). The served `
+  + "profile carries no animationRates (profile-animation-rates-unserved), the slot's row is unparsed or the weapon type is unread, so Run[w] "
+  + "plays at its source rate." };
 
-export const walkAnimRateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-walk-rate-tween-untraced", detail: "The Walk[w] PlayAnim at 0x106255e4 "
-  + "passes GetWalkAnimRate() 0x1030f65a times pawn +0x6b4 as the rate and the float at 0x108a53f0 as the tween; neither the getter nor the constant "
-  + "is decoded, so Walk[w] plays at its source rate with no tween (q4.json a0868229)." };
+export const walkAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn-walk-anim-rate-unserved", detail: "The Walk[w] PlayAnim at 0x106255e4 "
+  + `passes GetWalkAnimRate() 0x1061fd60, WalkAnimRate[CurWeaponType] at pawn +0x1160 and 1 when 0, times pawn +0x6b4 (${runWalkRateAnswers} `
+  + "q4.json 55c00668). The served profile carries no animationRates (profile-animation-rates-unserved), the slot's row is unparsed or the weapon "
+  + "type is unread, so Walk[w] plays at its source rate." };
 
 export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-movement-action-clip-gate-untraced", detail: "While an attack or "
   + "skill clip holds channel 0 the port plays no movement clip and only saves the yaw and resets elapsed move time, or adds to it while moving, as the "
@@ -75,7 +78,8 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "(+0x94c) (q1.json 0bbdaec3); the pose is not served, so the pawn stands (pose 1)." },
   { name: "pawn-swim-and-physics-0x12-paths-unported", detail: "Wet pawns (physics 3, flag +0x77c bit 0 clear) wait on SwimAttackWaitAnimName[w] "
     + "(+0x112c) in combat stance and SwimWaitAnimName[w] (+0x10ec) in pose 1, and UpdateMovementAnimation has separate swimming and physics 0x12 paths "
-    + "(q1.json 0bbdaec3, q2.json cff6a3a7); the client has no water physics, so the ground paths run." },
+    + "(q1.json 0bbdaec3, q2.json cff6a3a7); a Run[w] or Walk[w] that replaces SwimAnimName[w] on channel 0 tweens 0.4 instead of 0.1 "
+    + `(${runWalkRateAnswers} q4.json 55c00668). The client has no water physics, so the ground paths run and channel 0 never holds a swim clip.` },
   { name: "pawn-locomotion-handness-above-one-undecoded", detail: "A hand item of weapongrp handness above 1 leaves CurWeaponType unresolved (03-30), "
     + `except a sole handness 5 bow in the both-hands field, which gives WT_BOW 5 as bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (eq1-q1 d118bab8) `
     + "through CharInfo class IDs, and the UserInfo (+0x94 = 1, object IDs) path was not run live; so channel 0 keeps its current clip." },

@@ -2,6 +2,7 @@ import {
   drawSwordAttackAnimation, meleeAttackBowActionUnportedReason, readMeleeAttackOnAttack, type MeleeAttackAnimationChoice,
 } from "../assets/native/meleeAttackAnimationSelection";
 import { memoizedAnimationFamilyClipsOrReason } from "../assets/native/nativeAnimationFamilyClips";
+import { authoredAttackAnimationRateOfFamilyKey, type NativeAnimationRates } from "../assets/native/nativeProfileAnimationRates";
 import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
@@ -22,8 +23,6 @@ export interface MeleeAttackNamedGap {
   readonly name: string;
   readonly detail: string;
 }
-
-const servedAttackAnimRateUntilProfileReseal = null;
 
 const attackShotCountSource = "GetAtkShotNum 0x1062a110 (called at 0x10312b84) takes only the clip name, finds it through the pawn's mesh instance and "
   + "counts the clip's UAnimNotify_AttackShot notifies: -1 without a mesh instance, channel or animation object for the clip, 0 for none; "
@@ -96,6 +95,7 @@ export interface MeleeAttackAnimationOptions {
   readonly pawnPackage: AssetPackage;
   readonly weaponType: () => WeaponAnimTypeRead | null;
   readonly appRand: () => number;
+  readonly animationRates: NativeAnimationRates | undefined;
 }
 
 function loadedClipChoiceOrGap(choice: MeleeAttackAnimationChoice, isLoadedClip: (clip: string) => boolean): MeleeAttackAnimationChoice {
@@ -106,12 +106,15 @@ export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions)
   const families = memoizedAnimationFamilyClipsOrReason(options.pawnPackage, "melee-attack-families-unavailable");
   let attacks = 0, last: MeleeAttackAnimationChoice | null = null, lastPlayAnim: MeleeAttackClipPlay | null = null, action = idleMeleeAttackAction;
   let attackSpeedRate: number | null = null;
-  const playAnim = (clip: string, process: AttackPlayAnimProcess): MeleeAttackClipPlay => {
-    lastPlayAnim = { clip, pacing: attackPlayAnimPacing(process, servedAttackAnimRateUntilProfileReseal, attackSpeedRate) };
+  const playAnim = (choice: { readonly key: string; readonly clip: string }, process: AttackPlayAnimProcess): MeleeAttackClipPlay => {
+    const authoredAttackAnimRate = authoredAttackAnimationRateOfFamilyKey(options.animationRates, choice.key);
+    lastPlayAnim = { clip: choice.clip, pacing: attackPlayAnimPacing(process, authoredAttackAnimRate, attackSpeedRate) };
     return lastPlayAnim;
   };
-  const namedGaps = (): readonly MeleeAttackNamedGap[] => [attackAnimRateUnservedGap, ...(attackSpeedRate === null ? [attackSpeedRateUnservedGap] : []),
-    ...meleeAttackStandingGaps];
+  const attackAnimRateUnserved = () => options.animationRates === undefined
+    || (lastPlayAnim?.pacing.status === "unserved" && lastPlayAnim.pacing.missingInputs.includes(attackAnimRateUnservedGap.name));
+  const namedGaps = (): readonly MeleeAttackNamedGap[] => [...(attackAnimRateUnserved() ? [attackAnimRateUnservedGap] : []),
+    ...(attackSpeedRate === null ? [attackSpeedRateUnservedGap] : []), ...meleeAttackStandingGaps];
   return {
     runOnAttack(isLoadedClip) {
       attacks += 1;
@@ -120,14 +123,14 @@ export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions)
       const choice = onAttack.status === "throw" ? loadedClipChoiceOrGap(onAttack.choice, isLoadedClip) : onAttack;
       last = choice;
       action = meleeAttackActionAfterOnAttack(choice.status === "gap" ? choice : { status: "throw", choice });
-      return { action, clipToPlay: choice.status === "play" ? playAnim(choice.clip, "ranged") : null };
+      return { action, clipToPlay: choice.status === "play" ? playAnim(choice, "ranged") : null };
     },
     tickNativeActionProcess(tick) {
       let clipToPlay: MeleeAttackClipPlay | null = null;
       action = meleeAttackActionAfterNativeTick(action, tick, () => {
         const drawn = loadedClipChoiceOrGap(drawSwordAttackAnimation(families(), options.appRand, options.weaponType), tick.isLoadedClip);
         last = drawn;
-        if (drawn.status === "play") clipToPlay = playAnim(drawn.clip, "melee");
+        if (drawn.status === "play") clipToPlay = playAnim(drawn, "melee");
         return drawn;
       });
       return { action, clipToPlay };

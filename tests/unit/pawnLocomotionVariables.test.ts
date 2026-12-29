@@ -15,7 +15,7 @@ const locomotionClips = { walkClip: "Walk_Hand_MFighter", runClip: "Run_Hand_MFi
 const stationaryTick = (clip: string): PawnMovementTick => ({ deltaSeconds: .1, yawRadians: 0, channel: { clip, rate: 1, isLoadedClip: () => true } });
 
 function variablesOf(pawnPackage: AssetPackage, weaponType: () => WeaponAnimTypeRead | null) {
-  const locomotion = createPawnLocomotionAnimation({ pawnPackage, weaponType, runStart: () => npcRunsFromFirstTick });
+  const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage, weaponType, runStart: () => npcRunsFromFirstTick });
   const rows = pawnLocomotionVariables(locomotion, locomotionClips);
   return { locomotion, value: (name: string) => rows.find(row => row.name === name)!.value(), rows };
 }

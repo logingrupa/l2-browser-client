@@ -1,4 +1,5 @@
 import type { PawnLocomotionAnimation, PawnLocomotionAnimationInspection, PawnLocomotionPlayedSelection } from "../animation/pawnLocomotionAnimation";
+import { runWalkRateAnswers } from "../animation/pawnLocomotionNamedGaps";
 import { pawnAnimationRateText } from "../animation/pawnMovementAnimationRates";
 import type { NativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import { describePawnRunStart, pawnRunStartSource } from "../scene/world/movement/core/pawnRunStart";
@@ -25,9 +26,10 @@ function pawnClipRatesText({ rates }: PawnLocomotionAnimationInspection): string
     + `turn ${pawnAnimationRateText(rates.turn)}`;
 }
 
-const pawnClipRateSource = "UpdateMovementAnimation 0x10624cc0 (rea-in/20261204-run-wait-rw1 q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229): "
-  + "run = RunAnimRate[w] (+0x1180, 1 when 0) × moveMultiplier; walk = GetWalkAnimRate() × moveMultiplier; wait = moveMultiplier with tween 0.2; "
-  + "turn = moveMultiplier with tween 0.1. moveMultiplier is pawn +0x6b4, copied from the server's UserInfo User +0x1c4; a missing input plays the source rate.";
+const pawnClipRateSource = "UpdateMovementAnimation 0x10624cc0 (rea-in/20261204-run-wait-rw1 q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229; "
+  + `${runWalkRateAnswers} q4.json 55c00668): run = RunAnimRate[w] (+0x1180, 1 when 0) × moveMultiplier and walk = WalkAnimRate[w] (+0x1160, 1 when 0) `
+  + "× moveMultiplier, both with tween 0.1; wait = moveMultiplier with tween 0.2; turn = moveMultiplier with tween 0.1. RunAnimRate and WalkAnimRate "
+  + "come from the served profile animationRates; moveMultiplier is pawn +0x6b4, copied from the server's UserInfo User +0x1c4; a missing input plays the source rate.";
 
 const walkGaitSourceText: Readonly<Record<NonNullable<NativeLocomotionClips["walkSource"]>, string>> = {
   "profile-alias": "the profile walk alias (no null-Sound walk and run notify rows for this character: walking is silent)",

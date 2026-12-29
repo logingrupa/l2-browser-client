@@ -47,14 +47,15 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
   const { fighter, playerProfile, configuredPlayer } = inputs;
   const weaponAnimType = createEquippedWeaponAnimTypeFollower(inputs.handnessOfItem, meleeAttackWeaponTypeFailedReason);
   const locomotion = createPawnLocomotionAnimation({ pawnPackage: fighter, weaponType: () => weaponAnimType.current(),
-    runStart: () => inputs.runStartOf(localPlayerId) });
+    runStart: () => inputs.runStartOf(localPlayerId), animationRates: playerProfile.animationRates });
   const footstepDefinitions = nativeFootstepDefinitionsOf(fighter, {
     profileWalkFirstWalks: configuredPlayer.clips.walk === undefined ? [] : locomotion.selectableWalkClips(configuredPlayer.clips.walk),
     profileRunFirstRuns: locomotion.selectableRunClips(configuredPlayer.clips.run) });
   const locomotionClips = resolveNativeLocomotionClips(fighter, configuredPlayer.clips.run, footstepDefinitions, configuredPlayer.clips.walk);
   const specialAttackPreview = resolveNativeSpecialAttackPreview(playerProfile, inputs.actionCueCoverage);
   const rightHandBoneAnchor = resolveNativeCharacterBoneAnchor(playerProfile, fighter, "RightHandBone");
-  const meleeAttack = createMeleeAttackAnimation({ pawnPackage: fighter, appRand: inputs.appRand, weaponType: () => weaponAnimType.current() });
+  const meleeAttack = createMeleeAttackAnimation({ pawnPackage: fighter, appRand: inputs.appRand, weaponType: () => weaponAnimType.current(),
+    animationRates: playerProfile.animationRates });
   const profile: NativeCharacterProfile = { ...configuredPlayer, clips: { ...configuredPlayer.clips,
     ...(locomotionClips.walkClip ? { walk: locomotionClips.walkClip } : {}),
     ...(specialAttackPreview.clip ? { specialAttack: specialAttackPreview.clip } : {}),

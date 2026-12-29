@@ -135,3 +135,22 @@ export function requireAnimationRateAbsentValueReadAsOne(value: unknown, owner: 
     refuse(owner, `absent rate must be 0 read as 1 with ${animationRateRowAbsentReason}`);
   }
 }
+
+const attackFamilyKeyPattern = /^(Atk0[123])AnimName\[([0-9])\]$/;
+
+export function animationRateReadByGetter(authoredRate: number): number {
+  return authoredRate === 0 ? 1 : authoredRate;
+}
+
+export function authoredAnimationRateOfWeaponType(rates: NativeAnimationRates | undefined, array: ServedAnimationRateArrayName,
+  weaponType: number | null): number | null {
+  if (rates === undefined || weaponType === null || !Number.isSafeInteger(weaponType) || weaponType < 0 || weaponType >= servedAnimationRateWeaponTypeCount) return null;
+  const authoredRate = rates.arrays[array].values[weaponType];
+  return authoredRate === null || authoredRate === undefined ? null : Math.fround(authoredRate);
+}
+
+export function authoredAttackAnimationRateOfFamilyKey(rates: NativeAnimationRates | undefined, attackFamilyKey: string): number | null {
+  const parsed = attackFamilyKeyPattern.exec(attackFamilyKey);
+  if (parsed === null) throw new Error(`Attack family key ${attackFamilyKey} names no Atk01, Atk02 or Atk03AnimName weapon type slot.`);
+  return authoredAnimationRateOfWeaponType(rates, `${parsed[1] as "Atk01" | "Atk02" | "Atk03"}AnimRate`, Number(parsed[2]));
+}

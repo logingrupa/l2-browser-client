@@ -11,7 +11,9 @@ import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../src
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import {
+  nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, runFrameAfterHalfSecondTweenedInAtTenthOfSecond,
+} from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
@@ -39,7 +41,6 @@ const nativeActionFields = (meleeAttack: MeleeAttackAnimation) => {
 };
 const nativeTickFields = ({ action, attackState, targetHeld }: ThrowEndNativeTickRow) => ({ action, attackState, targetHeld });
 const waitTweenSeconds = 0.20000000298023224;
-const framesPerSecond = 60;
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
 const resolved = (weaponType: number): WeaponAnimTypeRead => ({ status: "resolved", weaponType });
@@ -52,11 +53,11 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     unlistedActorMaterialPrograms, undefined, undefined, clipPreview)(scene, entity);
     await visual.ready;
   };
-  const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ pawnPackage, weaponType: () => weaponTypeRead, appRand: () => 0 });
-  const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * framesPerSecond;
+  const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ animationRates: undefined, pawnPackage, weaponType: () => weaponTypeRead, appRand: () => 0 });
+  const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * nativeVisualFixtureFramesPerSecond;
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); weaponTypeRead = null;
-    locomotion = createPawnLocomotionAnimation({ pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead,
+    locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead,
       runStart: () => npcRunsFromFirstTick });
   });
   afterEach(() => { vi.restoreAllMocks(); visual.dispose(); scene.dispose(); engine.dispose(); });
@@ -120,12 +121,12 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.setState("run");
     visual.animation.update(0);
     visual.animation.update(.5);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     weaponTypeRead = resolved(1);
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: 0, looping: true });
     visual.animation.update(.5);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_1HS_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     visual.animation.setState("idle");
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_1HS_MFighter", frame: 0, looping: true });
@@ -365,7 +366,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.update(0);
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter" });
-    expect(visual.animation.playback?.frame).toBeCloseTo(frameAfterWaitTween(.5, 1.5) + .5 * framesPerSecond, 4);
+    expect(visual.animation.playback?.frame).toBeCloseTo(frameAfterWaitTween(.5, 1.5) + .5 * nativeVisualFixtureFramesPerSecond, 4);
   });
 
   it("keeps the current sequence for the WT_THROW None names and while the weapon type is a gap", async () => {
@@ -377,13 +378,13 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     weaponTypeRead = resolved(6);
     visual.animation.setState("idle");
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     weaponTypeRead = { status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" };
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     visual.animation.setState("run");
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     expect(locomotion.inspection().run).toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
   });
 

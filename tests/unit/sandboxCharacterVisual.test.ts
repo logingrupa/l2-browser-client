@@ -19,6 +19,7 @@ import { fixturePlayerProfile, modelArchiveFixture, serveStoreFiles } from "../s
 import { catalogWith } from "../support/nativeCatalogIndexFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { servedWeapongrpRowOfItem } from "../fixtures/weaponAttachFixture";
+import { servedMFighterAnimationRates } from "../fixtures/servedAnimationRatesFixture";
 
 const loadedProfileId = "character-0";
 const loadedAppearanceId = `native-player:${loadedProfileId}`;
@@ -107,6 +108,14 @@ describe("spawn-character presentation through the catalog index", () => {
     expect(registered.weaponAttach).toEqual({ rowOfItem: servedWeapongrpRowOfItem,
       collision: { collisionRadius: characterOneProfile.collisionRadius, collisionHeight: characterOneProfile.collisionHeight } });
     expect(typeof registered.asset).toBe("function");
+    expect(registered).not.toHaveProperty("animationRates");
+  });
+
+  it("registers the served animationRates of a profile that carries them for its spawned characters", () => {
+    const sources = { ...characterAppearanceSources(), playerProfiles: new Map([[characterOneProfile.id,
+      { ...characterOneProfile, animationRates: servedMFighterAnimationRates }]]) };
+    sandboxCharacterAppearances(sources)({ chargrpIndex: 1, playerProfileId: "character-1", catalogId: "character-model:1" });
+    expect(sources.characterProfiles.get("native-player:character-1")?.animationRates).toBe(servedMFighterAnimationRates);
   });
 
   it("loads the served profile model on spawn and checks it against the profile", async () => {

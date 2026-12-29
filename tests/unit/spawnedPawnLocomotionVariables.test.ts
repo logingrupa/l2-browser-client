@@ -6,7 +6,7 @@ import type { SpawnedPawnLocomotionInspection } from "../../src/runtime/spawnedP
 import { spawnedPawnLocomotionSummary, spawnedPawnLocomotionVariables } from "../../src/runtime/spawnedPawnLocomotionVariables";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterRunAndWaitReferences } from "./support/nativeAnimationFamiliesFixture";
 
-const swordsmanLocomotion = createPawnLocomotionAnimation({ pawnPackage: packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterRunAndWaitReferences)),
+const swordsmanLocomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterRunAndWaitReferences)),
   weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick });
 swordsmanLocomotion.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: null, rate: 1, isLoadedClip: () => true } });
 const inspections: readonly SpawnedPawnLocomotionInspection[] = [
