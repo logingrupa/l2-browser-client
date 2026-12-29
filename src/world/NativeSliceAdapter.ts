@@ -1,8 +1,9 @@
 import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
-import { commandRejectedEvent, createSpawnedCharacterEntity, createSpawnedNpcEntity, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip,
+import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip,
   isCastableSkillCommand, isLineageIdentifier, lifeStateEvent, reportedPositionRejectionReason, resolveAttackTarget, skillCastEvent,
   unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
+import { createSpawnedCharacterEntity, createSpawnedNpcEntity, moveTypeChange, spawnAppearanceRejectionReason } from "./sandboxSpawnedEntities";
 import { skillHitTimeReadFailedReason, skillHitTimeSourceAbsent, type SkillHitTimeOfCast } from "./sandboxSkillHitTime";
 import { requireServerGameMinutes } from "./serverGameMinutes";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, worldPositionToSource, worldYawToSourceHeading, type WorldPosition } from "./sourceFrame";
@@ -14,6 +15,8 @@ type CannotMoveCommand = Extract<WorldCommand, { readonly type: "cannot-move" }>
 type TeleportLocalCommand = Extract<WorldCommand, { readonly type: "teleport-local" }>;
 type MoveLocalCommand = Extract<WorldCommand, { readonly type: "move-local" }>;
 type AttackCommand = Extract<WorldCommand, { readonly type: "attack" }>;
+type SpawnNpcCommand = Extract<WorldCommand, { readonly type: "spawn-npc" }>;
+type SpawnCharacterCommand = Extract<WorldCommand, { readonly type: "spawn-character" }>;
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 export type SpawnCollisionOfEntity = (entity: WorldEntity) => SourceCollisionCylinder | null;
 export type ServedNpcNameOfId = (npcId: number) => string | null;
@@ -176,6 +179,12 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       case "set-locomotion":
         if (player) this.setLocomotion(player, command.mode);
         break;
+      case "set-move-type": {
+        const { event, changedEntity } = moveTypeChange(this.entities, command);
+        if (changedEntity) this.entities.set(changedEntity.id, changedEntity);
+        this.emit(event);
+        break;
+      }
       case "set-health": {
         const entity = this.entities.get(command.entityId);
         const healthChanged = entity ? entityWithClampedHealth(entity, command.health) : null;
@@ -189,10 +198,10 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         }
         break;
       case "spawn-npc":
-        if (player) this.spawnNpc(player, command.npcId);
+        if (player) this.spawnNpc(player, command);
         break;
       case "spawn-character":
-        if (player) this.spawnCharacter(player, command.characterTemplateIndex);
+        if (player) this.spawnCharacter(player, command);
         break;
       case "equip-item": {
         const equippedEntity = entityWithEquippedItem(this.entities, command);
@@ -358,17 +367,22 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.sandboxSpawnPlacementOrdinal += 1;
     return { x: player.position.x + sandboxActorSpacingMetres * this.sandboxSpawnPlacementOrdinal, y: player.position.y, z: player.position.z };
   }
-  private spawnNpc(player: WorldEntity, npcId: number): void {
-    if (!isLineageIdentifier(npcId)) return;
+  private spawnNpc(player: WorldEntity, command: SpawnNpcCommand): void {
+    if (!isLineageIdentifier(command.npcId) || this.rejectedSpawnAppearance(command)) return;
     const position = this.nextSandboxSpawnPosition(player);
     this.spawnedNpcCount += 1;
-    this.addSpawnedEntity(createSpawnedNpcEntity(npcId, this.spawnedNpcCount, position, this.servedNpcName(npcId)));
+    this.addSpawnedEntity(createSpawnedNpcEntity(command, this.spawnedNpcCount, position, this.servedNpcName(command.npcId)));
   }
-  private spawnCharacter(player: WorldEntity, characterTemplateIndex: number): void {
-    if (!isLineageIdentifier(characterTemplateIndex)) return;
+  private spawnCharacter(player: WorldEntity, command: SpawnCharacterCommand): void {
+    if (!isLineageIdentifier(command.characterTemplateIndex) || this.rejectedSpawnAppearance(command)) return;
     const position = this.nextSandboxSpawnPosition(player);
     this.spawnedCharacterCount += 1;
-    this.addSpawnedEntity(createSpawnedCharacterEntity(characterTemplateIndex, this.spawnedCharacterCount, position));
+    this.addSpawnedEntity(createSpawnedCharacterEntity(command, this.spawnedCharacterCount, position));
+  }
+  private rejectedSpawnAppearance(command: SpawnNpcCommand | SpawnCharacterCommand): boolean {
+    const rejectionReason = spawnAppearanceRejectionReason(command);
+    if (rejectionReason) this.emit(commandRejectedEvent(command.type, rejectionReason));
+    return rejectionReason !== null;
   }
   private addSpawnedEntity(entity: WorldEntity): void {
     this.entities.set(entity.id, entity);

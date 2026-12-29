@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import type { PawnWaitType, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import type { LocomotionMode, PawnWaitType, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import type { SourcePosition } from "../../src/world/sourceFrame";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
@@ -21,7 +21,7 @@ describe("GameWorldAdapter contract", () => {
       | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc"
       | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "set-health" | "attack" | "set-auto-attack" | "spawn-character" | "play-clip"
       | "report-position" | "cannot-move" | "teleport-local" | "set-server-time" | "set-environment-ssq-info" | "set-environment-red-sky"
-      | "set-wait-type" | "die" | "revive"
+      | "set-wait-type" | "die" | "revive" | "set-move-type"
     >();
     expectTypeOf<Extract<WorldCommand, { readonly type: "teleport-local" }>>()
       .toEqualTypeOf<{ readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }>();
@@ -32,7 +32,13 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<Extract<WorldCommand, { readonly type: "set-environment-red-sky" }>>()
       .toEqualTypeOf<{ readonly type: "set-environment-red-sky"; readonly timeoutSeconds: number }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "spawn-character" }>>()
-      .toEqualTypeOf<{ readonly type: "spawn-character"; readonly characterTemplateIndex: number }>();
+      .toEqualTypeOf<{ readonly type: "spawn-character"; readonly characterTemplateIndex: number; readonly locomotion?: LocomotionMode }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "spawn-npc" }>>().toEqualTypeOf<{ readonly type: "spawn-npc"; readonly npcId: number;
+      readonly rightHandItemId?: number; readonly leftHandItemId?: number; readonly locomotion?: LocomotionMode }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "set-move-type" }>>()
+      .toEqualTypeOf<{ readonly type: "set-move-type"; readonly entityId: string; readonly mode: LocomotionMode }>();
+    expectTypeOf<Extract<WorldEvent, { readonly type: "change-move-type" }>>()
+      .toEqualTypeOf<{ readonly type: "change-move-type"; readonly entityId: string; readonly mode: LocomotionMode }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "attack" }>>()
       .toEqualTypeOf<{ readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "set-auto-attack" }>>().toEqualTypeOf<{ readonly type: "set-auto-attack"; readonly active: boolean }>();
@@ -44,7 +50,7 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<WorldEvent["type"]>().toEqualTypeOf<
       | "spawn" | "update" | "despawn" | "skill-cast" | "attack" | "auto-attack-start" | "auto-attack-stop"
       | "command-rejected" | "server-time" | "environment-ssq-info" | "environment-red-sky" | "move" | "stop" | "correct" | "teleport"
-      | "change-wait-type" | "die" | "revive"
+      | "change-wait-type" | "die" | "revive" | "change-move-type"
     >();
   });
 

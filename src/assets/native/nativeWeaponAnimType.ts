@@ -1,4 +1,5 @@
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
+import { bothHandsEquipmentSlot, leftHandEquipmentSlot, rightHandEquipmentSlot } from "../../world/handEquipmentSlots";
 import { equippedBodyPartItemIds } from "./equippedBodyPartItemIds";
 import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "./weapongrpHandness";
@@ -10,10 +11,7 @@ const weaponRecordTag = 0;
 const shieldHandness = 0;
 const oneHandedHandness = 1;
 const bowHandness = 5;
-const rightHandSlot: BodyPartEquipmentSlot = "body-part:7";
-const leftHandSlot: BodyPartEquipmentSlot = "body-part:8";
-const bothHandsSlot: BodyPartEquipmentSlot = "body-part:14";
-const weaponHandSlots: ReadonlySet<BodyPartEquipmentSlot> = new Set([rightHandSlot, leftHandSlot, bothHandsSlot]);
+const weaponHandSlots: ReadonlySet<BodyPartEquipmentSlot> = new Set([rightHandEquipmentSlot, leftHandEquipmentSlot, bothHandsEquipmentSlot]);
 
 export interface EquippedHandSlotItem {
   readonly slot: BodyPartEquipmentSlot;
@@ -34,9 +32,9 @@ function handSlotHandnessKey(handnessBySlot: readonly HandSlotHandness[]): strin
 
 const decodedHandSlotCombinations: readonly DecodedHandSlotCombination[] = [
   ...[...weaponHandSlots].map(slot => ({ handnessBySlot: [[slot, oneHandedHandness]] as const, weaponType: oneHandedWeaponType })),
-  { handnessBySlot: [[leftHandSlot, shieldHandness]], weaponType: oneHandedWeaponType },
-  { handnessBySlot: [[bothHandsSlot, bowHandness]], weaponType: bowWeaponType },
-  { handnessBySlot: [[rightHandSlot, oneHandedHandness], [leftHandSlot, shieldHandness]], weaponType: oneHandedWeaponType },
+  { handnessBySlot: [[leftHandEquipmentSlot, shieldHandness]], weaponType: oneHandedWeaponType },
+  { handnessBySlot: [[bothHandsEquipmentSlot, bowHandness]], weaponType: bowWeaponType },
+  { handnessBySlot: [[rightHandEquipmentSlot, oneHandedHandness], [leftHandEquipmentSlot, shieldHandness]], weaponType: oneHandedWeaponType },
 ];
 
 const weaponTypeOfHandSlotHandness: ReadonlyMap<string, number> = new Map(decodedHandSlotCombinations
@@ -55,7 +53,7 @@ export interface EquippedHandFieldItems {
 
 export function equippedHandFieldItems(equipment: WorldEntity["equipment"]): EquippedHandFieldItems {
   const items = equippedHandSlotItems(equipment), itemIn = (slot: BodyPartEquipmentSlot) => items.find(item => item.slot === slot) ?? null;
-  return { rightHand: itemIn(rightHandSlot), leftHand: itemIn(leftHandSlot), bothHands: itemIn(bothHandsSlot) };
+  return { rightHand: itemIn(rightHandEquipmentSlot), leftHand: itemIn(leftHandEquipmentSlot), bothHands: itemIn(bothHandsEquipmentSlot) };
 }
 
 export function isWeaponHandSlot(slot: BodyPartEquipmentSlot): boolean {

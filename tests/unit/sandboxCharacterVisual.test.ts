@@ -12,7 +12,7 @@ import type { NativeCharacterProfile } from "../../src/assets/native/NativeChara
 import { sandboxCharacterAppearances } from "../../src/runtime/sandboxCharacterAppearances";
 import { resolveSandboxCharacterPresentation, sandboxCharacterVisualFactory } from "../../src/runtime/sandboxCharacterVisual";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import { createSpawnedCharacterEntity } from "../../src/world/sandboxCommands";
+import { createSpawnedCharacterEntity } from "../../src/world/sandboxSpawnedEntities";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { installMiniDom, type FakeElement, type MiniDom } from "./support/miniDom";
 import { fixturePlayerProfile, modelArchiveFixture, serveStoreFiles } from "../support/nativeActorCatalogFixtures";
@@ -72,8 +72,8 @@ describe("spawn-character presentation through the catalog index", () => {
   it("gives template index 3 without a character:3 record a label-only marker, and two spawns two markers", () => {
     const nextFactory = nextFactoryDouble();
     const factory = sandboxCharacterVisualFactory(catalogIndexOver(characterLookups), nextFactory, appearanceOfCharacterRecord);
-    const first = factory(scene, createSpawnedCharacterEntity(3, 1, origin));
-    const second = factory(scene, createSpawnedCharacterEntity(3, 2, origin));
+    const first = factory(scene, createSpawnedCharacterEntity({ type: "spawn-character", characterTemplateIndex: 3 }, 1, origin));
+    const second = factory(scene, createSpawnedCharacterEntity({ type: "spawn-character", characterTemplateIndex: 3 }, 2, origin));
     expect(nextFactory).not.toHaveBeenCalled();
     for (const visual of [first, second]) {
       expect(visual.root.getChildMeshes()).toHaveLength(0);
@@ -87,7 +87,7 @@ describe("spawn-character presentation through the catalog index", () => {
 
   it("resolves template index 0 to character:0 and hands it to the native factory with the loaded player appearance", () => {
     const nextFactory = nextFactoryDouble();
-    const entity = createSpawnedCharacterEntity(0, 1, origin);
+    const entity = createSpawnedCharacterEntity({ type: "spawn-character", characterTemplateIndex: 0 }, 1, origin);
     const visual = sandboxCharacterVisualFactory(catalogIndexOver(characterLookups), nextFactory, appearanceOfCharacterRecord)(scene, entity);
     expect(nextFactory).toHaveBeenCalledOnce();
     expect(nextFactory.mock.calls[0]![1]).toEqual({ ...entity, appearanceId: loadedAppearanceId });
@@ -149,7 +149,7 @@ describe("spawn-character presentation through the catalog index", () => {
     const nextFactory = nextFactoryDouble();
     const factory = sandboxCharacterVisualFactory(catalogIndexOver([]), nextFactory, appearanceOfCharacterRecord);
     for (const templateIndex of [0, 1, 7]) {
-      const visual = factory(scene, createSpawnedCharacterEntity(templateIndex, 1, origin));
+      const visual = factory(scene, createSpawnedCharacterEntity({ type: "spawn-character", characterTemplateIndex: templateIndex }, 1, origin));
       expect(visual.missingAssetDiagnostic).toBe(`character:${templateIndex} not in catalog`);
       visual.dispose();
     }
