@@ -20,7 +20,7 @@ import { orientedSpriteHalfAxes, realProjectionNormal } from "../../src/effects/
 import { readSlotVector } from "../../src/effects/particles/sim/particleState";
 import { createRandomStream, deriveStreamSeed } from "../../src/shared/random";
 import { sourcePositionToWorld, worldPositionToSource } from "../../src/world/sourceFrame";
-import { syntheticEffectGlb, syntheticEffectPng, syntheticEffectTriangle, type SyntheticEffectGlbOptions } from "../support/syntheticEffectModel";
+import { syntheticEffectGlb, syntheticEffectPng, syntheticEffectModelGeometry, type SyntheticEffectGlbOptions } from "../support/syntheticEffectModel";
 
 const classDefaults = JSON.parse(readFileSync("tests/fixtures/particles/synthetic-class-defaults.json", "utf8")) as Record<string, Record<string, unknown>>;
 
@@ -57,7 +57,7 @@ async function fixture(options: SyntheticEffectGlbOptions & { sprite?: boolean; 
       ...options.atlas ? { TextureUSubdivisions: 2, TextureVSubdivisions: 2, SubdivisionStart: 2, SubdivisionEnd: 3 } : {},
       ...options.effectiveOverrides,
     }, bindings: { mesh: options.sprite ? null : model, texture: options.sprite ? texture : inheritedTexture,
-      primitiveMaterials: options.sprite ? [] : Array.from({ length: options.primitives ?? 1 }, (_, primitiveIndex) => ({ meshIndex: 0, primitiveIndex,
+      primitiveMaterials: options.sprite ? [] : Array.from({ length: options.primitiveCount ?? 1 }, (_, primitiveIndex) => ({ meshIndex: 0, primitiveIndex,
         materialIndex: primitiveIndex, nativeSourceReference: texture.object, textureResourceKey: texture.assetId })) } };
   const textureGraph = next ? [{ object: texture.object, animationProperties: { AnimNext: { object: next.object }, MaxFrameRate: 10 } }] : [];
   const bundle: EffectBundle = { manifestSha256: "a".repeat(64), manifest: { schemaVersion: 1, kind: "native-effect-components", components: [component], resources,
@@ -86,11 +86,11 @@ describe("simulator-driven effect component", () => {
     const owner = await loadEffectComponent(value.scene, value.bundle, value.component, value.signal.signal);
     expect(owner.root.parent).toBeNull(); expect(owner.root.isEnabled()).toBe(false);
     expect(owner.meshes).toHaveLength(1); expect(owner.meshes[0]!.isPickable).toBe(false); expect(owner.meshes[0]!.isVisible).toBe(false);
-    const authored = Matrix.Translation(...syntheticEffectTriangle.meshTranslation).multiply(Matrix.Compose(Vector3.FromArray(syntheticEffectTriangle.rootScale),
-      syntheticEffectTriangle.rootRotation, Vector3.FromArray(syntheticEffectTriangle.rootTranslation)));
-    const baked = [0, 1, 2].flatMap(vertex => Vector3.TransformCoordinates(Vector3.FromArray(syntheticEffectTriangle.positions, vertex * 3), authored).asArray());
+    const authored = Matrix.Translation(...syntheticEffectModelGeometry.meshTranslation).multiply(Matrix.Compose(Vector3.FromArray(syntheticEffectModelGeometry.rootScale),
+      syntheticEffectModelGeometry.rootRotation, Vector3.FromArray(syntheticEffectModelGeometry.rootTranslation)));
+    const baked = [0, 1, 2].flatMap(vertex => Vector3.TransformCoordinates(Vector3.FromArray(syntheticEffectModelGeometry.positions, vertex * 3), authored).asArray());
     close(Array.from(owner.meshes[0]!.getVerticesData("position")!), baked);
-    expect(Array.from(owner.meshes[0]!.getVerticesData("uv")!)).toEqual(syntheticEffectTriangle.uv);
+    expect(Array.from(owner.meshes[0]!.getVerticesData("uv")!)).toEqual(syntheticEffectModelGeometry.uv);
     expect(value.data.get(value.model.file)).toEqual(bytes);
     expect(owner.meshes[0]!.metadata).toEqual({ nativeEmitterOrdinal: 2 });
     expect(owner.meshes[0]!.alphaIndex).toBe(Number.MAX_VALUE);
@@ -121,7 +121,7 @@ describe("simulator-driven effect component", () => {
   });
 
   it("gives every primitive its own library material bound to the primitive PNG instead of inherited Engine.S_Emitter", async () => {
-    const value = await fixture({ primitives: 2 });
+    const value = await fixture({ primitiveCount: 2 });
     const owner = await loadEffectComponent(value.scene, value.bundle, value.component, value.signal.signal);
     expect(owner.meshes).toHaveLength(2); expect(owner.materials).toHaveLength(2);
     expect(owner.meshes.map(mesh => mesh.material)).toEqual(owner.materials.map(binding => binding.material));

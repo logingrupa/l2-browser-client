@@ -6,7 +6,7 @@ Rated on 2026-11-08 at the start of Phase 1. Covers every entry under `artifacts
 
 - Status: current (live input or evidence for a requirement, code, test or current doc), superseded (a later folder, doc or code replaced it), moot (the question no longer matters under a locked decision), orphan (nothing cites it and it has no conclusion).
 - Soundness: sound (conclusions backed by evidence inside it), partly-sound (some backed, or partial and failed runs), unsupported (claims or dumps with no evidence or conclusion), contradicted (later evidence or a decision contradicts it).
-- Location: in place (`artifacts/native-parity/research/<name>` in the main checkout), deleted (removed from the repo by the owner), archived (moved to `C:\laragon\l2b-research-archive\2026-11-08\<name>`, same name; `MOVED.json` there lists original paths for a restore), tracked (in this repo).
+- Location: in place (`artifacts/native-parity/research/<name>` in the main checkout), deleted (removed from the repo by the owner), archived (moved to `C:\laragon\l2b-research-archive\2026-11-08\<name>`, same name; `MOVED.json` there lists original paths for a restore), tracked (in this repo), cold (moved with the main checkout's `artifacts/native-parity` on 2026-11-30, now under `D:/l2b-cold/l2-browser-client-main/artifacts-20261130/native-parity/research/<name>`, same name).
 
 ## Archive rule
 
@@ -16,7 +16,7 @@ An entry moved to the archive when it was not current and no tracked code, test,
 
 - Entries: 82. Current 61, superseded 13, moot 5, orphan 3.
 - Sound 66, partly-sound 11, unsupported 4, contradicted 1.
-- Archived 17, in place 62, tracked 2, deleted 1.
+- Archived 17, in place 61, cold 1, tracked 2, deleted 1.
 
 ## Entries
 
@@ -66,7 +66,7 @@ An entry moved to the archive when it was not current and no tracked code, test,
 | native-human-special-attack-20261107 | current | sound | no | in place | REPORT.md: 4 final hardware cases pass and the cue proof is pinned (DIRECT_SPECIAL_CUES SHA-256 8456...); 131+79 tests pass. Cited by docs/NATIVE_AUDIO.md, docs/NATIVE_POWER_STRIKE.md, docs/VERIFICATION.md. Baseline for POL-02 specialized attack sounds. |
 | native-location | current | sound | no (the nativeFlameBillboards.ts hit is an unrelated string) | in place | README.md: PlayerStart10 selected through NavigationPointList plus the GameInfo rating (decompiled scripts and INI hashes retained), stated as conditional, not observed live. Cited in docs/NATIVE_WORLD.md and genericity audit step C01 (WORLD-01, WORLD-05). |
 | native-placement-audio-20261107 | current | sound | yes: recipes/native-stepsound-surfaces.json:50 | in place | REPORT.md: 8 placements, 24 slots, 3 WAVs byte-identical to the UAX payload; verification.json, two byte-identical bundles, 26/27 tests. Live input for WORLD-02; cited by docs/NATIVE_AUDIO.md, docs/VERIFICATION.md, docs/ASSET_PIPELINE.md. |
-| native-power-strike-components-20261107 | current | sound | yes: tests/unit/nativeEffectComponents.test.ts:8, nativeEffectRetained.test.ts:12 | in place | REPORT.md: staged component manifest 82e36ae7 (6 components, 14 files) is the live effectComponents entry; all 248 source files preserved. Power Strike evidence for POL-01. About 581 MB. |
+| native-power-strike-components-20261107 | current | sound | yes: tests/support/retainedPowerStrikeComponents.ts:5, read by nativeEffectComponents.test.ts and nativeEffectRetained.test.ts | cold: `D:/l2b-cold/l2-browser-client-main/artifacts-20261130/native-parity/research/native-power-strike-components-20261107` (manifest 82e36ae7 checked there 2026-12-29); the retained cases skip with a named reason until it is copied back | REPORT.md: staged component manifest 82e36ae7 (6 components, 14 files) is the live effectComponents entry; all 248 source files preserved. Power Strike evidence for POL-01. About 581 MB. |
 | native-power-strike-effect-preview-20261107 | current | sound | no | in place | REPORT.md pins manifest and effect-source SHA-256s; EFFECT_READINESS.json reproduced byte-identically by an independent run. Cited by docs/ASSET_PIPELINE.md, docs/NATIVE_POWER_STRIKE.md. |
 | native-power-strike-init-20261107 | current | sound | no | in place | REPORT.md: timed init preview with 288 checks, dist hash in build.log, four hardware cases in browser/BROWSER_RECEIPT.json, PRESERVATION.json. Particle timing labelled browser policy, not native behaviour. docs/NATIVE_POWER_STRIKE.md (ACT-06, POL-01). |
 | native-power-strike-shot-20261107 | current | sound | comment only: src/effects/nativePowerStrikeSource.ts:46 | in place | source/REPORT.md, CONTRACT.json and POLAR_COMPARISON.json check 50 input hashes; timeline/REPORT.md and VALIDATION.json back the shot timeline (35 tests). Kept current by ACT-06 and POL-01 Power Strike case. |

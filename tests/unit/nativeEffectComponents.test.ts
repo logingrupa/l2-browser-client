@@ -1,22 +1,18 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectFrames, loadNativeEffectComponents, parseEffectManifest, type EffectManifest, type EffectResource } from "../../src/effects/nativeEffectComponents";
+import { retainedPowerStrikeAbsentReason, retainedPowerStrikeManifestPath, retainedPowerStrikeManifestPresent, retainedPowerStrikeStageDirectory } from "../support/retainedPowerStrikeComponents";
 
-const retainedSourceDerivedStageDirectory = resolve("artifacts/native-parity/research/native-power-strike-components-20261107/staging/output/82e36ae7305abade2520dba335839c7422d878e6c07caa95323b47f7626f0afd");
-const retainedManifestPath = resolve(retainedSourceDerivedStageDirectory, "manifest.json");
-const retainedResearchOutputPresent = existsSync(retainedManifestPath);
-const retainedResearchOutputAbsentReason = `needs the gitignored retained Power Strike research output at ${retainedManifestPath}`;
 let retainedBytes: Uint8Array;
 let retained: EffectManifest;
 beforeAll(async () => {
-  if (!retainedResearchOutputPresent) return;
-  retainedBytes = new Uint8Array(await readFile(retainedManifestPath));
+  if (!retainedPowerStrikeManifestPresent) return;
+  retainedBytes = new Uint8Array(await readFile(retainedPowerStrikeManifestPath));
   retained = JSON.parse(new TextDecoder().decode(retainedBytes)) as EffectManifest;
 });
-beforeEach(context => { context.skip(!retainedResearchOutputPresent, retainedResearchOutputAbsentReason); });
+beforeEach(context => { context.skip(!retainedPowerStrikeManifestPresent, retainedPowerStrikeAbsentReason); });
 const targetId = "interlude:skill:3:level:1:raw-source-dispatch";
 const sha256Hex = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const encodeJson = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
@@ -114,7 +110,7 @@ describe("optional effect metadata and lazy resource loading", () => {
     const { bundle, fetcher, files, entry, prefix } = await loadServedEffectComponents({ protocol }); expect(bundle).not.toBeNull();
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`${prefix}l2/catalog.json`, `${prefix}${entry.manifest.slice(1)}`]);
     const resource = Object.values(bundle!.manifest.resources).find(row => row.file.endsWith(".png"))!;
-    const bytes = new Uint8Array(await readFile(resolve(retainedSourceDerivedStageDirectory, resource.file)));
+    const bytes = new Uint8Array(await readFile(resolve(retainedPowerStrikeStageDirectory, resource.file)));
     const request = `${prefix}l2/effects/${bundle!.manifestSha256}/${resource.file}`; files.set(request, bytes);
     expect(await bundle!.readResource(resource, liveSignal())).toEqual(bytes);
     expect(fetcher.mock.calls.at(-1)?.[0]).toBe(request);
@@ -133,7 +129,7 @@ describe("optional effect metadata and lazy resource loading", () => {
   });
   it("rejects a forged source-object descriptor before fetching bytes, even if the payload hash/path are owned", async () => {
     const { bundle, files, fetcher } = await loadServedEffectComponents(), canonical = Object.values(bundle!.manifest.resources).find(row => row.file.endsWith(".png"))!;
-    files.set(`/l2/effects/${bundle!.manifestSha256}/${canonical.file}`, new Uint8Array(await readFile(resolve(retainedSourceDerivedStageDirectory, canonical.file))));
+    files.set(`/l2/effects/${bundle!.manifestSha256}/${canonical.file}`, new Uint8Array(await readFile(resolve(retainedPowerStrikeStageDirectory, canonical.file))));
     const forged: EffectResource = { ...canonical, object: "Invented.SubstitutedSource" };
     const before = fetcher.mock.calls.length;
     await expect(Promise.resolve().then(() => bundle!.readResource(forged, liveSignal())).then(() => "unexpected accepted source identity"))
@@ -153,7 +149,7 @@ describe("optional effect metadata and lazy resource loading", () => {
   });
   it("rejects a resource body that completes after cancellation without publishing stale bytes", async () => {
     const { bundle } = await loadServedEffectComponents(), resource = Object.values(bundle!.manifest.resources).find(row => row.file.endsWith(".png"))!;
-    const bytes = new Uint8Array(await readFile(resolve(retainedSourceDerivedStageDirectory, resource.file))), controller = new AbortController(), reason = Error("component disposed");
+    const bytes = new Uint8Array(await readFile(resolve(retainedPowerStrikeStageDirectory, resource.file))), controller = new AbortController(), reason = Error("component disposed");
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, arrayBuffer: async () => { controller.abort(reason); return bytes.buffer; } })));
     await expect(bundle!.readResource(resource, controller.signal)).rejects.toBe(reason);
   });

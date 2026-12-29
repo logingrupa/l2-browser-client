@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -15,13 +15,11 @@ import { loadEffectComponent } from "../../src/effects/loadEffectComponent";
 import { createEmitterSimulation } from "../../src/effects/particles/sim/emitterActor";
 import { parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { createRandomStream, deriveStreamSeed } from "../../src/shared/random";
+import { retainedPowerStrikeAbsentReason, retainedPowerStrikeManifestPath, retainedPowerStrikeManifestPresent, retainedPowerStrikeManifestSha256, retainedPowerStrikeStageDirectory } from "../support/retainedPowerStrikeComponents";
 import { syntheticEffectGlb, syntheticEffectPng } from "../support/syntheticEffectModel";
 
 const alphaModeByDrawStyle: Readonly<Record<number, string>> = { 3: "ALPHA_ONEONE", 6: "ALPHA_SCREENMODE" };
-const retainedManifestSha256 = "82e36ae7305abade2520dba335839c7422d878e6c07caa95323b47f7626f0afd";
-const retainedDirectory = `artifacts/native-parity/research/native-power-strike-components-20261107/staging/output/${retainedManifestSha256}`;
-const retainedManifestPath = `${retainedDirectory}/manifest.json`;
-const retainedManifestBytes = existsSync(retainedManifestPath) ? readFileSync(retainedManifestPath) : null;
+const retainedManifestBytes = retainedPowerStrikeManifestPresent ? readFileSync(retainedPowerStrikeManifestPath) : null;
 const syntheticClassDefaults = JSON.parse(readFileSync("tests/fixtures/particles/synthetic-class-defaults.json", "utf8")) as Record<string, Record<string, unknown>>;
 
 async function expectComponentPlaysWithoutMutatingRecords(bundle: EffectBundle, component: EffectComponent) {
@@ -82,8 +80,8 @@ async function syntheticRetainedEffectBundle(): Promise<EffectBundle> {
 }
 
 function retainedEffectBundle(manifestBytes: Buffer): EffectBundle {
-  return { manifest: parseEffectManifest(JSON.parse(manifestBytes.toString("utf8"))), manifestSha256: retainedManifestSha256, readResource: async (resource, signal) => {
-    signal.throwIfAborted(); const bytes = new Uint8Array(await readFile(resolve(retainedDirectory, resource.file))); signal.throwIfAborted(); return bytes;
+  return { manifest: parseEffectManifest(JSON.parse(manifestBytes.toString("utf8"))), manifestSha256: retainedPowerStrikeManifestSha256, readResource: async (resource, signal) => {
+    signal.throwIfAborted(); const bytes = new Uint8Array(await readFile(resolve(retainedPowerStrikeStageDirectory, resource.file))); signal.throwIfAborted(); return bytes;
   } };
 }
 
@@ -94,12 +92,12 @@ describe("synthetic effect components render through the simulator and the UE2 p
     expectComponentPlaysWithoutMutatingRecords(syntheticBundle, component));
 });
 
-describe.skipIf(retainedManifestBytes === null)(
-  `retained Power Strike components render through the simulator and the UE2 particle material, skipped while manifest ${retainedManifestSha256} is absent at ${retainedManifestPath}`, () => {
-    const retainedBundle = retainedManifestBytes === null ? null : retainedEffectBundle(retainedManifestBytes);
-    it("reads the manifest whose sha256 is the retained bundle identity", () => {
-      expect(createHash("sha256").update(retainedManifestBytes ?? new Uint8Array()).digest("hex")).toBe(retainedManifestSha256);
-    });
-    it.each(retainedBundle === null ? [] : retainedBundle.manifest.components.map(component => ({ object: component.object, bundle: retainedBundle, component })))(
-      "plays $object without mutating source records", ({ bundle, component }) => expectComponentPlaysWithoutMutatingRecords(bundle, component));
+describe("retained Power Strike components render through the simulator and the UE2 particle material", () => {
+  beforeEach(context => { context.skip(!retainedPowerStrikeManifestPresent, retainedPowerStrikeAbsentReason); });
+  const retainedBundle = retainedManifestBytes === null ? null : retainedEffectBundle(retainedManifestBytes);
+  it("reads the manifest whose sha256 is the retained bundle identity", () => {
+    expect(createHash("sha256").update(retainedManifestBytes ?? new Uint8Array()).digest("hex")).toBe(retainedPowerStrikeManifestSha256);
   });
+  it.each(retainedBundle === null ? [] : retainedBundle.manifest.components.map(component => ({ object: component.object, bundle: retainedBundle, component })))(
+    "plays $object without mutating source records", ({ bundle, component }) => expectComponentPlaysWithoutMutatingRecords(bundle, component));
+});
