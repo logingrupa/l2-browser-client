@@ -92,42 +92,6 @@ def ordered(rows, label):
     return [row['dependencyId'] for row in sorted(rows, key=lambda row: row['classification']['variation'])]
 
 
-def placement_declarations(inputs, spec, sounds):
-    manifest = decode_strict_json(inputs.read(spec['manifest']), max_bytes=32 * 1024 * 1024)
-    require_condition(manifest.get('schemaVersion') == 1 and manifest.get('kind') == 'native-placement-audio-dependencies',
-            'Unsupported placement-audio manifest')
-    section = manifest.get('section')
-    require_condition(isinstance(section, dict) and isinstance(section.get('manifest'), dict) and
-            SHA256_HEX_PATTERN.fullmatch(section['manifest'].get('sha256', '')) and
-            section['manifest']['sha256'] == spec.get('sectionManifestSha256'), 'Placement section identity differs')
-    placement_sounds = unique_index(manifest.get('sounds'), 'dependencyId', 'placement sound', 4096)
-    rows, omitted, slots = [], 0, 0
-    for placement in manifest.get('placements', []):
-        declared = [slot for slot in placement['slots'] if slot['status'] == 'source-declared']
-        require_condition(all(slot['status'] in ('source-declared', 'omitted', 'explicit-null') for slot in placement['slots']),
-                'Unknown placement slot status')
-        if not declared:
-            omitted += 1
-            continue
-        result = []
-        for slot in placement['slots']:
-            entry = {'property': slot['property'], 'slot': slot['slot'], 'status': slot['status'], 'reference': slot['reference'],
-                     'dependencyId': slot.get('dependencyId')}
-            if slot['status'] == 'source-declared':
-                key = slot['dependencyId']
-                sound, theirs = sounds.get(key), placement_sounds.get(key)
-                require_condition(sound is not None and theirs is not None and theirs['sha256'] == sound['sha256'] and
-                        theirs['bytes'] == sound['bytes'] and isinstance(slot['reference'], str) and
-                        OBJECT.fullmatch(slot['reference']) and slot['reference'].casefold() == sound['object'].casefold(),
-                        'Placement declaration does not join an exact package Sound: ' + str(key))
-                slots += 1
-            result.append(entry)
-        rows.append({'placementId': placement['placementId'], 'sourceActor': copy.deepcopy(placement['sourceActor']),
-                     'sourceMesh': placement['sourceMesh'], 'modelId': placement['modelId'], 'slots': result})
-    return {'section': copy.deepcopy(section), 'manifest': {k: spec['manifest'][k] for k in ('path', 'bytes', 'sha256')},
-            'declared': rows, 'omittedPlacements': omitted, 'declaredSlots': slots}
-
-
 def prepare(root, recipe_path):
     inputs = Inputs(root)
     recipe_path = refuse_reparse_points(recipe_path)
@@ -209,10 +173,6 @@ def prepare(root, recipe_path):
             require_condition(len(rows) == spec['expected'], f'Layer {identity} count differs: {len(rows)}')
             layers.append({'id': identity, 'group': group, 'clips': ordered(rows, identity)}); counts['layers'] += 1
     require_condition(sum(len(v) for v in classes.values()) == len(sounds), 'Classified Sound total differs')
-    placements = placement_declarations(inputs, recipe['placementAudio'], sounds) if recipe.get('placementAudio') else None
-    if placements:
-        counts.update(declaredPlacements=len(placements['declared']), omittedPlacements=placements['omittedPlacements'],
-                      placementSlots=placements['declaredSlots'])
     require_condition(counts == recipe['expectedCoverage'], 'Package coverage differs from recipe: ' + json_bytes(counts).decode())
     inputs.unchanged()
     manifest = {'schemaVersion': 1, 'kind': KIND,
@@ -220,13 +180,12 @@ def prepare(root, recipe_path):
                             'sha256': package['sha256'], 'bytes': package['bytes'], 'soundCount': enumerated['soundCount']},
                 'inputs': [{k: v for k, v in value.items() if k != 'mtimeNs'} for value in inputs.records.values()],
                 'surfaces': surfaces, 'events': events, 'layers': layers,
-                'placements': placements, 'sounds': list(sounds.values()), 'coverage': counts,
+                'sounds': list(sounds.values()), 'coverage': counts,
                 'classification': {'rule': 'case-insensitive package.group.name match against recipe groups; exact names retained',
                                    'labels': 'material labels come from original group/sound names; surface links are not native evidence'},
                 'runtime': {'connected': False, 'automaticSurfaceSelection': 'browser-presentation', 'nativeDispatchVerified': False},
                 'limits': ['Every Sound export of the selected package; unchanged original WAV payloads.',
                            'Group/name classification is a label join, not a native terrain/material/surface mapping.',
-                           'Placement declarations are exact original StaticMeshActor slots; native dispatch/selection unproved.',
                            'Random, boots, water-transition and gait selection rules remain unproved native behaviour.']}
     payloads['manifest.json'] = json_bytes(manifest)
     return manifest, payloads, inputs

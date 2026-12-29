@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import uuid
 import wave
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,7 +56,6 @@ class StepsoundPackageTests(unittest.TestCase):
                                   {'id': 'Water_Out', 'group': 'water', 'name': 'Water_Out'}],
                        'layers': [{'id': 'noise_boots', 'group': 'noise_boots', 'namePrefix': 'noise', 'expected': 2}],
                        'expectedCoverage': {'sounds': 12, 'wavFiles': 12, 'surfaces': 3, 'gaitSurfaces': 2, 'events': 2, 'layers': 1}}
-        self.placement = None
         self.save()
 
     def add_sound(self, export, group, name, frames):
@@ -87,17 +87,11 @@ class StepsoundPackageTests(unittest.TestCase):
         path = self.root / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(data)
         return {'path': name, 'bytes': len(data), 'sha256': sha256_hex_digest(data)}
 
-    def stable(self, name):
-        return next(r['stableId'] for r in self.inventory['sounds'] if r['export']['object'].endswith('.' + name))
-
     def save(self):
         corpus = self.recipe['corpus']
         corpus['inventory'] = self.write('inputs/corpus/inventory.json', json_bytes(self.inventory))
         self.coverage['inventorySha256'] = corpus['inventory']['sha256']
         corpus['coverage'] = self.write('inputs/corpus/coverage.json', json_bytes(self.coverage))
-        if self.placement is not None:
-            self.recipe['placementAudio'] = {'manifest': self.write('inputs/placement.json', json_bytes(self.placement)),
-                                             'sectionManifestSha256': 'd' * 64}
         self.write('recipes/stepsound.json', json_bytes(self.recipe))
 
     def run_bundle(self, **kwargs):
@@ -170,39 +164,17 @@ class StepsoundPackageTests(unittest.TestCase):
         self.output = self.root / 'public/l2'
         self.refused('Output must be a named artifacts/scratch subdirectory')
 
-    def test_placement_declarations_join_exact_package_sounds(self):
-        wood = self.stable('wood_walk_01')
-        wav = next(r for r in self.coverage['sounds'] if r['stableId'] == wood)['products']['audio']
-        self.placement = {'schemaVersion': 1, 'kind': 'native-placement-audio-dependencies',
-                          'section': {'id': 's', 'manifest': {'path': 'x', 'bytes': 1, 'sha256': 'd' * 64}},
-                          'sounds': [{'dependencyId': wood, 'sha256': wav['sha256'], 'bytes': wav['bytes']}],
-                          'placements': [{'placementId': 'interlude:fixture.Steps', 'sourceActor': {'object': 'fixture.Steps'},
-                                          'sourceMesh': 'Models.Steps', 'modelId': 'model', 'slots': [
-                                              {'property': 'StepSound_1', 'slot': 0, 'status': 'source-declared',
-                                               'reference': 'StepSound.Wood.wood_walk_01', 'dependencyId': wood},
-                                              {'property': 'StepSound_2', 'slot': 1, 'status': 'omitted', 'reference': None, 'dependencyId': None},
-                                              {'property': 'StepSound_3', 'slot': 2, 'status': 'explicit-null', 'reference': None, 'dependencyId': None}]},
-                                         {'placementId': 'interlude:fixture.House', 'sourceActor': {}, 'sourceMesh': 'M', 'modelId': 'm',
-                                          'slots': [{'property': p, 'slot': i, 'status': 'omitted', 'reference': None} for i, p in
-                                                    enumerate(('StepSound_1', 'StepSound_2', 'StepSound_3'))]}]}
-        self.recipe['expectedCoverage'].update(declaredPlacements=1, omittedPlacements=1, placementSlots=1)
-        self.save()
-        self.run_bundle()
+    def test_manifest_carries_no_placement_declarations(self):
+        produced = self.run_bundle()
         manifest = json.loads((self.output / 'manifest.json').read_bytes())
-        declared = manifest['placements']['declared']
-        self.assertEqual([p['placementId'] for p in declared], ['interlude:fixture.Steps'])
-        self.assertEqual([s['status'] for s in declared[0]['slots']], ['source-declared', 'omitted', 'explicit-null'])
-        self.placement['placements'][0]['slots'][0]['reference'] = 'StepSound.Wood.other'
-        self.save()
-        with self.assertRaisesRegex(ValueError, 'Placement declaration does not join'):
-            self.run_bundle(plan=True)
-        self.placement['placements'][0]['slots'][0]['reference'] = 'StepSound.Wood.wood_walk_01'
-        self.recipe['placementAudio'] = None
-        self.save()
-        self.recipe['placementAudio'] = {'manifest': self.write('inputs/placement.json', json_bytes(self.placement)), 'sectionManifestSha256': 'e' * 64}
-        self.write('recipes/stepsound.json', json_bytes(self.recipe))
-        with self.assertRaisesRegex(ValueError, 'Placement section identity differs'):
-            self.run_bundle(plan=True)
+        self.assertNotIn('placements', manifest)
+        self.assertEqual(produced['coverage'], self.recipe['expectedCoverage'])
+        self.assertTrue(all(record['path'] == 'recipes/stepsound.json' or record['path'].startswith('inputs/corpus/')
+                            for record in manifest['inputs']))
+
+    def test_recipe_expecting_placement_counts_is_refused(self):
+        self.recipe['expectedCoverage'].update(declaredPlacements=8, omittedPlacements=149, placementSlots=24); self.save()
+        self.refused('Package coverage differs from recipe')
 
     def stage_setup(self):
         result = self.run_bundle()
@@ -247,15 +219,31 @@ class StepsoundPackageTests(unittest.TestCase):
         self.assertFalse((self.root / 'public/l2/step-sounds').exists())
 
 
-@unittest.skipUnless((ROOT / 'artifacts/native-parity/research/dev-sheet-audio-20261107/footstep-surfaces/bundle/manifest.json').exists(),
-                     'Real stepsound bundle not produced in this checkout')
+REAL_RECIPE_PATH = ROOT / 'recipes/native-stepsound-surfaces.json'
+REAL_RECIPE = json.loads(REAL_RECIPE_PATH.read_bytes())
+REAL_CORPUS_PRESENT = all((ROOT / REAL_RECIPE['corpus'][name]['path']).is_file() for name in ('inventory', 'coverage'))
+RETAINED_REAL_BUNDLE = ROOT / 'artifacts/native-parity/research/dev-sheet-audio-20261107/footstep-surfaces/bundle'
+REAL_COVERAGE = {'sounds': 93, 'wavFiles': 93, 'surfaces': 16, 'gaitSurfaces': 14, 'events': 2, 'layers': 1}
+
+
 class RealStepsoundRecipeTests(unittest.TestCase):
-    def test_real_recipe_verifies_the_retained_93_sound_bundle(self):
-        result = subject.run(ROOT, ROOT / 'recipes/native-stepsound-surfaces.json',
-                             ROOT / 'artifacts/native-parity/research/dev-sheet-audio-20261107/footstep-surfaces/bundle', verify_only=True)
-        self.assertEqual(result['status'], 'verified'); self.assertEqual(result['filesWritten'], 0)
-        self.assertEqual(result['coverage'], {'sounds': 93, 'wavFiles': 93, 'surfaces': 16, 'gaitSurfaces': 14, 'events': 2, 'layers': 1,
-                                              'declaredPlacements': 8, 'omittedPlacements': 149, 'placementSlots': 24})
+    def test_real_recipe_declares_no_section_placement_audio(self):
+        self.assertNotIn('placementAudio', REAL_RECIPE)
+        self.assertEqual(REAL_RECIPE['expectedCoverage'], REAL_COVERAGE)
+        self.assertEqual(len(subject.classifiers(REAL_RECIPE)), REAL_COVERAGE['surfaces'] + REAL_COVERAGE['events'] + REAL_COVERAGE['layers'])
+
+    @unittest.skipUnless(REAL_CORPUS_PRESENT, 'Real stepsound sound corpus not present in this checkout')
+    def test_real_recipe_plans_the_93_sound_package_without_placements(self):
+        output = ROOT / 'artifacts/test-scratch' / ('stepsound-plan-' + uuid.uuid4().hex)
+        result = subject.run(ROOT, REAL_RECIPE_PATH, output, plan=True)
+        self.assertEqual((result['status'], result['filesWritten'], result['coverage']), ('planned', 0, REAL_COVERAGE))
+        self.assertFalse(output.exists())
+        if RETAINED_REAL_BUNDLE.is_dir():
+            retained = {path.relative_to(RETAINED_REAL_BUNDLE).as_posix(): path.read_bytes() for path in RETAINED_REAL_BUNDLE.rglob('*')
+                        if path.is_file() and path.name != 'manifest.json'}
+            planned = {row['path']: row for row in result['files'] if row['path'] != 'manifest.json'}
+            self.assertEqual(set(planned), set(retained))
+            self.assertTrue(all(planned[name]['sha256'] == sha256_hex_digest(data) for name, data in retained.items()))
 
 
 if __name__ == '__main__':

@@ -45,23 +45,12 @@
   "layers": [
     { "id": "noise_boots", "group": "noise_boots", "namePrefix": "noise", "expected": 3 }
   ],
-  "placementAudio": {
-    "manifest": {
-      "path": "artifacts/native-parity/research/native-placement-audio-20261107/bundle/manifest.json",
-      "bytes": 136561,
-      "sha256": "035ce6cce2e9c2d10f6bba7e33ed824ba9921dcc779ccf33348fb9f92e05208f"
-    },
-    "sectionManifestSha256": "2e73654e644bfe983021fbe5fdce01a907ac94c288702b4b7df77b4f74ee8d8a"
-  },
   "expectedCoverage": {
     "sounds": 93,
     "wavFiles": 93,
     "surfaces": 16,
     "gaitSurfaces": 14,
     "events": 2,
-    "layers": 1,
-    "declaredPlacements": 8,
-    "omittedPlacements": 149,
-    "placementSlots": 24
+    "layers": 1
   }
 }
