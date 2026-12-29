@@ -2,6 +2,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { visibleAsBoolean, visibleAsNumber, visibleAsString, visibleAsVector3, type IScript } from "babylonjs-editor-tools";
+import { forgetSharedNativeCatalogRead } from "../assets/native/readNativeCatalog";
 import { createNativeSliceRuntime } from "../runtime/createNativeSliceRuntime";
 import { nativeSandboxConfiguration } from "../runtime/nativeSandboxConfiguration";
 import { authoredNativeWorldSource } from "../editor/authoredNativeWorldSource";
@@ -57,5 +58,6 @@ export default class NativeParityScript implements IScript {
     const lifetime = this.lifetime, stop = this.stop;
     this.lifetime = undefined; this.stop = undefined;
     lifetime?.abort(); stop?.();
+    forgetSharedNativeCatalogRead();
   }
 }

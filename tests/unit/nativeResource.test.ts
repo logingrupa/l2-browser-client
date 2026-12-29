@@ -31,16 +31,21 @@ describe("native public resources in browser and Editor Play", () => {
       [`${prefix}${profiles.record.manifest.slice("/l2/".length)}`, new Uint8Array(profiles.bytes)],
       [`${prefix}${hash}/asset.l2asset`, new Uint8Array(fixture.bytes)],
     ]);
-    const fetcher = vi.fn(async (url: string) => {
-      const bytes = responses.get(url);
-      return new Response(bytes?.slice().buffer ?? "missing", { status: bytes ? 200 : 404 });
-    });
-    vi.stubGlobal("fetch", fetcher);
+    const serveResponses = () => {
+      const fetcher = vi.fn(async (url: string) => {
+        const bytes = responses.get(url);
+        return new Response(bytes?.slice().buffer ?? "missing", { status: bytes ? 200 : 404 });
+      });
+      vi.stubGlobal("fetch", fetcher);
+      return fetcher;
+    };
+    const fetcher = serveResponses();
     const signal = new AbortController().signal;
     await expect(loadNativeActorCatalog(signal, servedCharacterZeroPlayerProfile.id)).rejects.toThrow("Native player body source identity mismatch.");
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([...responses.keys()]);
     expect(fetcher).toHaveBeenLastCalledWith(`${prefix}${hash}/asset.l2asset`, { signal: expect.any(AbortSignal) });
     responses.set(`${prefix}${hash}/asset.l2asset`, new Uint8Array([1, 2, 3]));
+    serveResponses();
     await expect(loadNativeActorCatalog(new AbortController().signal, servedCharacterZeroPlayerProfile.id)).rejects.toThrow("archive hash mismatch");
   });
 });

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { NATIVE_STORE_LANE_CATALOG_SHA256_HEADER } from "../../src/assets/native/nativeStoreLaneCatalogHeader";
-import { NativeStoreNotStagedError, readNativeCatalog } from "../../src/assets/native/readNativeCatalog";
+import { forgetSharedNativeCatalogRead, NativeStoreNotStagedError, readNativeCatalog } from "../../src/assets/native/readNativeCatalog";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
 
 const goldenCatalogPath = "tests/fixtures/golden/l2/catalog.json";
@@ -15,17 +15,56 @@ function catalogAttestingLaneCatalog(laneCatalogSha256: string) {
 }
 
 describe("native catalog reader", () => {
-  it("issues one fetch for two reads on the same signal and fills absent slices with empty arrays", async () => {
+  it("issues one fetch for reads on two signals with the same fetchResource and fills absent slices with empty arrays", async () => {
     const fetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [{ id: "musveren:0" }], tiles: [{ tile: "20_20" }] }));
-    const signal = new AbortController().signal;
-    const [first, second] = await Promise.all([readNativeCatalog(signal, fetchResource), readNativeCatalog(signal, fetchResource)]);
+    const [first, second] = await Promise.all([readNativeCatalog(new AbortController().signal, fetchResource), readNativeCatalog(new AbortController().signal, fetchResource)]);
     expect(first).toBe(second);
+    expect(await readNativeCatalog(new AbortController().signal, fetchResource)).toBe(first);
     expect(fetchResource).toHaveBeenCalledTimes(1);
     expect(fetchResource.mock.calls[0]![0]).toBe("/l2/catalog.json");
     expect(first.tiles).toEqual([{ tile: "20_20" }]);
     expect(first.effectComponents).toEqual([]);
-    await readNativeCatalog(new AbortController().signal, fetchResource);
+  });
+
+  it("reads again for the same fetchResource after its shared read is forgotten, as an Editor Play restart does", async () => {
+    const fetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [] }));
+    const signal = new AbortController().signal;
+    const first = await readNativeCatalog(signal, fetchResource);
+    expect(await readNativeCatalog(signal, fetchResource)).toBe(first);
+    forgetSharedNativeCatalogRead(fetchResource);
+    const second = await readNativeCatalog(signal, fetchResource);
+    expect(second).not.toBe(first);
     expect(fetchResource).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads again for a different fetchResource", async () => {
+    const firstFetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [] }));
+    const secondFetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [] }));
+    const signal = new AbortController().signal;
+    const first = await readNativeCatalog(signal, firstFetchResource), second = await readNativeCatalog(signal, secondFetchResource);
+    expect(second).not.toBe(first);
+    expect(firstFetchResource).toHaveBeenCalledTimes(1);
+    expect(secondFetchResource).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects only the reader whose signal aborts while another reader gets the same catalog", async () => {
+    let answer!: (response: Response) => void;
+    const fetchResource = vi.fn((_url: string | URL | Request) => new Promise<Response>(resolve => { answer = resolve; })) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+    const aborting = new AbortController(), staying = new AbortController(), reason = new Error("target window closed");
+    const aborted = readNativeCatalog(aborting.signal, fetchResource), kept = readNativeCatalog(staying.signal, fetchResource);
+    aborting.abort(reason);
+    await expect(aborted).rejects.toBe(reason);
+    answer(Response.json({ schemaVersion: 1, models: [] }));
+    const catalog = await kept;
+    expect(await readNativeCatalog(new AbortController().signal, fetchResource)).toBe(catalog);
+    expect(fetchResource).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes no consumer signal to the shared catalog fetch", async () => {
+    const fetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [] }));
+    await readNativeCatalog(new AbortController().signal, fetchResource);
+    const fetchInit = fetchResource.mock.calls[0]![1] as RequestInit | undefined;
+    expect(fetchInit?.signal).toBeUndefined();
   });
 
   it("reads no retired section, mover or animation-audio slice from a catalog that still carries one", async () => {
@@ -116,7 +155,7 @@ describe("native catalog reader", () => {
       .rejects.toThrow("Native asset catalog is invalid.");
   });
 
-  it("evicts a rejected read so a later read with the same signal fetches again", async () => {
+  it("evicts a rejected read so a later read with the same fetchResource fetches again", async () => {
     let attempt = 0;
     const fetchResource = catalogFetch(() => ++attempt === 1 ? new Response("", { status: 500 }) : Response.json({ schemaVersion: 1, models: [] }));
     const signal = new AbortController().signal;

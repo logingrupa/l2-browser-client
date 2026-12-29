@@ -1,3 +1,4 @@
+import { waitUnlessAborted } from "../../shared/sharedLoadCache";
 import { sha256 } from "../package/readAssetPackage";
 import { nativeResourceUrl } from "./nativeResourceUrl";
 import { NATIVE_STORE_LANE_CATALOG_SHA256_HEADER } from "./nativeStoreLaneCatalogHeader";
@@ -33,7 +34,7 @@ export interface NativeCatalog {
 
 const htmlFallbackPage = /^\s*(?:<!doctype html|<html)/i;
 const sha256Pattern = /^[a-f0-9]{64}$/;
-const catalogReadsBySignal = new WeakMap<AbortSignal, Promise<NativeCatalog>>();
+const sharedCatalogReadsByFetchResource = new WeakMap<typeof fetch, Promise<NativeCatalog>>();
 
 function invalidCatalog(): Error {
   return new Error("Native asset catalog is invalid.");
@@ -88,30 +89,36 @@ function validateNativeCatalog(input: unknown, servedCatalogSha256: string, lane
     ...optionalSourceCatalogSha256(catalog), servedCatalogSha256, laneCatalogSha256 };
 }
 
-async function fetchNativeCatalog(signal: AbortSignal, fetchResource: typeof fetch): Promise<NativeCatalog> {
-  signal.throwIfAborted();
-  const response = await fetchResource(nativeResourceUrl(nativeCatalogPath), { signal });
+async function fetchNativeCatalog(fetchResource: typeof fetch): Promise<NativeCatalog> {
+  const response = await fetchResource(nativeResourceUrl(nativeCatalogPath));
   if (response.status === 404) throw new NativeStoreNotStagedError();
   if (!response.ok) throw new Error(`Native asset catalog returned HTTP ${response.status}.`);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  signal.throwIfAborted();
   const body = decodeCatalogBytes(bytes);
   if (htmlFallbackPage.test(body)) throw new NativeStoreNotStagedError();
   const catalog = parseCatalogBody(body);
   const servedCatalogSha256 = await sha256(bytes);
-  signal.throwIfAborted();
   return validateNativeCatalog(catalog, servedCatalogSha256, attestedLaneCatalogSha256(response.headers));
 }
 
-export function readNativeCatalog(signal: AbortSignal, fetchResource: typeof fetch = fetch): Promise<NativeCatalog> {
-  const pendingRead = catalogReadsBySignal.get(signal);
-  if (pendingRead) return pendingRead;
-  const catalogRead = fetchNativeCatalog(signal, fetchResource);
-  catalogReadsBySignal.set(signal, catalogRead);
+function sharedCatalogRead(fetchResource: typeof fetch): Promise<NativeCatalog> {
+  const knownRead = sharedCatalogReadsByFetchResource.get(fetchResource);
+  if (knownRead) return knownRead;
+  const catalogRead = fetchNativeCatalog(fetchResource);
+  sharedCatalogReadsByFetchResource.set(fetchResource, catalogRead);
   catalogRead.catch(() => {
-    if (catalogReadsBySignal.get(signal) === catalogRead) catalogReadsBySignal.delete(signal);
+    if (sharedCatalogReadsByFetchResource.get(fetchResource) === catalogRead) sharedCatalogReadsByFetchResource.delete(fetchResource);
   });
   return catalogRead;
+}
+
+export function forgetSharedNativeCatalogRead(fetchResource: typeof fetch = fetch): void {
+  sharedCatalogReadsByFetchResource.delete(fetchResource);
+}
+
+export async function readNativeCatalog(signal: AbortSignal, fetchResource: typeof fetch = fetch): Promise<NativeCatalog> {
+  signal.throwIfAborted();
+  return waitUnlessAborted(sharedCatalogRead(fetchResource), signal);
 }
 
 export async function readNativeCatalogUnlessNotStaged(signal: AbortSignal): Promise<NativeCatalog | null> {

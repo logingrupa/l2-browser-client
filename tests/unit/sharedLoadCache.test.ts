@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createSharedLoadCache, type SharedLoad } from "../../src/shared/sharedLoadCache";
+import { createSharedLoadCache, type SharedLoad, waitUnlessAborted } from "../../src/shared/sharedLoadCache";
 
 function bytesOf(length: number, fill: number): Uint8Array<ArrayBuffer> {
   return new Uint8Array(length).fill(fill);
@@ -51,5 +51,23 @@ describe("shared load cache", () => {
     await cache.read("a", loadFor("a", 10), signal);
     await cache.read("b", loadFor("b", 10), signal);
     expect([loads.get("a"), loads.get("b"), loads.get("c")]).toEqual([1, 2, 1]);
+  });
+
+  it("rejects a wait with the abort reason while the promise is still pending", async () => {
+    const controller = new AbortController(), reason = new Error("window closed");
+    const waited = waitUnlessAborted(new Promise<never>(() => undefined), controller.signal);
+    controller.abort(reason);
+    await expect(waited).rejects.toBe(reason);
+  });
+
+  it.each([
+    ["resolves", () => Promise.resolve(5)],
+    ["rejects", () => Promise.reject(new Error("HTTP 503"))],
+  ])("removes the abort listener it added once the promise %s", async (_outcome, settlingPromise) => {
+    const signal = new AbortController().signal;
+    const addListener = vi.spyOn(signal, "addEventListener"), removeListener = vi.spyOn(signal, "removeEventListener");
+    await waitUnlessAborted(settlingPromise(), signal).catch(() => undefined);
+    expect(addListener).toHaveBeenCalledTimes(1);
+    expect(removeListener).toHaveBeenCalledWith("abort", addListener.mock.calls[0]![1]);
   });
 });
