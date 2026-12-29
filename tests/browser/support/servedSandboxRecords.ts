@@ -9,7 +9,7 @@ import { parseNativeTileChunkManifest, type NativeTileChunkPlacement } from "../
 import { sandboxStartTileId } from "../../../src/scene/world/selectedNativeTile";
 import { terrainMaterialsResourceKind } from "../../../src/scene/world/terrainMaterialsResourceKind";
 
-interface ServedModelRecord { readonly id: string; readonly archive: string; readonly model: string; readonly modelSha256: string }
+interface ServedModelRecord { readonly id: string; readonly archive: string; readonly archiveSha256: string }
 
 interface ServedCatalog {
   readonly models: readonly ServedModelRecord[];

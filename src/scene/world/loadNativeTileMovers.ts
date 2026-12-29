@@ -2,7 +2,8 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
-import { decodeNativeJsonResource, loadNativeGlbContainer } from "./nativeWorldGeometry";
+import { decodeNativeJsonResource } from "./nativeWorldGeometry";
+import { loadTileModelTemplate } from "./nativeTileChunkContents";
 import { parseNativeTileMoverManifest, type NativeTileMoverManifest } from "./nativeMoverManifest";
 import { createNativeMoverTargets, type NativeMoverTargets } from "./nativeMoverTargets";
 import type { NativeMover } from "./nativeMovers";
@@ -35,8 +36,7 @@ export async function loadNativeTileMovers(scene: Scene, moverResource: NativeTi
     const manifest = parseNativeTileMoverManifest(decodeNativeJsonResource(
       await fetchVerifiedNativeResource(moverResource.manifest, moverResource.manifestSha256, signal, moverResource.manifestBytes), "Native tile mover manifest"));
     for (const model of manifest.models) {
-      const glb = await fetchVerifiedNativeResource(model.model.resource, model.model.sha256, signal, model.model.bytes);
-      const container = await loadNativeGlbContainer(scene, model.model.resource, glb);
+      const container = await loadTileModelTemplate(scene, { id: model.id, archive: model.archive.resource, archiveSha256: model.archive.sha256 }, signal);
       templates.set(model.id, container);
       signal.throwIfAborted();
       if (container.skeletons.length || container.animationGroups.length) throw new Error(`Native tile mover model ${model.id} must be rigid source geometry.`);

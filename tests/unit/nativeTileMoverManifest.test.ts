@@ -4,7 +4,6 @@ import { parseNativeTileMoverManifest } from "../../src/scene/world/nativeMoverM
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 
 const archiveSha256 = "a".repeat(64);
-const modelSha256 = "b".repeat(64);
 const mapSha256 = "c".repeat(64);
 const modelId = "interlude:l2fortress_02_s.Fort02_indoor";
 
@@ -23,8 +22,7 @@ function tileMoverManifest(overrides: Record<string, unknown> = {}) {
     kind: "native-tile-movers", schemaVersion: 1, tileId: "20_20", sourceMap: { path: "maps/20_20.unr", sha256: mapSha256 },
     classEvidence: { unit: "class:Engine.Mover", receiptSha256: "d".repeat(64), classes: [] },
     models: [{ id: modelId, sourceObject: "l2fortress_02_s.Fort02_indoor",
-      archive: { resource: `/l2/${archiveSha256}/asset.l2asset`, sha256: archiveSha256, bytes: 500 },
-      model: { resource: `/l2/${archiveSha256}/model.glb`, sha256: modelSha256, bytes: 400 } }],
+      archive: { resource: `/l2/${archiveSha256}/asset.l2asset`, sha256: archiveSha256, bytes: 500 } }],
     movers: [tileMover(1), tileMover(24)], gaps: [], ...overrides,
   };
 }
@@ -34,7 +32,7 @@ describe("native tile mover manifest", () => {
     const manifest = parseNativeTileMoverManifest(tileMoverManifest());
     expect(manifest.movers.map(mover => mover.id)).toEqual(["interlude:20_20.Mover1", "interlude:20_20.Mover24"]);
     expect(manifest.movers[0]!.collision).toEqual({ decision: "gap", slots: [], evidence: ["rule-disagreement:bStatic"] });
-    expect(manifest.models[0]!.model.resource).toBe(`/l2/${archiveSha256}/model.glb`);
+    expect(manifest.models[0]!.archive).toEqual({ resource: `/l2/${archiveSha256}/asset.l2asset`, sha256: archiveSha256, bytes: 500 });
   });
 
   it("accepts a zero server object id but refuses two movers with the same positive one", () => {
@@ -71,10 +69,10 @@ describe("native tile mover manifest", () => {
     expect(parseNativeTileMoverManifest(tileMoverManifest({ movers: [tileMover(1, { moveTimeSeconds: 150 })] })).movers[0]!.moveTimeSeconds).toBe(150);
   });
 
-  it("rejects a model resource that is not pinned beside its archive", () => {
-    const manifest = tileMoverManifest();
-    const model = { ...manifest.models[0]!, model: { resource: `/l2/${modelSha256}/model.glb`, sha256: modelSha256, bytes: 400 } };
-    expect(() => parseNativeTileMoverManifest({ ...manifest, models: [model] })).toThrow(/not pinned/);
+  it("rejects a model archive that is not served under its own SHA-256", () => {
+    const manifest = tileMoverManifest(), otherSha256 = "b".repeat(64);
+    const model = { ...manifest.models[0]!, archive: { resource: `/l2/${otherSha256}/asset.l2asset`, sha256: archiveSha256, bytes: 500 } };
+    expect(() => parseNativeTileMoverManifest({ ...manifest, models: [model] })).toThrow(/archive is not pinned/);
   });
 
   it("accepts one movers resource beside the collision resource in the tile manifest and refuses a second", () => {

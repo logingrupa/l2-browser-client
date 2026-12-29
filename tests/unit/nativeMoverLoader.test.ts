@@ -8,18 +8,13 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
+import { assetFixture } from "../fixtures/assetPackageFixture";
 import { loadNativeTileMovers } from "../../src/scene/world/loadNativeTileMovers";
 import { createNativeMoverTargets } from "../../src/scene/world/nativeMoverTargets";
 import type { NativeMoverRecord } from "../../src/scene/world/nativeMoverManifest";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", () => ({ LoadAssetContainerAsync: vi.fn() }));
 const encode = (v: unknown): Uint8Array<ArrayBuffer> => new TextEncoder().encode(JSON.stringify(v));
-function glb() {
-  const json = encode({ asset: { version: "2.0" } }), length = (json.length + 3) & ~3;
-  const bytes = new Uint8Array(20 + length), view = new DataView(bytes.buffer);
-  view.setUint32(0, 0x46546c67, true); view.setUint32(4, 2, true); view.setUint32(8, bytes.length, true);
-  view.setUint32(12, length, true); view.setUint32(16, 0x4e4f534a, true); bytes.fill(32, 20); bytes.set(json, 20); return bytes;
-}
 describe("native tile mover loading", () => {
   let engine: NullEngine, scene: Scene;
   beforeEach(() => { engine = new NullEngine(); scene = new Scene(engine); scene.useRightHandedSystem = true; vi.mocked(LoadAssetContainerAsync).mockReset(); });
@@ -42,22 +37,39 @@ describe("native tile mover loading", () => {
     expect(scene.meshes).toEqual([retained]); expect(scene.transformNodes).toHaveLength(0);
     template.dispose();
   });
-  it("loads tile movers closed from a pinned tile manifest without marking any mesh for collision", async () => {
-    const bytes = glb(), archive = "a".repeat(64), modelId = "interlude:l2fortress_02_s.Fort02_indoor";
+  const modelId = "interlude:l2fortress_02_s.Fort02_indoor";
+  async function servedTileMovers(servedArchive: (archive: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = archive => archive) {
+    const archive = new Uint8Array((await assetFixture("model", { id: modelId })).bytes), archiveSha256 = await sha256(archive);
     const manifest = { kind: "native-tile-movers", schemaVersion: 1, tileId: "20_20", sourceMap: { path: "maps/20_20.unr", sha256: "c".repeat(64) },
       classEvidence: {}, gaps: [],
-      models: [{ id: modelId, sourceObject: "l2fortress_02_s.Fort02_indoor", archive: { resource: `/l2/${archive}/asset.l2asset`, sha256: archive, bytes: 500 },
-        model: { resource: `/l2/${archive}/model.glb`, sha256: await sha256(bytes), bytes: bytes.length } }],
+      models: [{ id: modelId, sourceObject: "l2fortress_02_s.Fort02_indoor",
+        archive: { resource: `/l2/${archiveSha256}/asset.l2asset`, sha256: archiveSha256, bytes: archive.byteLength } }],
       movers: [1, 24].map((id, i) => ({ id: `interlude:20_20.Mover${id}`, actorName: `Mover${id}`, exportIndex: id, modelId,
         serverObject: { realId: 20200000 + id, id, type: 1 }, closedMatrix: Array.from(Matrix.Translation(i * 4, 0, 0).asArray()),
         openMatrix: Array.from(Matrix.Translation(i * 4, 1.36, 0).asArray()), moveTimeSeconds: 1, initialKey: 0, initiallyClosed: true,
         keys: [], sounds: [], collision: { decision: "slots", slots: [0], evidence: [] } })) };
     const manifestBytes = encode(manifest), identity = await sha256(manifestBytes), path = `/l2/movers/${identity}/tile-movers.json`;
-    const responses = new Map<string, Uint8Array<ArrayBuffer>>([[path, manifestBytes], [manifest.models[0]!.model.resource, bytes]]);
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(responses.get(url)?.slice().buffer ?? "missing", { status: responses.has(url) ? 200 : 404 })));
+    const responses = new Map<string, Uint8Array<ArrayBuffer>>([[path, manifestBytes], [manifest.models[0]!.archive.resource, servedArchive(archive)]]);
+    const fetcher = vi.fn(async (url: string) => new Response(responses.get(url)?.slice().buffer ?? "missing", { status: responses.has(url) ? 200 : 404 }));
+    vi.stubGlobal("fetch", fetcher);
     vi.mocked(LoadAssetContainerAsync).mockImplementation(async () => container());
-    const movers = await loadNativeTileMovers(scene, { kind: "movers", manifest: path, manifestSha256: identity, manifestBytes: manifestBytes.length },
-      new AbortController().signal);
+    return { manifest, fetcher, resource: { kind: "movers" as const, manifest: path, manifestSha256: identity, manifestBytes: manifestBytes.length } };
+  }
+  it("loads each mover model from its pinned archive and fetches no glb beside it", async () => {
+    const { manifest, fetcher, resource } = await servedTileMovers();
+    const movers = await loadNativeTileMovers(scene, resource, new AbortController().signal);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([resource.manifest, manifest.models[0]!.archive.resource]);
+    expect(movers.targets).toHaveLength(2);
+    movers.dispose();
+  });
+  it("refuses a mover archive whose bytes differ from its pin and leaves no mesh behind", async () => {
+    const { resource } = await servedTileMovers(archive => { const tampered = archive.slice(); tampered[tampered.length - 1]! ^= 1; return tampered; });
+    await expect(loadNativeTileMovers(scene, resource, new AbortController().signal)).rejects.toThrow(/hash\/length mismatch/);
+    expect(scene.meshes).toHaveLength(0);
+  });
+  it("loads tile movers closed from a pinned tile manifest without marking any mesh for collision", async () => {
+    const { manifest, resource } = await servedTileMovers();
+    const movers = await loadNativeTileMovers(scene, resource, new AbortController().signal);
     expect(movers.targets.map(target => target.source.id)).toEqual(["interlude:20_20.Mover1", "interlude:20_20.Mover24"]);
     expect(movers.targets.map(target => target.inspection().matrix)).toEqual(manifest.movers.map(mover => mover.closedMatrix));
     const meshes = movers.targets.flatMap(target => [...target.meshes]);

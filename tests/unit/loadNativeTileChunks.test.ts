@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { AssetContainer } from "@babylonjs/core/assetContainer";
@@ -44,21 +44,23 @@ interface TileStoreOptions {
   readonly tileMoverServerRealId?: number;
 }
 
+const tileMoverModelId = "interlude:fixture_s.Door";
+let tileMoverArchive: Uint8Array<ArrayBuffer>;
+
 function tileMoverResponses(serverRealId: number): { readonly resource: Document; readonly responses: [string, Uint8Array<ArrayBuffer>][] } {
-  const model = glb({ asset: { version: "2.0" }, extras: { fixture: "tile mover model" } }), modelSha256 = sha256Hex(model), archiveSha256 = "a".repeat(64);
+  const archiveSha256 = sha256Hex(tileMoverArchive);
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
   const manifest = { kind: "native-tile-movers", schemaVersion: 1, tileId: fixtureTileId, sourceMap: { path: `maps/${fixtureTileId}.unr`, sha256: "c".repeat(64) },
     classEvidence: {}, gaps: [],
-    models: [{ id: "interlude:fixture_s.Door", sourceObject: "fixture_s.Door",
-      archive: { resource: `/l2/${archiveSha256}/asset.l2asset`, sha256: archiveSha256, bytes: 10 },
-      model: { resource: `/l2/${archiveSha256}/model.glb`, sha256: modelSha256, bytes: model.byteLength } }],
+    models: [{ id: tileMoverModelId, sourceObject: "fixture_s.Door",
+      archive: { resource: `/l2/${archiveSha256}/asset.l2asset`, sha256: archiveSha256, bytes: tileMoverArchive.byteLength } }],
     movers: [3, 7].map(index => ({ id: `interlude:${fixtureTileId}.Mover${index}`, actorName: `Mover${index}`, exportIndex: index,
-      modelId: "interlude:fixture_s.Door", serverObject: { realId: serverRealId, id: 0, type: 0 }, closedMatrix: [...identity, index, 0, 0, 1],
+      modelId: tileMoverModelId, serverObject: { realId: serverRealId, id: 0, type: 0 }, closedMatrix: [...identity, index, 0, 0, 1],
       openMatrix: [...identity, index, 1, 0, 1], moveTimeSeconds: 1, initialKey: 0, initiallyClosed: true, keys: [], sounds: [],
       collision: { decision: "gap", slots: [], evidence: ["rule-disagreement:bStatic"] } })) };
   const bytes = jsonBytes(manifest), sha256 = sha256Hex(bytes), resource = `/l2/movers/${sha256}/tile-movers.json`;
   return { resource: { kind: "movers", manifest: resource, manifestSha256: sha256, manifestBytes: bytes.byteLength },
-    responses: [[resource, bytes], [`/l2/${archiveSha256}/model.glb`, model]] };
+    responses: [[resource, bytes], [`/l2/${archiveSha256}/asset.l2asset`, tileMoverArchive]] };
 }
 
 function chunkBspGlb(sectionCount: number): Uint8Array<ArrayBuffer> {
@@ -126,6 +128,7 @@ function tileStore(options: TileStoreOptions = {}) {
 }
 
 describe("native tile chunk loading", () => {
+  beforeAll(async () => { tileMoverArchive = new Uint8Array((await assetFixture("model", { id: tileMoverModelId })).bytes); });
   let engine: NullEngine, scene: Scene, loaded: NativeSection[];
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); scene.useRightHandedSystem = true; loaded = [];

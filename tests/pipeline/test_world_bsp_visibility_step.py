@@ -1,6 +1,7 @@
 import hashlib
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -10,12 +11,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 from native_store.gap_rows import validate_gap_row
 from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from support.actor_class_defaults import SyntheticActorClassDefaults
-from support.converted_model_fixture import converted_model_glb
+from native_store.verified_file_writes import StorePayloadIntegrityError
+from support.converted_model_fixture import converted_model_glb, write_stored_model_archive
 from support.bsp_room_fixture import ROOM_ZONES, room_model
 from world.bsp_visibility_census import build_bsp_visibility_census
 from world.bsp_leaf_membership import INDEX_NONE, box_leaves, leaf_for_point, point_check_outside, solidity_disagreements, zone_set_of_leaves
 from world.bsp_visibility_step import (BSP_VISIBILITY_STEP_ALGORITHM_VERSION, BSP_VISIBILITY_STEP_NAME, bsp_visibility_unit, load_bsp_visibility_rules,
-                                       model_unreadable_reason, solidity_census, solidity_gap_rows, tile_bsp_visibility_row, tile_visibility_payload)
+                                       model_unreadable_reason, solidity_census, solidity_gap_rows, store_model_reader, tile_bsp_visibility_row,
+                                       tile_visibility_payload)
 from world.raw_map_step import read_tile_map_lock_record
 from world.struct_property_tag_rules import read_struct_property_tag_rules
 from world.level_model import LevelModelRangeError
@@ -163,6 +166,19 @@ class StaticMeshMemberTests(unittest.TestCase):
                           (9, STATIC_MESH_MEMBER_KIND, 0, (0,), 1 << 1)])
         for actual, expected in zip(members[2].center, (40.5, 10.0, 21.0)):
             self.assertAlmostEqual(actual, expected, places=5)
+
+
+class StoreModelReaderTests(unittest.TestCase):
+    def test_the_reader_returns_each_static_mesh_glb_from_its_pinned_archive_and_refuses_a_changed_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store_root, glb = Path(folder), converted_model_glb([True, False])
+            archive_pin = write_stored_model_archive(store_root, glb)
+            read_model = store_model_reader(store_root, {'models': [{'id': 'interlude:Rock_S.Rock', 'archive': archive_pin}]})
+            self.assertEqual(read_model('interlude:Rock_S.Rock'), glb)
+            self.assertFalse((store_root / archive_pin['file']).with_name('model.glb').exists())
+            (store_root / archive_pin['file']).write_bytes(b'changed archive bytes')
+            with self.assertRaisesRegex(StorePayloadIntegrityError, 'where its record pins ' + archive_pin['sha256']):
+                read_model('interlude:Rock_S.Rock')
 
 
 class VisibilityRecipeAndRegistrationTests(unittest.TestCase):

@@ -5,8 +5,9 @@ from native_assets import implementation_hash
 from native_assets_lib.gltf import json_bytes
 from native_catalog.ue2 import FormatError
 from native_store.verified_file_writes import sha256_hex
+from native_store.converted_model_store_files import stored_archive_model_glb_bytes
 from native_store.glb_container import glb_document_and_binary
-from native_store.store_paths import confined_child_path, lane_store_root, lane_work_root
+from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from world.locked_input_receipt import receipt_with_current_version_config_and_locked_inputs
 from world.native_material_listings import publish_native_material_listing, static_mesh_materials_listing, unique_native_material_files
@@ -56,10 +57,7 @@ def tile_static_mesh_materials_row(tile_id, source_identity, gap_rows, evidence)
 
 
 def model_slot_source_references(store_root, model):
-    glb = confined_child_path(store_root, model['model']['file']).read_bytes()
-    if sha256_hex(glb) != model['model']['sha256']:
-        raise StaticMeshMaterialsStepError(f'static mesh model {model["model"]["file"]} differs from its sealed SHA-256 {model["model"]["sha256"]}')
-    document, _ = glb_document_and_binary(glb)
+    document, _ = glb_document_and_binary(stored_archive_model_glb_bytes(store_root, model['archive']))
     references = []
     for material in document.get('materials', []):
         extras = material.get('extras') if isinstance(material, dict) else None

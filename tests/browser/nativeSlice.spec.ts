@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { readAssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
@@ -67,9 +68,14 @@ async function sandboxState() {
   const rig = async (id: string): Promise<SourceRig> => {
     const matching = models.filter(model => model.id === id); expect(matching).toHaveLength(1);
     const entry = matching[0]!;
-    if (typeof entry.model !== "string" || !/^\/l2\/[a-f0-9]{64}\/model\.glb$/.test(entry.model)) throw new Error(`Unexpected staged model path for ${id}.`);
-    const bytes = await readFile(resolve("public", entry.model.slice(1)));
-    const modelSha256 = hash(bytes); expect(modelSha256).toBe(entry.modelSha256);
+    const { archive: archivePath, archiveSha256 } = entry;
+    if (typeof archiveSha256 !== "string" || typeof archivePath !== "string" || archivePath !== `/l2/${archiveSha256}/asset.l2asset`) throw new Error(`Unexpected staged archive path for ${id}.`);
+    const archive = await readFile(resolve("public", archivePath.slice(1)));
+    expect(hash(archive)).toBe(archiveSha256);
+    const asset = await readAssetPackage(new Uint8Array(archive));
+    const glb = asset.files.get(asset.manifest.model?.file ?? "");
+    if (glb === undefined) throw new Error(`The served archive of ${id} holds no model file.`);
+    const bytes = Buffer.from(glb), modelSha256 = hash(bytes);
     expect(bytes.readUInt32LE(0)).toBe(0x46546c67); expect(bytes.readUInt32LE(4)).toBe(2);
     expect(bytes.readUInt32LE(8)).toBe(bytes.length); expect(bytes.readUInt32LE(16)).toBe(0x4e4f534a);
     const gltf = object(JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString("utf8")));

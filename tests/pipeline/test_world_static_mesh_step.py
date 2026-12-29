@@ -34,6 +34,7 @@ from world.static_placement_plan import chunk_owning_origin, chunk_rectangles, p
 from world.tile_chunk_plan import ChunkPlanStepError, native_sector_axes, read_locked_map_package, tile_chunk_records
 from world.tile_manifest_step import build_tile_chunk_manifest, tile_store_files
 from support.actor_class_defaults import SyntheticActorClassDefaults
+from support.converted_model_fixture import converted_model_archive
 from synthetic_class_scripts import scratch_work_root_with_world_class_default_cache
 from synthetic_terrain_fixture import synthetic_native_terrain
 
@@ -96,19 +97,16 @@ def mesh_request(package, name):
 
 
 def converted_mesh(package, name):
-    payload = f'synthetic archive {package}.{name}'.encode()
+    payload = converted_model_archive(f'synthetic model {package}.{name}'.encode(), f'interlude:{package}.{name}')
     archive_sha256 = hashlib.sha256(payload).hexdigest()
-    glb = f'synthetic model {package}.{name}'.encode()
     vertex_streams = f'synthetic vertex streams {package}.{name}'.encode()
     vertex_streams_sha256 = hashlib.sha256(vertex_streams).hexdigest()
     vertex_streams_file = f'static-mesh-vertex-streams/{vertex_streams_sha256}/vertex-streams.json'
     store_files = {}
-    for relative, store_payload in ((f'{archive_sha256}/asset.l2asset', payload), (f'{archive_sha256}/model.glb', glb),
-                                    (vertex_streams_file, vertex_streams)):
+    for relative, store_payload in ((f'{archive_sha256}/asset.l2asset', payload), (vertex_streams_file, vertex_streams)):
         add_store_file(store_files, relative, store_payload)
     record = {'id': f'interlude:{package}.{name}', 'sourceObject': f'{package}.{name}',
               'archive': {'file': f'{archive_sha256}/asset.l2asset', 'sha256': archive_sha256, 'bytes': len(payload)},
-              'model': {'file': f'{archive_sha256}/model.glb', 'sha256': hashlib.sha256(glb).hexdigest(), 'bytes': len(glb)},
               'vertexStreams': {'file': vertex_streams_file, 'sha256': vertex_streams_sha256, 'bytes': len(vertex_streams)}}
     return ConvertedStaticMesh(record, store_files)
 
@@ -221,8 +219,7 @@ def synthetic_store_record(record_id, archive_path):
     converted = converted_mesh('Rock_S', Path(archive_path).parent.name or 'Rock')
     record = converted.model_record
     return converted.store_files, {'assetId': record['id'], 'source': {'object': record['sourceObject']},
-                                   'archive': '/l2/' + record['archive']['file'], 'archiveSha256': record['archive']['sha256'],
-                                   'model': '/l2/' + record['model']['file'], 'modelSha256': record['model']['sha256']}
+                                   'archive': '/l2/' + record['archive']['file'], 'archiveSha256': record['archive']['sha256']}
 
 
 class StaticMeshOutcomeTests(unittest.TestCase):
@@ -515,10 +512,11 @@ class RunStaticMeshStepTests(unittest.TestCase):
         product = json.loads((step_directory / 'products/static-meshes.json').read_text(encoding='utf-8'))
         for model in product['models']:
             self.assertTrue((store_root / model['archive']['file']).is_file())
-            self.assertTrue((store_root / model['model']['file']).is_file())
+            self.assertNotIn('model', model)
+            self.assertFalse((store_root / model['archive']['file']).with_name('model.glb').exists())
             self.assertTrue((store_root / model['vertexStreams']['file']).is_file())
         self.assertFalse((store_root / 'catalog.json').exists())
-        self.assertEqual(sorted(output['path'].split('/')[0] for output in receipt['outputs']), ['l2'] * 6 + ['work'])
+        self.assertEqual(sorted(output['path'].split('/')[0] for output in receipt['outputs']), ['l2'] * 4 + ['work'])
 
     def test_a_second_run_is_a_ledger_skip_and_a_forced_rebuild_writes_the_same_product(self):
         first_row, _, step_directory = self.run_step(synthetic_tile_actors(), synthetic_outcomes())

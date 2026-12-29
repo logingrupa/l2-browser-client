@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from native_catalog.ue2 import FormatError
 from native_store.gap_rows import validate_gap_row
 from native_store.tile_manifest_validation import load_tile_manifest_vocabulary, validate_tile_chunk_manifest
-from support.converted_model_fixture import converted_model_glb
+from support.converted_model_fixture import converted_model_glb, write_stored_model_archive
 from support.actor_class_defaults import ACTOR_DEFAULTS, SYNTHETIC_ACTOR_CLASS_DEFAULTS, SyntheticActorClassDefaults
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
 from support.water_volume_fixture import (BLOCKING_VOLUME_CLASS, MUSIC_VOLUME_CLASS, PHYSICS_VOLUME_CLASS, STATIC_MESH_ACTOR_CLASS, SYNTHETIC_BRUSH_NODE_COUNT,
@@ -27,7 +27,7 @@ from world import collision_step
 from world.collision_step import COLLISION_STEP_ALGORITHM_VERSION, CollisionUnit, gap_reason_of, run_collision_step, unsupported_placement_class_records, volume_records
 from world.level_model import LevelModelLayoutError
 from world.light_actors import ClassChains
-from world.static_collision_sources import decide_placement_collision, load_collision_rules, static_mesh_collision_triangles
+from world.static_collision_sources import decide_placement_collision, load_collision_rules, model_slot_properties, static_mesh_collision_triangles
 from world.terrain_collision_source import read_terrain_collision
 from world.tile_manifest_step import build_tile_chunk_manifest, tile_resources
 
@@ -369,6 +369,24 @@ class CollisionManifestTests(unittest.TestCase):
         self.assertEqual((arrays['PLAC.exportIndex'], arrays['PLAC.decision'], arrays['PLAC.mesh']), ((3, 9), (1, 0), (0, -1)))
         self.assertEqual(len(arrays['PLAC.matrix']), 32)
 
+
+    def test_placement_collision_reads_the_static_mesh_glb_from_its_pinned_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store_root, glb = Path(folder), converted_model_glb([True, False])
+            archive_pin = write_stored_model_archive(store_root, glb)
+            actor = {'object': '16_25.StaticMeshActor9', 'exportIndex': 9, 'staticMesh': {'object': 'Rock_S.Rock'}}
+            context = {'storeRoot': store_root, 'requests': {}, 'classEvidence': None, 'mapSources': None, 'rules': None,
+                       'staticMeshes': {'models': [{'id': 'interlude:Rock_S.Rock', 'archive': archive_pin}], 'authorSlotDrawRejected': [],
+                                        'chunks': {'chunk-0-0': {'models': [{'id': 'interlude:Rock_S.Rock', 'placements': [{'sourceActor': actor['object']}]}],
+                                                                 'gapRows': []}}}}
+            decision = {'decision': 'slots', 'slots': [0], 'evidence': []}
+            with patch.object(collision_step, 'live_static_mesh_actors', return_value=([actor], [])), \
+                    patch.object(collision_step, 'static_mesh_selectors', return_value=None), \
+                    patch.object(collision_step, 'placement_matrix', return_value=([[1.0, 0.0, 0.0, 0.0]] * 4, [])), \
+                    patch.object(collision_step, 'decide_placement_collision', return_value=decision) as decide:
+                _, meshes_by_chunk, _ = collision_step.placement_records(context, [actor], None)
+        self.assertEqual(decide.call_args.args[2], model_slot_properties(glb))
+        self.assertEqual(meshes_by_chunk['chunk-0-0'][('interlude:Rock_S.Rock', (0,))]['positions'], static_mesh_collision_triangles(glb, {0})[0])
 
     def test_a_draw_rejected_cross_tile_static_registers_in_the_tile_level_group_with_its_own_mesh_not_in_a_chunk(self):
         static_meshes = {'chunks': {'chunk-0-0': {'models': [{'id': 'interlude:Rock_S.Rock', 'placements': [{'sourceActor': '16_25.StaticMeshActor9'}]}],

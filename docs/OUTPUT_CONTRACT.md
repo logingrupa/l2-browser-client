@@ -142,9 +142,14 @@ differ.
 `windows`. A model record that the npc, item and character batches write
 (through `scripts/native_store/converted_model_store_files.py`) carries
 exactly its `MODEL_RECORD_FIELD_NAMES`: `id`, `assetId`,
-`source` (the archive `source`, with no path from v3 on), `archive` (`/l2/<archiveSha256>/asset.l2asset`), `archiveSha256`,
-`model`, `modelSha256` and `nativeSkinAdapter`, plus the served fields of its
-request (an armor record adds `armorMeshType`). It holds no `limitations`:
+`source` (the archive `source`, with no path from v3 on), `archive` (`/l2/<archiveSha256>/asset.l2asset`), `archiveSha256`
+and `nativeSkinAdapter`, plus the served fields of its
+request (an armor record adds `armorMeshType`). The archive is the only
+store file of a converted model: no `model.glb` is served beside it, and
+every reader takes the glb from the archive (Python through
+`stored_archive_model_glb_bytes`, the runtime through `readAssetPackage`).
+Tile mover models pin only their `archive`. The frozen `map-section-models`
+archives keep their old `model` pin until the section route retires. It holds no `limitations`:
 they live only in the pinned archive `asset.json`. A stored model record is
 reused only when it holds exactly that field set and its `archiveSha256`
 equals the sealed receipt output (`stored_model_record_is_current`); older
@@ -332,7 +337,7 @@ A lane store reuses the shared store prefixes exactly:
 
 | Prefix | What sits there |
 | --- | --- |
-| `<archiveSha256>/` | Model and texture archives: `asset.l2asset` with `model.glb` or `texture.png` beside it, no kind prefix |
+| `<archiveSha256>/` | Model and texture archives: `asset.l2asset`, with `texture.png` beside a texture archive and nothing beside a model archive, no kind prefix |
 | `maps/<manifestSha256>/map-section-runtime/` | Section runtime manifests (`manifest.json`) |
 | `npc-profiles/<sha>/`, `player-profiles/<sha>/` | NPC and player profiles |
 | `world-audio/<sha>/`, `animation-audio/<sha>/`, `combat-audio/<sha>/`, `step-sounds/<sha>/` | Audio bundles |
