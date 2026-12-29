@@ -74,24 +74,25 @@ function uiTextureRecordsById(catalog: NativeCatalog): ReadonlyMap<string, unkno
   return records;
 }
 
+async function resolveNativeWindowTexture(recordsById: ReadonlyMap<string, unknown>, reference: string,
+  signal: AbortSignal): Promise<NativeWindowTextureResolution> {
+  const value = recordsById.get(uiTextureIdPrefix + reference);
+  if (value === undefined) return { status: "gap", reason: textureNotInCatalogReason };
+  const record = readUiTextureRecord(value, reference);
+  const bytes = await fetchVerifiedNativeResource(record.image, record.imageSha256, signal, record.imageBytes);
+  return { status: "resolved", url: URL.createObjectURL(new Blob([bytes], { type: pngMimeType })) };
+}
+
 export async function resolveNativeWindowTextures(catalog: NativeCatalog, references: readonly string[],
   signal: AbortSignal): Promise<ReadonlyMap<string, NativeWindowTextureResolution>> {
   const recordsById = uiTextureRecordsById(catalog);
-  const resolutions = new Map<string, NativeWindowTextureResolution>();
-  try {
-    for (const reference of new Set(references)) {
-      const value = recordsById.get(uiTextureIdPrefix + reference);
-      if (value === undefined) {
-        resolutions.set(reference, { status: "gap", reason: textureNotInCatalogReason });
-        continue;
-      }
-      const record = readUiTextureRecord(value, reference);
-      const bytes = await fetchVerifiedNativeResource(record.image, record.imageSha256, signal, record.imageBytes);
-      resolutions.set(reference, { status: "resolved", url: URL.createObjectURL(new Blob([bytes], { type: pngMimeType })) });
-    }
-  } catch (error) {
+  const settledResolutions = await Promise.allSettled([...new Set(references)].map(async reference =>
+    [reference, await resolveNativeWindowTexture(recordsById, reference, signal)] as const));
+  const resolutions = new Map(settledResolutions.flatMap(settled => settled.status === "fulfilled" ? [settled.value] : []));
+  const firstFailure = settledResolutions.find((settled): settled is PromiseRejectedResult => settled.status === "rejected");
+  if (firstFailure !== undefined) {
     revokeNativeWindowTextures(resolutions);
-    throw error;
+    throw firstFailure.reason;
   }
   return resolutions;
 }

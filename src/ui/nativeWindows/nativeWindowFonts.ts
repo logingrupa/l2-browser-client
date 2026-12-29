@@ -1,4 +1,4 @@
-import { readFontCatalogRecord } from "../../assets/native/nativeCatalogRecords";
+import { readFontCatalogRecord, type NativeFontCatalogRecord } from "../../assets/native/nativeCatalogRecords";
 import type { NativeCatalog } from "../../assets/native/readNativeCatalog";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
 
@@ -137,15 +137,24 @@ async function decodeAtlasPixels(imageBytes: Uint8Array, atlas: NativeWindowFont
   }
 }
 
-export async function loadNativeWindowFonts(catalog: Pick<NativeCatalog, "fonts">, signal: AbortSignal): Promise<ReadonlyMap<number, NativeWindowFont>> {
-  const fonts = new Map<number, NativeWindowFont>();
-  for (const value of catalog.fonts) {
-    const record = readFontCatalogRecord(value);
-    if (fonts.has(record.fontType)) throw new Error(`Native catalog fonts lists ui-font:${record.fontType} twice.`);
-    const manifestBytes = await fetchVerifiedNativeResource(record.manifest, record.manifestSha256, signal, record.manifestBytes);
-    const manifest = parseNativeWindowFontManifest(decodeManifestText(manifestBytes), record.fontType);
-    const imageBytes = await fetchVerifiedNativeResource(manifest.atlas.image, manifest.atlas.imageSha256, signal, manifest.atlas.imageBytes);
-    fonts.set(record.fontType, { manifest, atlasPixels: await decodeAtlasPixels(imageBytes, manifest.atlas) });
+function readDistinctFontCatalogRecords(catalog: Pick<NativeCatalog, "fonts">): readonly NativeFontCatalogRecord[] {
+  const records = catalog.fonts.map(readFontCatalogRecord);
+  const fontTypes = new Set<number>();
+  for (const record of records) {
+    if (fontTypes.has(record.fontType)) throw new Error(`Native catalog fonts lists ui-font:${record.fontType} twice.`);
+    fontTypes.add(record.fontType);
   }
-  return fonts;
+  return records;
+}
+
+async function loadNativeWindowFont(record: NativeFontCatalogRecord, signal: AbortSignal): Promise<NativeWindowFont> {
+  const manifestBytes = await fetchVerifiedNativeResource(record.manifest, record.manifestSha256, signal, record.manifestBytes);
+  const manifest = parseNativeWindowFontManifest(decodeManifestText(manifestBytes), record.fontType);
+  const imageBytes = await fetchVerifiedNativeResource(manifest.atlas.image, manifest.atlas.imageSha256, signal, manifest.atlas.imageBytes);
+  return { manifest, atlasPixels: await decodeAtlasPixels(imageBytes, manifest.atlas) };
+}
+
+export async function loadNativeWindowFonts(catalog: Pick<NativeCatalog, "fonts">, signal: AbortSignal): Promise<ReadonlyMap<number, NativeWindowFont>> {
+  const records = readDistinctFontCatalogRecords(catalog);
+  return new Map(await Promise.all(records.map(async record => [record.fontType, await loadNativeWindowFont(record, signal)] as const)));
 }

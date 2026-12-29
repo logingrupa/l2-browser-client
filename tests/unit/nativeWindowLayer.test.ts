@@ -150,15 +150,31 @@ describe("createNativeWindowLayer", () => {
     expect(renderedWindowRoot()).toBeNull();
   });
 
-  it("revokes the texture URLs already created when a later texture fetch fails, and loads again on the next open", async () => {
+  it("fetches every texture of a window at once instead of one after another", async () => {
+    let texturesInFlight = 0;
+    let mostTexturesInFlight = 0;
+    serveSyntheticStore(async () => {
+      texturesInFlight += 1;
+      mostTexturesInFlight = Math.max(mostTexturesInFlight, texturesInFlight);
+      await Promise.resolve();
+      texturesInFlight -= 1;
+      return syntheticPngBytes;
+    });
+    const layer = createLayer();
+    expect((await layer.open(statusWindowId)).status).toBe("opened");
+    expect(mostTexturesInFlight).toBe(statusTextureReferences.length);
+    layer.dispose();
+  });
+
+  it("revokes every texture URL it created when one texture fetch fails, and loads again on the next open", async () => {
     serveSyntheticStore(async reference => {
       if (reference === statusTextureReferences[1]) throw new Error("synthetic texture fetch failure");
       return syntheticPngBytes;
     });
     const layer = createLayer();
     await expect(layer.open(statusWindowId)).rejects.toThrow("synthetic texture fetch failure");
-    expect(createdObjectUrls).toEqual(["blob:synthetic/1"]);
-    expect(revokedObjectUrls).toEqual(["blob:synthetic/1"]);
+    expect(createdObjectUrls).toEqual(["blob:synthetic/1", "blob:synthetic/2"]);
+    expect(revokedObjectUrls).toEqual(createdObjectUrls);
     expect(renderedWindowRoot()).toBeNull();
     serveSyntheticStore();
     expect((await layer.open(statusWindowId)).status).toBe("opened");
