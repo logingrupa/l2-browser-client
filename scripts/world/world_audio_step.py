@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from native_assets_lib.class_defaults import ClassDefaultError
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.world_ambience import FIELDS, KIND as AMBIENCE_KIND, pe_export_f32
 from native_catalog.ue2 import FormatError
@@ -13,7 +14,10 @@ from world.ambient_sound_inventory import AMBIENT_EMITTER_UNREADABLE_REASON, Amb
 from world.exact_sound_sources import ExactSoundPackages, SoundSourceGap, convert_exact_sound, lock_equal_sound_package_paths, resolve_exact_sound, \
     sound_record, world_sound_converter
 from world.locked_input_receipt import receipt_with_current_version_config_and_locked_inputs
-from world.placement_audio_inventory import inventory_placement_audio, placement_audio_properties
+from world.map_emitter_records import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX
+from world.placement_audio_inventory import (OMITTED_SLOT_STATUS, SOURCE_DECLARED_SLOT_STATUS, UNRESOLVED_SLOT_STATUS, declared_slot_references,
+                                             inventory_placement_audio, placement_audio_properties)
+from world.static_placement import STATIC_MESH_ACTOR_CLASS, read_class_evidence
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_unit_key
 from world.error_detail import conversion_failure_reason
 from world.world_lane_names import WORLD_LANE_NAME
@@ -41,6 +45,7 @@ AMBIENCE_LIMITS = ['Authored fields only; omitted values are null and their clas
                    'Native AmbientSoundType/AmbientRandom/StartTime semantics are conditional static evidence, not observed playback.',
                    'Attenuation, listener, looping and voice priority are browser presentation choices; native audible parity is unverified.']
 PLACEMENT_AUDIO_LIMITS = ['StepSound references are bound per placement as authored; automatic surface footstep playback is not established.',
+                          'Each slot keeps its source status; an omitted slot names its class default, which is recorded and not bound for playback.',
                           'Selection among the StepSound properties, gain and timing are browser presentation choices; native audible parity is unverified.']
 
 
@@ -82,7 +87,7 @@ class TileSounds:
         self.project_root, self.client, self.gaps = project_root, client, gaps
         self.client_access = require_reference_client(client)
         self.packages = ExactSoundPackages(self.client_access, lock_equal_sound_package_paths(self.client_access.lock))
-        self.converter, self.converted = None, {}
+        self.converter, self.converted, self.unresolved_reasons = None, {}, {}
 
     def convert(self, reference):
         key = reference.casefold()
@@ -92,19 +97,18 @@ class TileSounds:
         try:
             resolved = resolve_exact_sound(self.packages, reference)
         except ValueError as error:
-            self.record_sound_failure(reference, error)
+            self.record_sound_failure(key, reference, error)
             return
         self.converter = self.converter or world_sound_converter(self.project_root, self.client)
         try:
             self.converted[key] = convert_exact_sound(self.converter, resolved)
         except ValueError as error:
-            self.record_sound_failure(reference, error)
+            self.record_sound_failure(key, reference, error)
 
-    def record_sound_failure(self, reference, error):
-        if isinstance(error, SoundSourceGap):
-            self.gaps.add(GAP_STATUS, error.reason, reference)
-        else:
-            self.gaps.add(FAILED_STATUS, conversion_failure_reason(error), reference)
+    def record_sound_failure(self, key, reference, error):
+        status, reason = (GAP_STATUS, error.reason) if isinstance(error, SoundSourceGap) else (FAILED_STATUS, conversion_failure_reason(error))
+        self.unresolved_reasons[key] = reason
+        self.gaps.add(status, reason, reference)
 
     def available(self):
         return {key for key, converted in self.converted.items() if converted is not None}
@@ -164,22 +168,57 @@ def ambience_bundle(tile_id, lock_record, inventory, sounds, radius, gaps):
     return bundle_files(manifest, records, sounds), manifest['coverage']
 
 
-def placement_audio_bundle(tile_id, lock_record, placements, properties, sounds, gaps):
+def omitted_slot_of_property(class_defaults, property_name, gaps):
+    try:
+        default = class_defaults.values(STATIC_MESH_ACTOR_CLASS, [property_name])[property_name]
+    except ClassDefaultError:
+        reason = ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + property_name
+        gaps.add(GAP_STATUS, reason, STATIC_MESH_ACTOR_CLASS)
+        return {'status': UNRESOLVED_SLOT_STATUS, 'reference': None, 'reason': reason}
+    return {'status': OMITTED_SLOT_STATUS, 'classDefault': default.to_record()}
+
+
+def omitted_slots_by_property(placements, properties, class_defaults, gaps):
+    omitted = {name for placement in placements for name, slot in zip(properties, placement['slots']) if slot['status'] == OMITTED_SLOT_STATUS}
+    return {name: omitted_slot_of_property(class_defaults, name, gaps) for name in properties if name in omitted}
+
+
+def bound_sound_key(slot, available):
+    if slot['status'] != SOURCE_DECLARED_SLOT_STATUS or slot['reference'].casefold() not in available:
+        return None
+    return slot['reference'].casefold()
+
+
+def served_slot(slot, property_name, omitted_slots, sounds, available):
+    if slot['status'] == OMITTED_SLOT_STATUS:
+        return omitted_slots[property_name]
+    if slot['status'] != SOURCE_DECLARED_SLOT_STATUS:
+        return slot
+    if bound_sound_key(slot, available) is not None:
+        return {'status': SOURCE_DECLARED_SLOT_STATUS}
+    return {'status': UNRESOLVED_SLOT_STATUS, 'reference': slot['reference'], 'reason': sounds.unresolved_reasons[slot['reference'].casefold()]}
+
+
+def placement_audio_row(placement, properties, omitted_slots, sounds):
     available = sounds.available()
-    rows = [{'placementId': placement['placementId'],
-             'sounds': [reference.casefold() if reference is not None and reference.casefold() in available else None for reference in placement['references']]}
-            for placement in placements]
-    occurrences = {}
+    return {'placementId': placement['placementId'], 'sounds': [bound_sound_key(slot, available) for slot in placement['slots']],
+            'slots': [served_slot(slot, name, omitted_slots, sounds, available) for name, slot in zip(properties, placement['slots'])]}
+
+
+def placement_audio_bundle(tile_id, lock_record, placements, properties, omitted_slots, sounds, gaps):
+    rows = [placement_audio_row(placement, properties, omitted_slots, sounds) for placement in placements]
+    occurrences, slot_statuses = {}, {}
     for row in rows:
         for key in row['sounds']:
             if key is not None:
                 occurrences[key] = occurrences.get(key, 0) + 1
+        for slot in row['slots']:
+            slot_statuses[slot['status']] = slot_statuses.get(slot['status'], 0) + 1
     records = [sound_record(sounds.converted[key], key, occurrences[key]) for key in sorted(occurrences)]
-    references = {reference for placement in placements for reference in placement['references'] if reference is not None}
     manifest = {'kind': PLACEMENT_AUDIO_KIND, 'schemaVersion': 1, 'tileId': tile_id, 'source': {'map': source_map_record(tile_id, lock_record)},
-                'properties': list(properties), 'placements': rows, 'sounds': records, 'gaps': gaps.rows_for_objects(references),
-                'limits': PLACEMENT_AUDIO_LIMITS}
-    return bundle_files(manifest, records, sounds), {'placements': len(rows), 'sounds': len(records)}
+                'properties': list(properties), 'placements': rows, 'sounds': records,
+                'gaps': gaps.rows_for_objects({*declared_slot_references(placements), STATIC_MESH_ACTOR_CLASS}), 'limits': PLACEMENT_AUDIO_LIMITS}
+    return bundle_files(manifest, records, sounds), {'placements': len(rows), 'sounds': len(records), 'slotStatuses': dict(sorted(slot_statuses.items()))}
 
 
 def convert_tile_audio(project_root, client, tile_id, lock_record, raw_products, music_encoder, gaps):
@@ -188,8 +227,7 @@ def convert_tile_audio(project_root, client, tile_id, lock_record, raw_products,
     inventory = inventory_ambient_sounds(package, RAW_MAP_PRODUCT_PATH)
     properties = placement_audio_properties()
     placements = inventory_placement_audio(json.loads((raw_products / 'actors.json').read_text(encoding='utf-8')), properties)
-    for reference in sorted({*(sorted(use['references'])[0] for use in inventory.references.values()),
-                             *(reference for placement in placements for reference in placement['references'] if reference is not None)},
+    for reference in sorted({*(sorted(use['references'])[0] for use in inventory.references.values()), *declared_slot_references(placements)},
                             key=lambda reference: (reference.casefold(), reference)):
         sounds.convert(reference)
     bundles, coverage, extra_inputs = [], {}, []
@@ -200,7 +238,8 @@ def convert_tile_audio(project_root, client, tile_id, lock_record, raw_products,
             files, coverage['ambience'] = ambience_bundle(tile_id, lock_record, inventory, sounds, radius, gaps)
             bundles.append((AMBIENCE_KIND, files))
     if placements:
-        files, coverage['placementAudio'] = placement_audio_bundle(tile_id, lock_record, placements, properties, sounds, gaps)
+        omitted_slots = omitted_slots_by_property(placements, properties, read_class_evidence(client, lane_work_root(project_root, WORLD_LANE_NAME)), gaps)
+        files, coverage['placementAudio'] = placement_audio_bundle(tile_id, lock_record, placements, properties, omitted_slots, sounds, gaps)
         bundles.append((PLACEMENT_AUDIO_KIND, files))
     map_data = sounds.client_access.require_equal_file(tile_map_path(tile_id)).read_bytes()
     music = convert_tile_music(client, sounds.client_access, tile_id, lock_record, map_data, music_encoder, gaps)

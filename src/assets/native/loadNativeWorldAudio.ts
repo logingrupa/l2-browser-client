@@ -11,6 +11,8 @@ const maximumPlacementProperties = 32;
 const ambientSoundObjectDefaultRadius = 64;
 const ambientSoundObjectDefaultVolume = 190;
 export const noTileAudioResourcesReason = "no tile audio resources";
+export const placementSlotStatusesAbsentReason = "placement slot statuses absent";
+const classDefaultProvenances = ["authored", "class-default", "ue-zero"] as const;
 export const nativeAmbientEmitterFields = ["id", "exportIndex", "x", "y", "z", "soundRadius", "soundVolume", "soundPitch",
   "ambientSoundType", "ambientRandom", "ambientSoundStartTime", "sound", "zone", "zoneNumber", "group"] as const;
 
@@ -64,13 +66,26 @@ export interface NativeMusic {
   fetchTrack(key: string, variant: "original" | "derivative", signal: AbortSignal): Promise<Uint8Array>;
 }
 
-export interface NativeAudioPlacement { placementId: string; sounds: (string | null)[] }
+export interface NativeClassObjectReference { class: string; object: string }
+
+export interface NativePlacementSlotClassDefault {
+  field: string; value: NativeClassObjectReference | null; provenance: typeof classDefaultProvenances[number]; declaringClass: string;
+}
+
+export type NativePlacementAudioSlot =
+  | { status: "source-declared" }
+  | { status: "explicit-null" }
+  | { status: "omitted"; classDefault: NativePlacementSlotClassDefault }
+  | { status: "unresolved"; reference: string | null; reason: string };
+
+export interface NativeAudioPlacement { placementId: string; sounds: (string | null)[]; slots: NativePlacementAudioSlot[] | null }
 
 export interface NativePlacementAudio {
   manifestSha256: string;
   sourceMap: string | null;
   properties: string[];
   placements: NativeAudioPlacement[];
+  slotStatusGap: string | null;
   sounds: ReadonlyMap<string, NativeWorldAudioSound>;
   fetchSound(key: string, signal: AbortSignal): Promise<Uint8Array>;
 }
@@ -216,6 +231,49 @@ function parseMusic(manifest: Record<string, unknown>, manifestSha256: string, p
     } };
 }
 
+function exactKeys(row: Record<string, unknown>, keys: readonly string[], label: string): void {
+  const present = Object.keys(row);
+  requireMatch(present.length === keys.length && keys.every(key => present.includes(key)), `invalid ${label} fields`);
+}
+
+function classObjectReference(value: unknown): NativeClassObjectReference | null {
+  if (value === null) return null;
+  const row = object(value, "class default reference");
+  exactKeys(row, ["class", "object"], "class default reference");
+  return { class: text(row.class, "class default reference class"), object: text(row.object, "class default reference object") };
+}
+
+function placementSlotClassDefault(value: unknown, property: string): NativePlacementSlotClassDefault {
+  const row = object(value, "placement slot class default");
+  exactKeys(row, ["field", "value", "provenance", "declaringClass"], "placement slot class default");
+  const provenance = classDefaultProvenances.find(name => name === row.provenance);
+  requireMatch(row.field === property && provenance, "placement slot class default differs from its property");
+  return { field: property, value: classObjectReference(row.value), provenance, declaringClass: text(row.declaringClass, "class default declaring class") };
+}
+
+function placementAudioSlot(value: unknown, property: string, boundSound: string | null): NativePlacementAudioSlot {
+  const row = object(value, "placement slot");
+  requireMatch((row.status === "source-declared") === (boundSound !== null), "placement slot status differs from its bound sound");
+  if (row.status === "source-declared" || row.status === "explicit-null") {
+    exactKeys(row, ["status"], "placement slot");
+    return { status: row.status };
+  }
+  if (row.status === "omitted") {
+    exactKeys(row, ["status", "classDefault"], "placement slot");
+    return { status: "omitted", classDefault: placementSlotClassDefault(row.classDefault, property) };
+  }
+  requireMatch(row.status === "unresolved", "invalid placement slot status");
+  exactKeys(row, ["status", "reference", "reason"], "placement slot");
+  return { status: "unresolved", reference: optionalText(row.reference, "unresolved slot reference"), reason: text(row.reason, "unresolved slot reason") };
+}
+
+function placementAudioSlots(row: Record<string, unknown>, properties: readonly string[], bound: readonly (string | null)[]): NativePlacementAudioSlot[] | null {
+  if (!("slots" in row)) return null;
+  const slots = list(row.slots, maximumPlacementProperties, "placement slots");
+  requireMatch(slots.length === properties.length, "placement slots differ from the properties");
+  return slots.map((slot, index) => placementAudioSlot(slot, properties[index]!, bound[index]!));
+}
+
 function parsePlacementAudio(manifest: Record<string, unknown>, manifestSha256: string, prefix: string): NativePlacementAudio {
   const properties = list(manifest.properties, maximumPlacementProperties, "placement audio property").map(item => text(item, "placement audio property"));
   requireMatch(properties.length > 0 && new Set(properties).size === properties.length, "invalid placement audio properties");
@@ -227,9 +285,12 @@ function parsePlacementAudio(manifest: Record<string, unknown>, manifestSha256: 
     requireMatch(!placementIds.has(placementId) && bound.length === properties.length && bound.every(key => key === null || sounds.has(key)),
       "duplicate placement or unknown placement sound");
     placementIds.add(placementId);
-    return { placementId, sounds: bound } satisfies NativeAudioPlacement;
+    return { placementId, sounds: bound, slots: placementAudioSlots(row, properties, bound) } satisfies NativeAudioPlacement;
   });
-  return { manifestSha256, sourceMap: mapPathFromSource(manifest), properties, placements, sounds,
+  const placementsWithoutSlots = placements.filter(placement => placement.slots === null).length;
+  requireMatch(placementsWithoutSlots === 0 || placementsWithoutSlots === placements.length, "placement slot statuses are partial");
+  return { manifestSha256, sourceMap: mapPathFromSource(manifest), properties, placements,
+    slotStatusGap: placements.length > 0 && placementsWithoutSlots === placements.length ? placementSlotStatusesAbsentReason : null, sounds,
     fetchSound: waveSoundFetcher(sounds, prefix, "placement sound") };
 }
 
