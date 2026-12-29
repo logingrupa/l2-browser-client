@@ -16,12 +16,11 @@ from native_store.catalog_index_keys import catalog_index_keys, read_measured_ca
 from native_store.catalog_writer import STORE_CATALOG_NAME, is_table_name_index_id
 from native_store.verified_file_writes import replace_file
 from native_store.coverage_denominators import COVERAGE_PART_ORDER, UNKNOWN_DENOMINATOR, CoverageReportError
-from native_store.gap_census import (GAP_CENSUS_LOAD_STATUSES, ITEM_CENSUS_STEP, ITEMS_PART, NAMED_EMITTER_GAP_REASONS, build_gap_census,
+from native_store.gap_census import (GAP_CENSUS_LOAD_STATUSES, ITEMS_PART, NAMED_EMITTER_GAP_REASONS, build_gap_census,
                                      is_named_emitter_gap_reason)
 from native_store.gap_census_denominators import census_item_join_rows, load_census_denominators, measured_part_names, skill_sound_census_rows
 from native_store.gap_census_derived_parts import DERIVED_PARTS, DERIVED_SOURCE_PARTS, derived_converted_keys, derived_part_rows
-from native_store.gap_rows import (GAP_ROW_STATUSES, INTEGRATION_LANE_NAME, is_listed_reason, load_gap_reason_patterns, read_gap_rows,
-                                   write_gap_rows)
+from native_store.gap_rows import GAP_ROW_STATUSES, is_listed_reason, load_gap_reason_patterns, read_gap_rows
 from native_store.load_check_records import is_catalog_key, is_riga_timestamp, read_load_check_records
 from native_store.stage_a_exit_counts import (StageAExitInputs, reference_client_block, stage_a_markdown, stage_a_part_counts,
                                               validate_reference_block, validate_stage_a_counts)
@@ -72,6 +71,9 @@ def measured_gap_rows(project_root, lane_names, part_names):
     gap_rows_by_lane_name = {lane_name: read_gap_rows(project_root, lane_name)
                              for lane_name in {*lane_names, *derived_source_lane_names(part_names)}}
     lane_rows = [row for lane_name in lane_names for row in gap_rows_by_lane_name[lane_name] if row['part'] in part_names]
+    if ITEMS_PART in part_names:
+        weapon_and_armor_rows = [row for row in gap_rows_by_lane_name[ACTORS_LANE_NAME] if row['part'] == ITEMS_PART]
+        lane_rows += census_item_join_rows(project_root, weapon_and_armor_rows)
     source_rows = [row for lane_name in derived_source_lane_names(part_names) for row in gap_rows_by_lane_name[lane_name]
                    if row['part'] in DERIVED_SOURCE_PARTS]
     return lane_rows, source_rows + (skill_sound_census_rows() if AUDIO_PART_NAME in part_names else [])
@@ -93,14 +95,6 @@ def other_source_lane_derived_converted_keys(project_root, lane_names, part_name
         source_catalog, _ = read_measured_catalog(source_store_root)
         converted_keys |= derived_converted_keys(source_store_root, source_catalog, shared_store_root)
     return converted_keys
-
-
-def write_item_join_rows(project_root, lane_names, part_names):
-    if ITEMS_PART not in part_names:
-        return lane_names
-    weapon_and_armor_rows = [row for row in read_gap_rows(project_root, ACTORS_LANE_NAME) if row['part'] == ITEMS_PART]
-    write_gap_rows(project_root, INTEGRATION_LANE_NAME, ITEM_CENSUS_STEP, census_item_join_rows(project_root, weapon_and_armor_rows))
-    return tuple(sorted({*lane_names, INTEGRATION_LANE_NAME}))
 
 
 def coverage_steps_by_key(gap_rows):
@@ -146,7 +140,7 @@ def build_coverage_report(project_root, store_root, lane_names, generated_at_rig
         census_catalog, census_catalog_sha256 = read_measured_catalog(census_store_root)
         converted_keys |= store_converted_keys(project_root, census_store_root, census_catalog)
         lane_names_by_catalog_sha256.setdefault(census_catalog_sha256, set()).add(census_lane_name)
-    lane_rows, source_rows = measured_gap_rows(project_root, write_item_join_rows(project_root, lane_names, part_names), part_names)
+    lane_rows, source_rows = measured_gap_rows(project_root, lane_names, part_names)
     gap_rows = lane_rows + derived_part_rows(denominators, source_rows, converted_keys)
     census_rows = build_gap_census(denominators, gap_rows, converted_keys, merged_load_statuses(project_root, lane_names_by_catalog_sha256))
     steps_by_key = coverage_steps_by_key(gap_rows)

@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import sys
 import tempfile
 import unittest
@@ -14,17 +13,21 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from catalog_store_fixture import write_store_catalog
+from native_store import build_coverage_report as coverage_report
 from native_store.build_coverage_report import build_coverage_report, validate_coverage_report
 from native_store.canonical_json import canonical_json_bytes
+from native_store.coverage_denominators import CoverageReportError
 from native_store.gap_census import (GAP_CENSUS_STATUS_PRECEDENCE, GAP_CENSUS_STEP_ORDER, GapCensusIncompleteError, build_gap_census,
                                      is_named_emitter_gap_reason, item_census_rows)
 from native_store.gap_census_denominators import census_item_join_rows, load_census_denominators
-from native_store.store_paths import read_lane_parts_by_name, require_known_lane_name
+from native_store.gap_rows import write_gap_rows
 from native_store.unit_ledger import locked_input_records
 
 SOURCE_SHA256 = 'b' * 64
 WORLD_KEYS = ('map:Lobby', 'tile:00_01', 'tile:00_02', 'tile:00_03')
 UNLOCKED_ITEM_TABLE_SHA256 = 'c' * 64
+CENSUS_LANE_NAMES = ('actors', 'data-ui', 'world')
+CENSUS_GENERATED_AT_RIGA = '2026-11-09T06:30:00+02:00'
 
 
 def locked_table_sha256(table_name):
@@ -246,7 +249,7 @@ def write_decoded_table(store_root, table_name, source_sha256, records):
             'manifestBytes': len(payload), 'recordCount': record_count, 'sourceSha256': source_sha256}
 
 
-class GapCensusItemJoinTests(unittest.TestCase):
+class ItemTableProjectTestCase(unittest.TestCase):
     def setUp(self):
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
@@ -254,16 +257,20 @@ class GapCensusItemJoinTests(unittest.TestCase):
         self.store_root = self.project_root / 'artifacts' / 'lane-store' / 'data-ui' / 'l2'
         self.store_root.mkdir(parents=True)
 
+    def write_one_etcitem_and_three_item_names(self):
+        write_store_catalog(self.store_root, {'schemaVersion': 1, 'models': [], 'tables': [
+            write_decoded_table(self.store_root, 'etcitemgrp', locked_table_sha256('etcitemgrp'), {'data': 1, 'item': [{'object_id': 2}]}),
+            write_decoded_table(self.store_root, 'itemname-e', locked_table_sha256('itemname-e'),
+                                {'data': 3, 'item_name': [{'id': 1}, {'id': 2}, {'id': 3}]})]})
+
+
+class GapCensusItemJoinTests(ItemTableProjectTestCase):
     def test_item_join_rows_read_the_decoded_itemname_and_etcitem_tables(self):
-        etcitem_sha256, itemname_sha256 = locked_table_sha256('etcitemgrp'), locked_table_sha256('itemname-e')
-        table_records = [write_decoded_table(self.store_root, 'etcitemgrp', etcitem_sha256, {'data': 1, 'item': [{'object_id': 2}]}),
-                         write_decoded_table(self.store_root, 'itemname-e', itemname_sha256,
-                                             {'data': 3, 'item_name': [{'id': 1}, {'id': 2}, {'id': 3}]})]
-        write_store_catalog(self.store_root, {'schemaVersion': 1, 'models': [], 'tables': table_records})
+        self.write_one_etcitem_and_three_item_names()
         join_rows = census_item_join_rows(self.project_root, [item_row(1)])
         self.assertEqual([(row['key'], row['reason'], row['sourceIdentity']) for row in join_rows], [
-            ('item:2', 'etcitem-presentation-unplanned', {'path': 'system/etcitemgrp.dat', 'sha256': etcitem_sha256}),
-            ('item:3', 'item-group-row-absent', {'path': 'system/itemname-e.dat', 'sha256': itemname_sha256})])
+            ('item:2', 'etcitem-presentation-unplanned', {'path': 'system/etcitemgrp.dat', 'sha256': locked_table_sha256('etcitemgrp')}),
+            ('item:3', 'item-group-row-absent', {'path': 'system/itemname-e.dat', 'sha256': locked_table_sha256('itemname-e')})])
 
     def test_a_lane_catalog_without_a_decoded_etcitem_table_is_refused(self):
         table_records = [write_decoded_table(self.store_root, 'itemname-e', locked_table_sha256('itemname-e'), {'data': 1, 'item_name': [{'id': 1}]})]
@@ -277,6 +284,46 @@ class GapCensusItemJoinTests(unittest.TestCase):
         write_store_catalog(self.store_root, {'schemaVersion': 1, 'models': [], 'tables': table_records})
         with self.assertRaisesRegex(GapCensusIncompleteError, 'part items: .*not decoded from the locked system/itemname-e.dat'):
             census_item_join_rows(self.project_root, [item_row(1)])
+
+
+class CoverageReportItemRowTests(ItemTableProjectTestCase):
+    def setUp(self):
+        super().setUp()
+        self.write_one_etcitem_and_three_item_names()
+        self.actors_store_root = self.project_root / 'artifacts' / 'lane-store' / 'actors' / 'l2'
+        write_store_catalog(self.actors_store_root, {'schemaVersion': 1, 'models': []})
+        write_gap_rows(self.project_root, 'actors', 'census', [item_row(1)])
+        only_items = patch.multiple(coverage_report, measured_part_names=lambda lane_names: ('items',),
+                                    load_census_denominators=lambda lane_names: {'items': counted_denominator(3)})
+        only_items.start()
+        self.addCleanup(only_items.stop)
+
+    def bytes_by_file(self):
+        return {path.relative_to(self.project_root).as_posix(): path.read_bytes() for path in self.project_root.rglob('*') if path.is_file()}
+
+    def report(self, lane_names):
+        return build_coverage_report(self.project_root, self.actors_store_root, lane_names, CENSUS_GENERATED_AT_RIGA)
+
+    def test_the_actors_report_holds_the_item_join_rows_and_writes_no_file(self):
+        bytes_by_file_before = self.bytes_by_file()
+        rows = self.report(('actors',))['rows']
+        self.assertEqual([(row['key'], row['status'], row['reason']) for row in rows], [
+            ('item:1', 'pending', 'conversion-pending'), ('item:2', 'gap', 'etcitem-presentation-unplanned'),
+            ('item:3', 'gap', 'item-group-row-absent')])
+        self.assertEqual(self.bytes_by_file(), bytes_by_file_before)
+
+    def test_a_report_that_also_measures_the_integration_lane_holds_each_item_row_once(self):
+        bytes_by_file_before, actors_rows = self.bytes_by_file(), self.report(('actors',))['rows']
+        for _ in range(2):
+            self.assertEqual(self.report(('actors', 'integration'))['rows'], actors_rows)
+        self.assertEqual(self.bytes_by_file(), bytes_by_file_before)
+
+    def test_a_leftover_integration_census_file_is_refused_when_measured_and_ignored_otherwise(self):
+        actors_rows = self.report(('actors',))['rows']
+        write_gap_rows(self.project_root, 'integration', 'census', census_item_join_rows(self.project_root, [item_row(1)]))
+        with self.assertRaisesRegex(CoverageReportError, 'gap rows repeat step'):
+            self.report(('actors', 'integration'))
+        self.assertEqual(self.report(('actors',))['rows'], actors_rows)
 
 
 class GapCensusRefusalTests(unittest.TestCase):
@@ -308,20 +355,7 @@ class GapCensusRefusalTests(unittest.TestCase):
             build_gap_census(self.denominators, self.gap_rows, set(), {'npc:1': 'unverified'})
 
 
-CENSUS_LANE_NAMES = ('actors', 'data-ui', 'world')
 SHARED_STORE_CATALOG_PATH = ROOT / 'public' / 'l2' / 'catalog.json'
-CENSUS_GENERATED_AT_RIGA = '2026-11-09T06:30:00+02:00'
-
-
-def scratch_copy_of_the_real_gap_rows(add_cleanup):
-    scratch_folder = tempfile.TemporaryDirectory(prefix='gap-census-gap-rows-')
-    add_cleanup(scratch_folder.cleanup)
-    scratch_gap_rows_root = Path(scratch_folder.name)
-    for lane_name in read_lane_parts_by_name():
-        real_gap_rows_folder = ROOT / 'artifacts' / 'lane-store' / lane_name / 'gap-rows'
-        if real_gap_rows_folder.is_dir():
-            shutil.copytree(real_gap_rows_folder, scratch_gap_rows_root / lane_name)
-    return scratch_gap_rows_root
 
 
 class GapCensusCompletenessTests(unittest.TestCase):
@@ -333,14 +367,6 @@ class GapCensusCompletenessTests(unittest.TestCase):
                                                          for lane_name in CENSUS_LANE_NAMES)] if not path.is_file()]
         if missing_inputs:
             self.skipTest(f'real-data census needs the lane gap rows and catalogs: missing {", ".join(missing_inputs)}')
-        scratch_gap_rows_root = scratch_copy_of_the_real_gap_rows(self.addCleanup)
-
-        def scratch_lane_gap_rows_folder(project_root, lane_name):
-            return scratch_gap_rows_root / require_known_lane_name(lane_name)
-        for module_name in ('native_store.store_paths', 'native_store.gap_rows'):
-            gap_rows_folder_patch = patch(f'{module_name}.lane_gap_rows_folder', scratch_lane_gap_rows_folder)
-            gap_rows_folder_patch.start()
-            self.addCleanup(gap_rows_folder_patch.stop)
 
     def test_the_shared_store_and_lane_stores_give_every_denominator_key_one_status(self):
         report = build_coverage_report(ROOT, ROOT / 'public' / 'l2', CENSUS_LANE_NAMES, CENSUS_GENERATED_AT_RIGA, CENSUS_LANE_NAMES)
