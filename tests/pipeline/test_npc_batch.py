@@ -9,18 +9,22 @@ from unittest.mock import patch
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
+sys.path.insert(0, str(REPOSITORY_ROOT / 'tests' / 'pipeline'))
 
 from actors import convert_actors, npc_conversion, npc_batch, npc_batch_planning
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
+from native_actor_profiles import model_clip_names_of_files, recipe_with_model_clip_names
 from native_store.catalog_writer import add_store_file
 from native_store.gap_rows import read_gap_rows
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import BatchPreflightRefusedError
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, ReferenceClientAccess, read_reference_client_lock
+from support.converted_model_fixture import converted_model_archive, converted_model_glb
 
 MESH_PACKAGE_PATH = 'animations/LineageMonsters.ukx'
 OTHER_MESH_PACKAGE_PATH = 'animations/LineageNpcs.ukx'
 SYNTHETIC_TOOL_PINS = {'synthetic': 1}
+SYNTHETIC_CLIP_NAMES = ('synthetic_wait', 'synthetic_run')
 
 
 def synthetic_selection(name, texture_count=1):
@@ -74,8 +78,8 @@ def directory_snapshot(root):
 
 
 class FakeConverter:
-    def __init__(self, output):
-        self.output, self.converted_requests, self.failure = output, [], None
+    def __init__(self, output, animation_names=SYNTHETIC_CLIP_NAMES):
+        self.output, self.converted_requests, self.failure, self.animation_names = output, [], None, animation_names
 
     def package(self, package_name):
         if self.failure:
@@ -91,11 +95,12 @@ class FakeConverter:
         self.converted_requests.append(request)
         archive_path = self.output / f'{request["name"]}.l2asset'
         archive_path.parent.mkdir(parents=True, exist_ok=True)
-        archive_path.write_bytes(json.dumps(request, sort_keys=True).encode('utf-8'))
+        archive_path.write_bytes(converted_model_archive(converted_model_glb([True], self.animation_names), f'interlude:{request["name"]}'))
         return {'file': archive_path, 'cacheHit': False}
 
 
-def fake_migrate_npc_profiles(client_root, recipe, bundle_root):
+def fake_migrate_npc_profiles(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id):
+    model_clip_names_of_files(recipe, clip_names_files_by_model_catalog_id)
     bundle_root.mkdir(parents=True, exist_ok=True)
     manifest = {'id': recipe['id'], 'profiles': [{'id': f'npc:{profile["npcId"]}', 'npcId': profile['npcId'],
                                                   'modelCatalogId': profile['modelCatalogId']} for profile in recipe['profiles']],
@@ -287,9 +292,11 @@ class NpcBatchRefusalTests(NpcBatchFixture):
 
 
 def migrate_excluding(excluded_npc_ids):
-    def migrate(client_root, recipe, bundle_root):
-        kept = {**recipe, 'profiles': [profile for profile in recipe['profiles'] if profile['npcId'] not in excluded_npc_ids]}
-        fake_migrate_npc_profiles(client_root, kept, bundle_root)
+    def migrate(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id):
+        kept = recipe_with_model_clip_names({**recipe, 'profiles': [profile for profile in recipe['profiles'] if profile['npcId'] not in excluded_npc_ids]},
+                                            clip_names_files_by_model_catalog_id)
+        fake_migrate_npc_profiles(client_root, kept, bundle_root, {model_catalog_id: clip_names_files_by_model_catalog_id[model_catalog_id]
+                                                                    for model_catalog_id in kept['modelClipNames']})
         manifest_path = bundle_root / 'manifest.json'
         manifest = json.loads(manifest_path.read_bytes())
         manifest['excludedProfiles'] = [{'npcId': npc_id, 'field': 'CollisionHeight'} for npc_id in sorted(excluded_npc_ids)]

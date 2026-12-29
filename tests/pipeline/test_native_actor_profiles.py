@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import native_actor_profiles as profiles
 from actors import animation_rate_rows, pawn_pre_pivot
+from actors.animation_clip_name_matching import CLIP_NAME_CASE_RULE
+from actors.npc_family_clip_resolution import clip_names_file_bytes
 from native_assets_lib import finite_vectors
 from native_catalog.ue2 import FormatError
 from reference_client_lock_fixture import lock_client_as_reference_root
@@ -22,6 +24,16 @@ from test_character_animation_family_recipe import encoded_localization
 
 def recipe():
     return json.loads((ROOT / 'recipes/native-npc-profiles.json').read_text())
+
+
+SYNTHETIC_MODEL_CATALOG_ID = 'npc-model:' + 'c' * 64
+SYNTHETIC_CLIP_NAMES_FILE = clip_names_file_bytes(['synthetic_run', 'synthetic_wait'])
+
+
+def recipe_with_model(clip_names_file=SYNTHETIC_CLIP_NAMES_FILE):
+    value = recipe()
+    value['profiles'][0][profiles.MODEL_CATALOG_ID_FIELD] = SYNTHETIC_MODEL_CATALOG_ID
+    return profiles.recipe_with_model_clip_names(value, {SYNTHETIC_MODEL_CATALOG_ID: clip_names_file})
 
 
 def tables():
@@ -61,6 +73,29 @@ class SelectionTests(unittest.TestCase):
             mutate(value)
             with self.assertRaises(FormatError):
                 profiles._recipe(value)
+
+    def test_model_clip_names_pin_exactly_the_model_catalog_ids_of_the_profiles_by_clip_names_sha256(self):
+        pinned = recipe_with_model()
+        self.assertEqual(profiles._recipe(pinned)['modelClipNames'], {SYNTHETIC_MODEL_CATALOG_ID: hashlib.sha256(SYNTHETIC_CLIP_NAMES_FILE).hexdigest()})
+        uncovered = {**pinned, 'modelClipNames': {}}
+        extra = {**pinned, 'modelClipNames': {**pinned['modelClipNames'], 'npc-model:' + 'd' * 64: 'e' * 64}}
+        absent = {key: value for key, value in pinned.items() if key != 'modelClipNames'}
+        modelless_with_pins = {**recipe(), 'modelClipNames': pinned['modelClipNames']}
+        for label, value in (('uncovered', uncovered), ('extra', extra), ('absent', absent), ('modelless', modelless_with_pins)):
+            with self.subTest(label=label), self.assertRaisesRegex(FormatError, 'modelClipNames must name exactly the modelCatalogId'):
+                profiles._recipe(value)
+        with self.assertRaisesRegex(FormatError, 'clip-names.json sha256'):
+            profiles._recipe({**pinned, 'modelClipNames': {SYNTHETIC_MODEL_CATALOG_ID: 'not a sha256'}})
+
+    def test_the_clip_names_files_must_be_the_pinned_bytes_of_exactly_the_pinned_models(self):
+        pinned = profiles._recipe(recipe_with_model())
+        self.assertEqual(profiles.model_clip_names_of_files(pinned, {SYNTHETIC_MODEL_CATALOG_ID: SYNTHETIC_CLIP_NAMES_FILE}),
+                         {SYNTHETIC_MODEL_CATALOG_ID: ['synthetic_run', 'synthetic_wait']})
+        with self.assertRaisesRegex(FormatError, 'differs from the recipe modelClipNames sha256'):
+            profiles.model_clip_names_of_files(pinned, {SYNTHETIC_MODEL_CATALOG_ID: clip_names_file_bytes(['synthetic_walk'])})
+        for files in ({}, {SYNTHETIC_MODEL_CATALOG_ID: SYNTHETIC_CLIP_NAMES_FILE, 'npc-model:' + 'd' * 64: SYNTHETIC_CLIP_NAMES_FILE}):
+            with self.subTest(files=sorted(files)), self.assertRaisesRegex(FormatError, 'must cover exactly the recipe modelClipNames'):
+                profiles.model_clip_names_of_files(pinned, files)
 
 
 class ProfileBoundTests(unittest.TestCase):
@@ -159,8 +194,9 @@ class ReceiptTests(unittest.TestCase):
         patch.object(profiles, 'npc_profile_tool_pins', side_effect=lambda: copy.deepcopy(self.pins)).start()
         patch.object(profiles, '_extract_bundle', side_effect=self.extract).start()
 
-    def extract(self, client, request, output, save):
+    def extract(self, client, request, output, save, clip_names_by_model_catalog_id):
         self.calls += 1
+        self.extracted_clip_names = clip_names_by_model_catalog_id
         save('source/native.bin', self.source.read_bytes())
         return {'sourceFiles': [{'path': 'Actor.u', 'bytes': self.source.stat().st_size, 'sha256': profiles.file_hash(self.source)}],
             'profiles': [], 'coverage': {'requestedProfiles': 1}, 'support': profiles.SUPPORT, 'gaps': ['test fixture']}
@@ -196,8 +232,8 @@ class ReceiptTests(unittest.TestCase):
     def test_a_source_that_reads_differently_after_extraction_is_a_transient_os_error_not_a_format_refusal(self):
         extract_with_reference_read = self.extract
 
-        def extract_then_read_other_bytes(client, request, output, save):
-            extracted = extract_with_reference_read(client, request, output, save)
+        def extract_then_read_other_bytes(client, request, output, save, clip_names_by_model_catalog_id):
+            extracted = extract_with_reference_read(client, request, output, save, clip_names_by_model_catalog_id)
             self.source.write_bytes(b'bytes read after extraction')
             return extracted
 
@@ -224,6 +260,26 @@ class ReceiptTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(FormatError):
                 profiles.migrate_npc_profiles(self.client, recipe(), path)
         self.assertEqual((self.output / 'authored.txt').read_text(), 'preserve me')
+
+    def test_changed_model_clip_names_miss_the_cache_and_reach_the_extraction(self):
+        first = profiles.migrate_npc_profiles(self.client, recipe_with_model(), self.output, {SYNTHETIC_MODEL_CATALOG_ID: SYNTHETIC_CLIP_NAMES_FILE})
+        self.assertEqual(self.extracted_clip_names, {SYNTHETIC_MODEL_CATALOG_ID: ['synthetic_run', 'synthetic_wait']})
+        replay = profiles.migrate_npc_profiles(self.client, recipe_with_model(), self.output, {SYNTHETIC_MODEL_CATALOG_ID: SYNTHETIC_CLIP_NAMES_FILE})
+        changed_file = clip_names_file_bytes(['synthetic_walk'])
+        changed = profiles.migrate_npc_profiles(self.client, recipe_with_model(changed_file), self.output, {SYNTHETIC_MODEL_CATALOG_ID: changed_file})
+        self.assertEqual((first['cacheHit'], replay['cacheHit'], changed['cacheHit'], self.calls), (False, True, False, 2))
+        self.assertEqual(self.extracted_clip_names, {SYNTHETIC_MODEL_CATALOG_ID: ['synthetic_walk']})
+        self.assertNotEqual(first['sha256'], changed['sha256'])
+
+    def test_a_manifest_over_the_browser_limit_is_refused_before_it_is_written(self):
+        with patch.object(profiles, 'MAXIMUM_NPC_PROFILE_MANIFEST_BYTES', 64), self.assertRaisesRegex(FormatError, 'exceeds the 64 byte browser limit'):
+            profiles.migrate_npc_profiles(self.client, recipe(), self.output)
+        self.assertFalse((self.output / 'manifest.json').exists())
+        self.assertFalse((self.output / 'receipt.json').exists())
+
+    def test_the_manifest_limit_is_the_byte_limit_the_browser_profile_loader_reads(self):
+        loader = (ROOT / 'src/assets/native/loadNativeNpcProfiles.ts').read_text(encoding='utf-8')
+        self.assertIn(f'(record.manifestBytes as number) > {profiles.MAXIMUM_NPC_PROFILE_MANIFEST_BYTES:_})', loader)
 
     def test_manifest_corruption_is_rejected(self):
         profiles.migrate_npc_profiles(self.client, recipe(), self.output)
@@ -311,11 +367,14 @@ REFERENCE_SOURCE_SHA256S = {'system/npcgrp.dat': 'a' * 64, 'system/npcname-e.dat
                             'system/LineageMonster.u': 'e' * 64,
                             SYNTHETIC_CLASS_LOCALIZATION_PATH: hashlib.sha256(SYNTHETIC_CLASS_LOCALIZATION_BYTES[SYNTHETIC_CLASS_LOCALIZATION_PATH]).hexdigest()}
 DECODED_TABLE_PAYLOADS = {'system/npcgrp.dat': b'decoded npcgrp', 'system/npcname-e.dat': b'decoded npcname'}
+SYNTHETIC_MODEL_CLIP_NAMES = ('Wait', 'run_1HS')
 
 
 class ExtractBundleTests(unittest.TestCase):
     def extract_bundle(self, recipe_profiles, export_objects=SYNTHETIC_EXPORT_OBJECTS, reference_source_sha256s=REFERENCE_SOURCE_SHA256S,
-                       decoded_table_payloads=DECODED_TABLE_PAYLOADS):
+                       decoded_table_payloads=DECODED_TABLE_PAYLOADS, clip_names_by_model_catalog_id=None):
+        clip_names_by_model_catalog_id = clip_names_by_model_catalog_id or {
+            profile[profiles.MODEL_CATALOG_ID_FIELD]: list(SYNTHETIC_MODEL_CLIP_NAMES) for profile in recipe_profiles if profiles.MODEL_CATALOG_ID_FIELD in profile}
         tables = {name: {'source': source, 'sourceSha256': reference_source_sha256s[source], 'data': {'npc': []},
                          'decodedSha256': hashlib.sha256(DECODED_TABLE_PAYLOADS[source]).hexdigest()}
                   for name, source in (('npcgrp', 'system/npcgrp.dat'), ('npcname', 'system/npcname-e.dat'))}
@@ -349,7 +408,7 @@ class ExtractBundleTests(unittest.TestCase):
                 patch.object(profiles, 'audited_npc_table_row', return_value={}), \
                 patch.object(profiles, 'require_reference_client', return_value=guard), \
                 patch.object(profiles, 'file_hash', side_effect=AssertionError('extraction streams no source file again')):
-            bundle = profiles._extract_bundle(Path('client'), recipe, Path('output'), save)
+            bundle = profiles._extract_bundle(Path('client'), recipe, Path('output'), save, clip_names_by_model_catalog_id)
         return bundle, json.loads(saved['source/npc-selections.json'])['selections']
 
     def test_a_profile_with_an_unresolved_actor_default_is_left_out_and_listed_in_excluded_profiles(self):
@@ -371,6 +430,26 @@ class ExtractBundleTests(unittest.TestCase):
                                                        'weaponTypes': committed['weaponTypes'], 'families': list(committed['getters']),
                                                        'rates': list(committed['rates'].values()), 'absentRate': committed['absentRate']})
         self.assertIn(profiles.NPC_ANIMATION_FAMILY_LIMITATION, bundle['gaps'])
+
+    def test_each_profile_with_a_model_serves_its_family_slots_bound_to_the_clips_of_that_model(self):
+        bundle, _ = self.extract_bundle([RESOLVED_PROFILE])
+        family_clips = bundle['profiles'][0]['animationFamilyClips']
+        committed = profiles.read_character_animation_families(ROOT)
+        self.assertEqual((family_clips['schemaVersion'], family_clips['section']), (1, 'resolved'))
+        self.assertEqual(family_clips['weaponTypes'], {name: index for index, name in enumerate(committed['weaponTypes'])})
+        resolution = family_clips['clipResolution']
+        getter = {family: f'{committed["getters"][family]["getter"]} {committed["getters"][family]["address"]}' for family in ('RunAnimName', 'WaitAnimName')}
+        self.assertEqual(resolution['references'], [
+            {'key': 'RunAnimName[1]', 'reference': 'run_1HS', 'line': 3, 'selectionPath': getter['RunAnimName'], 'status': 'exact',
+             'matchingExportedClips': [{'index': 1, 'name': 'run_1HS'}]},
+            {'key': 'WaitAnimName[0]', 'reference': 'wait', 'line': 2, 'selectionPath': getter['WaitAnimName'], 'status': 'case-only',
+             'matchingExportedClips': [{'index': 0, 'name': 'Wait'}]}])
+        self.assertEqual((resolution['clipCount'], resolution['referenceCount'], resolution['policy']), (2, 2, CLIP_NAME_CASE_RULE))
+
+    def test_a_profile_without_a_model_serves_no_family_clips(self):
+        modelless = {key: value for key, value in RESOLVED_PROFILE.items() if key != profiles.MODEL_CATALOG_ID_FIELD}
+        bundle, _ = self.extract_bundle([modelless])
+        self.assertNotIn('animationFamilyClips', bundle['profiles'][0])
 
     def test_each_profile_serves_the_rate_arrays_of_its_class_section_and_the_bundle_names_the_rate_and_pivot_rules(self):
         bundle, _ = self.extract_bundle([RESOLVED_PROFILE])

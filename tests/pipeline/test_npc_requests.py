@@ -12,10 +12,12 @@ from unittest.mock import Mock, patch
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
+sys.path.insert(0, str(REPOSITORY_ROOT / 'tests' / 'pipeline'))
 
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors import convert_actors, npc_conversion
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
+from actors.npc_family_clip_resolution import clip_names_file_bytes
 from actors.npc_requests import (NPC_SKINS_LOAD_LIMITATION, animation_reference_gap_reason, label_npc_sound_identities,
                                  npc_effect_binding_record, npc_model_request, npc_profile_recipe)
 import native_actor_profiles
@@ -26,6 +28,7 @@ from native_store.gap_rows import read_gap_rows, validate_gap_row
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
 from reference_client_guard import ReferenceClientAccess, read_reference_client_lock
+from support.converted_model_fixture import converted_model_archive, converted_model_glb
 
 REFERENCE_CLIENT_ROOT = Path('E:/Lineage2-client')
 REFERENCE_CLIENT_LOCK = REPOSITORY_ROOT / 'recipes' / 'reference-client-tree.lock.json'
@@ -34,6 +37,8 @@ SYNTHETIC_TEXTURE = 'SyntheticMonstersTex.synthetic_t00'
 SYNTHETIC_ANIMATION = 'SyntheticMonsters.synthetic_anim'
 FIRST_PROFILE_TOOL_PINS = {'implementation': {'native_actor_profiles.py': 'd' * 64}, 'uelibSha256': 'e' * 64}
 CHANGED_PROFILE_TOOL_PINS = {'implementation': {'native_actor_profiles.py': 'f' * 64}, 'uelibSha256': 'e' * 64}
+SYNTHETIC_CLIP_NAMES = ('synthetic_wait', 'synthetic_run')
+SYNTHETIC_CLIP_NAMES_FILE = clip_names_file_bytes(SYNTHETIC_CLIP_NAMES)
 
 
 def synthetic_npcgrp_row(npc_id, mesh=SYNTHETIC_MESH, textures=(SYNTHETIC_TEXTURE,), class_name='SyntheticMonster.synthetic'):
@@ -98,12 +103,15 @@ class NpcModelRequestTests(unittest.TestCase):
 class NpcProfileRecipeTests(unittest.TestCase):
     def setUp(self):
         self.model_catalog_id = model_catalog_id_of({'mesh': SYNTHETIC_MESH, 'textures': [SYNTHETIC_TEXTURE]})
-        self.recipe = npc_profile_recipe(7, {'id': 7, 'name': 'Synthetic'}, synthetic_npcgrp_row(7), self.model_catalog_id, 'npcname-e.dat')
+        self.recipe = native_actor_profiles.recipe_with_model_clip_names(
+            npc_profile_recipe(7, {'id': 7, 'name': 'Synthetic'}, synthetic_npcgrp_row(7), self.model_catalog_id, 'npcname-e.dat'),
+            {self.model_catalog_id: SYNTHETIC_CLIP_NAMES_FILE})
 
     def test_generated_recipe_copies_the_rows_and_passes_the_profile_recipe_validator_with_model_catalog_id(self):
         self.assertEqual(self.recipe['id'], 'interlude:npc-profiles:7')
         self.assertEqual(self.recipe['profiles'], [{'npcId': 7, 'expectedName': 'Synthetic', 'expectedMesh': SYNTHETIC_MESH,
                                                     'expectedActorClass': 'SyntheticMonster.synthetic', 'modelCatalogId': self.model_catalog_id}])
+        self.assertEqual(self.recipe['modelClipNames'], {self.model_catalog_id: hashlib.sha256(SYNTHETIC_CLIP_NAMES_FILE).hexdigest()})
         self.assertEqual(native_actor_profiles._recipe(self.recipe), self.recipe)
 
     def test_profile_recipe_refuses_a_model_catalog_id_of_the_wrong_form(self):
@@ -221,6 +229,17 @@ class ConvertNpcGapTests(unittest.TestCase):
     def lane_reasons(self):
         return {(row['key'], row['step']): row['reason'] for row in read_gap_rows(self.project_root, 'actors')}
 
+    def convert_convertible_model(self, run, archive_bytes):
+        converted_archive = self.project_root / 'converted.l2asset'
+        converted_archive.write_bytes(archive_bytes)
+        self.converter.package.return_value = (None, SimpleNamespace(package_name='LineageMonsters'))
+        self.converter.convert.return_value = {'file': converted_archive, 'cacheHit': False}
+        with patch.object(npc_conversion, 'serialized_animation_reference', return_value='LineageMonsters.synthetic_anim'):
+            return run.convert_model('npc:1', self.npcgrp['data']['npc'][0])
+
+    def seal_convertible_model(self, clip_names=SYNTHETIC_CLIP_NAMES):
+        return self.convert_convertible_model(self.conversion_run(), converted_model_archive(converted_model_glb([True], clip_names)))
+
     def test_a_census_gap_row_is_copied_and_sealed_without_any_converter_call_and_skipped_on_rerun(self):
         self.assertEqual([(outcome['status'], outcome['reason'], outcome['cacheHit']) for outcome in self.run_npc(2)],
                          [('gap', 'skeletal-licensee-unsupported:123/31', False)])
@@ -230,11 +249,12 @@ class ConvertNpcGapTests(unittest.TestCase):
         self.assertEqual(self.lane_reasons(), {('npc:2', 'npc-model'): 'skeletal-licensee-unsupported:123/31', ('npc:3', 'npc-model'): 'no-mesh-in-row'})
 
     def test_a_missing_and_an_empty_npcname_row_and_an_unresolved_actor_default_are_listed_profile_gaps(self):
+        self.seal_convertible_model()
         run = self.conversion_run()
         model_unit_key = model_catalog_id_of(self.convertible_selection)
         missing = run.convert_profile(2, 'npc:2', synthetic_npcgrp_row(2), model_unit_key, 'animations/LineageMonsters.ukx')
         empty = run.convert_profile(4, 'npc:4', synthetic_npcgrp_row(4), model_unit_key, 'animations/LineageMonsters.ukx')
-        def migrate_excluding_the_only_profile(client_root, recipe, bundle_root):
+        def migrate_excluding_the_only_profile(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id):
             bundle_root.mkdir(parents=True, exist_ok=True)
             (bundle_root / 'manifest.json').write_text(json.dumps({'profiles': [], 'excludedProfiles': [
                 {'npcId': recipe['profiles'][0]['npcId'], 'field': 'DrawScale'}]}), encoding='utf-8')
@@ -248,6 +268,7 @@ class ConvertNpcGapTests(unittest.TestCase):
                                                ('npc:2', 'npc-profile'): 'npc-name-row-missing', ('npc:4', 'npc-profile'): 'npc-name-empty'})
 
     def test_a_sealed_profile_is_a_cache_hit_until_its_profile_tool_pins_change(self):
+        self.seal_convertible_model()
         model_unit_key = model_catalog_id_of(self.convertible_selection)
         def convert_missing_name_profile(profile_tool_pins):
             return self.conversion_run(profile_tool_pins).convert_profile(2, 'npc:2', synthetic_npcgrp_row(2), model_unit_key,
@@ -260,6 +281,7 @@ class ConvertNpcGapTests(unittest.TestCase):
         self.assertEqual(receipt['config']['profileToolPins'], CHANGED_PROFILE_TOOL_PINS)
 
     def test_a_profile_seals_its_lock_present_class_localization_and_reruns_when_that_file_changes(self):
+        self.seal_convertible_model()
         model_unit_key = model_catalog_id_of(self.convertible_selection)
         def convert_missing_name_profile(class_name):
             return self.conversion_run().convert_profile(2, 'npc:2', synthetic_npcgrp_row(2, class_name=class_name), model_unit_key,
@@ -278,21 +300,59 @@ class ConvertNpcGapTests(unittest.TestCase):
         self.assertFalse(convert_missing_name_profile('LineageDeco.flag_a')['cacheHit'])
         self.assertFalse(any(path.endswith('.int') for path in sealed_input_paths()))
 
-    def test_a_converted_model_archive_is_a_second_name_of_its_converter_file_and_its_receipt_holds_its_sha256_and_size(self):
-        converted_archive = self.project_root / 'converted.l2asset'
-        converted_archive.write_bytes(b'synthetic converted archive')
-        self.converter.package.return_value = (None, SimpleNamespace(package_name='LineageMonsters'))
-        self.converter.convert.return_value = {'file': converted_archive, 'cacheHit': False}
+    def test_a_converted_model_archive_is_a_second_name_of_its_converter_file_and_its_receipt_holds_it_and_its_sorted_clip_names(self):
         run, unit_key = self.conversion_run(), model_catalog_id_of(self.convertible_selection)
-        with patch.object(npc_conversion, 'serialized_animation_reference', return_value='LineageMonsters.synthetic_anim'):
-            outcome = run.convert_model('npc:1', self.npcgrp['data']['npc'][0])
-        archive_copy = run.model_ledger.unit_step_directory(unit_key) / 'asset.l2asset'
-        converted_bytes = converted_archive.read_bytes()
+        outcome = self.convert_convertible_model(run, converted_model_archive(converted_model_glb([True], SYNTHETIC_CLIP_NAMES)))
+        converted_archive = self.project_root / 'converted.l2asset'
+        step_directory = run.model_ledger.unit_step_directory(unit_key)
+        archive_copy, clip_names_path = step_directory / 'asset.l2asset', step_directory / 'clip-names.json'
         self.assertEqual((os.stat(archive_copy).st_ino, os.stat(archive_copy).st_nlink), (os.stat(converted_archive).st_ino, 2))
-        archive_record = {'path': archive_copy.relative_to(run.model_ledger.lane_folder).as_posix(),
-                          'sha256': hashlib.sha256(converted_bytes).hexdigest(), 'bytes': len(converted_bytes)}
-        self.assertEqual((outcome['status'], outcome['outputs'], run.model_ledger.sealed_receipt(unit_key)['outputs']),
-                         ('pass', [archive_record], [archive_record]))
+        self.assertEqual(json.loads(clip_names_path.read_bytes()), ['synthetic_run', 'synthetic_wait'])
+        records = [{'path': path.relative_to(run.model_ledger.lane_folder).as_posix(), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+                    'bytes': len(path.read_bytes())} for path in (archive_copy, clip_names_path)]
+        self.assertEqual((outcome['status'], outcome['outputs'], run.model_ledger.sealed_receipt(unit_key)['outputs']), ('pass', records, records))
+
+    def test_a_model_without_clips_seals_an_empty_clip_names_file(self):
+        run, unit_key = self.conversion_run(), model_catalog_id_of(self.convertible_selection)
+        self.assertEqual(self.convert_convertible_model(run, converted_model_archive(converted_model_glb([True])))['status'], 'pass')
+        self.assertEqual(json.loads((run.model_ledger.unit_step_directory(unit_key) / 'clip-names.json').read_bytes()), [])
+
+    def test_a_model_archive_whose_clips_cannot_be_read_is_a_sealed_gap_of_that_model_unit_only(self):
+        run, unit_key = self.conversion_run(), model_catalog_id_of(self.convertible_selection)
+        unreadable_archives = {'not a zip': b'synthetic converted archive',
+                               'duplicate clip names': converted_model_archive(converted_model_glb([True], ('synthetic_run', 'synthetic_run')))}
+        for label, archive_bytes in unreadable_archives.items():
+            with self.subTest(label=label):
+                shutil.rmtree(run.model_ledger.unit_step_directory(unit_key), ignore_errors=True)
+                outcome = self.convert_convertible_model(run, archive_bytes)
+                self.assertEqual((outcome['status'], outcome['outputs']), ('gap', []))
+                self.assertTrue(outcome['reason'].startswith('converter-refused:'), outcome['reason'])
+                self.assertEqual(run.model_ledger.sealed_receipt(unit_key)['outputs'], [])
+                self.assertEqual(self.lane_reasons(), {('npc:1', 'npc-model'): outcome['reason']})
+
+    def test_a_profile_pins_the_sealed_clip_names_of_its_model_and_converts_again_when_they_change(self):
+        model_unit_key = model_catalog_id_of(self.convertible_selection)
+        migrations = []
+
+        def record_migration(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id):
+            migrations.append((recipe['modelClipNames'], clip_names_files_by_model_catalog_id))
+            raise ValueError('Synthetic profile refusal')
+
+        def convert_profile():
+            with patch.object(npc_conversion, 'migrate_npc_profiles', side_effect=record_migration):
+                return self.conversion_run().convert_profile(1, 'npc:1', synthetic_npcgrp_row(1, *self.convertible_selection.values()), model_unit_key,
+                                                             'animations/LineageMonsters.ukx')
+        self.seal_convertible_model()
+        self.assertFalse(convert_profile()['cacheHit'])
+        self.assertTrue(convert_profile()['cacheHit'])
+        shutil.rmtree(lane_work_root(self.project_root, 'actors') / model_unit_key.replace(':', '__') / 'npc-model')
+        changed_clip_file = clip_names_file_bytes(('synthetic_walk',))
+        self.seal_convertible_model(('synthetic_walk',))
+        self.assertFalse(convert_profile()['cacheHit'])
+        self.assertEqual(migrations, [({model_unit_key: hashlib.sha256(SYNTHETIC_CLIP_NAMES_FILE).hexdigest()}, {model_unit_key: SYNTHETIC_CLIP_NAMES_FILE}),
+                                      ({model_unit_key: hashlib.sha256(changed_clip_file).hexdigest()}, {model_unit_key: changed_clip_file})])
+        receipt = json.loads((lane_work_root(self.project_root, 'actors') / 'npc__1' / 'npc-profile' / 'receipt.json').read_bytes())
+        self.assertEqual(receipt['config']['modelClipNamesSha256'], hashlib.sha256(changed_clip_file).hexdigest())
 
     def test_a_converter_refusal_is_a_path_free_listed_gap_and_an_os_error_is_failed_and_unsealed(self):
         unit_key = model_catalog_id_of(self.convertible_selection)
@@ -326,6 +386,7 @@ class ConvertNpcGapTests(unittest.TestCase):
         self.assertEqual((catalog['models'], catalog['npcProfiles']), ([written_records[1][0]], [written_records[1][1]]))
 
     def test_the_profile_row_and_the_sound_identity_row_are_on_disk_when_the_profile_unit_is_sealed(self):
+        self.seal_convertible_model()
         run = self.conversion_run()
         row = {**synthetic_npcgrp_row(2), 'damage_sound': [{'param_damage_sound': 'NoSuchSound.thing'}]}
         lane_reasons_at_each_seal = []
@@ -372,7 +433,8 @@ class GremlinProfileRecipeFromDecodedRowsTests(unittest.TestCase):
         npcgrp_row = next(row for row in decode_table(client_root, ALL_TABLE_LAYOUTS['npcgrp'])['data']['npc'] if row['npc_id'] == 20001)
         npcname_row = next(row for row in decode_table(client_root, ALL_TABLE_LAYOUTS['npcname'], source_filename=name_table)['data']['npc'] if row['id'] == 20001)
         selection = {'mesh': npcgrp_row['mesh_name'], 'textures': [slot['param_texture_name'] for slot in npcgrp_row['texture_name']]}
-        recipe = npc_profile_recipe(20001, npcname_row, npcgrp_row, model_catalog_id_of(selection), name_table)
+        recipe = native_actor_profiles.recipe_with_model_clip_names(npc_profile_recipe(20001, npcname_row, npcgrp_row, model_catalog_id_of(selection), name_table),
+                                                                    {model_catalog_id_of(selection): SYNTHETIC_CLIP_NAMES_FILE})
         self.assertEqual(recipe['profiles'][0]['expectedMesh'], 'LineageMonsters.gremlin_m00')
         self.assertEqual(recipe['nameTable'], name_table)
         self.assertEqual(native_actor_profiles._recipe(recipe), recipe)

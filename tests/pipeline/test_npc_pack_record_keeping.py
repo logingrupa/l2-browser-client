@@ -83,10 +83,10 @@ class NpcPackRecordKeepingFixture(NpcBatchFixture):
         self.addCleanup(patcher.stop)
 
     def fail_pack_conversion_transiently_for(self, npc_id):
-        def migrate_or_fail(client_root, recipe, bundle_root):
+        def migrate_or_fail(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id):
             if any(profile['npcId'] == npc_id for profile in recipe['profiles']):
                 raise OSError('disk went away')
-            return fake_migrate_npc_profiles(client_root, recipe, bundle_root)
+            return fake_migrate_npc_profiles(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id)
         self.patch_module_value(npc_batch, 'migrate_npc_profiles', migrate_or_fail)
 
     def remove_every_profile_record(self):
@@ -177,7 +177,7 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         served_catalog_bytes, served_npc_ids = self.catalog_path.read_bytes(), self.served_npc_ids()
         self.rename_npc(RENAMED_NPC_ID, RENAMED_NPC_NAME)
 
-        def migrate_decoding_a_mismatched_source(client_root, recipe, bundle_root):
+        def migrate_decoding_a_mismatched_source(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id):
             raise DecodedSourceHashMismatchError(MISMATCHED_SOURCE_PATH, '1' * 64, '2' * 64)
 
         self.patch_module_value(npc_batch, 'migrate_npc_profiles', migrate_decoding_a_mismatched_source)

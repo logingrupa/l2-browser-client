@@ -14,7 +14,7 @@ from test_npc_batch import NpcBatchFixture, migrate_excluding
 EVERY_FIXTURE_NPC_ID = frozenset({11, 12, 20, 30})
 
 
-def refuse_every_pack(client_root, recipe, bundle_root):
+def refuse_every_pack(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id):
     raise ValueError('Synthetic pack refusal')
 
 

@@ -3,6 +3,7 @@ import json
 from actors.actor_unit_inventory import NPC_PART_NAME, decoded_table_identity, model_record_capacity
 from actors.npc_animation_families import class_localization_input_paths
 from actors.npc_batch_planning import NPC_PROFILE_PACK_ID_PREFIX, planning_gap_row
+from actors.npc_family_clip_resolution import CLIP_NAMES_FILE_NAME
 from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX,
                                  EVERY_PROFILE_ACTOR_DEFAULT_UNRESOLVED_REASON, FAILED_STATUS, GAP_STATUS, MEMBER_MODEL_UNITS_ARE_GAPS_REASON,
                                  NPC_PROFILE_STEP, PASS_STATUS, PENDING_STATUS, TRANSIENT_FAILURES, NpcBatchError)
@@ -10,10 +11,11 @@ from actors.npc_pack_record_keeping import (pack_record_changes_within_capacity,
                                             single_profile_record_ids, stored_pack_npc_ids)
 from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,
                                       profile_slice_with_pack_record)
+from actors.sealed_unit_outputs import sealed_output_bytes
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from native_store.converted_model_store_files import converted_model_store_files_and_record, stored_model_record_is_current
 from data.lane_unit_outcomes import replace_step_gap_rows
-from native_actor_profiles import MAXIMUM_NPC_PROFILE_BUNDLES, migrate_npc_profiles, npc_profile_tool_pins
+from native_actor_profiles import MAXIMUM_NPC_PROFILE_BUNDLES, migrate_npc_profiles, npc_profile_tool_pins, recipe_with_model_clip_names
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, BatchPreflightRefusedError, UnitLedger, locked_input_records
@@ -92,20 +94,23 @@ class NpcBatchSlice:
         passed_unit_keys = {unit_key for unit_key in unit_keys if not self.model_gap_rows(unit_key)}
         resolvable_rows = [row for row in pack.rows if row.unit_key in passed_unit_keys]
         resolvable_npc_ids = {row.npc_id for row in resolvable_rows}
-        recipe = {**pack.recipe, 'profiles': [profile for profile in pack.recipe['profiles'] if profile['npcId'] in resolvable_npc_ids]}
+        clip_names_files = {unit_key: sealed_output_bytes(self.run.model_ledger, sealed_receipt(self.run.model_ledger, unit_key), CLIP_NAMES_FILE_NAME)
+                            for unit_key in sorted({row.unit_key for row in resolvable_rows})}
+        recipe = recipe_with_model_clip_names(
+            {**pack.recipe, 'profiles': [profile for profile in pack.recipe['profiles'] if profile['npcId'] in resolvable_npc_ids]}, clip_names_files)
         mesh_paths = {self.run.units_by_key[unit_key]['sourceIdentity']['path'] for unit_key in passed_unit_keys}
         class_localization_paths = class_localization_input_paths(self.run.client_access, [row.npcgrp_row['class_name'] for row in resolvable_rows])
         inputs = locked_input_records(sorted({self.run.npcgrp['source'], self.run.npcname['source'], *mesh_paths, *class_localization_paths}))
         config = {'packNpcIds': [row.npc_id for row in pack.rows], 'recipe': recipe, 'profileToolPins': self.profile_tool_pins}
         fingerprint = self.pack_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
-        return resolvable_rows, recipe, inputs, config, fingerprint
+        return resolvable_rows, recipe, clip_names_files, inputs, config, fingerprint
 
     def convert_pack(self, pack):
         pack_key = pack_unit_key(pack.pack_id)
         work = self.pack_work(pack)
         if work is None:
             return pack_outcome(pack_key, PENDING_STATUS, None, False)
-        resolvable_rows, recipe, inputs, config, fingerprint = work
+        resolvable_rows, recipe, clip_names_files, inputs, config, fingerprint = work
         if self.pack_ledger.is_sealed(pack_key, fingerprint):
             receipt = sealed_receipt(self.pack_ledger, pack_key)
             return sealed_pack_outcome(pack_key, resolvable_rows, receipt['outputs'], receipt['gapRows'], True)
@@ -116,7 +121,7 @@ class NpcBatchSlice:
         refusal_reason, gap_rows, outputs = None, [], []
         if resolvable_rows:
             try:
-                migrate_npc_profiles(self.run.client_access.root, recipe, bundle_root)
+                migrate_npc_profiles(self.run.client_access.root, recipe, bundle_root, clip_names_files)
             except TRANSIENT_FAILURES as error:
                 return pack_outcome(pack_key, FAILED_STATUS, self.run.path_free_reason(error), False)
             except ReferenceClientLockError:
@@ -138,7 +143,7 @@ class NpcBatchSlice:
         receipts = []
         for pack in self.plan.packs:
             work = self.pack_work(pack)
-            if work is not None and self.pack_ledger.is_sealed(pack_unit_key(pack.pack_id), work[4]):
+            if work is not None and self.pack_ledger.is_sealed(pack_unit_key(pack.pack_id), work[-1]):
                 receipts.append((pack, sealed_receipt(self.pack_ledger, pack_unit_key(pack.pack_id))))
         return receipts
 
