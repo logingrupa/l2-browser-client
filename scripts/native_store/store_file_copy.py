@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
-import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -10,6 +9,7 @@ from typing import NamedTuple
 
 from native_store.catalog_writer import STORE_CATALOG_NAME, require_catalog_unchanged, require_catalog_within_byte_limit, store_file_key
 from native_store.file_identity import file_identity
+from native_store.hard_link_name_limit import linked_unless_at_the_name_limit
 from native_store.interprocess_lock import shared_store_publish_lock
 from native_store.verified_file_writes import CatalogWriteError, replace_file, sha256_hex, sha256_of_file
 from native_store.linked_file_copy import bytes_to_copy_beside_links, source_can_be_linked
@@ -144,9 +144,12 @@ def copy_source_to_absent_destination(store_file_source, destination):
 def link_source_to_absent_destination(store_file_source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
     try:
-        os.link(store_file_source.source_path, destination)
+        linked = linked_unless_at_the_name_limit(store_file_source.source_path, destination)
     except FileExistsError:
         require_existing_destination_holds_expected_sha256(destination, store_file_source.sha256)
+        return
+    if not linked:
+        copy_source_to_absent_destination(store_file_source, destination)
         return
     try:
         require_source_bytes_hold_expected_sha256(store_file_source, sha256_of_file(destination))

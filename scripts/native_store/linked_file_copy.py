@@ -1,9 +1,8 @@
 from collections import Counter
 import os
 from pathlib import Path
-import shutil
 
-from native_store.identical_file_sharing import MAXIMUM_NAMES_PER_SHARED_FILE
+from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, copy_file_with_verified_sha256, linked_unless_at_the_name_limit
 from native_store.unit_ledger import nearest_existing_ancestor
 
 
@@ -29,7 +28,6 @@ def bytes_to_copy_beside_links(source_paths, destination_root):
 
 
 def link_or_copy_file(source_path, destination_path):
-    if source_can_be_linked(source_path, destination_path):
-        os.link(source_path, destination_path)
-    else:
-        shutil.copyfile(source_path, destination_path)
+    if paths_are_on_one_volume(source_path, destination_path) and linked_unless_at_the_name_limit(source_path, destination_path):
+        return
+    copy_file_with_verified_sha256(source_path, destination_path)

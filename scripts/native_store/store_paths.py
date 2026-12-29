@@ -20,6 +20,7 @@ RESERVED_DEVICE_NAME_PATTERN = re.compile(r'(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(
 UNSAFE_NAME_CHARACTER_PATTERN = re.compile(r'[:*?<>"|\x00-\x1f]')
 STEP_NAME_PATTERN = re.compile(r'^[a-z][a-z0-9-]{0,63}$')
 SHA256_PATTERN = re.compile(r'^[a-f0-9]{64}$')
+UNIT_FOLDER_NAME_SEPARATOR = '__'
 REPARSE_POINT_ATTRIBUTE = 0x400
 
 

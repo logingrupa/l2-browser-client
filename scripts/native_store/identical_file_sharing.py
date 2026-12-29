@@ -10,11 +10,12 @@ from pathlib import Path
 from typing import NamedTuple
 import uuid
 
+from native_store.extended_length_paths import extended_length_path
 from native_store.file_identity import file_identity
+from native_store.hard_link_name_limit import AT_THE_NAME_LIMIT_RULE, MAXIMUM_NAMES_PER_SHARED_FILE, linked_unless_at_the_name_limit
 from native_store.interprocess_lock import LANE_STORE_FOLDER_NAME
 from native_store.lane_sharing_candidates import CHANGED_DURING_THE_RUN_RULE, SharingCandidate
 
-MAXIMUM_NAMES_PER_SHARED_FILE = 1000
 IN_USE_BY_ANOTHER_PROCESS_RULE = 'in-use-by-another-process'
 HAS_A_NAME_OUTSIDE_THIS_RUN_RULE = 'has-a-name-outside-this-run'
 GENERIC_READ = 0x80000000
@@ -22,8 +23,6 @@ READ_WRITE_AND_DELETE_SHARING = 0x7
 OPEN_EXISTING = 3
 FILE_ATTRIBUTE_NORMAL = 0x80
 INVALID_HANDLE_VALUE = wintypes.HANDLE(-1).value
-EXTENDED_LENGTH_PATH_PREFIX = '\\\\?\\'
-NETWORK_PATH_PREFIX = '\\\\'
 DEVICE_POSITION, SIZE_POSITION = 0, 2
 
 
@@ -39,11 +38,6 @@ class FileHashOutcome(NamedTuple):
 class PlannedLink(NamedTuple):
     duplicate: SharingCandidate
     kept: SharingCandidate
-
-
-def extended_length_path(path):
-    absolute_path = os.path.abspath(path)
-    return absolute_path if absolute_path.startswith(NETWORK_PATH_PREFIX) else EXTENDED_LENGTH_PATH_PREFIX + absolute_path
 
 
 def open_for_reading_beside_every_other_use(path):
@@ -148,7 +142,8 @@ def replace_name_by_hard_link(planned_link, temporary_links_folder):
     temporary_links_folder.mkdir(parents=True, exist_ok=True)
     temporary_link = Path(temporary_links_folder) / uuid.uuid4().hex
     try:
-        os.link(kept.path, temporary_link)
+        if not linked_unless_at_the_name_limit(kept.path, temporary_link):
+            return AT_THE_NAME_LIMIT_RULE
         if file_identity(temporary_link) != kept.identity or file_identity(duplicate.path) != duplicate.identity:
             return CHANGED_DURING_THE_RUN_RULE
         try:

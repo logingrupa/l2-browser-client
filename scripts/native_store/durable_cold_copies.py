@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from native_store.identical_file_sharing import extended_length_path
+from native_store.extended_length_paths import extended_length_path
 from native_store.store_file_copy import write_hashed_source_chunks
 
 GENERIC_READ = 0x80000000

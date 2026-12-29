@@ -10,14 +10,22 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import linked_file_copy
-from native_store.identical_file_sharing import MAXIMUM_NAMES_PER_SHARED_FILE
+from native_store import hard_link_name_limit, linked_file_copy
+from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, TOO_MANY_LINKS_WINDOWS_ERROR, NameLimitCopyError
 from native_store.linked_file_copy import link_or_copy_file, paths_are_on_one_volume, source_can_be_linked
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import SharedLaneTestCase, file_number, link_count, payload_of, write_file
 
 ARCHIVE = payload_of('converted archive')
 OTHER_ARCHIVE = payload_of('archive of a later conversion')
+NTFS_MAXIMUM_NAMES_PER_FILE = 1024
+INVALID_FUNCTION_WINDOWS_ERROR = 1
+
+
+def link_refused_with_windows_error(windows_error):
+    def refuse_the_link(source_path, destination_path):
+        raise OSError(None, 'link refused by the test', str(destination_path), windows_error)
+    return refuse_the_link
 
 
 class LinkOrCopyFileTests(unittest.TestCase):
@@ -74,6 +82,35 @@ class LinkOrCopyFileTests(unittest.TestCase):
         link_or_copy_file(self.source, copied_destination)
         self.assertEqual((link_count(self.source), link_count(copied_destination), copied_destination.read_bytes()),
                          (MAXIMUM_NAMES_PER_SHARED_FILE, 1, ARCHIVE))
+        with patch.object(hard_link_name_limit, 'MAXIMUM_NAMES_PER_SHARED_FILE', 2 * NTFS_MAXIMUM_NAMES_PER_FILE):
+            for name_number in range(NTFS_MAXIMUM_NAMES_PER_FILE - MAXIMUM_NAMES_PER_SHARED_FILE):
+                link_or_copy_file(self.source, self.destination.with_name(f'linked-past-the-cap-{name_number}.l2asset'))
+            self.assertEqual(link_count(self.source), NTFS_MAXIMUM_NAMES_PER_FILE)
+            copied_past_the_ntfs_limit = self.destination.with_name('copied-past-the-ntfs-limit.l2asset')
+            link_or_copy_file(self.source, copied_past_the_ntfs_limit)
+        self.assertEqual((link_count(self.source), link_count(copied_past_the_ntfs_limit), copied_past_the_ntfs_limit.read_bytes()),
+                         (NTFS_MAXIMUM_NAMES_PER_FILE, 1, ARCHIVE))
+
+    def test_a_link_refused_with_windows_error_1142_becomes_a_copy_and_any_other_link_error_still_raises(self):
+        with patch.object(hard_link_name_limit.os, 'link', link_refused_with_windows_error(TOO_MANY_LINKS_WINDOWS_ERROR)):
+            link_or_copy_file(self.source, self.destination)
+        self.assertNotEqual(file_number(self.destination), file_number(self.source))
+        self.assertEqual((link_count(self.source), link_count(self.destination), self.destination.read_bytes()), (1, 1, ARCHIVE))
+        other_destination = self.destination.with_name('other.l2asset')
+        with patch.object(hard_link_name_limit.os, 'link', link_refused_with_windows_error(INVALID_FUNCTION_WINDOWS_ERROR)):
+            with self.assertRaisesRegex(OSError, 'link refused by the test'):
+                link_or_copy_file(self.source, other_destination)
+        self.assertFalse(other_destination.exists())
+
+    def test_a_copy_that_does_not_hold_the_source_bytes_is_removed_and_refused(self):
+        def copy_other_bytes(source_path, destination_path):
+            Path(destination_path).write_bytes(OTHER_ARCHIVE)
+
+        simulate_a_second_volume(self)
+        with patch.object(hard_link_name_limit.shutil, 'copyfile', copy_other_bytes):
+            with self.assertRaisesRegex(NameLimitCopyError, 'did not hold the SHA-256 .* after its copy; the copy was removed$'):
+                link_or_copy_file(self.source, self.destination)
+        self.assertFalse(self.destination.exists())
 
 
 class LinkedUnitArchiveTests(SharedLaneTestCase):

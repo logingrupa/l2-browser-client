@@ -8,7 +8,7 @@ import stat
 
 from native_store.durable_cold_copies import FILE_SHARE_ALL, INVALID_HANDLE_VALUE, OPEN_EXISTING
 from native_store.file_identity import file_identity
-from native_store.identical_file_sharing import extended_length_path
+from native_store.extended_length_paths import extended_length_path
 
 DELETE_ACCESS = 0x00010000
 FILE_READ_ATTRIBUTES_ACCESS = 0x80

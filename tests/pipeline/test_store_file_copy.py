@@ -16,7 +16,8 @@ from native_store import catalog_writer
 from native_store.catalog_writer import add_store_file, write_store
 from native_store.verified_file_writes import CatalogWriteError, sha256_of_file
 from native_store.pinned_store_verification import VerifiedStoreFile
-from native_store import linked_file_copy, store_file_copy, verified_file_writes
+from native_store import hard_link_name_limit, linked_file_copy, store_file_copy, verified_file_writes
+from native_store.hard_link_name_limit import TOO_MANY_LINKS_WINDOWS_ERROR
 from native_store.store_file_copy import STORE_FILE_COPY_CHUNK_BYTES, StoreFileSource, add_store_file_source, copy_store_files
 from native_store.store_paths import StorePathError
 from native_store.interprocess_lock import InterprocessLockError, shared_store_publish_lock
@@ -422,6 +423,16 @@ class StoreFileLinkTests(StoreFileSourcesTestCase):
                 self.copy_with_free_bytes(BATCH_MINIMUM_FREE_BYTES, None, EMPTY_CATALOG_BYTES)
             self.assertEqual(self.copy_with_free_bytes(AMPLE_FREE_BYTES, None, EMPTY_CATALOG_BYTES)['filesWritten'], 3)
         self.assertEqual((self.name_counts(self.target_root), self.name_counts(self.source_root)), ([1, 1], [1, 1]))
+
+    def test_a_link_refused_with_windows_error_1142_is_copied_with_its_sha256_verified(self):
+        def refuse_the_link_as_too_many_names(source_path, destination_path):
+            raise OSError(None, 'too many names', str(destination_path), TOO_MANY_LINKS_WINDOWS_ERROR)
+
+        with patch.object(hard_link_name_limit.os, 'link', refuse_the_link_as_too_many_names):
+            self.assertEqual(self.copy_with_free_bytes(AMPLE_FREE_BYTES, None, EMPTY_CATALOG_BYTES)['filesWritten'], 3)
+        self.assertEqual((self.name_counts(self.target_root), self.name_counts(self.source_root)), ([1, 1], [1, 1]))
+        self.assertEqual(bytes_by_relative_path(self.target_root), {**dict(STORE_FILES), 'catalog.json': EMPTY_CATALOG_BYTES})
+        self.assertEqual(temporary_file_paths(self.target_root), [])
 
     def test_a_target_on_a_second_volume_is_copied_and_needs_the_missing_bytes_free(self):
         simulate_a_second_volume(self)
