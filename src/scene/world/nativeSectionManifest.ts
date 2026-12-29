@@ -1,37 +1,24 @@
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { nativeBspResources } from "./nativeBspResources";
-import { parseNativeTerrainPatches, type NativeTerrainPatch } from "./nativeTerrainPatch";
+import { parseNativeTerrainPatches } from "./nativeTerrainPatch";
+import type { NativeTileSectionViewFields, NativeTileSectionViewPlacement, NativeTileSectionViewResource } from "./nativeTileSectionViewFields";
 
-interface NativeSectionResource { file: string; sha256: string; bytes: number; }
-interface NativeSectionModel { id: string; sourceObject: string; model: NativeSectionResource; archive: NativeSectionResource; }
-interface NativeSectionPlacement { id: string; modelId: string; sourceMesh: string; matrix: number[]; materialOverrides: unknown[]; }
-export interface NativeBspResource {
-  id: string; sourceModel: string; sourceBrush: string; sourceMapSha256: string;
-  model: NativeSectionResource; source: NativeSectionResource; supportPlacementIds: string[];
-}
-export interface UnsupportedRuntimeMaterial {
-  modelId: string; sourceObject: string; runtimeStatus: string; graphManifest: string;
-  runtimeGaps: string[]; placementIds: string[];
-}
 interface SurfaceSpawnCandidate {
   sourcePosition: [number, number, number]; gltfGroundPosition: [number, number, number];
   nativeSpawnVerified: false; collisionVerified: false;
 }
-export interface NativeSectionManifest {
+export interface NativeSectionManifest extends NativeTileSectionViewFields {
   schemaVersion: 1; kind: "native-map-section-runtime";
   resourceRoots: { terrain: "../map-section"; models: "../map-section-models" };
-  terrain: NativeSectionResource & { materialStatus: string }; models: NativeSectionModel[]; placements: NativeSectionPlacement[];
+  terrain: NativeTileSectionViewResource & { materialStatus: string };
   support: "section-products-ready-for-runtime-validation"; errors: []; gaps: string[];
   surfaceSpawnCandidate?: SurfaceSpawnCandidate;
-  unsupportedRuntimeMaterials?: UnsupportedRuntimeMaterial[];
-  bsp?: NativeBspResource[];
-  terrainPatches?: NativeTerrainPatch[];
 }
 
 const sha256Pattern = /^[a-f0-9]{64}$/;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isFiniteNumberArray = (value: unknown, length: number): value is number[] => Array.isArray(value) && value.length === length && value.every(item => typeof item === "number" && Number.isFinite(item));
-function isPinnedSectionResource(value: unknown, filePattern: RegExp): value is NativeSectionResource {
+function isPinnedSectionResource(value: unknown, filePattern: RegExp): value is NativeTileSectionViewResource {
   return isRecord(value) && typeof value.file === "string" && filePattern.test(value.file) &&
     typeof value.sha256 === "string" && sha256Pattern.test(value.sha256) && typeof value.bytes === "number" &&
     Number.isSafeInteger(value.bytes) && value.bytes > 0 && value.bytes <= 128 * 1024 * 1024;
@@ -64,7 +51,7 @@ export function parseNativeSection(input: unknown): NativeSectionManifest {
       !Array.isArray(placement.materialOverrides) || placement.materialOverrides.length) throw new Error("Native section placement is invalid or has unsupported material overrides.");
     placements.add(placement.id);
   }
-  if (models.size !== new Set(input.placements.map((item: NativeSectionPlacement) => item.modelId)).size) throw new Error("Native section contains unplaced models.");
+  if (models.size !== new Set(input.placements.map((item: NativeTileSectionViewPlacement) => item.modelId)).size) throw new Error("Native section contains unplaced models.");
   if (input.bsp !== undefined) {
     if (!Array.isArray(input.bsp) || !input.bsp.length || input.bsp.length > 4) throw new Error("Native BSP scope is unsupported.");
     const ids = new Set<string>();
@@ -94,7 +81,7 @@ export function parseNativeSection(input: unknown): NativeSectionManifest {
   }
   if (input.unsupportedRuntimeMaterials !== undefined) {
     if (!Array.isArray(input.unsupportedRuntimeMaterials)) throw new Error("Native material gap coverage is invalid.");
-    const sourcePlacements = input.placements as NativeSectionPlacement[];
+    const sourcePlacements = input.placements as NativeTileSectionViewPlacement[];
     const reported = new Set<string>();
     for (const gap of input.unsupportedRuntimeMaterials as unknown[]) {
       if (!isRecord(gap) || typeof gap.modelId !== "string" || !models.has(gap.modelId) || reported.has(gap.modelId) ||
