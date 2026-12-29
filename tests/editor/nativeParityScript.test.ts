@@ -11,7 +11,11 @@ import { authoredNativeWorldSource } from "../../src/editor/authoredNativeWorldS
 
 const runtime = vi.hoisted(() => ({ start: vi.fn<typeof createNativeSliceRuntime>(), showError: vi.fn(),
   required: vi.fn(), register: vi.fn(), report: vi.fn() }));
+const catalogReads = vi.hoisted(() => ({ forget: vi.fn() }));
 vi.mock("../../src/runtime/createNativeSliceRuntime", () => ({ createNativeSliceRuntime: runtime.start }));
+vi.mock("../../src/assets/native/readNativeCatalog", async importOriginal => ({
+  ...await importOriginal<typeof import("../../src/assets/native/readNativeCatalog")>(), forgetSharedNativeCatalogRead: catalogReads.forget,
+}));
 vi.mock("../../src/ui/LoadingScreen", () => ({ showLoadingError: runtime.showError }));
 vi.mock("../../src/scene/prepareSceneForReveal", () => ({
   isSceneStartupRequired: runtime.required, registerSceneStartup: runtime.register, reportSceneStartup: runtime.report,
@@ -29,7 +33,7 @@ describe("native Editor script lifetime", () => {
   let engine: NullEngine, scene: Scene, script: NativeParityScript;
 
   beforeEach(() => {
-    runtime.start.mockReset();
+    runtime.start.mockReset(); catalogReads.forget.mockReset();
     runtime.showError.mockReset(); runtime.required.mockReset().mockReturnValue(false);
     runtime.register.mockReset(); runtime.report.mockReset();
     engine = new NullEngine(); scene = new Scene(engine); script = new NativeParityScript(scene);
@@ -79,6 +83,16 @@ describe("native Editor script lifetime", () => {
     expect(settings.playerProfileId).toBe("character-1"); expect(settings.materialEntityId).toBe("native-musveren");
     expect(settings).not.toHaveProperty("leatherShirt"); expect(settings.materialSource).toBe("");
     script.onStop(); expect(secondStop).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets the page's shared catalog read on every stop, so the next Play start reads the served catalog again", async () => {
+    runtime.start.mockResolvedValue(vi.fn());
+    script.onStart(); await settle();
+    const forgetsBeforeStop = catalogReads.forget.mock.calls.length;
+    script.onStop();
+    expect(catalogReads.forget).toHaveBeenCalledTimes(forgetsBeforeStop + 1);
+    script.onStart(); await settle();
+    expect(catalogReads.forget).toHaveBeenCalledTimes(forgetsBeforeStop + 2);
   });
 
   it("refuses to start an authored scene without its World camera", () => {

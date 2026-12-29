@@ -112,6 +112,10 @@ function sharedCatalogRead(fetchResource: typeof fetch): Promise<NativeCatalog> 
   return catalogRead;
 }
 
+export function forgetSharedNativeCatalogRead(fetchResource: typeof fetch = fetch): void {
+  sharedCatalogReadsByFetchResource.delete(fetchResource);
+}
+
 export async function readNativeCatalog(signal: AbortSignal, fetchResource: typeof fetch = fetch): Promise<NativeCatalog> {
   signal.throwIfAborted();
   return waitUnlessAborted(sharedCatalogRead(fetchResource), signal);
