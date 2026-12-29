@@ -1,9 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
-import { readNativeAnimationFamilyClips, type NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
-import { animationRateReadByGetter } from "../../src/assets/native/nativeProfileAnimationRates";
+import { memoizedAnimationFamilyClipsOrReason } from "../../src/assets/native/nativeAnimationFamilyClips";
+import { animationRateReadByGetter, authoredAnimationRateOfWeaponType } from "../../src/assets/native/nativeProfileAnimationRates";
 import { runAnimationReasonPrefix } from "../../src/assets/native/pawnLocomotionAnimationSelection";
 import { pawnPlayAnimSequenceOfKey } from "../../src/assets/native/pawnPlayAnimSequence";
 import { desktopViewport } from "./browserViewports";
@@ -22,9 +21,9 @@ const capturedBow = { slot: "body-part:14", itemId: 13 } as const;
 const capturedSword = { slot: "body-part:7", itemId: 7826 } as const;
 const capturedShield = { slot: "body-part:8", itemId: 20 } as const;
 const bareHandedRunFamilyKey = "RunAnimName[0]";
-const oneHandedSwordRunFamilyKey = "RunAnimName[1]";
+const oneHandedSwordWeaponType = 1;
+const oneHandedSwordRunFamilyKey = `RunAnimName[${oneHandedSwordWeaponType}]`;
 const runAnimRateUnservedGapName = "pawn-run-anim-rate-unserved";
-const familyKeyWeaponTypePattern = /\[([0-9]+)\]$/;
 
 async function openWorld(page: Page, route: string): Promise<string[]> {
   const pageErrors: string[] = [];
@@ -49,19 +48,13 @@ async function expectLocalPlayerClip(page: Page, clip: string): Promise<void> {
   await expect.poll(() => localPlayerActiveClip(page), { timeout: clipSettleTimeout }).toBe(clip);
 }
 
-function weaponTypeOfFamilyKey(key: string): number {
-  const weaponType = familyKeyWeaponTypePattern.exec(key)?.[1];
-  if (weaponType === undefined) throw new Error(`The family key ${key} names no weapon type slot.`);
-  return Number(weaponType);
-}
+const servedLocalPlayerAnimationRates = (page: Page) => page.evaluate(() =>
+  window.__nativeSlice!.snapshot().playerProfile?.animationRates ?? null);
 
-const servedLocalPlayerRunAnimRate = (page: Page, weaponType: number) => page.evaluate(slot =>
-  window.__nativeSlice!.snapshot().playerProfile?.animationRates?.arrays.RunAnimRate.values[slot] ?? null, weaponType);
-
-async function expectRunRateFromServedProfile(page: Page, runFamilyKey: string): Promise<void> {
+async function expectRunRateFromServedProfile(page: Page, weaponType: number): Promise<void> {
   const locomotion = await pawnLocomotion(page);
   if (!locomotion || locomotion.moveMultiplier === null) throw new Error("The pawn locomotion holds no served moveMultiplier.");
-  const servedRunAnimRate = await servedLocalPlayerRunAnimRate(page, weaponTypeOfFamilyKey(runFamilyKey));
+  const servedRunAnimRate = authoredAnimationRateOfWeaponType((await servedLocalPlayerAnimationRates(page)) ?? undefined, "RunAnimRate", weaponType);
   const gapNames = locomotion.namedGaps.map(gap => gap.name);
   if (servedRunAnimRate === null) {
     expect(gapNames).toContain(runAnimRateUnservedGapName);
@@ -69,11 +62,7 @@ async function expectRunRateFromServedProfile(page: Page, runFamilyKey: string):
     return;
   }
   expect(gapNames).not.toContain(runAnimRateUnservedGapName);
-  expect(locomotion.rates.run).toEqual({ status: "served", rate: animationRateReadByGetter(Math.fround(servedRunAnimRate)) * locomotion.moveMultiplier });
-}
-
-function readServedFamiliesOrUnavailable(familiesPackage: AssetPackage): NativeAnimationFamilyClips | null {
-  try { return readNativeAnimationFamilyClips(familiesPackage); } catch { return null; }
+  expect(locomotion.rates.run).toEqual({ status: "served", rate: animationRateReadByGetter(servedRunAnimRate) * locomotion.moveMultiplier });
 }
 
 test.describe("local player run clip, run rate and standing wait by CurWeaponType from the served profile and package", () => {
@@ -112,7 +101,7 @@ test.describe("local player run clip, run rate and standing wait by CurWeaponTyp
       rates: { wait: { status: "served", rate: Math.fround(1.1) } } });
     const equippedGapNames = (await pawnLocomotion(page))?.namedGaps.map(gap => gap.name);
     expect(equippedGapNames).toContain("pawn-wait-pose-unported");
-    await expectRunRateFromServedProfile(page, oneHandedSwordRunFamilyKey);
+    await expectRunRateFromServedProfile(page, oneHandedSwordWeaponType);
     expect(equippedGapNames).not.toContain("move-multiplier-unserved");
     await page.screenshot({ path: resolve(evidenceDirectory, "wait-1hs-1440x900.png") });
     await setLocalPlayerAutoAttack(page, true);
@@ -150,11 +139,11 @@ test.describe("local player run clip, run rate and standing wait by CurWeaponTyp
     const pageErrors = await openWorld(page, `${sandboxStartRoute}&character=${servedFMagicProfileId}`);
     const constructionClip = await localPlayerActiveClip(page);
     expect(constructionClip).not.toBeNull();
-    const servedFamilies = readServedFamiliesOrUnavailable(await readServedLocalPlayerPackage(page));
+    const servedFamilies = memoizedAnimationFamilyClipsOrReason(await readServedLocalPlayerPackage(page), `${runAnimationReasonPrefix}-families-unavailable`)();
     await setLocalPlayerAnimation(page, "run");
-    if (servedFamilies === null) {
+    if (typeof servedFamilies === "string") {
       await expect.poll(async () => (await pawnLocomotion(page))?.run, { timeout: clipSettleTimeout })
-        .toMatchObject({ status: "gap", reason: expect.stringMatching(/^run-anim-families-unavailable:/) });
+        .toMatchObject({ status: "gap", reason: servedFamilies });
       expect(await localPlayerActiveClip(page)).toBe(constructionClip);
       expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["run-anim-families-unavailable",
         "wait-anim-families-unavailable", "pawn-construction-clip-profile-wait-index-zero"]));
