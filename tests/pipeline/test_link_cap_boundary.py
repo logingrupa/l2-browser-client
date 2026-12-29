@@ -117,7 +117,8 @@ class BatchEntryNameLimitPreflightTests(unittest.TestCase):
             outcome = self.run_main(convert_actors.main, ['--client', 'client', '--npc', '1'])
         self.assertEqual(outcome, (1, '', f'Actor conversion failed: {NAME_LIMIT_REFUSAL_TEXT}\n'))
         self.assertEqual(preflight_calls.mock_calls,
-                         [mock.call.require_batch_preflight(self.project_root, 'actors', convert_actors.BATCH_MINIMUM_FREE_BYTES),
+                         [mock.call.require_batch_preflight(self.project_root, 'actors', convert_actors.BATCH_MINIMUM_FREE_BYTES,
+                                                            run_command=convert_actors.MACHINE_SCHEDULE),
                           mock.call.require_batch_name_limit_preflight(self.project_root, 'actors')])
 
     def test_the_actors_slice_preflight_runs_the_name_limit_preflight(self):
