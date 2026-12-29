@@ -10,7 +10,7 @@ interface CachedLoad<Value> {
   byteLength: number;
 }
 
-function waitUnlessAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+export function waitUnlessAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();
   return new Promise<T>((resolve, reject) => {
     const abort = () => reject(signal.reason);
