@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { listTypeScriptModules, readSourceModuleText, readSourceTextImports } from "../support/sourceImportSpecifiers";
+import { listTypeScriptModules, readSourceModuleTexts, readSourceTextImports } from "../support/sourceImportSpecifiers";
 
 const lazyInspectorEntryModule = "src/scene/openBabylonInspector.ts";
 const vendorPackagesWithoutSemantics = ["@recast-navigation", "@babylonjs/materials", "@babylonjs/node-particle-editor"];
@@ -35,6 +35,7 @@ function readPackageManifest(): PackageManifest {
 }
 
 const sourceModules = listTypeScriptModules("src");
+const sourceModuleTextEntries = [...await readSourceModuleTexts(sourceModules)];
 
 describe("vendor boundary over src", () => {
   it("scans every source module, the lazy inspector entry included", () => {
@@ -43,12 +44,12 @@ describe("vendor boundary over src", () => {
   });
 
   it("imports no recast, Babylon materials or node particle editor module outside the lazy inspector entry", () => {
-    const violations = sourceModules.flatMap(modulePath => findVendorImportViolations(modulePath, readSourceModuleText(modulePath)));
+    const violations = sourceModuleTextEntries.flatMap(([modulePath, sourceText]) => findVendorImportViolations(modulePath, sourceText));
     expect(violations).toEqual([]);
   });
 
   it("uses no Babylon particle system or Babylon collision movement", () => {
-    const violations = sourceModules.flatMap(modulePath => findVendorSemanticsViolations(modulePath, readSourceModuleText(modulePath)));
+    const violations = sourceModuleTextEntries.flatMap(([modulePath, sourceText]) => findVendorSemanticsViolations(modulePath, sourceText));
     expect(violations).toEqual([]);
   });
 

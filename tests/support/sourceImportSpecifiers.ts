@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -19,8 +20,22 @@ export function listTypeScriptModules(projectFolder: string): string[] {
     .sort();
 }
 
+const sourceTextByModulePath = new Map<string, string>();
+
 export function readSourceModuleText(modulePath: string): string {
-  return readFileSync(path.join(projectDirectory, modulePath), "utf8");
+  let sourceText = sourceTextByModulePath.get(modulePath);
+  if (sourceText === undefined) {
+    sourceText = readFileSync(path.join(projectDirectory, modulePath), "utf8");
+    sourceTextByModulePath.set(modulePath, sourceText);
+  }
+  return sourceText;
+}
+
+export async function readSourceModuleTexts(modulePaths: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  const sourceTextEntries = await Promise.all(modulePaths.map(async modulePath =>
+    [modulePath, sourceTextByModulePath.get(modulePath) ?? await readFile(path.join(projectDirectory, modulePath), "utf8")] as const));
+  for (const [modulePath, sourceText] of sourceTextEntries) sourceTextByModulePath.set(modulePath, sourceText);
+  return new Map(sourceTextEntries);
 }
 
 export function readSourceImports(modulePath: string): SourceImport[] {
