@@ -1,21 +1,20 @@
 import json
-from pathlib import Path
 
 from native_store.store_paths import REPOSITORY_ROOT
 
 STATIC_MESH_ACTOR_CLASS = 'Engine.StaticMeshActor'
-PLACEMENT_AUDIO_RECIPE_PATH = REPOSITORY_ROOT / 'recipes' / 'native-20-20-placement-audio.json'
+PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH = REPOSITORY_ROOT / 'recipes' / 'world' / 'placement-audio-properties.json'
 
 
 class PlacementAudioError(ValueError):
     pass
 
 
-def placement_audio_properties(recipe_path=PLACEMENT_AUDIO_RECIPE_PATH):
-    properties = json.loads(Path(recipe_path).read_text(encoding='utf-8')).get('properties')
+def placement_audio_properties():
+    properties = json.loads(PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH.read_text(encoding='utf-8')).get('properties')
     if not (isinstance(properties, list) and properties and all(isinstance(name, str) and name for name in properties)
             and len(set(properties)) == len(properties)):
-        raise PlacementAudioError(f'placement audio recipe {recipe_path} must list distinct property names')
+        raise PlacementAudioError(f'placement audio recipe {PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH} must list distinct property names')
     return tuple(properties)
 
 

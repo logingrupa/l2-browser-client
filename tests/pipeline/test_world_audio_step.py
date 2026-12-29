@@ -26,7 +26,7 @@ import world.world_audio_step as world_audio_step
 from world.ambient_sound_inventory import AmbientEmitterUnreadable, ambient_emitter_row, inventory_ambient_sounds
 from world.exact_sound_sources import ConvertedSound, ResolvedSound, SoundSourceGap, convert_exact_sound, resolve_exact_sound
 from world.music_volume_join import join_music_volumes
-from world.placement_audio_inventory import inventory_placement_audio, placement_audio_properties
+from world.placement_audio_inventory import PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH, inventory_placement_audio, placement_audio_properties
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, RAW_MAP_STEP_ALGORITHM_VERSION, RAW_STEP_NAME, raw_map_recipe, read_tile_map_lock_record, tile_unit_key
 from world.world_lane_names import WORLD_LANE_NAME
 import world.tile_music as tile_music
@@ -41,6 +41,7 @@ STAGED_AMBIENCE_MANIFEST_SHA256 = 'e2fe18be38caf3a8476e194b0ad1641b62f04dbd9dd19
 TILE_ID = '00_00'
 SOURCE_IDENTITY = {'path': f'maps/{TILE_ID}.unr', 'sha256': hashlib.sha256(b'synthetic audio tile').hexdigest()}
 EVIDENCE = f'work/tile__{TILE_ID}/audio/receipt.json'
+PLACEMENT_PROPERTIES_SHA256_BEFORE_THE_RECIPE_MOVE = '1dcae958b059528ba2bd129d5a9a0e666e95d3b6367be2a9987953dd8919aabd'
 
 
 def wav_bytes(frames=8):
@@ -136,8 +137,20 @@ class AmbientInventoryTests(unittest.TestCase):
 
 
 class PlacementAudioTests(unittest.TestCase):
-    def test_the_placement_recipe_names_the_step_sound_properties(self):
+    def test_the_tile_owned_placement_recipe_names_the_step_sound_properties_copied_with_their_source(self):
+        recipe = json.loads(PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH.read_text(encoding='utf-8'))
+        self.assertEqual(PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH, ROOT / 'recipes/world/placement-audio-properties.json')
         self.assertEqual(placement_audio_properties(), ('StepSound_1', 'StepSound_2', 'StepSound_3'))
+        self.assertEqual((recipe['copiedFrom']['commit'], recipe['copiedFrom']['blocks']),
+                         ('30a619c9c0fd56a16e2fc3dfc34882119984ae74', ['properties', 'supportingEvidence']))
+        self.assertEqual([(evidence['bytes'], evidence['sha256']) for evidence in recipe['supportingEvidence']],
+                         [(898, '36a978b05af6332b193e037a741112f95771c8446527c614cb6e9080141cb989')])
+
+    def test_the_audio_unit_config_keeps_the_placement_properties_hash_sealed_before_the_recipe_move(self):
+        with patch.object(world_audio_step, 'raw_unit_fingerprint', return_value=('raw', None)):
+            config = world_audio_step.world_audio_unit_config(ROOT, TILE_ID, {'eSha256': SOURCE_IDENTITY['sha256']},
+                                                              SimpleNamespace(identity=PINNED_ENCODER_IDENTITY))
+        self.assertEqual(config['placementPropertiesSha256'], PLACEMENT_PROPERTIES_SHA256_BEFORE_THE_RECIPE_MOVE)
 
     def test_each_static_mesh_actor_lists_its_step_sounds_or_null_in_property_order(self):
         actors = [{'id': f'interlude:{TILE_ID}.StaticMeshActor{index}', 'object': f'{TILE_ID}.StaticMeshActor{index}', 'exportIndex': index,
