@@ -2,7 +2,7 @@ import math
 
 from native_assets_lib.class_defaults import ClassDefaultError, ReferenceClientClassScripts
 from native_catalog.ue2 import FormatError
-from world.class_default_reads import kept_class_default_values
+from world.class_default_reads import kept_class_chain, kept_class_default_values
 from world.map_actor_properties import property_value
 from world.terrain_coordinates import f32, xyz
 
@@ -28,6 +28,9 @@ class ClassDefaults:
 
     def values(self, class_name, fields):
         return {value.field: value for value in kept_class_default_values(class_name, fields, self.work_root, self.class_scripts)}
+
+    def class_chain_package_paths(self, class_name):
+        return sorted({definition['identity']['package'] for definition in kept_class_chain(class_name, self.work_root, self.class_scripts)})
 
 
 def read_class_evidence(client, work_root):

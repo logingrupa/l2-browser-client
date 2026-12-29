@@ -36,6 +36,7 @@ CORE_LIBRARY_PATH = 'system/Core.dll'
 RADIUS_SYMBOLS_PATH = REPOSITORY_ROOT / 'recipes' / 'world' / 'ambience-radius-symbols.json'
 REFERENCE_FILE_NOT_LOCK_EQUAL_REASON_PREFIX = 'reference-file-not-lock-equal:'
 RAW_MAP_PRODUCT_PATH = 'raw/map.unwrapped.bin'
+CLASS_OBJECT_REFERENCE_FIELDS = frozenset({'class', 'object'})
 AMBIENT_SOUND_TYPE_FIELD_INDEX = FIELDS.index('ambientSoundType')
 SOUND_FIELD_INDEX = FIELDS.index('sound')
 NATIVE_COORDINATES = {'space': 'native Unreal world units (X, Y, Z-up)', 'browser': 'browser = (X, Z, Y) * 0.01, as section placements'}
@@ -46,6 +47,8 @@ AMBIENCE_LIMITS = ['Authored fields only; omitted values are null and their clas
                    'Attenuation, listener, looping and voice priority are browser presentation choices; native audible parity is unverified.']
 PLACEMENT_AUDIO_LIMITS = ['StepSound references are bound per placement as authored; automatic surface footstep playback is not established.',
                           'Each slot keeps its source status; an omitted slot names its class default, which is recorded and not bound for playback.',
+                          'Only Engine.StaticMeshActor placements that serialize a StepSound property are listed; one that serializes none is absent, '
+                          'every slot of it is omitted and its class default is not served.',
                           'Selection among the StepSound properties, gain and timing are browser presentation choices; native audible parity is unverified.']
 
 
@@ -168,19 +171,36 @@ def ambience_bundle(tile_id, lock_record, inventory, sounds, radius, gaps):
     return bundle_files(manifest, records, sounds), manifest['coverage']
 
 
+def is_object_reference_or_none(value):
+    return value is None or (isinstance(value, dict) and set(value) == CLASS_OBJECT_REFERENCE_FIELDS
+                             and all(isinstance(item, str) and item for item in value.values()))
+
+
+def unresolved_class_default_slot(property_name, gaps):
+    reason = ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + property_name
+    gaps.add(GAP_STATUS, reason, STATIC_MESH_ACTOR_CLASS)
+    return {'status': UNRESOLVED_SLOT_STATUS, 'reference': None, 'reason': reason}
+
+
 def omitted_slot_of_property(class_defaults, property_name, gaps):
     try:
         default = class_defaults.values(STATIC_MESH_ACTOR_CLASS, [property_name])[property_name]
-    except ClassDefaultError:
-        reason = ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + property_name
-        gaps.add(GAP_STATUS, reason, STATIC_MESH_ACTOR_CLASS)
-        return {'status': UNRESOLVED_SLOT_STATUS, 'reference': None, 'reason': reason}
+    except (ClassDefaultError, FormatError):
+        return unresolved_class_default_slot(property_name, gaps)
+    if not is_object_reference_or_none(default.value):
+        return unresolved_class_default_slot(property_name, gaps)
     return {'status': OMITTED_SLOT_STATUS, 'classDefault': default.to_record()}
 
 
 def omitted_slots_by_property(placements, properties, class_defaults, gaps):
     omitted = {name for placement in placements for name, slot in zip(properties, placement['slots']) if slot['status'] == OMITTED_SLOT_STATUS}
     return {name: omitted_slot_of_property(class_defaults, name, gaps) for name in properties if name in omitted}
+
+
+def class_default_input_paths(omitted_slots, class_defaults):
+    if not any(slot['status'] == OMITTED_SLOT_STATUS for slot in omitted_slots.values()):
+        return []
+    return class_defaults.class_chain_package_paths(STATIC_MESH_ACTOR_CLASS)
 
 
 def bound_sound_key(slot, available):
@@ -238,7 +258,9 @@ def convert_tile_audio(project_root, client, tile_id, lock_record, raw_products,
             files, coverage['ambience'] = ambience_bundle(tile_id, lock_record, inventory, sounds, radius, gaps)
             bundles.append((AMBIENCE_KIND, files))
     if placements:
-        omitted_slots = omitted_slots_by_property(placements, properties, read_class_evidence(client, lane_work_root(project_root, WORLD_LANE_NAME)), gaps)
+        class_defaults = read_class_evidence(client, lane_work_root(project_root, WORLD_LANE_NAME))
+        omitted_slots = omitted_slots_by_property(placements, properties, class_defaults, gaps)
+        extra_inputs.extend(class_default_input_paths(omitted_slots, class_defaults))
         files, coverage['placementAudio'] = placement_audio_bundle(tile_id, lock_record, placements, properties, omitted_slots, sounds, gaps)
         bundles.append((PLACEMENT_AUDIO_KIND, files))
     map_data = sounds.client_access.require_equal_file(tile_map_path(tile_id)).read_bytes()

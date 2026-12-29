@@ -247,7 +247,8 @@ function placementSlotClassDefault(value: unknown, property: string): NativePlac
   const row = object(value, "placement slot class default");
   exactKeys(row, ["field", "value", "provenance", "declaringClass"], "placement slot class default");
   const provenance = classDefaultProvenances.find(name => name === row.provenance);
-  requireMatch(row.field === property && provenance, "placement slot class default differs from its property");
+  requireMatch(row.field === property, "placement slot class default differs from its property");
+  requireMatch(provenance, "invalid placement slot class default provenance");
   return { field: property, value: classObjectReference(row.value), provenance, declaringClass: text(row.declaringClass, "class default declaring class") };
 }
 

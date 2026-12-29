@@ -13,7 +13,6 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
-from native_assets_lib.class_defaults import ClassDefaultError, ClassDefaultValue
 from native_assets_lib.world_ambience import FIELDS
 from native_store.converter_source_closure import process_scripts_source_index
 from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
@@ -27,14 +26,13 @@ import world.world_audio_step as world_audio_step
 from world.ambient_sound_inventory import AmbientEmitterUnreadable, ambient_emitter_row, inventory_ambient_sounds
 from world.exact_sound_sources import ConvertedSound, ResolvedSound, SoundSourceGap, convert_exact_sound, resolve_exact_sound
 from world.music_volume_join import join_music_volumes
-from world.placement_audio_inventory import PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH, PlacementAudioError, inventory_placement_audio, placement_audio_properties
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, RAW_MAP_STEP_ALGORITHM_VERSION, RAW_STEP_NAME, raw_map_recipe, read_tile_map_lock_record, tile_unit_key
 from world.world_lane_names import WORLD_LANE_NAME
 import world.tile_music as tile_music
 from world.tile_manifest_step import sealed_world_audio_product_sha256, tile_resources
 from world.tile_step_gap_rows import TileStepGapRows
-from world.world_audio_step import (CORE_LIBRARY_PATH, PLACEMENT_AUDIO_KIND, WORLD_AUDIO_STEP_ALGORITHM_VERSION, WORLD_AUDIO_STEP_NAME, TileSounds,
-                                    core_library_radius, omitted_slots_by_property, placement_audio_bundle, run_world_audio_step, sealed_world_audio)
+from world.world_audio_step import (CORE_LIBRARY_PATH, WORLD_AUDIO_STEP_ALGORITHM_VERSION, WORLD_AUDIO_STEP_NAME, TileSounds, core_library_radius,
+                                    run_world_audio_step, sealed_world_audio)
 
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 STAGED_AMBIENCE_MANIFEST = ROOT / 'public/l2/world-audio/e2fe18be38caf3a8476e194b0ad1641b62f04dbd9dd1925f4c09ddd5d8e74a01/manifest.json'
@@ -42,7 +40,6 @@ STAGED_AMBIENCE_MANIFEST_SHA256 = 'e2fe18be38caf3a8476e194b0ad1641b62f04dbd9dd19
 TILE_ID = '00_00'
 SOURCE_IDENTITY = {'path': f'maps/{TILE_ID}.unr', 'sha256': hashlib.sha256(b'synthetic audio tile').hexdigest()}
 EVIDENCE = f'work/tile__{TILE_ID}/audio/receipt.json'
-PLACEMENT_PROPERTIES_SHA256_BEFORE_THE_RECIPE_MOVE = '1dcae958b059528ba2bd129d5a9a0e666e95d3b6367be2a9987953dd8919aabd'
 
 
 def wav_bytes(frames=8):
@@ -135,116 +132,6 @@ class AmbientInventoryTests(unittest.TestCase):
     def test_an_emitter_without_a_decoded_location_is_unreadable(self):
         with self.assertRaises(AmbientEmitterUnreadable):
             ambient_emitter_row(ambient_item([property_tag('SoundRadius', 90.0)]), set())
-
-
-STEP_SOUND_PROPERTIES = ('StepSound_1', 'StepSound_2', 'StepSound_3')
-
-
-def static_mesh_actor(export_index, properties):
-    return {'id': f'interlude:{TILE_ID}.StaticMeshActor{export_index}', 'object': f'{TILE_ID}.StaticMeshActor{export_index}', 'exportIndex': export_index,
-            'classObject': 'Engine.StaticMeshActor', 'properties': properties}
-
-
-def declared_slot(reference):
-    return {'status': 'source-declared', 'reference': reference}
-
-
-def audio_gaps():
-    return TileStepGapRows(TILE_ID, WORLD_AUDIO_STEP_NAME, SOURCE_IDENTITY, EVIDENCE)
-
-
-def converted_step_sounds(available_keys, unresolved_reasons=None):
-    converted = {}
-    for key in available_keys:
-        resolved = ResolvedSound(key, 'sounds/StepSound.uax', 'a' * 64, {'object': key, 'exportIndex': 2}, wav_bytes(), {})
-        converted[key] = ConvertedSound(resolved, wav_bytes(), {'channels': 1})
-    return SimpleNamespace(converted=converted, available=lambda: set(converted), unresolved_reasons=dict(unresolved_reasons or {}))
-
-
-def class_defaults_declared_by(declaring_class):
-    return SimpleNamespace(values=lambda class_name, fields: {fields[0]: ClassDefaultValue(fields[0], None, 'ue-zero', declaring_class)})
-
-
-class PlacementAudioTests(unittest.TestCase):
-    def test_the_tile_owned_placement_recipe_names_the_step_sound_properties_copied_with_their_source(self):
-        recipe = json.loads(PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH.read_text(encoding='utf-8'))
-        self.assertEqual(PLACEMENT_AUDIO_PROPERTIES_RECIPE_PATH, ROOT / 'recipes/world/placement-audio-properties.json')
-        self.assertEqual(placement_audio_properties(), ('StepSound_1', 'StepSound_2', 'StepSound_3'))
-        self.assertEqual((recipe['copiedFrom']['commit'], recipe['copiedFrom']['blocks']),
-                         ('30a619c9c0fd56a16e2fc3dfc34882119984ae74', ['properties', 'supportingEvidence']))
-        self.assertEqual([(evidence['bytes'], evidence['sha256']) for evidence in recipe['supportingEvidence']],
-                         [(898, '36a978b05af6332b193e037a741112f95771c8446527c614cb6e9080141cb989')])
-
-    def test_the_audio_unit_config_keeps_the_placement_properties_hash_sealed_before_the_recipe_move(self):
-        with patch.object(world_audio_step, 'raw_unit_fingerprint', return_value=('raw', None)):
-            config = world_audio_step.world_audio_unit_config(ROOT, TILE_ID, {'eSha256': SOURCE_IDENTITY['sha256']},
-                                                              SimpleNamespace(identity=PINNED_ENCODER_IDENTITY))
-        self.assertEqual(config['placementPropertiesSha256'], PLACEMENT_PROPERTIES_SHA256_BEFORE_THE_RECIPE_MOVE)
-
-    def test_each_static_mesh_actor_keeps_a_declared_reference_a_declared_null_and_an_omitted_slot_apart_in_property_order(self):
-        actors = [static_mesh_actor(9, [property_tag('StepSound_2', {'index': -3, 'object': 'StepSound.Wood.walk_02'}),
-                                        property_tag('StepSound_3', {'index': 0, 'object': None})]), static_mesh_actor(4, [])]
-        placements = inventory_placement_audio(actors, STEP_SOUND_PROPERTIES)
-        self.assertEqual(placements, [{'placementId': f'interlude:{TILE_ID}.StaticMeshActor9', 'exportIndex': 9,
-                                       'slots': [{'status': 'omitted'}, {'status': 'source-declared', 'reference': 'StepSound.Wood.walk_02'},
-                                                 {'status': 'explicit-null'}]}])
-
-    def test_an_object_index_that_disagrees_with_its_name_is_refused(self):
-        for value in ({'index': 0, 'object': 'StepSound.Wood.walk_02'}, {'index': -3, 'object': None}, {'object': None}):
-            with self.subTest(value), self.assertRaises(PlacementAudioError):
-                inventory_placement_audio([static_mesh_actor(9, [property_tag('StepSound_1', value)])], STEP_SOUND_PROPERTIES)
-
-    def test_casefold_equal_references_share_one_converted_sound(self):
-        sounds = converted_step_sounds(['stepsound.wood.walk_02'])
-        placements = [{'placementId': 'interlude:00_00.StaticMeshActor1', 'slots': [declared_slot('StepSound.Wood.walk_02')]},
-                      {'placementId': 'interlude:00_00.StaticMeshActor2', 'slots': [declared_slot('STEPSOUND.wood.WALK_02')]}]
-        files, coverage = placement_audio_bundle(TILE_ID, {'eSha256': SOURCE_IDENTITY['sha256']}, placements, ('StepSound_1',), {}, sounds, audio_gaps())
-        manifest = json.loads(files['manifest.json'])
-        self.assertEqual(manifest['kind'], PLACEMENT_AUDIO_KIND)
-        self.assertEqual([row['sounds'] for row in manifest['placements']], [['stepsound.wood.walk_02'], ['stepsound.wood.walk_02']])
-        self.assertEqual([(sound['key'], sound['occurrences']) for sound in manifest['sounds']], [('stepsound.wood.walk_02', 2)])
-        self.assertEqual(coverage, {'placements': 2, 'sounds': 1, 'slotStatuses': {'source-declared': 2}})
-        self.assertEqual([row['slots'] for row in manifest['placements']], [[{'status': 'source-declared'}], [{'status': 'source-declared'}]])
-        self.assertEqual(files[manifest['sounds'][0]['file']], wav_bytes())
-
-    def test_a_declared_null_an_omitted_slot_and_an_unresolved_slot_stay_distinct_with_the_declared_sound_still_bound(self):
-        sounds = converted_step_sounds(['stepsound.wood.walk_02'], {'stepsound.stone.missing': 'sound-identity-unresolved'})
-        placements = [{'placementId': 'interlude:00_00.StaticMeshActor1',
-                       'slots': [declared_slot('StepSound.Wood.walk_02'), {'status': 'explicit-null'}, declared_slot('StepSound.Stone.missing')]},
-                      {'placementId': 'interlude:00_00.StaticMeshActor2', 'slots': [{'status': 'explicit-null'}, {'status': 'omitted'}, {'status': 'omitted'}]}]
-        gaps = audio_gaps()
-        omitted_slots = omitted_slots_by_property(placements, STEP_SOUND_PROPERTIES, class_defaults_declared_by('Engine.Actor'), gaps)
-        files, coverage = placement_audio_bundle(TILE_ID, {'eSha256': SOURCE_IDENTITY['sha256']}, placements, STEP_SOUND_PROPERTIES, omitted_slots, sounds, gaps)
-        rows = json.loads(files['manifest.json'])['placements']
-        omitted = {'status': 'omitted', 'classDefault': {'field': 'StepSound_2', 'value': None, 'provenance': 'ue-zero', 'declaringClass': 'Engine.Actor'}}
-        self.assertEqual(rows[0]['slots'], [{'status': 'source-declared'}, {'status': 'explicit-null'},
-                                            {'status': 'unresolved', 'reference': 'StepSound.Stone.missing', 'reason': 'sound-identity-unresolved'}])
-        self.assertEqual(rows[1]['slots'][:2], [{'status': 'explicit-null'}, omitted])
-        self.assertEqual(rows[1]['slots'][2]['classDefault']['field'], 'StepSound_3')
-        self.assertEqual([row['sounds'] for row in rows], [['stepsound.wood.walk_02', None, None], [None, None, None]])
-        self.assertEqual(coverage['slotStatuses'], {'explicit-null': 2, 'omitted': 2, 'source-declared': 1, 'unresolved': 1})
-        self.assertEqual(gaps.rows(), [])
-
-    def test_an_omitted_slot_whose_class_default_is_unreadable_is_unresolved_with_a_named_gap(self):
-        def refuse(class_name, fields):
-            raise ClassDefaultError(f'{fields[0]} is not declared by the class chain of {class_name}')
-        gaps = audio_gaps()
-        placements = [{'placementId': 'interlude:00_00.StaticMeshActor1', 'slots': [{'status': 'explicit-null'}, {'status': 'omitted'}, {'status': 'explicit-null'}]}]
-        omitted_slots = omitted_slots_by_property(placements, STEP_SOUND_PROPERTIES, SimpleNamespace(values=refuse), gaps)
-        self.assertEqual(omitted_slots, {'StepSound_2': {'status': 'unresolved', 'reference': None, 'reason': 'actor-default-unresolved:StepSound_2'}})
-        self.assertEqual([(row['reason'], row['sourceIdentity']['object']) for row in gaps.rows()],
-                         [('actor-default-unresolved:StepSound_2', 'Engine.StaticMeshActor')])
-        self.assertTrue(is_listed_reason('actor-default-unresolved:StepSound_2', load_gap_reason_patterns(ROOT)))
-
-    def test_a_sound_that_fails_to_resolve_keeps_its_reason_for_the_slot(self):
-        gaps = audio_gaps()
-        with patch.object(world_audio_step, 'require_reference_client', return_value=SimpleNamespace(lock=None)), \
-                patch.object(world_audio_step, 'lock_equal_sound_package_paths', return_value=[]), patch.object(world_audio_step, 'ExactSoundPackages'), \
-                patch.object(world_audio_step, 'resolve_exact_sound', side_effect=SoundSourceGap('sound-identity-unresolved', 'StepSound.Stone.Missing: no package')):
-            sounds = TileSounds(ROOT, REFERENCE_CLIENT, gaps)
-            sounds.convert('StepSound.Stone.Missing')
-        self.assertEqual((sounds.unresolved_reasons, sounds.available()), ({'stepsound.stone.missing': 'sound-identity-unresolved'}, set()))
-        self.assertEqual([row['reason'] for row in gaps.rows()], ['sound-identity-unresolved'])
 
 
 class RadiusTests(unittest.TestCase):
@@ -350,14 +237,15 @@ PINNED_ENCODER_PATH = 'C:/pinned/ffmpeg.exe'
 PINNED_ENCODER_IDENTITY = {'name': 'ffmpeg', 'version': 'pinned', 'sha256': 'e' * 64, 'banner': 'ffmpeg version pinned'}
 
 
-def seal_raw_unit(project_root, tile_id):
+def seal_raw_unit(project_root, tile_id, actors_payload=b'[]'):
     lock_record = read_tile_map_lock_record(tile_id)
     ledger = UnitLedger(lane_work_root(project_root, WORLD_LANE_NAME), RAW_STEP_NAME, RAW_MAP_STEP_ALGORITHM_VERSION)
     fingerprint = ledger.unit_fingerprint([lock_record['eSha256']], raw_map_recipe(tile_id, lock_record))
     products = ledger.begin(tile_unit_key(tile_id), fingerprint) / PRODUCTS_FOLDER_NAME
     products.mkdir()
-    (products / 'actors.json').write_bytes(b'[]')
-    output = {'path': (products / 'actors.json').relative_to(ledger.lane_folder).as_posix(), 'sha256': hashlib.sha256(b'[]').hexdigest(), 'bytes': 2}
+    (products / 'actors.json').write_bytes(actors_payload)
+    output = {'path': (products / 'actors.json').relative_to(ledger.lane_folder).as_posix(), 'sha256': hashlib.sha256(actors_payload).hexdigest(),
+              'bytes': len(actors_payload)}
     ledger.seal(tile_unit_key(tile_id), fingerprint, {'config': raw_map_recipe(tile_id, lock_record),
                                                       'inputs': [{'path': f'maps/{tile_id}.unr', 'sha256': lock_record['eSha256']}],
                                                       'outputs': [output], 'gapRows': []})

@@ -127,7 +127,7 @@ describe("tile world-audio loading", () => {
       [{ status: "explicit-null" }, unresolvedSlot, omittedSlot("StepSound_3")]]);
   });
 
-  it("refuses a malformed slot status, partial slot statuses and a slot that disagrees with its bound sound or property", async () => {
+  it("refuses a malformed slot status, partial slot statuses and a slot that disagrees with its bound sound or property or names an unknown class default provenance", async () => {
     await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "declared-null" }, { status: "explicit-null" }])]))
       .rejects.toThrow("invalid placement slot status");
     await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "explicit-null" }])]))
@@ -138,6 +138,9 @@ describe("tile world-audio loading", () => {
       .rejects.toThrow("invalid placement slot fields");
     await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, omittedSlot("StepSound_1"), { status: "explicit-null" }])]))
       .rejects.toThrow("class default differs from its property");
+    const guessedProvenanceSlot = { status: "omitted", classDefault: { ...omittedSlot("StepSound_2").classDefault, provenance: "guessed" } };
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, guessedProvenanceSlot, { status: "explicit-null" }])]))
+      .rejects.toThrow("invalid placement slot class default provenance");
     await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "unresolved", reference: null }, { status: "explicit-null" }])]))
       .rejects.toThrow("invalid placement slot fields");
     await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "explicit-null" }, { status: "explicit-null" }]),
