@@ -107,14 +107,18 @@ class BatchEntryNameLimitPreflightTests(unittest.TestCase):
         return exit_code, standard_output.getvalue(), standard_error.getvalue()
 
     def test_convert_actors_runs_the_name_limit_preflight_after_the_batch_preflight_and_does_no_work_when_refused(self):
+        preflight_calls = mock.Mock()
+        preflight_calls.attach_mock(mock.Mock(), 'require_batch_preflight')
+        preflight_calls.attach_mock(self.name_limit_preflight, 'require_batch_name_limit_preflight')
         with mock.patch.multiple(convert_actors, REPOSITORY_ROOT=self.project_root, require_actors_lane_store_output=mock.DEFAULT,
-                                 require_reference_client=mock.DEFAULT, require_batch_preflight=mock.DEFAULT,
+                                 require_reference_client=mock.DEFAULT, require_batch_preflight=preflight_calls.require_batch_preflight,
                                  require_batch_name_limit_preflight=self.name_limit_preflight, run_at_below_normal_priority=self.no_work,
-                                 lane_batch_lock=self.no_work) as replaced:
+                                 lane_batch_lock=self.no_work):
             outcome = self.run_main(convert_actors.main, ['--client', 'client', '--npc', '1'])
         self.assertEqual(outcome, (1, '', f'Actor conversion failed: {NAME_LIMIT_REFUSAL_TEXT}\n'))
-        replaced['require_batch_preflight'].assert_called_once()
-        self.name_limit_preflight.assert_called_once_with(self.project_root, 'actors')
+        self.assertEqual(preflight_calls.mock_calls,
+                         [mock.call.require_batch_preflight(self.project_root, 'actors', convert_actors.BATCH_MINIMUM_FREE_BYTES),
+                          mock.call.require_batch_name_limit_preflight(self.project_root, 'actors')])
 
     def test_the_actors_slice_preflight_runs_the_name_limit_preflight(self):
         with mock.patch.multiple(convert_actors, REPOSITORY_ROOT=self.project_root, require_batch_preflight=mock.DEFAULT,

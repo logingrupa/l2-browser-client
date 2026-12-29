@@ -39,7 +39,7 @@ PRINTED_ITEM_OUTCOMES = [{'key': f'synthetic item unit {number}', 'step': 'items
 PRINTED_ITEM_OUTCOME_LINES = ''.join(json.dumps(outcome, sort_keys=True) + '\n' for outcome in PRINTED_ITEM_OUTCOMES)
 ITEM_BATCH_ARGUMENTS = ['--batch', 'items', '--limit', '1']
 CONVERT_ACTORS_NAMES_REPLACED_BY_DEFAULT_MOCKS = ('require_actors_lane_store_output', 'require_reference_client', 'require_batch_preflight',
-                                                  'run_at_below_normal_priority', 'Converter')
+                                                  'require_batch_name_limit_preflight', 'run_at_below_normal_priority', 'Converter')
 
 
 def write_lane_twins(lane_folder_path):
