@@ -15,8 +15,8 @@ from native_store.batch_name_limit import (FEWEST_NAMES_A_BATCH_CAN_TAKE_PAST_TH
                                            write_name_limit_record)
 from native_store.converter_scratch_removal import lane_scratch_removal
 from native_store.examined_file_record import identical_file_sharing_folder, read_examined_file_record, write_examined_file_record
-from native_store.file_identity import SIZE_POSITION, file_identity
-from native_store.hard_link_name_limit import files_near_the_name_limit, name_counts_after_the_links
+from native_store.file_identity import file_identity
+from native_store.hard_link_name_limit import SIZE_POSITION, files_near_the_name_limit, name_counts_after_the_links
 from native_store.identical_file_sharing import (IdenticalFileSharingError, best_name_order, hash_unhashed_files,
                                                  planned_links, replace_name_by_hard_link)
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, LANE_STORES_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError,

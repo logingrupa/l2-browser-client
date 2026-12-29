@@ -14,9 +14,8 @@ SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_store.examined_file_record import read_examined_file_record
-from native_store.hard_link_name_limit import (AT_THE_NAME_LIMIT_RULE, MAXIMUM_NAMES_PER_SHARED_FILE, files_near_the_name_limit,
-                                               name_counts_after_the_links)
-from native_store.file_identity import DEVICE_POSITION, SIZE_POSITION
+from native_store.hard_link_name_limit import (AT_THE_NAME_LIMIT_RULE, DEVICE_POSITION, MAXIMUM_NAMES_PER_SHARED_FILE, SIZE_POSITION,
+                                               files_near_the_name_limit, name_counts_after_the_links)
 from native_store.identical_file_sharing import (FileHashOutcome, IdenticalFileSharingError, PlannedLink, planned_links, replace_name_by_hard_link,
                                                  sha256_of_file_with_identity)
 from native_store.interprocess_lock import (LANE_STORE_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock,

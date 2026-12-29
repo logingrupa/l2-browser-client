@@ -12,14 +12,13 @@ import subprocess
 import sys
 from typing import NamedTuple
 
-from native_store.batch_name_limit import batch_name_limit_refusals
 from native_store.canonical_json import canonical_json_bytes
 from native_store.file_identity import file_identity
 from native_store.gap_rows import load_gap_reason_patterns, sorted_gap_rows, validate_gap_row
 from native_store.step_source_modules import (StepSourceModulesError, require_step_converter_sources_unchanged,
                                               step_converter_sources_sha256)
-from native_store.store_paths import (REPOSITORY_ROOT, SHA256_PATTERN, STEP_NAME_PATTERN, UNIT_FOLDER_NAME_SEPARATOR, StorePathError,
-                                      confined_child_path, lane_store_root, lane_work_root, refuse_reparse_points, require_known_lane_name,
+from native_store.store_paths import (REPOSITORY_ROOT, SHA256_PATTERN, STEP_NAME_PATTERN, StorePathError, confined_child_path,
+                                      lane_store_root, lane_work_root, refuse_reparse_points, require_known_lane_name,
                                       require_lane_write_outside_real_lane_stores, require_portable_relative_path)
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, lock_file_identity, read_reference_client_lock
 
@@ -51,10 +50,6 @@ class MachineWindowRefusedError(BatchPreflightRefusedError):
 
 
 class FreeDiskFloorRefusedError(BatchPreflightRefusedError):
-    pass
-
-
-class NameLimitRefusedError(BatchPreflightRefusedError):
     pass
 
 
@@ -95,7 +90,7 @@ def require_sha256(value, description):
 def unit_directory_name(unit_key):
     if not (isinstance(unit_key, str) and len(unit_key) <= MAXIMUM_UNIT_KEY_LENGTH and UNIT_KEY_PATTERN.fullmatch(unit_key)):
         raise UnitLedgerError(f'unit key must match {UNIT_KEY_PATTERN.pattern} within {MAXIMUM_UNIT_KEY_LENGTH} characters: {unit_key!r}')
-    directory_name = unit_key.replace(':', UNIT_FOLDER_NAME_SEPARATOR)
+    directory_name = unit_key.replace(':', '__')
     try:
         return require_portable_relative_path(directory_name)
     except StorePathError as error:
@@ -207,9 +202,6 @@ def require_batch_preflight(project_root, lane_name, minimum_free_bytes, *, run_
     if free_bytes < minimum_free_bytes:
         raise FreeDiskFloorRefusedError(
             f'free disk {free_bytes} bytes is below the batch floor {minimum_free_bytes} bytes at {schedule["rigaTime"]}')
-    name_limit_refusals = batch_name_limit_refusals(lane_root.parent)
-    if name_limit_refusals:
-        raise NameLimitRefusedError(f'batch refused for lane {lane_name}: ' + '; '.join(name_limit_refusals))
     return {'host': schedule['host'], 'rigaTime': schedule['rigaTime'], 'freeBytes': free_bytes, 'laneStoreRoot': lane_root}
 
 

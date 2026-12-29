@@ -1,4 +1,3 @@
-from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import sys
@@ -11,19 +10,18 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_store import batch_name_limit, share_identical_lane_files as sharing_command
-from native_store.batch_name_limit import (BatchNameLimitRecordError, files_a_batch_can_take_past_the_name_limit, name_limit_record_path,
-                                           read_name_limit_record, unit_step_folder_holding, write_name_limit_record)
+from native_store.batch_name_limit import (BatchNameLimitRecordError, NameLimitRefusedError, files_a_batch_can_take_past_the_name_limit,
+                                           name_limit_record_path, read_name_limit_record, require_batch_name_limit_preflight,
+                                           unit_step_folder_holding, write_name_limit_record)
 from native_store.hard_link_name_limit import file_id_text
-from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES, NameLimitRefusedError, require_batch_preflight
-from support.shared_lane_fixture import SharedLaneTestCase, payload_of, write_file
-from test_unit_ledger import TEN_GIBIBYTES, disk_usage_reporting, machine_schedule_command_at
+from native_store.unit_ledger import BatchPreflightRefusedError
+from support.shared_lane_fixture import SharedLaneTestCase, link_count, payload_of, write_file
 
 ARCHIVE = payload_of('archive held by two unit steps')
 FIRST_UNIT_STEP_RELATIVE = 'work/tile__1_1/model/asset.l2asset'
 SECOND_UNIT_STEP_RELATIVE = 'work/tile__1_2/model/asset.l2asset'
 STORE_RELATIVE = 'l2/models/asset.l2asset'
 PROJECTED_NAMES = 3 + 2 * 2 + 2
-RIGA_WINTER_OFFSET = timezone(timedelta(hours=2))
 
 
 class BatchNameLimitPreflightTests(unittest.TestCase):
@@ -41,29 +39,35 @@ class BatchNameLimitPreflightTests(unittest.TestCase):
         write_name_limit_record(self.lane_folder, [{'volumeSerial': status.st_dev, 'fileIndex': status.st_ino, 'path': FIRST_UNIT_STEP_RELATIVE}])
 
     def preflight(self):
-        return require_batch_preflight(self.project, 'world', BATCH_MINIMUM_FREE_BYTES,
-                                       run_command=machine_schedule_command_at('PROMINENCE-PC', '2026-11-10T12:00:00Z'),
-                                       disk_usage=disk_usage_reporting(TEN_GIBIBYTES, []),
-                                       local_now=lambda: datetime(2026, 11, 10, 14, 0, tzinfo=RIGA_WINTER_OFFSET))
+        return require_batch_name_limit_preflight(self.project, 'world')
 
-    def test_a_listed_file_a_batch_could_take_past_the_limit_is_refused_with_its_id_every_path_the_count_and_the_action(self):
+    def lane_file_bytes_and_names(self):
+        return {path.relative_to(self.lane_folder).as_posix(): (path.read_bytes(), link_count(path))
+                for path in sorted(self.lane_folder.rglob('*')) if path.is_file()}
+
+    def test_a_listed_file_a_batch_could_take_past_the_limit_is_refused_with_its_id_every_path_the_count_and_the_action_without_a_write(self):
         names = ', '.join(sorted((self.lane_folder / relative).as_posix()
                                  for relative in (FIRST_UNIT_STEP_RELATIVE, SECOND_UNIT_STEP_RELATIVE, STORE_RELATIVE)))
+        lane_files_before = self.lane_file_bytes_and_names()
         with patch.object(batch_name_limit, 'MAXIMUM_NAMES_PER_SHARED_FILE', PROJECTED_NAMES - 1):
             with self.assertRaises(NameLimitRefusedError) as refusal:
                 self.preflight()
+        self.assertIsInstance(refusal.exception, BatchPreflightRefusedError)
+        self.assertEqual(self.lane_file_bytes_and_names(), lane_files_before)
         self.assertEqual(str(refusal.exception),
                          f'batch refused for lane world: {file_id_text(*self.file_id)} holds 3 names in 2 bundles, so a batch could give it '
                          f'{PROJECTED_NAMES} names, past the limit of {PROJECTED_NAMES - 1}; it is named {names}; '
                          'copy that file and verify its sha, then rerun')
 
-    def test_a_listed_file_whose_projection_stays_within_the_limit_or_whose_path_holds_another_file_passes(self):
+    def test_a_listed_file_whose_projection_stays_within_the_limit_or_whose_path_holds_another_file_passes_without_a_write(self):
+        lane_files_before = self.lane_file_bytes_and_names()
         with patch.object(batch_name_limit, 'MAXIMUM_NAMES_PER_SHARED_FILE', PROJECTED_NAMES):
-            self.assertEqual(self.preflight()['laneStoreRoot'], self.lane_folder / 'l2')
+            self.assertIsNone(self.preflight())
+        self.assertEqual(self.lane_file_bytes_and_names(), lane_files_before)
         (self.lane_folder / FIRST_UNIT_STEP_RELATIVE).unlink()
         write_file(self.lane_folder / FIRST_UNIT_STEP_RELATIVE, ARCHIVE)
         with patch.object(batch_name_limit, 'MAXIMUM_NAMES_PER_SHARED_FILE', 1):
-            self.assertEqual(self.preflight()['laneStoreRoot'], self.lane_folder / 'l2')
+            self.assertIsNone(self.preflight())
 
     def test_files_a_batch_can_take_past_the_limit_list_each_file_once_by_its_first_path(self):
         paths = [self.lane_folder / relative for relative in (SECOND_UNIT_STEP_RELATIVE, STORE_RELATIVE, FIRST_UNIT_STEP_RELATIVE)]

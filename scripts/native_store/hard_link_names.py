@@ -4,7 +4,7 @@ import ctypes
 from ctypes import wintypes
 from pathlib import Path
 
-from native_store.extended_length_paths import extended_length_path
+from native_store.identical_file_sharing import extended_length_path
 
 ERROR_MORE_DATA = 234
 ERROR_HANDLE_EOF = 38

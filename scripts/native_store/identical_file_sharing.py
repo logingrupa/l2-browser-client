@@ -11,8 +11,9 @@ from typing import NamedTuple
 import uuid
 
 from native_store.extended_length_paths import extended_length_path
-from native_store.file_identity import DEVICE_POSITION, SIZE_POSITION, file_identity
-from native_store.hard_link_name_limit import AT_THE_NAME_LIMIT_RULE, MAXIMUM_NAMES_PER_SHARED_FILE, linked_unless_at_the_name_limit
+from native_store.file_identity import file_identity
+from native_store.hard_link_name_limit import (AT_THE_NAME_LIMIT_RULE, DEVICE_POSITION, MAXIMUM_NAMES_PER_SHARED_FILE, SIZE_POSITION,
+                                               linked_unless_at_the_name_limit)
 from native_store.interprocess_lock import LANE_STORE_FOLDER_NAME
 from native_store.lane_sharing_candidates import CHANGED_DURING_THE_RUN_RULE, SharingCandidate
 

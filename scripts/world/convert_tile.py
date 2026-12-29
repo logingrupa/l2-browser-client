@@ -8,6 +8,7 @@ if str(SCRIPTS_ROOT) not in sys.path:
 import argparse
 import json
 
+from native_store.batch_name_limit import require_batch_name_limit_preflight
 from native_store.gap_rows import read_gap_rows, write_gap_rows
 from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
 from native_store.lane_coverage_refresh import lane_coverage_refreshed_at_exit
@@ -59,6 +60,7 @@ def main(argv=None):
     try:
         require_reference_client(arguments.client)
         require_batch_preflight(REPOSITORY_ROOT, WORLD_LANE_NAME, BATCH_MINIMUM_FREE_BYTES)
+        require_batch_name_limit_preflight(REPOSITORY_ROOT, WORLD_LANE_NAME)
         run_at_below_normal_priority()
         with lane_batch_lock(lane_work_root(REPOSITORY_ROOT, WORLD_LANE_NAME)), lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, WORLD_LANE_NAME):
             store_root = require_converter_output(REPOSITORY_ROOT, REPOSITORY_ROOT / arguments.output)

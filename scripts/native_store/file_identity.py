@@ -1,7 +1,5 @@
 import os
 
-DEVICE_POSITION, FILE_INDEX_POSITION, SIZE_POSITION = 0, 1, 2
-
 
 def file_identity(path):
     try:

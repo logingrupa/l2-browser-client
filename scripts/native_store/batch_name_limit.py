@@ -10,7 +10,9 @@ from native_store.examined_file_record import identical_file_sharing_folder
 from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, file_id_text
 from native_store.hard_link_names import hard_link_paths
 from native_store.interprocess_lock import LANE_WORK_FOLDER_NAME
-from native_store.store_paths import UNIT_FOLDER_NAME_SEPARATOR, confined_child_path
+from native_store.lane_sharing_candidates import UNIT_FOLDER_NAME_SEPARATOR
+from native_store.store_paths import confined_child_path, lane_folder
+from native_store.unit_ledger import BatchPreflightRefusedError
 from native_store.verified_file_writes import replace_file
 
 NAMES_A_BATCH_ADDS_PER_BUNDLE = 2
@@ -25,6 +27,10 @@ REPORTED_FILE_COUNT = 10
 
 
 class BatchNameLimitRecordError(ValueError):
+    pass
+
+
+class NameLimitRefusedError(BatchPreflightRefusedError):
     pass
 
 
@@ -126,3 +132,9 @@ def batch_name_limit_refusals(lane_folder):
         if passes_the_name_limit(projection):
             refusals.append(name_limit_refusal(projection))
     return refusals
+
+
+def require_batch_name_limit_preflight(project_root, lane_name):
+    refusals = batch_name_limit_refusals(lane_folder(project_root, lane_name))
+    if refusals:
+        raise NameLimitRefusedError(f'batch refused for lane {lane_name}: ' + '; '.join(refusals))
