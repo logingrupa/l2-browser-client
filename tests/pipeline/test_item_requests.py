@@ -1,6 +1,9 @@
+import hashlib
 import json
 from pathlib import Path
+import shutil
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -12,8 +15,11 @@ from actors.item_requests import (ARMOR_COLUMN_MAP_SOURCE, ARMOR_MESH_TYPE_FIELD
                                   armor_column_mesh_type_and_matrix,
                                   build_armor_unit_requests, build_weapon_unit_request, item_gap_rows, item_model_record_id, ungrouped_item_reason)
 from actors.item_unit_inventory import armor_column_selection, weapon_selection
-from native_store.converted_model_store_files import converted_model_store_files_and_record
+from native_store.converted_model_store_files import (MODEL_RECORD_FIELD_NAMES, converted_model_store_files_and_record, manifest_of_archive,
+                                                      read_archive_members)
 from native_assets import verify_archive
+from native_assets_lib.asset_manifest import ASSET_MANIFEST_VERSION
+from native_assets_lib.gltf import json_bytes
 
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 SYNTHETIC_WEAPONGRP_SHA256 = 'e' * 64
@@ -25,7 +31,7 @@ ARMOR_COLUMNS = ('m_HumnFigh', 'm_HumnFigh_add', 'f_HumnFigh', 'f_HumnFigh_add',
                  'm_Dorf', 'm_Dorf_add', 'f_Dorf', 'f_Dorf_add', 'm_Elf', 'm_Elf_add', 'f_Elf', 'f_Elf_add', 'm_HumnMyst', 'm_HumnMyst_add',
                  'f_HumnMyst', 'f_HumnMyst_add', 'm_OrcFigh', 'm_OrcFigh_add', 'f_OrcFigh', 'f_OrcFigh_add', 'm_OrcMage', 'm_OrcMage_add',
                  'f_OrcMage', 'f_OrcMage_add', 'Unknown_MT', 'NPC', 'AAC')
-ITEM_MODEL_RECORD_FIELDS = {'id', 'assetId', 'source', 'archive', 'archiveSha256', 'nativeSkinAdapter'}
+GOLDEN_PACKAGES = ROOT / 'tests' / 'fixtures' / 'golden'
 EQ2_STATIC_FIXTURE = 'rea-in/20261227-equipment-eq2/eq2-static.jsonl e22191591d2c'
 TABLE_IDENTITIES = {table: {'path': f'system/{table}.dat', 'sha256': character * 64}
                     for table, character in (('weapongrp', 'e'), ('armorgrp', 'f'), ('itemname-e', 'a'), ('etcitemgrp', 'b'))}
@@ -330,21 +336,84 @@ class ReferenceClientItemCrossCheckTests(unittest.TestCase):
             self.assertEqual(entry['request'][field], recipe[field], field)
 
 
-@unittest.skipUnless((ACTORS_LANE_STORE / 'catalog.json').is_file(), 'the actors lane store has no catalog; run convert_actors.py --item 1 first')
+def asset_manifest_version_of_archive(archive_path):
+    return read_archive_members(archive_path, archive_path.read_bytes(), manifest_of_archive)['schemaVersion']
+
+
+def sealed_before_the_current_model_record_contract_reason(archive_path):
+    sealed_version = asset_manifest_version_of_archive(archive_path)
+    if sealed_version >= ASSET_MANIFEST_VERSION:
+        return None
+    return f'sealed before the plan 74 model record contract (asset.json schemaVersion {sealed_version}); clears with the reseal'
+
+
 class ConvertedItemPackageTests(unittest.TestCase):
+    store_root = ACTORS_LANE_STORE
+
     def test_every_converted_item_package_keeps_every_listed_file_and_its_record_adds_no_socket_or_attachment_data(self):
-        models = json.loads((ACTORS_LANE_STORE / 'catalog.json').read_bytes())['models']
+        catalog_path = self.store_root / 'catalog.json'
+        if not catalog_path.is_file():
+            self.skipTest('the actors lane store has no catalog; run convert_actors.py --item 1 first')
+        models = json.loads(catalog_path.read_bytes())['models']
         item_records = [record for record in models if record['id'].startswith('interlude:item:')]
         if not item_records:
             self.skipTest('no item model record is converted in the actors lane store')
         for record in item_records:
             with self.subTest(record['id']):
-                archive_path = ACTORS_LANE_STORE / record['archive'].removeprefix('/l2/')
+                archive_path = self.store_root / record['archive'].removeprefix('/l2/')
                 verify_archive(archive_path)
+                sealed_before_reason = sealed_before_the_current_model_record_contract_reason(archive_path)
+                if sealed_before_reason:
+                    self.skipTest(sealed_before_reason)
                 served_fields = {ARMOR_MESH_TYPE_FIELD} if ':armor:' in record['id'] else set()
-                self.assertEqual(set(record) - served_fields, ITEM_MODEL_RECORD_FIELDS)
+                self.assertEqual(set(record) - served_fields, MODEL_RECORD_FIELD_NAMES)
                 _, rebuilt = converted_model_store_files_and_record(record['id'], archive_path)
                 self.assertEqual(rebuilt, {field: value for field, value in record.items() if field not in served_fields})
+
+
+class ConvertedItemPackagePremiseTests(unittest.TestCase):
+    def setUp(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        self.store_root = Path(temporary_directory.name)
+
+    def stored_golden_archive(self, golden_package_name):
+        archive_bytes = (GOLDEN_PACKAGES / golden_package_name).read_bytes()
+        archive_path = self.store_root / hashlib.sha256(archive_bytes).hexdigest() / 'asset.l2asset'
+        archive_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(GOLDEN_PACKAGES / golden_package_name, archive_path)
+        return archive_path
+
+    def current_contract_record(self, record_id, golden_package_name):
+        return converted_model_store_files_and_record(record_id, self.stored_golden_archive(golden_package_name))[1]
+
+    def item_package_check_result(self, records):
+        (self.store_root / 'catalog.json').write_bytes(json_bytes({'models': records}))
+        check = ConvertedItemPackageTests('test_every_converted_item_package_keeps_every_listed_file_and_its_record_adds_no_socket_or_attachment_data')
+        check.store_root = self.store_root
+        result = unittest.TestResult()
+        check.run(result)
+        return result
+
+    def test_a_current_contract_record_passes(self):
+        result = self.item_package_check_result([self.current_contract_record('interlude:item:1:body-part:7:weapon', 'model-v3.l2asset')])
+        self.assertEqual((result.testsRun, result.failures, result.errors, result.skipped), (1, [], [], []))
+
+    def test_a_current_contract_record_still_carrying_model_fails(self):
+        record = self.current_contract_record('interlude:item:1:body-part:7:weapon', 'model-v3.l2asset')
+        result = self.item_package_check_result([{**record, 'model': '/l2/model.glb', 'modelSha256': 'a' * 64}])
+        self.assertEqual(len(result.failures), 1)
+        self.assertIn('interlude:item:1:body-part:7:weapon', str(result.failures[0][0]))
+        self.assertEqual(result.skipped, [])
+
+    def test_a_record_sealed_before_the_current_contract_is_skipped_by_name_while_a_resealed_record_is_still_checked(self):
+        resealed = self.current_contract_record('interlude:item:1:body-part:7:weapon', 'model-v3.l2asset')
+        sealed_before = self.current_contract_record('interlude:item:2:body-part:7:weapon', 'model-v1.l2asset')
+        result = self.item_package_check_result([resealed, {**sealed_before, 'model': '/l2/model.glb', 'modelSha256': 'a' * 64}])
+        self.assertEqual((result.failures, result.errors, len(result.skipped)), ([], [], 1))
+        skipped_subtest, skip_reason = result.skipped[0]
+        self.assertIn('interlude:item:2:body-part:7:weapon', str(skipped_subtest))
+        self.assertEqual(skip_reason, 'sealed before the plan 74 model record contract (asset.json schemaVersion 1); clears with the reseal')
 
 
 if __name__ == '__main__':
