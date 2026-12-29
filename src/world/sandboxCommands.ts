@@ -1,10 +1,12 @@
-import type { BodyPartEquipmentSlot, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
-import type { WorldPosition } from "./sourceFrame";
+import type { BodyPartEquipmentSlot, PawnWaitType, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
+import { worldPositionToSource, type WorldPosition } from "./sourceFrame";
 
 type EquipItemCommand = Extract<WorldCommand, { readonly type: "equip-item" }>;
 type CastSkillCommand = Extract<WorldCommand, { readonly type: "cast-skill" }>;
 type PlayClipCommand = Extract<WorldCommand, { readonly type: "play-clip" }>;
 type AttackCommand = Extract<WorldCommand, { readonly type: "attack" }>;
+type SetWaitTypeCommand = Extract<WorldCommand, { readonly type: "set-wait-type" }>;
+type LifeStateCommand = Extract<WorldCommand, { readonly type: "die" | "revive" }>;
 type PositionedCommand = Extract<WorldCommand, { readonly type: "report-position" | "cannot-move" | "teleport-local" }>;
 
 export const reportedPositionNotFiniteReason = "reported-position-not-finite";
@@ -21,6 +23,11 @@ export const attackTargetDeadReason = "attack-target-dead";
 export const attackFlagsNotByteReason = "attack-flags-not-byte";
 export const attackSoulshotNotBooleanReason = "attack-soulshot-not-boolean";
 export const largestAttackFlagsByte = 255;
+export const waitTypeNotKnownReason = "wait-type-not-known";
+export const waitTypeEntityUnknownReason = "wait-type-entity-unknown";
+export const lifeStateEntityUnknownReason = "life-state-entity-unknown";
+
+const pawnWaitTypes: ReadonlySet<unknown> = new Set<PawnWaitType>(["sit", "stand", "fake-death", "fake-death-end"]);
 
 export function isLineageIdentifier(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
@@ -148,4 +155,21 @@ export function resolveAttackTarget(entities: ReadonlyMap<string, WorldEntity>, 
   if (!Number.isInteger(command.flags) || command.flags < 0 || command.flags > largestAttackFlagsByte) return { rejectionReason: attackFlagsNotByteReason };
   if (typeof command.soulshot !== "boolean") return { rejectionReason: attackSoulshotNotBooleanReason };
   return { target };
+}
+
+export function isPawnWaitType(value: unknown): value is PawnWaitType {
+  return pawnWaitTypes.has(value);
+}
+
+export function waitTypeChangeEvent(entities: ReadonlyMap<string, WorldEntity>, command: SetWaitTypeCommand): WorldEvent {
+  if (!isPawnWaitType(command.waitType)) return commandRejectedEvent(command.type, waitTypeNotKnownReason);
+  const entity = entities.get(command.entityId);
+  if (!entity) return commandRejectedEvent(command.type, waitTypeEntityUnknownReason);
+  return { type: "change-wait-type", entityId: entity.id, waitType: command.waitType, position: worldPositionToSource(entity.position) };
+}
+
+export function lifeStateEvent(entities: ReadonlyMap<string, WorldEntity>, command: LifeStateCommand): WorldEvent {
+  const entity = entities.get(command.entityId);
+  if (!entity) return commandRejectedEvent(command.type, lifeStateEntityUnknownReason);
+  return { type: command.type, entityId: entity.id };
 }
