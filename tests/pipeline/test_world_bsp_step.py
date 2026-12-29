@@ -13,6 +13,7 @@ from native_store.native_material_program_pins import NATIVE_MATERIAL_PROGRAM_EX
 from native_store.pinned_store_verification import verify_pinned_store_files
 from native_store.tile_manifest_validation import validate_tile_chunk_manifest
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon, synthetic_zone
+from support.served_tile_oracle import served_tile_chunks_frozen_in_the_oracle
 from synthetic_class_scripts import scratch_work_root
 from test_material_program_images import synthetic_png_bytes
 from test_tile_manifest_step import synthetic_tile
@@ -20,11 +21,12 @@ from world.bsp_chunk_geometry import (BspSurfaceMaterial, build_chunk_sections, 
                                       load_bsp_poly_flags, water_snap_plan)
 from world.bsp_chunk_pieces import whole_node_piece
 from world.bsp_material_mapping_size import MaterialMappingSize
-from world.bsp_step import BSP_STEP_ALGORITHM_VERSION, BspGapRows, chunk_grid_pieces, sealed_bsp_chunks
+from world.bsp_step import BSP_STEP_ALGORITHM_VERSION, BspGapRows, chunk_grid_pieces, node_brush_actor_name
+from world.freeze_world_oracle import ORACLE_TILE_ID
 from world.level_model import LevelModelLayoutError, LevelModelRangeError, read_level_model, require_level_model_ranges
 from world.raw_map_step import read_tile_map_lock_record
 from world.static_placement_plan import ChunkRectangle
-from world.tile_chunk_plan import ChunkPlanStepError
+from world.tile_chunk_plan import read_locked_map_package
 from world.native_material_listings import NativeMaterialListingError
 from world.tile_manifest_step import build_tile_chunk_manifest, tile_store_files
 
@@ -37,8 +39,7 @@ OTHER_MATERIAL = 'syntheticTextures.Alpha'
 RECTANGLES = [ChunkRectangle('chunk-0-0', (0.0, 0.0), (1024.0, 1024.0)), ChunkRectangle('chunk-1-0', (1024.0, 0.0), (2048.0, 1024.0))]
 NOTCHED_RECTANGLES = [*RECTANGLES, ChunkRectangle('chunk-0-1', (0.0, 1024.0), (1024.0, 2048.0))]
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
-ORACLE_PATH = ROOT / 'recipes/world/oracle/20_20/expected.json'
-SERVED_STORE = ROOT / 'public' / 'l2'
+ORACLE_BRUSH_ACTORS = ('20_20.Brush397', '20_20.Brush610')
 
 
 def textured(identity, translucent=False):
@@ -294,36 +295,19 @@ class SurfaceMaterialsResourceTests(unittest.TestCase):
 
 
 @unittest.skipUnless(REFERENCE_CLIENT.is_dir(), 'the conversion client E:/Lineage2-client is absent')
-class OracleBrushSubsetTests(unittest.TestCase):
-    def served_source(self, record):
-        folder = SERVED_STORE / 'maps' / json.loads(ORACLE_PATH.read_text(encoding='utf-8'))['section']['manifestSha256'] / 'map-section-bsp'
-        for path in sorted(folder.glob('*.json')) if folder.is_dir() else []:
-            payload = path.read_bytes()
-            if hashlib.sha256(payload).hexdigest() == record['sourceSha256']:
-                return json.loads(payload)
-        self.skipTest(f'the served store holds no source pinned by the oracle record {record["id"]}')
-
-    def test_the_generic_20_20_step_draws_the_oracle_brush397_and_brush610_nodes_at_native_positions_exactly_when_the_poly_flag_rule_does(self):
-        lock_record = read_tile_map_lock_record('20_20')
-        try:
-            _, product = sealed_bsp_chunks(ROOT, '20_20', lock_record)
-        except ChunkPlanStepError as error:
-            self.skipTest(f'the raw and chunk plan units of 20_20 are not sealed under the current world closures; a world batch reseals them: {error}')
-        if product is None:
-            self.skipTest('tile 20_20 has no sealed bsp unit; run convert_tile.py --map 20_20 --step bsp')
-        from world.tile_chunk_plan import read_locked_map_package
-        model = read_level_model(read_locked_map_package(REFERENCE_CLIENT, '20_20', lock_record)).model
-        drawn = {entry['node'] for chunk in product['chunks'].values() for entry in chunk['nodeRanges']}
-        drawn_count, hidden_count = 0, 0
-        for record in json.loads(ORACLE_PATH.read_text(encoding='utf-8'))['section']['bsp']:
-            for node_range in self.served_source(record)['nodeRanges']:
-                node = model.nodes[node_range['node']]
-                positions = [list(model.points[model.verts[node.i_vert_pool + offset][0]]) for offset in range(node.num_vertices)]
-                self.assertEqual(positions, node_range['nativePositions'], record['id'])
-                hidden = not is_drawn_polygon_node(model, node, FLAGS)
-                self.assertEqual(node_range['node'] in drawn, not hidden, record['id'])
-                drawn_count, hidden_count = drawn_count + (not hidden), hidden_count + hidden
-        self.assertEqual((drawn_count, hidden_count), (1 + 1 + 1 + 8, 9))
+class OracleBrushTileTests(unittest.TestCase):
+    def test_the_frozen_20_20_tile_bsp_draws_the_brush397_and_brush610_nodes_exactly_when_the_poly_flag_rule_does(self):
+        served_nodes = {node for chunk in served_tile_chunks_frozen_in_the_oracle(self) for node in chunk.bsp_node_indices or []}
+        package = read_locked_map_package(REFERENCE_CLIENT, ORACLE_TILE_ID, read_tile_map_lock_record(ORACLE_TILE_ID))
+        model = read_level_model(package).model
+        drawn_and_hidden = {}
+        for brush in ORACLE_BRUSH_ACTORS:
+            nodes = [index for index in range(len(model.nodes)) if node_brush_actor_name(model, package, index) == brush]
+            drawn = [index for index in nodes if is_drawn_polygon_node(model, model.nodes[index], FLAGS)]
+            self.assertEqual(sorted(served_nodes.intersection(nodes)), drawn, brush)
+            drawn_and_hidden[brush] = (len(drawn), len(nodes) - len(drawn))
+        self.assertEqual(drawn_and_hidden, {'20_20.Brush397': (1, 9), '20_20.Brush610': (1 + 1 + 8, 0)})
+        self.assertEqual([index for index in sorted(served_nodes) if not is_drawn_polygon_node(model, model.nodes[index], FLAGS)], [])
 
 
 if __name__ == '__main__':
