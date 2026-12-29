@@ -175,14 +175,14 @@ class ServedSkillSoundRowTests(unittest.TestCase):
         return records
 
     def test_every_differing_pair_row_is_the_one_builder_match_and_the_q4_walk_over_the_skill_catalog_records_gives_the_table_walk_row(self):
+        selector = combat_audio_bundle.RowSelector(self.rows, SKILL_SOUND_TABLE)
         for earlier_ordinal, later_ordinal in (ordinals for ordinals in self.duplicate_pairs() if self.rows[ordinals[0]] != self.rows[ordinals[1]]):
             skill_id = self.rows[earlier_ordinal]['skill_id']
             records = self.skill_catalog_records(skill_id)
             with self.subTest(skill_id=skill_id):
                 for ordinal in (earlier_ordinal, later_ordinal):
                     actor_row = skill_sound_row_actor_row(ordinal, self.rows[ordinal], self.same_identity_rows(ordinal))
-                    self.assertEqual(combat_audio_bundle.select_row(self.rows, combat_audio_bundle.conditions(actor_row['match'], 'match'),
-                                                                    SKILL_SOUND_TABLE), ordinal)
+                    self.assertEqual(selector.ordinal(combat_audio_bundle.conditions(actor_row['match'], 'match')), ordinal)
                     self.assertEqual({key: records[ordinal][key] for key in ('id', 'skillId', 'level', 'rowOrdinal', 'stageByRole')},
                                      {'id': f'actor-sounds:skill-sound-row:{ordinal}', 'skillId': skill_id, 'level': 1, 'rowOrdinal': ordinal,
                                       'stageByRole': {'cast': 1, 'shot': 2, 'explosion': 3}})

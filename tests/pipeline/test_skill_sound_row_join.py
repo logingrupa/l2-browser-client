@@ -371,7 +371,7 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
         for row_ordinal in range(len(rows)):
             with self.subTest(row_ordinal=row_ordinal):
                 actor_row = skill_sound_row_actor_row(row_ordinal, rows[row_ordinal], same_identity_skill_sound_rows(rows, ordinals_by_identity, row_ordinal))
-                self.assertEqual(combat_audio_bundle.select_row(rows, actor_row['match'], SKILL_SOUND_TABLE), row_ordinal)
+                self.assertEqual(combat_audio_bundle.RowSelector(rows, SKILL_SOUND_TABLE).ordinal(actor_row['match']), row_ordinal)
 
     def test_a_row_whose_match_needs_more_conditions_than_the_builder_takes_is_refused_by_the_row_match(self):
         rows = self.same_identity_group(['spelleffect_sound_3', 'shoteffect_sound_1', 'shoteffect_sound_3'])

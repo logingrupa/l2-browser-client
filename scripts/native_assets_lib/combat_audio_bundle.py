@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import copy
 import math
+import os
 import re
+from typing import NamedTuple
 
 from native_animation_families import effective_records, section_records_when_present
 from native_assets_lib.animation_audio_bundle import Inputs
@@ -10,11 +12,13 @@ from native_assets_lib.gltf import json_bytes
 from native_assets_lib.placement_audio import index
 from native_assets_lib.skill_audio_bundle import REFERENCE, corpus_dependency, reference_candidates
 from native_catalog.lineage2_ver111_text import decode_lineage2_ver111_text
-from native_store.store_paths import confined_child_path, refuse_reparse_points, require_portable_relative_path
+from native_store.store_paths import (StorePathError, confined_child_path, is_reparse_entry, refuse_reparse_points,
+                                      require_portable_relative_path)
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_assets_lib.strict_json import decode_strict_json
 from actors.character_store_records import PLAYER_PROFILE_ID_PATTERN
+from stage_native_runtime import verified_archive
 
 KIND = 'native-combat-audio-dependencies'
 RECIPE_KIND = 'native-combat-audio-bundle'
@@ -31,6 +35,81 @@ CONFIG_IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
 CONFIG_NUMBER = re.compile(r'[+-]?[0-9]+(?:\.[0-9]+)?')
 
 
+def lookup(document, path):
+    require_condition(isinstance(path, str) and path.startswith('/') and len(path) <= 256, 'Invalid row pointer')
+    for part in path[1:].split('/'):
+        key = part.replace('~1', '/').replace('~0', '~')
+        if isinstance(document, dict) and key in document: document = document[key]
+        elif isinstance(document, list) and key.isdigit() and int(key) < len(document): document = document[int(key)]
+        else: return None, False
+    return document, True
+
+
+class RowSelector:
+    def __init__(self, rows, name):
+        self.rows, self.name, self.ordinals_by_value_by_pointer = rows, name, {}
+
+    def ordinals_by_value(self, pointer):
+        if pointer not in self.ordinals_by_value_by_pointer:
+            ordinals_by_value = {}
+            for ordinal, row in enumerate(self.rows):
+                value, _ = lookup(row, pointer)
+                if isinstance(value, (str, int, float)):
+                    ordinals_by_value.setdefault(value, []).append(ordinal)
+            self.ordinals_by_value_by_pointer[pointer] = ordinals_by_value
+        return self.ordinals_by_value_by_pointer[pointer]
+
+    def ordinal(self, match):
+        first, *others = match
+        found = [ordinal for ordinal in self.ordinals_by_value(first['pointer']).get(first['value'], ())
+                 if all(lookup(self.rows[ordinal], item['pointer']) == (item['value'], True) for item in others)]
+        require_condition(len(found) == 1, f'Selected {self.name} row is missing or ambiguous ({len(found)} matches)')
+        return found[0]
+
+
+class CombatAudioInputs(Inputs):
+    def __init__(self, root):
+        super().__init__(root)
+        self.plain_folders = {}
+
+    def confined_path(self, name):
+        path = self.root / require_portable_relative_path(name)
+        if path.parent not in self.plain_folders:
+            self.plain_folders[path.parent] = refuse_reparse_points(path.parent)
+        path = self.plain_folders[path.parent] / path.name
+        if not path.is_relative_to(self.root):
+            raise StorePathError(f'Path escapes its root: {name}')
+        if os.path.lexists(path) and is_reparse_entry(path):
+            raise StorePathError(f'Symlink/junction/reparse boundary refused: {path}')
+        return path
+
+    def read(self, record):
+        name = require_portable_relative_path(record['path'])
+        require_condition(SHA256_HEX_PATTERN.fullmatch(record['sha256']) is not None, 'Invalid input SHA256')
+        path = self.confined_path(name)
+        data = path.read_bytes()
+        data_sha256 = sha256_hex_digest(data)
+        require_condition(data_sha256 == record['sha256'], 'Input hash differs: ' + name)
+        require_condition('bytes' not in record or len(data) == record['bytes'], 'Input size differs: ' + name)
+        value = {'path': name, 'sha256': data_sha256, 'bytes': len(data), 'mtimeNs': path.stat().st_mtime_ns}
+        require_condition(name not in self.records or self.records[name] == value, 'Input changed while reading: ' + name)
+        self.records[name] = value
+        return data
+
+    def archive(self, record):
+        self.read(record)
+        result, data, asset, payloads = verified_archive(self.confined_path(record['path']), record['sha256'])
+        require_condition(sha256_hex_digest(data) == record['sha256'], 'Archive changed while reading')
+        return result, decode_strict_json(payloads['asset.json']), payloads
+
+    def check_folders_again(self):
+        self.plain_folders.clear()
+
+    def unchanged(self):
+        self.check_folders_again()
+        super().unchanged()
+
+
 def out_of_bundle_reader_provenance(value):
     if isinstance(value, list):
         return [out_of_bundle_reader_provenance(item) for item in value]
@@ -41,12 +120,26 @@ def out_of_bundle_reader_provenance(value):
     return {('path' if names_out_of_bundle_file and key == 'file' else key): out_of_bundle_reader_provenance(item) for key, item in value.items()}
 
 
-def load_table(inputs, name, spec):
-    require_condition(name in TABLES and isinstance(spec, dict) and set(spec) == {'original', 'decoded'}, 'Unsupported table pin: ' + str(name))
-    original = inputs.read(spec['original'])
-    table = decode_strict_json(inputs.read(spec['decoded']), max_bytes=TABLE_LIMIT)
+class ParsedTable(NamedTuple):
+    selector: RowSelector
+    reader: dict
+
+
+class ParsedTables:
+    def __init__(self, decoder_sources_sha256=None):
+        self.decoder_sources_sha256, self.tables_by_identity = decoder_sources_sha256, {}
+
+    def table(self, name, original_sha256, decoded_sha256, decoded_bytes):
+        identity = (name, original_sha256, decoded_sha256, self.decoder_sources_sha256)
+        if identity not in self.tables_by_identity:
+            self.tables_by_identity[identity] = parsed_table(name, original_sha256, decoded_bytes)
+        return self.tables_by_identity[identity]
+
+
+def parsed_table(name, original_sha256, decoded_bytes):
+    table = decode_strict_json(decoded_bytes, max_bytes=TABLE_LIMIT)
     require_condition(table.get('schemaVersion') == 1 and table.get('edition') == 'interlude' and
-            table.get('source') == 'system/' + name + '.dat' and table.get('sourceSha256') == sha256_hex_digest(original),
+            table.get('source') == 'system/' + name + '.dat' and table.get('sourceSha256') == original_sha256,
             'Decoded/original table identity differs: ' + name)
     require_condition(isinstance(table.get('decodedSha256'), str) and SHA256_HEX_PATTERN.fullmatch(table['decodedSha256']) and
             isinstance(table.get('schema'), dict), 'Missing decoded table/reader provenance: ' + name)
@@ -55,8 +148,16 @@ def load_table(inputs, name, spec):
     require_condition(isinstance(rows, list) and 0 < len(rows) <= 100000 and all(isinstance(row, dict) for row in rows), 'Invalid decoded table rows: ' + name)
     require_condition('data' not in data or data['data'] == len(rows), 'Decoded table row count differs: ' + name)
     reader = out_of_bundle_reader_provenance({key: value for key, value in table.items() if key != 'data'})
-    return rows, {'original': copy.deepcopy(spec['original']), 'decoded': copy.deepcopy(spec['decoded']),
-                  'reader': reader, 'collection': TABLES[name], 'totalRows': len(rows)}
+    return ParsedTable(RowSelector(rows, name), reader)
+
+
+def load_table(inputs, name, spec, parsed_tables):
+    require_condition(name in TABLES and isinstance(spec, dict) and set(spec) == {'original', 'decoded'}, 'Unsupported table pin: ' + str(name))
+    inputs.read(spec['original'])
+    decoded_bytes = inputs.read(spec['decoded'])
+    table = parsed_tables.table(name, spec['original']['sha256'], spec['decoded']['sha256'], decoded_bytes)
+    return table.selector, {'original': copy.deepcopy(spec['original']), 'decoded': copy.deepcopy(spec['decoded']),
+                            'reader': copy.deepcopy(table.reader), 'collection': TABLES[name], 'totalRows': len(table.selector.rows)}
 
 
 def config_sections(decoded, wanted):
@@ -86,18 +187,8 @@ def load_config(inputs, spec):
     values = config_sections(decoded, spec['sections'])
     row = {'source': 'ALAudio.int'}
     for name, entry in values.items(): row[name] = entry.get('number', entry['value'])
-    return [row], {'original': copy.deepcopy(spec['original']), 'framing': framing, 'collection': 'config',
-                   'totalRows': 1, 'records': list(values.values())}
-
-
-def lookup(document, path):
-    require_condition(isinstance(path, str) and path.startswith('/') and len(path) <= 256, 'Invalid row pointer')
-    for part in path[1:].split('/'):
-        key = part.replace('~1', '/').replace('~0', '~')
-        if isinstance(document, dict) and key in document: document = document[key]
-        elif isinstance(document, list) and key.isdigit() and int(key) < len(document): document = document[int(key)]
-        else: return None, False
-    return document, True
+    return RowSelector([row], CONFIG_TABLE), {'original': copy.deepcopy(spec['original']), 'framing': framing, 'collection': 'config',
+                                              'totalRows': 1, 'records': list(values.values())}
 
 
 def conditions(value, label):
@@ -106,13 +197,6 @@ def conditions(value, label):
         require_condition(isinstance(item, dict) and set(item) == {'pointer', 'value'} and
                 (isinstance(item['value'], str) or type(item['value']) is int), 'Invalid ' + label + ' condition')
     return value
-
-
-def select_row(rows, match, name):
-    found = [ordinal for ordinal, row in enumerate(rows)
-             if all(lookup(row, item['pointer']) == (item['value'], True) for item in match)]
-    require_condition(len(found) == 1, f'Selected {name} row is missing or ambiguous ({len(found)} matches)')
-    return found[0]
 
 
 def slots(row, field, pointer_prefix):
@@ -181,15 +265,15 @@ def native_numeric(row, mapping, pointer_prefix):
     return values, sources
 
 
-def selection_record(spec, rows, table_name, resolver):
+def selection_record(spec, selector, table_name, resolver):
     kind = spec.get('kind')
     require_condition(kind in SELECTION_KINDS and isinstance(spec.get('id'), str) and PLAYER_PROFILE_ID_PATTERN.fullmatch(spec['id']), 'Invalid combat selection')
     allowed = {'id', 'kind', 'table', 'match', 'join', 'roles', 'numericFields', 'nativeNumeric', 'catalogId', 'sourceObject',
                'itemId', 'skillId', 'level', 'label'}
     require_condition(set(spec) <= allowed and spec.get('table') == table_name, 'Unsupported combat selection fields: ' + spec['id'])
     require_condition((kind == 'config') == (table_name == CONFIG_TABLE), 'Config selections must name the pinned ALAudio.int config')
-    ordinal = select_row(rows, conditions(spec.get('match'), 'match'), table_name)
-    row = rows[ordinal]
+    ordinal = selector.ordinal(conditions(spec.get('match'), 'match'))
+    row = selector.rows[ordinal]
     for item in conditions(spec['join'], 'join') if 'join' in spec else []:
         require_condition(lookup(row, item['pointer']) == (item['value'], True), 'Selected row does not join to its declared source: ' + spec['id'])
     roles = spec.get('roles')
@@ -220,8 +304,9 @@ def selection_record(spec, rows, table_name, resolver):
     return record
 
 
-def prepare(root, recipe_path):
-    inputs = Inputs(root); recipe_path = refuse_reparse_points(recipe_path)
+def prepare(root, recipe_path, parsed_tables=None):
+    inputs = CombatAudioInputs(root); recipe_path = refuse_reparse_points(recipe_path)
+    parsed_tables = ParsedTables() if parsed_tables is None else parsed_tables
     require_condition(recipe_path.is_relative_to(inputs.root), 'Recipe must stay within project root')
     raw = recipe_path.read_bytes()
     recipe = decode_strict_json(inputs.read({'path': recipe_path.relative_to(inputs.root).as_posix(), 'sha256': sha256_hex_digest(raw)}))
@@ -230,7 +315,7 @@ def prepare(root, recipe_path):
     selections, tables = recipe.get('selections'), recipe.get('tables')
     require_condition(isinstance(selections, list) and 0 < len(selections) <= 64, 'Invalid combat selection list')
     require_condition(isinstance(tables, dict) and set(tables) <= set(TABLES) and tables, 'Invalid table pin set')
-    loaded = {name: load_table(inputs, name, spec) for name, spec in sorted(tables.items())}
+    loaded = {name: load_table(inputs, name, spec, parsed_tables) for name, spec in sorted(tables.items())}
     config = recipe.get('config', {})
     require_condition(isinstance(config, dict) and set(config) <= {CONFIG_TABLE}, 'Invalid config pin set')
     if CONFIG_TABLE in config: loaded[CONFIG_TABLE] = load_config(inputs, config[CONFIG_TABLE])
@@ -280,13 +365,14 @@ def prepare(root, recipe_path):
     return manifest, payloads, inputs
 
 
-def run(root, recipe_path, output, *, plan=False, verify_only=False):
+def write_prepared_bundle(manifest, payloads, inputs, output, *, plan=False, verify_only=False):
     require_condition(not (plan and verify_only), 'Plan and verify-only are mutually exclusive')
-    manifest, payloads, inputs = prepare(root, recipe_path); output = refuse_reparse_points(output)
+    output = refuse_reparse_points(output)
     require_condition(any(output != inputs.root / name and output.is_relative_to(inputs.root / name)
                 for name in ('artifacts', 'scratch', '.scratch')), 'Output must be a named artifacts/scratch subdirectory')
+    inputs.check_folders_again()
     for name in inputs.records:
-        source = confined_child_path(inputs.root, name)
+        source = inputs.confined_path(name)
         require_condition(not source.is_relative_to(output) and not output.is_relative_to(source.parent), 'Output overlaps an input or retained directory')
     exists = output.exists()
     if exists:

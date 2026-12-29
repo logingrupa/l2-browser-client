@@ -1,3 +1,4 @@
+from functools import cached_property
 import json
 import shutil
 from typing import NamedTuple
@@ -111,6 +112,10 @@ class ActorSoundConversionRun:
         self.combat_audio_builder_sha256 = sha256_hex_digest(Path(combat_audio_bundle.__file__).read_bytes())
         self.tables, self.routes_by_table, self.packages, self.config_pins = {}, {}, {}, {}
 
+    @cached_property
+    def parsed_tables(self):
+        return combat_audio_bundle.ParsedTables(self.bundle_ledger.converter_sources_sha256)
+
     def repository_relative(self, path):
         return Path(path).relative_to(self.project_root).as_posix()
 
@@ -204,6 +209,11 @@ class ActorSoundConversionRun:
                 'id': 'interlude:' + export['object'], 'sourcePackage': identity, 'status': UNCONVERTED_SOURCE_STATUS,
                 'export': {key: export[key] for key in ('object', 'className', 'classObject', 'exportIndex', 'offset', 'size')}}
 
+    def package_inventory_rows(self, package_record):
+        if 'inventoryRows' not in package_record:
+            package_record['inventoryRows'] = [self.inventory_row(package_record, export) for export in package_record['exports']]
+        return package_record['inventoryRows']
+
     def bound_references(self, actor_rows):
         references = []
         for actor_row in actor_rows:
@@ -213,8 +223,10 @@ class ActorSoundConversionRun:
         return references
 
     def actor_table_row(self, actor_row):
-        rows = self.table(actor_row['table'])['rows']
-        return rows[combat_audio_bundle.select_row(rows, actor_row['match'], actor_row['table'])]
+        table = self.table(actor_row['table'])
+        if 'rowSelector' not in table or table['rowSelector'].rows is not table['rows']:
+            table['rowSelector'] = combat_audio_bundle.RowSelector(table['rows'], actor_row['table'])
+        return table['rows'][table['rowSelector'].ordinal(actor_row['match'])]
 
     def sound_unit_work(self, package_record, export, inventory_row):
         request = {'kind': 'audio', 'package': package_record['path'], 'object': export['object']}
@@ -269,10 +281,11 @@ class ActorSoundConversionRun:
             package_record = self.sound_package(reference)
             if package_record is None or package_record['exports'] is None:
                 continue
-            package_paths.add(package_record['path'])
-            rows = [self.inventory_row(package_record, export) for export in package_record['exports']]
-            for row in rows:
-                inventory_rows.setdefault(row['stableId'], row)
+            rows = self.package_inventory_rows(package_record)
+            if package_record['path'] not in package_paths:
+                package_paths.add(package_record['path'])
+                for row in rows:
+                    inventory_rows.setdefault(row['stableId'], row)
             status, candidates = reference_candidates(reference, rows)
             if status not in combat_audio_bundle.ADMITTED or len(candidates) != 1:
                 continue
@@ -286,7 +299,8 @@ class ActorSoundConversionRun:
             if outcome['status'] != 'converted':
                 converter_reasons[candidate['stableId']] = outcome['reason']
                 continue
-            coverage_rows.append(self.converted_coverage_row(candidate, outcome))
+            inventory_rows[candidate['stableId']] = converted_candidate = dict(candidate)
+            coverage_rows.append(self.converted_coverage_row(converted_candidate, outcome))
         inventory = {'schemaVersion': 1, 'kind': 'native-staged-sound-inventory', 'sounds': sorted(inventory_rows.values(), key=lambda row: row['stableId'])}
         return inventory, coverage_rows, converter_reasons, sorted(package_paths)
 
@@ -394,9 +408,9 @@ class ActorSoundConversionRun:
         recipe_path.write_bytes(json_bytes(recipe))
         outputs.append(file_output_record(self.lane_folder, recipe_path))
         try:
-            manifest, payloads, _ = combat_audio_bundle.prepare(self.project_root, recipe_path)
+            manifest, payloads, inputs = combat_audio_bundle.prepare(self.project_root, recipe_path, self.parsed_tables)
             bundle_folder = self.store_root / COMBAT_AUDIO_STORE_FOLDER / sha256_hex_digest(payloads['manifest.json'])
-            combat_audio_bundle.run(self.project_root, recipe_path, bundle_folder)
+            combat_audio_bundle.write_prepared_bundle(manifest, payloads, inputs, bundle_folder)
         except ReferenceClientLockError:
             raise
         except ValueError as error:
