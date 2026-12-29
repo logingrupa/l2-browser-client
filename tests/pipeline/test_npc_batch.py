@@ -13,7 +13,7 @@ sys.path.insert(0, str(REPOSITORY_ROOT / 'tests' / 'pipeline'))
 
 from actors import convert_actors, npc_conversion, npc_batch, npc_batch_planning
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
-from native_actor_profiles import model_clip_names_of_files, recipe_with_model_clip_names
+from actors.npc_profile_model_clip_pins import model_clip_names_of_files, recipe_with_model_clip_names
 from native_store.catalog_writer import add_store_file
 from native_store.gap_rows import read_gap_rows
 from native_store.store_paths import lane_store_root, lane_work_root

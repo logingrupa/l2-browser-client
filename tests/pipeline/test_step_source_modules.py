@@ -129,13 +129,14 @@ class StepSourceModulesTests(unittest.TestCase):
                         if family_edits & set(index.closure_relative_paths(modules)))
         self.assertEqual(staled, [('actors', 'characters'), ('actors', 'npc-model'), ('actors', 'npc-profile'), ('actors', 'npc-profile-pack')])
 
-    def test_a_clip_name_matching_or_sealed_output_edit_stales_the_characters_and_the_three_npc_steps_and_a_family_clip_edit_only_the_npc_steps(self):
+    def test_a_clip_name_matching_or_sealed_output_edit_stales_the_characters_and_the_three_npc_steps_and_a_family_clip_or_clip_pin_edit_only_the_npc_steps(self):
         closures = {(lane, step): set(ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(modules))
                     for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()}
         npc_steps = [('actors', 'npc-model'), ('actors', 'npc-profile'), ('actors', 'npc-profile-pack')]
         for edit, staled in (('actors/animation_clip_name_matching.py', [('actors', 'characters'), *npc_steps]),
                              ('actors/sealed_unit_outputs.py', [('actors', 'characters'), *npc_steps]),
-                             ('actors/npc_family_clip_resolution.py', npc_steps)):
+                             ('actors/npc_family_clip_resolution.py', npc_steps),
+                             ('actors/npc_profile_model_clip_pins.py', npc_steps)):
             with self.subTest(edit=edit):
                 self.assertEqual(sorted(key for key, closure in closures.items() if edit in closure), staled)
 

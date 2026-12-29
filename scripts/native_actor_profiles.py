@@ -10,12 +10,13 @@ import sys
 from actors.animation_rate_rows import ANIMATION_RATE_LIMITATION
 from actors.character_animation_family_recipe import CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH, read_character_animation_families
 from actors.npc_animation_families import NPC_ANIMATION_FAMILY_LIMITATION, NpcAnimationFamilyReader
-from actors.npc_family_clip_resolution import clip_names_of_file_bytes, npc_family_clip_resolution
+from actors.npc_family_clip_resolution import npc_family_clip_resolution
+from actors.npc_profile_model_clip_pins import MODEL_CATALOG_ID_FIELD, MODEL_CLIP_NAMES_FIELD, model_clip_names_of_files
 from actors.pawn_pre_pivot import PRE_PIVOT_ZERO_LIMITATION, pre_pivot_zero_axis_values, pre_pivot_zero_source
 from native_assets_lib.class_default_inheritance import DefaultReader, class_default_tool_paths
 from native_assets_lib.gltf import safe_name
 from native_assets_lib.npc_table_row_audit import audited_npc_table_row, npc_table_row_spans
-from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
+from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN
 from native_assets_lib.qualified_export_names import (UNMATCHED_ACTOR_CLASS_MESSAGE, UNMATCHED_NPC_MESH_MESSAGE, is_actor_class_chain,
                                                       package_export_objects, unique_qualified_export_match)
 from native_catalog.client_package_files import file_hash, json_bytes, safe_output, within, write_output
@@ -35,9 +36,7 @@ NPC_PROFILES_DESCRIPTION = ('Build source-backed NPC presentation profiles that 
 MAXIMUM_PROFILES_PER_BUNDLE = 256
 MAXIMUM_NPC_PROFILE_BUNDLES = 64
 PROFILE_SELECTION_FIELDS = frozenset({'npcId', 'expectedName', 'expectedMesh', 'expectedActorClass'})
-MODEL_CATALOG_ID_FIELD = 'modelCatalogId'
 MODEL_CATALOG_ID_PATTERN = re.compile(r'^npc-model:[a-f0-9]{64}$')
-MODEL_CLIP_NAMES_FIELD = 'modelClipNames'
 MAXIMUM_NPC_PROFILE_MANIFEST_BYTES = 8_000_000
 NATIVE_SKELETAL_MESH_EXPORT_KIND = 'SkeletalMesh'
 PAWN_CAN_JUMP_FIELD = 'bCanJump'
@@ -91,22 +90,6 @@ def _recipe(value):
     return json.loads(json_bytes(value))
 
 
-def recipe_with_model_clip_names(recipe, clip_names_files_by_model_catalog_id):
-    model_catalog_ids = sorted({profile[MODEL_CATALOG_ID_FIELD] for profile in recipe['profiles']})
-    return {**recipe, MODEL_CLIP_NAMES_FIELD: {model_catalog_id: sha256_hex_digest(clip_names_files_by_model_catalog_id[model_catalog_id])
-                                               for model_catalog_id in model_catalog_ids}}
-
-
-def model_clip_names_of_files(recipe, clip_names_files_by_model_catalog_id):
-    pinned_sha256s = recipe.get(MODEL_CLIP_NAMES_FIELD, {})
-    if set(clip_names_files_by_model_catalog_id) != set(pinned_sha256s):
-        raise FormatError('NPC profile clip-names files must cover exactly the recipe modelClipNames')
-    for model_catalog_id, payload in clip_names_files_by_model_catalog_id.items():
-        if sha256_hex_digest(payload) != pinned_sha256s[model_catalog_id]:
-            raise FormatError(f'{model_catalog_id} clip-names.json differs from the recipe modelClipNames sha256')
-    return {model_catalog_id: clip_names_of_file_bytes(payload) for model_catalog_id, payload in clip_names_files_by_model_catalog_id.items()}
-
-
 def npc_profile_tool_pins():
     library, powershell = class_default_tool_paths()
     if file_hash(library) != UELIB_SHA256:
@@ -120,7 +103,7 @@ def npc_profile_tool_pins():
         'native_assets_lib/npc_table_row_audit.py', 'native_animation_families.py', 'native_catalog/lineage2_ver111_text.py',
         'actors/npc_animation_families.py', 'actors/character_animation_family_recipe.py', 'actors/animation_rate_rows.py',
         'actors/pawn_pre_pivot.py', 'native_assets_lib/finite_vectors.py', 'actors/npc_family_clip_resolution.py',
-        'actors/animation_clip_name_matching.py')}
+        'actors/animation_clip_name_matching.py', 'actors/npc_profile_model_clip_pins.py')}
     return {'implementation': implementation, 'uelibSha256': UELIB_SHA256,
         'animationFamilyRecipeSha256': file_hash(REPOSITORY_ROOT / CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH),
         'powershellSha256': file_hash(powershell), 'pythonVersion': '.'.join(map(str, sys.version_info[:3])),

@@ -16,6 +16,7 @@ import native_actor_profiles as profiles
 from actors import animation_rate_rows, pawn_pre_pivot
 from actors.animation_clip_name_matching import CLIP_NAME_CASE_RULE
 from actors.npc_family_clip_resolution import clip_names_file_bytes
+from actors.npc_profile_model_clip_pins import MODEL_CATALOG_ID_FIELD, model_clip_names_of_files, recipe_with_model_clip_names
 from native_assets_lib import finite_vectors
 from native_catalog.ue2 import FormatError
 from reference_client_lock_fixture import lock_client_as_reference_root
@@ -32,8 +33,8 @@ SYNTHETIC_CLIP_NAMES_FILE = clip_names_file_bytes(['synthetic_run', 'synthetic_w
 
 def recipe_with_model(clip_names_file=SYNTHETIC_CLIP_NAMES_FILE):
     value = recipe()
-    value['profiles'][0][profiles.MODEL_CATALOG_ID_FIELD] = SYNTHETIC_MODEL_CATALOG_ID
-    return profiles.recipe_with_model_clip_names(value, {SYNTHETIC_MODEL_CATALOG_ID: clip_names_file})
+    value['profiles'][0][MODEL_CATALOG_ID_FIELD] = SYNTHETIC_MODEL_CATALOG_ID
+    return recipe_with_model_clip_names(value, {SYNTHETIC_MODEL_CATALOG_ID: clip_names_file})
 
 
 def tables():
@@ -89,13 +90,13 @@ class SelectionTests(unittest.TestCase):
 
     def test_the_clip_names_files_must_be_the_pinned_bytes_of_exactly_the_pinned_models(self):
         pinned = profiles._recipe(recipe_with_model())
-        self.assertEqual(profiles.model_clip_names_of_files(pinned, {SYNTHETIC_MODEL_CATALOG_ID: SYNTHETIC_CLIP_NAMES_FILE}),
+        self.assertEqual(model_clip_names_of_files(pinned, {SYNTHETIC_MODEL_CATALOG_ID: SYNTHETIC_CLIP_NAMES_FILE}),
                          {SYNTHETIC_MODEL_CATALOG_ID: ['synthetic_run', 'synthetic_wait']})
         with self.assertRaisesRegex(FormatError, 'differs from the recipe modelClipNames sha256'):
-            profiles.model_clip_names_of_files(pinned, {SYNTHETIC_MODEL_CATALOG_ID: clip_names_file_bytes(['synthetic_walk'])})
+            model_clip_names_of_files(pinned, {SYNTHETIC_MODEL_CATALOG_ID: clip_names_file_bytes(['synthetic_walk'])})
         for files in ({}, {SYNTHETIC_MODEL_CATALOG_ID: SYNTHETIC_CLIP_NAMES_FILE, 'npc-model:' + 'd' * 64: SYNTHETIC_CLIP_NAMES_FILE}):
             with self.subTest(files=sorted(files)), self.assertRaisesRegex(FormatError, 'must cover exactly the recipe modelClipNames'):
-                profiles.model_clip_names_of_files(pinned, files)
+                model_clip_names_of_files(pinned, files)
 
 
 class ProfileBoundTests(unittest.TestCase):
@@ -374,7 +375,7 @@ class ExtractBundleTests(unittest.TestCase):
     def extract_bundle(self, recipe_profiles, export_objects=SYNTHETIC_EXPORT_OBJECTS, reference_source_sha256s=REFERENCE_SOURCE_SHA256S,
                        decoded_table_payloads=DECODED_TABLE_PAYLOADS, clip_names_by_model_catalog_id=None):
         clip_names_by_model_catalog_id = clip_names_by_model_catalog_id or {
-            profile[profiles.MODEL_CATALOG_ID_FIELD]: list(SYNTHETIC_MODEL_CLIP_NAMES) for profile in recipe_profiles if profiles.MODEL_CATALOG_ID_FIELD in profile}
+            profile[MODEL_CATALOG_ID_FIELD]: list(SYNTHETIC_MODEL_CLIP_NAMES) for profile in recipe_profiles if MODEL_CATALOG_ID_FIELD in profile}
         tables = {name: {'source': source, 'sourceSha256': reference_source_sha256s[source], 'data': {'npc': []},
                          'decodedSha256': hashlib.sha256(DECODED_TABLE_PAYLOADS[source]).hexdigest()}
                   for name, source in (('npcgrp', 'system/npcgrp.dat'), ('npcname', 'system/npcname-e.dat'))}
@@ -447,7 +448,7 @@ class ExtractBundleTests(unittest.TestCase):
         self.assertEqual((resolution['clipCount'], resolution['referenceCount'], resolution['policy']), (2, 2, CLIP_NAME_CASE_RULE))
 
     def test_a_profile_without_a_model_serves_no_family_clips(self):
-        modelless = {key: value for key, value in RESOLVED_PROFILE.items() if key != profiles.MODEL_CATALOG_ID_FIELD}
+        modelless = {key: value for key, value in RESOLVED_PROFILE.items() if key != MODEL_CATALOG_ID_FIELD}
         bundle, _ = self.extract_bundle([modelless])
         self.assertNotIn('animationFamilyClips', bundle['profiles'][0])
 

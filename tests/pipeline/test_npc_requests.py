@@ -18,6 +18,7 @@ from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors import convert_actors, npc_conversion
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
 from actors.npc_family_clip_resolution import clip_names_file_bytes
+from actors.npc_profile_model_clip_pins import recipe_with_model_clip_names
 from actors.npc_requests import (NPC_SKINS_LOAD_LIMITATION, animation_reference_gap_reason, label_npc_sound_identities,
                                  npc_effect_binding_record, npc_model_request, npc_profile_recipe)
 import native_actor_profiles
@@ -103,7 +104,7 @@ class NpcModelRequestTests(unittest.TestCase):
 class NpcProfileRecipeTests(unittest.TestCase):
     def setUp(self):
         self.model_catalog_id = model_catalog_id_of({'mesh': SYNTHETIC_MESH, 'textures': [SYNTHETIC_TEXTURE]})
-        self.recipe = native_actor_profiles.recipe_with_model_clip_names(
+        self.recipe = recipe_with_model_clip_names(
             npc_profile_recipe(7, {'id': 7, 'name': 'Synthetic'}, synthetic_npcgrp_row(7), self.model_catalog_id, 'npcname-e.dat'),
             {self.model_catalog_id: SYNTHETIC_CLIP_NAMES_FILE})
 
@@ -433,8 +434,8 @@ class GremlinProfileRecipeFromDecodedRowsTests(unittest.TestCase):
         npcgrp_row = next(row for row in decode_table(client_root, ALL_TABLE_LAYOUTS['npcgrp'])['data']['npc'] if row['npc_id'] == 20001)
         npcname_row = next(row for row in decode_table(client_root, ALL_TABLE_LAYOUTS['npcname'], source_filename=name_table)['data']['npc'] if row['id'] == 20001)
         selection = {'mesh': npcgrp_row['mesh_name'], 'textures': [slot['param_texture_name'] for slot in npcgrp_row['texture_name']]}
-        recipe = native_actor_profiles.recipe_with_model_clip_names(npc_profile_recipe(20001, npcname_row, npcgrp_row, model_catalog_id_of(selection), name_table),
-                                                                    {model_catalog_id_of(selection): SYNTHETIC_CLIP_NAMES_FILE})
+        recipe = recipe_with_model_clip_names(npc_profile_recipe(20001, npcname_row, npcgrp_row, model_catalog_id_of(selection), name_table),
+                                              {model_catalog_id_of(selection): SYNTHETIC_CLIP_NAMES_FILE})
         self.assertEqual(recipe['profiles'][0]['expectedMesh'], 'LineageMonsters.gremlin_m00')
         self.assertEqual(recipe['nameTable'], name_table)
         self.assertEqual(native_actor_profiles._recipe(recipe), recipe)

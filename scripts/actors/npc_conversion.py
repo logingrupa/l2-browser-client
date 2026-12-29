@@ -19,9 +19,11 @@ from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_
 from actors.path_free_messages import path_free_reason
 from actors.sealed_unit_outputs import sealed_output_bytes
 from data.lane_unit_outcomes import StepGapRowReplacements
-from native_actor_profiles import MAXIMUM_NPC_PROFILE_BUNDLES, migrate_npc_profiles, npc_profile_tool_pins, recipe_with_model_clip_names
+from actors.npc_profile_model_clip_pins import recipe_with_model_clip_names
+from native_actor_profiles import MAXIMUM_NPC_PROFILE_BUNDLES, migrate_npc_profiles, npc_profile_tool_pins
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
+from native_assets_lib.sha256_identity import sha256_hex_digest
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_catalog.tables import decode_table
 from native_store.canonical_json import canonical_json_bytes
@@ -32,7 +34,6 @@ from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
 from native_store.linked_file_copy import link_or_copy_file
 from native_store.store_paths import lane_store_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
-from native_store.verified_file_writes import sha256_hex
 from reference_client_guard import ReferenceClientLockError
 
 LANE_NAME = 'actors'
@@ -190,8 +191,7 @@ class NpcConversionRun:
                 'evidence': evidence.relative_to(self.profile_ledger.lane_folder).as_posix()}
 
     def sealed_model_clip_names_file(self, model_unit_key):
-        receipt = json.loads((self.model_ledger.unit_step_directory(model_unit_key) / RECEIPT_RECORD_NAME).read_bytes())
-        return sealed_output_bytes(self.model_ledger, receipt, CLIP_NAMES_FILE_NAME)
+        return sealed_output_bytes(self.model_ledger, self.model_ledger.sealed_receipt(model_unit_key), CLIP_NAMES_FILE_NAME)
 
     def profile_gap_reason_and_identity(self, npc_id, row, model_unit_key, bundle_root, clip_names_file):
         name_rows = [name_row for name_row in self.npcname['data']['npc'] if name_row['id'] == npc_id]
@@ -219,7 +219,7 @@ class NpcConversionRun:
         inputs = locked_input_records(sorted({self.npcgrp['source'], self.npcname['source'], mesh_package_path,
                                               *class_localization_input_paths(self.client_access, [row['class_name']])}))
         clip_names_file = self.sealed_model_clip_names_file(model_unit_key)
-        config = {'npcId': npc_id, 'modelCatalogId': model_unit_key, 'modelClipNamesSha256': sha256_hex(clip_names_file), 'nameTable': self.name_table,
+        config = {'npcId': npc_id, 'modelCatalogId': model_unit_key, 'modelClipNamesSha256': sha256_hex_digest(clip_names_file), 'nameTable': self.name_table,
                   'profileToolPins': self.profile_tool_pins()}
         fingerprint = self.profile_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
         if self.profile_ledger.is_sealed(npc_key, fingerprint):
