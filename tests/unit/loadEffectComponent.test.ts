@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deflateSync } from "node:zlib";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { readFileSync } from "node:fs";
@@ -10,7 +9,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { SceneSerializer } from "@babylonjs/core/Misc/sceneSerializer";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
-import { crc32, sha256 } from "../../src/assets/package/readAssetPackage";
+import { sha256 } from "../../src/assets/package/readAssetPackage";
 import { loadEffectComponent } from "../../src/effects/loadEffectComponent";
 import { effectFrames, exactTextureIdentityStatus, parseEffectManifest, type EffectBundle, type EffectComponent, type EffectResource } from "../../src/effects/nativeEffectComponents";
 import { loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
@@ -21,6 +20,7 @@ import { orientedSpriteHalfAxes, realProjectionNormal } from "../../src/effects/
 import { readSlotVector } from "../../src/effects/particles/sim/particleState";
 import { createRandomStream, deriveStreamSeed } from "../../src/shared/random";
 import { sourcePositionToWorld, worldPositionToSource } from "../../src/world/sourceFrame";
+import { syntheticEffectGlb, syntheticEffectPng, syntheticEffectTriangle, type SyntheticEffectGlbOptions } from "../support/syntheticEffectModel";
 
 const classDefaults = JSON.parse(readFileSync("tests/fixtures/particles/synthetic-class-defaults.json", "utf8")) as Record<string, Record<string, unknown>>;
 
@@ -32,50 +32,10 @@ vi.mock("@babylonjs/core/Loading/sceneLoader", async original => {
     const container = await actual.LoadAssetContainerAsync(...args); await next?.(container); return container;
   } };
 });
-const positions = [-1, 0, 0, 1, 0, 0, 0, 1, 0], uv = [0, 0, 1, 0, .5, 1];
-const authoredRotation = Quaternion.FromEulerAngles(.2, .3, .1);
-function png(value = 127) {
-  const header = new Uint8Array(13), view = new DataView(header.buffer); view.setUint32(0, 1); view.setUint32(4, 1); header[8] = 8; header[9] = 6;
-  const chunks = [["IHDR", header], ["IDAT", new Uint8Array(deflateSync(Uint8Array.from([0, value, 23, 45, 128])))], ["IEND", new Uint8Array()]] as const;
-  const bytes = new Uint8Array(8 + chunks.reduce((sum, [, data]) => sum + data.length + 12, 0)); bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
-  const data = new DataView(bytes.buffer); let offset = 8;
-  for (const [type, payload] of chunks) {
-    data.setUint32(offset, payload.length); bytes.set(new TextEncoder().encode(type), offset + 4); bytes.set(payload, offset + 8);
-    data.setUint32(offset + 8 + payload.length, crc32(bytes.subarray(offset + 4, offset + 8 + payload.length))); offset += payload.length + 12;
-  }
-  return bytes;
-}
-function glb(image: Uint8Array, options: { primitives?: number; skin?: boolean; animation?: boolean; external?: boolean; wrongSource?: boolean; invalidTextureIndex?: boolean } = {}) {
-  const binary: number[] = [], bufferViews: Record<string, unknown>[] = [];
-  const append = (value: Uint8Array) => {
-    while (binary.length % 4) binary.push(0);
-    const index = bufferViews.length; bufferViews.push({ buffer: 0, byteOffset: binary.length, byteLength: value.length }); binary.push(...value); return index;
-  };
-  const positionView = append(new Uint8Array(new Float32Array(positions).buffer)), uvView = append(new Uint8Array(new Float32Array(uv).buffer));
-  const indexView = append(new Uint8Array(new Uint16Array([0, 1, 2]).buffer)), imageView = append(image);
-  const primitiveCount = options.primitives ?? 1;
-  const doc = { asset: { version: "2.0" }, buffers: [{ byteLength: binary.length, ...options.external ? { uri: "https://forbidden.invalid/asset.bin" } : {} }], bufferViews,
-    accessors: [{ bufferView: positionView, componentType: 5126, count: 3, type: "VEC3", min: [-1, 0, 0], max: [1, 1, 0] },
-      { bufferView: uvView, componentType: 5126, count: 3, type: "VEC2" }, { bufferView: indexView, componentType: 5123, count: 3, type: "SCALAR" }],
-    meshes: [{ name: "OriginalMesh", primitives: Array.from({ length: primitiveCount }, (_, material) => ({ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material })) }],
-    materials: Array.from({ length: primitiveCount }, () => ({ extras: { nativeSourceReference: options.wrongSource ? "Textures.Wrong" : "Textures.Original" },
-      pbrMetallicRoughness: { baseColorTexture: { index: options.invalidTextureIndex ? null : 0 } } })), textures: [{ source: 0 }], images: [{ name: "Textures.Original", bufferView: imageView, mimeType: "image/png" }],
-    nodes: [{ name: "AuthoredSourceTransform", translation: [2, 3, 4], rotation: authoredRotation.asArray(), scale: [1, 2, .5], children: [1] },
-      { name: "OriginalMesh", mesh: 0, translation: [.25, -.5, 1] }], scenes: [{ nodes: [0] }], scene: 0,
-    ...options.skin ? { skins: [{ joints: [0] }] } : {},
-    ...options.animation ? { animations: [{ name: "NotStatic", extras: { nativeDurationSeconds: 1 }, samplers: [], channels: [] }] } : {},
-  };
-  const json = new TextEncoder().encode(JSON.stringify(doc)), padded = Math.ceil(json.length / 4) * 4;
-  while (binary.length % 4) binary.push(0);
-  const bytes = new Uint8Array(28 + padded + binary.length), header = new DataView(bytes.buffer);
-  header.setUint32(0, 0x46546c67, true); header.setUint32(4, 2, true); header.setUint32(8, bytes.length, true);
-  header.setUint32(12, padded, true); header.setUint32(16, 0x4e4f534a, true); bytes.fill(32, 20, 20 + padded); bytes.set(json, 20);
-  header.setUint32(20 + padded, binary.length, true); header.setUint32(24 + padded, 0x004e4942, true); bytes.set(binary, 28 + padded); return bytes;
-}
 const releases: (() => void)[] = [], operations: Promise<unknown>[] = [], cleanups: (() => void)[] = [];
 afterEach(async () => { for (const release of releases.splice(0)) release(); await Promise.allSettled(operations.splice(0));
   for (const cleanup of cleanups.splice(0).reverse()) cleanup(); gate.next = undefined; vi.restoreAllMocks(); });
-async function fixture(options: Parameters<typeof glb>[1] & { sprite?: boolean; atlas?: boolean; animatedTexture?: boolean; effectiveOverrides?: Record<string, unknown> } = {}) {
+async function fixture(options: SyntheticEffectGlbOptions & { sprite?: boolean; atlas?: boolean; animatedTexture?: boolean; effectiveOverrides?: Record<string, unknown> } = {}) {
   const engine = new NullEngine(), scene = new Scene(engine); cleanups.push(() => { scene.dispose(); engine.dispose(); });
   new FreeCamera("camera", new Vector3(0, 0, -10), scene);
   const data = new Map<string, Uint8Array<ArrayBuffer>>(), resources: Record<string, EffectResource> = {}, readObjects: string[] = [];
@@ -84,10 +44,10 @@ async function fixture(options: Parameters<typeof glb>[1] & { sprite?: boolean; 
     const value = { assetId, object, file, sha256: hash, bytes: bytes.length, source: { object } };
     resources[assetId] = value; data.set(file, bytes); return value;
   }
-  const image = png(), texture = await resource("Textures.Original", image, "png");
-  const inheritedTexture = await resource("Engine.S_Emitter", png(250), "png");
-  const model = await resource("Meshes.Original", glb(image, options), "glb");
-  const next = options.animatedTexture ? await resource("Textures.Next", png(64), "png") : null;
+  const image = syntheticEffectPng(127), texture = await resource("Textures.Original", image, "png");
+  const inheritedTexture = await resource("Engine.S_Emitter", syntheticEffectPng(250), "png");
+  const model = await resource("Meshes.Original", syntheticEffectGlb(image, texture.object, options), "glb");
+  const next = options.animatedTexture ? await resource("Textures.Next", syntheticEffectPng(64), "png") : null;
   const component: EffectComponent = { object: "Effects.Actor.Component", class: options.sprite ? "Engine.SpriteEmitter" : "Engine.MeshEmitter",
     actor: "Effects.Actor", emitterOrdinal: 2, sourcePointer: "/effects/0/children/0", properties: {}, effectiveProperties: {
       ...classDefaults["Engine.ParticleEmitter"], ...classDefaults[options.sprite ? "Engine.SpriteEmitter" : "Engine.MeshEmitter"],
@@ -126,10 +86,11 @@ describe("simulator-driven effect component", () => {
     const owner = await loadEffectComponent(value.scene, value.bundle, value.component, value.signal.signal);
     expect(owner.root.parent).toBeNull(); expect(owner.root.isEnabled()).toBe(false);
     expect(owner.meshes).toHaveLength(1); expect(owner.meshes[0]!.isPickable).toBe(false); expect(owner.meshes[0]!.isVisible).toBe(false);
-    const authored = Matrix.Translation(.25, -.5, 1).multiply(Matrix.Compose(new Vector3(1, 2, .5), authoredRotation, new Vector3(2, 3, 4)));
-    const baked = [0, 1, 2].flatMap(vertex => Vector3.TransformCoordinates(Vector3.FromArray(positions, vertex * 3), authored).asArray());
+    const authored = Matrix.Translation(...syntheticEffectTriangle.meshTranslation).multiply(Matrix.Compose(Vector3.FromArray(syntheticEffectTriangle.rootScale),
+      syntheticEffectTriangle.rootRotation, Vector3.FromArray(syntheticEffectTriangle.rootTranslation)));
+    const baked = [0, 1, 2].flatMap(vertex => Vector3.TransformCoordinates(Vector3.FromArray(syntheticEffectTriangle.positions, vertex * 3), authored).asArray());
     close(Array.from(owner.meshes[0]!.getVerticesData("position")!), baked);
-    expect(Array.from(owner.meshes[0]!.getVerticesData("uv")!)).toEqual(uv);
+    expect(Array.from(owner.meshes[0]!.getVerticesData("uv")!)).toEqual(syntheticEffectTriangle.uv);
     expect(value.data.get(value.model.file)).toEqual(bytes);
     expect(owner.meshes[0]!.metadata).toEqual({ nativeEmitterOrdinal: 2 });
     expect(owner.meshes[0]!.alphaIndex).toBe(Number.MAX_VALUE);
