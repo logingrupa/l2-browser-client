@@ -264,7 +264,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       combatSounds: spawnedActorSounds, effects, cameraControls: cameraRig, focusEffectCamera: cameraRig.focusEffectCamera, isDisposed: () => disposed, addRelease });
     boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),
       adapter, registry, catalogIndex, indexFailure: catalogIndexFailure, skillCastPresentations: skillCasts.presentations,
-      actorSounds: spawnedActorSounds, spawnedPawnLocomotion, clipListings: clipPreview, prepareSkillEffects: (skillId, level) => skillCasts.prepareSkill(skillId, level), sandboxTarget, worldSourceGaps }));
+      actorSounds: spawnedActorSounds, spawnedPawnLocomotion, localPlayerWaitPose: { entityId: localPlayerId, locomotion: localPlayerLocomotion },
+      clipListings: clipPreview, prepareSkillEffects: (skillId, level) => skillCasts.prepareSkill(skillId, level), sandboxTarget, worldSourceGaps }));
     const failFlames = (error: unknown) => nativeSliceSheet.failFlames(error);
     boundaryReleases.push(runNativeSliceFrameLoop({ scene, camera, adapter, audio: nativeAudio, movement, doors, skillCasts, registry, spawnedActorSounds,
       effects, cameraRig, listener: localPawnListener, materialOverrides, flames, failFlames, ui, nativeSliceSheet }));

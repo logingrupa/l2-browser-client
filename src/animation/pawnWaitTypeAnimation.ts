@@ -28,8 +28,12 @@ export interface PawnPlayOnceRequest {
 
 export type OnChangeWaitTypeOutcome = "same-wait-type" | "handled";
 
+export const onChangeWaitTypeHandler = "OnChangeWaitType 0x1049bbc0";
+export const onDieHandler = "OnDie 0x10490b50";
+export const onReviveHandler = "OnRevive 0x10491260";
+
 const fakeDeathEndOnChangeWaitTypeArgument = 3;
-const onChangeWaitTypeArgumentOfChange: Readonly<Record<PawnWaitType, number>> = { sit: sittingWaitType, stand: standingWaitType,
+export const onChangeWaitTypeArgumentOfChange: Readonly<Record<PawnWaitType, number>> = { sit: sittingWaitType, stand: standingWaitType,
   "fake-death": fakeDeathWaitType, "fake-death-end": fakeDeathEndOnChangeWaitTypeArgument };
 
 export type PawnWaitTypeTrigger = PawnWaitType | "die" | "revive";
@@ -76,14 +80,14 @@ interface PendingTransition {
   readonly rate: PawnAnimationRate;
 }
 
-const deathAnimationRate: PawnAnimationRate = { status: "served", rate: 1 };
-const sitAndStandAnimationRate: PawnAnimationRate = { status: "unserved", missingInputs: [sitStandAnimRateUnservedGap.name] };
+export const deathAnimationRate: PawnAnimationRate = { status: "served", rate: 1 };
+export const sitAndStandAnimationRate: PawnAnimationRate = { status: "unserved", missingInputs: [sitStandAnimRateUnservedGap.name] };
 
-const pawnWaitTypeSource = "OnChangeWaitType 0x1049bbc0 (user, type, location) returns when type equals WaitType (Controller +0x435); type 0 plays "
+const pawnWaitTypeSource = `${onChangeWaitTypeHandler} (user, type, location) returns when type equals WaitType (Controller +0x435); type 0 plays `
   + "SitAnimName[w] at GetSitAnimRate() and sets 0, type 1 plays StandAnimName[w] at GetStandAnimRate() and sets 1 only from WaitType 0 (0x1049bd8c), "
-  + "type 2 plays GetDeathAnimName() at +0x6b4 and sets 2, type 3 plays DeathStandAnimName[w] at +0x6b4 and sets 1 from any WaitType. OnDie 0x10490b50 "
+  + `type 2 plays GetDeathAnimName() at +0x6b4 and sets 2, type 3 plays DeathStandAnimName[w] at +0x6b4 and sets 1 from any WaitType. ${onDieHandler} `
   + "sets bDead (+0x41c bit 0), clears bAutoAttacking (0x10490ba6) and bAttackIntend, calls NActionStop and plays GetDeathAnimName() at 1.0 (fld1 "
-  + "0x10490c26) with no bDead guard; OnRevive 0x10491260 clears bDead and plays DeathStandAnimName[w] at +0x6b4; neither touches WaitType. Every "
+  + `0x10490c26) with no bDead guard; ${onReviveHandler} clears bDead and plays DeathStandAnimName[w] at +0x6b4; neither touches WaitType. Every `
   + "transition is PlayAnim(0, name, rate, tween float 0.1 at 0x1089df54 (fld 0x1049bc2a), loop 0, update type 1). APawn::PlayAnim 0x106a7c40 sets "
   + "UpdateMovementAnimType +0x710 and bUpdateMovementAnim +0x70c bit 0 from its last argument and clears both when the play fails; a standing pawn "
   + "with the gate set skips UpdateMovementAnimation. Pawn.AnimEnd on channel 0 calls PlayWaiting and clears both when the type is 1 or 2. An "

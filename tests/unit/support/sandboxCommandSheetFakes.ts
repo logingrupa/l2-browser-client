@@ -80,6 +80,7 @@ export function attachSandboxSheetWithFakes(dom: MiniDom, options: SandboxSheetF
     host, catalogIndex: index,
     readNameIndex: async tableId => ({ status: "not-in-catalog", key: `table:${tableId.replace(/-/g, "_")}_names`, reason: "no tables record in the served catalog" }),
     selectedEntityId: () => selectedEntityId, currentTileId: () => sandboxStartTileId, prepareSkillEffects: () => undefined, signal: lifetime.signal,
+    waitPoseActors: { entityIds: () => [], variables: () => [] },
   } });
   const release = () => { detachSheet(); skillCastPresentations.release(); };
   const panel = section.element as unknown as FakeElement;

@@ -130,7 +130,7 @@ export interface PawnLocomotionAnimationOptions {
 }
 
 const keepChannel: PawnChannelRequest = { kind: "keep" };
-const playWaitingRate: PawnAnimationRate = { status: "unserved", missingInputs: [playWaitingRateScaleUnresolvedGap.name] };
+export const playWaitingRate: PawnAnimationRate = { status: "unserved", missingInputs: [playWaitingRateScaleUnresolvedGap.name] };
 
 function requestRateChange(rate: PawnAnimationRate, channelRate: number): PawnChannelRequest {
   return rate.status === "served" && rate.rate !== channelRate ? { kind: "set-rate", rate: rate.rate } : keepChannel;

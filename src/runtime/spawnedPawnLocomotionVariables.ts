@@ -1,6 +1,7 @@
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { VariableInfo } from "../ui/devSheet/types";
-import { lastPlayedLocomotionClipText } from "./pawnLocomotionVariables";
+import { lastPlayedLocomotionClipText } from "./pawnLocomotionClipText";
+import { waitClipVariable, waitTypeVariable, type PawnWaitPoseRead } from "./pawnWaitPoseVariables";
 import type { SpawnedPawnLocomotion, SpawnedPawnLocomotionInspection } from "./spawnedPawnLocomotion";
 
 type SpawnedCharacterInspection = Extract<SpawnedPawnLocomotionInspection, { readonly pawn: "character" }>;
@@ -28,6 +29,13 @@ function spawnedPawnText(inspection: SpawnedPawnLocomotionInspection): string {
   return `${inspection.entityId}: ${weaponTypeText(inspection.weaponType)}; wait ${standingWaitText(inspection)}; run ${runText(inspection)}`;
 }
 
+export function readSpawnedCharacterWaitPose(spawnedPawnLocomotion: Pick<SpawnedPawnLocomotion, "inspection">, entityId: string): PawnWaitPoseRead {
+  const inspection = spawnedPawnLocomotion.inspection().find(spawned => spawned.entityId === entityId);
+  if (inspection === undefined) return "despawned";
+  if (inspection.pawn === "npc") return "NPC wait poses are out of scope";
+  return inspection.locomotion ?? "model loading";
+}
+
 export function spawnedPawnLocomotionSummary(spawnedPawnLocomotion: Pick<SpawnedPawnLocomotion, "inspection">): string {
   const inspections = spawnedPawnLocomotion.inspection();
   return inspections.length === 0 ? "no spawned pawns" : inspections.map(spawnedPawnText).join(" | ");
@@ -43,11 +51,12 @@ export function spawnedPawnLocomotionVariables(spawnedPawnLocomotion: Pick<Spawn
       const inspection = inspectionOf(entityId);
       return inspection?.pawn === "character" ? text(inspection) : "despawned";
     };
+    const readWaitPose = () => readSpawnedCharacterWaitPose(spawnedPawnLocomotion, entityId);
     return [
       { name: `${entityId}.weaponType`, value: characterText(character => weaponTypeText(character.weaponType)), values: "CurWeaponType | gap reason",
         source: characterLocomotionSource, status: "native" },
-      { name: `${entityId}.waitClip`, value: characterText(standingWaitText), values: "original clip name",
-        source: "GetCurWaitAnimName 0x10617200: AtkWaitAnimName[w] in combat stance, else WaitAnimName[w]", status: "native" },
+      waitTypeVariable(entityId, readWaitPose),
+      waitClipVariable(entityId, readWaitPose),
       { name: `${entityId}.runClip`, value: characterText(runText), values: "original clip name", source: "RunAnimName[CurWeaponType] (0x10341640)", status: "native" },
       namedGaps,
     ];

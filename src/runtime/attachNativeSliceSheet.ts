@@ -193,7 +193,6 @@ function attachCombatSection(section: DevSection, context: NativeSliceSheetConte
   const { adapter, specialAttackPreview } = context;
   const { button, actorVariables } = tools;
   const actionGroup = section.group("actions", "Actions");
-  const lifeGroup = section.group("life", "Life");
   const specialAttackText = specialAttackPreview.reason ??
     "Original special-attack animation with its direct sound cues and the optional timed init effects (Effects tab). Full native skill playback remains unverified.";
   button(actionGroup, "Fighter attack", () => adapter.dispatch({ type: "set-animation", entityId: "local-player", animation: "attack" }),
@@ -202,10 +201,6 @@ function attachCombatSection(section: DevSection, context: NativeSliceSheetConte
     { testId: "native-special-attack-preview", disabled: specialAttackPreview.clip === null, hint: specialAttackText,
       variables: () => [{ name: "specialAttack.clip", value: () => specialAttackPreview.clip ?? "unavailable", values: "original clip", source: "fighter animation archive", status: "native" }, ...actorVariables("local-player", "fighter")] });
   if (specialAttackPreview.reason) actionGroup.note(specialAttackPreview.reason, { tone: "warning", testId: "native-special-attack-status" });
-  button(lifeGroup, "Fighter death", () => adapter.dispatch({ type: "die", entityId: "local-player" }),
-    { hint: "Dispatches die, the Die stand-in: bDead set, the death clip and its cue. HP is left alone.", variables: () => actorVariables("local-player", "fighter") });
-  button(lifeGroup, "Revive fighter", () => adapter.dispatch({ type: "revive", entityId: "local-player" }),
-    { hint: "Dispatches revive: bDead cleared and the DeathStand clip. HP is left alone.", variables: () => actorVariables("local-player", "fighter") });
 }
 
 function attachEffectsSection(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): void {
