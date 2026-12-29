@@ -1,14 +1,12 @@
 {
  "denominator": 9238,
  "items": {
-  "converted": 1621,
+  "converted": 1634,
   "gap": {
    "converter-refused:Material override refers to a missing slot": 1,
    "converter-refused:Native vertex stream contains unmapped section vertices": 1,
    "converter-refused:Non-finite native array: Points": 4,
    "converter-refused:Object missing or ambiguous: Mon_grail_spear_m00_wp (None)": 2,
-   "converter-refused:Object missing or ambiguous: dragon_flame_head_t00_wp (None)": 4,
-   "converter-refused:Object missing or ambiguous: tallum_blade_t00_wp (None)": 9,
    "etcitem-presentation-unplanned": 6911,
    "mesh-texture-pairing-undecoded:2/2": 257,
    "no-mesh-in-row": 307,
@@ -6926,7 +6924,7 @@
     8859,
     9011
    ],
-   "reason": "converter-refused:Object missing or ambiguous: tallum_blade_t00_wp (None)",
+   "reason": null,
    "recordIds": [
     "interlude:item:4720:body-part:7:weapon",
     "interlude:item:4721:body-part:7:weapon",
@@ -6938,7 +6936,7 @@
     "interlude:item:8859:body-part:7:weapon",
     "interlude:item:9011:body-part:7:weapon"
    ],
-   "status": "gap",
+   "status": "pass",
    "unitKey": "weapon-mesh:c5c6f3fa20252c4f6734fe88287a1837a48e8d4832c9b4664ce55cec6d3c5503",
    "unitKind": "weapon"
   },
@@ -43310,7 +43308,7 @@
    "itemIds": [
     5319
    ],
-   "reason": "converter-refused:Object missing or ambiguous: MShaman_m007_t83_b (None)",
+   "reason": "converter-refused:Material name absent in package: MShaman.MShaman_m007_t83_b",
    "recordIds": [
     "interlude:item:5319:body-part:12:armor:24"
    ],
@@ -52943,14 +52941,14 @@
     8151,
     8152
    ],
-   "reason": "converter-refused:Object missing or ambiguous: dragon_flame_head_t00_wp (None)",
+   "reason": null,
    "recordIds": [
     "interlude:item:7895:body-part:7:weapon",
     "interlude:item:8150:body-part:7:weapon",
     "interlude:item:8151:body-part:7:weapon",
     "interlude:item:8152:body-part:7:weapon"
    ],
-   "status": "gap",
+   "status": "pass",
    "unitKey": "weapon-mesh:765ade179530d8e4d8feec8ff6b04c87f0e81326c911fe2bb6cf5e3f10c6b695",
    "unitKind": "weapon"
   },
@@ -53612,9 +53610,9 @@
    "pending": 0
   },
   "weapon": {
-   "converted": 368,
+   "converted": 370,
    "convertible": 375,
-   "gap": 7,
+   "gap": 5,
    "pending": 0
   }
  }

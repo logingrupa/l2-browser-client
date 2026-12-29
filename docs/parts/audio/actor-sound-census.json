@@ -9,7 +9,7 @@
       "skippedByReason": {},
       "skippedReason": null
     },
-    "npc": 5180,
+    "npc": 5192,
     "skillSoundRow": 1398
   },
   "casterIndexedRoutes": {
@@ -198,7 +198,7 @@
     "npcgrp": {
       "empty": 2567,
       "exactIdentity": 0,
-      "uniquePackageLeafCandidate": 46110,
+      "uniquePackageLeafCandidate": 46242,
       "unresolved": 76
     },
     "skillsoundgrp": {
@@ -211,7 +211,7 @@
   "references": {
     "empty": 2567,
     "exactIdentity": 0,
-    "uniquePackageLeafCandidate": 59933,
+    "uniquePackageLeafCandidate": 60065,
     "unresolved": 82
   },
   "routeProof": {
@@ -4068,6 +4068,7 @@
     "npc:30003",
     "npc:30005",
     "npc:30008",
+    "npc:30017",
     "npc:30019",
     "npc:30022",
     "npc:30026",
@@ -4110,6 +4111,7 @@
     "npc:30111",
     "npc:30112",
     "npc:30114",
+    "npc:30115",
     "npc:30116",
     "npc:30117",
     "npc:30120",
@@ -4352,7 +4354,9 @@
     "npc:30602",
     "npc:30608",
     "npc:30609",
+    "npc:30610",
     "npc:30611",
+    "npc:30612",
     "npc:30613",
     "npc:30614",
     "npc:30615",
@@ -4410,6 +4414,7 @@
     "npc:30688",
     "npc:30689",
     "npc:30693",
+    "npc:30694",
     "npc:30695",
     "npc:30696",
     "npc:30699",
@@ -4474,6 +4479,7 @@
     "npc:30851",
     "npc:30852",
     "npc:30853",
+    "npc:30854",
     "npc:30855",
     "npc:30856",
     "npc:30857",
@@ -4775,6 +4781,7 @@
     "npc:31324",
     "npc:31326",
     "npc:31329",
+    "npc:31331",
     "npc:31332",
     "npc:31334",
     "npc:31335",
@@ -4968,6 +4975,7 @@
     "npc:31602",
     "npc:31603",
     "npc:31604",
+    "npc:31605",
     "npc:31606",
     "npc:31607",
     "npc:31609",
@@ -5073,6 +5081,7 @@
     "npc:31750",
     "npc:31751",
     "npc:31752",
+    "npc:31755",
     "npc:31756",
     "npc:31757",
     "npc:31758",
@@ -5196,6 +5205,7 @@
     "npc:31993",
     "npc:31994",
     "npc:31995",
+    "npc:31996",
     "npc:31997",
     "npc:31998",
     "npc:31999",
@@ -5272,10 +5282,12 @@
     "npc:35021",
     "npc:35022",
     "npc:35023",
+    "npc:35024",
     "npc:35025",
     "npc:35026",
     "npc:35027",
     "npc:35028",
+    "npc:35029",
     "npc:35030",
     "npc:35031",
     "npc:35032",

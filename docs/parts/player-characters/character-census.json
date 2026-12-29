@@ -1,7 +1,7 @@
 {
  "animationFamilies": {
   "path": "recipes/actors/character-animation-families.json",
-  "sha256": "5e3fc4d089cbd071f8a0473ab3220f12b3bcd123b805d53df78ee94a75b4fc61"
+  "sha256": "f06b7902164d84366b7f616154eef7cb2eb06b55ed12dbc09a4445d739243496"
  },
  "chargrpSourceSha256": "2bb52de25ef3558f51e458c0095efcd9c509dfd5b5695a269f268b5f235fbc0f",
  "classJoin": {
@@ -730,12 +730,7 @@
     "reason": null,
     "status": "resolved"
    },
-   "gaps": [
-    {
-     "field": "animationFamilyBinding",
-     "reason": "converter-refused:Duplicate localization key/index has nonidentical source rows: SpAtk13AnimName"
-    }
-   ],
+   "gaps": [],
    "hair": {
     "appearance": {
      "face": 0,
