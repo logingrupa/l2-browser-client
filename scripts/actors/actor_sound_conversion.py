@@ -224,7 +224,7 @@ class ActorSoundConversionRun:
 
     def actor_table_row(self, actor_row):
         table = self.table(actor_row['table'])
-        if 'rowSelector' not in table or table['rowSelector'].rows is not table['rows']:
+        if 'rowSelector' not in table:
             table['rowSelector'] = combat_audio_bundle.RowSelector(table['rows'], actor_row['table'])
         return table['rows'][table['rowSelector'].ordinal(actor_row['match'])]
 

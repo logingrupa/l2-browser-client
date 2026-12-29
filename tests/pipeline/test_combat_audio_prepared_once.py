@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 import sys
@@ -116,6 +117,18 @@ class FolderLinkCheckTests(PreparedBundleFixture):
             subject.write_prepared_bundle(manifest, payloads, inputs, self.output)
         self.assertFalse(self.output.exists())
 
+    def test_a_junction_that_appears_during_the_last_check_after_the_write_is_refused(self):
+        manifest, payloads, inputs = self.prepared()
+        unchanged = inputs.unchanged
+
+        def add_a_junction_after_the_folders_were_checked():
+            unchanged()
+            self.replace_folder_with_a_junction(FIRST_SOUND_FOLDER)
+
+        with mock.patch.object(inputs, 'unchanged', side_effect=add_a_junction_after_the_folders_were_checked):
+            with self.assertRaisesRegex(StorePathError, 'Symlink/junction/reparse boundary refused'):
+                subject.write_prepared_bundle(manifest, payloads, inputs, self.output)
+
     def test_a_junction_above_the_corpus_that_appears_between_two_bundles_is_refused(self):
         self.manifest_bytes()
         self.replace_folder_with_a_junction('inputs')
@@ -143,6 +156,18 @@ class FolderLinkCheckTests(PreparedBundleFixture):
         with mock.patch.object(subject, 'is_reparse_entry', side_effect=lambda path: path.name == 'audio.wav'):
             with self.assertRaisesRegex(StorePathError, 'Symlink/junction/reparse boundary refused: .*audio.wav'):
                 inputs.read(record)
+
+    def test_a_read_refuses_another_size_and_a_file_that_was_rewritten_since_its_first_read(self):
+        path = self.root / FIRST_SOUND_FOLDER / 'audio.wav'
+        payload = path.read_bytes()
+        record = {'path': f'{FIRST_SOUND_FOLDER}/audio.wav', 'sha256': sha256_hex_digest(payload), 'bytes': len(payload)}
+        inputs = subject.CombatAudioInputs(self.root)
+        with self.assertRaisesRegex(ValueError, 'Input size differs'):
+            inputs.read({**record, 'bytes': len(payload) + 1})
+        inputs.read(record)
+        os.utime(path, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))
+        with self.assertRaisesRegex(ValueError, 'Input changed while reading'):
+            inputs.read(record)
 
     def test_a_path_that_leaves_the_root_is_refused(self):
         for name in ('../outside.bin', 'inputs/../../outside.bin', 'C:/outside.bin', ''):
@@ -174,6 +199,19 @@ class RowSelectorTests(unittest.TestCase):
 
 
 class ActorSoundBundleBuildTests(PreparedBundleFixture):
+    def test_an_input_that_changes_while_the_bundle_is_written_is_refused(self):
+        manifest, payloads, inputs = self.prepared()
+        payload_names, sound = sorted(payloads), self.root / FIRST_SOUND_FOLDER / 'audio.wav'
+
+        class PayloadsThatChangeAnInput(dict):
+            def __getitem__(self, name):
+                if name == payload_names[-1]:
+                    sound.write_bytes(b'changed during the write')
+                return super().__getitem__(name)
+
+        with self.assertRaisesRegex(ValueError, 'Input hash differs: inputs/corpus/cache/10/audio.wav'):
+            subject.write_prepared_bundle(manifest, PayloadsThatChangeAnInput(payloads), inputs, self.output)
+
     def test_an_input_that_changes_after_its_read_and_before_the_prepare_ends_is_refused(self):
         selection_record = subject.selection_record
 

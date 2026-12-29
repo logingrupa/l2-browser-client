@@ -105,6 +105,10 @@ class CombatAudioInputs(Inputs):
     def check_folders_again(self):
         self.plain_folders.clear()
 
+    def require_folders_still_plain(self):
+        for folder in self.plain_folders:
+            refuse_reparse_points(folder)
+
     def unchanged(self):
         self.check_folders_again()
         super().unchanged()
@@ -392,6 +396,7 @@ def write_prepared_bundle(manifest, payloads, inputs, output, *, plan=False, ver
             with path.open('xb') as stream: stream.write(payloads[name])
             written += 1
     inputs.unchanged()
+    inputs.require_folders_still_plain()
     return {'status': status, 'manifestSha256': sha256_hex_digest(payloads['manifest.json']), 'coverage': manifest['coverage'],
             'filesWritten': written, 'sourceInputsUnchanged': True,
             'files': [{'path': name, 'bytes': len(data), 'sha256': sha256_hex_digest(data)} for name, data in sorted(payloads.items())]}
