@@ -14,9 +14,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import cold_move_manifest, move_unreferenced_served_files as served_prune_command
+from native_store import cold_move_manifest, hard_link_name_limit, move_unreferenced_served_files as served_prune_command
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
+from native_store.hard_link_name_limit import TOO_MANY_LINKS_WINDOWS_ERROR
 from support.cold_move_windows import WindowAfterTheFirstCall, cold_root_with_free_bytes
 from native_store.move_unreferenced_served_files import move_unreferenced_served_files, plan_served_prune, run_served_prune_restore
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
@@ -121,6 +122,18 @@ class ServedStorePruneTests(unittest.TestCase):
         restored = run_served_prune_restore(moved['pointer'])
         self.assertEqual(tree_bytes_and_times(self.served_root), before)
         self.assertEqual((restored['relinkedToExistingNames'], link_count(self.old_texture)), (1, 2))
+
+    def test_a_restore_whose_relink_is_refused_with_windows_error_1142_copies_that_name_with_its_bytes_and_time(self):
+        def refuse_the_link_as_too_many_names(source_path, destination_path):
+            raise OSError(None, 'too many names', str(destination_path), TOO_MANY_LINKS_WINDOWS_ERROR)
+
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.served_root)
+        moved = self.move()
+        with patch.object(hard_link_name_limit.os, 'link', refuse_the_link_as_too_many_names):
+            restored = run_served_prune_restore(moved['pointer'])
+        self.assertEqual(tree_bytes_and_times(self.served_root), before)
+        self.assertEqual((restored['relinkedToExistingNames'], restored['copiedAtTheNameLimit'], link_count(self.old_texture)), (0, 1, 1))
 
     def test_a_catalog_that_changes_before_the_move_or_during_the_copy_removes_nothing(self):
         self.simulate_a_cold_volume()

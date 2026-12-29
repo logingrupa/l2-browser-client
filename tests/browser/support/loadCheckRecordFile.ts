@@ -4,6 +4,9 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readLaneOwnership } from "../../../scripts/check-lane-ownership.mjs";
 import { NATIVE_STORE_LANE_CATALOG_SHA256_HEADER } from "../../../src/assets/native/nativeStoreLaneCatalogHeader";
+import {
+  assetPackageManifestSchemaVersions, isAssetPackageManifestSchemaVersion, type AssetPackageManifestSchemaVersion,
+} from "../../../src/assets/package/readAssetPackage";
 
 export type LoadCheckStatus = "pass" | "failed";
 
@@ -12,7 +15,7 @@ export interface LoadCheckRecord {
   readonly status: LoadCheckStatus;
   readonly reason: string | null;
   readonly atRiga: string;
-  readonly assetManifestSchemaVersion: 1 | 2 | null;
+  readonly assetManifestSchemaVersion: AssetPackageManifestSchemaVersion | null;
   readonly walkTrace?: object;
 }
 
@@ -79,8 +82,8 @@ function validateLoadCheckRecord(value: unknown): LoadCheckRecord {
     throw refuse("status must be pass or failed");
   }
   if (typeof atRiga !== "string" || !rigaTimestampPattern.test(atRiga)) throw refuse("atRiga must be ISO 8601 with the Riga offset");
-  if (assetManifestSchemaVersion !== 1 && assetManifestSchemaVersion !== 2 && assetManifestSchemaVersion !== null) {
-    throw refuse("assetManifestSchemaVersion must be 1, 2 or null");
+  if (assetManifestSchemaVersion !== null && !isAssetPackageManifestSchemaVersion(assetManifestSchemaVersion)) {
+    throw refuse(`assetManifestSchemaVersion must be ${assetPackageManifestSchemaVersions.join(", ")} or null`);
   }
   if (walkTrace === undefined) return { key, status, reason, atRiga, assetManifestSchemaVersion };
   if (status !== "failed" || !isPlainObject(walkTrace)) throw refuse("a walk trace is an object on a failed record only");

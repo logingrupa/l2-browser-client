@@ -11,6 +11,7 @@ import json
 import os
 from typing import NamedTuple
 
+from native_store.batch_name_limit import require_batch_name_limit_preflight
 from native_store.build_coverage_report import write_coverage_report
 from native_store.gap_rows import read_gap_rows, sorted_gap_rows, write_gap_rows
 from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
@@ -230,6 +231,7 @@ def batch_free_disk_floor(worker_count):
 def world_batch_preflight(project_root, worker_count):
     def preflight():
         result = require_batch_preflight(project_root, WORLD_LANE_NAME, batch_free_disk_floor(worker_count))
+        require_batch_name_limit_preflight(project_root, WORLD_LANE_NAME)
         run_at_below_normal_priority()
         return {'rigaTime': result['rigaTime'], 'freeBytes': result['freeBytes']}
     return preflight

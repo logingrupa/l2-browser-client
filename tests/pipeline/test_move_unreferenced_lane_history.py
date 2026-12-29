@@ -31,7 +31,7 @@ from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, cold_root
 from support.cold_move_windows import cold_roots_allowed_on_the_ssd_drive_of
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
-from test_merge_lane_store import LANE_MODEL_RECORD, LANE_SCRATCH_FILES, MODEL_VERSION_ONE_RECORD, LaneStoreFixture, relative_resource
+from test_merge_lane_store import LANE_SCRATCH_FILES, MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD, LaneStoreFixture, relative_resource
 
 OLD_MODEL_PAYLOAD = payload_of('old model generation', 7000)
 ORPHAN_ARCHIVE_PAYLOAD = payload_of('archive of a converter target no index record names', 5000)
@@ -99,8 +99,8 @@ class LaneHistoryTestCase(unittest.TestCase):
         write_file(self.actors / 'l2' / served_archive, (self.served_root / served_archive).read_bytes())
         os.link(self.served_root / served_archive, self.actors / 'l2' / 'old' / 'linked-to-the-served-store.l2asset')
         write_file(self.actors / 'l2' / 'coverage.json', COVERAGE_PAYLOAD)
-        os.link(self.lane_stores / 'integration' / 'l2' / relative_resource(LANE_MODEL_RECORD['model']),
-                self.actors / 'l2' / 'old' / 'linked-to-the-union.glb')
+        os.link(self.lane_stores / 'integration' / 'l2' / relative_resource(MODEL_VERSION_THREE_RECORD['archive']),
+                self.actors / 'l2' / 'old' / 'linked-to-the-union.l2asset')
         os.link(write_file(self.temporary_root / 'outside' / 'kept-outside.bin', OUTSIDE_PAYLOAD), self.actors / 'l2' / 'old' / 'linked-outside.bin')
         write_file(self.actors / 'l2' / 'receipt-only' / 'output.bin', RECEIPT_OUTPUT_PAYLOAD)
         self.write_sealed_receipt('armor-mesh__a', 'l2/receipt-only/output.bin')
@@ -180,11 +180,11 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         holders = plan_lane_history(self.lane_checkout)['unreferencedKeptByHolder']
         outside_holders = [holder for holder in holders if holder.startswith('outside the lane stores: ')]
         served_archive_bytes = (self.served_root / relative_resource(MODEL_VERSION_ONE_RECORD['archive'])).stat().st_size
-        union_glb_bytes = (self.lane_stores / 'integration' / 'l2' / relative_resource(LANE_MODEL_RECORD['model'])).stat().st_size
+        union_archive_bytes = (self.lane_stores / 'integration' / 'l2' / relative_resource(MODEL_VERSION_THREE_RECORD['archive'])).stat().st_size
         self.assertEqual((len(outside_holders), holders[outside_holders[0]]), (1, {'files': 1, 'bytes': len(OUTSIDE_PAYLOAD)}))
         self.assertEqual({holder: value for holder, value in holders.items() if holder not in outside_holders}, {
             'public/l2 referenced': {'files': 1, 'bytes': served_archive_bytes, 'recordsBySlice': {'models': 1}, 'heldFilesNoRecordReaches': 0},
-            'integration union referenced': {'files': 1, 'bytes': union_glb_bytes, 'recordsBySlice': {'models': 1}, 'heldFilesNoRecordReaches': 0},
+            'integration union referenced': {'files': 1, 'bytes': union_archive_bytes, 'recordsBySlice': {'models': 1}, 'heldFilesNoRecordReaches': 0},
             'kept with its content folder': {'files': 1, 'bytes': len(LINKED_FOLDER_PAYLOAD)}})
 
     def test_a_move_keeps_every_referenced_file_and_a_restore_brings_the_history_back(self):
@@ -557,16 +557,17 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         write_file(self.world / 'l2' / 'catalog.json', WORLD_CATALOG_BYTES)
         os.link(self.converter / self.folders['stale'] / 'model.glb', self.world / 'l2' / 'old.glb')
 
-    def write_indexed_content_folder(self, label, identity):
+    def write_indexed_content_folder(self, label, identity, identity_in_provenance=False):
         request = {'kind': 'model', 'object': label, 'package': 'fixture'}
         folder_name = sha256_hex(label.encode())
         model_payload = write_file(self.converter / folder_name / 'model.glb', payload_of('content of ' + label, CONTENT_FILE_BYTES)).read_bytes()
-        write_file(self.converter / folder_name / 'provenance.json', json_bytes({
-            'request': request, 'converterSha256': identity['converterSha256'], 'tool': {'sha256': identity['umodelSha256']}}))
+        provenance_identity = {'converterSha256': identity['converterSha256'], 'tool': {'sha256': identity['umodelSha256']}}
+        write_file(self.converter / folder_name / 'provenance.json', json_bytes({'request': request, **(provenance_identity if identity_in_provenance else {})}))
         key = converter_index_key(request, identity['converterSha256'], identity['umodelSha256'], None)
         index_name = ('0' * 64 if label == 'unverified' else key) + '.json'
         write_file(self.converter / 'index' / index_name, json_bytes({'directory': folder_name, 'dependencies': {},
-                                                                     'outputs': {'model.glb': sha256_hex(model_payload)}}))
+                                                                     'outputs': {'model.glb': sha256_hex(model_payload)},
+                                                                     **({} if identity_in_provenance else identity)}))
         return folder_name
 
     def write_npcgrp_bound_content_folder(self, label):
@@ -575,11 +576,11 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         bound_tables = {'decoderSha256': table_decoder_sources_sha256(), 'layouts': {NPCGRP_TABLE_LAYOUT.name: SYNTHETIC_NPCGRP_LAYOUT_IDENTITY}}
         folder_name = sha256_hex(label.encode())
         model_payload = write_file(self.converter / folder_name / 'model.glb', payload_of('content of ' + label, CONTENT_FILE_BYTES)).read_bytes()
-        write_file(self.converter / folder_name / 'provenance.json', json_bytes({
-            'request': request, 'converterSha256': implementation_hash(), 'tool': {'sha256': UMODEL_SHA256}, 'boundTables': bound_tables}))
+        write_file(self.converter / folder_name / 'provenance.json', json_bytes({'request': request, 'boundTables': bound_tables}))
         key = converter_index_key(request, implementation_hash(), UMODEL_SHA256, bound_tables)
         write_file(self.converter / 'index' / (key + '.json'), json_bytes({'directory': folder_name, 'dependencies': {},
-                                                                           'outputs': {'model.glb': sha256_hex(model_payload)}}))
+                                                                           'outputs': {'model.glb': sha256_hex(model_payload)},
+                                                                           'converterSha256': implementation_hash(), 'umodelSha256': UMODEL_SHA256}))
         return folder_name
 
     def index_path_of(self, label):
@@ -598,6 +599,15 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
             'l2': {'files': 1, 'bytesFreed': CONTENT_FILE_BYTES, 'byFolder': {'.': CONTENT_FILE_BYTES}},
             'work/static-mesh-converter': {'files': 3, 'bytesFreed': provenance_bytes + index_bytes,
                                            'byFolder': {'<content folders>': provenance_bytes, 'index': index_bytes}}})
+
+    def test_a_folder_whose_converter_identity_sits_in_its_provenance_is_stale_and_moves_even_when_that_identity_is_current(self):
+        self.simulate_a_cold_volume()
+        legacy = self.write_indexed_content_folder('identity in provenance', {'converterSha256': implementation_hash(), 'umodelSha256': UMODEL_SHA256},
+                                                   identity_in_provenance=True)
+        report = plan_lane_history(self.lane_checkout)['converters']['world/work/static-mesh-converter']
+        self.assertEqual((report['currentFolders'], report['staleFolders'], report['staleFoldersMoved']), (1, 4, 2))
+        self.reviewed_move()
+        self.assertFalse((self.converter / legacy).exists())
 
     def test_a_move_takes_a_stale_folder_with_its_index_record_and_the_lane_names_linked_to_it_and_restores_them(self):
         self.simulate_a_cold_volume()

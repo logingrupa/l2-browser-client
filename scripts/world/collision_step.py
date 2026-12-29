@@ -5,6 +5,7 @@ from typing import NamedTuple
 from native_assets_lib.gltf import json_bytes
 from native_catalog.ue2 import FormatError
 from native_store.canonical_json import canonical_json_bytes
+from native_store.converted_model_store_files import stored_archive_model_glb_bytes
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
@@ -145,7 +146,7 @@ def placement_records(context, actors, membership):
     for actor in live_actors:
         chunk_id, model_id = chunk_by_object.get(actor['object'], (None, None))
         model = models_by_id.get(model_id)
-        glb = (context['storeRoot'] / model['model']['file']).read_bytes() if model else None
+        glb = stored_archive_model_glb_bytes(context['storeRoot'], model['archive']) if model else None
         request = context['requests'].get(actor['staticMesh']['object'])
         decision = decide_placement_collision(actor, context['classEvidence'], model_slot_properties(glb) if glb else None,
                                               static_mesh_selectors(context['mapSources'], request, context['rules']), context['rules'])
@@ -179,7 +180,7 @@ def mover_slot_records(context, movers, rectangles, meshes_by_chunk):
         decisions.append({**decision, 'object': mover['object'], 'exportIndex': mover['exportIndex'], 'chunkId': chunk_id})
         if decision['decision'] != SLOTS_DECISION:
             continue
-        glb = (context['storeRoot'] / mover['model']['file']).read_bytes()
+        glb = stored_archive_model_glb_bytes(context['storeRoot'], mover['archive'])
         chunk_meshes = meshes_by_chunk.setdefault(chunk_id, {})
         for slot in decision['slots']:
             key = ('mover', mover['modelId'], (slot,))

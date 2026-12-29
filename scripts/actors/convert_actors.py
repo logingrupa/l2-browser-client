@@ -24,6 +24,7 @@ from actors.skill_effect_conversion import (SkillEffectConversionRun, convert_sk
 from native_assets import UMODEL, Converter
 from native_catalog.unreal_class_sources import SourcePackages
 from native_catalog.tables import decode_table
+from native_store.batch_name_limit import require_batch_name_limit_preflight
 from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
 from native_store.lane_coverage_refresh import lane_coverage_refreshed_at_exit
 from native_store.share_identical_lane_files import share_identical_files_of_batch_lane
@@ -55,6 +56,7 @@ def require_actors_lane_store_output(project_root, output):
 
 def lane_batch_preflight():
     require_batch_preflight(REPOSITORY_ROOT, LANE_NAME, BATCH_MINIMUM_FREE_BYTES)
+    require_batch_name_limit_preflight(REPOSITORY_ROOT, LANE_NAME)
 
 
 def printed_outcome(outcome):
@@ -170,7 +172,7 @@ def main(argv=None):
         if arguments.print_batch_plan:
             print_batch_plan(client_access)
             return 0
-        require_batch_preflight(REPOSITORY_ROOT, LANE_NAME, BATCH_MINIMUM_FREE_BYTES)
+        lane_batch_preflight()
         run_at_below_normal_priority()
         with lane_batch_lock(lane_work_root(REPOSITORY_ROOT, LANE_NAME)) as held_lane_lock:
             with lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, LANE_NAME):

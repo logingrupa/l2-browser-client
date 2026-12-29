@@ -9,10 +9,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import identical_file_sharing, share_identical_lane_files as sharing_command
+from native_store import hard_link_name_limit, identical_file_sharing, share_identical_lane_files as sharing_command
 from native_store.examined_file_record import ExaminedFileRecordError, examined_file_record_path, read_examined_file_record
 from native_store.file_identity import file_identity
-from native_store.identical_file_sharing import MAXIMUM_NAMES_PER_SHARED_FILE, IdenticalFileSharingError, PlannedLink, planned_links
+from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, TOO_MANY_LINKS_WINDOWS_ERROR, file_id_text
+from native_store.identical_file_sharing import IdenticalFileSharingError, PlannedLink, planned_links
 from native_store.lane_sharing_candidates import SharingCandidate
 from native_store.share_identical_lane_files import share_identical_lane_files, temporary_links_folder
 from native_store.store_paths import StorePathError
@@ -27,6 +28,7 @@ except (ImportError, AttributeError):
     JUNCTION_FACTORY = None
 
 TWIN = payload_of('twin')
+INVALID_FUNCTION_WINDOWS_ERROR = 1
 OTHER = payload_of('other')
 NEVER_SHARED_RELATIVE_PATHS = (
     'l2/catalog.json', 'l2/models/.work/twin.bin', 'l2/models/index/twin.bin', 'l2/models/interprocess-locks/twin.bin',
@@ -35,7 +37,8 @@ NEVER_SHARED_RELATIVE_PATHS = (
     'work/static-mesh-converter/index/twin.json', 'gap-rows/twin.json')
 CONVERTER_SCRATCH_RELATIVE_PATH = 'work/static-mesh-converter/.work/job/twin.png'
 REPORT_KEYS_A_PLAN_SHARES_WITH_A_RUN = ('lanes', 'filesExamined', 'filesSkippedByRule', 'filesHashed', 'sharedNames', 'sharedBytes',
-                                        'sharedBytesByPlace', 'sharedBytesByFileType', 'leftoverLinksRemoved', 'leftoverLinksKept',
+                                        'sharedBytesByPlace', 'sharedBytesByFileType', 'filesNearTheNameLimit', 'leftoverLinksRemoved',
+                                        'leftoverLinksKept',
                                         'scratchJobFoldersRemoved', 'scratchJobFoldersNotRemoved', 'scratchBytesRemoved',
                                         'scratchBytesLeftByLane')
 
@@ -274,6 +277,34 @@ class IdenticalFileSharingTests(SharedLaneTestCase):
         self.assertEqual([link_count(path) for path in paths], [1, 1])
         self.assertEqual(sorted(self.actors_record()), sorted(file_identity(path) for path in paths))
         self.assertEqual(list(temporary_links_folder(self.lanes.lane_folder('actors')).iterdir()), [])
+
+    def test_a_link_refused_with_windows_error_1142_leaves_the_name_at_the_name_limit_and_any_other_link_error_still_raises(self):
+        paths = self.write_twins(3)
+        bytes_before = file_bytes_outside_the_sharing_folders(self.lanes.project)
+
+        def refuse_the_link_with(windows_error):
+            def refuse_the_link(source_path, destination_path):
+                raise OSError(None, 'link refused by the test', str(destination_path), windows_error)
+            return refuse_the_link
+
+        with patch.object(hard_link_name_limit.os, 'link', refuse_the_link_with(TOO_MANY_LINKS_WINDOWS_ERROR)):
+            report = self.share()
+        self.assertEqual((report['sharedNames'], report['filesSkippedByRule'], [link_count(path) for path in paths]),
+                         (0, {'at-the-name-limit': 2}, [1, 1, 1]))
+        self.assertEqual(file_bytes_outside_the_sharing_folders(self.lanes.project), bytes_before)
+        with patch.object(hard_link_name_limit.os, 'link', refuse_the_link_with(INVALID_FUNCTION_WINDOWS_ERROR)):
+            with self.assertRaisesRegex(OSError, 'link refused by the test'):
+                self.share()
+        self.assertEqual([link_count(path) for path in paths], [1, 1, 1])
+
+    def test_a_plan_and_a_run_list_the_files_near_the_name_limit_with_the_names_they_hold_after_the_run(self):
+        paths = self.write_twins(3)
+        with patch.object(hard_link_name_limit, 'NAMES_NEAR_THE_NAME_LIMIT', 3):
+            plan = self.share(plan_only=True)
+            report = self.share()
+        kept = os.stat(paths[0])
+        expected = [{'fileId': file_id_text(kept.st_dev, kept.st_ino), 'names': 3, 'firstName': 'actors/l2/models/twin-0000.bin'}]
+        self.assertEqual((plan['filesNearTheNameLimit'], report['filesNearTheNameLimit'], link_count(paths[0])), (expected, expected, 3))
 
     def test_the_cap_counts_the_names_on_disk_also_those_outside_the_surveyed_lane(self):
         with patch.object(identical_file_sharing, 'MAXIMUM_NAMES_PER_SHARED_FILE', 6):

@@ -19,7 +19,7 @@ from native_store.catalog_writer import empty_store_catalog
 from native_store.merge_lane_store import lane_record_changes
 from native_store.restore_served_store import RestoreServedStoreRefusedError, rebuild_served_store_from_lane
 from native_store.verified_file_writes import CatalogWriteError, sha256_hex
-from test_merge_lane_store import LANE_MODEL_RECORD, LaneStoreFixture, relative_resource, snapshot_tree, write_file
+from test_merge_lane_store import MODEL_VERSION_THREE_RECORD, LaneStoreFixture, relative_resource, snapshot_tree, write_file
 
 
 def file_bytes(root):
@@ -52,14 +52,14 @@ class RestoreServedStoreTests(unittest.TestCase):
         self.assertEqual({relative for relative in restored if relative != 'catalog.json'},
                          {relative_resource(path) for path in self.fixture.lane_files})
         (self.target_root / 'catalog.json').unlink()
-        (self.target_root / relative_resource(LANE_MODEL_RECORD['model'])).unlink()
+        (self.target_root / relative_resource(MODEL_VERSION_THREE_RECORD['archive'])).unlink()
         second = self.restore()
         self.assertEqual(file_bytes(self.target_root), restored)
-        self.assertEqual((second['filesToRestore'], second['filesAlreadyInPlace'], second['filesWritten']), (1, 1, 2))
+        self.assertEqual((second['filesToRestore'], second['filesAlreadyInPlace'], second['filesWritten']), (1, 0, 2))
 
     def test_a_plan_writes_nothing_and_counts_the_files_to_restore(self):
         report = self.restore(plan_only=True)
-        self.assertEqual((report['planOnly'], report['filesToRestore'], report['filesAlreadyInPlace']), (True, 2, 0))
+        self.assertEqual((report['planOnly'], report['filesToRestore'], report['filesAlreadyInPlace']), (True, 1, 0))
         self.assertNotIn('filesWritten', report)
         self.assertEqual(file_bytes(self.target_root), {})
 
@@ -78,7 +78,7 @@ class RestoreServedStoreTests(unittest.TestCase):
         self.assertEqual(file_bytes(self.target_root), {})
 
     def test_a_corrupt_lane_file_is_refused_before_any_write(self):
-        write_file(self.lane_root / relative_resource(LANE_MODEL_RECORD['model']), b'a flipped lane file')
+        write_file(self.lane_root / relative_resource(MODEL_VERSION_THREE_RECORD['archive']), b'a flipped lane file')
         with self.assertRaisesRegex(CatalogWriteError, 'pinned store file SHA-256 differs from its pin'):
             self.restore()
         self.assertEqual(file_bytes(self.target_root), {})
@@ -91,7 +91,7 @@ class RestoreServedStoreTests(unittest.TestCase):
         self.assertEqual(snapshot_tree(self.target_root), snapshot)
 
     def test_a_served_file_with_other_bytes_at_a_pinned_path_is_refused_and_kept(self):
-        stale_path = self.target_root / relative_resource(LANE_MODEL_RECORD['model'])
+        stale_path = self.target_root / relative_resource(MODEL_VERSION_THREE_RECORD['archive'])
         write_file(stale_path, b'bytes another build left here')
         with self.assertRaisesRegex(CatalogWriteError, '^Existing immutable store file differs; preserved: '):
             self.restore()

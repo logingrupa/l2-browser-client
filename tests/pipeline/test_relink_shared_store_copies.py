@@ -14,9 +14,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import relink_shared_store_copies as relinking_command
+from native_store import hard_link_name_limit, relink_shared_store_copies as relinking_command
 from native_store.examined_file_record import write_examined_file_record
 from native_store.file_identity import file_identity
+from native_store.hard_link_name_limit import file_id_text
 from native_store.identical_file_sharing import IdenticalFileSharingError
 from native_store.relink_shared_store_copies import relink_shared_store_copies
 from support.shared_lane_fixture import SHARED_FILE_BYTES, file_number, hold_file_open_without_sharing, link_count, payload_of, write_file
@@ -58,6 +59,16 @@ class SharedStoreCopyRelinkingTests(unittest.TestCase):
         self.assertEqual((file_number(shared_file), link_count(lane_file), shared_file.read_bytes()), (file_number(lane_file), 2, ARCHIVE))
         second_run = self.relink()
         self.assertEqual((second_run['namesAlreadyOneFile'], second_run['filesHashed'], second_run['relinkedNames']), (1, 0, 0))
+
+    def test_a_plan_and_a_run_list_the_lane_files_near_the_name_limit_with_the_names_they_hold_after_the_run(self):
+        lane_file = self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)
+        self.write_shared_store_file(ARCHIVE_RELATIVE, ARCHIVE)
+        with patch.object(hard_link_name_limit, 'NAMES_NEAR_THE_NAME_LIMIT', 2):
+            plan = self.relink(plan_only=True)
+            run = self.relink()
+        lane_status = os.stat(lane_file)
+        expected = [{'fileId': file_id_text(lane_status.st_dev, lane_status.st_ino), 'names': 2, 'firstName': 'actors/l2/' + ARCHIVE_RELATIVE}]
+        self.assertEqual((plan['filesNearTheNameLimit'], run['filesNearTheNameLimit']), (expected, expected))
 
     def test_copies_with_other_bytes_or_another_size_stay_apart_and_unpaired_or_small_files_are_not_examined(self):
         for relative, lane_payload, shared_payload in (('models/other-bytes.bin', ARCHIVE, OTHER), ('models/other-size.bin', ARCHIVE, ARCHIVE + b'x'),

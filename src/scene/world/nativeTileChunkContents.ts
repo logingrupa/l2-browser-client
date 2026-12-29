@@ -113,7 +113,8 @@ export async function loadChunkTerrain(scene: Scene, chunk: NativeTileChunkManif
   return { container, terrain, bytes: bytes.byteLength, meshes };
 }
 
-export async function loadTileModelTemplate(scene: Scene, model: NativeTileChunkModel, signal: AbortSignal): Promise<AssetContainer> {
+export async function loadTileModelTemplate(scene: Scene, model: Pick<NativeTileChunkModel, "id" | "archive" | "archiveSha256">, signal: AbortSignal):
+  Promise<AssetContainer> {
   const archive = await fetchVerifiedNativeResource(model.archive, model.archiveSha256, signal);
   if (archive.byteLength > assetPackageLimits.archiveBytes) throw new Error(`Native tile model archive exceeds ${assetPackageLimits.archiveBytes} bytes: ${model.id}`);
   const asset = await readAssetPackage(archive);

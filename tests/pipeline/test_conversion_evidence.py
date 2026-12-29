@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+import native_assets
 from native_assets_lib import conversion_evidence
 from native_assets_lib.conversion_evidence import EXPORT_MANIFEST_NAME, write_conversion_evidence
 from native_assets_lib.gltf import safe_name
@@ -54,6 +56,26 @@ class ConversionEvidenceTests(unittest.TestCase):
         for relative_path in RETAINED_PATHS:
             self.assertEqual((evidence / relative_path).read_bytes(), WORK_FILES[relative_path])
 
+    def test_retained_files_move_out_of_the_work_folder_with_one_name_and_the_export_bytes(self):
+        self.write_work_files()
+        evidence = self.base / 'evidence'
+        write_conversion_evidence(self.work, evidence, UMODEL_SHA256)
+        self.assertEqual(files_under(self.work), sorted(set(WORK_FILES) - RETAINED_PATHS))
+        for relative_path in RETAINED_PATHS:
+            self.assertEqual(((evidence / relative_path).read_bytes(), os.stat(evidence / relative_path).st_nlink), (WORK_FILES[relative_path], 1))
+
+    def test_a_retained_file_whose_bytes_change_in_the_move_is_refused(self):
+        self.write_work_files()
+        replace_file = os.replace
+
+        def replace_and_change_the_texture(source, destination):
+            replace_file(source, destination)
+            if Path(destination).name == 'diffuse.png':
+                Path(destination).write_bytes(b'changed in the move')
+
+        with patch.object(conversion_evidence.os, 'replace', replace_and_change_the_texture), self.assertRaisesRegex(ValueError, 'after the move'):
+            write_conversion_evidence(self.work, self.base / 'evidence', UMODEL_SHA256)
+
     def test_export_manifest_records_every_work_file_sorted_by_casefolded_path(self):
         self.write_work_files()
         evidence = self.base / 'evidence'
@@ -79,6 +101,7 @@ class ConversionEvidenceTests(unittest.TestCase):
         self.write_work_files()
         first, second = self.base / 'first', self.base / 'second'
         write_conversion_evidence(self.work, first, UMODEL_SHA256)
+        self.write_work_files()
         write_conversion_evidence(self.work, second, UMODEL_SHA256)
         self.assertEqual((first / EXPORT_MANIFEST_NAME).read_bytes(), (second / EXPORT_MANIFEST_NAME).read_bytes())
 
@@ -106,6 +129,30 @@ class ConverterEvidenceTests(LockedSourceTestCase):
         self.assertEqual(files_under(evidence), [EXPORT_MANIFEST_NAME])
         self.assertEqual(json.loads((evidence / EXPORT_MANIFEST_NAME).read_bytes()),
                          {'schemaVersion': 1, 'umodelSha256': self.umodel_sha256, 'files': []})
+
+    def converter_scratch_entries(self, converter):
+        return sorted(path.relative_to(converter.output / '.work').as_posix() for path in (converter.output / '.work').rglob('*'))
+
+    def test_a_successful_conversion_leaves_the_converter_scratch_folder_empty(self):
+        converter = self.create_converter(self.trees.conversion_root)
+        converter.convert(MEDIA_REQUEST)
+        self.assertEqual(self.converter_scratch_entries(converter), [])
+
+    def test_a_conversion_into_a_content_folder_that_already_exists_also_removes_its_job_folder(self):
+        converter = self.create_converter(self.trees.conversion_root)
+        first = converter.convert(MEDIA_REQUEST)
+        with patch.object(native_assets, 'implementation_hash', return_value=hashlib.sha256(b'an edited converter source closure').hexdigest()):
+            second = converter.convert(MEDIA_REQUEST)
+        self.assertEqual((second['cacheHit'], second['sha256'], self.converter_scratch_entries(converter)), (False, first['sha256'], []))
+
+    def test_a_failed_conversion_keeps_its_job_folder_with_the_failure_text(self):
+        converter = self.create_converter(self.trees.conversion_root)
+        with patch.object(native_assets, 'decode_native_audio', side_effect=ValueError('the decoder refused the sample')):
+            with self.assertRaisesRegex(ValueError, 'the decoder refused the sample'):
+                converter.convert(MEDIA_REQUEST)
+        [job_folder] = (converter.output / '.work').iterdir()
+        self.assertEqual([path.name for path in job_folder.iterdir()], ['failure.txt'])
+        self.assertEqual((job_folder / 'failure.txt').read_text(encoding='utf-8'), 'the decoder refused the sample')
 
 
 if __name__ == '__main__':

@@ -16,8 +16,8 @@ from world.mover_class_defaults import MOVER_CLASS, MOVER_CLASS_UNIT_KEY, mover_
 from world.mover_records import MoverUnsupportedError, read_mover_actor
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
 from world.static_collision_sources import COLLISION_RULES_PATH, decide_placement_collision, load_collision_rules, model_slot_properties, static_mesh_selectors
-from world.static_mesh_step import (ConvertedStaticMesh, vertex_stream_gap_rows, model_sort_key, static_mesh_outcomes,
-                                    write_static_mesh_store_files)
+from world.static_mesh_step import (ConvertedStaticMesh, converted_static_mesh_glb_bytes, vertex_stream_gap_rows, model_sort_key,
+                                    static_mesh_outcomes, write_static_mesh_store_files)
 from world.error_detail import conversion_failure_reason
 from world.static_placement import read_class_evidence
 from world.world_lane_names import WORLD_LANE_NAME
@@ -26,7 +26,7 @@ from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_json_resource import write_tile_json_resource
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 
-MOVER_STEP_ALGORITHM_VERSION = 3
+MOVER_STEP_ALGORITHM_VERSION = 4
 MOVER_STEP_NAME = 'movers'
 MOVERS_PRODUCT_NAME = 'movers.json'
 TILE_MOVERS_KIND = 'native-tile-movers'
@@ -152,31 +152,27 @@ def mesh_requests(read_movers):
     return [requests[name] for name in sorted(requests, key=lambda name: (name.casefold(), name))]
 
 
-def model_glb(outcome):
-    model_file = outcome.model_record['model']['file']
-    return outcome.store_files[model_file.casefold()].payload
-
-
 def tile_mover_entry(mover, collision):
     return {**{field: mover.record[field] for field in TILE_MOVER_FIELDS}, 'exportIndex': mover.item['exportIndex'], 'collision': collision}
 
 
 def mover_collision(mover, actor, class_evidence, outcome, sources, rules):
     request = {'package': mover.mesh_source['package'], 'object': mover.mesh_source['object']}
-    decision = decide_placement_collision(actor, class_evidence, model_slot_properties(model_glb(outcome)), static_mesh_selectors(sources, request, rules), rules)
+    decision = decide_placement_collision(actor, class_evidence, model_slot_properties(converted_static_mesh_glb_bytes(outcome)),
+                                          static_mesh_selectors(sources, request, rules), rules)
     return {'decision': decision['decision'], 'slots': decision['slots'], 'evidence': decision['evidence']}
 
 
 def tile_model_entry(model_record):
     return {'id': model_record['id'], 'sourceObject': model_record['sourceObject'],
-            **{part: {'resource': '/l2/' + model_record[part]['file'], 'sha256': model_record[part]['sha256'], 'bytes': model_record[part]['bytes']}
-               for part in ('archive', 'model')}}
+            'archive': {'resource': '/l2/' + model_record['archive']['file'], 'sha256': model_record['archive']['sha256'],
+                        'bytes': model_record['archive']['bytes']}}
 
 
 def product_mover_entry(mover, collision, model_record):
     location = mover.record['resolvedProperties']['Location']['value']
     return {'id': mover.record['id'], 'object': mover.item['object'], 'exportIndex': mover.item['exportIndex'], 'modelId': model_record['id'],
-            'model': model_record['model'], 'origin': [location[axis] for axis in 'XYZ'], 'closedSourceRows': mover.source_rows['closed'],
+            'archive': model_record['archive'], 'origin': [location[axis] for axis in 'XYZ'], 'closedSourceRows': mover.source_rows['closed'],
             'openSourceRows': mover.source_rows['open'], 'collision': collision}
 
 

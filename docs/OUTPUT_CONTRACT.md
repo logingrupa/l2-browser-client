@@ -10,44 +10,70 @@ and [PORT_SCOPE.md](PORT_SCOPE.md). Pipeline details:
 
 | Entry kind | What it holds | Limits and checks |
 | --- | --- | --- |
-| `.l2asset` packages | One converted model, texture or sound: `asset.json`, the primary payload (`model.glb`, `texture.png`, `audio.wav` or `audio.ogg`), `provenance.json` and sidecars | ZIP_STORED only, at most 128 MiB per archive, 96 MiB per payload, 256 entries. `asset.json` lists every other file with its SHA-256, byte length and MIME type; readers refuse unlisted, missing or changed files. `provenance.json` keeps the detailed evidence (request, dependencies with hashes, tool pin, format pins). |
+| `.l2asset` packages | One converted model, texture or sound: `asset.json`, the primary payload (`model.glb`, `texture.png`, `audio.wav` or `audio.ogg`), `provenance.json` and sidecars | ZIP_STORED only, at most 128 MiB per archive, 96 MiB per payload, 256 entries. `asset.json` lists every other file with its SHA-256, byte length and MIME type; readers refuse unlisted, missing or changed files. `provenance.json` (schemaVersion 2) keeps the detailed evidence: request, source, dependencies with hashes, format pins, metadata and bound tables. Neither file holds a converter, tool or host field. |
 | Hash-pinned JSON manifests | Map sections, movers, NPC and player profiles, animation, combat and world audio, effect components | Each manifest references only hash-addressed files under `/l2/<kind>/<sha>/` and carries the same provenance block. The catalog pins each manifest by SHA-256 and byte length. |
 
 World tiles are not repacked into `.l2asset` packages: a section's geometry,
 textures and placements exceed the 128 MiB archive limit, so sections stay
 hash-pinned JSON manifests.
 
-## asset.json v2 fields
+## asset.json v3 fields
 
-`scripts/native_assets_lib/asset_manifest.py` builds and validates v2.
+`scripts/native_assets_lib/asset_manifest.py` builds v3 and validates v1 to v3.
 `build_asset_manifest` is the only writer; `require_supported_asset_manifest`
-is the Python validator and `readAssetPackage` is the browser validator.
+is the Python validator and `readAssetPackage` is the browser validator. A v3
+package with `source.path` or `converterVersion` is refused. v2 packages, which
+carry both, are still read until the reseal replaces them.
 
 | Field | Value | Derived from |
 | --- | --- | --- |
-| `schemaVersion` | `2` | Constant of the writer |
+| `schemaVersion` | `3` | `ASSET_MANIFEST_VERSION` |
 | `id`, `name` | `interlude:<object>`, `<object>` | Selected export, or the media path for loose audio |
 | `kind` | `model`, `texture` or `audio` | Conversion request |
 | `source.edition`, `package`, `object`, `sha256` | Source identity | Package bytes read through the reference client guard |
-| `source.path` | `{ host, absolutePath }` | `socket.gethostname()` (upper case) and the resolved POSIX path of the primary package |
 | `clientBuild.referenceTreeLockSha256` | 64 hex | SHA-256 of `json_bytes` of the parsed `recipes/reference-client-tree.lock.json` |
 | `clientBuild.engineDllSha256` | 64 hex | The lock's `system/Engine.dll` record, which must be class `equal` and match the converted root's own `system/Engine.dll` |
-| `converterVersion` | 64 hex | `implementation_hash()`: the source closure SHA-256 of `scripts/native_assets.py` |
 | `coordinates` | Models only, see below | `asset_coordinates_record(SOURCE_TO_GLTF, 100)` |
 | `model`, `image` or `audio` | `{ file, ... }` | Primary payload name; models add `nativeMaterialGraph` and `nativeSkinAdapter` when present |
 | `files` | Path, SHA-256, bytes, MIME per payload | Hashes of the written payloads |
 | `limitations`, `animationEvents` | Lists | Converter findings and native notify events |
 
 The writer refuses when the reference lock is missing, so no package carries
-an invented `clientBuild` or `converterVersion`.
+an invented `clientBuild`.
+
+## Converter index record
+
+`Converter.convert` writes `index/<key>.json` beside the content folders, where
+`<key>` is `converter_index_key(request, implementation_hash(), UMODEL_SHA256,
+boundTables)`. The record sits outside the archive and holds:
+
+| Field | Value |
+| --- | --- |
+| `directory` | The content folder, the SHA-256 of `asset.l2asset` |
+| `dependencies` | Client-relative source paths and their SHA-256 |
+| `outputs` | SHA-256 of `asset.json`, `asset.l2asset`, `provenance.json` and each payload |
+| `converterSha256` | `implementation_hash()` |
+| `umodelSha256` | `UMODEL_SHA256` |
+| `sourcePath` | Client-relative path of the primary package or media file |
+
+No host name or absolute path is written anywhere.
+
+A converter edit changes index keys, index records and receipts. It never changes archive bytes.
+An effect bundle `manifest.json`, served as `source-bundle/<sha>.json`, holds no tool pins: `converterSha256`, `umodelSha256` and the other
+tool pins live only in its `receipt.json`.
 
 `implementation_hash()` hashes the source closure of `native_assets`
 (`scripts/native_store/converter_source_closure.py`): every module it imports,
 every scripts file a string of it names (PowerShell, node and Python tools),
 CRLF read as LF. An edit of any of them changes every request key and unit
-fingerprint that holds it. A unit ledger adds the closure SHA-256 of its own
-step (`scripts/native_store/step_source_modules.py`) to each fingerprint and
-receipt.
+fingerprint that holds it, so every conversion runs again. The archive is
+deterministic and an existing content folder is kept, so the run publishes a
+new index record next to the same folder. A unit ledger adds the closure
+SHA-256 of its own step (`scripts/native_store/step_source_modules.py`) to
+each fingerprint and receipt. World audio holds no converter field; its step
+closure reaches `native_assets` through `world.exact_sound_sources`, which
+`tests/pipeline/test_world_audio_step.py` checks. World sound records name
+their WAV and source package and no archive.
 
 ## Units and handedness per route
 
@@ -115,12 +141,17 @@ differ.
 `/l2/catalog.json` is schemaVersion 1. Its slices are `models`, `textures`,
 `sections`, `movers`, `npcProfiles`, `playerProfiles`, `animationAudio`,
 `combatAudio`, `worldAudio`, `effectComponents`, `tiles`, `tables` and
-`windows`. A model record that the npc, item and character batches write
-(through `scripts/native_store/converted_model_store_files.py`) carries
+`windows`. A model record that the npc, item and character batches and
+`scripts/stage_native_runtime.py` write (through `scripts/native_store/converted_model_store_files.py`) carries
 exactly its `MODEL_RECORD_FIELD_NAMES`: `id`, `assetId`,
-`source`, `archive` (`/l2/<archiveSha256>/asset.l2asset`), `archiveSha256`,
-`model`, `modelSha256` and `nativeSkinAdapter`, plus the served fields of its
-request (an armor record adds `armorMeshType`). It holds no `limitations`:
+`source` (the archive `source`, with no path from v3 on), `archive` (`/l2/<archiveSha256>/asset.l2asset`), `archiveSha256`
+and `nativeSkinAdapter`, plus the served fields of its
+request (an armor record adds `armorMeshType`). The archive is the only
+store file of a converted model: no `model.glb` is served beside it, and
+every reader takes the glb from the archive (Python through
+`stored_archive_model_glb_bytes`, the runtime through `readAssetPackage`).
+Tile mover models pin only their `archive`. The frozen `map-section-models`
+archives keep their old `model` pin until the section route retires. It holds no `limitations`:
 they live only in the pinned archive `asset.json`. A stored model record is
 reused only when it holds exactly that field set and its `archiveSha256`
 equals the sealed receipt output (`stored_model_record_is_current`); older
@@ -308,7 +339,7 @@ A lane store reuses the shared store prefixes exactly:
 
 | Prefix | What sits there |
 | --- | --- |
-| `<archiveSha256>/` | Model and texture archives: `asset.l2asset` with `model.glb` or `texture.png` beside it, no kind prefix |
+| `<archiveSha256>/` | Model and texture archives: `asset.l2asset`, with `texture.png` beside a texture archive and nothing beside a model archive, no kind prefix |
 | `maps/<manifestSha256>/map-section-runtime/` | Section runtime manifests (`manifest.json`) |
 | `npc-profiles/<sha>/`, `player-profiles/<sha>/` | NPC and player profiles |
 | `world-audio/<sha>/`, `animation-audio/<sha>/`, `combat-audio/<sha>/`, `step-sounds/<sha>/` | Audio bundles |
@@ -563,7 +594,7 @@ counts (schema 2).
 ## Golden fixtures
 
 `tests/fixtures/golden/` holds synthetic fixtures with no Lineage II bytes:
-`model-v1.l2asset`, `model-v2.l2asset`, `audio-v2.l2asset`, a synthetic
+`model-v1.l2asset`, `model-v3.l2asset`, `audio-v3.l2asset`, a synthetic
 `reference-client-tree.lock.json` (the fixture `clientBuild` source) and
 `l2/catalog.json` (two models, one skill effect component, section
 `map-00-00-section`, tile `00_00`, table `syntheticfixture` and window
@@ -597,11 +628,10 @@ regenerates into a temp folder and compares every file;
 `tests/unit/assetPackageContract.test.ts` checks each pin before it reads a
 fixture.
 
-## Transition from v1
+## Transition between versions
 
-The staged store in `public/l2` is v1. Converters write v2 from plan 01-12 on.
-Until the integration thread restages `public/l2` to v2 from the main
-checkout, `readAssetPackage.ts`, `nativePowerStrikeSource.ts` and
-`asset_manifest.py` accept both v1 and v2. After that restage, v1 acceptance is
-deleted from all three (tracked under Needs Human in
-[.planning/STATE.md](../.planning/STATE.md)).
+Converters write v3 from plan 74 on, and a lane merge takes only v3 archives
+(`require_current_version_lane_archives` in `merge_lane_store.py`). Until the
+reseal replaces every v1 and v2 archive, `readAssetPackage.ts`,
+`asset_manifest.py` and the load-check records accept v1 to v3. The count of
+v1 archives left after that reseal sets when v1 and v2 reading is deleted.

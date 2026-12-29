@@ -36,7 +36,6 @@ class RuntimeStagingFixture(unittest.TestCase):
             'files': [{'path': name, 'bytes': len(data), 'sha256': sha(data)} for name, data in payloads.items()]}
         self.archive = archive_bytes(self.asset, payloads)
         self.archive_hash = sha(self.archive)
-        self.model_glb = payloads['model.glb']
         self.character_path = 'models/' + self.archive_hash + '/asset.l2asset'
         self.write(self.migration / self.character_path, self.archive)
         self.coverage = {'sourceHost': 'IMPORTA-PC', 'sourceManifestSha256': 'b' * 64, 'acceptanceSha256': 'c' * 64, 'jobs': [

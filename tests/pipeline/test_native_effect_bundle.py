@@ -293,6 +293,19 @@ class ReceiptTests(unittest.TestCase):
         self.assertFalse(bundle.migrate_effect_bundle(self.client, revised, self.output)['cacheHit'])
         self.assertEqual(self.calls, 3)
 
+    def test_a_converter_only_change_rebuilds_and_keeps_the_served_manifest_bytes(self):
+        first = bundle.migrate_effect_bundle(self.client, recipe(), self.output)
+        self.pins['converterSha256'] = 'another converter'
+        changed = bundle.migrate_effect_bundle(self.client, recipe(), self.output)
+        self.assertEqual((changed['cacheHit'], changed['sha256'], self.calls), (False, first['sha256'], 2))
+        manifest_path = self.output / 'manifest.json'
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        self.assertNotIn('tools', manifest)
+        self.assertEqual(json.loads((self.output / 'receipt.json').read_text(encoding='utf-8'))['tools'], self.pins)
+        manifest_path.write_bytes(bundle.json_bytes({**manifest, 'tools': self.pins}))
+        with self.assertRaisesRegex(FormatError, 'manifest holds tool pins; only its receipt holds them'):
+            bundle.verify_effect_bundle(self.client, self.output)
+
     def test_manifest_corruption_and_path_escape_are_rejected(self):
         bundle.migrate_effect_bundle(self.client, recipe(), self.output)
         manifest_path = self.output / 'manifest.json'

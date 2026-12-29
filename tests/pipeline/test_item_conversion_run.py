@@ -84,8 +84,7 @@ class RefusingItemRun(SyntheticItemRun):
 def synthetic_model_store_files_and_record(record_id, archive_path):
     archive_sha256 = hashlib.sha256(Path(archive_path).read_bytes()).hexdigest()
     record = {'id': record_id, 'assetId': record_id, 'source': {'object': 'LineageWeapons.small_sword_m00_wp'},
-              'archive': f'/l2/{archive_sha256}/asset.l2asset', 'archiveSha256': archive_sha256,
-              'model': f'/l2/{archive_sha256}/model.glb', 'modelSha256': 'a' * 64, 'nativeSkinAdapter': None}
+              'archive': f'/l2/{archive_sha256}/asset.l2asset', 'archiveSha256': archive_sha256, 'nativeSkinAdapter': None}
     if record.keys() != MODEL_RECORD_FIELD_NAMES:
         raise AssertionError(f'the synthetic model record holds {sorted(record)}, not the builder field names')
     return {}, record

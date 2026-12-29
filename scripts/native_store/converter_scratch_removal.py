@@ -4,17 +4,16 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 from typing import NamedTuple
 
 from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP, SOURCE_BUNDLE_FOLDER
 from native_store.interprocess_lock import LANE_WORK_FOLDER_NAME
 from native_store.lane_sharing_candidates import CONVERTER_INDEX_FOLDER_NAME, UNIT_FOLDER_NAME_SEPARATOR, directory_entries, lane_converter_folders
+from native_store.scratch_folder_removal import REMOVING_SCRATCH_FOLDER_SUFFIX, folder_under_its_removing_name, remove_scratch_folder
 from native_store.store_paths import is_reparse_entry
 from native_store.unit_ledger import RUNNING_MARKER_NAME, SEAL_RECORD_NAME
 
 CONVERTER_SCRATCH_FOLDER_NAME = '.work'
-REMOVING_SCRATCH_FOLDER_SUFFIX = '.removing'
 BUNDLE_SCRATCH_FOLDER_NAMES = (CONVERTER_SCRATCH_FOLDER_NAME, CONVERTER_SCRATCH_FOLDER_NAME + REMOVING_SCRATCH_FOLDER_SUFFIX)
 STEPS_WHOSE_SEALED_UNITS_NEVER_READ_THEIR_BUNDLE_SCRATCH = (SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP)
 CONVERTER_CONTENT_FOLDER_NAME_PATTERN = re.compile(r'[0-9a-f]{64}')
@@ -107,22 +106,6 @@ def folder_file_bytes(folder):
 
 def scratch_folder_bytes(scratch_folders):
     return sum(folder_file_bytes(scratch_folder) for scratch_folder in scratch_folders)
-
-
-def folder_under_its_removing_name(scratch_folder):
-    return scratch_folder if scratch_folder.name.endswith(REMOVING_SCRATCH_FOLDER_SUFFIX) else scratch_folder.with_name(
-        scratch_folder.name + REMOVING_SCRATCH_FOLDER_SUFFIX)
-
-
-def remove_scratch_folder(scratch_folder):
-    removing_folder = folder_under_its_removing_name(scratch_folder)
-    try:
-        if removing_folder != scratch_folder:
-            os.rename(scratch_folder, removing_folder)
-        shutil.rmtree(removing_folder)
-    except OSError:
-        return False
-    return True
 
 
 def lane_scratch_removal(lane_folder, lane_scratch_is_removed, plan_only):

@@ -54,9 +54,7 @@ class ConverterRequestLockTests(unittest.TestCase):
         converter = mock.Mock()
         store_files = {}
         add_store_file(store_files, 'a/asset.l2asset', b'archive')
-        add_store_file(store_files, 'a/model.glb', b'model')
-        record = {'assetId': 'rock', 'source': {'object': 'Rock.Rock_S'}, 'archive': '/l2/a/asset.l2asset', 'archiveSha256': 'a' * 64,
-                  'model': '/l2/a/model.glb', 'modelSha256': 'b' * 64}
+        record = {'assetId': 'rock', 'source': {'object': 'Rock.Rock_S'}, 'archive': '/l2/a/asset.l2asset', 'archiveSha256': 'a' * 64}
         with mock.patch.object(static_mesh_step, 'convert_under_request_lock', return_value={'file': 'converted/asset.l2asset'}) as request_lock, \
                 mock.patch.object(static_mesh_step, 'converted_model_store_files_and_record', return_value=(store_files, record)) as store_record:
             converted = static_mesh_step.convert_static_mesh(converter, {'package': 'staticmeshes/Rock.usx', 'object': 'Rock.Rock_S', 'reference': 'x'})
@@ -77,11 +75,12 @@ class ConverterRequestLockTests(unittest.TestCase):
                     'encodedAudioUnchanged': True, 'nativeExportIndex': 3, 'nativePayloadSha256': hashlib.sha256(audio).hexdigest()}}))
                 archive.writestr('audio.wav', audio)
             with mock.patch.object(exact_sound_sources, 'convert_under_request_lock', return_value={'file': str(archive_path)}) as request_lock, \
-                    mock.patch.object(exact_sound_sources, 'verify_archive', return_value={'sha256': 'b' * 64}):
+                    mock.patch.object(exact_sound_sources, 'verify_archive', return_value={'sha256': 'b' * 64}) as verify:
                 converted = exact_sound_sources.convert_exact_sound(converter, resolved)
         request_lock.assert_called_once_with(converter, request)
+        verify.assert_called_once_with(archive_path)
         converter.convert.assert_not_called()
-        self.assertEqual((converted.wav, converted.archive_sha256), (audio, 'b' * 64))
+        self.assertEqual(converted.wav, audio)
 
     def test_a_minimap_texture_conversion_goes_through_the_request_lock(self):
         converter = mock.Mock()

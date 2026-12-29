@@ -129,7 +129,7 @@ def adapter_pins(name):
         actual = digest(tool.read_bytes())
         require(actual == native_assets.UMODEL_SHA256, 'UModel differs from pinned converter tool')
         result['tool:UEViewer-UModel-build1590'] = actual
-        files.add('scripts/native_assets.py')
+        files.update(('scripts/native_assets.py', 'scripts/native_store/converter_cache_identity.py'))
     if name in ADAPTERS_THAT_DECODE_RECIPE_BOUND_TABLES:
         from native_store.converter_source_closure import process_converter_sources_sha256
         result['fingerprint:recipe-bound-tables'] = process_converter_sources_sha256((RECIPE_BOUND_TABLES_MODULE,))
@@ -205,15 +205,23 @@ def _checked_files(output, descriptors):
     return result
 
 
-def _asset(output, relative, pins, dependencies, expected_request=None):
+def _index_records_naming(archive_path):
+    folder = archive_path.parent
+    return [record for record in (read_json(path) for path in sorted((folder.parent / 'index').glob('*.json')))
+            if isinstance(record, dict) and record.get('directory') == folder.name]
+
+
+def _asset(output, relative, converter_identities, pins, dependencies, expected_request=None):
     import native_assets
+    from native_store.converter_cache_identity import holds_this_checkout_converter_identity
+    require(any(holds_this_checkout_converter_identity(identity) for identity in converter_identities),
+            'Asset converter identity differs from this checkout: ' + relative)
     archive_path = child(output, relative)
     checked = native_assets.verify_archive(archive_path)
     manifest = read_json(archive_path.parent / 'asset.json')
     provenance = read_json(archive_path.parent / 'provenance.json')
     require(manifest.get('kind') in ('model', 'texture', 'audio') and manifest.get('id') == checked['id'], 'Invalid asset kind/identity')
-    require(provenance.get('source') == manifest.get('source') and provenance.get('converterSha256') == native_assets.implementation_hash()
-            and provenance.get('tool', {}).get('sha256') == native_assets.UMODEL_SHA256, 'Asset converter/source provenance differs')
+    require(provenance.get('source') == manifest.get('source'), 'Asset source provenance differs')
     if expected_request is not None:
         require(provenance.get('request') == expected_request and manifest['kind'] == expected_request.get('kind'), 'Asset request/kind differs')
     _dependencies(provenance['dependencies'], pins, dependencies)
@@ -241,7 +249,7 @@ def _assets(job, output, source_root, pins, project_root):
                 'Asset cache index lacks required products')
         _checked_files(Path(output) / directory, record['outputs'])
         _dependencies(record['dependencies'], pins, dependencies)
-        manifest, entries = _asset(output, directory + '/asset.l2asset', pins, dependencies, request)
+        manifest, entries = _asset(output, directory + '/asset.l2asset', [record], pins, dependencies, request)
         require(set(record['outputs']) == {str(Path(entry).relative_to(directory)).replace('\\', '/') for entry in entries},
                 'Asset cache index does not describe exactly the archive and loose payloads')
         require(record['dependencies'] == read_json(child(output, directory + '/provenance.json'))['dependencies'],
@@ -305,10 +313,13 @@ def _migration(job, output, pins, source_lock, project_root):
     products = read_json(child(output, 'products.json'))
     require(products == native_migration.product_files(output), 'Migration products differ from their active receipt')
     files = _checked_files(output, products)
+    bundle_tools_by_archive = {archive: read_json(bundle / 'receipt.json').get('tools') for bundle in bundles
+                               for archive in native_migration.bundle_archive_paths(bundle / 'manifest.json')}
     dependencies, kinds = {}, Counter()
     for path in archives:
         relative = path.relative_to(Path(output)).as_posix()
-        manifest, extra = _asset(output, relative, pins, dependencies)
+        converter_identities = [bundle_tools_by_archive[path]] if path in bundle_tools_by_archive else _index_records_naming(path)
+        manifest, extra = _asset(output, relative, converter_identities, pins, dependencies)
         check = archive_checks[relative]
         require(check.get('archiveVerified') is True and check.get('id') == manifest['id'] and check.get('kind') == manifest['kind']
                 and check.get('sha256') == digest(path.read_bytes()) and check.get('bytes') == path.stat().st_size,
@@ -365,8 +376,10 @@ def _sounds(job, output, pins, source_lock, project_root):
             descriptor = result['products']['archive']
             require(descriptor['path'] in descriptors, 'Audio archive is outside product manifest')
             _checked_files(output, {descriptor['path']: descriptor})
-            asset, _ = _asset(output, descriptor['path'], pins, dependencies)
             package = source['sourcePackage']; export = source['export']
+            index_record = read_json(child(output, module.converter_index_record_name(source)))
+            require(index_record.get('directory') == descriptor['sha256'], 'Audio converter index record names another archive')
+            asset, _ = _asset(output, descriptor['path'], [index_record], pins, dependencies)
             require(asset['kind'] == 'audio' and asset['id'] == source['id'] and
                     asset['source']['object'] == export['object'] and asset['source']['sha256'] == package['sha256'],
                     'Audio archive identity differs from source inventory')

@@ -91,6 +91,10 @@ def output_file(output, relative):
     return path
 
 
+def bundle_archive_paths(bundle_manifest_path):
+    return [output_file(bundle_manifest_path.parent, asset['archive']) for asset in read_json(bundle_manifest_path).get('assets', [])]
+
+
 def active_products(output):
     coverage = read_json(Path(output) / 'coverage.json')
     archives, bundles = set(), []
@@ -101,10 +105,8 @@ def active_products(output):
         if path.name == 'asset.l2asset':
             archives.add(path)
         else:
-            bundle = read_json(path)
             bundles.append(path.parent)
-            for asset in bundle.get('assets', []):
-                archives.add(output_file(path.parent, asset['archive']))
+            archives.update(bundle_archive_paths(path))
     return sorted(archives), sorted(set(bundles))
 
 

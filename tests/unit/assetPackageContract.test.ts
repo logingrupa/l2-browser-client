@@ -46,6 +46,14 @@ async function repackedWithManifest(path: string, editManifest: (manifest: Recor
     ...[...original.files].sort(([left], [right]) => left < right ? -1 : 1).map(([name, bytes]) => ({ name, bytes }))]);
 }
 
+const versionTwoSourcePath = { host: "SYNTHETIC-HOST", absolutePath: "C:/SyntheticClient/SyntheticFixture.ukx" };
+
+function asVersionTwo(manifest: Record<string, unknown>): void {
+  manifest.schemaVersion = 2;
+  manifest.converterVersion = "c".repeat(64);
+  (manifest.source as Record<string, unknown>).path = versionTwoSourcePath;
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("golden fixtures for the asset output contract", () => {
@@ -53,28 +61,28 @@ describe("golden fixtures for the asset output contract", () => {
     const paths = (await goldenFixturePins()).map(row => row.path);
     expect(paths).toEqual([...paths].sort());
     expect(new Set(paths).size).toBe(paths.length);
-    expect(paths).toEqual(["audio-v2.l2asset", "l2/catalog.json",
+    expect(paths).toEqual(["audio-v3.l2asset", "l2/catalog.json",
       "l2/maps/9b72bc07057c7db92dfb479c4a74135dfac8a5be276a0b52e359c141674f3c5d/native-tile-chunk-runtime/manifest.json",
       "l2/tables/cb5cd696271ad05fa5b6e55782f81d4cd2dbca3ec69b81958860a369276896e2/syntheticfixture.json",
       "l2/tiles/bda58735e24af8da075d8acc808efdb632711c9f5ea6fa60067a7ccbc5bde5ef/tile.json",
       "l2/windows/6ed18b1c35fedb7962c38aafacf0306df7f0dc25c7b888f647635737b6b86ac3/window.json",
-      "model-v1.l2asset", "model-v2.l2asset", "reference-client-tree.lock.json"]);
+      "model-v1.l2asset", "model-v3.l2asset", "reference-client-tree.lock.json"]);
   });
 
-  it("reads a v2 model with right-handed Y-up metre coordinates and derived build fields", async () => {
-    const { manifest } = await readAssetPackage(await readPinnedGoldenFixture("model-v2.l2asset"));
-    expect(manifest.schemaVersion).toBe(2);
+  it("reads a v3 model with right-handed Y-up metre coordinates, its client build and no converter or host fields", async () => {
+    const { manifest } = await readAssetPackage(await readPinnedGoldenFixture("model-v3.l2asset"));
     expect(manifest.coordinates).toEqual({ unit: "metre", sourceUnitsPerMetre: 100, handedness: "right", upAxis: "Y",
       sourceToGltf: [.01, 0, 0, 0, 0, 0, .01, 0, 0, .01, 0, 0, 0, 0, 0, 1] });
-    if (manifest.schemaVersion !== 2) throw new Error("Expected a v2 manifest.");
+    if (manifest.schemaVersion !== 3) throw new Error("Expected a v3 manifest.");
     const referenceLock = await readPinnedGoldenFixture("reference-client-tree.lock.json");
     expect(manifest.clientBuild.referenceTreeLockSha256).toBe(await sha256(pinnedBytes("reference-client-tree.lock.json", referenceLock)));
-    expect(manifest.source.path).toEqual({ host: "SYNTHETIC-HOST", absolutePath: "C:/SyntheticClient/SyntheticFixture.ukx" });
+    expect(manifest.source).not.toHaveProperty("path");
+    expect(manifest).not.toHaveProperty("converterVersion");
     expect(manifest.model).toEqual({ file: "model.glb" });
   });
 
-  it("reads a v2 audio package without coordinates and a v1 model with normalised coordinates", async () => {
-    const audio = await readAssetPackage(await readPinnedGoldenFixture("audio-v2.l2asset"));
+  it("reads a v3 audio package without coordinates and a v1 model with normalised coordinates", async () => {
+    const audio = await readAssetPackage(await readPinnedGoldenFixture("audio-v3.l2asset"));
     expect(audio.manifest.kind).toBe("audio");
     expect(audio.manifest.coordinates).toBeUndefined();
     const versionOne = await readAssetPackage(await readPinnedGoldenFixture("model-v1.l2asset"));
@@ -83,23 +91,35 @@ describe("golden fixtures for the asset output contract", () => {
     expect(versionOne.manifest.model?.file).toBe("model.glb");
   });
 
-  it.each(["model-v1.l2asset", "model-v2.l2asset", "audio-v2.l2asset"])("accepts the unedited repack of %s", async path => {
+  it("still reads a v2 package with its source path and converter version until the reseal replaces it", async () => {
+    const versionTwo = await readAssetPackage(await repackedWithManifest("model-v3.l2asset", asVersionTwo));
+    expect(versionTwo.manifest.schemaVersion).toBe(2);
+    if (versionTwo.manifest.schemaVersion !== 2) throw new Error("Expected a v2 manifest.");
+    expect(versionTwo.manifest.source.path).toEqual(versionTwoSourcePath);
+  });
+
+  it.each(["model-v1.l2asset", "model-v3.l2asset", "audio-v3.l2asset"])("accepts the unedited repack of %s", async path => {
     const repacked = await readAssetPackage(await repackedWithManifest(path, () => {}));
     const original = await readAssetPackage(await readPinnedGoldenFixture(path));
     expect(repacked.manifest).toEqual(original.manifest);
   });
 
   const unsupportedSchemaMessage = "asset.json has an unsupported schema or asset kind.";
-  const modelCoordinatesMessage = "asset.json v2 model needs coordinates in metres, right-handed, Y up, with a 16-number source transform.";
+  const modelCoordinatesMessage = "asset.json v3 model needs coordinates in metres, right-handed, Y up, with a 16-number source transform.";
+  const versionThreeIdentityMessage = "asset.json v3 holds no source.path and no converterVersion; the converter index record holds them.";
   it.each([
-    ["schemaVersion 3", "model-v2.l2asset", unsupportedSchemaMessage, (manifest: Record<string, unknown>) => { manifest.schemaVersion = 3; }],
+    ["schemaVersion 4", "model-v3.l2asset", unsupportedSchemaMessage, (manifest: Record<string, unknown>) => { manifest.schemaVersion = 4; }],
     ["schemaVersion 0", "model-v1.l2asset", unsupportedSchemaMessage, (manifest: Record<string, unknown>) => { manifest.schemaVersion = 0; }],
-    ["left-handed coordinates", "model-v2.l2asset", modelCoordinatesMessage, (manifest: Record<string, unknown>) => { (manifest.coordinates as Record<string, unknown>).handedness = "left"; }],
-    ["a v2 model without coordinates", "model-v2.l2asset", modelCoordinatesMessage, (manifest: Record<string, unknown>) => { delete manifest.coordinates; }],
-    ["a v2 package without clientBuild", "audio-v2.l2asset", "asset.json v2 needs clientBuild with the tree lock and Engine.dll SHA-256.",
+    ["left-handed coordinates", "model-v3.l2asset", modelCoordinatesMessage, (manifest: Record<string, unknown>) => { (manifest.coordinates as Record<string, unknown>).handedness = "left"; }],
+    ["a v3 model without coordinates", "model-v3.l2asset", modelCoordinatesMessage, (manifest: Record<string, unknown>) => { delete manifest.coordinates; }],
+    ["a v3 package without clientBuild", "audio-v3.l2asset", "asset.json v3 needs clientBuild with the tree lock and Engine.dll SHA-256.",
       (manifest: Record<string, unknown>) => { delete manifest.clientBuild; }],
-    ["a v2 package without source.path", "audio-v2.l2asset", "asset.json v2 needs source.path with the converting host and absolute path.",
-      (manifest: Record<string, unknown>) => { delete (manifest.source as Record<string, unknown>).path; }],
+    ["a v3 package with converterVersion", "audio-v3.l2asset", versionThreeIdentityMessage,
+      (manifest: Record<string, unknown>) => { manifest.converterVersion = "a".repeat(64); }],
+    ["a v3 package with source.path", "model-v3.l2asset", versionThreeIdentityMessage,
+      (manifest: Record<string, unknown>) => { (manifest.source as Record<string, unknown>).path = versionTwoSourcePath; }],
+    ["a v2 package without source.path", "audio-v3.l2asset", "asset.json v2 needs source.path with the converting host and absolute path.",
+      (manifest: Record<string, unknown>) => { asVersionTwo(manifest); delete (manifest.source as Record<string, unknown>).path; }],
   ] as const)("rejects %s with its exact reason", async (_label, path, expectedMessage, editManifest) => {
     await expect(readAssetPackage(await repackedWithManifest(path, editManifest))).rejects.toHaveProperty("message", expectedMessage);
   });

@@ -16,6 +16,8 @@ from native_catalog.ue2 import FormatError
 from native_store.catalog_writer import pinned_file_references
 from native_store.gap_rows import load_gap_reason_patterns, validate_gap_row
 from native_store.store_paths import lane_store_root, lane_work_root
+from native_store.verified_file_writes import StorePayloadIntegrityError
+from support.converted_model_fixture import write_stored_model_archive
 from synthetic_class_scripts import scratch_work_root
 from test_material_graph import SYNTHETIC_CLASS_DEFAULTS
 from support.mapping_size_class_defaults import use_synthetic_mapping_class_defaults
@@ -83,11 +85,8 @@ class StaticMeshMaterialsStepTests(unittest.TestCase):
     def static_meshes_product(self, models_references):
         models = []
         for index, references in enumerate(models_references):
-            glb = synthetic_model_glb(references)
-            sha256 = hashlib.sha256(glb).hexdigest()
-            (self.store_root / sha256).mkdir(exist_ok=True)
-            (self.store_root / sha256 / 'model.glb').write_bytes(glb)
-            models.append({'id': f'interlude:Synthetic_S.Mesh{index}', 'model': {'file': f'{sha256}/model.glb', 'sha256': sha256}})
+            models.append({'id': f'interlude:Synthetic_S.Mesh{index}',
+                           'archive': write_stored_model_archive(self.store_root, synthetic_model_glb(references))})
         return {'tileId': TILE_ID, 'models': models}
 
     def run_step(self, tile_id, static_meshes):
@@ -184,6 +183,13 @@ class StaticMeshMaterialsStepTests(unittest.TestCase):
         second_row, second = self.run_step(TILE_ID, product)
         self.assertEqual((second_row, second), (first_row, first))
         self.assertEqual(self.converted_textures, [TEXTURED_MATERIAL_TEXTURE])
+
+    def test_a_stored_model_archive_that_differs_from_its_sealed_pin_is_refused(self):
+        product = self.static_meshes_product([[TEXTURED_MATERIAL]])
+        archive_pin = product['models'][0]['archive']
+        (self.store_root / archive_pin['file']).write_bytes(b'changed archive bytes')
+        with self.assertRaisesRegex(StorePayloadIntegrityError, 'where its record pins ' + archive_pin['sha256']):
+            self.run_step(TILE_ID, product)
 
     def test_an_unsealed_meshes_unit_is_refused(self):
         with self.assertRaisesRegex(FormatError, 'needs a sealed meshes unit'):

@@ -15,8 +15,8 @@ from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
 from native_store import converted_model_store_files
 from native_store.catalog_writer import StoreFileEntry
-from native_store.converted_model_store_files import (MODEL_RECORD_FIELD_NAMES, converted_model_store_files_and_record,
-                                                      stored_model_record_is_current)
+from native_store.converted_model_store_files import (MODEL_RECORD_FIELD_NAMES, archive_model_glb_bytes, converted_model_store_files_and_record,
+                                                      stored_archive_model_glb_bytes, stored_model_record_is_current)
 from native_store.verified_file_writes import StorePayloadIntegrityError
 
 MODEL_BYTES = b'synthetic model glb bytes of one converted static mesh'
@@ -74,14 +74,14 @@ class ConvertedModelStoreFilesTests(unittest.TestCase):
 
         return mock.patch.object(Path, 'read_bytes', read_bytes)
 
-    def test_an_intact_archive_is_named_by_the_hash_of_its_single_read_and_its_model_expects_the_manifest_sha256(self):
+    def test_an_intact_archive_is_named_by_the_hash_of_its_single_read_and_is_the_only_store_file(self):
         archive = converted_archive_bytes()
         self.archive_path.write_bytes(archive)
         files, record = converted_model_store_files_and_record(RECORD_ID, self.archive_path)
         archive_sha256 = sha256_hex(archive)
-        self.assertEqual(list(files.values()), [StoreFileEntry(f'{archive_sha256}/asset.l2asset', archive, archive_sha256),
-                                                StoreFileEntry(f'{archive_sha256}/model.glb', MODEL_BYTES, sha256_hex(MODEL_BYTES))])
-        self.assertEqual((record['archiveSha256'], record['modelSha256']), (archive_sha256, sha256_hex(MODEL_BYTES)))
+        self.assertEqual(list(files.values()), [StoreFileEntry(f'{archive_sha256}/asset.l2asset', archive, archive_sha256)])
+        self.assertEqual((record['archive'], record['archiveSha256']), (f'/l2/{archive_sha256}/asset.l2asset', archive_sha256))
+        self.assertFalse({'model', 'modelSha256'} & record.keys())
 
     def test_the_record_holds_exactly_the_exported_field_names_and_its_limitations_stay_in_the_archive_asset_json(self):
         archive = converted_archive_bytes()
@@ -141,14 +141,27 @@ class ConvertedModelStoreFilesTests(unittest.TestCase):
         self.assertIsInstance(refusal.exception.__cause__, zipfile.BadZipFile)
         self.assertEqual(str(refusal.exception), f'Archive {self.archive_path} is not a readable zip: Bad CRC-32 for file \'model.glb\'')
 
-    def test_model_glb_bytes_that_differ_from_the_manifest_entry_raise_an_integrity_error(self):
-        archive = archive_whose_manifest_pins_another_model_sha256()
-        self.archive_path.write_bytes(archive)
-        with mock.patch.object(converted_model_store_files, 'verify_archive', return_value={'sha256': sha256_hex(archive)}):
-            with self.assertRaises(StorePayloadIntegrityError) as refusal:
-                converted_model_store_files_and_record(RECORD_ID, self.archive_path)
+    def test_the_model_glb_is_read_from_the_archive_and_refused_when_it_differs_from_the_manifest_entry(self):
+        self.assertEqual(archive_model_glb_bytes(self.archive_path, converted_archive_bytes()), MODEL_BYTES)
+        with self.assertRaises(StorePayloadIntegrityError) as refusal:
+            archive_model_glb_bytes(self.archive_path, archive_whose_manifest_pins_another_model_sha256())
         self.assertEqual(str(refusal.exception), f'Archive {self.archive_path} model.glb hashes to {sha256_hex(MODEL_BYTES)} where its manifest '
                                                  f'pins {"b" * 64}: payload changed in memory since verification')
+
+    def test_a_stored_archive_is_read_by_its_pin_and_refused_when_its_bytes_differ_from_the_pinned_sha256(self):
+        store_root = self.archive_path.parent
+        archive = converted_archive_bytes()
+        archive_sha256 = sha256_hex(archive)
+        stored_path = store_root / archive_sha256 / 'asset.l2asset'
+        stored_path.parent.mkdir()
+        stored_path.write_bytes(archive)
+        archive_pin = {'file': f'{archive_sha256}/asset.l2asset', 'sha256': archive_sha256}
+        self.assertEqual(stored_archive_model_glb_bytes(store_root, archive_pin), MODEL_BYTES)
+        stored_path.write_bytes(with_one_flipped_model_byte(archive))
+        with self.assertRaises(StorePayloadIntegrityError) as refusal:
+            stored_archive_model_glb_bytes(store_root, archive_pin)
+        self.assertEqual(str(refusal.exception), f'Archive {stored_path} hashes to {sha256_hex(with_one_flipped_model_byte(archive))} '
+                                                 f'where its record pins {archive_sha256}')
 
 
 if __name__ == '__main__':

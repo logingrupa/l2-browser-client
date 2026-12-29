@@ -166,6 +166,14 @@ class LoadCheckRecordReaderTests(CoverageProjectTestCase):
         self.assertEqual(read_load_check_records(self.project_root, 'data-ui', self.catalog_sha256),
                          {'table:itemname-e': records[0], 'table:npcgrp': records[1]})
 
+    def test_a_record_of_an_asset_json_v3_package_is_read_and_an_unknown_asset_json_version_is_refused(self):
+        version_three_record = {**load_check_record('table:itemname-e'), 'assetManifestSchemaVersion': 3}
+        write_load_check_file(self.project_root, 'data-ui', self.catalog_sha256, [version_three_record])
+        self.assertEqual(read_load_check_records(self.project_root, 'data-ui', self.catalog_sha256), {'table:itemname-e': version_three_record})
+        write_load_check_file(self.project_root, 'data-ui', self.catalog_sha256, [{**version_three_record, 'assetManifestSchemaVersion': 4}])
+        with self.assertRaisesRegex(LoadCheckRecordError, r'assetManifestSchemaVersion must be one of \(1, 2, 3\) or null: 4'):
+            read_load_check_records(self.project_root, 'data-ui', self.catalog_sha256)
+
     def test_files_that_disagree_with_their_path_or_hold_bad_records_are_refused(self):
         refused_files = {
             'differs from its path lane': {'lane': 'world'},

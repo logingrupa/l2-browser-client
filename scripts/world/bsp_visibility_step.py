@@ -6,6 +6,7 @@ from native_assets_lib.class_defaults import ReferenceClientClassScripts
 from native_assets_lib.gltf import json_bytes
 from native_catalog.ue2 import FormatError
 from native_store.canonical_json import canonical_json_bytes
+from native_store.converted_model_store_files import stored_archive_model_glb_bytes
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
@@ -107,8 +108,8 @@ def tile_node_ranges(bsp, chunk_plan):
 
 
 def store_model_reader(store_root, static_meshes):
-    files = {model['id']: model['model']['file'] for model in static_meshes['models']}
-    return lambda model_id: (store_root / files[model_id]).read_bytes()
+    archives = {model['id']: model['archive'] for model in static_meshes['models']}
+    return lambda model_id: stored_archive_model_glb_bytes(store_root, archives[model_id])
 
 
 def visibility_counts(model, zones, portal_nodes, node_ranges, members):

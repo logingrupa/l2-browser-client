@@ -4,6 +4,7 @@ from datetime import datetime
 import json
 import re
 
+from native_assets_lib.asset_manifest import SUPPORTED_ASSET_MANIFEST_VERSIONS
 from native_store.catalog_writer import refuse_duplicate_json_keys, refuse_non_finite_json_number
 from native_store.verified_file_writes import CatalogWriteError
 from native_store.gap_rows import CATALOG_KEY_PATTERNS
@@ -12,7 +13,6 @@ from native_store.store_paths import lane_load_check_path
 LOAD_CHECK_FILE_SCHEMA_VERSION = 1
 LOAD_CHECK_FILE_FIELDS = frozenset({'schemaVersion', 'lane', 'catalogSha256', 'records'})
 LOAD_CHECK_RECORD_FIELDS = frozenset({'key', 'status', 'reason', 'atRiga', 'assetManifestSchemaVersion'})
-LOAD_CHECK_ASSET_MANIFEST_SCHEMA_VERSIONS = (1, 2)
 LOAD_CHECK_FILE_MAXIMUM_BYTES = 32 * 1024 * 1024
 RIGA_TIMESTAMP_PATTERN = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$')
 
@@ -52,8 +52,8 @@ def validate_load_check_record(record, path):
     if not is_riga_timestamp(record['atRiga']):
         raise LoadCheckRecordError(f'load-check record {key} atRiga must be ISO 8601 with the Riga offset: {record["atRiga"]!r}')
     schema_version = record['assetManifestSchemaVersion']
-    if not (schema_version is None or (type(schema_version) is int and schema_version in LOAD_CHECK_ASSET_MANIFEST_SCHEMA_VERSIONS)):
-        raise LoadCheckRecordError(f'load-check record {key} assetManifestSchemaVersion must be 1, 2 or null: {schema_version!r}')
+    if not (schema_version is None or (type(schema_version) is int and schema_version in SUPPORTED_ASSET_MANIFEST_VERSIONS)):
+        raise LoadCheckRecordError(f'load-check record {key} assetManifestSchemaVersion must be one of {SUPPORTED_ASSET_MANIFEST_VERSIONS} or null: {schema_version!r}')
     return record
 
 

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import converter_scratch_removal
+from native_store import scratch_folder_removal
 from support.shared_lane_fixture import (CONVERTER_RELATIVE_FOLDER, SOUND_CONVERTER_RELATIVE_FOLDER, SharedLaneTestCase,
                                          hold_file_open_without_sharing, link_count, payload_of, run_sharing_command, snapshot_of_every_entry,
                                          synthetic_audio_converter_and_request, write_file)
@@ -114,7 +114,7 @@ class ConverterScratchRemovalTests(SharedLaneTestCase):
                 raise PermissionError(STOPPED_REMOVAL_MESSAGE)
             remove_folder_tree(folder)
 
-        with patch.object(converter_scratch_removal.shutil, 'rmtree', remove_one_file_and_stop):
+        with patch.object(scratch_folder_removal.shutil, 'rmtree', remove_one_file_and_stop):
             report = self.share(lanes_free_of_conversions=['world'])
         self.assertEqual(self.scratch_report(report), (1, 1, 2 * SCRATCH_FILE_BYTES, {'world': SCRATCH_FILE_BYTES}))
         self.assertEqual(self.job_folder_names('world'), ['job-1.removing'])

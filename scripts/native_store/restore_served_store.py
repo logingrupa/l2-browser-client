@@ -14,7 +14,7 @@ from native_store.catalog_writer import STORE_CATALOG_NAME, empty_store_catalog
 from native_store.interprocess_lock import is_lane_store_root
 from native_store.merge_lane_store import (SCRIPT_CHECKOUT_ROOT, LaneStoreMergeRefusedError, lane_record_changes, read_required_catalog_bytes,
                                            require_integration_checkout, require_main_checkout, require_main_checkout_store_target,
-                                           require_version_two_lane_archives, verified_lane_store_file_sources)
+                                           require_current_version_lane_archives, verified_lane_store_file_sources)
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.retired_records import UNION_TARGET_LANE_NAME
 from native_store.store_file_copy import checked_store_file_destinations, copy_store_files
@@ -57,7 +57,7 @@ def rebuild_served_store_from_lane(lane_store_root, target_root, plan_only):
     verified_store_file_by_key = verify_pinned_store_files(lane_root, records_by_slice, PINNED_STORE_VERIFICATION_WORKER_COUNT)
     require_tile_manifests_pin_collision(lane_root, records_by_slice)
     require_npc_profiles_join_models_of_their_mesh(lane_root, records_by_slice, lane_root)
-    require_version_two_lane_archives(lane_root, verified_store_file_by_key)
+    require_current_version_lane_archives(lane_root, verified_store_file_by_key)
     store_file_sources = verified_lane_store_file_sources(lane_root, verified_store_file_by_key)
     checked = checked_store_file_destinations(target, store_file_sources)
     report = {'planOnly': plan_only, 'laneStore': lane_root.as_posix(), 'catalogSha256': sha256_hex(after),

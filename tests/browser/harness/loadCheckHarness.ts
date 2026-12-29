@@ -11,14 +11,14 @@ import {
 import type { NativeTableCatalogRecord } from "../../../src/assets/native/nativeCatalogRecords";
 import { readNativeCatalog, type NativeCatalog } from "../../../src/assets/native/readNativeCatalog";
 import { createPackagePreview, type PackagePreview } from "../../../src/assets/package/PackagePreview";
-import type { AssetPackage } from "../../../src/assets/package/readAssetPackage";
+import type { AssetPackage, AssetPackageManifestSchemaVersion } from "../../../src/assets/package/readAssetPackage";
 import { loadEffectComponent, type LoadedEffectComponent } from "../../../src/effects/loadEffectComponent";
 import { loadNativeSkillEffectComponents, simulatedEffectEmitterClasses } from "../../../src/effects/nativeEffectComponents";
 import { createWebGPUEngine } from "../../../src/engine/createWebGPUEngine";
 import { nativeTableManifestMismatch } from "../support/nativeTableLoadCheck";
 
 export interface LoadCheckHarnessKeyResult {
-  readonly assetManifestSchemaVersions: readonly AssetPackage["manifest"]["schemaVersion"][];
+  readonly assetManifestSchemaVersions: readonly AssetPackageManifestSchemaVersion[];
 }
 
 export type LoadCheckHarnessState =
@@ -92,7 +92,7 @@ export async function checkNpcLoadKey(page: LoadCheckPage, key: string, record: 
 export async function checkItemLoadKey(page: LoadCheckPage, key: string, record: NativeItemCatalogRecord): Promise<LoadCheckHarnessKeyResult> {
   if (record.catalogIds.length === 0) throw new Error(`${key} names no model archive`);
   const previews: PackagePreview[] = [];
-  const versions: AssetPackage["manifest"]["schemaVersion"][] = [];
+  const versions: AssetPackageManifestSchemaVersion[] = [];
   try {
     for (const catalogId of record.catalogIds) {
       const asset = await fetchVerifiedAssetPackage(page.catalog, catalogId, page.signal);

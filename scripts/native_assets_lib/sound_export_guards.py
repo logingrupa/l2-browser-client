@@ -8,10 +8,11 @@ import shutil
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_catalog.ue2 import Package
+from native_store.scratch_folder_removal import REMOVING_SCRATCH_FOLDER_SUFFIX
 from native_store.store_paths import confined_child_path, refuse_reparse_points, require_portable_relative_path
 from reference_client_guard import require_reference_client
 
-ADAPTER_SCRATCH_FOLDER_PATTERN = re.compile(r'[a-f0-9]{12}-[A-Za-z0-9_-]+')
+ADAPTER_SCRATCH_FOLDER_PATTERN = re.compile(r'[a-f0-9]{12}-[A-Za-z0-9_-]+(?:' + re.escape(REMOVING_SCRATCH_FOLDER_SUFFIX) + ')?')
 OUTPUT_RECEIPT_EXCLUDED_NAMES = ('SHA256-MANIFEST.json', '.run.lock')
 
 

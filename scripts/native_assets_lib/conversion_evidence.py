@@ -1,4 +1,4 @@
-import shutil
+import os
 
 from native_assets_lib.gltf import json_bytes, safe_name
 from reference_client_guard import sha256_of_file
@@ -20,6 +20,14 @@ def sorted_work_relative_paths(work):
     return sorted(relative_paths, key=lambda relative_path: (relative_path.casefold(), relative_path))
 
 
+def move_retained_work_file(source, destination, expected_sha256):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(source, destination)
+    moved_sha256 = sha256_of_file(destination)
+    if moved_sha256 != expected_sha256:
+        raise ValueError(f'Retained evidence file {destination} has sha256 {moved_sha256} after the move; the export recorded {expected_sha256}')
+
+
 def write_conversion_evidence(work, evidence_directory, umodel_sha256):
     rows = []
     for relative_path in sorted_work_relative_paths(work):
@@ -29,8 +37,6 @@ def write_conversion_evidence(work, evidence_directory, umodel_sha256):
     evidence_directory.mkdir(parents=True)
     for row in rows:
         if row['retained']:
-            destination = evidence_directory / row['path']
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(work / row['path'], destination)
+            move_retained_work_file(work / row['path'], evidence_directory / row['path'], row['sha256'])
     manifest = {'schemaVersion': EXPORT_MANIFEST_SCHEMA_VERSION, 'umodelSha256': umodel_sha256, 'files': rows}
     (evidence_directory / EXPORT_MANIFEST_NAME).write_bytes(json_bytes(manifest))

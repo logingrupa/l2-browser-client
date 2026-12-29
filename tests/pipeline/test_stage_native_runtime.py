@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 import stage_native_runtime as staging
 from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
+from native_store.converted_model_store_files import MODEL_RECORD_FIELD_NAMES
 from runtime_staging_fixture import RuntimeStagingFixture, sha
 
 UNSTAGED_SLICE_RECORDS = {
@@ -21,11 +22,11 @@ UNSTAGED_SLICE_RECORDS = {
     'effectComponents': [{'id': 'power-strike', 'manifest': '/l2/effects/' + '1' * 64 + '/manifest.json', 'manifestSha256': '1' * 64}],
 }
 UNPRODUCED_MODEL = {'id': 'kept-lane-model:0', 'assetId': 'interlude:Kept.mesh', 'archive': '/l2/' + '2' * 64 + '/asset.l2asset',
-                    'archiveSha256': '2' * 64, 'model': '/l2/' + '2' * 64 + '/model.glb', 'modelSha256': '3' * 64}
+                    'archiveSha256': '2' * 64}
 
 
 class RuntimeStagingTests(RuntimeStagingFixture):
-    def test_stages_the_verified_model_archive_and_geometry_and_replays_without_writes(self):
+    def test_stages_the_verified_model_archive_only_and_replays_without_writes(self):
         result = self.stage()
         self.assertEqual(result['models'], 1)
         self.assertNotIn('sections', result)
@@ -34,11 +35,11 @@ class RuntimeStagingTests(RuntimeStagingFixture):
         catalog = json.loads(catalog_bytes)
         self.assertNotIn('sections', catalog)
         self.assertEqual(catalog['models'][0]['archive'], '/l2/' + self.archive_hash + '/asset.l2asset')
-        self.assertEqual(catalog['models'][0]['model'], '/l2/' + self.archive_hash + '/model.glb')
+        self.assertEqual(set(catalog['models'][0]), MODEL_RECORD_FIELD_NAMES)
         self.assertEqual(catalog['models'][0]['assetId'], self.asset['id'])
         staged = self.destination / self.archive_hash
         self.assertEqual((staged / 'asset.l2asset').read_bytes(), self.archive)
-        self.assertEqual((staged / 'model.glb').read_bytes(), self.model_glb)
+        self.assertEqual([path.name for path in staged.iterdir()], ['asset.l2asset'])
         snapshots = {path.relative_to(staged): (path.read_bytes(), path.stat().st_mtime_ns) for path in staged.rglob('*') if path.is_file()}
         self.assertEqual(self.stage(), result)
         self.assertEqual(catalog_path.read_bytes(), catalog_bytes)
@@ -136,11 +137,11 @@ class RuntimeStagingTests(RuntimeStagingFixture):
     def test_preserves_corrupt_immutable_destination_and_previous_catalog_for_review(self):
         self.stage()
         catalog = (self.destination / 'catalog.json').read_bytes()
-        model = self.destination / self.archive_hash / 'model.glb'
-        model.write_bytes(b'local corruption to preserve')
+        archive = self.destination / self.archive_hash / 'asset.l2asset'
+        archive.write_bytes(b'local corruption to preserve')
         with self.assertRaisesRegex(ValueError, 'Existing immutable store file hashes to [a-f0-9]{64} where this publish verified [a-f0-9]{64}; preserved'):
             self.stage()
-        self.assertEqual(model.read_bytes(), b'local corruption to preserve')
+        self.assertEqual(archive.read_bytes(), b'local corruption to preserve')
         self.assertEqual((self.destination / 'catalog.json').read_bytes(), catalog)
 
     def test_requires_successful_validation_and_the_project_destination(self):

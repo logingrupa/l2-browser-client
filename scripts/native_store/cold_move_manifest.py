@@ -12,6 +12,7 @@ from native_store.cold_move_schedule import ColdMoveStoppedForWindowError
 from native_store.durable_cold_copies import (copies_that_read_back_otherwise, copy_with_verified_sha256, flush_directory, flush_folders_of,
                                              require_copies_on_disk, reusable_cold_copy_sha256, sha256_of_file_from_disk, write_durable_bytes)
 from native_store.grouped_name_removal import remove_name_groups
+from native_store.hard_link_name_limit import linked_unless_at_the_name_limit
 from native_store.hard_link_names import hard_link_paths
 from native_store.verified_file_writes import sha256_of_file
 
@@ -280,6 +281,7 @@ def run_cold_folder_restore(pointer_path, move_kind, require_before_next_window)
         listed = '; '.join(problems[:REPORTED_PROBLEM_COUNT])
         raise ColdArtifactsError(f'{len(problems)} manifest rows cannot be restored, so nothing was restored: {listed}')
     restored, relinked_to_existing_names, linked_names = 0, 0, linked_names_by_first_name(folder, rows)
+    copies_at_the_name_limit = {}
     for relative, byte_count, sha256, modification_time_ns, linked_to, _, other_names in sorted(rows, key=lambda row: row[4] is not None):
         destination = folder / relative
         if destination.exists():
@@ -290,17 +292,19 @@ def run_cold_folder_restore(pointer_path, move_kind, require_before_next_window)
                        else existing_link_source([*linked_names.get(relative, []), *other_names], byte_count, sha256))
         if link_source is None:
             copy_with_verified_sha256(cold_folder / relative, destination, modification_time_ns, sha256, byte_count)
-        else:
-            os.link(link_source, destination)
+        elif linked_unless_at_the_name_limit(link_source, destination):
             relinked_to_existing_names += linked_to is None
+        else:
+            copy_with_verified_sha256(link_source, destination, modification_time_ns, sha256, byte_count)
+            copies_at_the_name_limit[destination] = sha256
         restored += 1
     for restored_folder in sorted({(folder / row[0]).parent for row in rows}, key=lambda path: len(path.parts), reverse=True):
         flush_directory(restored_folder)
-    require_copies_on_disk({folder / row[0]: row[2] for row in rows if row[4] is None}, require_before_next_window)
+    require_copies_on_disk({**{folder / row[0]: row[2] for row in rows if row[4] is None}, **copies_at_the_name_limit}, require_before_next_window)
     require_before_next_window()
     if (cold_folder / COLD_MANIFEST_NAME).is_file():
         os.replace(cold_folder / COLD_MANIFEST_NAME, cold_folder / RESTORED_COLD_MANIFEST_NAME)
         flush_directory(cold_folder)
     Path(pointer_path).unlink()
     return {'folder': folder.as_posix(), 'restoredNames': restored, 'relinkedToExistingNames': relinked_to_existing_names,
-            'coldFolder': cold_folder.as_posix()}
+            'copiedAtTheNameLimit': len(copies_at_the_name_limit), 'coldFolder': cold_folder.as_posix()}

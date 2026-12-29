@@ -1,5 +1,11 @@
+import hashlib
 import json
+from pathlib import Path
 import struct
+
+from native_assets import archive_bytes
+
+MODEL_FILE_NAME = 'model.glb'
 
 
 def converted_model_glb(slot_flags):
@@ -16,3 +22,18 @@ def converted_model_glb(slot_flags):
     binary = positions + indices
     return struct.pack('<III', 0x46546c67, 2, 28 + len(text) + len(binary)) + struct.pack('<I4s', len(text), b'JSON') + text + \
         struct.pack('<I4s', len(binary), b'BIN\0') + binary
+
+
+def converted_model_archive(glb, asset_id='interlude:Fixture.Model'):
+    manifest = {'id': asset_id, 'kind': 'model', 'model': {'file': MODEL_FILE_NAME},
+                'files': [{'path': MODEL_FILE_NAME, 'bytes': len(glb), 'sha256': hashlib.sha256(glb).hexdigest()}]}
+    return archive_bytes(manifest, {MODEL_FILE_NAME: glb})
+
+
+def write_stored_model_archive(store_root, glb):
+    archive = converted_model_archive(glb)
+    archive_sha256 = hashlib.sha256(archive).hexdigest()
+    archive_path = Path(store_root) / archive_sha256 / 'asset.l2asset'
+    archive_path.parent.mkdir(parents=True, exist_ok=True)
+    archive_path.write_bytes(archive)
+    return {'file': f'{archive_sha256}/asset.l2asset', 'sha256': archive_sha256, 'bytes': len(archive)}

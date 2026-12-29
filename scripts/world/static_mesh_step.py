@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import NamedTuple
 
-from native_store.converted_model_store_files import converted_model_store_files_and_record
+from native_store.converted_model_store_files import archive_model_glb_bytes, converted_model_store_files_and_record
 from native_assets import UMODEL, Converter, implementation_hash
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.static_materials import REVIEWED_VERSIONS, static_material_layout_unreviewed_reason
@@ -31,7 +31,7 @@ from world.tile_census_validation import GAP_STATUS
 from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 
-STATIC_MESH_STEP_ALGORITHM_VERSION = 9
+STATIC_MESH_STEP_ALGORITHM_VERSION = 10
 STATIC_MESH_STEP_NAME = 'meshes'
 STATIC_MESHES_PRODUCT_NAME = 'static-meshes.json'
 STATIC_MESH_REQUESTS_PRODUCT_NAME = 'static-mesh-requests.json'
@@ -154,17 +154,17 @@ def with_vertex_streams(converted, outcome):
     return ConvertedStaticMesh({**converted.model_record, 'vertexStreams': vertex_streams}, store_files)
 
 
-def model_glb_bytes(converted):
-    return converted.store_files[converted.model_record['model']['file'].casefold()].payload
+def converted_static_mesh_glb_bytes(converted):
+    archive_file = converted.model_record['archive']['file']
+    return archive_model_glb_bytes(archive_file, converted.store_files[archive_file.casefold()].payload)
 
 
 def convert_static_mesh(converter, request):
     result = convert_under_request_lock(converter, {'kind': 'model', 'package': request['package'], 'object': request['object']})
     store_files, record = converted_model_store_files_and_record(None, Path(result['file']))
-    archive_relative, model_relative = record['archive'].removeprefix('/l2/'), record['model'].removeprefix('/l2/')
+    archive_relative = record['archive'].removeprefix('/l2/')
     model_record = {'id': record['assetId'], 'sourceObject': record['source']['object'],
-                    'archive': {'file': archive_relative, 'sha256': record['archiveSha256'], 'bytes': len(store_files[archive_relative.casefold()].payload)},
-                    'model': {'file': model_relative, 'sha256': record['modelSha256'], 'bytes': len(store_files[model_relative.casefold()].payload)}}
+                    'archive': {'file': archive_relative, 'sha256': record['archiveSha256'], 'bytes': len(store_files[archive_relative.casefold()].payload)}}
     return ConvertedStaticMesh(model_record, store_files)
 
 
@@ -248,7 +248,7 @@ def static_mesh_outcomes(project_root, client, requests):
         except MODEL_CONVERSION_ERRORS as error:
             outcomes[request['object']] = (FAILED_STATUS, conversion_failure_reason(error))
             continue
-        vertex_streams = static_mesh_vertex_stream_outcome((header['packageVersion'], header['licensee']), packages, request, model_glb_bytes(converted))
+        vertex_streams = static_mesh_vertex_stream_outcome((header['packageVersion'], header['licensee']), packages, request, converted_static_mesh_glb_bytes(converted))
         outcomes[request['object']] = with_vertex_streams(converted, vertex_streams)
     return outcomes
 

@@ -8,7 +8,7 @@ export interface NativeMoverRecord {
   initialKey: 0; initiallyClosed: true;
 }
 export interface TileMoverResource { readonly resource: string; readonly sha256: string; readonly bytes: number }
-export interface NativeTileMoverModel { readonly id: string; readonly sourceObject: string; readonly archive: TileMoverResource; readonly model: TileMoverResource }
+export interface NativeTileMoverModel { readonly id: string; readonly sourceObject: string; readonly archive: TileMoverResource }
 export interface NativeTileMoverCollision { readonly decision: string; readonly slots: readonly number[]; readonly evidence: readonly string[] }
 export interface NativeTileMoverRecord extends NativeMoverRecord {
   actorName: string; exportIndex: number; collision: NativeTileMoverCollision;
@@ -42,16 +42,14 @@ export function moverPose(matrix: readonly number[]): { position: Vector3; rotat
 function tileMoverResource(value: unknown, sha256Of: (sha256: string) => string): TileMoverResource {
   if (!moverObject(value) || typeof value.sha256 !== "string" || !hash.test(value.sha256) || typeof value.resource !== "string" ||
     !positiveId(value.bytes) || value.bytes > maximumMoverResourceBytes || value.resource !== sha256Of(value.sha256)) {
-    throw new Error("Native tile mover model resource is not pinned.");
+    throw new Error("Native tile mover model archive is not pinned.");
   }
   return { resource: value.resource, sha256: value.sha256, bytes: value.bytes };
 }
 function tileMoverModel(value: unknown): NativeTileMoverModel {
   if (!moverObject(value) || typeof value.sourceObject !== "string" || !qualifiedSourceObject.test(value.sourceObject) ||
     value.id !== `interlude:${value.sourceObject}`) throw new Error("Native tile mover model identity is invalid.");
-  const archive = tileMoverResource(value.archive, sha256 => `/l2/${sha256}/asset.l2asset`);
-  const model = tileMoverResource(value.model, () => `/l2/${archive.sha256}/model.glb`);
-  return { id: value.id, sourceObject: value.sourceObject, archive, model };
+  return { id: value.id, sourceObject: value.sourceObject, archive: tileMoverResource(value.archive, sha256 => `/l2/${sha256}/asset.l2asset`) };
 }
 function tileMoverCollision(value: unknown): NativeTileMoverCollision {
   if (!moverObject(value) || typeof value.decision !== "string" || !Array.isArray(value.slots) || !value.slots.every(nonNegativeInteger) ||

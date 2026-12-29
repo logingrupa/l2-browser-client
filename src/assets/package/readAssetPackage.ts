@@ -24,7 +24,22 @@ export interface AssetPackageManifestVersionTwo extends AssetPackageManifestFiel
   clientBuild: AssetPackageClientBuild;
   converterVersion: string;
 }
-export type AssetPackageManifest = AssetPackageManifestVersionOne | AssetPackageManifestVersionTwo;
+export interface AssetPackageManifestVersionThree extends AssetPackageManifestFields<AssetModelEntry> {
+  schemaVersion: 3;
+  source: AssetPackageSource;
+  clientBuild: AssetPackageClientBuild;
+}
+export const assetPackageManifestSchemaVersions = [1, 2, 3] as const;
+export type AssetPackageManifestSchemaVersion = (typeof assetPackageManifestSchemaVersions)[number];
+interface AssetPackageManifestsBySchemaVersion {
+  1: AssetPackageManifestVersionOne;
+  2: AssetPackageManifestVersionTwo;
+  3: AssetPackageManifestVersionThree;
+}
+export type AssetPackageManifest = AssetPackageManifestsBySchemaVersion[AssetPackageManifestSchemaVersion];
+export function isAssetPackageManifestSchemaVersion(value: unknown): value is AssetPackageManifestSchemaVersion {
+  return assetPackageManifestSchemaVersions.some(version => version === value);
+}
 export interface AssetPackage { manifest: AssetPackageManifest; files: ReadonlyMap<string, Uint8Array> }
 export const assetPackageLimits = { archiveBytes: 128 * 1024 * 1024, fileBytes: 96 * 1024 * 1024, entries: 256 } as const;
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -92,25 +107,34 @@ function hash(value: unknown): value is string { return typeof value === "string
 function absolutePath(value: unknown): value is string { return text(value) && /^(\/|[A-Za-z]:\/)/.test(value); }
 function finiteMatrix(value: unknown): value is number[] { return Array.isArray(value) && value.length === 16 && value.every(Number.isFinite); }
 function positiveNumber(value: unknown): value is number { return typeof value === "number" && Number.isFinite(value) && value > 0; }
-function validateVersionTwoFields(input: Record<string, unknown>, source: Record<string, unknown>): void {
-  const path = source.path, clientBuild = input.clientBuild;
-  if (!record(path) || !text(path.host) || !absolutePath(path.absolutePath)) fail("asset.json v2 needs source.path with the converting host and absolute path.");
-  if (!record(clientBuild) || !hash(clientBuild.referenceTreeLockSha256) || !hash(clientBuild.engineDllSha256)) fail("asset.json v2 needs clientBuild with the tree lock and Engine.dll SHA-256.");
-  if (!hash(input.converterVersion)) fail("asset.json v2 needs converterVersion as a SHA-256.");
-  if (input.kind !== "model") { if (input.coordinates !== undefined) fail("asset.json v2 records coordinates for models only."); return; }
+function validateClientBuildAndModelCoordinates(input: Record<string, unknown>, versionLabel: string): void {
+  const clientBuild = input.clientBuild;
+  if (!record(clientBuild) || !hash(clientBuild.referenceTreeLockSha256) || !hash(clientBuild.engineDllSha256)) fail(`${versionLabel} needs clientBuild with the tree lock and Engine.dll SHA-256.`);
+  if (input.kind !== "model") { if (input.coordinates !== undefined) fail(`${versionLabel} records coordinates for models only.`); return; }
   const coordinates = input.coordinates;
   if (!record(coordinates) || coordinates.unit !== "metre" || !positiveNumber(coordinates.sourceUnitsPerMetre) || coordinates.handedness !== "right" ||
-    coordinates.upAxis !== "Y" || !finiteMatrix(coordinates.sourceToGltf)) fail("asset.json v2 model needs coordinates in metres, right-handed, Y up, with a 16-number source transform.");
+    coordinates.upAxis !== "Y" || !finiteMatrix(coordinates.sourceToGltf)) fail(`${versionLabel} model needs coordinates in metres, right-handed, Y up, with a 16-number source transform.`);
+}
+function validateVersionTwoFields(input: Record<string, unknown>, source: Record<string, unknown>): void {
+  const path = source.path;
+  if (!record(path) || !text(path.host) || !absolutePath(path.absolutePath)) fail("asset.json v2 needs source.path with the converting host and absolute path.");
+  if (!hash(input.converterVersion)) fail("asset.json v2 needs converterVersion as a SHA-256.");
+  validateClientBuildAndModelCoordinates(input, "asset.json v2");
+}
+function validateVersionThreeFields(input: Record<string, unknown>, source: Record<string, unknown>): void {
+  if (source.path !== undefined || input.converterVersion !== undefined) fail("asset.json v3 holds no source.path and no converterVersion; the converter index record holds them.");
+  validateClientBuildAndModelCoordinates(input, "asset.json v3");
 }
 function versionOneModelCoordinates(entry: Record<string, unknown>): AssetModelCoordinates {
   if (entry.unit !== "metre" || !positiveNumber(entry.sourceUnitsPerMetre) || !finiteMatrix(entry.sourceToGltf)) fail("The model needs its metre unit and source transform recorded by the converter.");
   return { unit: "metre", sourceUnitsPerMetre: entry.sourceUnitsPerMetre, sourceToGltf: entry.sourceToGltf };
 }
 function validateManifest(input: unknown): AssetPackageManifest {
-  if (!record(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2) || !text(input.id) || !text(input.name) || !["model", "audio", "texture"].includes(String(input.kind))) fail("asset.json has an unsupported schema or asset kind.");
+  if (!record(input) || !isAssetPackageManifestSchemaVersion(input.schemaVersion) || !text(input.id) || !text(input.name) || !["model", "audio", "texture"].includes(String(input.kind))) fail("asset.json has an unsupported schema or asset kind.");
   const source = input.source;
   if (!record(source) || source.edition !== "interlude" || !text(source.package) || !text(source.object) || !hash(source.sha256)) fail("This inspector expects an Interlude package with recorded source identity.");
   if (input.schemaVersion === 2) validateVersionTwoFields(input, source);
+  if (input.schemaVersion === 3) validateVersionThreeFields(input, source);
   if (!Array.isArray(input.files) || !input.files.length || input.files.length >= assetPackageLimits.entries || !input.files.every(file => record(file) && typeof file.path === "string" && safePath(file.path) && file.path.toLowerCase() !== "asset.json" && hash(file.sha256) && Number.isSafeInteger(file.bytes) && Number(file.bytes) >= 0 && Number(file.bytes) <= assetPackageLimits.fileBytes && text(file.mime))) fail("asset.json has an invalid file inventory.");
   if (!Array.isArray(input.limitations) || !input.limitations.every(value => typeof value === "string") || (input.animationEvents !== undefined && !Array.isArray(input.animationEvents))) fail("asset.json has invalid limitation or animation-event metadata.");
   const entry = input.kind === "model" ? input.model : input.kind === "audio" ? input.audio : input.image;

@@ -13,7 +13,8 @@ from native_assets_lib.gltf import json_bytes, safe_name
 from native_assets_lib.qualified_export_names import (ROOT_OBJECT_CLASS, UNMATCHED_ACTOR_CLASS_MESSAGE, UNMATCHED_NPC_MESH_MESSAGE, is_actor_class_chain,
                                                       unique_qualified_export_match)
 from native_catalog.client_package_files import json_bytes as profile_json_bytes
-from native_store.catalog_writer import add_store_file, decode_store_catalog, read_current_catalog_bytes, write_store
+from native_store.catalog_writer import add_store_file, add_store_file_entry, decode_store_catalog, read_current_catalog_bytes, write_store
+from native_store.converted_model_store_files import converted_model_store_files_and_record
 from native_store.verified_file_writes import sha256_hex
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -203,13 +204,12 @@ def build_runtime_store_files(migration):
             continue
         if result['kind'] != 'model':
             continue
-        model = payloads[manifest['model']['file']]
-        add_store_file(files, result['sha256'] + '/asset.l2asset', archive_bytes)
-        add_store_file(files, result['sha256'] + '/model.glb', model)
-        models.append({'id': job['id'], 'assetId': manifest['id'], 'source': manifest['source'],
-                       'archive': '/l2/' + result['sha256'] + '/asset.l2asset', 'archiveSha256': result['sha256'],
-                       'model': '/l2/' + result['sha256'] + '/model.glb', 'modelSha256': sha256_hex(model),
-                       'nativeSkinAdapter': manifest['model'].get('nativeSkinAdapter'), 'limitations': manifest['limitations']})
+        model_files, model_record = converted_model_store_files_and_record(job['id'], path)
+        if model_record['archiveSha256'] != result['sha256']:
+            raise ValueError('Migration catalog archive hash differs')
+        for model_file in model_files.values():
+            add_store_file_entry(files, model_file)
+        models.append(model_record)
     catalog = {'schemaVersion': 1, 'sourceHost': coverage['sourceHost'], 'models': models, 'textures': textures,
                'sourceManifestSha256': coverage['sourceManifestSha256'], 'acceptanceSha256': coverage['acceptanceSha256'],
                'scope': 'Local native model and texture staging. This catalog does not assert playable/world/visual/performance acceptance.'}

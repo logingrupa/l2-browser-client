@@ -21,10 +21,10 @@ from native_store.verified_lane_records import ABSENT_BASE_RECORD, catalog_recor
 from native_store import write_lane_catalog as lane_catalog_module
 from native_store.write_lane_catalog import LaneCatalogError, write_lane_catalog
 from test_lane_catalog_writer import (GOLDEN_CATALOG_BYTES, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES, MODEL_VERSION_ONE_RECORD,
-                                      MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES, MODEL_VERSION_TWO_RECORD, snapshot_tree)
+                                      MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES, MODEL_VERSION_THREE_RECORD, snapshot_tree)
 
 RESEALED_MODEL_VERSION_ONE_RECORD = dict(MODEL_VERSION_ONE_RECORD, source={'object': 'SyntheticFixture.ResealedSource'})
-DISAGREEING_MODEL_VERSION_TWO_RECORD = dict(MODEL_VERSION_TWO_RECORD, source={'object': 'SyntheticFixture.DisagreeingSource'})
+DISAGREEING_MODEL_VERSION_THREE_RECORD = dict(MODEL_VERSION_THREE_RECORD, source={'object': 'SyntheticFixture.DisagreeingSource'})
 UNION_LANE_NAMES = ('world', 'actors')
 GAPPED_CHARACTER_INDEX = 8
 GAPPED_CHARACTER_KEY = f'character:{GAPPED_CHARACTER_INDEX}'
@@ -58,7 +58,7 @@ class LaneUnionRebuildTests(unittest.TestCase):
         self.world_store = lane_store_root(self.project, 'world')
         self.actors_store = lane_store_root(self.project, 'actors')
         self.integration_store = lane_store_root(self.project, 'integration')
-        self.stage_model(self.world_store, MODEL_VERSION_TWO_RECORD, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+        self.stage_model(self.world_store, MODEL_VERSION_THREE_RECORD, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)
         self.stage_model(self.actors_store, MODEL_VERSION_ONE_RECORD, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES)
         write_lane_catalog(self.project, 'world')
         write_lane_catalog(self.project, 'actors')
@@ -144,14 +144,14 @@ class LaneUnionRebuildTests(unittest.TestCase):
         self.replace_lane_catalog(self.actors_store, models=[RESEALED_MODEL_VERSION_ONE_RECORD])
         write_lane_catalog(self.project, 'actors')
         rebuilt = write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
-        self.assertEqual(self.integration_models(), [MODEL_VERSION_TWO_RECORD, RESEALED_MODEL_VERSION_ONE_RECORD])
+        self.assertEqual(self.integration_models(), [MODEL_VERSION_THREE_RECORD, RESEALED_MODEL_VERSION_ONE_RECORD])
         self.assertEqual((rebuilt['filesWritten'], rebuilt['recordsBySlice'], rebuilt['retiredRecords']), (1, {'models': 2}, []))
 
     def test_two_union_lanes_disagreeing_on_one_record_are_refused_naming_both_lanes_before_any_write(self):
-        self.stage_model(self.actors_store, DISAGREEING_MODEL_VERSION_TWO_RECORD, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+        self.stage_model(self.actors_store, DISAGREEING_MODEL_VERSION_THREE_RECORD, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)
         write_lane_catalog(self.project, 'actors')
         snapshot = snapshot_tree(self.project)
-        with self.assertRaisesRegex(LaneCatalogError, f'^catalog models record {MODEL_VERSION_TWO_RECORD["id"]} differs between union lanes '
+        with self.assertRaisesRegex(LaneCatalogError, f'^catalog models record {MODEL_VERSION_THREE_RECORD["id"]} differs between union lanes '
                                                       'world and actors; preserved$'):
             write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
         self.assertEqual(snapshot_tree(self.project), snapshot)
@@ -168,7 +168,7 @@ class LaneUnionRebuildTests(unittest.TestCase):
             write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
         self.assertEqual(snapshot_tree(self.project), snapshot)
         rebuilt = write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES, full_verify=True)
-        self.assertEqual(self.integration_models(), [MODEL_VERSION_TWO_RECORD, MODEL_VERSION_ONE_RECORD])
+        self.assertEqual(self.integration_models(), [MODEL_VERSION_THREE_RECORD, MODEL_VERSION_ONE_RECORD])
         self.assertEqual(rebuilt['retiredRecords'], [{'slice': 'models', 'id': GAPPED_CHARACTER_RECORD['id'], 'unitKey': GAPPED_CHARACTER_KEY,
                                                       'lane': 'actors', 'step': CHARACTER_MODEL_STEP, 'status': 'gap',
                                                       'reason': CHARACTER_REFUSAL_REASON, 'removedStoreFiles': [GAPPED_CHARACTER_ARCHIVE]}])
@@ -249,7 +249,7 @@ class LaneUnionRebuildTests(unittest.TestCase):
         self.assertEqual(snapshot_tree(self.project), snapshot)
         full_summary, fully_verified_record_ids = self.union_verifying_records(full_verify=True)
         self.assertEqual((full_summary['filesWritten'], full_summary['fullVerify'], fully_verified_record_ids),
-                         (0, True, sorted([MODEL_VERSION_ONE_RECORD['id'], MODEL_VERSION_TWO_RECORD['id']])))
+                         (0, True, sorted([MODEL_VERSION_ONE_RECORD['id'], MODEL_VERSION_THREE_RECORD['id']])))
         self.assertEqual(snapshot_tree(self.project), snapshot)
 
     def test_a_shared_archive_retirement_whose_input_lane_lost_a_pinned_file_is_refused_and_keeps_the_target_file(self):
