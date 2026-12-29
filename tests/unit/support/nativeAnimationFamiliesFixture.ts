@@ -40,6 +40,18 @@ export const servedMFighterHandCombatWaitWalkAndTurnReferences = [
   servedExportedNameReference("AtkWaitAnimName[0]", 7, "atkWait_Hand_MFighter", "AtkWait_Hand_MFighter"),
 ];
 
+const servedExactExportedNameReference = (key: string, line: number, name: string) =>
+  ({ key, line, reference: name, selectionPath: "base-class-direct-getter", status: "exact", matchingExportedClips: [{ name }] });
+
+export const servedMFighterHandWaitPoseReferences = [
+  servedExactExportedNameReference("SitAnimName[0]", 12, "Sit_MFighter"),
+  servedExactExportedNameReference("SitWaitAnimName[0]", 13, "SitWait_MFighter"),
+  servedExactExportedNameReference("StandAnimName[0]", 14, "Stand_MFighter"),
+  servedExactExportedNameReference("DeathAnimName[0]", 15, "Death_MFighter"),
+  servedExactExportedNameReference("DeathWaitAnimName[0]", 16, "DeathWait_MFighter"),
+  servedExactExportedNameReference("DeathStandAnimName[0]", 31, "Rebirth_MFighter"),
+];
+
 const servedMeleeAttackReference = (key: string, line: number, index: number, name: string) =>
   ({ key, line, reference: name, selectionPath: "base-class-direct-getter", status: "exact", matchingExportedClips: [{ index, name }] });
 

@@ -126,13 +126,16 @@ export function isCastableSkillCommand(command: CastSkillCommand): boolean {
   return isLineageIdentifier(command.skillId) && Number.isSafeInteger(command.level) && command.level >= 1;
 }
 
-export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, command: CastSkillCommand, hitTimeMilliseconds: number): WorldEvent | null {
+type SandboxDeadEntityIds = ReadonlySet<string>;
+
+export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, deadEntityIds: SandboxDeadEntityIds, command: CastSkillCommand,
+  hitTimeMilliseconds: number): WorldEvent | null {
   if (!isCastableSkillCommand(command)) return null;
   const caster = entities.get("local-player");
-  if (!caster || caster.health <= 0) return null;
+  if (!caster || deadEntityIds.has(caster.id)) return null;
   if (command.targetId !== undefined) {
     const target = entities.get(command.targetId);
-    if (!target || target.health <= 0) return null;
+    if (!target || deadEntityIds.has(target.id)) return null;
   }
   return {
     type: "skill-cast",
@@ -146,12 +149,13 @@ export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, comma
 
 export type AttackTargetResolution = { readonly target: WorldEntity } | { readonly rejectionReason: string };
 
-export function resolveAttackTarget(entities: ReadonlyMap<string, WorldEntity>, attacker: WorldEntity, command: AttackCommand): AttackTargetResolution {
+export function resolveAttackTarget(entities: ReadonlyMap<string, WorldEntity>, deadEntityIds: SandboxDeadEntityIds, attacker: WorldEntity,
+  command: AttackCommand): AttackTargetResolution {
   if (command.targetId === attacker.id) return { rejectionReason: attackTargetIsAttackerReason };
   const target = typeof command.targetId === "string" ? entities.get(command.targetId) : undefined;
   if (!target) return { rejectionReason: attackTargetUnknownReason };
-  if (attacker.health <= 0) return { rejectionReason: attackAttackerDeadReason };
-  if (target.health <= 0) return { rejectionReason: attackTargetDeadReason };
+  if (deadEntityIds.has(attacker.id)) return { rejectionReason: attackAttackerDeadReason };
+  if (deadEntityIds.has(target.id)) return { rejectionReason: attackTargetDeadReason };
   if (!Number.isInteger(command.flags) || command.flags < 0 || command.flags > largestAttackFlagsByte) return { rejectionReason: attackFlagsNotByteReason };
   if (typeof command.soulshot !== "boolean") return { rejectionReason: attackSoulshotNotBooleanReason };
   return { target };

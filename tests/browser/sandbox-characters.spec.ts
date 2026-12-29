@@ -2,9 +2,12 @@ import { expect, test, type Browser, type BrowserContextOptions, type Page } fro
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
-import { desktopViewport, landscapePhone } from "./browserViewports";
+import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
-import { openNativeWorld, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId } from "./support/sandboxCastPicker";
+import { runLocalPlayerWaitPoseSequence, waitPoseSettleTimeout } from "./support/localPlayerWaitPose";
+import {
+  openNativeWorld, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, skipUnlessSharedOrIntegrationStore,
+} from "./support/sandboxCastPicker";
 
 interface CharacterCensusRow {
   readonly chargrpIndex: number;
@@ -62,10 +65,6 @@ const sideViewRadians = Math.PI / 2;
 const rigidBackHairKeys = [0, 10];
 const dynamicBackHairKeys = [3, 7];
 const dynamicBackHairGap = { field: "hair", reason: "dynamic-hair-simulation-unported:back" };
-
-test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=integration");
-test.skip(!existsSync(resolve(storeRoot, "catalog.json")), "the integration union has no catalog; rebuild the union first");
-test.skip(!existsSync(censusPath), "the character census is missing; run scripts/actors/convert_actors.py --batch characters first");
 
 const censusRows = (): readonly CharacterCensusRow[] => (JSON.parse(readFileSync(censusPath, "utf8")) as { rows: CharacterCensusRow[] }).rows;
 const characterRows = () => censusRows().filter(row => !row.padding && row.key !== null);
@@ -181,6 +180,10 @@ async function frameCharacter(page: Page, character: SpawnedCharacter, alphaFrom
 }
 
 test.describe("chargrp characters on the integration store", () => {
+  test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=integration");
+  test.skip(!existsSync(resolve(storeRoot, "catalog.json")), "the integration union has no catalog; rebuild the union first");
+  test.skip(!existsSync(censusPath), "the character census is missing; run scripts/actors/convert_actors.py --batch characters first");
+
   test("every census character key spawns its model and idles when its profile is written, or shows its census gap reason", async ({ browser, baseURL }) => {
     test.setTimeout(sandboxWorldReadyTimeout + modelLoadTimeout * characterRows().length + 60_000);
     if (baseURL === undefined) throw new Error("the Playwright project has no baseURL");
@@ -321,5 +324,20 @@ test.describe("chargrp characters on the integration store", () => {
       await spawnCharacter(page, characterRows()[0]!.chargrpIndex);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
+  });
+});
+
+test.describe("local player wait poses through the wait pose control on the served store", () => {
+  skipUnlessSharedOrIntegrationStore("the local player's served sit, stand and death families");
+
+  test("sits on Sit then SitWait, walks off the sit with no Stand clip, sits again, stands on Stand then Wait, dies on Death then DeathWait "
+    + "and revives on the served DeathStand clip or names its gap, on desktop and the landscape phone, with no portrait scroll", async ({ browser }) => {
+    test.setTimeout((sandboxWorldReadyTimeout + waitPoseSettleTimeout * 8) * 2);
+    for (const [device, options] of [["1440x900", { viewport: desktopViewport }], ["932x430", landscapePhone]] as const) {
+      await withPage(browser, options, async page => {
+        await runLocalPlayerWaitPoseSequence(page, device);
+        if (options === landscapePhone) await expectNoHorizontalScrollOnPortraitPhone(page);
+      });
+    }
   });
 });

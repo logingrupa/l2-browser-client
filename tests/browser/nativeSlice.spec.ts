@@ -215,7 +215,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await assertMaterialOverrideDisabled(page);
   assertRigs(await readRigFields(page), sandbox);
   await page.getByTestId("dev-tab-combat").click();
-  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "set-health", entityId: id, health: 0 }), targetId);
+  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "die", entityId: id }), targetId);
   await expect.poll(async () => (await entity(page, targetId)).playback?.playing, { timeout: 35_000 }).toBe(false);
   const dead = await entity(page, targetId);
   expect(dead.playback).toMatchObject({ activeClip: "death", looping: false, playing: false });

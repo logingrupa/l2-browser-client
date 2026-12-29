@@ -6,6 +6,7 @@ import { equipPicker } from "./equipPicker";
 import type { SandboxPickerContext } from "./sandboxPickerHost";
 import { spawnPicker } from "./spawnPicker";
 import { tilePicker } from "./tilePicker";
+import { waitPosePicker } from "./waitPosePicker";
 import { windowPicker } from "./windowPicker";
 
 export interface SandboxPickerFactory {
@@ -14,4 +15,4 @@ export interface SandboxPickerFactory {
   attach(group: DevGroup, context: SandboxPickerContext): () => void;
 }
 
-export const sandboxPickerSections: readonly SandboxPickerFactory[] = [tilePicker, spawnPicker, equipPicker, castPicker, attackPicker, windowPicker, createClipPicker()];
+export const sandboxPickerSections: readonly SandboxPickerFactory[] = [tilePicker, spawnPicker, equipPicker, castPicker, attackPicker, waitPosePicker, windowPicker, createClipPicker()];

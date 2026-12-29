@@ -29,7 +29,7 @@ describe("sandbox section picker groups", () => {
   it("holds the seven picker groups, the skill cast and actor sounds groups and none of the superseded by-ID groups", () => {
     const { panel } = attachWithFakes();
     const groupIds = panel.querySelectorAll(".dev-group").map(group => group.dataset.group);
-    expect(groupIds).toEqual(["tile", "spawn", "equip", "cast", "attack", "window", "clips", "skill-cast", "actor-sounds"]);
+    expect(groupIds).toEqual(["tile", "spawn", "equip", "cast", "attack", "wait-pose", "window", "clips", "skill-cast", "actor-sounds"]);
     for (const supersededGroupId of ["spawn-npc", "equip-item", "cast-skill", "open-window"]) expect(groupIds).not.toContain(supersededGroupId);
   });
 
@@ -38,7 +38,8 @@ describe("sandbox section picker groups", () => {
     const pickerContext = { host: { dispatch() {}, reloadTile: () => ({ tone: "info" as const, text: "" }), openWindow: async () => ({ tone: "info" as const, text: "" }),
       actorClipEntityIds: () => [], actorClipListing: () => null, previewing: () => null },
       catalogIndex: fakeCatalogIndex, readNameIndex: async () => ({ status: "not-in-catalog" as const, key: "table:none", reason: "none" }),
-      selectedEntityId: () => null, currentTileId: () => sandboxStartTileId, prepareSkillEffects: () => undefined, signal: new AbortController().signal };
+      selectedEntityId: () => null, currentTileId: () => sandboxStartTileId, prepareSkillEffects: () => undefined, signal: new AbortController().signal,
+      waitPoseActors: { entityIds: () => [], variables: () => [] } };
     expect(() => attachSandboxCommandSheet({ section, pickerContext, indexFailure: null, skillCastPresentations: { subscribe: () => () => {} },
       actorSounds: { entries: () => [], subscribe: () => () => {} } }))
       .toThrow("The sandbox pickers are already attached to this section.");

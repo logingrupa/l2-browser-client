@@ -17,13 +17,18 @@ import { syntheticSectionAnimationRates } from "../fixtures/servedAnimationRates
 import type { NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { waitPoseRw2 } from "../fixtures/waitPoseRw2Fixture";
 import {
-  animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterRunAndWaitReferences,
+  animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
+  servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
 
-const servedLocomotionClips = ["Run_Hand_MFighter", "Wait_Hand_MFighter", "Run_1HS_MFighter", "Wait_1HS_MFighter", "AtkWait_Hand_MFighter", "Walk_Hand_MFighter"];
+const servedLocomotionClips = ["Run_Hand_MFighter", "Wait_Hand_MFighter", "Run_1HS_MFighter", "Wait_1HS_MFighter", "AtkWait_Hand_MFighter", "Walk_Hand_MFighter",
+  ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
 const servedFamiliesBytes = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
-  ...servedMFighterHandCombatWaitWalkAndTurnReferences])).files.get(animationFamiliesFile)!;
+  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences])).files.get(animationFamiliesFile)!;
+const sourcePosition = { x: 0, y: 0, z: 0 };
+const secondsPastTweenedFixtureClip = 2.2;
 const servedHandnessOneItemId = 7826;
 const handnessOneWeapon: WeaponHandnessOfItem = itemId => Promise.resolve(itemId === servedHandnessOneItemId
   ? { status: "listed", record: { tag: 0, handness: 1, addBone: 0 } } : { status: "unlisted" });
@@ -63,7 +68,7 @@ describe("spawned character UpdateMovementAnimation through the local player's l
   const createVisual = async (entity: WorldEntity, animationRates?: NativeAnimationRates) => {
     const visual = nativeCharacterFactory(new Map([["fixture", { asset: characterPackage, clips: nativeVisualClips,
       ...(animationRates ? { animationRates } : {}) }]]), itemlessEquippedItemSource,
-      unlistedActorMaterialPrograms, undefined, undefined, undefined, spawned.locomotionOfPawn)(scene, entity);
+      unlistedActorMaterialPrograms, undefined, undefined, undefined, spawned)(scene, entity);
     visuals.push(visual);
     await visual.ready;
     return visual;
@@ -213,9 +218,61 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run });
     expect(spawned.inspection()).toEqual([{ entityId: spawnedNpc.id, pawn: "npc", namedGaps: [
-      expect.objectContaining({ name: "pawn-locomotion-spawned-pawns-unported" }), expect.objectContaining({ name: "spawned-pawn-move-record-unserved" })] }]);
+      expect.objectContaining({ name: "pawn-locomotion-spawned-pawns-unported" }), expect.objectContaining({ name: "spawned-pawn-move-record-unserved" }),
+      expect.objectContaining({ name: "spawned-pawn-handler-stops-unported" }), expect.objectContaining({ name: "npc-move-while-dead-untraced",
+        detail: expect.stringContaining("CheckSameAnim 0x1062a250 skips NPCs (bNpc)") })] }]);
     expect(() => spawned.locomotionOfPawn(spawnedNpc.id, characterPackage, undefined)).toThrow(/did not spawn through the adapter as a character/);
     adapter.emit({ type: "despawn", entityId: spawnedNpc.id });
     expect(spawned.inspection()).toEqual([]);
+  });
+
+  it("applies a sit and a die that arrived before its model loaded, in order, and die clears the combat stance cached before the load", async () => {
+    wire();
+    const character = spawnedCharacter("character-0-1");
+    adapter.spawn(character);
+    adapter.emit({ type: "auto-attack-start", entityId: character.id });
+    adapter.emit({ type: "change-wait-type", entityId: character.id, waitType: "sit", position: sourcePosition });
+    adapter.emit({ type: "die", entityId: character.id });
+    await settleWeaponTypeReads();
+    const visual = await createVisual(character);
+    expect(characterInspection(spawned, character.id).locomotion).toMatchObject({ combatStance: false,
+      waitPose: { waitType: 0, dead: true, lastTrigger: "die" } });
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.die.clip, frame: 0, looping: false });
+    visual.animation.update(secondsPastTweenedFixtureClip);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
+    adapter.emit({ type: "revive", entityId: character.id });
+    adapter.emit({ type: "change-wait-type", entityId: character.id, waitType: "stand", position: sourcePosition });
+    expect(characterInspection(spawned, character.id).locomotion?.waitPose).toMatchObject({ waitType: 1, dead: false, lastTrigger: "stand" });
+    expect(characterInspection(spawned, character.id).namedGaps.map(gap => gap.name)).toContain("spawned-pawn-handler-stops-unported");
+  });
+
+  it("sets a loaded character's combat stance off on its own die and leaves another pawn's stance alone", async () => {
+    wire();
+    const dying = spawnedCharacter("character-0-1"), fighting = spawnedCharacter("character-0-2");
+    adapter.spawn(dying); adapter.spawn(fighting);
+    await settleWeaponTypeReads();
+    await createVisual(dying); await createVisual(fighting);
+    for (const character of [dying, fighting]) adapter.emit({ type: "auto-attack-start", entityId: character.id });
+    adapter.emit({ type: "die", entityId: dying.id });
+    expect(characterInspection(spawned, dying.id).locomotion).toMatchObject({ combatStance: false, waitPose: { dead: true } });
+    expect(characterInspection(spawned, fighting.id).locomotion).toMatchObject({ combatStance: true, waitPose: { dead: false } });
+  });
+
+  it("shows a spawned NPC's profile death clip on its die and its requested clip on its revive, and not at HP 0", async () => {
+    wire();
+    adapter.spawn(spawnedNpc);
+    const visual = await createVisual(spawnedNpc);
+    adapter.emit({ type: "update", entity: { ...spawnedNpc, health: 0 } });
+    visual.setEntity({ ...spawnedNpc, health: 0 });
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+    adapter.emit({ type: "die", entityId: spawnedNpc.id });
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false });
+    adapter.emit({ type: "revive", entityId: spawnedNpc.id });
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+    expect(() => spawned.deadFlagOfPawn("character-0-9")).toThrow(/did not spawn through the adapter as an NPC/);
   });
 });

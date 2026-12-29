@@ -78,6 +78,7 @@ export interface MovementWalkTrace {
 export interface MovementPresenter {
   applyEvent(event: WorldEvent): void;
   advance(frameSeconds: number): void;
+  stopMove(entityId: string): void;
   startSkillCastTurn(entityId: string, targetEntityId: string | null): void;
   endSkillCastTurn(entityId: string): void;
   inspection(): MovementPresenterInspection;
@@ -363,6 +364,10 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
       if (!Number.isFinite(frameSeconds) || frameSeconds < 0) throw new MovementPresenterError(`frame seconds ${frameSeconds} must be finite and non-negative.`);
       nowSeconds += frameSeconds;
       for (const [entityId, pawn] of [...pawnsByEntityId]) pawnsByEntityId.set(entityId, advancePawn(entityId, pawn, frameSeconds));
+    },
+    stopMove(entityId) {
+      const pawn = pawnsByEntityId.get(entityId);
+      if (pawn !== undefined) replaceSimulation(entityId, pawn, { ...pawn.simulation, goal: null, moveTimerSeconds: 0 });
     },
     startSkillCastTurn(entityId, targetEntityId) {
       if (pawnsByEntityId.has(entityId)) skillCastTurnTargetByEntityId.set(entityId, targetEntityId);

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { turnRunAndWalkTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import { nativeFootstepDefinitionsOf } from "../../src/audio/nativeFootstepDefinitions";
 import type { NativeFootstepDefinition } from "../../src/audio/nativeFootstepPreview";
 import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
@@ -126,7 +126,7 @@ describe.skipIf(servedModelArchivePath(fighter.catalogId) === null)("served foot
   });
 
   const animationTicksToFirstFootstep = (frameSeconds: number) =>
-    Math.ceil((turnRunAndWalkTweenSeconds + firstNotifySeconds) / Math.min(frameSeconds, frameSecondsCap));
+    Math.ceil((pawnStateChangeTweenSeconds + firstNotifySeconds) / Math.min(frameSeconds, frameSecondsCap));
   const movingFramesOfLeg = (leg: Pick<FootstepLeg, "start" | "end">, frameSeconds: number) =>
     Math.floor(horizontalLegUnits(leg) / (fastestServedGroundUnitsPerSecond * frameSeconds));
   const frameSecondsUpToSlowestEvidence = [1 / 60, frameSecondsCap, slowestEvidenceFrame.seconds];

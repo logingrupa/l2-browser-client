@@ -111,6 +111,7 @@ export function isNativeSliceAdapterWithSourcedSpeed(adapter: NativeSliceAdapter
 
 export class NativeSliceAdapter implements GameWorldAdapter {
   private readonly entities = new Map<string, WorldEntity>();
+  private readonly deadEntityIds = new Set<string>();
   private readonly listeners = new Set<(event: WorldEvent) => void>();
   private readonly commandListeners = new Set<(command: WorldCommand) => void>();
   private localMoveIssued = false;
@@ -182,7 +183,10 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         break;
       }
       case "despawn":
-        if (command.entityId !== "local-player" && this.entities.delete(command.entityId)) this.emit({ type: "despawn", entityId: command.entityId });
+        if (command.entityId !== "local-player" && this.entities.delete(command.entityId)) {
+          this.deadEntityIds.delete(command.entityId);
+          this.emit({ type: "despawn", entityId: command.entityId });
+        }
         break;
       case "spawn-npc":
         if (player) this.spawnNpc(player, command.npcId);
@@ -217,7 +221,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         break;
       case "die":
       case "revive":
-        this.emit(lifeStateEvent(this.entities, command));
+        this.emitLifeState(lifeStateEvent(this.entities, command));
         break;
       case "set-animation": {
         const entity = this.entities.get(command.entityId ?? "local-player");
@@ -265,19 +269,24 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     if ((mode !== "walk" && mode !== "run") || (mode === "walk" && !this.walkSupported) || mode === player.locomotion) return;
     this.update({ ...player, locomotion: mode });
   }
+  private emitLifeState(event: WorldEvent): void {
+    if (event.type === "die") this.deadEntityIds.add(event.entityId);
+    else if (event.type === "revive") this.deadEntityIds.delete(event.entityId);
+    this.emit(event);
+  }
   private castSkill(command: CastSkillCommand): void {
     if (!isCastableSkillCommand(command)) return;
     void this.skillHitTime(command.skillId, command.level).then(hitTime => {
       if (this.disposed) return;
       if (hitTime.status === "unresolved") { this.emit(commandRejectedEvent(command.type, hitTime.reason)); return; }
-      const castEvent = skillCastEvent(this.entities, command, hitTime.milliseconds);
+      const castEvent = skillCastEvent(this.entities, this.deadEntityIds, command, hitTime.milliseconds);
       if (castEvent) this.emit(castEvent);
     }, () => { if (!this.disposed) this.emit(commandRejectedEvent(command.type, skillHitTimeReadFailedReason)); });
   }
   private previewAction(player: WorldEntity, command: PreviewActionCommand): void {
-    if (command.action !== "special-attack" || !this.specialAttackPreviewSupported || player.health <= 0) return;
+    if (command.action !== "special-attack" || !this.specialAttackPreviewSupported || this.deadEntityIds.has(player.id)) return;
     const target = command.targetId === undefined ? null : this.entities.get(command.targetId);
-    if (command.targetId !== undefined && (!target || target.id === player.id || target.health <= 0 ||
+    if (command.targetId !== undefined && (!target || target.id === player.id || this.deadEntityIds.has(target.id) ||
       ![target.position.x, target.position.y, target.position.z].every(Number.isFinite))) return;
     const facing = target ? yawFacingTarget(player, target) : player.orientationRadians;
     this.stopLocalPawnFacing(player, facing);
@@ -286,7 +295,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       ...(target ? { actionTargetId: target.id } : {}), animationSequence: (player.animationSequence ?? 0) + 1 });
   }
   private attack(attacker: WorldEntity, command: AttackCommand): void {
-    const resolution = resolveAttackTarget(this.entities, attacker, command);
+    const resolution = resolveAttackTarget(this.entities, this.deadEntityIds, attacker, command);
     if ("rejectionReason" in resolution) { this.emit(commandRejectedEvent(command.type, resolution.rejectionReason)); return; }
     const { target } = resolution;
     const facing = yawFacingTarget(attacker, target);
@@ -303,7 +312,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   }
   private moveLocalPlayer(player: WorldEntity, command: MoveLocalCommand): void {
     const origin = command.origin ?? player.position, destination = command.position;
-    if (player.health <= 0 || ![origin.x, origin.y, origin.z, destination.x, destination.y, destination.z].every(Number.isFinite)) return;
+    if (this.deadEntityIds.has(player.id) || ![origin.x, origin.y, origin.z, destination.x, destination.y, destination.z].every(Number.isFinite)) return;
     if (this.localCollision === null) { this.emit(commandRejectedEvent(command.type, localCollisionAbsentReason)); return; }
     if (this.moveTypes === null) { this.emit(commandRejectedEvent(command.type, localMoveTypesAbsentReason)); return; }
     const speed = this.speed;
@@ -368,5 +377,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   private spawnEventOf(entity: WorldEntity): SpawnEvent {
     return { type: "spawn", entity, collision: entity.kind === "local-player" ? this.localCollision : this.spawnCollision(entity) };
   }
-  dispose(): void { this.disposed = true; this.listeners.clear(); this.commandListeners.clear(); this.entities.clear(); this.localMoveIssued = false; }
+  dispose(): void {
+    this.disposed = true; this.listeners.clear(); this.commandListeners.clear(); this.entities.clear(); this.deadEntityIds.clear(); this.localMoveIssued = false;
+  }
 }

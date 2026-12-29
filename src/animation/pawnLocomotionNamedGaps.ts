@@ -46,9 +46,11 @@ export const walkAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn-wal
 
 export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-movement-action-clip-gate-untraced", detail: "While an attack or "
   + "skill clip holds channel 0 the port plays no movement clip and only saves the yaw and resets elapsed move time, or adds to it while moving, as the "
-  + "stationary +0x70c bit 0 path does (q2.json cff6a3a7 0x10624d26, 0x10625144, 0x106256a9). What sets +0x70c, the moving path during an action, and "
-  + "whether the TickSpecial gate (+0x2f8 & 0x8000, +0x1734 & 1, 0x105d2f70) skips UpdateMovementAnimation during actions are not traced. OnAttack "
-  + "0x10497900 sets the attack action whatever clip its process plays. For a WT_THROW attack whose Atk01AnimName[6] is None the port ends the gate on the tick "
+  + "stationary +0x70c bit 0 path does (q2.json cff6a3a7 0x10624d26, 0x10625144, 0x106256a9). APawn::PlayAnim 0x106a7c40 sets +0x70c from its last "
+  + `argument (${runWalkRateAnswers} q2.json ebae235e), but the update type that attack, skill and preview plays pass is not traced, so the port `
+  + "clears the gate when such a clip takes channel 0. The moving path during an action and whether the TickSpecial gate (+0x2f8 & 0x8000, +0x1734 "
+  + "& 1, 0x105d2f70) skips UpdateMovementAnimation during actions are not traced. OnAttack 0x10497900 sets the attack action whatever clip its "
+  + "process plays. For a WT_THROW attack whose Atk01AnimName[6] is None the port ends the gate on the tick "
   + `ThrowAttackProcess state 6 clears the action (${throwAttackEndAnswers} q1.json 02fd00aa), so the gate holds through the UpdateMovementAnimation `
   + "of the three ticks that run states 1, 4 and 6, the first being the update after the attack event, and the fourth tick's UpdateMovementAnimation "
   + "owns channel 0; a None sword name holds it through the first update only, whose SwordAttackProcess state 1 stops the action; an accepted "
@@ -68,14 +70,12 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "(q1.json 0bbdaec3); no override is served." },
   { name: "pawn-rider-animations-unported", detail: "A rider (flag +0x714 bit 0) waits on RiderWait, RiderDeathWait when dead, and turns on family "
     + "+0x1070[byte +0x71c] (q1.json 0bbdaec3, q4.json a0868229); no mount is served." },
-  { name: "pawn-wait-dead-unported", detail: "Controller flag +0x41c bit 0 (dead) selects DeathWait (q1.json 0bbdaec3); the local player shows its death "
-    + "clip once instead." },
   { name: "pawn-wait-abnormal-states-unported", detail: "Abnormal state 0x40 selects AtkWait[w], 0x20000 SwimDeathWaitAnimName[w] (+0x110c) and 0x40000 "
     + "the NPC field +0x108c or +0x103c (q1.json 0bbdaec3); abnormal states are not served." },
   { name: "pawn-wait-fishing-unported", detail: "While fishing the wait is FishingWait or FishingControl by fishing state (q1.json 0bbdaec3); fishing is "
     + "not served." },
-  { name: "pawn-wait-pose-unported", detail: "Controller pose byte +0x435 0 selects SitWaitAnimName[w] (+0x8cc), 2 DeathWait and 4 ChairWaitAnimName[w] "
-    + "(+0x94c) (q1.json 0bbdaec3); the pose is not served, so the pawn stands (pose 1)." },
+  { name: "pawn-wait-pose-unported", detail: "WaitType 4 (the chair) selects ChairWaitAnimName[w] (+0x94c) (q1.json 0bbdaec3); the OnChairSitPacket "
+    + "0x1049e550 fields and clip are unresolved, so no pawn sits on a chair." },
   { name: "pawn-swim-and-physics-0x12-paths-unported", detail: "Wet pawns (physics 3, flag +0x77c bit 0 clear) wait on SwimAttackWaitAnimName[w] "
     + "(+0x112c) in combat stance and SwimWaitAnimName[w] (+0x10ec) in pose 1, and UpdateMovementAnimation has separate swimming and physics 0x12 paths "
     + "(q1.json 0bbdaec3, q2.json cff6a3a7); a Run[w] or Walk[w] that replaces SwimAnimName[w] on channel 0 tweens 0.4 instead of 0.1 "

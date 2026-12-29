@@ -98,16 +98,6 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
   });
 
-  it("retires the construction clip gap when the death clip takes channel 0 before the weapon type is read", async () => {
-    await create(localPlayer);
-    visual.animation.update(0);
-    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("pawn-construction-clip-profile-wait-index-zero");
-    visual.setEntity({ ...localPlayer, health: 0 });
-    visual.animation.update(.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false });
-    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
-  });
-
   it("retires the construction clip gap when a previewed clip takes channel 0", async () => {
     const clipPreview = createNativeClipPreviewHub();
     await create(localPlayer, clipPreview);
@@ -136,7 +126,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     const listeners = new Set<(event: WorldEvent) => void>();
     const emit = (event: WorldEvent) => { for (const listener of listeners) listener(event); };
     const stopFollowing = followPawnLocomotionServerInputs({ subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; } },
-      [], localPlayer.id, locomotion);
+      [], localPlayer.id, locomotion, { stopMove() {}, stopNativeAction() {} });
     await create(localPlayer);
     weaponTypeRead = resolved(0);
     visual.animation.update(0);

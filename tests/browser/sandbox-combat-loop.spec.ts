@@ -85,6 +85,8 @@ async function runCombatLoop(page: Page, pressMesh: MeshPress, screenshotName: s
   await page.getByTestId("sandbox-target-health-health").fill("0");
   await page.getByTestId("sandbox-target-health-submit").click();
   await expect(targetHealthBar).toHaveAttribute(nativeWindowBoundValueAttribute, "0");
+  expect((await presentedEntity(page, gremlinEntityId))?.playback?.activeClip).not.toBe(nativeNpcStateClips.death);
+  await page.evaluate(entityId => window.__nativeSlice!.dispatch({ type: "die", entityId }), gremlinEntityId);
   await expect.poll(async () => {
     const playback = (await presentedEntity(page, gremlinEntityId))?.playback;
     return { activeClip: playback?.activeClip ?? null, looping: playback?.looping ?? null };
@@ -98,7 +100,7 @@ async function runCombatLoop(page: Page, pressMesh: MeshPress, screenshotName: s
 test.describe("sandbox combat loop at 1440 x 900", () => {
   test.use({ viewport: desktopViewport });
 
-  test("selects the spawned npc:20001 by clicking its mesh, attacks it, shows supplied HP in TargetStatusWnd and plays death at HP 0", async ({ page }) => {
+  test("selects the spawned npc:20001 by clicking its mesh, attacks it, shows supplied HP in TargetStatusWnd and plays death on die, not at HP 0", async ({ page }) => {
     test.setTimeout(worldReadyTimeout + modelLoadTimeout * 2);
     await runCombatLoop(page, (pressedPage, x, y) => pressedPage.mouse.click(x, y), "sandbox-combat-loop-1440x900.png");
   });
@@ -107,7 +109,7 @@ test.describe("sandbox combat loop at 1440 x 900", () => {
 test.describe("sandbox combat loop at 932 x 430 on a landscape touch phone", () => {
   test.use(landscapePhone);
 
-  test("selects the spawned npc:20001 by tapping its mesh, attacks it, shows supplied HP in TargetStatusWnd and plays death at HP 0", async ({ page }) => {
+  test("selects the spawned npc:20001 by tapping its mesh, attacks it, shows supplied HP in TargetStatusWnd and plays death on die, not at HP 0", async ({ page }) => {
     test.setTimeout(worldReadyTimeout + modelLoadTimeout * 2);
     await runCombatLoop(page, (pressedPage, x, y) => pressedPage.touchscreen.tap(x, y), "sandbox-combat-loop-932x430.png");
     await expectNoHorizontalScrollOnPortraitPhone(page);

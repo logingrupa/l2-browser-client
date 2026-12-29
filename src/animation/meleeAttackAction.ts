@@ -40,6 +40,15 @@ export const meleeAttackActionSource = "The action is pawn +0x62c, the attack st
   + "(0x106bd16d). The earlier q2b-q2 log skipped the tick that cleared the action because it wrote a state row only when one of its chosen fields "
   + "changed and +0x394 was not among them.";
 
+export const meleeAttackNActionStopSource = "OnDie 0x10490b50, and OnChangeWaitType 0x1049bbc0 past its same wait type check, call NActionStop "
+  + "(0x1030bef6 to 0x10630720), which stops a running attack or cast and clears the action state, not movement; when an attack clip plays it first "
+  + "requests the wait clip, which the handler's own clip replaces at once (rea-deliveries/20261229-sit-death-rw3, manifest 5184585a, q2.json "
+  + "e3d9cae9). The port clears the action and the target, so no sword attack draws after death or a wait type change.";
+
+export function meleeAttackActionAfterNActionStop(): MeleeAttackActionState {
+  return idleMeleeAttackAction;
+}
+
 export function meleeAttackActionAfterOnAttack(onAttack: MeleeAttackOnAttackRead): MeleeAttackActionState {
   switch (onAttack.status) {
     case "gap": return { process: "untraced", reason: onAttack.reason };

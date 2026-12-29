@@ -7,7 +7,7 @@ const maximumDevSheetFileLines = 400;
 const commentFreeDevSheetFiles = [
   "DevSheet.ts", "devSheetLayout.ts", "devSheetDrag.ts", "devSheetKeyboard.ts", "devSheetTabs.ts", "hoverCards.ts", "devSheetIdEntry.ts", "types.ts",
   "devSheetCombobox.ts", "devSheetParts.ts", "devSheetStyles.ts", "sandboxPickerHost.ts", "sandboxPickerRegistry.ts", "sandboxPickerControls.ts",
-  "tilePicker.ts", "spawnPicker.ts", "equipPicker.ts", "castPicker.ts", "windowPicker.ts",
+  "tilePicker.ts", "spawnPicker.ts", "equipPicker.ts", "castPicker.ts", "windowPicker.ts", "waitPosePicker.ts",
 ].map(file => `${devSheetFolder}/${file}`);
 
 function typeScriptFilesIn(folder: string): string[] {
@@ -15,7 +15,7 @@ function typeScriptFilesIn(folder: string): string[] {
 }
 
 const devSheetSourceFiles = typeScriptFilesIn(devSheetFolder);
-const pickerModuleNamePattern = /\/(?:sandboxPicker\w*|tilePicker|spawnPicker|equipPicker|castPicker|windowPicker)\.ts$/;
+const pickerModuleNamePattern = /\/(?:sandboxPicker\w*|tilePicker|spawnPicker|equipPicker|castPicker|windowPicker|waitPosePicker)\.ts$/;
 const unstyledPickerFiles = [...devSheetSourceFiles.filter(file => pickerModuleNamePattern.test(file)), ...typeScriptFilesIn(nativeTablesFolder)];
 
 const stylingRules: readonly (readonly [string, RegExp])[] = [
@@ -94,7 +94,7 @@ describe("developer sheet source rules", () => {
   it("covers every picker module and the name-index modules with the styling rule", () => {
     expect(unstyledPickerFiles).toEqual(expect.arrayContaining([
       `${devSheetFolder}/tilePicker.ts`, `${devSheetFolder}/spawnPicker.ts`, `${devSheetFolder}/equipPicker.ts`, `${devSheetFolder}/castPicker.ts`,
-      `${devSheetFolder}/windowPicker.ts`, `${devSheetFolder}/sandboxPickerControls.ts`, `${devSheetFolder}/sandboxPickerHost.ts`,
+      `${devSheetFolder}/windowPicker.ts`, `${devSheetFolder}/waitPosePicker.ts`, `${devSheetFolder}/sandboxPickerControls.ts`, `${devSheetFolder}/sandboxPickerHost.ts`,
       `${devSheetFolder}/sandboxPickerRegistry.ts`, `${nativeTablesFolder}/readNativeTableNameIndex.ts`,
     ]));
   });

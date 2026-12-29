@@ -13,6 +13,7 @@ import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/moveme
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { servedCharacterOnePlayerProfile, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
+import { controllablePawnDeath } from "../fixtures/controllablePawnDeathFixture";
 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
@@ -32,7 +33,7 @@ describe("explicit special attack preview intent", () => {
       for (const action of ["skill-3", "", null, 1]) adapter.dispatch({ type: "preview-action", action } as unknown as WorldCommand);
       if (!supported) adapter.dispatch(preview);
       expect(adapter.getInitialState()).toEqual(before); expect(events).toEqual([]);
-      adapter.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
+      adapter.dispatch({ type: "die", entityId: "local-player" });
       const dead = player(adapter); adapter.dispatch(preview); expect(player(adapter)).toEqual(dead);
     }
   });
@@ -113,11 +114,13 @@ describe("native visual source-action selection and lifetime", () => {
     const asset = await nativeVisualFixture({ skinned: true });
     const entity: WorldEntity = { id: "fixture", kind: "local-player", appearanceId: "fixture", displayName: "Fixture",
       health: 100, maximumHealth: 100, animation: "idle", position: { x: 2, y: 3, z: 4 }, orientationRadians: .2 };
+    const death = controllablePawnDeath();
     const visual = nativeCharacterFactory(new Map([["fixture", { asset,
-      clips: { ...nativeVisualClips, specialAttack: nativeVisualClips.run } }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, entity);
+      clips: { ...nativeVisualClips, specialAttack: nativeVisualClips.run } }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms,
+    undefined, undefined, undefined, death.inputs)(scene, entity);
     releases.push(() => visual.dispose()); await visual.ready;
     function update(next: WorldEntity, retrigger = false) { visual.setEntity(next); visual.animation.setState(next.animation, retrigger); }
-    return { visual, entity, update, scene };
+    return { visual, entity, update, scene, death };
   }
   it("plays the selected source once, returns to idle and retains normal attack mapping", async () => {
     const { visual, entity, update, scene } = await create();
@@ -136,13 +139,13 @@ describe("native visual source-action selection and lifetime", () => {
     expect(keys()).toEqual(beforeKeys);
   });
   it("interrupts with locomotion/death and does not replay the action on revival", async () => {
-    const { visual, entity, update } = await create();
+    const { visual, entity, update, death } = await create();
     const action = { ...entity, animation: "attack", actionPreview: "special-attack" } as const;
     update(action, true); visual.animation.update(.25); update({ ...entity, animation: "run" });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true });
-    update(action, true); update({ ...action, health: 0 });
+    update(action, true); death.die(); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false });
-    visual.animation.update(3); update(action);
+    visual.animation.update(3); update(action); death.revive(); visual.animation.update(0);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
     update(action, true); expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0 });
     visual.dispose(); expect(visual.root.isDisposed()).toBe(true);

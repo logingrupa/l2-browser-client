@@ -7,6 +7,7 @@ import { attachSandboxCommandSheet, type SandboxCommandSheetContext } from "./at
 import { mountSandboxWindowLayer, type SandboxWindowEntitySource } from "./mountSandboxWindowLayer";
 import { createSandboxRuntimeActions, type SandboxRuntimeActionsOptions } from "./sandboxRuntimeActions";
 import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
+import { createSandboxWaitPoseActors, type SandboxLocalPlayerWaitPose } from "./sandboxWaitPoseActors";
 import type { SpawnedPawnLocomotion } from "./spawnedPawnLocomotion";
 import { spawnedPawnLocomotionSummary, spawnedPawnLocomotionVariables } from "./spawnedPawnLocomotionVariables";
 import { describeSandboxWorldSourceGap, type SandboxWorldSourceGap } from "./sandboxWorldSourceGaps";
@@ -21,6 +22,7 @@ export interface NativeSliceSandboxContext {
   readonly skillCastPresentations: SandboxCommandSheetContext["skillCastPresentations"];
   readonly actorSounds: SandboxCommandSheetContext["actorSounds"];
   readonly spawnedPawnLocomotion: Pick<SpawnedPawnLocomotion, "inspection">;
+  readonly localPlayerWaitPose: SandboxLocalPlayerWaitPose;
   readonly clipListings: SandboxRuntimeActionsOptions["clipListings"];
   readonly prepareSkillEffects: SandboxCommandSheetContext["pickerContext"]["prepareSkillEffects"];
   readonly sandboxTarget: SandboxTargetSpawn;
@@ -52,6 +54,7 @@ export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): ()
         clipListings: context.clipListings }),
       catalogIndex: context.catalogIndex, readNameIndex: readNativeTableNameIndex, selectedEntityId: () => registry.selectedEntityId,
       currentTileId: () => selectedNativeTileIdentity(window.location), prepareSkillEffects: context.prepareSkillEffects, signal: sandboxLifetime.signal,
+      waitPoseActors: createSandboxWaitPoseActors(context.localPlayerWaitPose, spawnedPawnLocomotion),
     } });
   return () => {
     detachCommandSheet();

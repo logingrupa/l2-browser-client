@@ -134,7 +134,7 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
     adapter.dispose();
   });
 
-  it("ignores casts with invalid IDs, a missing or dead target, or a dead caster", async () => {
+  it("ignores casts with invalid IDs, a missing or dead target, or a dead caster, judged by bDead", async () => {
     const adapter = createCastingAdapter();
     const receivedEvents = recordEvents(adapter);
     adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
@@ -145,12 +145,30 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: "no-such-entity" });
     await settleCasts();
     expect(receivedEvents).toHaveLength(1);
-    adapter.dispatch({ type: "set-health", entityId: target.id, health: 0 });
+    adapter.dispatch({ type: "die", entityId: target.id });
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id });
-    adapter.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
+    adapter.dispatch({ type: "die", entityId: "local-player" });
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
     await settleCasts();
     expect(receivedEvents.filter(event => event.type === "skill-cast")).toEqual([]);
+    adapter.dispose();
+  });
+
+  it("casts at 0 HP with no die and again after revive", async () => {
+    const adapter = createCastingAdapter();
+    const receivedEvents = recordEvents(adapter);
+    adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
+    const target = spawnedEntities(receivedEvents)[0]!;
+    adapter.dispatch({ type: "set-health", entityId: target.id, health: 0 });
+    adapter.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
+    adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id });
+    await settleCasts();
+    adapter.dispatch({ type: "die", entityId: target.id });
+    adapter.dispatch({ type: "revive", entityId: target.id });
+    adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id });
+    await settleCasts();
+    expect(receivedEvents.filter(event => event.type === "skill-cast").map(event => event.type === "skill-cast" ? event.targetId : null))
+      .toEqual([target.id, target.id]);
     adapter.dispose();
   });
 
