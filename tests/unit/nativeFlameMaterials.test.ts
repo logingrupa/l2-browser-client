@@ -11,11 +11,11 @@ import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { AlphaState } from "@babylonjs/core/States/alphaCullingState";
-import { crc32, readAssetPackage, sha256, type AssetPackageFile } from "../../src/assets/package/readAssetPackage";
+import { crc32, sha256, type AssetPackageFile } from "../../src/assets/package/readAssetPackage";
 import type { NativeFlamePlan, NativeFlameTexture } from "../../src/scene/world/nativeFlameGraphContract";
-import { prepareNativeFlameGraph } from "../../src/scene/world/nativeMaterialGraph";
 import * as pngDecoder from "../../src/assets/native/decodeNativeStorePng";
 import { createNativeFlameMaterials, evaluateNativeFlameFade, selectNativeFlameFrame } from "../../src/scene/world/nativeFlameMaterials";
+import { readServedTileFlameRoute, servedStoreCatalogAbsentReason, servedStoreCatalogPresent } from "../support/servedTileFlameRoute";
 
 const prefix = "FX_E_T.Flameset.", signal = () => new AbortController().signal;
 const fade: NativeFlamePlan["fade"] = {
@@ -368,12 +368,31 @@ describe("scene-owned native flame materials", () => {
   });
 });
 
-const retainedArchive = "public/l2/maps/062218e6dc1c887e5018489f69b1faaed571b519d937cc0d7c7c9b8c1474e2c2/map-section-models/2bcf55b30efff7acfd0ea351549f94cc40f7f404d5f86d0f97ac86831f1376ed/asset.l2asset";
-it.skipIf(!existsSync(retainedArchive))("prepares all 17 real source PNGs from the validated retained graph", async () => {
-  const bytes = new Uint8Array(readFileSync(retainedArchive)); expect(await sha256(bytes)).toBe("2bcf55b30efff7acfd0ea351549f94cc40f7f404d5f86d0f97ac86831f1376ed");
-  const plan = await prepareNativeFlameGraph(await readAssetPackage(bytes)), value = await fixture();
-  const owner = await createNativeFlameMaterials(value.scene, plan, value.bindings, signal());
-  expect(owner.inspect()).toMatchObject({ bindingCounts: { active: 3 }, textureCount: 17, materialCount: 2 });
-  owner.update({ textureSeconds: 1, fadeSeconds: 1.4 }); expect(owner.inspect().current.fadeRgbaBytes).toEqual([124, 67, 46, 0]);
-  owner.dispose();
+describe("served tile flame plan", () => {
+  beforeEach(context => { context.skip(!servedStoreCatalogPresent, servedStoreCatalogAbsentReason); });
+
+  it("prepares the flame plan from the served material programs with the source rates, colours, blends and frames", async () => {
+    const { plan, slotProgramIds } = await readServedTileFlameRoute();
+    expect(plan.graph).toBeNull(); expect(plan.billboard).toBe(true);
+    expect(slotProgramIds).not.toBeNull();
+    expect(plan.provenance.graph).toEqual({ slotZeroProgram: slotProgramIds![0], slotOneProgram: slotProgramIds![1],
+      slotZeroGraphSha256: plan.slotGraphSha256s[0], slotOneGraphSha256: plan.slotGraphSha256s[1] });
+    expect(plan.shaders.map(shader => [shader.slot, shader.outputBlending, shader.twoSided, shader.zWrite, shader.alphaTest, shader.alphaRef]))
+      .toEqual([[0, 5, true, false, false, 0], [1, 3, false, false, false, 0]]);
+    expect(plan.animation).toMatchObject({ minFrameRate: 25, maxFrameRate: 30, totalFrameNum: 16 });
+    expect(plan.animation.frames.map(frame => frame.object)).toEqual(Array.from({ length: 16 }, (_, index) => `${prefix}de_fire_${String(index).padStart(4, "0")}`));
+    for (const frame of plan.animation.frames) expect(frame).toMatchObject({ width: 64, height: 128, format: 3, uClampMode: 0, vClampMode: 0 });
+    expect(plan.glow).toMatchObject({ object: `${prefix}de_fire_glow`, width: 64, height: 128, format: 8 });
+    expect(plan.fade).toEqual(fade);
+    expect(plan.combiner).toMatchObject({ combineOperation: 2, alphaOperation: 0, mask: null, modulate2X: true, modulate4X: false, invertMask: false });
+    expect(plan.resources.size).toBe(17);
+  });
+
+  it("prepares all 17 served source PNGs into scene materials", async () => {
+    const { plan } = await readServedTileFlameRoute(), value = await fixture();
+    const owner = await createNativeFlameMaterials(value.scene, plan, value.bindings, signal());
+    expect(owner.inspect()).toMatchObject({ bindingCounts: { active: 3 }, textureCount: 17, materialCount: 2 });
+    owner.update({ textureSeconds: 1, fadeSeconds: 1.4 }); expect(owner.inspect().current.fadeRgbaBytes).toEqual([124, 67, 46, 0]);
+    owner.dispose();
+  });
 });
