@@ -14,7 +14,7 @@ SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_assets import verify_archive
-from native_assets_lib.asset_manifest import require_supported_asset_manifest
+from native_assets_lib.asset_manifest import ASSET_MANIFEST_VERSION, require_supported_asset_manifest
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_index_keys import require_npc_profiles_join_models_of_their_mesh
 from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, decode_store_catalog, merge_catalog_slice_records,
@@ -32,7 +32,6 @@ LANE_STORE_MERGE_DESCRIPTION = ('Merge one verified lane store into the main che
                                 'write and catalog.json is written last. Run only by the integration thread in the main checkout.')
 LANE_CATALOG_TOP_LEVEL_FIELDS = ('schemaVersion', 'sourceCatalogSha256', RETIRED_RECORDS_FIELD)
 LANE_ARCHIVE_SUFFIX = '.l2asset'
-LANE_ARCHIVE_SCHEMA_VERSION = 2
 ASSET_MANIFEST_NAME = 'asset.json'
 MAIN_CHECKOUT_STORE_PARTS = ('public', 'l2')
 MAIN_CHECKOUT_ONLY_MESSAGE = 'the served public/l2 is written only from the main checkout (integration thread); this is a linked worktree'
@@ -182,7 +181,7 @@ def target_catalog_with_lane_records(target_catalog, records_by_slice):
     return merged, written_records_by_slice, added_record_counts, replaced_record_counts, skipped_record_counts
 
 
-def require_version_two_lane_archives(lane_store_root, verified_store_file_by_key):
+def require_current_version_lane_archives(lane_store_root, verified_store_file_by_key):
     for relative, verified_sha256 in verified_store_file_by_key.values():
         if not relative.endswith(LANE_ARCHIVE_SUFFIX):
             continue
@@ -191,9 +190,9 @@ def require_version_two_lane_archives(lane_store_root, verified_store_file_by_ke
             raise LaneStoreMergeRefusedError(f'lane archive changed while it was read: {relative}')
         with zipfile.ZipFile(archive_path) as archive:
             asset_manifest = require_supported_asset_manifest(json.loads(archive.read(ASSET_MANIFEST_NAME)))
-        if asset_manifest['schemaVersion'] != LANE_ARCHIVE_SCHEMA_VERSION:
+        if asset_manifest['schemaVersion'] != ASSET_MANIFEST_VERSION:
             raise LaneStoreMergeRefusedError(f'lane archive asset.json schemaVersion is {asset_manifest["schemaVersion"]}, '
-                                             f'only {LANE_ARCHIVE_SCHEMA_VERSION} merges: {relative}')
+                                             f'only {ASSET_MANIFEST_VERSION} merges: {relative}')
 
 
 def verified_lane_store_file_sources(lane_store_root, verified_store_file_by_key):
@@ -234,7 +233,7 @@ def merge_verified_lane_store(lane_store_root, target_root, expected_base_catalo
     verified_store_file_by_key = verify_pinned_store_files(lane_root, records_by_slice, PINNED_STORE_VERIFICATION_WORKER_COUNT)
     require_tile_manifests_pin_collision(lane_root, records_by_slice)
     require_npc_profiles_join_models_of_their_mesh(lane_root, records_by_slice, target)
-    require_version_two_lane_archives(lane_root, verified_store_file_by_key)
+    require_current_version_lane_archives(lane_root, verified_store_file_by_key)
     store_file_sources = verified_lane_store_file_sources(lane_root, verified_store_file_by_key)
     copied_files = sorted(store_file_source.relative for store_file_source in missing_store_file_sources(target, store_file_sources))
     copied_relative_paths = set(copied_files)

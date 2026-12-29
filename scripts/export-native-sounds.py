@@ -184,6 +184,10 @@ def request_for(row):
     return {'kind': 'audio', 'package': row['sourcePackage']['relativePath'], 'object': row['export']['object']}
 
 
+def converter_index_record_name(row):
+    return 'cache/index/' + native_assets.converter_cache_key(request_for(row), native_assets.NO_BOUND_TABLES) + '.json'
+
+
 def verify_product(output, row, result, impl, decoded):
     content = result['contentSha256']
     require_condition(isinstance(content, str) and SHA256_HEX_PATTERN.fullmatch(content), 'Unsafe cache content directory')
@@ -200,9 +204,8 @@ def verify_product(output, row, result, impl, decoded):
         require_condition(asset['kind'] == 'audio' and asset['id'] == row['id'] and asset['source']['object'] == row['export']['object'] and
                           asset['source']['sha256'] == row['sourcePackage']['sha256'], 'Converted source identity differs')
         require_condition(provenance['source'] == asset['source'] and provenance['request'] == request_for(row) and
-                          provenance['dependencies'] == {row['sourcePackage']['relativePath']: row['sourcePackage']['sha256']} and
-                          provenance['converterSha256'] == impl['converterSha256'] and
-                          provenance['tool']['sha256'] == native_assets.UMODEL_SHA256, 'Converted provenance differs')
+                          provenance['dependencies'] == {row['sourcePackage']['relativePath']: row['sourcePackage']['sha256']},
+                          'Converted provenance differs')
         metadata = provenance['metadata']
         require_condition(metadata == {**decoder_metadata, 'nativeFormat': row['nativeSound']['nativeFormat'],
                           'nativePayloadSha256': row['nativePayload']['sha256'], 'nativeExportIndex': row['export']['exportIndex']},
@@ -228,9 +231,11 @@ def verify_product(output, row, result, impl, decoded):
         'files': [{'path': evidence_name.removeprefix('evidence/'), 'sha256': sha256_hex_digest(evidence_payload), 'bytes': len(evidence_payload), 'retained': True}]},
         'Converter export manifest differs')
     expected_paths.add(folder_name + '/' + export_manifest_name)
-    index_name = 'cache/index/' + native_assets.converter_cache_key(request_for(row), native_assets.NO_BOUND_TABLES) + '.json'
+    index_name = converter_index_record_name(row)
     index = decode_sound_export_json(confined_child_path(output, index_name).read_bytes())
-    require_condition(index == {'directory': content, 'dependencies': provenance['dependencies'], 'outputs': product_hashes}, 'Converter cache index differs')
+    require_condition(index == {'directory': content, 'dependencies': provenance['dependencies'], 'outputs': product_hashes,
+                                'converterSha256': impl['converterSha256'], 'umodelSha256': native_assets.UMODEL_SHA256,
+                                'sourcePath': row['sourcePackage']['relativePath']}, 'Converter cache index differs')
     expected_paths.add(index_name)
     products = {'archive': {'path': folder_name + '/asset.l2asset', 'bytes': checked['bytes'], 'sha256': content},
                 'audio': {'path': folder_name + '/' + audio_name, 'bytes': len(audio_bytes), 'sha256': sha256_hex_digest(audio_bytes),

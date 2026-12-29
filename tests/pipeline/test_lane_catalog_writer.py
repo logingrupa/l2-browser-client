@@ -31,9 +31,9 @@ from support.second_volume_simulation import simulate_a_second_volume
 GOLDEN_ROOT = ROOT / 'tests' / 'fixtures' / 'golden'
 GOLDEN_CATALOG_BYTES = (GOLDEN_ROOT / 'l2' / 'catalog.json').read_bytes()
 GOLDEN_CATALOG = json.loads(GOLDEN_CATALOG_BYTES)
-MODEL_VERSION_TWO_BYTES = (GOLDEN_ROOT / 'model-v2.l2asset').read_bytes()
-MODEL_VERSION_TWO_RECORD = GOLDEN_CATALOG['models'][1]
-MODEL_VERSION_TWO_ARCHIVE = MODEL_VERSION_TWO_RECORD['archive'][len('/l2/'):]
+MODEL_VERSION_THREE_BYTES = (GOLDEN_ROOT / 'model-v3.l2asset').read_bytes()
+MODEL_VERSION_THREE_RECORD = GOLDEN_CATALOG['models'][1]
+MODEL_VERSION_THREE_ARCHIVE = MODEL_VERSION_THREE_RECORD['archive'][len('/l2/'):]
 MODEL_VERSION_ONE_BYTES = (GOLDEN_ROOT / 'model-v1.l2asset').read_bytes()
 MODEL_VERSION_ONE_RECORD = GOLDEN_CATALOG['models'][0]
 MODEL_VERSION_ONE_ARCHIVE = MODEL_VERSION_ONE_RECORD['archive'][len('/l2/'):]
@@ -99,12 +99,12 @@ class LaneCatalogWriterTests(unittest.TestCase):
             add_store_file(files, extra_relative, extra_payload)
         return write_store(store_root, files, before, json_bytes(catalog))
 
-    def stage_model_version_two(self, store_root):
-        return self.stage_model(store_root, MODEL_VERSION_TWO_RECORD, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+    def stage_model_version_three(self, store_root):
+        return self.stage_model(store_root, MODEL_VERSION_THREE_RECORD, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)
 
     def build_world_and_actors_lanes(self):
         self.actors_store = lane_store_root(self.project, 'actors')
-        self.stage_model_version_two(self.world_store)
+        self.stage_model_version_three(self.world_store)
         self.stage_model(self.actors_store, MODEL_VERSION_ONE_RECORD, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES,
                          extra_files=(('notes/actors-only.bin', b'actors lane file'),))
         write_lane_catalog(self.project, 'world')
@@ -112,7 +112,7 @@ class LaneCatalogWriterTests(unittest.TestCase):
         self.integration_store = lane_store_root(self.project, 'integration')
 
     def union_files_name_their_lane_files_and_lane_file_name_counts(self):
-        lane_files = ((self.world_store, MODEL_VERSION_TWO_ARCHIVE), (self.actors_store, MODEL_VERSION_ONE_ARCHIVE),
+        lane_files = ((self.world_store, MODEL_VERSION_THREE_ARCHIVE), (self.actors_store, MODEL_VERSION_ONE_ARCHIVE),
                       (self.actors_store, 'notes/actors-only.bin'))
         return [(os.stat(self.integration_store / relative).st_ino == os.stat(store / relative).st_ino, os.stat(store / relative).st_nlink)
                 for store, relative in lane_files]
@@ -130,15 +130,15 @@ class LaneCatalogWriterTests(unittest.TestCase):
 
     def test_library_flow_writes_the_record_file_and_catalog(self):
         self.assertEqual(read_store_catalog(self.world_store), ({'schemaVersion': 1, 'models': []}, None))
-        written = self.stage_model_version_two(self.world_store)
+        written = self.stage_model_version_three(self.world_store)
         self.assertEqual(written['filesWritten'], 2)
-        self.assertEqual((self.world_store / MODEL_VERSION_TWO_ARCHIVE).read_bytes(), MODEL_VERSION_TWO_BYTES)
+        self.assertEqual((self.world_store / MODEL_VERSION_THREE_ARCHIVE).read_bytes(), MODEL_VERSION_THREE_BYTES)
         catalog_bytes = (self.world_store / 'catalog.json').read_bytes()
         self.assertEqual(written['catalogSha256'], sha256_hex(catalog_bytes))
-        self.assertEqual(json.loads(catalog_bytes), {'schemaVersion': 1, 'models': [MODEL_VERSION_TWO_RECORD]})
+        self.assertEqual(json.loads(catalog_bytes), {'schemaVersion': 1, 'models': [MODEL_VERSION_THREE_RECORD]})
 
     def test_lane_catalog_is_pinned_and_byte_identical_twice(self):
-        self.stage_model_version_two(self.world_store)
+        self.stage_model_version_three(self.world_store)
         first = write_lane_catalog(self.project, 'world')
         first_bytes = (self.world_store / 'catalog.json').read_bytes()
         self.assertEqual(first['sourceCatalogSha256'], sha256_hex(GOLDEN_CATALOG_BYTES))
@@ -158,9 +158,9 @@ class LaneCatalogWriterTests(unittest.TestCase):
         self.assertEqual(written['filesWritten'], 1)
 
     def test_merge_keeps_identical_records_and_refuses_differing_records_and_bad_arguments(self):
-        catalog = merge_catalog_slice({'schemaVersion': 1, 'models': []}, 'models', MODEL_VERSION_TWO_RECORD, 4)
-        self.assertEqual(merge_catalog_slice(catalog, 'models', copy.deepcopy(MODEL_VERSION_TWO_RECORD), 4), catalog)
-        changed = dict(MODEL_VERSION_TWO_RECORD, archiveSha256='0' * 64)
+        catalog = merge_catalog_slice({'schemaVersion': 1, 'models': []}, 'models', MODEL_VERSION_THREE_RECORD, 4)
+        self.assertEqual(merge_catalog_slice(catalog, 'models', copy.deepcopy(MODEL_VERSION_THREE_RECORD), 4), catalog)
+        changed = dict(MODEL_VERSION_THREE_RECORD, archiveSha256='0' * 64)
         with self.assertRaisesRegex(CatalogWriteError, f'catalog models record {changed["id"]} differs; preserved'):
             merge_catalog_slice(catalog, 'models', changed, 4)
         full = {'schemaVersion': 1, 'models': [{'id': f'record-{index}'} for index in range(4)]}
@@ -170,7 +170,7 @@ class LaneCatalogWriterTests(unittest.TestCase):
             merge_catalog_slice(catalog, 'unknownSlice', {'id': 'x'}, 4)
         with self.assertRaisesRegex(CatalogWriteError, 'needs a string id'):
             merge_catalog_slice(catalog, 'models', {'id': 7}, 4)
-        self.assertEqual(catalog['models'], [MODEL_VERSION_TWO_RECORD])
+        self.assertEqual(catalog['models'], [MODEL_VERSION_THREE_RECORD])
 
     def test_lane_converter_refuses_a_malformed_manifest_record_before_any_write(self):
         for slice_name, malformed_fields in MALFORMED_MANIFEST_RECORD_FIELDS.items():
@@ -215,16 +215,16 @@ class LaneCatalogWriterTests(unittest.TestCase):
         self.assertEqual(list(files.values()), [StoreFileEntry('Folder/file.bin', b'first', hashlib.sha256(b'first').hexdigest())])
 
     def test_write_store_refuses_a_differing_existing_file_before_any_write(self):
-        self.stage_model_version_two(self.world_store)
+        self.stage_model_version_three(self.world_store)
         catalog, before = read_store_catalog(self.world_store)
-        corrupt = self.world_store / MODEL_VERSION_TWO_ARCHIVE
+        corrupt = self.world_store / MODEL_VERSION_THREE_ARCHIVE
         corrupt.write_bytes(b'corrupt bytes preserved for review')
         files = {}
         add_store_file(files, 'aaa/first.bin', b'new file')
-        add_store_file(files, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+        add_store_file(files, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)
         snapshot = snapshot_tree(self.project)
         with self.assertRaisesRegex(CatalogWriteError, 'Existing immutable store file hashes to [a-f0-9]{64} where this publish verified '
-                                    + hashlib.sha256(MODEL_VERSION_TWO_BYTES).hexdigest() + '; preserved'):
+                                    + hashlib.sha256(MODEL_VERSION_THREE_BYTES).hexdigest() + '; preserved'):
             write_store(self.world_store, files, before, json_bytes(dict(catalog, extra=1)))
         self.assertEqual(snapshot_tree(self.project), snapshot)
 
@@ -234,7 +234,7 @@ class LaneCatalogWriterTests(unittest.TestCase):
         (target / 'store-file.bin').write_bytes(b'shared store bytes')
         link = self.make_junction(self.temporary_root / 'store-link', target)
         files = {}
-        add_store_file(files, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+        add_store_file(files, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)
         with self.assertRaisesRegex(StorePathError, 'Symlink/junction/reparse boundary refused'):
             write_store(link / 'l2', files, None, json_bytes({'schemaVersion': 1, 'models': []}))
         self.assertEqual(snapshot_tree(target), {'store-file.bin': (b'shared store bytes', (target / 'store-file.bin').stat().st_mtime_ns)})
@@ -244,16 +244,16 @@ class LaneCatalogWriterTests(unittest.TestCase):
         self.world_store.mkdir(parents=True)
         (self.world_store / 'catalog.json').write_bytes(json_bytes({'schemaVersion': 1, 'models': [{'id': 'other-writer'}]}))
         files = {}
-        add_store_file(files, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+        add_store_file(files, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)
         snapshot = snapshot_tree(self.project)
         with self.assertRaisesRegex(CatalogWriteError, 'Catalog changed since it was read; preserved'):
-            write_store(self.world_store, files, before, json_bytes(merge_catalog_slice(catalog, 'models', MODEL_VERSION_TWO_RECORD, 4)))
+            write_store(self.world_store, files, before, json_bytes(merge_catalog_slice(catalog, 'models', MODEL_VERSION_THREE_RECORD, 4)))
         self.assertEqual(snapshot_tree(self.project), snapshot)
 
     def test_write_store_refuses_a_catalog_changed_while_files_were_written(self):
         catalog, before = read_store_catalog(self.world_store)
         files = {}
-        add_store_file(files, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+        add_store_file(files, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)
         original_immutable_write = catalog_writer.immutable_write_expecting_sha256
 
         def write_then_change_catalog(path, payload, expected_sha256):
@@ -262,11 +262,11 @@ class LaneCatalogWriterTests(unittest.TestCase):
 
         with patch.object(catalog_writer, 'immutable_write_expecting_sha256', write_then_change_catalog):
             with self.assertRaisesRegex(CatalogWriteError, 'Catalog changed since it was read; preserved'):
-                write_store(self.world_store, files, before, json_bytes(merge_catalog_slice(catalog, 'models', MODEL_VERSION_TWO_RECORD, 4)))
+                write_store(self.world_store, files, before, json_bytes(merge_catalog_slice(catalog, 'models', MODEL_VERSION_THREE_RECORD, 4)))
         self.assertEqual((self.world_store / 'catalog.json').read_bytes(), b'{"schemaVersion":1,"models":[]}')
 
     def test_write_store_refuses_a_catalog_over_the_byte_limit_before_any_write_and_accepts_one_at_the_limit(self):
-        self.stage_model_version_two(self.world_store)
+        self.stage_model_version_three(self.world_store)
         catalog, before = read_store_catalog(self.world_store)
         after = json_bytes(merge_catalog_slice(catalog, 'models', MODEL_VERSION_ONE_RECORD, 4))
         files = {}
@@ -292,14 +292,14 @@ class LaneCatalogWriterTests(unittest.TestCase):
                     read_store_catalog(self.world_store)
 
     def test_lane_catalog_refuses_a_missing_or_differing_record_file(self):
-        self.stage_model_version_two(self.world_store)
-        archive = self.world_store / MODEL_VERSION_TWO_ARCHIVE
+        self.stage_model_version_three(self.world_store)
+        archive = self.world_store / MODEL_VERSION_THREE_ARCHIVE
         archive.write_bytes(b'different archive bytes')
-        with self.assertRaisesRegex(CatalogWriteError, 'SHA-256 differs from its pin [0-9a-f]{64}: ' + MODEL_VERSION_TWO_ARCHIVE):
+        with self.assertRaisesRegex(CatalogWriteError, 'SHA-256 differs from its pin [0-9a-f]{64}: ' + MODEL_VERSION_THREE_ARCHIVE):
             write_lane_catalog(self.project, 'world')
         archive.unlink()
         catalog_bytes = (self.world_store / 'catalog.json').read_bytes()
-        with self.assertRaisesRegex(CatalogWriteError, 'pinned store file is missing from .*: ' + MODEL_VERSION_TWO_ARCHIVE):
+        with self.assertRaisesRegex(CatalogWriteError, 'pinned store file is missing from .*: ' + MODEL_VERSION_THREE_ARCHIVE):
             write_lane_catalog(self.project, 'world')
         self.assertEqual((self.world_store / 'catalog.json').read_bytes(), catalog_bytes)
 
@@ -332,9 +332,9 @@ class LaneCatalogWriterTests(unittest.TestCase):
         first = write_lane_catalog(self.project, 'integration', ('world', 'actors'))
         catalog_bytes = (self.integration_store / 'catalog.json').read_bytes()
         catalog = json.loads(catalog_bytes)
-        self.assertEqual(catalog['models'], [MODEL_VERSION_TWO_RECORD, MODEL_VERSION_ONE_RECORD])
+        self.assertEqual(catalog['models'], [MODEL_VERSION_THREE_RECORD, MODEL_VERSION_ONE_RECORD])
         self.assertEqual(catalog['sourceCatalogSha256'], sha256_hex(GOLDEN_CATALOG_BYTES))
-        self.assertEqual((self.integration_store / MODEL_VERSION_TWO_ARCHIVE).read_bytes(), MODEL_VERSION_TWO_BYTES)
+        self.assertEqual((self.integration_store / MODEL_VERSION_THREE_ARCHIVE).read_bytes(), MODEL_VERSION_THREE_BYTES)
         self.assertEqual((self.integration_store / MODEL_VERSION_ONE_ARCHIVE).read_bytes(), MODEL_VERSION_ONE_BYTES)
         self.assertEqual((self.integration_store / 'notes/actors-only.bin').read_bytes(), b'actors lane file')
         self.assertFalse((self.integration_store / 'coverage.json').exists())
@@ -358,20 +358,20 @@ class LaneCatalogWriterTests(unittest.TestCase):
 
     def test_union_refuses_a_differing_duplicate_record_before_any_write_and_keeps_an_identical_one_once(self):
         self.build_world_and_actors_lanes()
-        self.stage_model_version_two(self.actors_store)
+        self.stage_model_version_three(self.actors_store)
         write_lane_catalog(self.project, 'actors')
         write_lane_catalog(self.project, 'integration', ('world', 'actors'))
         models = json.loads((self.integration_store / 'catalog.json').read_bytes())['models']
-        self.assertEqual(models, [MODEL_VERSION_TWO_RECORD, MODEL_VERSION_ONE_RECORD])
+        self.assertEqual(models, [MODEL_VERSION_THREE_RECORD, MODEL_VERSION_ONE_RECORD])
         data_ui_store = lane_store_root(self.project, 'data-ui')
         write_store(data_ui_store, {}, None, json_bytes({'schemaVersion': 1, 'models': [],
                                                          'sourceCatalogSha256': sha256_hex(GOLDEN_CATALOG_BYTES)}))
-        differing = dict(MODEL_VERSION_TWO_RECORD, source={'object': 'SyntheticFixture.DifferentSource'})
-        self.stage_model(data_ui_store, differing, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES,
+        differing = dict(MODEL_VERSION_THREE_RECORD, source={'object': 'SyntheticFixture.DifferentSource'})
+        self.stage_model(data_ui_store, differing, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES,
                          extra_files=(('notes/data-ui-only.bin', b'data-ui lane file'),))
         write_lane_catalog(self.project, 'data-ui')
         snapshot = snapshot_tree(self.project)
-        with self.assertRaisesRegex(LaneCatalogError, f'catalog models record {MODEL_VERSION_TWO_RECORD["id"]} differs between union lanes '
+        with self.assertRaisesRegex(LaneCatalogError, f'catalog models record {MODEL_VERSION_THREE_RECORD["id"]} differs between union lanes '
                                                       'world and data-ui; preserved'):
             write_lane_catalog(self.project, 'integration', ('world', 'data-ui'))
         self.assertEqual(snapshot_tree(self.project), snapshot)

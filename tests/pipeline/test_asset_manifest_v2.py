@@ -12,15 +12,25 @@ GOLDEN = ROOT / 'tests' / 'fixtures' / 'golden'
 sys.path.insert(0, str(ROOT / 'scripts'))
 from generate_golden_fixtures import write_golden_fixtures, fixture_pin_bytes
 from native_assets import SOURCE_TO_GLTF
-from native_assets_lib.asset_manifest import (SUPPORTED_ASSET_MANIFEST_VERSIONS, asset_coordinates_record,
-    build_asset_manifest, reference_client_build, require_supported_asset_manifest, source_path_record)
+from native_assets_lib.asset_manifest import (ASSET_MANIFEST_VERSION, SUPPORTED_ASSET_MANIFEST_VERSIONS, asset_coordinates_record,
+    build_asset_manifest, reference_client_build, require_supported_asset_manifest)
 from native_assets_lib.gltf import json_bytes
 from reference_client_guard import ReferenceClientLockError, read_reference_client_lock
+
+
+GOLDEN_PACKAGE_NAMES = ('model-v1.l2asset', 'model-v3.l2asset', 'audio-v3.l2asset')
 
 
 def golden_manifest(name):
     with zipfile.ZipFile(GOLDEN / name) as archive:
         return json.loads(archive.read('asset.json'))
+
+
+def version_two_manifest():
+    manifest = golden_manifest('model-v3.l2asset')
+    manifest.update(schemaVersion=2, converterVersion='c' * 64)
+    manifest['source']['path'] = {'host': 'SYNTHETIC-HOST', 'absolutePath': 'C:/SyntheticClient/SyntheticFixture.ukx'}
+    return manifest
 
 
 class CoordinatesRecordTests(unittest.TestCase):
@@ -66,28 +76,30 @@ class ClientBuildTests(unittest.TestCase):
                 reference_client_build(read_reference_client_lock(path))
 
 
-class SourcePathTests(unittest.TestCase):
-    def test_records_host_and_posix_absolute_path(self):
-        self.assertEqual(source_path_record('DATABASE-PC', 'E:\\Lineage2-client\\animations\\Fighter.ukx'),
-            {'host': 'DATABASE-PC', 'absolutePath': 'E:/Lineage2-client/animations/Fighter.ukx'})
-
-    def test_rejects_relative_paths(self):
-        with self.assertRaisesRegex(ValueError, 'absolute'):
-            source_path_record('DATABASE-PC', 'animations/Fighter.ukx')
-
-
 class ManifestVersionTests(unittest.TestCase):
-    def test_supports_versions_one_and_two_only(self):
-        self.assertEqual(SUPPORTED_ASSET_MANIFEST_VERSIONS, (1, 2))
-        for name in ('model-v1.l2asset', 'model-v2.l2asset', 'audio-v2.l2asset'):
-            require_supported_asset_manifest(golden_manifest(name))
-        for version in (0, 3, '2', True):
-            manifest = golden_manifest('model-v2.l2asset')
+    def test_writes_version_three_and_reads_versions_one_two_and_three_only(self):
+        self.assertEqual((ASSET_MANIFEST_VERSION, SUPPORTED_ASSET_MANIFEST_VERSIONS), (3, (1, 2, 3)))
+        for manifest in (*(golden_manifest(name) for name in GOLDEN_PACKAGE_NAMES), version_two_manifest()):
+            require_supported_asset_manifest(manifest)
+        for version in (0, 4, '3', True):
+            manifest = golden_manifest('model-v3.l2asset')
             manifest['schemaVersion'] = version
             with self.assertRaisesRegex(ValueError, 'schemaVersion'):
                 require_supported_asset_manifest(manifest)
 
-    def test_rejects_version_two_without_derived_fields_or_with_wrong_frame(self):
+    def test_rejects_version_two_without_its_source_path_or_converter_version(self):
+        def short_converter_version(manifest):
+            manifest['converterVersion'] = 'abc'
+
+        def without_source_path(manifest):
+            del manifest['source']['path']
+        for edit in (short_converter_version, without_source_path):
+            manifest = version_two_manifest()
+            edit(manifest)
+            with self.assertRaisesRegex(ValueError, 'asset.json v2', msg=edit.__name__):
+                require_supported_asset_manifest(manifest)
+
+    def test_rejects_version_three_with_converter_or_host_fields_without_derived_fields_or_with_wrong_frame(self):
         def without_coordinates(manifest):
             del manifest['coordinates']
 
@@ -97,20 +109,27 @@ class ManifestVersionTests(unittest.TestCase):
         def without_client_build(manifest):
             del manifest['clientBuild']
 
-        def short_converter_version(manifest):
-            manifest['converterVersion'] = 'abc'
+        def with_converter_version(manifest):
+            manifest['converterVersion'] = 'c' * 64
 
-        def without_source_path(manifest):
-            del manifest['source']['path']
-        for edit in (without_coordinates, left_handed, without_client_build, short_converter_version, without_source_path):
-            manifest = golden_manifest('model-v2.l2asset')
+        def with_source_path(manifest):
+            manifest['source']['path'] = 'animations/Fighter.ukx'
+        for edit in (without_coordinates, left_handed, without_client_build, with_converter_version, with_source_path):
+            manifest = golden_manifest('model-v3.l2asset')
             edit(manifest)
-            with self.assertRaises(ValueError, msg=edit.__name__):
+            with self.assertRaisesRegex(ValueError, 'asset.json v3', msg=edit.__name__):
                 require_supported_asset_manifest(manifest)
 
+    def test_builder_writes_no_source_path_or_converter_version(self):
+        manifest = build_asset_manifest(identity='SyntheticFixture.Object', kind='audio', source={'edition': 'interlude'},
+                                        client_build={'referenceTreeLockSha256': '0' * 64, 'engineDllSha256': '1' * 64},
+                                        limitations=[], animation_events=[], primary_file='audio.wav', files=[])
+        self.assertEqual((manifest['schemaVersion'], manifest['source']), (3, {'edition': 'interlude'}))
+        self.assertNotIn('converterVersion', manifest)
+
     def test_builder_refuses_coordinates_on_audio_and_missing_coordinates_on_models(self):
-        common = {'identity': 'SyntheticFixture.Object', 'source': {'edition': 'interlude'}, 'source_path': source_path_record('HOST', 'C:/a.ukx'),
-            'client_build': {'referenceTreeLockSha256': '0' * 64, 'engineDllSha256': '1' * 64}, 'converter_version': '2' * 64,
+        common = {'identity': 'SyntheticFixture.Object', 'source': {'edition': 'interlude'},
+            'client_build': {'referenceTreeLockSha256': '0' * 64, 'engineDllSha256': '1' * 64},
             'limitations': [], 'animation_events': [], 'primary_file': 'audio.wav', 'files': []}
         with self.assertRaisesRegex(ValueError, 'carry coordinates'):
             build_asset_manifest(kind='audio', coordinates=asset_coordinates_record(SOURCE_TO_GLTF, 100), **common)
@@ -138,7 +157,7 @@ class GoldenFixtureTests(unittest.TestCase):
             self.assertEqual((hashlib.sha256(pinned).hexdigest(), len(pinned)), (row['sha256'], row['bytes']), row['path'])
 
     def test_fixtures_carry_no_lineage_names(self):
-        for name in ('model-v1.l2asset', 'model-v2.l2asset', 'audio-v2.l2asset'):
+        for name in GOLDEN_PACKAGE_NAMES:
             with zipfile.ZipFile(io.BytesIO((GOLDEN / name).read_bytes())) as archive:
                 manifest = json.loads(archive.read('asset.json'))
             self.assertTrue(manifest['source']['object'].startswith('SyntheticFixture.'))

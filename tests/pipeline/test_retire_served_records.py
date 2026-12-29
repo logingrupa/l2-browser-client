@@ -19,7 +19,7 @@ from native_store.retired_records import RetiredRecordsError
 from native_store.store_paths import lane_store_root
 from native_store.verified_lane_records import catalog_record_digest
 from native_store.write_lane_catalog import write_lane_catalog
-from test_lane_catalog_writer import GOLDEN_CATALOG, MODEL_VERSION_TWO_RECORD, snapshot_tree
+from test_lane_catalog_writer import GOLDEN_CATALOG, MODEL_VERSION_THREE_RECORD, snapshot_tree
 from test_publish_changed_units import UNION_LANE_NAMES, RecordingConverter, build_unioned_main_checkout
 
 SECTION_RECORD = GOLDEN_CATALOG['sections'][0]
@@ -45,8 +45,8 @@ class RetireServedRecordsTests(unittest.TestCase):
         self.assertEqual((self.retire_the_section_in()['added'], self.retire_the_section_in()['filesWritten']), ([], 0))
         with self.assertRaisesRegex(RetiredRecordsError, '^public/l2 sections holds 0 records of id missing-section'):
             retire_served_records(self.project, 'world', [('sections', 'missing-section')])
-        with self.assertRaisesRegex(RetiredRecordsError, f'^lane world holds models record {MODEL_VERSION_TWO_RECORD["id"]}; '):
-            retire_served_records(self.project, 'world', [('models', MODEL_VERSION_TWO_RECORD['id'])])
+        with self.assertRaisesRegex(RetiredRecordsError, f'^lane world holds models record {MODEL_VERSION_THREE_RECORD["id"]}; '):
+            retire_served_records(self.project, 'world', [('models', MODEL_VERSION_THREE_RECORD['id'])])
 
     def test_one_publish_removes_the_retired_record_from_public_l2_keeps_its_files_and_a_repeat_counts_it_already_retired(self):
         self.retire_the_section_in()

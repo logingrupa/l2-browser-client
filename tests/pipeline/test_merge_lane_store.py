@@ -32,10 +32,10 @@ from support.second_volume_simulation import simulate_a_second_volume
 GOLDEN_ROOT = ROOT / 'tests' / 'fixtures' / 'golden'
 GOLDEN_CATALOG = json.loads((GOLDEN_ROOT / 'l2' / 'catalog.json').read_bytes())
 MODEL_VERSION_ONE_RECORD = GOLDEN_CATALOG['models'][0]
-MODEL_VERSION_TWO_RECORD = GOLDEN_CATALOG['models'][1]
+MODEL_VERSION_THREE_RECORD = GOLDEN_CATALOG['models'][1]
 MODEL_VERSION_ONE_BYTES = (GOLDEN_ROOT / 'model-v1.l2asset').read_bytes()
-MODEL_VERSION_TWO_BYTES = (GOLDEN_ROOT / 'model-v2.l2asset').read_bytes()
-MODEL_VERSION_TWO_SHA256 = MODEL_VERSION_TWO_RECORD['archiveSha256']
+MODEL_VERSION_THREE_BYTES = (GOLDEN_ROOT / 'model-v3.l2asset').read_bytes()
+MODEL_VERSION_THREE_SHA256 = MODEL_VERSION_THREE_RECORD['archiveSha256']
 NATIVE_RESOURCE_PREFIX = '/l2/'
 
 
@@ -48,10 +48,10 @@ def archive_member(archive_bytes, name):
         return archive.read(name)
 
 
-MODEL_VERSION_TWO_GLB = archive_member(MODEL_VERSION_TWO_BYTES, 'model.glb')
-LANE_MODEL_RECORD = dict(MODEL_VERSION_TWO_RECORD, model=f'/l2/{MODEL_VERSION_TWO_SHA256}/model.glb',
-                         modelSha256=sha256_hex(MODEL_VERSION_TWO_GLB))
-LANE_SCRATCH_FILES = ('.work/x.tmp', 'index/key.json', f'{MODEL_VERSION_TWO_SHA256}/evidence/000-export-x.log', 'export-manifest.json',
+MODEL_VERSION_THREE_GLB = archive_member(MODEL_VERSION_THREE_BYTES, 'model.glb')
+LANE_MODEL_RECORD = dict(MODEL_VERSION_THREE_RECORD, model=f'/l2/{MODEL_VERSION_THREE_SHA256}/model.glb',
+                         modelSha256=sha256_hex(MODEL_VERSION_THREE_GLB))
+LANE_SCRATCH_FILES = ('.work/x.tmp', 'index/key.json', f'{MODEL_VERSION_THREE_SHA256}/evidence/000-export-x.log', 'export-manifest.json',
                       'coverage.json', 'load-checks/check.json', 'logs/convert.log')
 
 
@@ -78,7 +78,7 @@ class LaneStoreFixture:
         self.lane_root = self.temporary_root / 'lane' / 'l2'
         self.build_target_store(self.target_root)
         self.lane_records = {'models': [copy.deepcopy(LANE_MODEL_RECORD)]}
-        self.lane_files = {MODEL_VERSION_TWO_RECORD['archive']: MODEL_VERSION_TWO_BYTES, LANE_MODEL_RECORD['model']: MODEL_VERSION_TWO_GLB}
+        self.lane_files = {MODEL_VERSION_THREE_RECORD['archive']: MODEL_VERSION_THREE_BYTES, LANE_MODEL_RECORD['model']: MODEL_VERSION_THREE_GLB}
         self.write_lane_store()
 
     @staticmethod
@@ -225,7 +225,7 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
         record = dict(MODEL_VERSION_ONE_RECORD, id='interlude:SyntheticFixture.LaneCopyOfVersionOne')
         self.replace_lane_model_record(record, {MODEL_VERSION_ONE_RECORD['archive']: MODEL_VERSION_ONE_BYTES})
         self.assert_refused_without_touching_the_target(
-            'lane archive asset.json schemaVersion is 1, only 2 merges: ' + relative_resource(MODEL_VERSION_ONE_RECORD['archive']))
+            'lane archive asset.json schemaVersion is 1, only 3 merges: ' + relative_resource(MODEL_VERSION_ONE_RECORD['archive']))
 
     def test_a_pinned_file_missing_from_the_lane_store_is_refused(self):
         (self.fixture.lane_root / relative_resource(LANE_MODEL_RECORD['model'])).unlink()
@@ -236,9 +236,9 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
         self.assert_refused_without_touching_the_target('pinned store file SHA-256 differs from its pin')
 
     def test_record_paths_with_a_parent_step_or_a_backslash_are_refused(self):
-        for unsafe_archive in (f'/l2/../{MODEL_VERSION_TWO_SHA256}/asset.l2asset', f'/l2/{MODEL_VERSION_TWO_SHA256}\\asset.l2asset'):
+        for unsafe_archive in (f'/l2/../{MODEL_VERSION_THREE_SHA256}/asset.l2asset', f'/l2/{MODEL_VERSION_THREE_SHA256}\\asset.l2asset'):
             with self.subTest(unsafe_archive=unsafe_archive):
-                self.replace_lane_model_record(dict(MODEL_VERSION_TWO_RECORD, archive=unsafe_archive), {})
+                self.replace_lane_model_record(dict(MODEL_VERSION_THREE_RECORD, archive=unsafe_archive), {})
                 self.assert_refused_without_touching_the_target('Unsafe relative path')
 
     def test_a_pinned_manifest_whose_bundle_file_is_missing_from_its_folder_is_refused(self):
@@ -274,13 +274,13 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
             self.assert_refused_without_touching_the_target('lane archive changed while it was read: ' + archive_relative)
 
     def test_a_lane_file_that_changes_after_the_archive_check_is_refused_by_the_copy_and_leaves_no_file(self):
-        check_lane_archives = merge_lane_store_module.require_version_two_lane_archives
+        check_lane_archives = merge_lane_store_module.require_current_version_lane_archives
 
         def check_then_change_the_lane_archive(lane_store_root, verified_store_file_by_key):
             check_lane_archives(lane_store_root, verified_store_file_by_key)
             write_file(self.fixture.lane_root / relative_resource(LANE_MODEL_RECORD['archive']), b'lane archive changed before the copy')
 
-        with patch.object(merge_lane_store_module, 'require_version_two_lane_archives', check_then_change_the_lane_archive):
+        with patch.object(merge_lane_store_module, 'require_current_version_lane_archives', check_then_change_the_lane_archive):
             self.assert_refused_without_touching_the_target('Store file source no longer has its expected SHA-256')
 
     def test_a_second_target_volume_with_only_the_floor_free_is_refused_before_the_first_write(self):

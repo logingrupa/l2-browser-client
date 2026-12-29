@@ -18,7 +18,7 @@ from native_store.verified_lane_records import (VerifiedLaneRecordsError, catalo
 from native_store import write_lane_catalog as lane_catalog_module
 from native_store.write_lane_catalog import write_lane_catalog
 from test_lane_catalog_writer import (GOLDEN_CATALOG_BYTES, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES, MODEL_VERSION_ONE_RECORD,
-                                      MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES, MODEL_VERSION_TWO_RECORD, snapshot_tree)
+                                      MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES, MODEL_VERSION_THREE_RECORD, snapshot_tree)
 
 RESEALED_MODEL_VERSION_ONE_RECORD = dict(MODEL_VERSION_ONE_RECORD, source={'object': 'SyntheticFixture.ResealedSource'})
 
@@ -33,7 +33,7 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
         (self.project / 'public' / 'l2' / 'catalog.json').write_bytes(GOLDEN_CATALOG_BYTES)
         self.actors_store = lane_store_root(self.project, 'actors')
         for record, relative, payload in ((MODEL_VERSION_ONE_RECORD, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES),
-                                          (MODEL_VERSION_TWO_RECORD, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)):
+                                          (MODEL_VERSION_THREE_RECORD, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)):
             catalog, before = read_store_catalog(self.actors_store)
             files = {}
             add_store_file(files, relative, payload)
@@ -55,7 +55,7 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
         return summary['addedRecordsBySlice'], summary['replacedRecordsBySlice'], summary['skippedRecordsBySlice']
 
     def test_a_first_rebase_verifies_every_record_and_a_second_verifies_none_unless_asked_to(self):
-        every_record_id = sorted([MODEL_VERSION_ONE_RECORD['id'], MODEL_VERSION_TWO_RECORD['id']])
+        every_record_id = sorted([MODEL_VERSION_ONE_RECORD['id'], MODEL_VERSION_THREE_RECORD['id']])
         first, first_verified = self.rebase_verifying_records()
         self.assertEqual((first_verified, self.change_counts(first)), (every_record_id, ({'models': 2}, {}, {})))
         second, second_verified = self.rebase_verifying_records()
@@ -66,7 +66,7 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
     def test_a_record_changed_since_the_last_rebase_is_the_only_one_verified(self):
         self.rebase_verifying_records()
         catalog, before = read_store_catalog(self.actors_store)
-        write_store(self.actors_store, {}, before, json_bytes(dict(catalog, models=[RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])))
+        write_store(self.actors_store, {}, before, json_bytes(dict(catalog, models=[RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])))
         summary, verified = self.rebase_verifying_records()
         self.assertEqual((verified, self.change_counts(summary)), ([RESEALED_MODEL_VERSION_ONE_RECORD['id']], ({}, {'models': 1}, {'models': 1})))
 
@@ -88,9 +88,9 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
         write_store(self.actors_store, {}, before, json_bytes(dict(catalog, models=models)))
 
     def test_a_lane_copy_of_a_record_public_l2_has_since_replaced_is_refused_before_the_rebase_writes(self):
-        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         write_lane_catalog(self.project, 'actors')
-        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         snapshot = snapshot_tree(self.project)
         with self.assertRaisesRegex(VerifiedLaneRecordsError, f'^lane actors catalog models record {MODEL_VERSION_ONE_RECORD["id"]} was written on '
                                                               'the public/l2 record [0-9a-f]{64}, but public/l2 now holds [0-9a-f]{64}; '):
@@ -98,20 +98,20 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
         self.assertEqual(snapshot_tree(self.project), snapshot)
 
     def test_a_lane_change_on_an_unchanged_base_rebases_and_a_restaged_one_rebases_again(self):
-        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         write_lane_catalog(self.project, 'actors')
-        self.write_lane_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_lane_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         self.assertEqual(write_lane_catalog(self.project, 'actors')['replacedRecordsBySlice'], {'models': 1})
-        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         self.assertEqual(write_lane_catalog(self.project, 'actors')['skippedRecordsBySlice'], {'models': 2})
-        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         with self.assertRaisesRegex(VerifiedLaneRecordsError, 'a restage would carry the older lane record back over it'):
             write_lane_catalog(self.project, 'actors')
 
     def test_a_differing_record_without_a_recorded_base_on_a_moved_base_is_refused(self):
-        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         write_lane_catalog(self.project, 'actors')
-        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         verified_lane_records_path(self.project, 'actors').unlink()
         snapshot = snapshot_tree(self.project)
         with self.assertRaisesRegex(VerifiedLaneRecordsError, f'^lane actors catalog models record {MODEL_VERSION_ONE_RECORD["id"]} has no recorded '
@@ -120,24 +120,24 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
         self.assertEqual(snapshot_tree(self.project), snapshot)
 
     def test_a_record_a_converter_writes_after_a_rebase_on_the_current_base_rebases_with_that_base_recorded(self):
-        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
-        self.write_lane_models([MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
+        self.write_lane_models([MODEL_VERSION_THREE_RECORD])
         write_lane_catalog(self.project, 'actors')
-        self.write_lane_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_lane_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         summary = write_lane_catalog(self.project, 'actors')
         self.assertEqual((summary['addedRecordsBySlice'], summary['skippedRecordsBySlice']), ({'models': 1}, {'models': 1}))
         recorded_base = read_verified_lane_records(self.project, 'actors')[('models', MODEL_VERSION_ONE_RECORD['id'])].base_record_digest
         self.assertEqual(recorded_base, catalog_record_digest(MODEL_VERSION_ONE_RECORD))
 
     def test_the_pin_and_the_recorded_bases_come_from_one_read_of_the_public_l2_catalog(self):
-        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         shared_catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
         read_catalog_bytes = shared_catalog_path.read_bytes()
         read_base_catalog_bytes = lane_catalog_module.read_base_catalog_bytes
 
         def read_then_restage_a_newer_catalog(project_root):
             base_catalog_bytes = read_base_catalog_bytes(project_root)
-            self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+            self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
             return base_catalog_bytes
 
         with patch.object(lane_catalog_module, 'read_base_catalog_bytes', read_then_restage_a_newer_catalog):

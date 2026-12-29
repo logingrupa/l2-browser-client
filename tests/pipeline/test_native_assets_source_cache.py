@@ -145,12 +145,32 @@ class SourceDigestMemoTests(LockedSourceTestCase):
             self.converter.require_unchanged_dependencies()
         digest_of.assert_not_called()
 
-    def test_one_conversion_keys_and_stamps_its_archive_with_the_converter_source_sha256(self):
+    def test_one_conversion_keys_its_index_record_by_the_converter_source_sha256_and_records_it_there_and_not_in_the_archive(self):
         result = self.converter.convert(MEDIA_REQUEST)
         request_key = native_assets.converter_cache_key(MEDIA_REQUEST, native_assets.NO_BOUND_TABLES)
         self.assertEqual([index_record.stem for index_record in (self.converter.output / 'index').iterdir()], [request_key])
-        self.assertEqual([archived_json(result, 'provenance.json')['converterSha256'], archived_json(result, 'asset.json')['converterVersion']],
-                         [native_assets.implementation_hash()] * 2)
+        index_record = json.loads((self.converter.output / 'index' / (request_key + '.json')).read_bytes())
+        self.assertEqual((index_record['converterSha256'], index_record['umodelSha256'], index_record['sourcePath']),
+                         (native_assets.implementation_hash(), self.umodel_sha256, MEDIA_RELATIVE_PATH))
+        self.assertNotIn('converterSha256', archived_json(result, 'provenance.json'))
+        self.assertNotIn('converterVersion', archived_json(result, 'asset.json'))
+
+    def test_a_converter_edit_converts_again_into_a_byte_identical_archive_and_adds_only_a_new_index_record(self):
+        first = self.converter.convert(MEDIA_REQUEST)
+        folder_files_before = {path.relative_to(self.converter.output).as_posix(): path.read_bytes()
+                               for path in (self.converter.output / first['sha256']).rglob('*') if path.is_file()}
+        edited_converter_sha256 = hashlib.sha256(b'an edited converter source closure').hexdigest()
+        with patch.object(native_assets, 'implementation_hash', return_value=edited_converter_sha256):
+            second = self.converter.convert(MEDIA_REQUEST)
+            edited_key = native_assets.converter_cache_key(MEDIA_REQUEST, native_assets.NO_BOUND_TABLES)
+        self.assertEqual((second['cacheHit'], second['sha256']), (False, first['sha256']))
+        index_folder = self.converter.output / 'index'
+        self.assertEqual(sorted(record.stem for record in index_folder.iterdir()),
+                         sorted([native_assets.converter_cache_key(MEDIA_REQUEST, native_assets.NO_BOUND_TABLES), edited_key]))
+        edited_record = json.loads((index_folder / (edited_key + '.json')).read_bytes())
+        self.assertEqual((edited_record['directory'], edited_record['converterSha256']), (first['sha256'], edited_converter_sha256))
+        self.assertEqual({path.relative_to(self.converter.output).as_posix(): path.read_bytes()
+                          for path in (self.converter.output / first['sha256']).rglob('*') if path.is_file()}, folder_files_before)
 
     def test_recorded_source_sha256_reads_only_digests_source_recorded(self):
         self.converter.source(self.media)

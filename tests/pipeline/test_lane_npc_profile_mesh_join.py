@@ -15,14 +15,14 @@ from native_store.coverage_denominators import CoverageReportError
 from native_store.merge_lane_store import LaneStoreMergeRefusedError
 from native_store.store_paths import lane_store_root
 from native_store.write_lane_catalog import write_lane_catalog
-from test_merge_lane_store import (GOLDEN_ROOT, MODEL_VERSION_TWO_BYTES, MODEL_VERSION_TWO_RECORD, LaneStoreFixture, relative_resource,
+from test_merge_lane_store import (GOLDEN_ROOT, MODEL_VERSION_THREE_BYTES, MODEL_VERSION_THREE_RECORD, LaneStoreFixture, relative_resource,
                                    snapshot_tree, write_file)
 
 GOLDEN_CATALOG_BYTES = (GOLDEN_ROOT / 'l2' / 'catalog.json').read_bytes()
 SABER_TOOTHED_TIGER_EXPORT = 'LineageMonsters.Saber_toothed_tiger_m00'
 SABER_TOOTHED_TIGER_NPCGRP_SPELLING = 'LineageMonsters.saber_toothed_tiger_m00'
 TIGER_MODEL_CATALOG_ID = 'npc-model:' + 'a' * 64
-TIGER_MODEL_RECORD = dict(MODEL_VERSION_TWO_RECORD, id=TIGER_MODEL_CATALOG_ID, source={'object': SABER_TOOTHED_TIGER_EXPORT})
+TIGER_MODEL_RECORD = dict(MODEL_VERSION_THREE_RECORD, id=TIGER_MODEL_CATALOG_ID, source={'object': SABER_TOOTHED_TIGER_EXPORT})
 DIFFERENT_MESH_REFUSAL = (f"NPC profile 16015 names model {TIGER_MODEL_CATALOG_ID} of a different mesh: the model source object is "
                           f"'{SABER_TOOTHED_TIGER_EXPORT}', the profile mesh is '{SABER_TOOTHED_TIGER_NPCGRP_SPELLING}'")
 
@@ -43,7 +43,7 @@ class LaneCatalogNpcProfileMeshJoinTests(unittest.TestCase):
 
     def write_actors_lane(self, profile_mesh, source_catalog_sha256=None):
         manifest_payload, profile_record = tiger_profile_manifest(profile_mesh)
-        write_file(self.actors_store / relative_resource(TIGER_MODEL_RECORD['archive']), MODEL_VERSION_TWO_BYTES)
+        write_file(self.actors_store / relative_resource(TIGER_MODEL_RECORD['archive']), MODEL_VERSION_THREE_BYTES)
         write_file(self.actors_store / relative_resource(profile_record['manifest']), manifest_payload)
         catalog = {'schemaVersion': 1, 'models': [TIGER_MODEL_RECORD], 'npcProfiles': [profile_record]}
         if source_catalog_sha256 is not None:
@@ -82,7 +82,7 @@ class LaneStoreMergeNpcProfileMeshJoinTests(unittest.TestCase):
     def write_lane_with_tiger_profile(self, profile_mesh):
         manifest_payload, profile_record = tiger_profile_manifest(profile_mesh)
         self.fixture.lane_records = {'models': [TIGER_MODEL_RECORD], 'npcProfiles': [profile_record]}
-        self.fixture.lane_files = {TIGER_MODEL_RECORD['archive']: MODEL_VERSION_TWO_BYTES, profile_record['manifest']: manifest_payload}
+        self.fixture.lane_files = {TIGER_MODEL_RECORD['archive']: MODEL_VERSION_THREE_BYTES, profile_record['manifest']: manifest_payload}
         self.fixture.write_lane_store()
 
     def test_the_restage_refuses_a_profile_naming_a_model_of_another_mesh_before_any_write(self):

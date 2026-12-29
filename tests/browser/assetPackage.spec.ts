@@ -27,9 +27,9 @@ function nativePackage(): string | undefined {
   return undefined;
 }
 
-async function goldenVersionTwoModelWithVisibleGeometry() {
-  const golden = await readAssetPackage(new Uint8Array(await readFile("tests/fixtures/golden/model-v2.l2asset")));
-  if (golden.manifest.schemaVersion !== 2 || !golden.manifest.model) throw new Error("The golden model-v2 fixture must be an asset.json v2 model.");
+async function goldenVersionThreeModelWithVisibleGeometry() {
+  const golden = await readAssetPackage(new Uint8Array(await readFile("tests/fixtures/golden/model-v3.l2asset")));
+  if (golden.manifest.schemaVersion !== 3 || !golden.manifest.model) throw new Error("The golden model-v3 fixture must be an asset.json v3 model.");
   const modelFile = golden.manifest.model.file, visibleGlb = fixtureGlb(), visibleGlbSha256 = await sha256(visibleGlb);
   const manifest = { ...golden.manifest, source: { ...golden.manifest.source, sha256: visibleGlbSha256 },
     files: golden.manifest.files.map(file => file.path === modelFile ? { ...file, bytes: visibleGlb.length, sha256: visibleGlbSha256 } : file) };
@@ -109,11 +109,11 @@ test.describe("local asset package inspector", () => {
     expect(errors).toEqual([]);
   });
 
-  test("shows the unit row of an asset.json v2 model from its coordinates", async ({ page }) => {
-    const { bytes, manifest } = await goldenVersionTwoModelWithVisibleGeometry();
-    if (!manifest.coordinates) throw new Error("The golden model-v2 fixture must carry asset.json v2 coordinates.");
+  test("shows the unit row of an asset.json v3 model from its coordinates", async ({ page }) => {
+    const { bytes, manifest } = await goldenVersionThreeModelWithVisibleGeometry();
+    if (!manifest.coordinates) throw new Error("The golden model-v3 fixture must carry asset.json v3 coordinates.");
     await page.getByRole("button", { name: "Assets", exact: true }).click();
-    await page.getByLabel("Choose an asset package").setInputFiles({ name: "model-v2.l2asset", mimeType: "application/zip", buffer: Buffer.from(bytes) });
+    await page.getByLabel("Choose an asset package").setInputFiles({ name: "model-v3.l2asset", mimeType: "application/zip", buffer: Buffer.from(bytes) });
     await expect(page.getByRole("status")).toContainText(`${manifest.name} ready`, { timeout: 30_000 });
     await expect(page.locator(".asset-import-details [data-metadata]"))
       .toContainText(`Unit1 metre = ${manifest.coordinates.sourceUnitsPerMetre} source units`);

@@ -11,7 +11,7 @@ import wave
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from native_assets import SOURCE_TO_GLTF, archive_bytes, sha
-from native_assets_lib.asset_manifest import asset_coordinates_record, build_asset_manifest, reference_client_build, source_path_record
+from native_assets_lib.asset_manifest import asset_coordinates_record, build_asset_manifest, reference_client_build
 from native_assets_lib.gltf import json_bytes
 from native_store.data_ui_table_manifest import LOCAL_DESCRIPTOR_ROUTE, native_table_manifest
 from reference_client_guard import (ENGINE_LIBRARY_RELATIVE_PATH, REFERENCE_CLIENT_LOCK_FILE_FIELDS, REFERENCE_CLIENT_LOCK_SCHEMA_VERSION,
@@ -22,7 +22,6 @@ SYNTHETIC_HOST = 'SYNTHETIC-HOST'
 SYNTHETIC_CLIENT_ROOT = 'C:/SyntheticClient'
 SYNTHETIC_ENGINE_LIBRARY_BYTES = b'synthetic engine library bytes for golden fixtures'
 SYNTHETIC_SOURCE_UNITS_PER_METRE = 100
-SYNTHETIC_CONVERTER_VERSION = hashlib.sha256(b'synthetic converter version for golden fixtures').hexdigest()
 SYNTHETIC_SKILL_EFFECT_COMPONENT_ID = 'interlude:skill:0:level:1:synthetic-fixture'
 SYNTHETIC_SECTION_ID = 'map-00-00-section'
 SYNTHETIC_TILE_ID = '00_00'
@@ -78,13 +77,11 @@ def package_files(primary_name, primary_payload, primary_mime, object_name):
     return files, {primary_name: primary_mime, 'provenance.json': 'application/json'}
 
 
-def version_two_package(kind, object_name, primary_name, primary_payload, primary_mime, client_build):
+def version_three_package(kind, object_name, primary_name, primary_payload, primary_mime, client_build):
     files, mimes = package_files(primary_name, primary_payload, primary_mime, object_name)
     manifest = build_asset_manifest(
         identity=f'{SYNTHETIC_PACKAGE}.{object_name}', kind=kind, source=synthetic_source(object_name, primary_payload),
-        source_path=source_path_record(SYNTHETIC_HOST, f'{SYNTHETIC_CLIENT_ROOT}/{SYNTHETIC_PACKAGE}.ukx'),
-        client_build=client_build, converter_version=SYNTHETIC_CONVERTER_VERSION, limitations=['Synthetic golden fixture.'],
-        animation_events=[], primary_file=primary_name,
+        client_build=client_build, limitations=['Synthetic golden fixture.'], animation_events=[], primary_file=primary_name,
         coordinates=asset_coordinates_record(SOURCE_TO_GLTF, SYNTHETIC_SOURCE_UNITS_PER_METRE) if kind == 'model' else None,
         files=file_table(files, mimes))
     return archive_bytes(manifest, files)
@@ -159,18 +156,18 @@ def golden_fixture_files(lock_directory):
     client_build = reference_client_build(read_reference_client_lock(lock_directory / REFERENCE_CLIENT_LOCK_NAME))
     glb = synthetic_glb()
     model_v1 = version_one_model_package('SyntheticModelVersionOne', glb)
-    model_v2 = version_two_package('model', 'SyntheticModelVersionTwo', 'model.glb', glb, 'model/gltf-binary', client_build)
-    audio_v2 = version_two_package('audio', 'SyntheticSound', 'audio.wav', synthetic_wav(), 'audio/wav', client_build)
+    model_v3 = version_three_package('model', 'SyntheticModelVersionThree', 'model.glb', glb, 'model/gltf-binary', client_build)
+    audio_v3 = version_three_package('audio', 'SyntheticSound', 'audio.wav', synthetic_wav(), 'audio/wav', client_build)
     tile_files, tile_record = synthetic_tile_files()
     table_files, table_record = synthetic_table_files()
     window_files, window_record = synthetic_window_files()
     catalog = {'schemaVersion': 1,
-        'models': [catalog_model_record(model_v1, 'SyntheticModelVersionOne'), catalog_model_record(model_v2, 'SyntheticModelVersionTwo')],
+        'models': [catalog_model_record(model_v1, 'SyntheticModelVersionOne'), catalog_model_record(model_v3, 'SyntheticModelVersionThree')],
         'sections': [{'id': SYNTHETIC_SECTION_ID}], 'effectComponents': [{'id': SYNTHETIC_SKILL_EFFECT_COMPONENT_ID}], 'tiles': [tile_record],
         'tables': [table_record], 'windows': [window_record]}
     return {
-        REFERENCE_CLIENT_LOCK_NAME: reference_lock_bytes, 'model-v1.l2asset': model_v1, 'model-v2.l2asset': model_v2,
-        'audio-v2.l2asset': audio_v2, 'l2/catalog.json': json_bytes(catalog), **tile_files, **table_files, **window_files,
+        REFERENCE_CLIENT_LOCK_NAME: reference_lock_bytes, 'model-v1.l2asset': model_v1, 'model-v3.l2asset': model_v3,
+        'audio-v3.l2asset': audio_v3, 'l2/catalog.json': json_bytes(catalog), **tile_files, **table_files, **window_files,
     }
 
 

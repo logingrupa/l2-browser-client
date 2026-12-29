@@ -23,10 +23,10 @@ from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
 from native_store.write_lane_catalog import write_lane_catalog
 from test_lane_catalog_writer import (GOLDEN_CATALOG_BYTES, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES, MODEL_VERSION_ONE_RECORD,
-                                      MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES, MODEL_VERSION_TWO_RECORD, snapshot_tree)
+                                      MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES, MODEL_VERSION_THREE_RECORD, snapshot_tree)
 
-RESEALED_MODEL_VERSION_TWO_RECORD = dict(MODEL_VERSION_TWO_RECORD, source={'object': 'SyntheticFixture.ResealedVersionTwo'})
-MOVED_ON_MODEL_VERSION_TWO_RECORD = dict(MODEL_VERSION_TWO_RECORD, source={'object': 'SyntheticFixture.MovedOnVersionTwo'})
+RESEALED_MODEL_VERSION_THREE_RECORD = dict(MODEL_VERSION_THREE_RECORD, source={'object': 'SyntheticFixture.ResealedVersionThree'})
+MOVED_ON_MODEL_VERSION_THREE_RECORD = dict(MODEL_VERSION_THREE_RECORD, source={'object': 'SyntheticFixture.MovedOnVersionThree'})
 UNION_LANE_NAMES = ('world', 'actors')
 SKILLS_BATCH_SUMMARY = {'convertedRoots': 3, 'alreadySealedRoots': 478}
 
@@ -84,7 +84,7 @@ def build_unioned_main_checkout(test_case):
     (project / 'public' / 'l2').mkdir(parents=True)
     (project / 'public' / 'l2' / 'catalog.json').write_bytes(GOLDEN_CATALOG_BYTES)
     subprocess.run(['git', 'init', '--quiet', str(project)], check=True, capture_output=True)
-    stage_model(lane_store_root(project, 'world'), MODEL_VERSION_TWO_RECORD, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+    stage_model(lane_store_root(project, 'world'), MODEL_VERSION_THREE_RECORD, MODEL_VERSION_THREE_ARCHIVE, MODEL_VERSION_THREE_BYTES)
     stage_model(lane_store_root(project, 'actors'), MODEL_VERSION_ONE_RECORD, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES)
     for lane_name in UNION_LANE_NAMES:
         write_lane_catalog(project, lane_name)
@@ -107,7 +107,7 @@ class PublishChangedUnitsTests(unittest.TestCase):
         return json.loads((self.project / 'public' / 'l2' / 'catalog.json').read_bytes())['models']
 
     def test_one_changed_world_record_reaches_public_l2_as_the_only_replaced_record_of_every_step(self):
-        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_TWO_RECORD])
+        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_THREE_RECORD])
         reports = self.publish()
         self.assertEqual([report['step'] for report in reports], ['rebase world', 'union integration', 'restage plan', 'restage'])
         self.assertEqual(self.printed, reports)
@@ -118,11 +118,11 @@ class PublishChangedUnitsTests(unittest.TestCase):
                          ({'models': 1}, {'models': 1}, {}))
         self.assertEqual((restage['replacedRecordsBySlice'], restage['skippedRecordsBySlice'], restage['addedRecordsBySlice']),
                          ({'models': 1}, {'models': 1}, {}))
-        self.assertIn(RESEALED_MODEL_VERSION_TWO_RECORD, self.shared_models())
+        self.assertIn(RESEALED_MODEL_VERSION_THREE_RECORD, self.shared_models())
         self.assertTrue(all(isinstance(report['seconds'], float) for report in reports))
 
     def test_without_restage_the_run_stops_at_the_restage_plan_and_public_l2_is_unchanged(self):
-        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_TWO_RECORD])
+        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_THREE_RECORD])
         shared_snapshot = snapshot_tree(self.project / 'public' / 'l2')
         reports = self.publish(restage=False)
         self.assertEqual([report['step'] for report in reports], ['rebase world', 'union integration', 'restage plan'])
@@ -145,10 +145,10 @@ class PublishChangedUnitsTests(unittest.TestCase):
         self.assertEqual((self.printed, snapshot_tree(self.project)), ([], snapshot))
 
     def test_a_refused_rebase_stops_the_run_before_the_union(self):
-        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_TWO_RECORD])
+        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_THREE_RECORD])
         catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
         catalog_path.write_bytes(json_bytes(dict(json.loads(catalog_path.read_bytes()),
-                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_TWO_RECORD])))
+                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_THREE_RECORD])))
         integration_catalog = (lane_store_root(self.project, 'integration') / 'catalog.json').read_bytes()
         with self.assertRaisesRegex(PublishStepRefusedError, '^rebase world refused: lane world catalog models record '):
             self.publish()
@@ -170,7 +170,7 @@ class PublishChangedUnitsTests(unittest.TestCase):
         self.seal_skill_unit('skill:1:1', 1)
         self.seal_skill_unit('skill:2:1', 2)
         self.begin_skill_unit('skill:3:1', 1)
-        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_TWO_RECORD])
+        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_THREE_RECORD])
         snapshot = snapshot_tree(self.project)
         plan = changed_units_plan(self.project, ['skills'], ['world'], 'integration', list(UNION_LANE_NAMES),
                                   (self.project / 'public' / 'l2' / 'catalog.json').read_bytes())
@@ -187,7 +187,7 @@ class PublishChangedUnitsTests(unittest.TestCase):
     def test_a_plan_reports_the_refusals_the_owners_would_give_now(self):
         catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
         catalog_path.write_bytes(json_bytes(dict(json.loads(catalog_path.read_bytes()),
-                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_TWO_RECORD])))
+                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_THREE_RECORD])))
         plan = changed_units_plan(self.project, [], ['world'], 'integration', ['world', 'world'], catalog_path.read_bytes())
         self.assertRegex(plan['rebases'][0]['refusedNow'], '^lane world catalog models record ')
         self.assertEqual(plan['union']['refusedNow'], 'union lane world is listed twice')
@@ -239,10 +239,10 @@ class PublishChangedUnitsTests(unittest.TestCase):
         exit_code, output, errors = self.run_main(['--batch', 'skills:481', '--plan', *lanes])
         self.assertEqual((exit_code, errors, json.loads(output)['rebases'][0]['lane']), (0, '', 'actors'))
         self.assertEqual(snapshot_tree(self.project), snapshot)
-        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_TWO_RECORD])
+        replace_lane_models(self.world_store, [RESEALED_MODEL_VERSION_THREE_RECORD])
         catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
         catalog_path.write_bytes(json_bytes(dict(json.loads(catalog_path.read_bytes()),
-                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_TWO_RECORD])))
+                                                 models=[MODEL_VERSION_ONE_RECORD, MOVED_ON_MODEL_VERSION_THREE_RECORD])))
         exit_code, output, errors = self.run_main(['--rebase', 'world', *lanes])
         self.assertEqual((exit_code, output, json.loads(errors)['step']), (1, '', 'rebase world'))
 

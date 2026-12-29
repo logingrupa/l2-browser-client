@@ -1,7 +1,6 @@
 import io
 import json
 from pathlib import Path
-import socket
 import struct
 import sys
 import tempfile
@@ -41,16 +40,16 @@ def synthetic_wav():
 
 
 class VerifyArchiveVersionTests(unittest.TestCase):
-    def test_accepts_golden_v1_and_v2_packages(self):
-        for name in ('model-v1.l2asset', 'model-v2.l2asset', 'audio-v2.l2asset'):
+    def test_accepts_golden_v1_and_v3_packages(self):
+        for name in ('model-v1.l2asset', 'model-v3.l2asset', 'audio-v3.l2asset'):
             self.assertEqual(verify_archive(GOLDEN / name)['kind'], golden_manifest(name)['kind'])
 
-    def test_rejects_schema_version_three(self):
-        manifest = golden_manifest('model-v2.l2asset')
-        manifest['schemaVersion'] = 3
+    def test_rejects_schema_version_four(self):
+        manifest = golden_manifest('model-v3.l2asset')
+        manifest['schemaVersion'] = 4
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'version-three.l2asset'
-            path.write_bytes(repacked_with_manifest('model-v2.l2asset', manifest))
+            path = Path(directory) / 'version-four.l2asset'
+            path.write_bytes(repacked_with_manifest('model-v3.l2asset', manifest))
             with self.assertRaisesRegex(ValueError, 'schemaVersion'):
                 verify_archive(path)
 
@@ -72,15 +71,24 @@ class ConverterManifestTests(unittest.TestCase):
         with patch('native_assets.UMODEL_SHA256', sha(self.tool.read_bytes())):
             return Converter(self.client, self.output, self.tool, project_root=self.root).convert({'kind': 'audio', 'media': 'sample.wav'})
 
-    def test_converter_writes_a_v2_manifest_with_derived_source_path_build_and_version(self):
+    def test_converter_writes_its_identity_and_the_client_relative_source_path_into_the_index_record_and_not_into_the_archive(self):
         lock_path = lock_client_as_reference_root(self, self.client)
         with zipfile.ZipFile(self.convert_sample()['file']) as archive:
             manifest = json.loads(archive.read('asset.json'))
-        self.assertEqual(manifest['schemaVersion'], 2)
-        self.assertEqual(manifest['source']['path'], {'host': socket.gethostname().upper(), 'absolutePath': self.media.resolve().as_posix()})
+            provenance = json.loads(archive.read('provenance.json'))
+        self.assertEqual(manifest['schemaVersion'], 3)
         self.assertEqual(manifest['clientBuild'], reference_client_build(read_reference_client_lock(lock_path)))
-        self.assertEqual(manifest['converterVersion'], implementation_hash())
+        self.assertNotIn('converterVersion', manifest)
         self.assertNotIn('coordinates', manifest)
+        self.assertEqual(provenance['schemaVersion'], 2)
+        self.assertEqual(set(provenance), {'schemaVersion', 'request', 'source', 'dependencies', 'formatDefinitionPins', 'metadata'})
+        for source in (manifest['source'], provenance['source']):
+            self.assertNotIn('path', source)
+        index_records = list((self.output / 'index').glob('*.json'))
+        self.assertEqual(len(index_records), 1)
+        index_record = json.loads(index_records[0].read_bytes())
+        self.assertEqual({field: index_record[field] for field in ('converterSha256', 'umodelSha256', 'sourcePath')},
+                         {'converterSha256': implementation_hash(), 'umodelSha256': sha(self.tool.read_bytes()), 'sourcePath': 'sample.wav'})
 
     def test_converter_refuses_to_write_without_the_reference_lock(self):
         use_reference_client_lock(self, self.root / 'absent.lock.json')

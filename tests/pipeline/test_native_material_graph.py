@@ -72,7 +72,8 @@ class NativeFlameGraphTests(unittest.TestCase):
         cls.provenance=json.loads(cls.archive.read('provenance.json'))
         if cls.asset['id']!=FLAME_ID:
             raise AssertionError('Production archive has the wrong native asset identity')
-        if cls.provenance['converterSha256']!=implementation_hash():
+        index_records=[json.loads(record.read_bytes()) for record in (cls.path.parent.parent/'index').glob('*.json')]
+        if not any(record.get('directory')==cls.path.parent.name and record.get('converterSha256')==implementation_hash() for record in index_records):
             raise AssertionError('Production flame predates current converter; run pnpm assets:migrate')
         cls.graph=json.loads(cls.archive.read('native-materials/graph.json'))
 

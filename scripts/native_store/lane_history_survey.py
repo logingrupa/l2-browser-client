@@ -10,7 +10,7 @@ from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAM
 from native_store.cold_file_moves import folder_file_paths, grouped_by_key, names_by_source_file, pin_mismatches, surveyed_file
 from native_store.content_addressed_pins import bundle_folder_of, content_address_check
 from native_store.converter_cache_identity import (CURRENT_IDENTITY, STALE_IDENTITY, UNVERIFIED_IDENTITY, bound_table_names_of,
-                                                   content_folder_identities, current_converter_identity, provenance_identities_and_keys)
+                                                   content_folder_identities, current_converter_identity, folder_provenances)
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORE_FOLDER_NAME
 from native_store.lane_history_references import (CONVERTER_INDEX_FOLDER_NAME, ServedStoreReferences, lane_converter_roots, lane_reference_sources,
                                                   lane_references, lane_stores_path, plain_directory_entries, served_store_references)
@@ -172,10 +172,11 @@ def survey_lane_history(checkout, lane_stores_root, lane_names, move_linked_stal
     references_by_lane = {lane_name: lane_references(lane_stores_root / lane_name, sources) for lane_name, sources in sources_by_lane.items()}
     areas = tuple(area for lane_name in lane_names for area in lane_areas(lane_stores_root / lane_name))
     records_by_area = {area: area_index_records_by_content_folder(area, references_by_lane[area.lane]) if area.is_converter else {} for area in areas}
-    provenances_by_area = {area: provenance_identities_and_keys(lane_stores_root / area.lane, records) for area, records in records_by_area.items()}
-    converter_identity = current_converter_identity(bound_table_names_of(identity_and_key for provenances in provenances_by_area.values()
-                                                                         for identity_and_key in provenances.values()))
-    identities_by_area = {area: content_folder_identities(provenances_by_area[area], records, converter_identity)
+    provenances_by_area = {area: folder_provenances(lane_stores_root / area.lane, records) for area, records in records_by_area.items()}
+    converter_identity = current_converter_identity(bound_table_names_of(provenance for provenances in provenances_by_area.values()
+                                                                         for provenance in provenances.values()))
+    identities_by_area = {area: content_folder_identities(provenances_by_area[area], records, sources_by_lane[area.lane].index_record_bytes_by_path,
+                                                          converter_identity)
                           for area, records in records_by_area.items()}
     pins = pins_below(repository_pins(checkout), [lane_stores_path(f'{area.lane}/{area.area}') for area in areas])
     named_lane_input_paths = served.named_lane_input_paths.union(*(references.named_lane_input_paths for references in references_by_lane.values()))

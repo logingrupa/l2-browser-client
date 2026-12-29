@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -18,7 +17,7 @@ import zipfile
 
 from native_audio import decode_native_audio
 from native_assets_lib.gltf import Document, json_bytes, safe_name
-from native_assets_lib.asset_manifest import asset_coordinates_record, build_asset_manifest, reference_client_build, require_supported_asset_manifest, source_path_record
+from native_assets_lib.asset_manifest import asset_coordinates_record, build_asset_manifest, reference_client_build, require_supported_asset_manifest
 from native_assets_lib.umodel_import_closure import index_package_files_by_casefolded_stem, require_lock_equal_import_closure, resolve_package_path
 from native_assets_lib.animation import add_animations
 from native_assets_lib.rigid import RIGID_ATTACHMENT_FIELD, ROOT_PART_FIELD, attach_rigid_head_parts, is_root_rigid
@@ -47,6 +46,7 @@ UMODEL_SHA256 = '13502e5a4d8f6b5f32252afebd6360f7302ccfaccf6b8dda65beff0be2d364a
 CONVERTER_SOURCE_MODULES = ('native_assets',)
 TABLE_DECODER_SOURCE_MODULES = ('native_catalog.tables',)
 BOUND_TABLES_FIELD = 'boundTables'
+PROVENANCE_SCHEMA_VERSION = 2
 SOURCE_TO_GLTF = [.01, 0, 0, 0, 0, 0, .01, 0, 0, .01, 0, 0, 0, 0, 0, 1]
 MAX_ARCHIVE = 128 * 1024 * 1024
 MAX_PAYLOAD = 96 * 1024 * 1024
@@ -586,8 +586,8 @@ class Converter:
         self.dependencies, self.lock_equal_import_closures, self.logs = {}, set(), []
         request = request_without_unset_fields(request)
         bound_tables = bound_tables_identity(request, bound_tables_by_name)
-        converter_version = implementation_hash()
-        base_key = converter_index_key(request, converter_version, UMODEL_SHA256, bound_tables)
+        converter_sha256 = implementation_hash()
+        base_key = converter_index_key(request, converter_sha256, UMODEL_SHA256, bound_tables)
         self.bound_tables_by_name = bound_tables_by_name
         if 'materialPolicy' in request:
             from native_assets_lib.material_graph import POLICY
@@ -745,8 +745,8 @@ class Converter:
                     payload, media_mime, metadata = self.sound(work, package, item)
                     primary = 'audio.ogg' if media_mime == 'audio/ogg' else 'audio.wav'
                     files[primary], mime[primary] = payload, media_mime
-            converted_source_path = source_path_record(socket.gethostname().upper(), source_path.resolve().as_posix())
-            provenance = {'schemaVersion': 1, 'request': request, 'source': {**source, 'path': converted_source_path}, 'dependencies': self.dependencies, 'converterSha256': converter_version, 'tool': {'name': 'UEViewer UModel build1590', 'sha256': UMODEL_SHA256}, 'formatDefinitionPins': format_pins, 'metadata': metadata}
+            provenance = {'schemaVersion': PROVENANCE_SCHEMA_VERSION, 'request': request, 'source': source, 'dependencies': self.dependencies,
+                          'formatDefinitionPins': format_pins, 'metadata': metadata}
             if bound_tables is not None:
                 provenance[BOUND_TABLES_FIELD] = bound_tables
             files['provenance.json'], mime['provenance.json'] = json_bytes(provenance), 'application/json'
@@ -756,9 +756,7 @@ class Converter:
             if kind == 'model' and weight_sources:
                 model_extras['nativeSkinAdapter'] = 'L2NativeSkinWeights/1'
             manifest = build_asset_manifest(
-                identity=identity, kind=kind, source=source, source_path=converted_source_path,
-                client_build=self.measured_client_build(), converter_version=converter_version,
-                limitations=limitations, animation_events=events, primary_file=primary,
+                identity=identity, kind=kind, source=source, client_build=self.measured_client_build(), limitations=limitations, animation_events=events, primary_file=primary,
                 coordinates=asset_coordinates_record(SOURCE_TO_GLTF, 100) if kind == 'model' else None, model_extras=model_extras, files=[])
             if kind == 'texture' and metadata.get('nativeTextureDDS', {}).get('status') == 'available':
                 derivative_format = derivative['format']
@@ -777,7 +775,8 @@ class Converter:
                 publish_content_folder(work, target, products)
             if any(not (target / name).exists() or hash_file(target / name) != sha(value) for name, value in products.items()):
                 raise ValueError(f'{CORRUPT_CONVERTER_TARGET_MESSAGE_PREFIX}{target}')
-            record = {'directory': content_key, 'dependencies': self.dependencies, 'outputs': {name: sha(value) for name, value in products.items()}}
+            record = {'directory': content_key, 'dependencies': self.dependencies, 'outputs': {name: sha(value) for name, value in products.items()},
+                      'converterSha256': converter_sha256, 'umodelSha256': UMODEL_SHA256, 'sourcePath': source_path.relative_to(self.client).as_posix()}
             index.parent.mkdir(exist_ok=True)
             publish_index_record(index, json_bytes(record))
             return {**verify_archive(target / 'asset.l2asset'), 'cacheHit': False, 'limitations': limitations, 'metadata': metadata}

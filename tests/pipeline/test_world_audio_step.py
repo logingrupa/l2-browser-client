@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from native_assets_lib.world_ambience import FIELDS
+from native_store.converter_source_closure import process_scripts_source_index
 from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
+from native_store.step_source_modules import step_source_modules
 from native_store.store_paths import lane_work_root
 from native_store.unit_ledger import UnitLedger
 from reference_client_guard import ReferenceClientLockError
@@ -148,7 +150,7 @@ class PlacementAudioTests(unittest.TestCase):
     def test_casefold_equal_references_share_one_converted_sound(self):
         wav = wav_bytes()
         resolved = ResolvedSound('StepSound.Wood.walk_02', 'sounds/StepSound.uax', 'a' * 64, {'object': 'StepSound.Wood.walk_02', 'exportIndex': 2}, wav, {})
-        sounds = SimpleNamespace(converted={'stepsound.wood.walk_02': ConvertedSound(resolved, wav, {'channels': 1}, 'b' * 64)},
+        sounds = SimpleNamespace(converted={'stepsound.wood.walk_02': ConvertedSound(resolved, wav, {'channels': 1})},
                                  available=lambda: {'stepsound.wood.walk_02'})
         placements = [{'placementId': 'interlude:00_00.StaticMeshActor1', 'references': ['StepSound.Wood.walk_02']},
                       {'placementId': 'interlude:00_00.StaticMeshActor2', 'references': ['STEPSOUND.wood.WALK_02']}]
@@ -183,6 +185,17 @@ class WorldAudioRecordTests(unittest.TestCase):
         for reason in ('ambient-emitter-unreadable', 'reference-file-not-lock-equal:system/Core.dll', 'sound-identity-unresolved',
                        'sound-payload-unverified:wav'):
             self.assertTrue(is_listed_reason(reason, patterns), reason)
+
+    def test_the_step_closure_holds_the_converter_so_a_converter_edit_seals_the_tile_sounds_again(self):
+        closure = set(process_scripts_source_index().closure_relative_paths(step_source_modules(WORLD_LANE_NAME, WORLD_AUDIO_STEP_NAME)))
+        self.assertTrue({'native_assets.py', 'world/exact_sound_sources.py'} <= closure)
+
+    def test_a_sound_record_names_its_wav_and_source_package_and_no_archive(self):
+        resolved = ResolvedSound('Amb.wind', 'sounds/Amb.uax', 'a' * 64, {'object': 'Amb.wind', 'exportIndex': 3}, b'wav', {})
+        record = exact_sound_sources.sound_record(ConvertedSound(resolved, b'wav', {'channels': 1}), 'amb.wind', 2)
+        self.assertNotIn('archiveSha256', record)
+        self.assertEqual((record['sourcePackage'], record['file']), ({'relativePath': 'sounds/Amb.uax', 'sha256': 'a' * 64},
+                                                                     f'audio/{hashlib.sha256(b"wav").hexdigest()}.wav'))
 
 
 def music_volume(music_id, object_name):

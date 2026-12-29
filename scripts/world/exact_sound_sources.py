@@ -40,7 +40,6 @@ class ConvertedSound(NamedTuple):
     resolved: ResolvedSound
     wav: bytes
     facts: dict
-    archive_sha256: str
 
 
 def sha256_hex(data):
@@ -97,7 +96,7 @@ def convert_exact_sound(converter, resolved):
     request = {'kind': 'audio', 'package': resolved.package_path, 'object': resolved.export['object']}
     converted = convert_under_request_lock(converter, request)
     archive_path = Path(converted['file'])
-    checked = verify_archive(archive_path)
+    verify_archive(archive_path)
     with zipfile.ZipFile(archive_path) as archive:
         asset = json.loads(archive.read('asset.json'))
         provenance = json.loads(archive.read('provenance.json'))
@@ -110,12 +109,12 @@ def convert_exact_sound(converter, resolved):
         raise payload_unverified('encodedAudioUnchanged', resolved, 'the converter does not record the original payload as unchanged')
     if audio[:4] != b'RIFF' or audio[8:12] != b'WAVE' or audio != resolved.payload:
         raise payload_unverified('wav', resolved, 'the converted audio is not the original RIFF/WAVE payload')
-    return ConvertedSound(resolved, audio, wav_facts(audio), checked['sha256'])
+    return ConvertedSound(resolved, audio, wav_facts(audio))
 
 
 def sound_record(converted, key, occurrences):
     resolved, wav = converted.resolved, converted.wav
     return {'key': key, 'object': resolved.export['object'], 'id': 'interlude:' + resolved.export['object'], 'file': f'audio/{sha256_hex(wav)}.wav',
             'bytes': len(wav), 'sha256': sha256_hex(wav), 'mime': WAV_MIME, **converted.facts, 'exportIndex': resolved.export['exportIndex'],
-            'occurrences': occurrences, 'archiveSha256': converted.archive_sha256,
+            'occurrences': occurrences,
             'sourcePackage': {'relativePath': resolved.package_path, 'sha256': resolved.package_sha256}}
