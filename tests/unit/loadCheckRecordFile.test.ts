@@ -73,7 +73,9 @@ describe("load-check record file writes", () => {
 			passRecord("model:x"),
 			{ ...passRecord("tile:20_21"), atRiga: "2026-11-08 10:00" },
 			{ ...passRecord("tile:20_21"), atRiga: "2026-11-08T10:00:00" },
-			{ ...passRecord("tile:20_21"), assetManifestSchemaVersion: 3 },
+			{ ...passRecord("tile:20_21"), assetManifestSchemaVersion: 0 },
+			{ ...passRecord("tile:20_21"), assetManifestSchemaVersion: 4 },
+			{ ...passRecord("tile:20_21"), assetManifestSchemaVersion: "3" },
 			{ ...passRecord("tile:20_21"), walkTrace: { failureClass: "cannot-move" } },
 			{ ...passRecord("tile:20_21"), status: "failed", reason: "walk failed", walkTrace: "cannot-move" },
 			{ ...passRecord("tile:20_21"), status: "failed", reason: "walk failed", walkTrace: null },
@@ -82,6 +84,16 @@ describe("load-check record file writes", () => {
 			expect(() => writeLoadCheckRecordFile(filePath, "world", catalogSha256, record as LoadCheckRecord), JSON.stringify(record)).toThrow("load-check record");
 		}
 		expect(existsSync(filePath)).toBe(false);
+	});
+
+	it("takes every asset manifest schema version the package reader reads, and null", () => {
+		const filePath = temporaryRecordFilePath();
+		const records = [{ ...passRecord("item:57"), assetManifestSchemaVersion: 1 as const }, passRecord("npc:12077"),
+			{ ...passRecord("skill:3:1"), assetManifestSchemaVersion: 3 as const }, { ...passRecord("tile:20_21"), assetManifestSchemaVersion: null }];
+		for (const record of records) writeLoadCheckRecordFile(filePath, "world", catalogSha256, record);
+		expect(readLoadCheckRecordFile(filePath, "world", catalogSha256).map((record) => record.assetManifestSchemaVersion)).toEqual([1, 2, 3, null]);
+		expect(() => writeLoadCheckRecordFile(filePath, "world", catalogSha256, { ...passRecord("window:StatusWnd"), assetManifestSchemaVersion: 4 } as unknown as LoadCheckRecord))
+			.toThrow("assetManifestSchemaVersion must be 1, 2, 3 or null");
 	});
 
 	it("keeps the walk trace of a failed walk record beside its reason", () => {

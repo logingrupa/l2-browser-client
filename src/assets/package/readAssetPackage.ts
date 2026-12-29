@@ -30,6 +30,11 @@ export interface AssetPackageManifestVersionThree extends AssetPackageManifestFi
   clientBuild: AssetPackageClientBuild;
 }
 export type AssetPackageManifest = AssetPackageManifestVersionOne | AssetPackageManifestVersionTwo | AssetPackageManifestVersionThree;
+export const assetPackageManifestSchemaVersions = [1, 2, 3] as const satisfies readonly AssetPackageManifest["schemaVersion"][];
+export type AssetPackageManifestSchemaVersion = AssetPackageManifest["schemaVersion"];
+export function isAssetPackageManifestSchemaVersion(value: unknown): value is AssetPackageManifestSchemaVersion {
+  return assetPackageManifestSchemaVersions.some(version => version === value);
+}
 export interface AssetPackage { manifest: AssetPackageManifest; files: ReadonlyMap<string, Uint8Array> }
 export const assetPackageLimits = { archiveBytes: 128 * 1024 * 1024, fileBytes: 96 * 1024 * 1024, entries: 256 } as const;
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -120,7 +125,7 @@ function versionOneModelCoordinates(entry: Record<string, unknown>): AssetModelC
   return { unit: "metre", sourceUnitsPerMetre: entry.sourceUnitsPerMetre, sourceToGltf: entry.sourceToGltf };
 }
 function validateManifest(input: unknown): AssetPackageManifest {
-  if (!record(input) || (input.schemaVersion !== 1 && input.schemaVersion !== 2 && input.schemaVersion !== 3) || !text(input.id) || !text(input.name) || !["model", "audio", "texture"].includes(String(input.kind))) fail("asset.json has an unsupported schema or asset kind.");
+  if (!record(input) || !isAssetPackageManifestSchemaVersion(input.schemaVersion) || !text(input.id) || !text(input.name) || !["model", "audio", "texture"].includes(String(input.kind))) fail("asset.json has an unsupported schema or asset kind.");
   const source = input.source;
   if (!record(source) || source.edition !== "interlude" || !text(source.package) || !text(source.object) || !hash(source.sha256)) fail("This inspector expects an Interlude package with recorded source identity.");
   if (input.schemaVersion === 2) validateVersionTwoFields(input, source);
