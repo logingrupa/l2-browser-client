@@ -11,12 +11,11 @@ import sys
 SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
-from native_store.batch_name_limit import (FEWEST_NAMES_A_BATCH_CAN_TAKE_PAST_THE_LIMIT, files_a_batch_can_take_past_the_name_limit,
-                                           write_name_limit_record)
 from native_store.converter_scratch_removal import lane_scratch_removal
 from native_store.examined_file_record import identical_file_sharing_folder, read_examined_file_record, write_examined_file_record
 from native_store.file_identity import file_identity
-from native_store.hard_link_name_limit import SIZE_POSITION, files_near_the_name_limit, name_counts_after_the_links
+from native_store.hard_link_name_limit import (DEVICE_POSITION, MAXIMUM_NAMES_PER_SHARED_FILE, SIZE_POSITION, files_near_the_name_limit,
+                                               name_counts_after_the_links)
 from native_store.identical_file_sharing import (IdenticalFileSharingError, best_name_order, hash_unhashed_files,
                                                  planned_links, replace_name_by_hard_link)
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, LANE_STORES_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError,
@@ -82,13 +81,17 @@ def write_examined_file_records(root, lane_names, candidates, sha256_by_identity
         write_examined_file_record(root / lane_name, record)
 
 
-def write_name_limit_records(root, lane_names, name_counts_by_identity):
-    paths_by_lane_name = {lane_name: [] for lane_name in lane_names}
-    for name_count, first_name in name_counts_by_identity.values():
-        if name_count >= FEWEST_NAMES_A_BATCH_CAN_TAKE_PAST_THE_LIMIT:
-            paths_by_lane_name[lane_name_of(first_name)].append(first_name.path)
-    for lane_name, paths in paths_by_lane_name.items():
-        write_name_limit_record(root / lane_name, files_a_batch_can_take_past_the_name_limit(root / lane_name, paths))
+def device_size_and_sha256_of(identity, sha256_by_identity):
+    return identity[DEVICE_POSITION], identity[SIZE_POSITION], sha256_by_identity[identity]
+
+
+def copies_beside_a_file_at_the_name_limit(name_counts_by_identity, sha256_by_identity):
+    hashed_name_counts = {identity: name_count for identity, (name_count, _) in name_counts_by_identity.items() if identity in sha256_by_identity}
+    bytes_at_the_name_limit = {device_size_and_sha256_of(identity, sha256_by_identity) for identity, name_count in hashed_name_counts.items()
+                               if name_count >= MAXIMUM_NAMES_PER_SHARED_FILE}
+    return sum(1 for identity, name_count in hashed_name_counts.items()
+               if 0 < name_count < MAXIMUM_NAMES_PER_SHARED_FILE
+               and device_size_and_sha256_of(identity, sha256_by_identity) in bytes_at_the_name_limit)
 
 
 def first_names_of_files_without_a_name_left(replaced_names):
@@ -149,8 +152,6 @@ def share_identical_lane_files(lane_stores_root, lane_names, plan_only, lanes_fr
         if not plan_only:
             write_examined_file_records(root, lane_names, candidates, sha256_by_identity)
     name_counts_by_identity = name_counts_after_the_links(candidates, made_links)
-    if not plan_only:
-        write_name_limit_records(root, lane_names, name_counts_by_identity)
     replaced_names = [made_link.duplicate for made_link in made_links]
     freed_file_names = first_names_of_files_without_a_name_left(replaced_names)
     return {'planOnly': plan_only, 'lanes': lane_names, 'filesExamined': files_examined,
@@ -160,6 +161,7 @@ def share_identical_lane_files(lane_stores_root, lane_names, plan_only, lanes_fr
             'sharedBytesByPlace': shared_bytes_by(two_folder_place_of, freed_file_names),
             'sharedBytesByFileType': shared_bytes_by(file_type_of, freed_file_names),
             'filesNearTheNameLimit': files_near_the_name_limit(name_counts_by_identity),
+            'copiesBesideAFileAtTheNameLimit': copies_beside_a_file_at_the_name_limit(name_counts_by_identity, sha256_by_identity),
             'leftoverLinksRemoved': leftover_links_removed, 'leftoverLinksKept': leftover_links_kept,
             'scratchJobFoldersRemoved': sum(removal.scratch_folders_removed for removal in scratch_removal_by_lane_name.values()),
             'scratchJobFoldersNotRemoved': sum(removal.scratch_folders_not_removed for removal in scratch_removal_by_lane_name.values()),

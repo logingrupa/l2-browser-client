@@ -24,7 +24,6 @@ FINGERPRINT_BOUNDARY_SOURCE_ROLES = {
     'native_store/lane_coverage_refresh.py': 'rebuilds the lane coverage report after every batch from the sealed rows',
     'native_store/interprocess_lock.py': 'lane and batch locks',
     'native_store/share_identical_lane_files.py': 'links byte-identical lane files after a batch; it never changes bytes',
-    'native_store/batch_name_limit.py': 'refuses a batch that could give a lane file too many hard-link names; it writes only its own record',
     'native_store/hard_link_name_limit.py': 'links a file or reports it at the name limit so the caller writes a verified copy of the same bytes',
     'native_store/extended_length_paths.py': 'spells a path in the Windows extended-length form for the link tools; it reads and writes no file',
 }
