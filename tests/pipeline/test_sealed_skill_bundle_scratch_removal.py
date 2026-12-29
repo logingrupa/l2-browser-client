@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP, SOURCE_BUNDLE_FOLDER
 from actors.skill_effect_conversion import convert_skill_batch_slice
-from native_store import converter_scratch_removal, unit_ledger
+from native_store import converter_scratch_removal, scratch_folder_removal, unit_ledger
 from native_store.interprocess_lock import lane_batch_lock
 from native_store.share_identical_lane_files import BATCH_LANE_SHARED_MESSAGE_PREFIX, share_identical_files_of_batch_lane
 from native_store.unit_ledger import RUNNING_MARKER_NAME, SEAL_RECORD_NAME
@@ -133,7 +133,7 @@ class SealedSkillBundleScratchRemovalTests(SharedLaneTestCase):
                 raise PermissionError(STOPPED_REMOVAL_MESSAGE)
             remove_folder_tree(folder)
 
-        with patch.object(converter_scratch_removal.shutil, 'rmtree', remove_one_file_and_stop):
+        with patch.object(scratch_folder_removal.shutil, 'rmtree', remove_one_file_and_stop):
             report = self.share(lanes_free_of_conversions=['actors'])
         self.assertEqual(scratch_report(report), (0, 1, SCRATCH_FILE_BYTES, {'actors': SCRATCH_FILE_BYTES}))
         self.assertEqual(((step_directory / BUNDLE_SCRATCH_FOLDER).exists(), (step_directory / REMOVING_BUNDLE_SCRATCH_FOLDER).is_dir()),

@@ -35,6 +35,7 @@ from native_assets_lib.converter_source_digests import ConverterSourceDigests
 from native_assets_lib.conversion_evidence import write_conversion_evidence
 from reference_client_guard import ENGINE_LIBRARY_RELATIVE_PATH, require_reference_client
 from native_store.converter_source_closure import process_converter_sources_sha256
+from native_store.scratch_folder_removal import remove_scratch_folder
 from native_store.store_paths import require_converter_output, require_lane_write_outside_real_lane_stores
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
@@ -779,10 +780,12 @@ class Converter:
                       'converterSha256': converter_sha256, 'umodelSha256': UMODEL_SHA256, 'sourcePath': source_path.relative_to(self.client).as_posix()}
             index.parent.mkdir(exist_ok=True)
             publish_index_record(index, json_bytes(record))
-            return {**verify_archive(target / 'asset.l2asset'), 'cacheHit': False, 'limitations': limitations, 'metadata': metadata}
+            converted = {**verify_archive(target / 'asset.l2asset'), 'cacheHit': False, 'limitations': limitations, 'metadata': metadata}
         except Exception as error:
             (work / 'failure.txt').write_text(str(error), encoding='utf-8')
             raise
+        remove_scratch_folder(work)
+        return converted
 
 
 def publish_content_folder(work, target, products):

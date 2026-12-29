@@ -42,8 +42,9 @@ class ConverterAtomicPublishTests(unittest.TestCase):
         real_replace = native_assets.os.replace
 
         def publish_the_other_copy_first(staged, target):
-            Path(target).mkdir()
-            (Path(target) / 'asset.l2asset').write_bytes(b'the other writer')
+            if Path(target) == self.target:
+                Path(target).mkdir()
+                (Path(target) / 'asset.l2asset').write_bytes(b'the other writer')
             real_replace(staged, target)
 
         with patch.object(native_assets.os, 'replace', publish_the_other_copy_first):
