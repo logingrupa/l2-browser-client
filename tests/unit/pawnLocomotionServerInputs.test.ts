@@ -1,10 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
-import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
-import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
+import { followPawnLocomotionServerInputs, type ServerInputWaitTypeOutcome } from "../../src/runtime/pawnLocomotionServerInputs";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
+import type { PawnWaitType, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import {
+  animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
+  servedMFighterRunAndWaitReferences,
+} from "./support/nativeAnimationFamiliesFixture";
 
 const localPlayer: WorldEntity = { id: "local-player", kind: "local-player", displayName: "Fixture player", health: 100, maximumHealth: 100,
   position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
 const monster: WorldEntity = { ...localPlayer, id: "monster-1", kind: "monster" };
+
+const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
+  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences]));
+const sourcePosition = { x: 0, y: 0, z: 0 };
+
+function fakeLocomotion(outcome: ServerInputWaitTypeOutcome = "handled") {
+  return { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn(), changeWaitType: vi.fn((_change: PawnWaitType) => outcome), die: vi.fn(),
+    revive: vi.fn(), acceptMove: vi.fn() };
+}
+
+function recordedHandlerStops(calls: string[]) {
+  return { stopMove: () => { calls.push("stopMove"); }, stopNativeAction: () => { calls.push("stopNativeAction"); } };
+}
+
+const noHandlerStops = { stopMove() {}, stopNativeAction() {} };
 
 function fakeAdapter() {
   const listeners = new Set<(event: WorldEvent) => void>();
@@ -16,8 +37,8 @@ function fakeAdapter() {
 
 describe("pawn locomotion server inputs of the local player", () => {
   it("sets combat stance on AutoAttackStart and an accepted attack by the local player, clears it on AutoAttackStop, and ignores other pawns", () => {
-    const adapter = fakeAdapter(), locomotion = { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn() };
-    const stop = followPawnLocomotionServerInputs(adapter, [], localPlayer.id, locomotion);
+    const adapter = fakeAdapter(), locomotion = fakeLocomotion();
+    const stop = followPawnLocomotionServerInputs(adapter, [], localPlayer.id, locomotion, noHandlerStops);
     adapter.emit({ type: "attack", attackerId: monster.id, targetId: localPlayer.id, flags: 0, soulshot: false });
     adapter.emit({ type: "auto-attack-start", entityId: monster.id });
     expect(locomotion.setCombatStance).not.toHaveBeenCalled();
@@ -31,10 +52,60 @@ describe("pawn locomotion server inputs of the local player", () => {
   });
 
   it("passes the local player's served moveMultiplier from the initial spawn and each update, and nothing from another pawn", () => {
-    const adapter = fakeAdapter(), locomotion = { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn() };
-    followPawnLocomotionServerInputs(adapter, [{ type: "spawn", entity: localPlayer, collision: null }], localPlayer.id, locomotion);
+    const adapter = fakeAdapter(), locomotion = fakeLocomotion();
+    followPawnLocomotionServerInputs(adapter, [{ type: "spawn", entity: localPlayer, collision: null }], localPlayer.id, locomotion, noHandlerStops);
     adapter.emit({ type: "update", entity: { ...monster, moveMultiplier: 2 } });
     adapter.emit({ type: "update", entity: { ...localPlayer, moveMultiplier: 1.25 } });
     expect(locomotion.setServedMoveMultiplier.mock.calls).toEqual([[undefined], [1.25]]);
+  });
+
+  it("forwards its own change-wait-type, die, revive and accepted move to the wait type owner, and nothing from another pawn", () => {
+    const adapter = fakeAdapter(), locomotion = fakeLocomotion();
+    followPawnLocomotionServerInputs(adapter, [], localPlayer.id, locomotion, noHandlerStops);
+    for (const entityId of [monster.id, localPlayer.id]) {
+      adapter.emit({ type: "change-wait-type", entityId, waitType: "sit", position: sourcePosition });
+      adapter.emit({ type: "move", entityId, origin: sourcePosition, destination: { x: 10, y: 0, z: 0 }, moveType: 1,
+        speeds: { walk: 80, run: 115 }, collision: { radius: 9, height: 23 } });
+      adapter.emit({ type: "die", entityId });
+      adapter.emit({ type: "revive", entityId });
+    }
+    expect(locomotion.changeWaitType.mock.calls).toEqual([["sit"]]);
+    expect([locomotion.acceptMove, locomotion.die, locomotion.revive].map(call => call.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+
+  it("stops movement and the native action on die and on a wait type change past the same wait type check, as OnDie and OnChangeWaitType do", () => {
+    for (const [outcome, expectedStops] of [["handled", ["stopMove", "stopNativeAction"]], ["same-wait-type", []],
+      ["kept-until-model-load", []]] as const) {
+      const adapter = fakeAdapter(), calls: string[] = [];
+      followPawnLocomotionServerInputs(adapter, [], localPlayer.id, fakeLocomotion(outcome), recordedHandlerStops(calls));
+      adapter.emit({ type: "change-wait-type", entityId: localPlayer.id, waitType: "stand", position: sourcePosition });
+      expect(calls).toEqual(expectedStops);
+    }
+    const adapter = fakeAdapter(), calls: string[] = [], locomotion = fakeLocomotion();
+    locomotion.die.mockImplementation(() => { calls.push("die"); });
+    followPawnLocomotionServerInputs(adapter, [], localPlayer.id, locomotion, recordedHandlerStops(calls));
+    adapter.emit({ type: "die", entityId: localPlayer.id });
+    adapter.emit({ type: "die", entityId: localPlayer.id });
+    adapter.emit({ type: "revive", entityId: localPlayer.id });
+    expect(calls).toEqual(["stopMove", "stopNativeAction", "die", "stopMove", "stopNativeAction", "die"]);
+  });
+
+  it("sets the combat stance off on die through the wait type owner, and judges a repeated stand by WaitType", () => {
+    const adapter = fakeAdapter(), calls: string[] = [];
+    const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedWaitPosePackage,
+      weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
+    followPawnLocomotionServerInputs(adapter, [], localPlayer.id, locomotion, recordedHandlerStops(calls));
+    adapter.emit({ type: "auto-attack-start", entityId: localPlayer.id });
+    expect(locomotion.inspection().combatStance).toBe(true);
+    adapter.emit({ type: "die", entityId: localPlayer.id });
+    expect(locomotion.inspection()).toMatchObject({ combatStance: false, waitPose: { dead: true, waitType: 1 } });
+    calls.length = 0;
+    adapter.emit({ type: "change-wait-type", entityId: localPlayer.id, waitType: "stand", position: sourcePosition });
+    expect(calls).toEqual([]);
+    adapter.emit({ type: "change-wait-type", entityId: localPlayer.id, waitType: "sit", position: sourcePosition });
+    adapter.emit({ type: "change-wait-type", entityId: localPlayer.id, waitType: "sit", position: sourcePosition });
+    expect(calls).toEqual(["stopMove", "stopNativeAction"]);
+    adapter.emit({ type: "revive", entityId: localPlayer.id });
+    expect(locomotion.inspection().waitPose).toMatchObject({ dead: false, waitType: 0 });
   });
 });

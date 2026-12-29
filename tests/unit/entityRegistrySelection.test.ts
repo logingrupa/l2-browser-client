@@ -63,6 +63,17 @@ describe("EntityRegistry selection listeners", () => {
     expect(selections).toEqual([gremlinId, null]);
   });
 
+  it("clears the selected target when the local player dies, as OnDie's SetSelectedActor(None) does, and keeps it on another pawn's die", () => {
+    const selections: (string | null)[] = [];
+    registry.onSelectionChange(selectedEntityId => selections.push(selectedEntityId));
+    registry.select(gremlinId);
+    adapter.dispatch({ type: "die", entityId: gremlinId });
+    expect(registry.selectedEntityId).toBe(gremlinId);
+    adapter.dispatch({ type: "die", entityId: "local-player" });
+    expect(selections).toEqual([gremlinId, null]);
+    expect(registry.selectedEntity).toBeNull();
+  });
+
   it("reads the selected entity's supplied health after a set-health record", () => {
     registry.select(gremlinId);
     adapter.dispatch({ type: "set-health", entityId: gremlinId, health: 37 });

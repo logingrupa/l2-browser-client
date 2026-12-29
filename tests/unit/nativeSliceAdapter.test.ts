@@ -70,12 +70,12 @@ describe("native slice adapter boundary", () => {
     adapter.dispose();
   });
 
-  it("clamps health, sends no move for a dead player, and permits explicit equipment actions while paused", () => {
+  it("clamps health, sends a move for a 0 HP player with no die, and permits explicit equipment actions while paused", () => {
     const adapter = movingAdapter(), events = recorded(adapter);
     adapter.dispatch({ type: "set-health", entityId: "local-player", health: -5 });
     adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
     expect(player(adapter)).toMatchObject({ health: 0, position: origin });
-    expect(events.some(event => event.type === "move")).toBe(false);
+    expect(events.filter(event => event.type === "move")).toHaveLength(1);
     adapter.dispatch({ type: "set-health", entityId: "local-player", health: Number.NaN });
     expect(player(adapter).health).toBe(0);
     adapter.dispatch({ type: "set-health", entityId: "local-player", health: 999 });
@@ -132,6 +132,27 @@ describe("native slice adapter boundary", () => {
     const events = recorded(adapter);
     adapter.dispatch({ type: "set-animation", animation: "idle" });
     expect(events.filter(event => event.type === "stop")).toEqual([{ type: "stop", entityId: "local-player", position: { x: 200, y: 400, z: 300 }, heading: 0 }]);
+    adapter.dispose();
+  });
+
+  it("refuses move-local and the special-attack preview by its sandbox bDead set from die and revive, not by HP", () => {
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, specialAttackPreviewSupported: true, speed, collision, moveTypes });
+    const target = spawnedTarget(adapter), events = recorded(adapter);
+    const previewCount = () => player(adapter).animationSequence ?? 0;
+    adapter.dispatch({ type: "die", entityId: "local-player" });
+    adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
+    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: target.id });
+    expect(events.filter(event => event.type === "move")).toHaveLength(0); expect(previewCount()).toBe(0);
+    adapter.dispatch({ type: "revive", entityId: "local-player" });
+    adapter.dispatch({ type: "die", entityId: target.id });
+    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: target.id });
+    expect(previewCount()).toBe(0);
+    adapter.dispatch({ type: "revive", entityId: target.id });
+    for (const entityId of ["local-player", target.id]) adapter.dispatch({ type: "set-health", entityId, health: 0 });
+    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: target.id });
+    adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
+    expect(previewCount()).toBe(1); expect(events.filter(event => event.type === "move")).toHaveLength(1);
+    expect(events.filter(event => event.type === "die" || event.type === "revive").map(event => event.type)).toEqual(["die", "revive", "die", "revive"]);
     adapter.dispose();
   });
 

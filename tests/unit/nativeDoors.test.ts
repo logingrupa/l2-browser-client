@@ -41,6 +41,11 @@ function fixture(origin: WorldPosition = { x: .75, y: 0, z: -1.5 }) {
   const presenter = createMovementPresenter({ collisionWorld: boxVolumeWorld([floorSlab(0)]), rules: pawnRules,
     reportIntent: intent => adapter.dispatch(intent), pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
   adapter.subscribe(event => { if (event.type === "move" || event.type === "stop") presenter.applyEvent(event); });
+  let playerDead = false;
+  adapter.subscribe(event => {
+    if (event.type === "die" && event.entityId === "local-player") { playerDead = true; presenter.stopMove(event.entityId); }
+    else if (event.type === "revive" && event.entityId === "local-player") playerDead = false;
+  });
   const dispatch = (command: WorldCommand) => adapter.dispatch(command);
   const status: string[] = [];
   const doors = createNativeDoorInteractions(scene, targets, {
@@ -48,8 +53,8 @@ function fixture(origin: WorldPosition = { x: .75, y: 0, z: -1.5 }) {
       const entity = adapter.getInitialState().find(candidate => candidate.id === "local-player") ?? null;
       const pawn = presenter.inspection().pawns.find(candidate => candidate.entityId === "local-player");
       return entity && pawn ? { ...entity, position: sourcePositionToWorld(pawn.feetPosition), animation: pawn.isMoving ? "run" : entity.animation } : entity;
-    }, dispatch,
-    onCommand: listener => adapter.subscribeCommands(listener), paused: () => adapter.isPaused,
+    }, playerDead: () => playerDead, dispatch,
+    onCommand: listener => adapter.subscribeCommands(listener), onEvent: listener => adapter.subscribe(listener), paused: () => adapter.isPaused,
   }, navigation, { radius: .09, height: 1.5 }, text => status.push(text));
   releases.push(() => { doors.dispose(); adapter.dispose(); });
   return { scene, material, targets, adapter, dispatch, doors, status, block: () => { blocked = true; },
@@ -99,17 +104,29 @@ describe("independent doors and proximity interaction", () => {
     expect(f.doors.inspection().pendingId).toBeNull(); expect(f.targets[0]!.inspection().state).toBe("closed");
     f.doors.activate(f.targets[0]!.source.id); expect(f.status.at(-1)).toMatch(/cannot be reached/); expect(f.doors.inspection().pendingId).toBeNull();
   });
-  it("requires the same level and a living player", () => {
+  it("requires the same level and a living player by bDead, not by HP", () => {
     const f = fixture({ x: .75, y: 4, z: -1 }); f.doors.activate(f.targets[0]!.source.id);
     expect(f.status.at(-1)).toMatch(/same level/); expect(f.doors.inspection().pendingId).toBeNull();
-    f.dispatch({ type: "set-health", entityId: "local-player", health: 0 }); f.doors.activate(f.targets[0]!.source.id); f.frame();
-    expect(f.targets[0]!.inspection().state).toBe("closed");
+    const level = fixture();
+    level.dispatch({ type: "die", entityId: "local-player" }); level.doors.activate(level.targets[0]!.source.id); level.frame();
+    expect(level.targets[0]!.inspection().state).toBe("closed");
+    level.dispatch({ type: "revive", entityId: "local-player" }); level.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
+    level.doors.activate(level.targets[0]!.source.id); level.frame();
+    expect(level.targets[0]!.inspection().state).not.toBe("closed");
   });
-  it("cancels a pending approach on death, action, other target or disposal", () => {
+  it("walks a 0 HP player with no die to the door and opens it", () => {
     const f = fixture({ x: .75, y: 0, z: -5 });
-    f.doors.activate(f.targets[0]!.source.id); f.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
+    f.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
+    f.doors.activate(f.targets[0]!.source.id);
+    expect(f.doors.inspection().pendingId).toBe(f.targets[0]!.source.id);
+    for (let i = 0; i < 60; i++) f.frame();
+    expect(f.doors.inspection().pendingId).toBeNull(); expect(f.targets[0]!.inspection().state).toBe("open");
+  });
+  it("cancels a pending approach on the die event, action, other target or disposal", () => {
+    const f = fixture({ x: .75, y: 0, z: -5 });
+    f.doors.activate(f.targets[0]!.source.id); f.dispatch({ type: "die", entityId: "local-player" });
     expect(f.doors.inspection().pendingId).toBeNull();
-    f.dispatch({ type: "set-health", entityId: "local-player", health: 100 }); f.doors.activate(f.targets[0]!.source.id);
+    f.dispatch({ type: "revive", entityId: "local-player" }); f.doors.activate(f.targets[0]!.source.id);
     f.dispatch({ type: "set-animation", animation: "attack" }); expect(f.doors.inspection().pendingId).toBeNull();
     f.doors.activate(f.targets[0]!.source.id); f.doors.activate(f.targets[1]!.source.id); expect(f.doors.inspection().pendingId).toBe(f.targets[1]!.source.id);
     f.doors.dispose(); expect(f.doors.inspection().pendingId).toBeNull(); expect(f.adapter.getInitialState()[0]!.animation).toBe("idle");

@@ -26,10 +26,30 @@ export const waitPoseWeaponVariantsUncapturedGap: PawnLocomotionNamedGap = { nam
   + "no-weapon sit, stand and death clips were captured live (q2.json unresolved[1]); the port reads every [w] family from the served "
   + "animation families." };
 
-export const waitTypeHandlerSideCallsUntracedGap: PawnLocomotionNamedGap = { name: "wait-type-handler-side-calls-untraced", detail: "OnChangeWaitType "
-  + "calls 0x10315046 and controller +0x320, OnDie calls 0x103141e6, 0x10313250, 0x10305af1 and a +0x71c == 2 branch, and each play calls vtable "
-  + "+0x328(0). None of them is traced, so whether they stop movement is unknown: a pawn that sits or dies while moving keeps moving, and its next "
-  + "UpdateMovementAnimation breaks the type 1 gate with its movement clip." };
+export const sitDeathRw3Answers = "rea-deliveries/20261229-sit-death-rw3 (manifest 5184585a, Engine.dll 4dd2f63c)";
+
+export const dieAbnormalAppendixAndWyvernUnportedGap: PawnLocomotionNamedGap = { name: "pawn-die-abnormal-appendix-and-wyvern-unported",
+  detail: "OnDie 0x10490b50 also calls DeleteAllAbnormalState 0x10313250 (the abnormal state objects +0x165c, AbnormalVisualEffectLifeTime +0x17d8 "
+    + "to 0) and DeleteAllAppendixEffect 0x10305af1 (the appendix effects +0x1694, AppendixEffectType +0x17dc to 0), and a rider whose RidePawn +0x718 "
+    + "has CurRideType +0x71c 2 (the wyvern) queues two actions; DisableSpineRotation 0x103141e6 does nothing in this build. No abnormal state, "
+    + `appendix effect or mount is served, so none of them is ported (${sitDeathRw3Answers} q2.json e3d9cae9).` };
+
+export const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "local-player-stop-move-extras-unported", detail: "The local "
+  + "player's StopMove 0x1056d240 also calls DeleteLandMark(0), clears the keyboard, joypad and permanent move flags and, online, sends packet 0x48 "
+  + "with position and yaw; OnChangeWaitType type 0 also resets keyboard moving or, online, sends FinishRotating and clears bTurning, and OnDie "
+  + "clears bTurning (+0x6dc bit 1). The port clears only the move goal and the action, so none of them is ported "
+  + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
+
+export const spawnedPawnHandlerStopsUnportedGap: PawnLocomotionNamedGap = { name: "spawned-pawn-handler-stops-unported", detail: "OnChangeWaitType, "
+  + "past its same wait type check, and OnDie stop every pawn's movement through controller +0x320 (AController::StopMove 0x1056cdd0) and its "
+  + "action through NActionStop. A spawned pawn gets no move record and runs no OnAttack, so the port stops only the local player "
+  + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
+
+export const remotePawnWaitTypeLocationSnapUnportedGap: PawnLocomotionNamedGap = { name: "remote-pawn-wait-type-location-snap-unported",
+  detail: "OnChangeWaitType passes its location to AdjustPawnLocation 0x1048e300 before the same wait type check: another player's pawn that is "
+    + "alive, more than 200 units from its feet in 3D and holds no reserved move points (+0x424 0) is moved there through FarMoveActor and placed on "
+    + "the ground under it; the local player's pawn never moves (live: 150 units stayed, 250 snapped, dead stayed). The sandbox sends each "
+    + `entity's own position, so the snap never triggers, and the port does not run it (${sitDeathRw3Answers} q6.json 6aaac43b).` };
 
 export const movingWithoutMoveRecordGap: PawnLocomotionNamedGap = { name: "pawn-moving-without-move-record", detail: "An accepted move sets WaitType "
   + "0, 2 or 4 back to 1 with no Stand clip. A pawn set to run through set-animation, and every spawned pawn, moves with no move record "
@@ -49,8 +69,9 @@ export const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-sp
   + "1) and alive, also after a CharInfo resend." };
 
 export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, deathWhileSittingUntracedGap,
-  playWaitingRateScaleUnresolvedGap, updateMovementAnimTypeTwoUnportedGap, waitPoseWeaponVariantsUncapturedGap, waitTypeHandlerSideCallsUntracedGap,
-  movingWithoutMoveRecordGap, turnWhileSittingOrDeadUntracedGap, teleportWaitTypeWriteUntracedGap, moveWhileDeadUntracedGap, spawnWaitTypeUnservedGap];
+  playWaitingRateScaleUnresolvedGap, updateMovementAnimTypeTwoUnportedGap, waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap,
+  localPlayerStopMoveExtrasUnportedGap, remotePawnWaitTypeLocationSnapUnportedGap, movingWithoutMoveRecordGap, turnWhileSittingOrDeadUntracedGap,
+  teleportWaitTypeWriteUntracedGap, moveWhileDeadUntracedGap, spawnWaitTypeUnservedGap];
 
 export const waitAnimationClipUnresolvedGapPrefix = "wait-anim-clip-unresolved";
 

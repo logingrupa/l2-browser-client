@@ -3,6 +3,7 @@ import { createPawnLocomotionAnimation, type PawnLocomotionAnimation, type PawnM
 import { ordinaryGroundWaitTweenSeconds, pawnStateChangeTweenSeconds, playWaitingTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { npcRunsFromFirstTick, pawnRunStartOfWalkAnimFrame, type PawnRunStart } from "../../src/scene/world/movement/core/pawnRunStart";
+import type { PawnWaitType } from "../../src/world/worldTypes";
 import { pawnRules } from "../fixtures/movement/pawnWorldFixtures";
 import { waitPoseRw2, waitPoseRw2Citation, type WaitPoseRw2Play } from "../fixtures/waitPoseRw2Fixture";
 import {
@@ -218,16 +219,15 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     expect(gapNames(locomotion)).toContain("pawn-death-while-sitting-untraced");
   });
 
-  it("pins sit and die while moving: the transition plays, then the next moving update breaks the type 1 gate with Run[w]", () => {
-    for (const trigger of ["sit", "die"] as const) {
-      const locomotion = locomotionWith();
-      if (trigger === "sit") locomotion.changeWaitType("sit"); else locomotion.die();
-      expect(locomotion.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "run" })).toMatchObject({ kind: "play-once", updateType: 1 });
-      expect(locomotion.tickMoving({ ...tick(trigger === "sit" ? "Sit_MFighter" : "Death_MFighter"), gait: "run" }))
-        .toMatchObject({ kind: "play", clip: "Run_Hand_MFighter" });
-      expect(locomotion.inspection().waitPose.updateMovementAnimType).toBe(0);
-      expect(gapNames(locomotion)).toContain("wait-type-handler-side-calls-untraced");
-    }
+  it("answers the same wait type check of OnChangeWaitType 0x1049bbc0, which runs before StopMove and NActionStop", () => {
+    const locomotion = locomotionWith();
+    const changes: readonly PawnWaitType[] = ["stand", "sit", "sit", "fake-death", "fake-death", "stand", "fake-death-end", "fake-death-end"];
+    expect(changes.map(change => locomotion.changeWaitType(change))).toEqual(["same-wait-type", "handled", "same-wait-type",
+      "handled", "same-wait-type", "handled", "handled", "handled"]);
+    expect(locomotion.inspection().waitPose).toMatchObject({ waitType: 1, lastTrigger: "fake-death-end" });
+    expect(gapNames(locomotion)).toEqual(expect.arrayContaining(["pawn-die-abnormal-appendix-and-wyvern-unported",
+      "local-player-stop-move-extras-unported", "remote-pawn-wait-type-location-snap-unported"]));
+    expect(gapNames(locomotion)).not.toContain("wait-type-handler-side-calls-untraced");
   });
 
   it("pins Turn[w] while sitting, Run[w] then DeathWait[w] for a dead pawn that moves, and WaitType kept with no teleport write", () => {

@@ -44,7 +44,7 @@ export const attackPicker: SandboxPickerFactory = {
     });
     group.idEntry({
       label: "Supplied target HP", testId: "sandbox-target-health", submitText: "Set HP", variables,
-      hint: "Dispatches set-health, the StatusUpdate stand-in, for the selected entity. HP 0 is the Die stand-in.",
+      hint: "Dispatches set-health, the StatusUpdate stand-in, for the selected entity. HP is a server record only: death enters through die and leaves through revive.",
       fields: [{ name: "health", label: "HP", kind: "integer", minimum: 0 }],
       onSubmit: values => {
         if (!lifetime.active()) return;

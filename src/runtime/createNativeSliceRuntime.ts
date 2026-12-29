@@ -168,7 +168,6 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const pawnRunStarts = followPawnRunStarts({ adapter, initialSpawns: adapter.initialSpawnEvents(), walkAnimFrameOfRow: chargrpWalkAnimFrameOfRow,
       rules: committedMovementRules });
     boundaryReleases.push(() => pawnRunStarts.release());
-    boundaryReleases.push(localPlayerAnimation.followServerInputs(adapter, adapter.initialSpawnEvents()));
     const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem,
       runStartOf: pawnRunStarts.runStartOf });
     boundaryReleases.push(() => spawnedPawnLocomotion.dispose());
@@ -180,6 +179,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       runStartOf: pawnRunStarts.runStartOf,
       signal: movementLifetime.signal });
     boundaryReleases.push(() => movement.release());
+    boundaryReleases.push(localPlayerAnimation.followServerInputs(adapter, adapter.initialSpawnEvents(), () => movement.stopMove(localPlayerId)));
     const { localPawn, footsteps, localSurfaceContact, localFootstepGround } = wireLocalPawnFootsteps({ scene, playerProfile, movement, collisionWorld,
       nativeAudio, footstepDefinitions, mixer: audio, appRand, registry: () => registry, addRelease });
     const clipPreview = createNativeClipPreviewHub();
@@ -189,7 +189,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     registry = new EntityRegistry(scene, adapter, ui.labels, message => ui.showStatus(message), {
       createVisual: sandboxCharacterVisualFactory(catalogIndex,
         sandboxNpcVisualFactory(catalogIndex, nativeCharacterFactory(profiles, catalogEquippedItemSource(servedCatalog, catalogIndex), actorMaterialProgramsOfCatalog(servedCatalog),
-          actionCues, footsteps, clipPreview, spawnedPawnLocomotion.locomotionOfPawn), sandboxAppearanceOfNpc),
+          actionCues, footsteps, clipPreview, spawnedPawnLocomotion), sandboxAppearanceOfNpc),
         sandboxAppearanceOfCharacter),
       actorClipPlayer: entityId => clipPreview.actorClipPlayer(entityId),
       movementPose: entityId => movement.pose(entityId),
@@ -208,8 +208,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       return entity && pose ? { ...entity, position: pose.feetPosition, animation: pose.isMoving ? "run" : entity.animation } : entity;
     };
     const doors = movers ? createNativeDoorInteractions(scene, movers.targets, {
-      player: presentedLocalPlayer, dispatch: command => adapter.dispatch(command),
-      onCommand: listener => adapter.subscribeCommands(listener), paused: () => adapter.isPaused || isSceneSuspended(scene),
+      player: presentedLocalPlayer, playerDead: () => localPlayerLocomotion.isDead(), dispatch: command => adapter.dispatch(command),
+      onCommand: listener => adapter.subscribeCommands(listener), onEvent: listener => adapter.subscribe(listener), paused: () => adapter.isPaused || isSceneSuspended(scene),
     }, createCollisionWorldNavigation(movement, collisionCylinderOf(playerProfile)),
     playerCapsuleFromSourceCollision(), message => ui.showStatus(message)) : undefined;
     if (doors) boundaryReleases.push(() => doors.dispose());

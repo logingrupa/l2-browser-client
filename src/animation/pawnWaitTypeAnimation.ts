@@ -26,6 +26,12 @@ export interface PawnPlayOnceRequest {
   readonly updateType: PawnPlayOnceUpdateMovementAnimType;
 }
 
+export type OnChangeWaitTypeOutcome = "same-wait-type" | "handled";
+
+const fakeDeathEndOnChangeWaitTypeArgument = 3;
+const onChangeWaitTypeArgumentOfChange: Readonly<Record<PawnWaitType, number>> = { sit: sittingWaitType, stand: standingWaitType,
+  "fake-death": fakeDeathWaitType, "fake-death-end": fakeDeathEndOnChangeWaitTypeArgument };
+
 export type PawnWaitTypeTrigger = PawnWaitType | "die" | "revive";
 type WaitTypeTransitionFamily = "SitAnimName" | "StandAnimName" | "DeathAnimName" | "DeathStandAnimName";
 
@@ -45,7 +51,7 @@ export interface PawnWaitTypeInspection {
 }
 
 export interface PawnWaitTypeAnimation {
-  changeWaitType(change: PawnWaitType): void;
+  changeWaitType(change: PawnWaitType): OnChangeWaitTypeOutcome;
   die(): void;
   revive(): void;
   acceptMove(): void;
@@ -96,22 +102,20 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
     lastTrigger = trigger;
   };
   const changeWaitTypeHandlers: Readonly<Record<PawnWaitType, () => void>> = {
-    sit: () => {
-      if (waitType === sittingWaitType) return;
-      queueTransition("sit", "SitAnimName", sitAndStandAnimationRate); waitType = sittingWaitType;
-    },
+    sit: () => { queueTransition("sit", "SitAnimName", sitAndStandAnimationRate); waitType = sittingWaitType; },
     stand: () => {
-      if (waitType !== sittingWaitType) return;
+      if (waitType === fakeDeathWaitType) return;
       queueTransition("stand", "StandAnimName", sitAndStandAnimationRate); waitType = standingWaitType;
     },
-    "fake-death": () => {
-      if (waitType === fakeDeathWaitType) return;
-      queueTransition("fake-death", "DeathAnimName", options.poseTransitionRate()); waitType = fakeDeathWaitType;
-    },
+    "fake-death": () => { queueTransition("fake-death", "DeathAnimName", options.poseTransitionRate()); waitType = fakeDeathWaitType; },
     "fake-death-end": () => { queueTransition("fake-death-end", "DeathStandAnimName", options.poseTransitionRate()); waitType = standingWaitType; },
   };
   return {
-    changeWaitType: change => changeWaitTypeHandlers[change](),
+    changeWaitType(change) {
+      if (onChangeWaitTypeArgumentOfChange[change] === waitType) return "same-wait-type";
+      changeWaitTypeHandlers[change]();
+      return "handled";
+    },
     die() { dead = true; queueTransition("die", "DeathAnimName", deathAnimationRate); },
     revive() { dead = false; queueTransition("revive", "DeathStandAnimName", options.poseTransitionRate()); },
     acceptMove() { waitType = standingWaitType; },

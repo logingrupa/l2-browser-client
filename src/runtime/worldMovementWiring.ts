@@ -77,6 +77,7 @@ export interface WorldMovement {
   sourceCylinder(entityId: string): MovementSourceCylinder | null;
   standingFloor(entityId: string): MovementStandingFloor | null;
   skillCastTurn(entityId: string): SkillCastCasterTurn;
+  stopMove(entityId: string): void;
   destinationAlongRay(origin: WorldPosition, direction: WorldPosition): WorldPosition | null;
   constrainFollowCamera(): void;
   collisionSurfaceHeightsAt(x: number, z: number): number[];
@@ -169,6 +170,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
       if (primitive === null) return null;
       return { primitive, placementId: placementIdOfFloor(primitive, options.staticPlacementIdOf) };
     },
+    stopMove: entityId => presenter.stopMove(entityId),
     skillCastTurn: entityId => ({ start: targetEntityId => presenter.startSkillCastTurn(entityId, targetEntityId), end: () => presenter.endSkillCastTurn(entityId) }),
     destinationAlongRay(origin, direction) {
       const bounds = levelBounds();

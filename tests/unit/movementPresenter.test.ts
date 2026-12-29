@@ -234,4 +234,17 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     expect(() => presenter.applyEvent({ type: "correct", entityId: "a", position: { x: 0, y: 0, z: 0 }, heading: 1.5 })).toThrow(/heading/);
     expect(() => presenter.applyEvent({ type: "despawn", entityId: "a" })).not.toThrow();
   });
+
+  it("ends a running move where the pawn stands, keeping its heading, as StopMove 0x1056cdd0 does in OnDie and OnChangeWaitType", () => {
+    const { presenter, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }, pawnRules.pawn.runMoveType));
+    advanceFrames(30);
+    const running = pawnOf(presenter, localPlayerId);
+    expect(running.isMoving).toBe(true);
+    presenter.stopMove(localPlayerId);
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ isMoving: false, feetPosition: running.feetPosition, heading: running.heading });
+    advanceFrames(60);
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ isMoving: false, feetPosition: running.feetPosition, heading: running.heading });
+    expect(() => presenter.stopMove("no-such-pawn")).not.toThrow();
+  });
 });

@@ -20,6 +20,7 @@ import { armorCharacterFixtureOptions, armorChestPartFixtureOptions, armorEquipp
 import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
+import { controllablePawnDeath } from "../fixtures/controllablePawnDeathFixture";
 
 const origin = { x: 2, y: 3, z: 4 };
 const adapters: NativeSliceAdapter[] = [];
@@ -94,13 +95,15 @@ describe("native slice locomotion intent", () => {
   it("sends no move for a dead actor and keeps the gait for the first move after revival", () => {
     const value = adapter(), events = recorded(value);
     value.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
+    value.dispatch({ type: "die", entityId: "local-player" });
     value.dispatch({ type: "set-locomotion", mode: "walk" }); value.dispatch({ type: "equip-item", slot: "body-part:10", itemId: 22 });
     value.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.8 } });
     expect(player(value)).toMatchObject({ position: origin, health: 0, locomotion: "walk", equipment: { "body-part:10": 22 } });
     expect(moveTypes(events)).toEqual([]);
-    value.dispatch({ type: "set-health", entityId: "local-player", health: 100 });
+    value.dispatch({ type: "revive", entityId: "local-player" });
     value.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.8 } });
     expect(moveTypes(events)).toEqual([0]);
+    expect(player(value).health).toBe(0);
   });
 
   it("stops the local move on an attack and does not turn a gait change into movement", () => {
@@ -181,11 +184,12 @@ const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displ
   health: 100, maximumHealth: 100, position: origin, orientationRadians: 0, animation: "idle" };
 function update(visual: CharacterVisual, state: WorldEntity) { visual.setEntity(state); visual.animation.setState(state.animation); }
 async function createVisual(profile: Partial<NativeCharacterProfile> = {}, footsteps?: ReturnType<typeof createNativeFootstepPreview>, entity = initial,
-  equippedItemSource: NativeEquippedItemSource = itemlessEquippedItemSource) {
+  equippedItemSource: NativeEquippedItemSource = itemlessEquippedItemSource, death = controllablePawnDeath()) {
   const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
   disposals.push(() => { scene.dispose(); engine.dispose(); });
   const configured: NativeCharacterProfile = { asset: await testOnlyWalkingFixtureCopiedFromIdle(), clips: { ...nativeVisualClips, walk: walkClip }, ...profile };
-  const visual = nativeCharacterFactory(new Map([["fixture", configured]]), equippedItemSource, unlistedActorMaterialPrograms, undefined, footsteps)(scene, entity);
+  const visual = nativeCharacterFactory(new Map([["fixture", configured]]), equippedItemSource, unlistedActorMaterialPrograms, undefined, footsteps, undefined,
+    death.inputs)(scene, entity);
   disposals.push(() => visual.dispose()); await visual.ready; return { visual, scene, asset: configured.asset };
 }
 
@@ -226,21 +230,22 @@ describe("native moving gait presentation and source-clock boundary", () => {
   });
 
   it("keeps attack/death presentation authoritative while gait changes and resumes the selected moving clip on revival", async () => {
-    const { visual } = await createVisual();
+    const death = controllablePawnDeath();
+    const { visual } = await createVisual({}, undefined, initial, itemlessEquippedItemSource, death);
     update(visual, { ...initial, animation: "attack" }); visual.animation.update(.3);
     update(visual, { ...initial, animation: "attack", locomotion: "walk" });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 18, looping: false });
     visual.animation.update(2); expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle);
     const walking: WorldEntity = { ...initial, animation: "run", locomotion: "walk" };
     update(visual, walking); visual.animation.update(.3);
-    update(visual, { ...walking, health: 0 }); visual.animation.update(.2);
-    update(visual, { ...walking, health: 0, locomotion: "run" });
+    death.die(); visual.animation.update(.2);
+    update(visual, { ...walking, locomotion: "run" });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, frame: 12, looping: false });
     visual.animation.update(3); expect(visual.animation.playback!.playing).toBe(false);
-    update(visual, { ...walking, locomotion: "run" });
+    death.revive(); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true, playing: true });
-    update(visual, { ...walking, health: 0 }); visual.animation.update(3);
-    update(visual, walking);
+    death.die(); visual.animation.update(3);
+    update(visual, walking); death.revive(); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: walkClip, looping: true, playing: true });
   });
 

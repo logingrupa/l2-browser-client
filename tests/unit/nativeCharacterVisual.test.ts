@@ -20,6 +20,7 @@ import { servedWeapongrpRowOfItem } from "../fixtures/weaponAttachFixture";
 import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import type { NativeNpcProfile } from "../../src/assets/native/loadNativeNpcProfiles";
 import { musverenProfile } from "../support/nativeCatalogIndexFixtures";
+import { controllablePawnDeath, type ControllablePawnDeath } from "../fixtures/controllablePawnDeathFixture";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
@@ -31,8 +32,11 @@ function refreshLinkedBoneTransformsWithoutRendering(mesh: AbstractMesh) {
 }
 
 describe("native character presentation boundary", () => {
-  let engine: NullEngine, scene: Scene, visuals: CharacterVisual[], releases: (() => void)[], pending: Promise<unknown>[];
-  beforeEach(() => { engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); visuals = []; releases = []; pending = []; });
+  let engine: NullEngine, scene: Scene, visuals: CharacterVisual[], releases: (() => void)[], pending: Promise<unknown>[], death: ControllablePawnDeath;
+  beforeEach(() => {
+    engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); visuals = []; releases = []; pending = [];
+    death = controllablePawnDeath();
+  });
   afterEach(async () => {
     for (const release of releases) release();
     await Promise.allSettled(pending);
@@ -41,7 +45,8 @@ describe("native character presentation boundary", () => {
   });
   async function create(profile: Partial<NativeCharacterProfile> = {}, entity = initial) {
     const status = vi.fn<(message: string) => void>();
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture(), clips: nativeVisualClips, ...profile }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, entity, status);
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture(), clips: nativeVisualClips, ...profile }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms,
+      undefined, undefined, undefined, death.inputs)(scene, entity, status);
     visuals.push(visual); return { visual, status };
   }
   function gateCreate() {
@@ -90,7 +95,7 @@ describe("native character presentation boundary", () => {
 
   it("previews one exact package clip without changing the requested state, then resumes that state", async () => {
     const hub = createNativeClipPreviewHub(), status = vi.fn<(message: string) => void>();
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture(), clips: nativeVisualClips }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, hub)(scene, initial, status);
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture(), clips: nativeVisualClips }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, hub, death.inputs)(scene, initial, status);
     visuals.push(visual);
     expect(hub.play(initial.id, nativeVisualClips.death)).toBe("The native model has not loaded yet.");
     await visual.ready;
@@ -107,6 +112,8 @@ describe("native character presentation boundary", () => {
     interruptPreviewWithSemanticAnimationChange();
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run); expect(hub.previewing(initial.id)).toBeNull();
     visual.setEntity({ ...initial, animation: "run", health: 0 });
+    expect(hub.play(initial.id, nativeVisualClips.idle)).toBeNull();
+    death.die();
     expect(hub.play(initial.id, nativeVisualClips.idle)).toContain("Revive");
     visual.dispose();
     expect(hub.play(initial.id, nativeVisualClips.idle)).toBe("The native model has not loaded yet.");
@@ -169,7 +176,7 @@ describe("native character presentation boundary", () => {
       expect(keys()).toEqual(originalKeys);
     };
     check(0); visual.animation.update(.5); check(.5);
-    update(visual, { ...initial, health: 0 }); visual.animation.update(.5); check(-.5);
+    death.die(); visual.animation.update(.5); check(-.5);
     visual.animation.update(10); check(-1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, playing: false });
   });
@@ -212,7 +219,7 @@ describe("native character presentation boundary", () => {
     expect(placement.scaling.asArray()).toEqual([1.2, 1.2, 1.2]);
     const meshes = visual.root.getChildMeshes().filter(mesh => mesh.getTotalVertices());
     const positions = meshes.map(mesh => Array.from(mesh.getVerticesData(VertexBuffer.PositionKind)!));
-    update(visual, { ...initial, health: 0 }); visual.animation.update(10);
+    death.die(); visual.animation.update(10);
     for (const mesh of meshes) {
       expect(mesh.scaling.asArray()).toEqual([1, 1, 1]);
       expect(mesh.skeleton!.bones[1]!.getTransformNode()!.position.y).toBeCloseTo(-.28);
@@ -223,14 +230,16 @@ describe("native character presentation boundary", () => {
     expect(scene.meshes).toHaveLength(0); expect(scene.transformNodes).toHaveLength(0);
   });
 
-  it("holds death despite ordinary state updates and restores the requested locomotion on revival", async () => {
+  it("holds death from bDead despite ordinary state updates and HP, and restores the requested locomotion on revival", async () => {
     const { visual } = await create({}, { ...initial, animation: "run" });
     await vi.waitFor(() => expect(visual.hasNativeModel).toBe(true));
-    update(visual, { ...initial, animation: "run", health: 0 }); visual.animation.update(10);
+    update(visual, { ...initial, animation: "run", health: 0 }); visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true });
+    death.die(); visual.animation.update(10);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false, playing: false });
-    update(visual, { ...initial, animation: "run", health: 0 }); visual.animation.update(1);
+    update(visual, { ...initial, animation: "run", health: 100 }); visual.animation.update(1);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.death);
-    update(visual, { ...initial, animation: "run", health: 100 }); visual.animation.update(.1);
+    death.revive(); visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true, playing: true });
   });
 
@@ -246,9 +255,9 @@ describe("native character presentation boundary", () => {
   it.each([false, true])("does not replay a previous attack on revival (completed: %s)", async completed => {
     const { visual } = await create(); await visual.ready;
     visual.animation.setState("attack"); visual.animation.update(completed ? 10 : .1);
-    update(visual, { ...initial, animation: "attack", health: 0 }); visual.animation.update(10);
+    update(visual, { ...initial, animation: "attack" }); death.die(); visual.animation.update(10);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.death);
-    update(visual, { ...initial, animation: "attack", health: 100 });
+    death.revive(); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     visual.animation.setState("attack", true);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0, looping: false });

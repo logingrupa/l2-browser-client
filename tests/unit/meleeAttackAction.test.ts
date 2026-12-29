@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  idleMeleeAttackAction, meleeAttackActionAfterNativeTick, meleeAttackActionAfterOnAttack, meleeAttackActionSource, type MeleeAttackActionState,
+  idleMeleeAttackAction, meleeAttackActionAfterNActionStop, meleeAttackActionAfterNativeTick, meleeAttackActionAfterOnAttack, meleeAttackActionSource,
+  meleeAttackNActionStopSource, type MeleeAttackActionState,
 } from "../../src/animation/meleeAttackAction";
+import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
+import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterMeleeAttackReferences, servedMFighterWeaponTypes } from "./support/nativeAnimationFamiliesFixture";
 import type { MeleeAttackAnimationChoice, MeleeAttackOnAttackRead } from "../../src/assets/native/meleeAttackAnimationSelection";
 import { throwEndTa1, throwEndTa1ReportCitation, type ThrowEndNativeTickRow } from "../fixtures/throwEndTa1Fixture";
 
@@ -89,5 +92,30 @@ describe("native melee attack action process", () => {
       "State 1 draws appRand() % 3 and then reads CurWeaponType (rea-in/20261204-attack-anim-q2b q1.json 8e038fc7)"]) {
       expect(meleeAttackActionSource).toContain(pin);
     }
+  });
+
+  it("stops every action state through NActionStop, clearing the action and the target, as OnDie and OnChangeWaitType do", () => {
+    const states = [meleeAttackActionAfterOnAttack(swordOnAttack), meleeAttackActionAfterOnAttack(throwKeepingCurrentSequence),
+      meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(swordOnAttack), keptChannelZero("AtkWait_1HS_MFighter"),
+        () => swordPlaying("Atk03_1HS_MFighter")), { process: "untraced", reason: "melee-attack-bow-action-unported" } as const];
+    for (const state of states) expect(state).not.toEqual(idleMeleeAttackAction);
+    expect(states.map(() => meleeAttackActionAfterNActionStop())).toEqual(states.map(() => idleMeleeAttackAction));
+    for (const pin of ["OnDie 0x10490b50", "OnChangeWaitType 0x1049bbc0", "0x1030bef6 to 0x10630720", "manifest 5184585a", "q2.json e3d9cae9"]) {
+      expect(meleeAttackNActionStopSource).toContain(pin);
+    }
+  });
+
+  it("draws no sword attack in the first native tick after die stopped the action that the attack event started", () => {
+    const appRand = vi.fn(() => 0);
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, appRand,
+      pawnPackage: packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences)),
+      weaponType: () => ({ status: "resolved", weaponType: servedMFighterWeaponTypes.WT_1HS }) });
+    expect(melee.runOnAttack(() => true).action).toMatchObject({ process: "SwordAttackProcess", attackState: 1 });
+    melee.stopNativeAction();
+    expect(melee.inspection().action).toEqual(idleMeleeAttackAction);
+    expect(melee.tickNativeActionProcess({ ...keptChannelZero("AtkWait_1HS_MFighter"), isLoadedClip: () => true }))
+      .toEqual({ action: idleMeleeAttackAction, clipToPlay: null });
+    expect(appRand).not.toHaveBeenCalled();
+    expect(melee.inspection().source).toContain(meleeAttackNActionStopSource);
   });
 });

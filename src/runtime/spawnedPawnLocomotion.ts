@@ -1,7 +1,8 @@
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation, type PawnLocomotionAnimationInspection } from "../animation/pawnLocomotionAnimation";
 import { requireServedPawnSpeedRate } from "../animation/servedPawnSpeedRate";
+import { spawnedPawnHandlerStopsUnportedGap } from "../animation/pawnWaitTypeNamedGaps";
 import { charInfoRunByteUntracedGap, spawnedNpcLocomotionUnportedGap, spawnedPawnMoveRecordUnservedGap, type PawnLocomotionNamedGap } from "../animation/pawnLocomotionNamedGaps";
-import type { PawnLocomotionTicks } from "../assets/native/NativeCharacterVisual";
+import type { PawnDeadFlag, SpawnedPawnAnimationInputs } from "../assets/native/NativeCharacterVisual";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { NativeAnimationRates } from "../assets/native/nativeProfileAnimationRates";
@@ -10,7 +11,7 @@ import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEvent } from "../world/worldTypes";
 import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimType, type EquippedWeaponAnimTypeFollower } from "./equippedWeaponAnimTypeFollower";
-import { followPawnLocomotionServerInputs } from "./pawnLocomotionServerInputs";
+import { followPawnLocomotionServerInputs, type PawnHandlerStops } from "./pawnLocomotionServerInputs";
 
 export const spawnedCharacterWeaponTypeFailedReason = "spawned-character-weapon-type-failed";
 
@@ -19,8 +20,7 @@ export type SpawnedPawnLocomotionInspection =
     readonly locomotion: PawnLocomotionAnimationInspection | null; readonly namedGaps: readonly PawnLocomotionNamedGap[] }
   | { readonly entityId: string; readonly pawn: "npc"; readonly namedGaps: readonly PawnLocomotionNamedGap[] };
 
-export interface SpawnedPawnLocomotion {
-  locomotionOfPawn(entityId: string, pawnPackage: AssetPackage, animationRates: NativeAnimationRates | undefined): PawnLocomotionTicks;
+export interface SpawnedPawnLocomotion extends SpawnedPawnAnimationInputs {
   inspection(): readonly SpawnedPawnLocomotionInspection[];
   dispose(): void;
 }
@@ -34,21 +34,36 @@ export interface SpawnedPawnLocomotionOptions {
 
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 
+type WaitPoseInputBeforeModelLoad = (locomotion: PawnLocomotionAnimation) => void;
+
 interface SpawnedCharacterLocomotion {
   readonly weaponType: EquippedWeaponAnimTypeFollower;
   readonly releases: readonly (() => void)[];
+  readonly waitPoseInputsBeforeModelLoad: WaitPoseInputBeforeModelLoad[];
   combatStance: boolean;
   moveMultiplier: number | null;
   locomotion: PawnLocomotionAnimation | null;
 }
 
-type SpawnedPawn = { readonly pawn: "character"; readonly character: SpawnedCharacterLocomotion } | { readonly pawn: "npc" };
+interface SpawnedNpcLifeState {
+  dead: boolean;
+}
+
+type SpawnedPawn = { readonly pawn: "character"; readonly character: SpawnedCharacterLocomotion } | { readonly pawn: "npc"; readonly npc: SpawnedNpcLifeState };
+
+const spawnedPawnHandlerStopsUnported: PawnHandlerStops = { stopMove() {}, stopNativeAction() {} };
 
 function inspectSpawnedPawn(entityId: string, spawned: SpawnedPawn): SpawnedPawnLocomotionInspection {
-  if (spawned.pawn === "npc") return { entityId, pawn: "npc", namedGaps: [spawnedNpcLocomotionUnportedGap, spawnedPawnMoveRecordUnservedGap] };
+  if (spawned.pawn === "npc") return { entityId, pawn: "npc", namedGaps: [spawnedNpcLocomotionUnportedGap,
+    spawnedPawnMoveRecordUnservedGap, spawnedPawnHandlerStopsUnportedGap] };
   const locomotion = spawned.character.locomotion?.inspection() ?? null;
   return { entityId, pawn: "character", weaponType: spawned.character.weaponType.current(), locomotion,
-    namedGaps: [...(locomotion?.namedGaps ?? []), charInfoRunByteUntracedGap, spawnedPawnMoveRecordUnservedGap] };
+    namedGaps: [...(locomotion?.namedGaps ?? []), charInfoRunByteUntracedGap, spawnedPawnMoveRecordUnservedGap, spawnedPawnHandlerStopsUnportedGap] };
+}
+
+function applyOrKeepUntilModelLoad(character: SpawnedCharacterLocomotion, input: WaitPoseInputBeforeModelLoad): void {
+  if (character.locomotion) input(character.locomotion);
+  else character.waitPoseInputsBeforeModelLoad.push(input);
 }
 
 export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions): SpawnedPawnLocomotion {
@@ -62,7 +77,8 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     const entityId = spawnEvent.entity.id;
     const weaponType = createEquippedWeaponAnimTypeFollower(options.handnessOfItem, spawnedCharacterWeaponTypeFailedReason);
     const releases: (() => void)[] = [];
-    const character: SpawnedCharacterLocomotion = { weaponType, releases, combatStance: false, moveMultiplier: null, locomotion: null };
+    const character: SpawnedCharacterLocomotion = { weaponType, releases, waitPoseInputsBeforeModelLoad: [], combatStance: false, moveMultiplier: null,
+      locomotion: null };
     releases.push(followEntityEquippedWeaponAnimType(options.adapter, [spawnEvent], entityId, weaponType));
     releases.push(followPawnLocomotionServerInputs(options.adapter, [spawnEvent], entityId, {
       setCombatStance(active) { character.combatStance = active; character.locomotion?.setCombatStance(active); },
@@ -70,18 +86,32 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
         character.moveMultiplier = requireServedPawnSpeedRate("moveMultiplier", served);
         character.locomotion?.setServedMoveMultiplier(character.moveMultiplier);
       },
-    }));
+      changeWaitType(change) {
+        if (character.locomotion) return character.locomotion.changeWaitType(change);
+        character.waitPoseInputsBeforeModelLoad.push(locomotion => { locomotion.changeWaitType(change); });
+        return "kept-until-model-load";
+      },
+      die() { character.combatStance = false; applyOrKeepUntilModelLoad(character, locomotion => locomotion.die()); },
+      revive() { applyOrKeepUntilModelLoad(character, locomotion => locomotion.revive()); },
+      acceptMove() { applyOrKeepUntilModelLoad(character, locomotion => locomotion.acceptMove()); },
+    }, spawnedPawnHandlerStopsUnported));
     return character;
   };
   const spawn = (spawnEvent: SpawnEvent) => {
     const { entity } = spawnEvent;
     release(entity.id);
     if (entity.kind === "local-player") return;
-    spawnedPawns.set(entity.id, entity.kind === "remote-player" ? { pawn: "character", character: followSpawnedCharacter(spawnEvent) } : { pawn: "npc" });
+    spawnedPawns.set(entity.id, entity.kind === "remote-player" ? { pawn: "character", character: followSpawnedCharacter(spawnEvent) }
+      : { pawn: "npc", npc: { dead: false } });
+  };
+  const followNpcLifeState = (entityId: string, dead: boolean) => {
+    const spawned = spawnedPawns.get(entityId);
+    if (spawned?.pawn === "npc") spawned.npc.dead = dead;
   };
   const unsubscribe = options.adapter.subscribe(event => {
     if (event.type === "spawn") spawn(event);
     else if (event.type === "despawn") release(event.entityId);
+    else if (event.type === "die" || event.type === "revive") followNpcLifeState(event.entityId, event.type === "die");
   });
   for (const initialSpawn of options.initialSpawns) spawn(initialSpawn);
   return {
@@ -91,10 +121,16 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       const { character } = spawned;
       const locomotion = createPawnLocomotionAnimation({ pawnPackage, weaponType: () => character.weaponType.current(),
         runStart: () => options.runStartOf(entityId), animationRates });
+      for (const input of character.waitPoseInputsBeforeModelLoad.splice(0)) input(locomotion);
       locomotion.setCombatStance(character.combatStance);
       locomotion.setServedMoveMultiplier(character.moveMultiplier);
       character.locomotion = locomotion;
       return locomotion;
+    },
+    deadFlagOfPawn(entityId): PawnDeadFlag {
+      const spawned = spawnedPawns.get(entityId);
+      if (spawned?.pawn !== "npc") throw new Error(`${entityId} did not spawn through the adapter as an NPC, so it has no NPC dead flag.`);
+      return { isDead: () => spawned.npc.dead };
     },
     inspection: () => [...spawnedPawns].map(([entityId, spawned]) => inspectSpawnedPawn(entityId, spawned)),
     dispose() {

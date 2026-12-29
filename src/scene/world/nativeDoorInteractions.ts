@@ -3,15 +3,17 @@ import "@babylonjs/core/Rendering/outlineRenderer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
-import type { WorldCommand, WorldEntity } from "../../world/worldTypes";
+import type { WorldCommand, WorldEntity, WorldEvent } from "../../world/worldTypes";
 import type { WorldPosition } from "../../world/sourceFrame";
 import type { WorldNavigation } from "../../world/WorldNavigation";
 import type { NativeMover } from "./nativeMovers";
 
 export interface DoorActorPort {
   player(): WorldEntity | null;
+  playerDead(): boolean;
   dispatch(command: WorldCommand): void;
   onCommand(listener: (command: WorldCommand) => void): () => void;
+  onEvent(listener: (event: WorldEvent) => void): () => void;
   paused(): boolean;
 }
 const browserDoorInteractionPolicy = Object.freeze({ interactionDistanceMetres: 2, verticalToleranceMetres: 1.5, approachStandOffMetres: .8 });
@@ -52,7 +54,7 @@ export function createNativeDoorInteractions(scene: Scene, targets: readonly Nat
   const activateTarget = (target: NativeMover) => {
     if (disposed || actor.paused()) return;
     const player = actor.player();
-    if (!player || player.health <= 0 || target.root.isDisposed()) return;
+    if (!player || actor.playerDead() || target.root.isDisposed()) return;
     cancel();
     if (inRange(target, player.position)) {
       if (actor.player()?.animation === "run") issue({ type: "set-animation", animation: "idle" });
@@ -69,17 +71,17 @@ export function createNativeDoorInteractions(scene: Scene, targets: readonly Nat
     issue({ type: "move-local", position: destination });
     if (actor.player()?.animation !== "run") cancel(false);
   };
-  const unsubscribe = actor.onCommand(command => {
+  const unsubscribeCommands = actor.onCommand(command => {
     if (ownCommand || !pending) return;
     if (command.type === "move-local" || command.type === "set-animation" || command.type === "preview-action") cancel(false);
-    else if (command.type === "set-health" && command.entityId === "local-player" && command.health <= 0) cancel();
   });
+  const unsubscribeEvents = actor.onEvent(event => { if (event.type === "die" && event.entityId === actor.player()?.id) cancel(); });
   const leave = () => hover(null);
   canvas?.addEventListener("pointerleave", leave);
   const observer = scene.onDisposeObservable.addOnce(() => dispose());
   function dispose() {
     if (disposed) return;
-    cancel(); disposed = true; hover(null); unsubscribe(); canvas?.removeEventListener("pointerleave", leave); scene.onDisposeObservable.remove(observer);
+    cancel(); disposed = true; hover(null); unsubscribeCommands(); unsubscribeEvents(); canvas?.removeEventListener("pointerleave", leave); scene.onDisposeObservable.remove(observer);
   }
   const targeting: DoorTargeting = { hover, cancel,
     activate(mesh) { const target = mesh && byMesh.get(mesh); if (!target) return false; activateTarget(target); return true; } };
@@ -90,7 +92,7 @@ export function createNativeDoorInteractions(scene: Scene, targets: readonly Nat
       if (actor.paused()) { hover(null); return; }
       const player = actor.player();
       if (pending) {
-        if (!player || player.health <= 0 || pending.root.isDisposed()) cancel();
+        if (!player || actor.playerDead() || pending.root.isDisposed()) cancel();
         else if (inRange(pending, player.position)) {
           const target = pending; cancel(); target.requestToggle();
         } else if (player.animation !== "run") cancel(false);

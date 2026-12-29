@@ -8,6 +8,7 @@ import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { controllablePawnDeath } from "../fixtures/controllablePawnDeathFixture";
 import { armorCharacterFixture, armorChestPartFixture, armorEquippedItemSource, chestCell, chestItemLookup, fixtureChestCatalogId, maleFighterArmorProfile }
   from "../fixtures/nativeArmorVisualFixture";
 
@@ -42,21 +43,22 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
       health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
     const asset = await armorCharacterFixture(), item = await armorChestPartFixture("replacement");
     const armorSource = armorEquippedItemSource(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), item]]));
+    const death = controllablePawnDeath();
     const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, armorProfile: maleFighterArmorProfile }]]), armorSource,
-      unlistedActorMaterialPrograms, preview)(scene, entity);
+      unlistedActorMaterialPrograms, preview, undefined, undefined, death.inputs)(scene, entity);
     try {
       await visual.ready;
-      visual.setEntity({ ...entity, health: 0 });
+      death.die(); visual.animation.update(0);
       expect(cues.start.mock.calls.at(-1)?.[0]).toMatchObject({ clip: nativeVisualClips.death, elapsedSeconds: 0, mode: "once" });
       visual.animation.update(2);
       expect(cues.advance.mock.calls.at(-1)).toEqual([
         expect.objectContaining({ elapsedSeconds: 0, playing: true }), expect.objectContaining({ elapsedSeconds: 2, completed: true, playing: false }),
       ]);
       expect(cues.start.mock.calls.at(-1)?.[0].clip).toBe(nativeVisualClips.death);
-      visual.setEntity({ ...entity, health: 0, equipment: { "body-part:10": 22 } });
+      visual.setEntity({ ...entity, equipment: { "body-part:10": 22 } });
       await vi.waitFor(() => expect(scene.materials.some(material => material.name === "replacement:Upper")).toBe(true));
       expect(preview.bindActor).toHaveBeenCalledTimes(1);
-      visual.setEntity(entity); expect(cues.start.mock.calls.at(-1)?.[0].clip).toBe(nativeVisualClips.idle);
+      visual.setEntity(entity); death.revive(); visual.animation.update(0); expect(cues.start.mock.calls.at(-1)?.[0].clip).toBe(nativeVisualClips.idle);
       visual.dispose(); expect(cues.dispose).toHaveBeenCalled();
     } finally { visual.dispose(); scene.dispose(); engine.dispose(); }
   });

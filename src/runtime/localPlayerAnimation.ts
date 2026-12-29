@@ -40,7 +40,7 @@ export interface LocalPlayerAnimation {
   readonly specialAttackPreview: ReturnType<typeof resolveNativeSpecialAttackPreview>;
   readonly rightHandBoneAnchor: ReturnType<typeof resolveNativeCharacterBoneAnchor>;
   readonly profile: NativeCharacterProfile;
-  followServerInputs(adapter: Pick<GameWorldAdapter, "subscribe">, initialSpawns: readonly SpawnEvent[]): () => void;
+  followServerInputs(adapter: Pick<GameWorldAdapter, "subscribe">, initialSpawns: readonly SpawnEvent[], stopLocalMove: () => void): () => void;
 }
 
 export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): LocalPlayerAnimation {
@@ -63,9 +63,10 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
     boneName: rightHandBoneAnchor.binding.boneName }] : [], localPlayerMeleeAttack: meleeAttack, localPlayerLocomotion: locomotion };
   return {
     locomotion, meleeAttack, footstepDefinitions, locomotionClips, specialAttackPreview, rightHandBoneAnchor, profile,
-    followServerInputs(adapter, initialSpawns) {
+    followServerInputs(adapter, initialSpawns, stopLocalMove) {
       const releaseWeaponAnimType = followEntityEquippedWeaponAnimType(adapter, initialSpawns, localPlayerId, weaponAnimType);
-      const releaseLocomotionInputs = followPawnLocomotionServerInputs(adapter, initialSpawns, localPlayerId, locomotion);
+      const releaseLocomotionInputs = followPawnLocomotionServerInputs(adapter, initialSpawns, localPlayerId, locomotion,
+        { stopMove: stopLocalMove, stopNativeAction: () => meleeAttack.stopNativeAction() });
       const releaseAttackSpeedRate = followServedAttackSpeedRate(adapter, initialSpawns, localPlayerId, meleeAttack);
       return () => { releaseAttackSpeedRate(); releaseLocomotionInputs(); releaseWeaponAnimType(); };
     },

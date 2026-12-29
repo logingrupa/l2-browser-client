@@ -332,7 +332,8 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
       "pawn-locomotion-handness-above-one-undecoded", "pawn-sit-stand-anim-rate-unserved", "pawn-death-while-sitting-untraced",
       "pawn-play-waiting-rate-scale-unresolved", "pawn-update-movement-anim-type-two-unported", "pawn-wait-pose-weapon-variants-uncaptured",
-      "wait-type-handler-side-calls-untraced", "pawn-moving-without-move-record", "pawn-turn-while-sitting-or-dead-untraced",
+      "pawn-die-abnormal-appendix-and-wyvern-unported", "local-player-stop-move-extras-unported", "remote-pawn-wait-type-location-snap-unported",
+      "pawn-moving-without-move-record", "pawn-turn-while-sitting-or-dead-untraced",
       "pawn-teleport-wait-type-write-untraced", "pawn-move-while-dead-untraced", "pawn-spawn-wait-type-unserved"]);
     const chairPose = locomotionWith().inspection().namedGaps.find(gap => gap.name === "pawn-wait-pose-unported")?.detail;
     expect(chairPose).toContain("WaitType 4 (the chair) selects ChairWaitAnimName[w]");
