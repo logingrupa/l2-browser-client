@@ -1,7 +1,8 @@
 import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import { commandRejectedEvent, createSpawnedCharacterEntity, createSpawnedNpcEntity, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip,
-  isCastableSkillCommand, isLineageIdentifier, reportedPositionRejectionReason, resolveAttackTarget, skillCastEvent, unknownWorldCommandError } from "./sandboxCommands";
+  isCastableSkillCommand, isLineageIdentifier, lifeStateEvent, reportedPositionRejectionReason, resolveAttackTarget, skillCastEvent,
+  unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
 import { skillHitTimeReadFailedReason, skillHitTimeSourceAbsent, type SkillHitTimeOfCast } from "./sandboxSkillHitTime";
 import { requireServerGameMinutes } from "./serverGameMinutes";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, worldPositionToSource, worldYawToSourceHeading, type WorldPosition } from "./sourceFrame";
@@ -210,6 +211,13 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         break;
       case "set-auto-attack":
         if (player && typeof command.active === "boolean") this.emit({ type: command.active ? "auto-attack-start" : "auto-attack-stop", entityId: player.id });
+        break;
+      case "set-wait-type":
+        this.emit(waitTypeChangeEvent(this.entities, command));
+        break;
+      case "die":
+      case "revive":
+        this.emit(lifeStateEvent(this.entities, command));
         break;
       case "set-animation": {
         const entity = this.entities.get(command.entityId ?? "local-player");

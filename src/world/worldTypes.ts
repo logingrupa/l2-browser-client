@@ -37,6 +37,8 @@ export interface WorldEntry {
   readonly serverGameMinutes: number | null;
 }
 
+export type PawnWaitType = "sit" | "stand" | "fake-death" | "fake-death-end";
+
 export type WorldEvent =
   | { readonly type: "spawn"; readonly entity: WorldEntity; readonly collision: SourceCollisionCylinder | null }
   | {
@@ -56,6 +58,9 @@ export type WorldEvent =
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "auto-attack-start"; readonly entityId: string }
   | { readonly type: "auto-attack-stop"; readonly entityId: string }
+  | { readonly type: "change-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType; readonly position: SourcePosition }
+  | { readonly type: "die"; readonly entityId: string }
+  | { readonly type: "revive"; readonly entityId: string }
   | { readonly type: "command-rejected"; readonly commandType: WorldCommand["type"]; readonly reason: string }
   | { readonly type: "server-time"; readonly gameMinutes: number }
   | { readonly type: "environment-ssq-info"; readonly first: number; readonly second: number }
@@ -90,6 +95,9 @@ export type WorldCommand =
   | { readonly type: "set-health"; readonly entityId: string; readonly health: number }
   | { readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "set-auto-attack"; readonly active: boolean }
+  | { readonly type: "set-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType }
+  | { readonly type: "die"; readonly entityId: string }
+  | { readonly type: "revive"; readonly entityId: string }
   | { readonly type: "report-position"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "cannot-move"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }

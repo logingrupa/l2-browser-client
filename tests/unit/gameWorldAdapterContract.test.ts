@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import type { SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import type { PawnWaitType, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import type { SourcePosition } from "../../src/world/sourceFrame";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
@@ -21,6 +21,7 @@ describe("GameWorldAdapter contract", () => {
       | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc"
       | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "set-health" | "attack" | "set-auto-attack" | "spawn-character" | "play-clip"
       | "report-position" | "cannot-move" | "teleport-local" | "set-server-time" | "set-environment-ssq-info" | "set-environment-red-sky"
+      | "set-wait-type" | "die" | "revive"
     >();
     expectTypeOf<Extract<WorldCommand, { readonly type: "teleport-local" }>>()
       .toEqualTypeOf<{ readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }>();
@@ -43,7 +44,20 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<WorldEvent["type"]>().toEqualTypeOf<
       | "spawn" | "update" | "despawn" | "skill-cast" | "attack" | "auto-attack-start" | "auto-attack-stop"
       | "command-rejected" | "server-time" | "environment-ssq-info" | "environment-red-sky" | "move" | "stop" | "correct" | "teleport"
+      | "change-wait-type" | "die" | "revive"
     >();
+  });
+
+  it("carries ChangeWaitType with the four wait types and the location, and Die and Revive with the entity only", () => {
+    expectTypeOf<PawnWaitType>().toEqualTypeOf<"sit" | "stand" | "fake-death" | "fake-death-end">();
+    expectTypeOf<Extract<WorldEvent, { readonly type: "change-wait-type" }>>()
+      .toEqualTypeOf<{ readonly type: "change-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType; readonly position: SourcePosition }>();
+    expectTypeOf<Extract<WorldEvent, { readonly type: "die" }>>().toEqualTypeOf<{ readonly type: "die"; readonly entityId: string }>();
+    expectTypeOf<Extract<WorldEvent, { readonly type: "revive" }>>().toEqualTypeOf<{ readonly type: "revive"; readonly entityId: string }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "set-wait-type" }>>()
+      .toEqualTypeOf<{ readonly type: "set-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "die" }>>().toEqualTypeOf<{ readonly type: "die"; readonly entityId: string }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "revive" }>>().toEqualTypeOf<{ readonly type: "revive"; readonly entityId: string }>();
   });
 
   it("carries the attack record with attacker, target, flags byte and soulshot only", () => {
