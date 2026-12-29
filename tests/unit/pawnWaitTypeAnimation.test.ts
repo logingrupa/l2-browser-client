@@ -1,0 +1,261 @@
+import { describe, expect, it } from "vitest";
+import { createPawnLocomotionAnimation, type PawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
+import { ordinaryGroundWaitTweenSeconds, pawnStateChangeTweenSeconds, playWaitingTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
+import { npcRunsFromFirstTick, pawnRunStartOfWalkAnimFrame, type PawnRunStart } from "../../src/scene/world/movement/core/pawnRunStart";
+import { pawnRules } from "../fixtures/movement/pawnWorldFixtures";
+import { waitPoseRw2, waitPoseRw2Citation, type WaitPoseRw2Play } from "../fixtures/waitPoseRw2Fixture";
+import {
+  animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
+  servedMFighterRunAndWaitReferences,
+} from "./support/nativeAnimationFamiliesFixture";
+
+const locomotionReferences = [...servedMFighterRunAndWaitReferences, ...servedMFighterHandCombatWaitWalkAndTurnReferences];
+const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocument([...locomotionReferences, ...servedMFighterHandWaitPoseReferences]));
+const packageWithoutWaitPoseFamily = (key: string) => packageWithAnimationFamilies(animationFamiliesDocument([...locomotionReferences,
+  ...servedMFighterHandWaitPoseReferences.filter(reference => reference.key !== key)]));
+const everyClipLoaded = () => true;
+const sourceRate = 1;
+
+function locomotionWith(pawnPackage: AssetPackage = servedWaitPosePackage, runStart: PawnRunStart = npcRunsFromFirstTick): PawnLocomotionAnimation {
+  return createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage, weaponType: () => ({ status: "resolved", weaponType: 0 }),
+    runStart: () => runStart });
+}
+
+function tick(clip: string, completed = false, overrides: Partial<PawnMovementTick> = {}): PawnMovementTick {
+  return { deltaSeconds: .1, yawRadians: 0, channel: { clip, rate: 1, completed, isLoadedClip: everyClipLoaded }, ...overrides };
+}
+
+const transition = (play: WaitPoseRw2Play, rate = sourceRate) =>
+  ({ kind: "play-once", clip: play.clip, pacing: { rate, tweenSeconds: pawnStateChangeTweenSeconds }, updateType: play.updateType });
+const playWaiting = (play: WaitPoseRw2Play) => ({ kind: "play", clip: play.clip, pacing: { rate: play.rate, tweenSeconds: playWaitingTweenSeconds } });
+const gapNames = (locomotion: PawnLocomotionAnimation) => locomotion.inspection().namedGaps.map(gap => gap.name);
+
+function settleAfterTransition(locomotion: PawnLocomotionAnimation, played: WaitPoseRw2Play, waited: WaitPoseRw2Play): void {
+  expect(locomotion.tickStationary(tick(played.clip))).toEqual({ kind: "keep" });
+  expect(locomotion.tickStationary(tick(played.clip, true))).toEqual(playWaiting(waited));
+  expect(locomotion.inspection().waitPose.updateMovementAnimType).toBe(0);
+  expect(locomotion.tickStationary(tick(waited.clip))).toEqual({ kind: "keep" });
+}
+
+describe(`OnChangeWaitType, OnDie and OnRevive transitions (${waitPoseRw2Citation})`, () => {
+  it("sits from WaitType 1 on Sit[w] once with the gate set, then PlayWaiting loops SitWait[w] at AnimEnd", () => {
+    const locomotion = locomotionWith();
+    locomotion.changeWaitType("sit");
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.sit));
+    expect(locomotion.inspection().waitPose).toMatchObject({ waitType: 0, dead: false, updateMovementAnimType: 1, lastTrigger: "sit" });
+    settleAfterTransition(locomotion, waitPoseRw2.sit, waitPoseRw2.sitWait);
+    expect(locomotion.inspection().lastPlayed).toMatchObject({ waitTypeTransition: { key: "SitAnimName[0]", clip: "Sit_MFighter" },
+      playWaiting: { key: "SitWaitAnimName[0]", clip: "SitWait_MFighter" } });
+    expect(gapNames(locomotion)).toContain("pawn-sit-stand-anim-rate-unserved");
+  });
+
+  it("stands from WaitType 0 on Stand[w], then waits on Wait[w]", () => {
+    const locomotion = locomotionWith();
+    locomotion.changeWaitType("sit");
+    locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+    locomotion.changeWaitType("stand");
+    expect(locomotion.tickStationary(tick("Sit_MFighter"))).toEqual(transition(waitPoseRw2.stand));
+    expect(locomotion.inspection().waitPose.waitType).toBe(1);
+    settleAfterTransition(locomotion, waitPoseRw2.stand, waitPoseRw2.standWait);
+  });
+
+  it("dies from any WaitType at rate 1.0 on every die, clears the combat stance, and settles on DeathWait[w]", () => {
+    const locomotion = locomotionWith();
+    locomotion.setServedMoveMultiplier(1.5);
+    locomotion.setCombatStance(true);
+    locomotion.die();
+    expect(locomotion.inspection()).toMatchObject({ combatStance: false, waitPose: { dead: true, waitType: 1 } });
+    expect(locomotion.isDead()).toBe(true);
+    expect(locomotion.tickStationary(tick("AtkWait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.die, waitPoseRw2.die.rate));
+    expect(locomotion.tickStationary(tick("Death_MFighter", true))).toEqual({ ...playWaiting(waitPoseRw2.deathWait),
+      pacing: { rate: Math.fround(1.5), tweenSeconds: playWaitingTweenSeconds } });
+    locomotion.die();
+    expect(locomotion.tickStationary(tick("DeathWait_MFighter"))).toEqual(transition(waitPoseRw2.die, waitPoseRw2.die.rate));
+    expect(locomotion.inspection().waitPose).toMatchObject({ dead: true, updateMovementAnimType: 1, lastTrigger: "die" });
+  });
+
+  it("revives from any WaitType on DeathStand[w] at +0x6b4, then waits on Wait[w] at WaitType 1", () => {
+    const locomotion = locomotionWith();
+    locomotion.die();
+    locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+    locomotion.revive();
+    expect(locomotion.isDead()).toBe(false);
+    expect(locomotion.tickStationary(tick("Death_MFighter"))).toEqual(transition(waitPoseRw2.revive));
+    settleAfterTransition(locomotion, waitPoseRw2.revive, waitPoseRw2.reviveWait);
+    locomotion.setServedMoveMultiplier(1.5);
+    locomotion.revive();
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.revive, Math.fround(1.5)));
+  });
+
+  it("fakes death from WaitType 1 on GetDeathAnimName at +0x6b4, then waits on DeathWait[w] at WaitType 2", () => {
+    const locomotion = locomotionWith();
+    locomotion.changeWaitType("fake-death");
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.fakeDeath));
+    expect(locomotion.inspection().waitPose).toMatchObject({ waitType: 2, dead: false });
+    settleAfterTransition(locomotion, waitPoseRw2.fakeDeath, waitPoseRw2.fakeDeathWait);
+  });
+
+  it("ends a fake death from WaitType 2 on DeathStand[w], then waits on Wait[w] at WaitType 1", () => {
+    const locomotion = locomotionWith();
+    locomotion.changeWaitType("fake-death");
+    locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+    locomotion.changeWaitType("fake-death-end");
+    expect(locomotion.tickStationary(tick("Death_MFighter"))).toEqual(transition(waitPoseRw2.fakeDeathEnd));
+    expect(locomotion.inspection().waitPose.waitType).toBe(1);
+    settleAfterTransition(locomotion, waitPoseRw2.fakeDeathEnd, waitPoseRw2.fakeDeathEndWait);
+  });
+
+  it("plays type 3 from WaitType 1 and from WaitType 0, since no WaitType guard covers it", () => {
+    const standing = locomotionWith();
+    standing.changeWaitType("fake-death-end");
+    expect(standing.tickStationary(tick("Wait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.fakeDeathEnd));
+    const sitting = locomotionWith();
+    sitting.changeWaitType("sit");
+    sitting.tickStationary(tick("Wait_Hand_MFighter"));
+    sitting.changeWaitType("fake-death-end");
+    expect(sitting.tickStationary(tick("Sit_MFighter"))).toEqual(transition(waitPoseRw2.fakeDeathEnd));
+    expect(sitting.inspection().waitPose.waitType).toBe(1);
+  });
+
+  it("ignores a type equal to WaitType and a stand at WaitType 2", () => {
+    const locomotion = locomotionWith();
+    locomotion.changeWaitType("stand");
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });
+    locomotion.changeWaitType("sit");
+    locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+    locomotion.tickStationary(tick("Sit_MFighter", true));
+    locomotion.changeWaitType("sit");
+    expect(locomotion.tickStationary(tick("SitWait_MFighter"))).toEqual({ kind: "keep" });
+    const faking = locomotionWith();
+    faking.changeWaitType("fake-death");
+    faking.tickStationary(tick("Wait_Hand_MFighter"));
+    faking.tickStationary(tick("Death_MFighter", true));
+    faking.changeWaitType("stand");
+    faking.changeWaitType("fake-death");
+    expect(faking.tickStationary(tick("DeathWait_MFighter"))).toEqual({ kind: "keep" });
+    expect(faking.inspection().waitPose).toMatchObject({ waitType: 2, lastTrigger: "fake-death" });
+  });
+
+  it("sets WaitType 0 or 2 back to 1 on an accepted move with no Stand clip: Wait[w] at tween 0.2, then Walk[w] at 0.1", () => {
+    for (const pose of ["sit", "fake-death"] as const) {
+      const locomotion = locomotionWith(servedWaitPosePackage, pawnRunStartOfWalkAnimFrame(12, pawnRules));
+      locomotion.changeWaitType(pose);
+      locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+      const transitionClip = pose === "sit" ? waitPoseRw2.sit.clip : waitPoseRw2.fakeDeath.clip;
+      const posedWait = locomotion.tickStationary(tick(transitionClip, true));
+      if (posedWait.kind !== "play") throw new Error(`no PlayWaiting after ${pose}`);
+      locomotion.acceptMove();
+      expect(locomotion.inspection().waitPose.waitType).toBe(1);
+      expect(locomotion.tickStationary(tick(posedWait.clip))).toEqual({ kind: "play", clip: waitPoseRw2.moveFromSittingWait.clip,
+        pacing: { rate: sourceRate, tweenSeconds: ordinaryGroundWaitTweenSeconds } });
+      expect(locomotion.tickMoving({ ...tick(waitPoseRw2.moveFromSittingWait.clip), gait: "run" })).toEqual({ kind: "play",
+        clip: waitPoseRw2.moveFromSittingWalk.clip, pacing: { rate: sourceRate, tweenSeconds: pawnStateChangeTweenSeconds } });
+    }
+  });
+});
+
+describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
+  it("clears the gate when an attack takes channel 0 after a sit, so the attack's end waits on SitWait[w]", () => {
+    const locomotion = locomotionWith();
+    locomotion.changeWaitType("sit");
+    locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+    locomotion.noteNonLocomotionClipTookChannelZero();
+    expect(locomotion.inspection().waitPose.updateMovementAnimType).toBe(0);
+    expect(locomotion.tickStationary(tick("Atk01_Hand_MFighter", true))).toEqual(playWaiting(waitPoseRw2.sitWait));
+  });
+
+  it("clears the gate on a failed play, writes bDead and names the family, so the same tick selects DeathWait[w]", () => {
+    const locomotion = locomotionWith(packageWithoutWaitPoseFamily("DeathAnimName[0]"));
+    locomotion.changeWaitType("sit");
+    locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+    locomotion.die();
+    expect(locomotion.tickStationary(tick("Sit_MFighter"))).toMatchObject({ kind: "play", clip: "DeathWait_MFighter",
+      pacing: { tweenSeconds: ordinaryGroundWaitTweenSeconds } });
+    expect(locomotion.inspection().waitPose).toMatchObject({ dead: true, waitType: 0, updateMovementAnimType: 0 });
+    expect(locomotion.inspection().waitTypeTransition).toEqual({ status: "keep-current", key: "DeathAnimName[0]", cause: "none-name" });
+    expect(locomotion.inspection().namedGaps.find(gap => gap.name === "wait-anim-clip-unresolved:DeathAnimName")?.detail)
+      .toMatch(/^DeathAnimName\[0\] has no served clip\. /);
+  });
+
+  it("names an absent DeathStand family and an unlisted clip, keeps the revive, and retires the gap once the family plays", () => {
+    const withoutRebirth = locomotionWith(packageWithoutWaitPoseFamily("DeathStandAnimName[0]"));
+    withoutRebirth.die();
+    withoutRebirth.tickStationary(tick("Wait_Hand_MFighter"));
+    withoutRebirth.tickStationary(tick("Death_MFighter", true));
+    withoutRebirth.revive();
+    expect(withoutRebirth.tickStationary(tick("DeathWait_MFighter"))).toMatchObject({ kind: "play", clip: "Wait_Hand_MFighter" });
+    expect(withoutRebirth.isDead()).toBe(false);
+    expect(gapNames(withoutRebirth)).toContain("wait-anim-clip-unresolved:DeathStandAnimName");
+    const unlisted = locomotionWith();
+    unlisted.revive();
+    expect(unlisted.tickStationary(tick("Wait_Hand_MFighter", false, { channel: { clip: "Wait_Hand_MFighter", rate: 1, completed: false,
+      isLoadedClip: clip => clip !== "Rebirth_MFighter" } }))).toEqual({ kind: "keep" });
+    const unlistedGap = unlisted.inspection().namedGaps.find(gap => gap.name === "wait-anim-clip-unresolved:DeathStandAnimName");
+    expect(unlistedGap?.detail).toMatch(/^wait-anim-clip-unlisted:Rebirth_MFighter\. /);
+    unlisted.revive();
+    expect(unlisted.tickStationary(tick("Wait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.revive));
+    expect(gapNames(unlisted)).not.toContain("wait-anim-clip-unresolved:DeathStandAnimName");
+  });
+
+  it("tweens transitions by float 0x1089df54 and PlayWaiting by 0.2 from the script loop call, both named with their sources", () => {
+    const inspection = locomotionWith().inspection();
+    expect(pawnStateChangeTweenSeconds).toBe(Math.fround(waitPoseRw2.sit.tweenSeconds));
+    expect(playWaitingTweenSeconds).toBe(Math.fround(waitPoseRw2.sitWait.tweenSeconds));
+    expect(inspection.source).toContain("tween float 0.1 at 0x1089df54 (fld 0x1049bc2a)");
+    expect(inspection.namedGaps.find(gap => gap.name === "pawn-play-waiting-rate-scale-unresolved")?.detail)
+      .toContain("tween 0.2 from the script loop call at 0x1069d16c");
+  });
+
+  it("pins bDead over WaitType 0: a sitting pawn that dies waits on DeathWait[w] and keeps WaitType 0", () => {
+    const locomotion = locomotionWith();
+    locomotion.changeWaitType("sit");
+    locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+    locomotion.die();
+    expect(locomotion.tickStationary(tick("Sit_MFighter"))).toEqual(transition(waitPoseRw2.die, waitPoseRw2.die.rate));
+    expect(locomotion.tickStationary(tick("Death_MFighter", true))).toEqual(playWaiting(waitPoseRw2.deathWait));
+    expect(locomotion.inspection().waitPose).toMatchObject({ waitType: 0, dead: true });
+    expect(gapNames(locomotion)).toContain("pawn-death-while-sitting-untraced");
+  });
+
+  it("pins sit and die while moving: the transition plays, then the next moving update breaks the type 1 gate with Run[w]", () => {
+    for (const trigger of ["sit", "die"] as const) {
+      const locomotion = locomotionWith();
+      if (trigger === "sit") locomotion.changeWaitType("sit"); else locomotion.die();
+      expect(locomotion.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "run" })).toMatchObject({ kind: "play-once", updateType: 1 });
+      expect(locomotion.tickMoving({ ...tick(trigger === "sit" ? "Sit_MFighter" : "Death_MFighter"), gait: "run" }))
+        .toMatchObject({ kind: "play", clip: "Run_Hand_MFighter" });
+      expect(locomotion.inspection().waitPose.updateMovementAnimType).toBe(0);
+      expect(gapNames(locomotion)).toContain("wait-type-handler-side-calls-untraced");
+    }
+  });
+
+  it("pins Turn[w] while sitting, Run[w] then DeathWait[w] for a dead pawn that moves, and WaitType kept with no teleport write", () => {
+    const yawOverOneUnitPerMillisecond = 2 * .1 * 1000 * Math.PI / 32768;
+    const sitting = locomotionWith();
+    sitting.changeWaitType("sit");
+    sitting.tickStationary(tick("Wait_Hand_MFighter"));
+    sitting.tickStationary(tick("Sit_MFighter", true));
+    expect(sitting.tickStationary(tick("SitWait_MFighter", false, { yawRadians: yawOverOneUnitPerMillisecond })))
+      .toMatchObject({ kind: "play", clip: "Walk_Hand_MFighter" });
+    expect(sitting.inspection().waitPose.waitType).toBe(0);
+    const dead = locomotionWith();
+    dead.die();
+    dead.tickStationary(tick("Wait_Hand_MFighter"));
+    dead.tickStationary(tick("Death_MFighter", true));
+    expect(dead.tickMoving({ ...tick("DeathWait_MFighter"), gait: "run" })).toMatchObject({ kind: "play", clip: "Run_Hand_MFighter" });
+    expect(dead.tickStationary(tick("Run_Hand_MFighter"))).toMatchObject({ kind: "play", clip: "DeathWait_MFighter" });
+    expect(gapNames(dead)).toEqual(expect.arrayContaining(["pawn-turn-while-sitting-or-dead-untraced", "pawn-move-while-dead-untraced",
+      "pawn-teleport-wait-type-write-untraced", "pawn-moving-without-move-record", "pawn-spawn-wait-type-unserved"]));
+  });
+
+  it("keeps the current clip and the gate clear while the weapon type is unread", () => {
+    const unread = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedWaitPosePackage, weaponType: () => null,
+      runStart: () => npcRunsFromFirstTick });
+    unread.changeWaitType("sit");
+    expect(unread.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });
+    expect(unread.inspection().waitPose).toMatchObject({ waitType: 0, updateMovementAnimType: 0 });
+    expect(unread.inspection().namedGaps.find(gap => gap.name === "wait-anim-clip-unresolved:SitAnimName")?.detail)
+      .toMatch(/^wait-anim-weapon-type-unread\. /);
+  });
+});

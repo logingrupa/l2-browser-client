@@ -1,9 +1,9 @@
 import { readAssetPackage, sha256, type AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
-import { turnRunAndWalkTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import { storedPackage } from "./assetPackageFixture";
 
 export const nativeVisualFixtureFramesPerSecond = 60;
-export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualFixtureFramesPerSecond * (0.5 - turnRunAndWalkTweenSeconds);
+export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualFixtureFramesPerSecond * (0.5 - pawnStateChangeTweenSeconds);
 export const nativeVisualClips = { idle: "Native_Wait", run: "Native_Run", attack: "Native_Attack", death: "Native_Death" } as const;
 
 export async function nativeVisualFixture(options: {

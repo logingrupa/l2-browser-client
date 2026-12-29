@@ -14,7 +14,7 @@ import { keepSequenceAfterClip, listActorClips, sourcePacedClipPlay, type ActorC
 import { attackShotCountOfClip } from "./nativeClipNotifies";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 import { clipPacingOfAttackPlayAnim } from "../../animation/meleeAttackPlayRate";
-import type { PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
+import type { PawnChannelRequest, PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
 import type { NativeAnimationRates } from "./nativeProfileAnimationRates";
 import type { ArmorProfile, EquippedItemCharacter, PawnWeaponAttachInputs } from "./nativeEquippedItemPresentation";
 import { NativeEquippedBodyPartItems } from "./nativeEquippedBodyPartItems";
@@ -49,7 +49,7 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess">;
 
 export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
-  | "noteNonLocomotionClipTookChannelZero">;
+  | "noteNonLocomotionClipTookChannelZero" | "isDead">;
 
 export type SpawnedCharacterLocomotionOfPawn = (entityId: string, pawnPackage: AssetPackage, animationRates: NativeAnimationRates | undefined) => PawnLocomotionTicks;
 
@@ -79,7 +79,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private requested: AnimationState = "idle";
   private locomotion: LocomotionMode = "run";
   private actionPreview: SourceActionPreview | undefined;
-  private dead = false;
+  private healthDeath = false;
   private showing: ChannelZeroShowing = "idle";
   private previewClip: string | null = null;
   private previewFollower: ActorClipFollower = null;
@@ -90,6 +90,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     private readonly cuePlayers: readonly NativeActionCuePlayer[] = [], private readonly meleeAttack?: LocalPlayerMeleeAttack,
     private readonly pawnMovement?: PawnMovementAnimation) { this.show("idle"); }
   private readonly isLoadedClip = (clip: string): boolean => this.actor.clips.some(loaded => loaded.name === clip);
+  private get dead(): boolean { return this.pawnMovement?.animation.isDead() ?? this.healthDeath; }
   private profileClipOf(displayed: ShownState): string {
     const clip = this.clips[displayed];
     if (!clip) throw new Error(displayed === "walk" ? "Native walking requires an explicit verified source clip." :
@@ -124,17 +125,25 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.previewClip = null; this.previewFollower = null; this.completedPreviewClock = null;
     this.showing = displayed;
   }
+  private movementStateOfRequestedState(): PawnMovementState {
+    if (this.requested !== "run") return "idle";
+    return this.locomotion === "walk" ? "walk" : "run";
+  }
   private tickPawnMovement(pawnMovement: PawnMovementAnimation, deltaSeconds: number): void {
-    if (this.dead) return;
-    const shown = this.showing, yawRadians = pawnMovement.yawRadians();
+    const shown = this.showing, yawRadians = pawnMovement.yawRadians(), clock = this.actor.clock();
+    const channel = { clip: clock.clip, rate: this.actor.playRate, completed: clock.completed, isLoadedClip: this.isLoadedClip };
     if (!isPawnMovementState(shown)) {
-      pawnMovement.animation.tickKeepingActionClip({ deltaSeconds, yawRadians, moving: this.requested === "run" });
+      this.applyPawnChannelRequest(pawnMovement.animation.tickKeepingActionClip({ deltaSeconds, yawRadians, moving: this.requested === "run", channel }),
+        this.movementStateOfRequestedState());
       return;
     }
-    const tick = { deltaSeconds, yawRadians, channel: { clip: this.actor.clock().clip, rate: this.actor.playRate, isLoadedClip: this.isLoadedClip } };
-    const moving: PawnMovementState = this.locomotion === "walk" ? "walk" : "run";
+    const tick = { deltaSeconds, yawRadians, channel };
     const request = shown === "idle" ? pawnMovement.animation.tickStationary(tick) : pawnMovement.animation.tickMoving({ ...tick, gait: this.locomotion });
-    if (request.kind === "play") this.playOnChannelZero(shown === "idle" ? "idle" : moving, request.clip, "loop", request.pacing);
+    this.applyPawnChannelRequest(request, shown);
+  }
+  private applyPawnChannelRequest(request: PawnChannelRequest, displayed: PawnMovementState): void {
+    if (request.kind === "play") this.playOnChannelZero(displayed, request.clip, "loop", request.pacing);
+    else if (request.kind === "play-once") this.startShowing(displayed, request.clip, "once", request.pacing);
     else if (request.kind === "set-rate") this.actor.setPlayRate(request.rate);
   }
   private startShowing(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): void {
@@ -186,8 +195,8 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.requested = state; if (!this.dead) this.show(state);
   }
   setDead(dead: boolean): void {
-    if (this.dead === dead) return;
-    this.dead = dead;
+    if (this.healthDeath === dead) return;
+    this.healthDeath = dead;
     if (!dead) this.requested = stateToResumeWithoutReplayingAttack(this.requested);
     this.show(dead ? "death" : this.requested);
   }
@@ -199,8 +208,11 @@ class NativeActorDriver implements CharacterAnimationDriver {
     if (this.pawnMovement) this.tickPawnMovement(this.pawnMovement, seconds);
     if (this.meleeAttack) this.tickMeleeAttackAction(this.meleeAttack);
     const current = this.actor.clock();
-    if ((this.showing === "attack" || this.showing === "specialAttack") && current.completed) this.show("idle");
-    else if (this.showing === "clipPreview" && current.completed) this.finishClipPreview(current);
+    if (current.completed) this.handBackCompletedChannelZeroClip(current);
+  }
+  private handBackCompletedChannelZeroClip(completed: NativeActorClock): void {
+    if (this.showing === "attack" || this.showing === "specialAttack") this.show("idle");
+    else if (this.showing === "clipPreview") this.finishClipPreview(completed);
   }
   get playback(): CharacterPlayback {
     const state = this.actor.snapshot();
@@ -225,6 +237,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     let unpublishedDriverOwningCleanup: NativeActorDriver | undefined;
     const anchors: { id: string; handle: NativeBoneAnchor }[] = [];
     let placement: TransformNode | undefined, initialized = false, readySettled = false, loadFailureDiagnostic: string | null = null;
+    let healthDrivesDeath = false;
     let resolveReady!: () => void, rejectReady!: (error: unknown) => void;
     const ready = new Promise<void>((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
     void ready.catch(() => undefined);
@@ -298,7 +311,9 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
         selectionRadius: Math.max(idleReferenceSize.x, idleReferenceSize.z) / 2 + .04 };
       candidateDriver.setLocomotion(current.locomotion ?? "run");
       candidateDriver.selectActionPreviewWithoutRestartingClip(current.actionPreview);
-      candidateDriver.setState(current.animation); candidateDriver.setDead(current.health <= 0);
+      candidateDriver.setState(current.animation);
+      healthDrivesDeath = pawnLocomotion === undefined;
+      if (healthDrivesDeath) candidateDriver.setDead(current.health <= 0);
       driver = candidateDriver; animation.replaceDriver(driver); unpublishedDriverOwningCleanup = undefined;
       if (clipPreview) {
         const previewDriver = candidateDriver;
@@ -344,7 +359,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       setEntity(entity) {
         current = entity;
         driver?.selectActionPreviewWithoutRestartingClip(entity.actionPreview);
-        driver?.setDead(entity.health <= 0);
+        if (healthDrivesDeath) driver?.setDead(entity.health <= 0);
         driver?.setLocomotion(entity.locomotion ?? "run");
         updateBodyPartItems();
       }, dispose };

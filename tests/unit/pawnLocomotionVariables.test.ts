@@ -12,7 +12,7 @@ const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocu
   ...servedMFighterHandCombatWaitWalkAndTurnReferences]));
 const servedFMagicPackageWithoutFamilies = { manifest: { id: "interlude:assembly:character-9" } as AssetPackage["manifest"], files: new Map() } as AssetPackage;
 const locomotionClips = { walkClip: "Walk_Hand_MFighter", runClip: "Run_Hand_MFighter", walkSource: "footstep-pair", reason: null } as const;
-const stationaryTick = (clip: string): PawnMovementTick => ({ deltaSeconds: .1, yawRadians: 0, channel: { clip, rate: 1, isLoadedClip: () => true } });
+const stationaryTick = (clip: string): PawnMovementTick => ({ deltaSeconds: .1, yawRadians: 0, channel: { clip, rate: 1, completed: false, isLoadedClip: () => true } });
 
 function variablesOf(pawnPackage: AssetPackage, weaponType: () => WeaponAnimTypeRead | null) {
   const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage, weaponType, runStart: () => npcRunsFromFirstTick });

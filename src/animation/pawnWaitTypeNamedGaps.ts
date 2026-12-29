@@ -1,0 +1,60 @@
+import { runWalkRateAnswers, type PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
+
+export const waitPoseAnswers = `${runWalkRateAnswers} q2.json ebae235e, pose-sequence.json 1b0bf2a4, rw2-pose.jsonl de646388`;
+
+export const sitStandAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn-sit-stand-anim-rate-unserved", detail: "OnChangeWaitType plays "
+  + "Sit[w] at GetSitAnimRate() and Stand[w] at GetStandAnimRate(), SitAnimRate and StandAnimRate per mesh type (live 1.2745 and 1.0131, pose-sequence "
+  + "events 1 and 6). The recipe keeps them as unread rate rows (recipes/actors/character-animation-families.json meshTypes[].unreadRateRows) and no "
+  + `served profile carries them, so Sit[w] and Stand[w] play at their source rate (${waitPoseAnswers}).` };
+
+export const deathWhileSittingUntracedGap: PawnLocomotionNamedGap = { name: "pawn-death-while-sitting-untraced", detail: "GetCurWaitAnimName reads "
+  + "WaitType and bDead (rw2_scan.txt:87,89) and GetDeathAnimName 0x10306415 reads WaitType (rw2_scan.txt:81). Which wins between bDead and "
+  + "WaitType 0, and what GetDeathAnimName returns at WaitType 0 or 2, are not traced. The port waits on DeathWait[w] while bDead is set or WaitType "
+  + "is 2, on SitWait[w] at WaitType 0, and plays Death[w] for every death clip, as GetDeathAnimName did live at WaitType 1 (pose-sequence events 24 "
+  + `and 34; ${waitPoseAnswers}).` };
+
+export const playWaitingRateScaleUnresolvedGap: PawnLocomotionNamedGap = { name: "pawn-play-waiting-rate-scale-unresolved", detail: "Pawn.AnimEnd "
+  + "on channel 0 calls PlayWaiting, which loops GetCurWaitAnimName() at rate 1 with tween 0.2 from the script loop call at 0x1069d16c (pose-sequence "
+  + "events 4, 9, 27 and 32). Whether PlayWaiting scales the rate by +0x6b4 and the static source of its 0.2 tween are not traced, so the port "
+  + `plays it at rate 1 with tween 0.2 (${waitPoseAnswers}).` };
+
+export const updateMovementAnimTypeTwoUnportedGap: PawnLocomotionNamedGap = { name: "pawn-update-movement-anim-type-two-unported", detail: "A "
+  + "moving pawn skips UpdateMovementAnimation only when UpdateMovementAnimType +0x710 is 2, which was read in code only (q2.json unresolved[1]). "
+  + "Every play-once clip ported here passes update type 1, so a move always breaks the gate." };
+
+export const waitPoseWeaponVariantsUncapturedGap: PawnLocomotionNamedGap = { name: "pawn-wait-pose-weapon-variants-uncaptured", detail: "Only the "
+  + "no-weapon sit, stand and death clips were captured live (q2.json unresolved[1]); the port reads every [w] family from the served "
+  + "animation families." };
+
+export const waitTypeHandlerSideCallsUntracedGap: PawnLocomotionNamedGap = { name: "wait-type-handler-side-calls-untraced", detail: "OnChangeWaitType "
+  + "calls 0x10315046 and controller +0x320, OnDie calls 0x103141e6, 0x10313250, 0x10305af1 and a +0x71c == 2 branch, and each play calls vtable "
+  + "+0x328(0). None of them is traced, so whether they stop movement is unknown: a pawn that sits or dies while moving keeps moving, and its next "
+  + "UpdateMovementAnimation breaks the type 1 gate with its movement clip." };
+
+export const movingWithoutMoveRecordGap: PawnLocomotionNamedGap = { name: "pawn-moving-without-move-record", detail: "An accepted move sets WaitType "
+  + "0, 2 or 4 back to 1 with no Stand clip. A pawn set to run through set-animation, and every spawned pawn, moves with no move record "
+  + "(createNativeSliceRuntime.ts), so its WaitType stays: it moves on its movement clips and stops back on its sit or fake death wait." };
+
+export const turnWhileSittingOrDeadUntracedGap: PawnLocomotionNamedGap = { name: "pawn-turn-while-sitting-or-dead-untraced", detail: "Whether "
+  + "GetCurTurnAnimName 0x10617620 reads WaitType or bDead is not traced, so a sitting or dead pawn that turns in place plays TurnAnimName[w]." };
+
+export const teleportWaitTypeWriteUntracedGap: PawnLocomotionNamedGap = { name: "pawn-teleport-wait-type-write-untraced", detail: "The teleport "
+  + "handler writes WaitType 0 (0x1049b9ac); when and what it plays is not traced, so a teleport leaves WaitType alone." };
+
+export const moveWhileDeadUntracedGap: PawnLocomotionNamedGap = { name: "pawn-move-while-dead-untraced", detail: "What a move does to a dead pawn "
+  + "is not traced. bDead stays set and only OnRevive clears it, so a dead pawn that moves keeps DeathWait[w] as its wait." };
+
+export const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wait-type-unserved", detail: "NpcInfo 0x10495476 and CharInfo "
+  + "0x10496521 write WaitType and only NpcInfo writes bDead (0x10495492); no entity field carries them yet, so every pawn spawns standing (WaitType "
+  + "1) and alive, also after a CharInfo resend." };
+
+export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, deathWhileSittingUntracedGap,
+  playWaitingRateScaleUnresolvedGap, updateMovementAnimTypeTwoUnportedGap, waitPoseWeaponVariantsUncapturedGap, waitTypeHandlerSideCallsUntracedGap,
+  movingWithoutMoveRecordGap, turnWhileSittingOrDeadUntracedGap, teleportWaitTypeWriteUntracedGap, moveWhileDeadUntracedGap, spawnWaitTypeUnservedGap];
+
+export const waitAnimationClipUnresolvedGapPrefix = "wait-anim-clip-unresolved";
+
+export function waitAnimationClipUnresolvedGap(family: string, cause: string): PawnLocomotionNamedGap {
+  return { name: `${waitAnimationClipUnresolvedGapPrefix}:${family}`, detail: `${cause}. The ${family} play failed, so APawn::PlayAnim 0x106a7c40 `
+    + "left the gate clear; WaitType and bDead are written and the next UpdateMovementAnimation selects the current wait." };
+}

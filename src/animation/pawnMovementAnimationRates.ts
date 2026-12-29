@@ -3,7 +3,8 @@ import { sourcePacedClipPlay, type ActorClipPacing } from "./actorClipPlayback";
 import { moveMultiplierUnservedGap, runAnimRateUnservedGap, walkAnimRateUnservedGap } from "./pawnLocomotionNamedGaps";
 
 export const ordinaryGroundWaitTweenSeconds = Math.fround(0.2);
-export const turnRunAndWalkTweenSeconds = Math.fround(0.1);
+export const pawnStateChangeTweenSeconds = Math.fround(0.1);
+export const playWaitingTweenSeconds = Math.fround(0.2);
 
 export type PawnAnimationRate =
   | { readonly status: "served"; readonly rate: number }
@@ -14,6 +15,7 @@ export interface PawnMovementAnimationRates {
   readonly walk: PawnAnimationRate;
   readonly wait: PawnAnimationRate;
   readonly turn: PawnAnimationRate;
+  readonly poseTransition: PawnAnimationRate;
 }
 
 interface RateFactor {
@@ -44,6 +46,7 @@ export function pawnMovementAnimationRates(moveMultiplier: number | null, author
     walk: productOfServedFactors([getterRateFactor(walkAnimRateUnservedGap.name, authored.walk), movement]),
     wait: productOfServedFactors([movement]),
     turn: productOfServedFactors([movement]),
+    poseTransition: productOfServedFactors([movement]),
   };
 }
 

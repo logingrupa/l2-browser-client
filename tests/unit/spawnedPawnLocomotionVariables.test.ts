@@ -8,7 +8,7 @@ import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighter
 
 const swordsmanLocomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterRunAndWaitReferences)),
   weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick });
-swordsmanLocomotion.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: null, rate: 1, isLoadedClip: () => true } });
+swordsmanLocomotion.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: null, rate: 1, completed: false, isLoadedClip: () => true } });
 const inspections: readonly SpawnedPawnLocomotionInspection[] = [
   { entityId: "character-0-1", pawn: "character", weaponType: { status: "resolved", weaponType: 1 }, locomotion: swordsmanLocomotion.inspection(),
     namedGaps: [...swordsmanLocomotion.inspection().namedGaps, charInfoRunByteUntracedGap] },
