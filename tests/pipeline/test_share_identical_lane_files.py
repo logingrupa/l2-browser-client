@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ from native_store.examined_file_record import ExaminedFileRecordError, examined_
 from native_store.file_identity import file_identity
 from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, TOO_MANY_LINKS_WINDOWS_ERROR, file_id_text
 from native_store.identical_file_sharing import IdenticalFileSharingError, PlannedLink, planned_links
+from native_store.linked_file_copy import link_or_copy_file
 from native_store.lane_sharing_candidates import SharingCandidate
 from native_store.share_identical_lane_files import share_identical_lane_files, temporary_links_folder
 from native_store.store_paths import StorePathError
@@ -38,9 +40,13 @@ NEVER_SHARED_RELATIVE_PATHS = (
 CONVERTER_SCRATCH_RELATIVE_PATH = 'work/static-mesh-converter/.work/job/twin.png'
 REPORT_KEYS_A_PLAN_SHARES_WITH_A_RUN = ('lanes', 'filesExamined', 'filesSkippedByRule', 'filesHashed', 'sharedNames', 'sharedBytes',
                                         'sharedBytesByPlace', 'sharedBytesByFileType', 'filesNearTheNameLimit', 'leftoverLinksRemoved',
-                                        'leftoverLinksKept',
+                                        'copiesBesideAFileAtTheNameLimit', 'leftoverLinksKept',
                                         'scratchJobFoldersRemoved', 'scratchJobFoldersNotRemoved', 'scratchBytesRemoved',
                                         'scratchBytesLeftByLane')
+
+
+def sha256_of(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 class IdenticalFileSharingTests(SharedLaneTestCase):
@@ -305,6 +311,25 @@ class IdenticalFileSharingTests(SharedLaneTestCase):
         kept = os.stat(paths[0])
         expected = [{'fileId': file_id_text(kept.st_dev, kept.st_ino), 'names': 3, 'firstName': 'actors/l2/models/twin-0000.bin'}]
         self.assertEqual((plan['filesNearTheNameLimit'], report['filesNearTheNameLimit'], link_count(paths[0])), (expected, expected, 3))
+
+    def test_a_copy_made_beside_a_file_at_the_name_limit_stays_apart_is_counted_and_a_second_pass_links_nothing(self):
+        cap = 3
+        with (patch.object(hard_link_name_limit, 'MAXIMUM_NAMES_PER_SHARED_FILE', cap),
+              patch.object(identical_file_sharing, 'MAXIMUM_NAMES_PER_SHARED_FILE', cap),
+              patch.object(sharing_command, 'MAXIMUM_NAMES_PER_SHARED_FILE', cap)):
+            full_paths = self.write_twins(cap)
+            self.share()
+            copy_path = self.lanes.lane_folder('actors') / 'l2' / 'models' / 'twin-copy.bin'
+            link_or_copy_file(full_paths[0], copy_path)
+            self.assertEqual((link_count(full_paths[0]), link_count(copy_path), sha256_of(copy_path)), (cap, 1, sha256_of(full_paths[0])))
+            self.assertNotEqual(file_number(copy_path), file_number(full_paths[0]))
+            first_report = self.share()
+            snapshot = snapshot_of_every_entry(self.lanes.project)
+            second_report = self.share()
+        self.assertEqual([(report['sharedNames'], report['copiesBesideAFileAtTheNameLimit']) for report in (first_report, second_report)],
+                         [(0, 1), (0, 1)])
+        self.assertEqual((link_count(full_paths[0]), link_count(copy_path)), (cap, 1))
+        self.assertEqual(snapshot_of_every_entry(self.lanes.project), snapshot)
 
     def test_the_cap_counts_the_names_on_disk_also_those_outside_the_surveyed_lane(self):
         with patch.object(identical_file_sharing, 'MAXIMUM_NAMES_PER_SHARED_FILE', 6):

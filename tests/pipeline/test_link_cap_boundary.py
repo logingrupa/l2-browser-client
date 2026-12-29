@@ -1,5 +1,4 @@
-import contextlib
-import io
+import ast
 import os
 from pathlib import Path
 import sys
@@ -11,21 +10,18 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from actors import convert_actors
 from native_store import hard_link_name_limit
-from native_store.batch_name_limit import NameLimitRefusedError
 from native_store.converter_source_closure import FINGERPRINT_BOUNDARY_SOURCE_ROLES, process_scripts_source_index
 from native_store.extended_length_paths import EXTENDED_LENGTH_PATH_PREFIX, extended_length_path
 from native_store.hard_link_name_limit import linked_unless_at_the_name_limit
 from native_store.linked_file_copy import link_or_copy_file
 from native_store.step_source_modules import STEP_SOURCE_MODULES_BY_LANE
 from support.shared_lane_fixture import link_count, payload_of, write_file
-from world import convert_tile, convert_tile_batch
 
-LINK_CAP_MODULES = ('native_store/batch_name_limit.py', 'native_store/hard_link_name_limit.py', 'native_store/extended_length_paths.py')
-NAME_LIMIT_PREFLIGHT_BATCH_ENTRY_POINTS = ('actors/convert_actors.py', 'world/convert_tile.py', 'world/convert_tile_batch.py')
+LINK_CAP_MODULES = ('native_store/hard_link_name_limit.py', 'native_store/extended_length_paths.py')
+LINKING_BATCH_ENTRY_POINTS = ('actors/convert_actors.py', 'world/convert_tile.py', 'world/convert_tile_batch.py')
+BATCH_PREFLIGHT_MODULE = 'native_store.unit_ledger'
 ARCHIVE = payload_of('archive linked or copied at the name limit')
-NAME_LIMIT_REFUSAL_TEXT = 'batch refused for lane by the name limit of the test'
 
 
 def every_step_closure():
@@ -36,6 +32,12 @@ def every_step_closure():
 
 def steps_whose_closure_holds(relative_path):
     return [step for step, closure in every_step_closure().items() if relative_path in closure]
+
+
+def preflights_imported_by(relative_path):
+    tree = ast.parse((ROOT / 'scripts' / relative_path).read_text(encoding='utf-8'))
+    return sorted((node.module, alias.name) for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+                  for alias in node.names if 'preflight' in alias.name)
 
 
 def folder_bytes_and_names(folder):
@@ -49,10 +51,15 @@ class LinkCapFingerprintBoundaryTests(unittest.TestCase):
                 self.assertTrue(FINGERPRINT_BOUNDARY_SOURCE_ROLES.get(relative_path))
                 self.assertEqual(steps_whose_closure_holds(relative_path), [])
 
-    def test_each_batch_entry_point_that_runs_the_name_limit_preflight_is_in_no_step_closure(self):
-        for relative_path in NAME_LIMIT_PREFLIGHT_BATCH_ENTRY_POINTS:
+    def test_each_linking_batch_entry_point_is_in_no_step_closure(self):
+        for relative_path in LINKING_BATCH_ENTRY_POINTS:
             with self.subTest(relative_path=relative_path):
                 self.assertEqual(steps_whose_closure_holds(relative_path), [])
+
+    def test_no_linking_batch_entry_point_imports_a_name_limit_preflight_beside_the_unit_ledger_preflight(self):
+        for relative_path in LINKING_BATCH_ENTRY_POINTS:
+            with self.subTest(relative_path=relative_path):
+                self.assertEqual(preflights_imported_by(relative_path), [(BATCH_PREFLIGHT_MODULE, 'require_batch_preflight')])
 
 
 class LinkCapOutputBytesTests(unittest.TestCase):
@@ -90,58 +97,6 @@ class LinkCapOutputBytesTests(unittest.TestCase):
         self.assertEqual((spelled_status.st_dev, spelled_status.st_ino), (status.st_dev, status.st_ino))
         self.assertEqual(Path(spelled_path).read_bytes(), ARCHIVE)
         self.assertEqual(folder_bytes_and_names(self.root), files_before)
-
-
-class BatchEntryNameLimitPreflightTests(unittest.TestCase):
-    def setUp(self):
-        temporary_directory = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary_directory.cleanup)
-        self.project_root = Path(temporary_directory.name).resolve()
-        self.no_work = mock.Mock(side_effect=AssertionError('work was done after a name limit refusal'))
-        self.name_limit_preflight = mock.Mock(side_effect=NameLimitRefusedError(NAME_LIMIT_REFUSAL_TEXT))
-
-    def run_main(self, main, arguments):
-        standard_output, standard_error = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(standard_output), contextlib.redirect_stderr(standard_error):
-            exit_code = main(arguments)
-        return exit_code, standard_output.getvalue(), standard_error.getvalue()
-
-    def test_convert_actors_runs_the_name_limit_preflight_after_the_batch_preflight_and_does_no_work_when_refused(self):
-        preflight_calls = mock.Mock()
-        preflight_calls.attach_mock(mock.Mock(), 'require_batch_preflight')
-        preflight_calls.attach_mock(self.name_limit_preflight, 'require_batch_name_limit_preflight')
-        with mock.patch.multiple(convert_actors, REPOSITORY_ROOT=self.project_root, require_actors_lane_store_output=mock.DEFAULT,
-                                 require_reference_client=mock.DEFAULT, require_batch_preflight=preflight_calls.require_batch_preflight,
-                                 require_batch_name_limit_preflight=self.name_limit_preflight, run_at_below_normal_priority=self.no_work,
-                                 lane_batch_lock=self.no_work):
-            outcome = self.run_main(convert_actors.main, ['--client', 'client', '--npc', '1'])
-        self.assertEqual(outcome, (1, '', f'Actor conversion failed: {NAME_LIMIT_REFUSAL_TEXT}\n'))
-        self.assertEqual(preflight_calls.mock_calls,
-                         [mock.call.require_batch_preflight(self.project_root, 'actors', convert_actors.BATCH_MINIMUM_FREE_BYTES),
-                          mock.call.require_batch_name_limit_preflight(self.project_root, 'actors')])
-
-    def test_the_actors_slice_preflight_runs_the_name_limit_preflight(self):
-        with mock.patch.multiple(convert_actors, REPOSITORY_ROOT=self.project_root, require_batch_preflight=mock.DEFAULT,
-                                 require_batch_name_limit_preflight=self.name_limit_preflight):
-            with self.assertRaisesRegex(NameLimitRefusedError, NAME_LIMIT_REFUSAL_TEXT):
-                convert_actors.lane_batch_preflight()
-        self.name_limit_preflight.assert_called_once_with(self.project_root, 'actors')
-
-    def test_convert_tile_runs_the_name_limit_preflight_and_does_no_work_when_refused(self):
-        with mock.patch.multiple(convert_tile, REPOSITORY_ROOT=self.project_root, require_reference_client=mock.DEFAULT,
-                                 require_batch_preflight=mock.DEFAULT, require_batch_name_limit_preflight=self.name_limit_preflight,
-                                 run_at_below_normal_priority=self.no_work, lane_batch_lock=self.no_work):
-            outcome = self.run_main(convert_tile.main, ['--client', 'client', '--map', '20_21', '--step', 'raw'])
-        self.assertEqual(outcome, (1, '', f'Tile conversion failed: {NAME_LIMIT_REFUSAL_TEXT}\n'))
-        self.name_limit_preflight.assert_called_once_with(self.project_root, 'world')
-
-    def test_the_tile_batch_preflight_runs_the_name_limit_preflight_before_it_lowers_the_priority(self):
-        batch_preflight_result = {'rigaTime': '2026-11-10T12:00:00+02:00', 'freeBytes': 1}
-        with mock.patch.multiple(convert_tile_batch, require_batch_preflight=mock.Mock(return_value=batch_preflight_result),
-                                 require_batch_name_limit_preflight=self.name_limit_preflight, run_at_below_normal_priority=self.no_work):
-            with self.assertRaisesRegex(NameLimitRefusedError, NAME_LIMIT_REFUSAL_TEXT):
-                convert_tile_batch.world_batch_preflight(self.project_root, 1)()
-        self.name_limit_preflight.assert_called_once_with(self.project_root, 'world')
 
 
 if __name__ == '__main__':
