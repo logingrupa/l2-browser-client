@@ -92,6 +92,7 @@ describe("combat bundle loader", () => {
       manifest: `/l2/combat-audio/${manifestSha}/manifest.json`, manifestBytes: manifestBytes.length, manifestSha256: manifestSha }] });
     files.set(`/l2/combat-audio/${manifestSha}/manifest.json`, manifestBytes);
     files.set(`/l2/combat-audio/${manifestSha}/audio/${wavSha}.wav`, wav);
+    serveFiles(files);
     const loaded = await loadNativeCombatAudio(new AbortController().signal, { id });
     expect(loaded?.sounds).toEqual([{ key: `native-combat:${wavSha}`, bytes: wav }]);
     files.set(`/l2/combat-audio/${manifestSha}/audio/${wavSha}.wav`, new Uint8Array([0, 0, 0, 0]));
@@ -110,6 +111,7 @@ describe("combat bundle loader", () => {
     expect(loaded?.id).toBe("actor-sounds:npc:20011");
     expect(loaded?.sounds).toEqual([{ key: `native-combat:${wavSha}`, bytes: wav }]);
     files.set("/l2/catalog.json", { schemaVersion: 1, models: [], combatAudio: [...records, record("actor-sounds:npc:20011")] });
+    serveFiles(files);
     await expect(loadNativeCombatAudio(new AbortController().signal, { id: "actor-sounds:npc:20011" })).rejects.toThrow("duplicated");
   });
 
