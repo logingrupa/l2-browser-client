@@ -12,6 +12,7 @@ MODEL_ARCHIVE_FILE_NAME = 'asset.l2asset'
 ASSET_MANIFEST_FILE_NAME = 'asset.json'
 PAYLOAD_CHANGED_IN_MEMORY = 'payload changed in memory since verification'
 MODEL_RECORD_FIELD_NAMES = frozenset({'id', 'assetId', 'source', 'archive', 'archiveSha256', 'nativeSkinAdapter'})
+MODEL_RECORD_CONTRACT_ASSET_MANIFEST_VERSION = 3
 
 
 def unreadable_archive_error(archive_path, error):

@@ -275,7 +275,14 @@ def string_fields(value, field_name='oracle'):
         yield field_name, value
 
 
+def stale_committed_oracle_reason(oracle):
+    return (f'the shared store catalog is not the {oracle["catalogSha256"][:8]} catalog {WORLD_ORACLE_RELATIVE_PATH} was frozen from; '
+            'refreeze it with scripts/world/freeze_world_oracle.py after the reseal')
+
+
 class CommittedWorldOracleTests(unittest.TestCase):
+    shared_store_root = SHARED_STORE_ROOT
+
     def setUp(self):
         self.oracle = json.loads(COMMITTED_ORACLE_PATH.read_text(encoding='utf-8'))
 
@@ -301,10 +308,27 @@ class CommittedWorldOracleTests(unittest.TestCase):
                 self.assertNotRegex(value, r'[A-Za-z0-9+/=]{65,}', field_name)
 
     def test_a_fresh_freeze_of_the_shared_store_equals_the_committed_oracle(self):
-        catalog_path = SHARED_STORE_ROOT / 'catalog.json'
-        if not catalog_path.is_file() or sha256_hex(catalog_path.read_bytes()) != self.oracle['catalogSha256']:
-            self.skipTest('junction catalog changed since freeze')
-        self.assertEqual(freeze_world_oracle(SHARED_STORE_ROOT), self.oracle)
+        catalog_path = self.shared_store_root / 'catalog.json'
+        if not catalog_path.is_file():
+            self.skipTest('the shared store has no catalog.json')
+        if sha256_hex(catalog_path.read_bytes()) != self.oracle['catalogSha256']:
+            self.skipTest(stale_committed_oracle_reason(self.oracle))
+        self.assertEqual(freeze_world_oracle(self.shared_store_root), self.oracle)
+
+
+class StaleCommittedOracleSkipTests(unittest.TestCase):
+    def test_a_shared_store_with_another_catalog_skips_the_fresh_freeze_naming_the_oracle_to_refreeze(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        store_root = Path(temporary_directory.name)
+        (store_root / 'catalog.json').write_bytes(json_payload({'models': []}))
+        check = CommittedWorldOracleTests('test_a_fresh_freeze_of_the_shared_store_equals_the_committed_oracle')
+        check.shared_store_root = store_root
+        result = unittest.TestResult()
+        check.run(result)
+        oracle = json.loads(COMMITTED_ORACLE_PATH.read_text(encoding='utf-8'))
+        self.assertEqual((result.failures, result.errors, [reason for _, reason in result.skipped]), ([], [], [stale_committed_oracle_reason(oracle)]))
+        self.assertIn(WORLD_ORACLE_RELATIVE_PATH, result.skipped[0][1])
 
 
 if __name__ == '__main__':

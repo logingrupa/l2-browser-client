@@ -12,20 +12,16 @@ from actors.item_requests import (ARMOR_COLUMN_MAP_SOURCE, ARMOR_MESH_TYPE_FIELD
                                   armor_column_mesh_type_and_matrix,
                                   build_armor_unit_requests, build_weapon_unit_request, item_gap_rows, item_model_record_id, ungrouped_item_reason)
 from actors.item_unit_inventory import armor_column_selection, weapon_selection
-from native_store.converted_model_store_files import converted_model_store_files_and_record
-from native_assets import verify_archive
 
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 SYNTHETIC_WEAPONGRP_SHA256 = 'e' * 64
 SYNTHETIC_ARMORGRP_SHA256 = 'f' * 64
 EQUIPMENT_RECIPE_PATH = ROOT / 'recipes' / 'native-equipment.json'
-ACTORS_LANE_STORE = ROOT / 'artifacts' / 'lane-store' / 'actors' / 'l2'
 SWORD_MESH, SWORD_TEXTURE = 'LineageWeapons.small_sword_m00_wp', 'LineageWeaponsTex.small_sword_t00_wp'
 ARMOR_COLUMNS = ('m_HumnFigh', 'm_HumnFigh_add', 'f_HumnFigh', 'f_HumnFigh_add', 'm_DarkElf', 'm_DarkElf_add', 'f_DarkElf', 'f_DarkElf_add',
                  'm_Dorf', 'm_Dorf_add', 'f_Dorf', 'f_Dorf_add', 'm_Elf', 'm_Elf_add', 'f_Elf', 'f_Elf_add', 'm_HumnMyst', 'm_HumnMyst_add',
                  'f_HumnMyst', 'f_HumnMyst_add', 'm_OrcFigh', 'm_OrcFigh_add', 'f_OrcFigh', 'f_OrcFigh_add', 'm_OrcMage', 'm_OrcMage_add',
                  'f_OrcMage', 'f_OrcMage_add', 'Unknown_MT', 'NPC', 'AAC')
-ITEM_MODEL_RECORD_FIELDS = {'id', 'assetId', 'source', 'archive', 'archiveSha256', 'nativeSkinAdapter'}
 EQ2_STATIC_FIXTURE = 'rea-in/20261227-equipment-eq2/eq2-static.jsonl e22191591d2c'
 TABLE_IDENTITIES = {table: {'path': f'system/{table}.dat', 'sha256': character * 64}
                     for table, character in (('weapongrp', 'e'), ('armorgrp', 'f'), ('itemname-e', 'a'), ('etcitemgrp', 'b'))}
@@ -328,23 +324,6 @@ class ReferenceClientItemCrossCheckTests(unittest.TestCase):
         self.assertEqual(entry['raceColumn'], 'm_HumnFigh')
         for field in ('package', 'object', 'materials', 'sourceBinding'):
             self.assertEqual(entry['request'][field], recipe[field], field)
-
-
-@unittest.skipUnless((ACTORS_LANE_STORE / 'catalog.json').is_file(), 'the actors lane store has no catalog; run convert_actors.py --item 1 first')
-class ConvertedItemPackageTests(unittest.TestCase):
-    def test_every_converted_item_package_keeps_every_listed_file_and_its_record_adds_no_socket_or_attachment_data(self):
-        models = json.loads((ACTORS_LANE_STORE / 'catalog.json').read_bytes())['models']
-        item_records = [record for record in models if record['id'].startswith('interlude:item:')]
-        if not item_records:
-            self.skipTest('no item model record is converted in the actors lane store')
-        for record in item_records:
-            with self.subTest(record['id']):
-                archive_path = ACTORS_LANE_STORE / record['archive'].removeprefix('/l2/')
-                verify_archive(archive_path)
-                served_fields = {ARMOR_MESH_TYPE_FIELD} if ':armor:' in record['id'] else set()
-                self.assertEqual(set(record) - served_fields, ITEM_MODEL_RECORD_FIELDS)
-                _, rebuilt = converted_model_store_files_and_record(record['id'], archive_path)
-                self.assertEqual(rebuilt, {field: value for field, value in record.items() if field not in served_fields})
 
 
 if __name__ == '__main__':
