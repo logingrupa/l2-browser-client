@@ -138,7 +138,8 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private tickPawnMovement(pawnMovement: PawnMovementAnimation, deltaSeconds: number): void {
     const shown = this.showing, yawRadians = pawnMovement.yawRadians(), clock = this.actor.clock();
-    const channel = { clip: clock.clip, rate: this.actor.playRate, completed: clock.completed, isLoadedClip: this.isLoadedClip };
+    const channel = { clip: clock.clip, rate: this.actor.playRate, elapsedSeconds: clock.elapsedSeconds, completed: clock.completed,
+      isLoadedClip: this.isLoadedClip };
     if (!isPawnMovementState(shown)) {
       this.applyPawnChannelRequest(pawnMovement.animation.tickKeepingActionClip({ deltaSeconds, yawRadians, moving: this.requested === "run", channel }),
         this.movementStateOfRequestedState());
@@ -199,7 +200,11 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   setState(state: AnimationState, retrigger = false): void {
     if (state === this.requested && !retrigger) return;
-    this.requested = state; if (!this.dead) this.show(state);
+    this.requested = state;
+    if (!this.dead) this.show(state);
+    else if (this.pawnMovement && isPawnMovementState(this.showing) && isPawnMovementState(state)) {
+      this.keepShowingCurrentSequence(this.movementStateOfRequestedState());
+    }
   }
   showProfileDeathClipWhenDeadFlagChanges(): void {
     const dead = this.dead;

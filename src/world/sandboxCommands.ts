@@ -126,7 +126,7 @@ export function isCastableSkillCommand(command: CastSkillCommand): boolean {
   return isLineageIdentifier(command.skillId) && Number.isSafeInteger(command.level) && command.level >= 1;
 }
 
-export type SandboxDeadEntityIds = ReadonlySet<string>;
+type SandboxDeadEntityIds = ReadonlySet<string>;
 
 export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, deadEntityIds: SandboxDeadEntityIds, command: CastSkillCommand,
   hitTimeMilliseconds: number): WorldEvent | null {

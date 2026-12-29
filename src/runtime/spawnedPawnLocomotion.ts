@@ -1,6 +1,6 @@
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation, type PawnLocomotionAnimationInspection } from "../animation/pawnLocomotionAnimation";
 import { requireServedPawnSpeedRate } from "../animation/servedPawnSpeedRate";
-import { spawnedPawnHandlerStopsUnportedGap } from "../animation/pawnWaitTypeNamedGaps";
+import { npcMoveWhileDeadUntracedGap, spawnedPawnHandlerStopsUnportedGap } from "../animation/pawnWaitTypeNamedGaps";
 import { charInfoRunByteUntracedGap, spawnedNpcLocomotionUnportedGap, spawnedPawnMoveRecordUnservedGap, type PawnLocomotionNamedGap } from "../animation/pawnLocomotionNamedGaps";
 import type { PawnDeadFlag, SpawnedPawnAnimationInputs } from "../assets/native/NativeCharacterVisual";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
@@ -55,7 +55,7 @@ const spawnedPawnHandlerStopsUnported: PawnHandlerStops = { stopMove() {}, stopN
 
 function inspectSpawnedPawn(entityId: string, spawned: SpawnedPawn): SpawnedPawnLocomotionInspection {
   if (spawned.pawn === "npc") return { entityId, pawn: "npc", namedGaps: [spawnedNpcLocomotionUnportedGap,
-    spawnedPawnMoveRecordUnservedGap, spawnedPawnHandlerStopsUnportedGap] };
+    spawnedPawnMoveRecordUnservedGap, spawnedPawnHandlerStopsUnportedGap, npcMoveWhileDeadUntracedGap] };
   const locomotion = spawned.character.locomotion?.inspection() ?? null;
   return { entityId, pawn: "character", weaponType: spawned.character.weaponType.current(), locomotion,
     namedGaps: [...(locomotion?.namedGaps ?? []), charInfoRunByteUntracedGap, spawnedPawnMoveRecordUnservedGap, spawnedPawnHandlerStopsUnportedGap] };

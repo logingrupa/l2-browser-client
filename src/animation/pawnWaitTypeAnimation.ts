@@ -1,6 +1,7 @@
 import type { NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
 import {
-  fakeDeathWaitType, refuseUnlistedLocomotionClip, selectWeaponTypeSequence, sittingWaitType, standingWaitAnimationReasonPrefix, standingWaitType,
+  fakeDeathWaitType, refuseUnlistedLocomotionClip, selectCurrentWaitAnimation, selectWeaponTypeSequence, sittingWaitType, standingWaitAnimationReasonPrefix,
+  standingWaitType,
   type PawnControllerWaitType, type PawnCurrentWaitInputs, type PawnLocomotionAnimationChoice,
 } from "../assets/native/pawnLocomotionAnimationSelection";
 import { pawnPlayAnimSequenceOfKey } from "../assets/native/pawnPlayAnimSequence";
@@ -10,13 +11,13 @@ import type { ActorClipPacing } from "./actorClipPlayback";
 import type { PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 import { pacingAtRate, pawnStateChangeTweenSeconds, type PawnAnimationRate } from "./pawnMovementAnimationRates";
 import {
-  pawnWaitTypeStandingGaps, sitStandAnimRateUnservedGap, waitAnimationClipUnresolvedGap, waitPoseAnswers,
+  pawnWaitTypeStandingGaps, sitDeathRw3Answers, sitStandAnimRateUnservedGap, waitAnimationClipUnresolvedGap, waitPoseAnswers,
 } from "./pawnWaitTypeNamedGaps";
 
 const playOnceUpdateMovementAnimType = 1;
 const clearedUpdateMovementAnimType = 0;
 
-export type PawnPlayOnceUpdateMovementAnimType = typeof playOnceUpdateMovementAnimType;
+type PawnPlayOnceUpdateMovementAnimType = typeof playOnceUpdateMovementAnimType;
 export type PawnUpdateMovementAnimType = typeof clearedUpdateMovementAnimType | PawnPlayOnceUpdateMovementAnimType;
 
 export interface PawnPlayOnceRequest {
@@ -39,7 +40,7 @@ export const onChangeWaitTypeArgumentOfChange: Readonly<Record<PawnWaitType, num
 export type PawnWaitTypeTrigger = PawnWaitType | "die" | "revive";
 type WaitTypeTransitionFamily = "SitAnimName" | "StandAnimName" | "DeathAnimName" | "DeathStandAnimName";
 
-export interface PawnWaitTypeTransition {
+interface PawnWaitTypeTransition {
   readonly trigger: PawnWaitTypeTrigger;
   readonly choice: PawnLocomotionAnimationChoice;
   readonly request: PawnPlayOnceRequest | null;
@@ -62,6 +63,7 @@ export interface PawnWaitTypeAnimation {
   isDead(): boolean;
   currentWaitInputs(combatStance: boolean): PawnCurrentWaitInputs;
   skipsStandingMovementUpdate(): boolean;
+  liesOnDeathWaitPastFirstFrame(clip: string | null, elapsedSeconds: number): boolean;
   clearUpdateMovementAnimGate(): void;
   takePendingTransition(isLoadedClip: (clip: string) => boolean): PawnWaitTypeTransition | null;
   inspection(): PawnWaitTypeInspection;
@@ -83,6 +85,10 @@ interface PendingTransition {
 export const deathAnimationRate: PawnAnimationRate = { status: "served", rate: 1 };
 export const sitAndStandAnimationRate: PawnAnimationRate = { status: "unserved", missingInputs: [sitStandAnimRateUnservedGap.name] };
 
+export const playWaitingAnimateStandingSource = "Pawn.AnimEnd on channel 0 calls PlayWaiting, which reaches LineagePawn.AnimateStanding: "
+  + "LoopIfNeeded(GetCurWaitAnimName(), 1.0, 0.2), literals in LineageWarrior.u with the 0.2 at AnimateStanding payload offset 60; UpdateMovementAnimation "
+  + `then sets the channel rate to +0x6b4, so the wait runs at +0x6b4 (${sitDeathRw3Answers} q4.json db737980, q7.json 63367f8b).`;
+
 const pawnWaitTypeSource = `${onChangeWaitTypeHandler} (user, type, location) returns when type equals WaitType (Controller +0x435); type 0 plays `
   + "SitAnimName[w] at GetSitAnimRate() and sets 0, type 1 plays StandAnimName[w] at GetStandAnimRate() and sets 1 only from WaitType 0 (0x1049bd8c), "
   + `type 2 plays GetDeathAnimName() at +0x6b4 and sets 2, type 3 plays DeathStandAnimName[w] at +0x6b4 and sets 1 from any WaitType. ${onDieHandler} `
@@ -91,8 +97,12 @@ const pawnWaitTypeSource = `${onChangeWaitTypeHandler} (user, type, location) re
   + "transition is PlayAnim(0, name, rate, tween float 0.1 at 0x1089df54 (fld 0x1049bc2a), loop 0, update type 1). APawn::PlayAnim 0x106a7c40 sets "
   + "UpdateMovementAnimType +0x710 and bUpdateMovementAnim +0x70c bit 0 from its last argument and clears both when the play fails; a standing pawn "
   + "with the gate set skips UpdateMovementAnimation. Pawn.AnimEnd on channel 0 calls PlayWaiting and clears both when the type is 1 or 2. An "
-  + "accepted move sets WaitType 0, 2 or 4 back to 1 with no Stand clip (pose-sequence events 16 to 19). GetCurWaitAnimName reads WaitType and "
-  + `bDead (rw2_scan.txt:87,89): DeathWait[w] when dead or at WaitType 2, SitWait[w] at WaitType 0 (${waitPoseAnswers}).`;
+  + `accepted move sets WaitType 0, 2 or 4 back to 1 with no Stand clip (pose-sequence events 16 to 19; ${waitPoseAnswers}). GetCurWaitAnimName `
+  + "0x10617200 checks bDead first: DeathWait[w] when dead or at WaitType 2, SitWait[w] at WaitType 0; GetDeathAnimName 0x10614b70 gives a player "
+  + `Death[w] at every WaitType (${sitDeathRw3Answers} q1.json f388d0c2). CheckSameAnim 0x1062a250 sets bSameAnim while a player lies on `
+  + "DeathWait past frame 0, dead or at WaitType 2, and UpdateMovementAnimation then returns at once, so a dead player neither turns nor runs "
+  + "(q3.json 49298ae8). "
+  + playWaitingAnimateStandingSource;
 
 export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOptions): PawnWaitTypeAnimation {
   let waitType: PawnControllerWaitType = standingWaitType, dead = false;
@@ -126,6 +136,11 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
     isDead: () => dead,
     currentWaitInputs: combatStance => ({ combatStance, waitType, dead }),
     skipsStandingMovementUpdate: () => updateMovementAnimType !== clearedUpdateMovementAnimType,
+    liesOnDeathWaitPastFirstFrame(clip, elapsedSeconds) {
+      if (pending !== null || (!dead && waitType !== fakeDeathWaitType)) return false;
+      const deathWait = selectCurrentWaitAnimation(options.weaponType(), options.families(), { combatStance: false, waitType, dead });
+      return deathWait.status === "play" && deathWait.clip === clip && elapsedSeconds > 0;
+    },
     clearUpdateMovementAnimGate() { updateMovementAnimType = clearedUpdateMovementAnimType; },
     takePendingTransition(isLoadedClip) {
       if (pending === null) return null;

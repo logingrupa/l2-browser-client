@@ -16,7 +16,7 @@ const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocu
 const servedFMagicPackageWithoutFamilies = { manifest: { id: "interlude:assembly:character-9" } as AssetPackage["manifest"], files: new Map() } as AssetPackage;
 const locomotionClips = { walkClip: "Walk_Hand_MFighter", runClip: "Run_Hand_MFighter", walkSource: "footstep-pair", reason: null } as const;
 const stationaryTick = (clip: string, completed = false): PawnMovementTick => ({ deltaSeconds: .1, yawRadians: 0,
-  channel: { clip, rate: 1, completed, isLoadedClip: () => true } });
+  channel: { clip, rate: 1, elapsedSeconds: 0, completed, isLoadedClip: () => true } });
 
 function variablesOf(pawnPackage: AssetPackage, weaponType: () => WeaponAnimTypeRead | null) {
   const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage, weaponType, runStart: () => npcRunsFromFirstTick });
@@ -70,10 +70,11 @@ describe("pawn locomotion developer sheet variables", () => {
     const { value, rows } = variablesOf(servedWaitPosePackage, () => ({ status: "resolved", weaponType: 0 }));
     expect(value("movement.clipRate").split("; ").slice(4)).toEqual(["sit and stand source rate (unserved: pawn-sit-stand-anim-rate-unserved)",
       "death 1", "fake death, fake death end and Rebirth source rate (unserved: move-multiplier-unserved)",
-      "PlayWaiting source rate (unserved: pawn-play-waiting-rate-scale-unresolved)"]);
+      "PlayWaiting 1, then wait"]);
     const clipRateSource = rows.find(row => row.name === "movement.clipRate")!.source;
     expect(clipRateSource).toContain("OnChangeWaitType 0x1049bbc0 plays SitAnimName[w] at GetSitAnimRate()");
     expect(clipRateSource).toContain("OnDie 0x10490b50 plays its death clip at 1.0 (fld1 0x10490c26) and OnRevive 0x10491260");
+    expect(clipRateSource).toContain("LineagePawn.AnimateStanding: LoopIfNeeded(GetCurWaitAnimName(), 1.0, 0.2)");
   });
 
   it("lists the run and wait families gaps for a package that serves no animation families", () => {

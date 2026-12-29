@@ -38,11 +38,11 @@ function transitionTriggerText(trigger: PawnWaitTypeTrigger | null): string {
   return trigger === null ? "" : ` after ${trigger}`;
 }
 
-export function waitTypeText({ waitPose }: PawnLocomotionAnimationInspection): string {
+function waitTypeText({ waitPose }: PawnLocomotionAnimationInspection): string {
   return `${waitPose.waitType} (${waitTypeNames[waitPose.waitType]})`;
 }
 
-export function waitPoseClipText({ lastPlayed, waitTypeTransition, playWaiting, standingWait, waitPose }: PawnLocomotionAnimationInspection): string {
+function waitPoseClipText({ lastPlayed, waitTypeTransition, playWaiting, standingWait, waitPose }: PawnLocomotionAnimationInspection): string {
   return `transition ${lastPlayedLocomotionClipText(lastPlayed.waitTypeTransition, waitTypeTransition)}${transitionTriggerText(waitPose.lastTrigger)}; `
     + `PlayWaiting ${lastPlayedLocomotionClipText(lastPlayed.playWaiting, playWaiting)}; `
     + `wait ${lastPlayedLocomotionClipText(lastPlayed.standingWait, standingWait)}`;

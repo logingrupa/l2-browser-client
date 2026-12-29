@@ -75,6 +75,30 @@ describe("wait pose transitions on the local player's native character", () => {
       waitPoseRw2.reviveWait.clip]);
   });
 
+  it("dies while running on Death, then DeathWait, and revives on Rebirth, then Wait, after the stop move sets the pawn idle", () => {
+    visual.animation.update(0);
+    visual.animation.setState("run");
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", looping: true });
+    locomotion.die();
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.die.clip, frame: 0, looping: false });
+    visual.animation.setState("idle");
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.die.clip, looping: false });
+    visual.animation.update(secondsPastTweenedFixtureClip);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
+    visual.animation.update(.5);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
+    locomotion.revive();
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.revive.clip, frame: 0, looping: false });
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.revive.clip, looping: false });
+    visual.animation.update(secondsPastTweenedFixtureClip);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.reviveWait.clip, looping: true });
+  });
+
   it("retires the construction clip gap when the death clip is the first clip that takes channel 0", () => {
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("pawn-construction-clip-profile-wait-index-zero");
     locomotion.die();
@@ -102,13 +126,13 @@ describe("wait pose transitions on the local player's native character", () => {
     expect(locomotion.inspection().lastPlayed.playWaiting).toEqual({ key: "SitWaitAnimName[0]", clip: waitPoseRw2.sitWait.clip });
   });
 
-  it("refuses attack, preview and run on a corpse until it revives", () => {
+  it("refuses attack, preview and run on a corpse lying on DeathWait past frame 0 until it revives", () => {
     visual.animation.update(0);
     locomotion.die();
     visual.animation.update(0);
     visual.animation.update(secondsPastTweenedFixtureClip);
     visual.animation.setState("attack");
-    visual.animation.update(.1);
+    visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
     expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null }))
       .toBe("Revive the character to preview its clips.");

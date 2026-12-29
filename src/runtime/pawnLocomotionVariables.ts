@@ -1,7 +1,9 @@
 import { playWaitingRate, type PawnLocomotionAnimation, type PawnLocomotionAnimationInspection } from "../animation/pawnLocomotionAnimation";
 import { runWalkRateAnswers } from "../animation/pawnLocomotionNamedGaps";
 import { pawnAnimationRateText } from "../animation/pawnMovementAnimationRates";
-import { deathAnimationRate, onChangeWaitTypeHandler, onDieHandler, onReviveHandler, sitAndStandAnimationRate } from "../animation/pawnWaitTypeAnimation";
+import {
+  deathAnimationRate, onChangeWaitTypeHandler, onDieHandler, onReviveHandler, playWaitingAnimateStandingSource, sitAndStandAnimationRate,
+} from "../animation/pawnWaitTypeAnimation";
 import type { NativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import { describePawnRunStart, pawnRunStartSource } from "../scene/world/movement/core/pawnRunStart";
 import type { VariableInfo } from "../ui/devSheet/types";
@@ -15,7 +17,7 @@ function pawnClipRatesText({ rates }: PawnLocomotionAnimationInspection): string
   return `run ${pawnAnimationRateText(rates.run)}; walk ${pawnAnimationRateText(rates.walk)}; wait ${pawnAnimationRateText(rates.wait)}; `
     + `turn ${pawnAnimationRateText(rates.turn)}; sit and stand ${pawnAnimationRateText(sitAndStandAnimationRate)}; `
     + `death ${pawnAnimationRateText(deathAnimationRate)}; fake death, fake death end and Rebirth ${pawnAnimationRateText(rates.poseTransition)}; `
-    + `PlayWaiting ${pawnAnimationRateText(playWaitingRate)}`;
+    + `PlayWaiting ${pawnAnimationRateText(playWaitingRate)}, then wait`;
 }
 
 const pawnClipRateSource = "UpdateMovementAnimation 0x10624cc0 (rea-in/20261204-run-wait-rw1 q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229; "
@@ -24,8 +26,7 @@ const pawnClipRateSource = "UpdateMovementAnimation 0x10624cc0 (rea-in/20261204-
   + "come from the served profile animationRates; moveMultiplier is pawn +0x6b4, copied from the server's UserInfo User +0x1c4; a missing input plays the source rate. "
   + `${onChangeWaitTypeHandler} plays SitAnimName[w] at GetSitAnimRate() and StandAnimName[w] at GetStandAnimRate() (SitAnimRate and StandAnimRate `
   + `per mesh type, not served), the fake death clip and DeathStandAnimName[w] at +0x6b4; ${onDieHandler} plays its death clip at 1.0 (fld1 `
-  + `0x10490c26) and ${onReviveHandler} plays DeathStandAnimName[w] at +0x6b4; PlayWaiting at AnimEnd on channel 0 loops at rate 1 (pose-sequence `
-  + "events 4, 9, 27 and 32), every transition with tween 0.1 and PlayWaiting with tween 0.2.";
+  + `0x10490c26) and ${onReviveHandler} plays DeathStandAnimName[w] at +0x6b4, every transition with tween 0.1. ${playWaitingAnimateStandingSource}`;
 
 const walkGaitSourceText: Readonly<Record<NonNullable<NativeLocomotionClips["walkSource"]>, string>> = {
   "profile-alias": "the profile walk alias (no null-Sound walk and run notify rows for this character: walking is silent)",

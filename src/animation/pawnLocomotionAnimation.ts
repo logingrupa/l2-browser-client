@@ -22,7 +22,6 @@ import {
   ordinaryGroundWaitTweenSeconds, pacingAtRate, pawnMovementAnimationRates, pawnStateChangeTweenSeconds, playWaitingTweenSeconds,
   type PawnAnimationRate, type PawnMovementAnimationRates,
 } from "./pawnMovementAnimationRates";
-import { playWaitingRateScaleUnresolvedGap } from "./pawnWaitTypeNamedGaps";
 import { createPawnWaitTypeAnimation, type PawnPlayOnceRequest, type PawnWaitTypeAnimation, type PawnWaitTypeInspection } from "./pawnWaitTypeAnimation";
 
 const stationaryTurnHeadingUnitsPerMillisecond = 1;
@@ -46,6 +45,7 @@ const pawnLocomotionSelectionSource = "UpdateMovementAnimation 0x10624cc0 runs e
 export interface PawnChannelZero {
   readonly clip: string | null;
   readonly rate: number;
+  readonly elapsedSeconds: number;
   readonly completed: boolean;
   isLoadedClip(clip: string): boolean;
 }
@@ -130,7 +130,7 @@ export interface PawnLocomotionAnimationOptions {
 }
 
 const keepChannel: PawnChannelRequest = { kind: "keep" };
-export const playWaitingRate: PawnAnimationRate = { status: "unserved", missingInputs: [playWaitingRateScaleUnresolvedGap.name] };
+export const playWaitingRate: PawnAnimationRate = { status: "served", rate: 1 };
 
 function requestRateChange(rate: PawnAnimationRate, channelRate: number): PawnChannelRequest {
   return rate.status === "served" && rate.rate !== channelRate ? { kind: "set-rate", rate: rate.rate } : keepChannel;
@@ -152,7 +152,7 @@ function playWaitingThenMovementUpdate(waiting: PawnLoopPlayRequest | null, move
 }
 
 function channelAfterPlayWaiting(channel: PawnChannelZero, waiting: PawnLoopPlayRequest | null): PawnChannelZero {
-  return waiting === null ? channel : { ...channel, clip: waiting.clip, rate: waiting.pacing.rate, completed: false };
+  return waiting === null ? channel : { ...channel, clip: waiting.clip, rate: waiting.pacing.rate, elapsedSeconds: 0, completed: false };
 }
 
 function headingUnitsPerMillisecond(yawChangeRadians: number, deltaSeconds: number): number {
@@ -228,6 +228,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     waitTypeTransition = noteChannelZeroSelection("waitTypeTransition", transition.choice);
     return transition.request;
   };
+  const holdsSameAnim = (channel: PawnChannelZero) => !channel.completed && waitPose.liesOnDeathWaitPastFirstFrame(channel.clip, channel.elapsedSeconds);
   const tickChannelZero = <Tick extends PawnMovementTick>(tick: Tick, moving: boolean,
     updateMovement: (tick: Tick) => PawnChannelRequest): PawnChannelRequest => {
     const waiting = tick.channel.completed ? runAnimEndOnChannelZero(tick.channel) : null;
@@ -241,11 +242,13 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   };
   return {
     tickStationary(tick) {
+      if (holdsSameAnim(tick.channel)) return keepChannel;
       const request = tickChannelZero(tick, false, tickStationaryChannel);
       elapsedMoveSeconds = 0; savedYawRadians = tick.yawRadians;
       return request;
     },
     tickMoving(tick) {
+      if (holdsSameAnim(tick.channel)) return keepChannel;
       elapsedMoveSeconds = Math.fround(elapsedMoveSeconds + tick.deltaSeconds); savedYawRadians = tick.yawRadians;
       return tickChannelZero(tick, true, tickMovingChannel);
     },

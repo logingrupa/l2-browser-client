@@ -219,7 +219,8 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run });
     expect(spawned.inspection()).toEqual([{ entityId: spawnedNpc.id, pawn: "npc", namedGaps: [
       expect.objectContaining({ name: "pawn-locomotion-spawned-pawns-unported" }), expect.objectContaining({ name: "spawned-pawn-move-record-unserved" }),
-      expect.objectContaining({ name: "spawned-pawn-handler-stops-unported" })] }]);
+      expect.objectContaining({ name: "spawned-pawn-handler-stops-unported" }), expect.objectContaining({ name: "npc-move-while-dead-untraced",
+        detail: expect.stringContaining("CheckSameAnim 0x1062a250 skips NPCs (bNpc)") })] }]);
     expect(() => spawned.locomotionOfPawn(spawnedNpc.id, characterPackage, undefined)).toThrow(/did not spawn through the adapter as a character/);
     adapter.emit({ type: "despawn", entityId: spawnedNpc.id });
     expect(spawned.inspection()).toEqual([]);
