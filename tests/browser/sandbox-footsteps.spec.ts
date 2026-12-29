@@ -3,6 +3,7 @@ import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sour
 import { stepSoundBanksSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
 import type { NativeFootstepDispatch } from "../../src/audio/nativeFootstepPreview";
 import { desktopViewport } from "./browserViewports";
+import { footstepRowsAddedSince, woodStairLegFromServedWestEdgeToCaptureRow38 } from "./support/woodStairFootstepLeg";
 
 interface ServedRecord { readonly id: string; readonly manifest: string }
 interface ServedTileResource { readonly kind: string; readonly manifest: string }
@@ -14,7 +15,7 @@ const walkLegCount = 6;
 const servedNotifyGain = Math.fround(250 / 255);
 const servedNotifyRadius = 30;
 const woodStairPlacementId = "interlude:20_20.StaticMeshActor1910";
-const woodStairLocationsOfCaptureRows37And38: readonly SourcePosition[] = [{ x: 11070.576171875, y: 95368, z: -3059 }, { x: 11091.162109375, y: 95368, z: -3059.999267578125 }];
+const woodStairLocations: readonly SourcePosition[] = [woodStairLegFromServedWestEdgeToCaptureRow38.start, woodStairLegFromServedWestEdgeToCaptureRow38.end];
 const bspLocationsOfCaptureRows61And63: readonly SourcePosition[] = [{ x: 8975.33984375, y: 78592, z: -2592.706787109375 }, { x: 9080.1494140625, y: 78592, z: -2586.85791015625 }];
 const woodStepSound = /^stepsound\.wood\.(wood_walk_01|wood_walk_03)$/i;
 const stoneHardWalkSound = /^StepSound\.Stone_Hard\.Stone_Hard_Walk_0[123]$/;
@@ -61,11 +62,11 @@ async function stepBetween(page: Page, gait: typeof gaitsServedRunFirst[number],
   }, { mode: gait, start: locations[0]! });
   await expect.poll(async () => (await footstepState(page)).floor !== null, { timeout: footstepTimeout }).toBe(true);
   for (let leg = 1; leg <= walkLegCount; leg += 1) {
-    const feet = (await footstepState(page)).feet!;
+    const { feet, recent: rowsBeforeLeg } = await footstepState(page);
     const target = locations[leg % locations.length]!;
-    await page.evaluate(position => window.__nativeSlice!.dispatch({ type: "move-local", position }), sourcePositionToWorld({ ...target, z: feet.z }));
+    await page.evaluate(position => window.__nativeSlice!.dispatch({ type: "move-local", position }), sourcePositionToWorld({ ...target, z: feet!.z }));
     await expect.poll(async () => (await footstepState(page)).moving, { timeout: footstepTimeout }).toBe(false);
-    const found = (await footstepState(page)).recent.find(row => row.mode === "auto" && row.gait === gait && row.context?.base.startsWith(baseLabel));
+    const found = footstepRowsAddedSince(rowsBeforeLeg, (await footstepState(page)).recent).find(row => row.mode === "auto" && row.gait === gait && row.context?.base.startsWith(baseLabel));
     if (found) return found;
   }
   throw new Error(`no ${gait} footstep on ${baseLabel} within ${walkLegCount} legs: ${JSON.stringify((await footstepState(page)).recent.slice(-3))}`);
@@ -82,7 +83,7 @@ test.describe("desktop", () => {
     await openTile(page, pageErrors);
     expect((await footstepState(page)).gaps).toContain(stepSoundBanksSourceGap.gap);
     for (const gait of gaitsServedRunFirst) {
-      const wood = await stepBetween(page, gait, woodStairLocationsOfCaptureRows37And38, woodStairPlacementId);
+      const wood = await stepBetween(page, gait, woodStairLocations, woodStairPlacementId);
       expect(wood).toMatchObject({ gaitSource: "movement-state", branch: "base", reason: "played", accepted: true, random: { value: 100 } });
       expect(wood.plays).toHaveLength(1);
       expect(wood.plays[0]!.name).toMatch(woodStepSound);
