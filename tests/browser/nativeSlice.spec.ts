@@ -234,8 +234,8 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   expect((await entity(page)).playback).toMatchObject({ activeClip: sandbox.clips.attack, frame: 0, looping: false });
   await page.getByRole("button", { name: "Idle", exact: true }).click();
   await page.getByTestId("dev-tab-combat").click();
-  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "set-health", entityId: id, health: 100 }), targetId);
-  expect((await entity(page, targetId)).playback?.activeClip).toBe("Wait");
+  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "revive", entityId: id }), targetId);
+  await expect.poll(async () => (await entity(page, targetId)).playback?.activeClip).toBe("Wait");
   await page.getByTestId("dev-sheet-toggle").click();
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "native-desktop.png") });
