@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "kind": "native-placement-audio-properties",
+  "copiedFrom": {
+    "commit": "30a619c9c0fd56a16e2fc3dfc34882119984ae74",
+    "recipe": "the 20_20 placement audio bundle recipe retired by plan 75",
+    "blocks": ["properties", "supportingEvidence"]
+  },
+  "properties": [
+    "StepSound_1",
+    "StepSound_2",
+    "StepSound_3"
+  ],
+  "supportingEvidence": [
+    {
+      "path": "artifacts/native-parity/research/world-expanded/map-section/native-defaults/Engine.StaticMeshActor.uc",
+      "bytes": 898,
+      "sha256": "36a978b05af6332b193e037a741112f95771c8446527c614cb6e9080141cb989"
+    }
+  ]
+}

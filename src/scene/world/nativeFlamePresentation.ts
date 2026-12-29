@@ -303,6 +303,7 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
       return result;
     }
 
+    if (section.manifest.kind === "native-tile-runtime") return result;
     const models = section.manifest.models.filter(model => isNativeFlameIdentity(model.id, model.sourceObject));
     if (!models.length) return result;
     requireValue(models.length === 1 && models[0]!.id === nativeFlameModelId && models[0]!.sourceObject === nativeFlameSourceMesh, "model identity is missing or duplicated.");

@@ -3,7 +3,7 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { NativeSectionManifest } from "./nativeSectionManifest";
 
-export function attachNativeBspSupport(manifest: NativeSectionManifest,
+export function attachNativeBspSupport(manifest: Pick<NativeSectionManifest, "bsp" | "placements" | "unsupportedRuntimeMaterials">,
   placements: ReadonlyMap<string, TransformNode>, bspMeshes: readonly AbstractMesh[]) {
   const selected = new Set<AbstractMesh>(bspMeshes);
   const required = new Set((manifest.bsp ?? []).flatMap(record => record.supportPlacementIds));

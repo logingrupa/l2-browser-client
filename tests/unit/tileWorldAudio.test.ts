@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadNativeWorldAudio, nativeAmbientEmitterFields, noTileAudioResourcesReason, readNativeWorldAudioRecords } from "../../src/assets/native/loadNativeWorldAudio";
+import { loadNativeWorldAudio, nativeAmbientEmitterFields, noTileAudioResourcesReason, placementSlotStatusesAbsentReason, readNativeWorldAudioRecords }
+  from "../../src/assets/native/loadNativeWorldAudio";
 import { readSelectedTileWorldAudioRecords } from "../../src/assets/native/readSelectedTileWorldAudio";
 import { WorldAudioMixer } from "../../src/audio/WorldAudioMixer";
 import { attachWorldAudioControls } from "../../src/audio/worldAudioControls";
@@ -28,11 +29,21 @@ const musicManifest = () => ({ schemaVersion: 1, kind: "native-map-music", tileI
     worldPlanes: [[-1, 0, 0, 0], [1, 0, 0, 10], [0, -1, 0, 0], [0, 1, 0, 10], [0, 0, -1, 0], [0, 0, 1, 10]],
     worldBounds: { min: [0, 0, 0], max: [10, 10, 10] }, tracks: ["music:D03_F"] }] });
 
-const placementManifest = (placementSounds: (string | null)[] = ["stepsound.wood.wood_walk_01", null, null]) => ({ schemaVersion: 1,
+const placementManifest = (placementSounds: (string | null)[] = ["stepsound.wood.wood_walk_01", null, null],
+  placements: Record<string, unknown>[] = [{ placementId: "interlude:00_00.StaticMeshActor930", sounds: placementSounds }]) => ({ schemaVersion: 1,
   kind: "native-tile-placement-audio", tileId: fixtureTileId, source: { map: { path: tileMapPath } },
   properties: ["StepSound_1", "StepSound_2", "StepSound_3"], sounds: [waveRow("stepsound.wood.wood_walk_01")],
-  placements: [{ placementId: "interlude:00_00.StaticMeshActor930", sounds: placementSounds }],
+  placements,
   limits: ["StepSound references are bound per placement as authored; automatic surface footstep playback is not established."], gaps: [] });
+
+const omittedSlot = (field: string) => ({ status: "omitted", classDefault: { field, value: null, provenance: "ue-zero", declaringClass: "Engine.Actor" } });
+const unresolvedSlot = { status: "unresolved", reference: "StepSound.Stone.missing", reason: "sound-identity-unresolved" };
+const placementWithSlots = (slots: unknown[], sounds: (string | null)[] = ["stepsound.wood.wood_walk_01", null, null]) =>
+  ({ placementId: "interlude:00_00.StaticMeshActor930", sounds, slots });
+const loadPlacementAudio = async (placements: Record<string, unknown>[]) => {
+  tileAudioStore([placementManifest(undefined, placements)]);
+  return loadNativeWorldAudio(await readNativeWorldAudioRecords(signal()), signal());
+};
 
 function fixtureTileManifestRekeyedTo(tileId: string): Record<string, unknown> {
   return JSON.parse(new TextDecoder().decode(readFixtureTileFiles().tile.bytes).replaceAll(fixtureTileId, tileId)) as Record<string, unknown>;
@@ -97,10 +108,43 @@ describe("tile world-audio loading", () => {
     const loaded = await loadNativeWorldAudio(await readNativeWorldAudioRecords(signal()), signal());
     const placementAudio = loaded.placementAudio!;
     expect(placementAudio).toMatchObject({ sourceMap: tileMapPath, properties: ["StepSound_1", "StepSound_2", "StepSound_3"],
-      placements: [{ placementId: "interlude:00_00.StaticMeshActor930", sounds: ["stepsound.wood.wood_walk_01", null, null] }] });
+      placements: [{ placementId: "interlude:00_00.StaticMeshActor930", sounds: ["stepsound.wood.wood_walk_01", null, null], slots: null }],
+      slotStatusGap: placementSlotStatusesAbsentReason });
     expect(placementAudio.sounds.get("stepsound.wood.wood_walk_01")).toMatchObject({ file: `audio/${waveSha256}.wav`, sha256: waveSha256 });
     expect([...await placementAudio.fetchSound("stepsound.wood.wood_walk_01", signal())]).toEqual([...wave]);
     expect([loaded.music, loaded.ambience]).toEqual([null, null]);
+  });
+
+  it("keeps a declared null, an omitted slot and an unresolved slot distinct while the declared sound stays bound", async () => {
+    const declaredNullAndOmitted = placementWithSlots([{ status: "source-declared" }, { status: "explicit-null" }, omittedSlot("StepSound_3")]);
+    const unresolved = { ...placementWithSlots([{ status: "explicit-null" }, unresolvedSlot, omittedSlot("StepSound_3")], [null, null, null]),
+      placementId: "interlude:00_00.StaticMeshActor931" };
+    const placementAudio = (await loadPlacementAudio([declaredNullAndOmitted, unresolved])).placementAudio!;
+    expect(placementAudio.slotStatusGap).toBeNull();
+    expect(placementAudio.placements.map(placement => placement.sounds)).toEqual([["stepsound.wood.wood_walk_01", null, null], [null, null, null]]);
+    expect(placementAudio.placements.map(placement => placement.slots)).toEqual([
+      [{ status: "source-declared" }, { status: "explicit-null" }, omittedSlot("StepSound_3")],
+      [{ status: "explicit-null" }, unresolvedSlot, omittedSlot("StepSound_3")]]);
+  });
+
+  it("refuses a malformed slot status, partial slot statuses and a slot that disagrees with its bound sound or property or names an unknown class default provenance", async () => {
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "declared-null" }, { status: "explicit-null" }])]))
+      .rejects.toThrow("invalid placement slot status");
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "explicit-null" }])]))
+      .rejects.toThrow("placement slots differ from the properties");
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "explicit-null" }, { status: "explicit-null" }, { status: "explicit-null" }])]))
+      .rejects.toThrow("differs from its bound sound");
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "explicit-null", reference: null }, { status: "explicit-null" }])]))
+      .rejects.toThrow("invalid placement slot fields");
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, omittedSlot("StepSound_1"), { status: "explicit-null" }])]))
+      .rejects.toThrow("class default differs from its property");
+    const guessedProvenanceSlot = { status: "omitted", classDefault: { ...omittedSlot("StepSound_2").classDefault, provenance: "guessed" } };
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, guessedProvenanceSlot, { status: "explicit-null" }])]))
+      .rejects.toThrow("invalid placement slot class default provenance");
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "unresolved", reference: null }, { status: "explicit-null" }])]))
+      .rejects.toThrow("invalid placement slot fields");
+    await expect(loadPlacementAudio([placementWithSlots([{ status: "source-declared" }, { status: "explicit-null" }, { status: "explicit-null" }]),
+      { placementId: "interlude:00_00.StaticMeshActor931", sounds: [null, null, null] }])).rejects.toThrow("placement slot statuses are partial");
   });
 
   it("loads a selected tile without world-audio resources as silent with its reason", async () => {

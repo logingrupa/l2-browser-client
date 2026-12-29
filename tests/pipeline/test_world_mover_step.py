@@ -19,6 +19,7 @@ from native_store.converted_model_store_files import stored_archive_model_glb_by
 from native_store.gap_rows import load_gap_reason_patterns, validate_gap_row
 from native_store.tile_manifest_validation import TileManifestError, load_tile_manifest_vocabulary, validate_tile_manifest
 from support.converted_model_fixture import converted_model_archive, converted_model_glb
+from support.served_tile_oracle import served_tile_movers_frozen_in_the_oracle
 from world.mover_class_defaults import MoverDefaults, qualified_classes
 from world.mover_records import (MOVER_UNSUPPORTED_TOKENS, MoverUnsupportedError, endpoint_matrix, endpoint_source_rows, indexed_properties,
                                  is_rigid_rows, mover_mesh, non_rigid_key_token, qualified_motion, resolved_field)
@@ -30,8 +31,6 @@ from world.tile_manifest_step import PENDING_TILE_STEPS, pending_steps_after_sea
 
 TILE_ID = '00_00'
 LANE_FOLDER = ROOT / 'artifacts' / 'lane-store' / 'world'
-ORACLE_PATH = ROOT / 'recipes' / 'world' / 'oracle' / '20_20' / 'expected.json'
-SERVED_STORE = ROOT / 'public' / 'l2'
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 MOVER_CLASS_EVIDENCE = LANE_FOLDER / 'work' / 'class__Engine.Mover' / 'class-defaults' / 'products'
 SEALED_PRODUCT_GAP_REASON = 'static-mesh-colour-stream-layout-unreviewed:123/0'
@@ -278,14 +277,6 @@ class MoverAccountingTests(unittest.TestCase):
             require_every_mover_classified(TILE_ID, items, [(read_mover(3, 'fixture_s.Door'), door)], [(3, {}), (8, {}), (9, {})])
 
 
-def served_oracle_movers():
-    oracle = json.loads(ORACLE_PATH.read_text(encoding='utf-8'))['movers']
-    payload = (SERVED_STORE / 'movers' / oracle['manifestSha256'] / 'movers.json').read_bytes()
-    if hashlib.sha256(payload).hexdigest() != oracle['manifestSha256']:
-        raise AssertionError('served 20_20 mover manifest differs from the frozen oracle SHA-256')
-    return oracle, json.loads(payload)
-
-
 class SealedMoverUnitTests(unittest.TestCase):
     def test_a_sealed_movers_unit_returns_the_row_of_its_product_without_reading_the_map_or_beginning_the_unit(self):
         temporary = tempfile.TemporaryDirectory()
@@ -319,7 +310,7 @@ def sealed_tile_movers(tile_id):
                      'needs the E: reference client and sealed 20_20 raw and movers units (convert_tile.py --map 20_20 --step movers)')
 class OracleMoverSubsetTests(unittest.TestCase):
     def test_the_generic_step_yields_the_eight_oracle_movers_with_their_matrices_move_time_and_server_ids(self):
-        oracle, served = served_oracle_movers()
+        oracle, served = served_tile_movers_frozen_in_the_oracle(self)
         product, manifest = sealed_tile_movers('20_20')
         self.assertEqual(sorted(mover['id'] for mover in manifest['movers']), sorted(oracle['moverIds']))
         self.assertEqual([model['id'] for model in manifest['models']], oracle['modelIds'])

@@ -23,7 +23,7 @@ from world.static_mesh_vertex_streams import VertexStreamOutcome
 from world.static_mesh_step import (STATIC_MESH_STEP_ALGORITHM_VERSION, ConvertedStaticMesh, StaticMeshAssignment, StaticMeshUnit,
                                     assign_static_placements, placeable_requests, placement_accounting_difference, run_static_mesh_step,
                                     static_mesh_ledger, static_mesh_outcomes, static_meshes_product, with_vertex_streams, vertex_stream_gap_rows)
-from world.freeze_world_oracle import matrix_canonical_sha256
+from world.freeze_world_oracle import ORACLE_TILE_ID
 from world.light_actors import ClassChains, reference_client_class_chains
 from world.native_terrain_sectors import native_terrain
 from world.raw_map_step import read_tile_map_lock_record
@@ -35,6 +35,7 @@ from world.tile_chunk_plan import ChunkPlanStepError, native_sector_axes, read_l
 from world.tile_manifest_step import build_tile_chunk_manifest, tile_store_files
 from support.actor_class_defaults import SyntheticActorClassDefaults
 from support.converted_model_fixture import converted_model_archive
+from support.served_tile_oracle import served_tile_chunks_frozen_in_the_oracle
 from synthetic_class_scripts import scratch_work_root_with_world_class_default_cache
 from synthetic_terrain_fixture import synthetic_native_terrain
 
@@ -46,8 +47,6 @@ CHUNK_EDGE = 1024.0
 LAST_SAMPLE_EDGE = 2048.0
 HEIGHTMAP_EDGE = LAST_SAMPLE_EDGE + SECTOR_SPACING
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
-ORACLE_TILE_ID = '20_20'
-ORACLE_PATH = ROOT / 'recipes/world/oracle/20_20/expected.json'
 UNRESOLVED_COLLISION = {'bBlockActors': {'status': 'omitted-class-default-unresolved'}}
 CLASS_EVIDENCE = SyntheticActorClassDefaults()
 SYNTHETIC_CLASS_CHAINS = {'Engine.StaticMeshActor': ('Engine.StaticMeshActor', 'Engine.Actor'),
@@ -548,20 +547,7 @@ class RunStaticMeshStepTests(unittest.TestCase):
         self.assertFalse((step_directory / 'complete.json').exists())
 
 
-class OracleSectionSubsetTests(unittest.TestCase):
-    def oracle_section_manifest(self, oracle_section):
-        manifest_path = ROOT / 'public/l2/maps' / oracle_section['manifestSha256'] / 'map-section-runtime/manifest.json'
-        if not manifest_path.is_file():
-            self.skipTest(f'the oracle section manifest is not served under public/l2: {manifest_path}')
-        payload = manifest_path.read_bytes()
-        if hashlib.sha256(payload).hexdigest() != oracle_section['manifestSha256']:
-            self.skipTest('the served oracle section manifest differs from the pinned oracle SHA-256')
-        manifest = json.loads(payload)
-        placements = {placement['id']: placement for placement in manifest['placements']}
-        for oracle_placement in oracle_section['placements']:
-            self.assertEqual(matrix_canonical_sha256(placements[oracle_placement['id']]['matrix']), oracle_placement['matrixCanonicalSha256'])
-        return placements
-
+class OracleTilePlacementTests(unittest.TestCase):
     def generic_plan(self):
         if not REFERENCE_CLIENT.is_dir():
             self.skipTest(f'the reference client {REFERENCE_CLIENT} is absent')
@@ -577,21 +563,18 @@ class OracleSectionSubsetTests(unittest.TestCase):
         return unit, plan_static_placements(actors, rectangles, reference_client_class_chains(read_class_evidence(REFERENCE_CLIENT, class_work_root)),
                                             ORACLE_TILE_ID, level_actor_membership(read_level_model(package)))
 
-    def test_the_generic_20_20_plan_holds_every_oracle_placement_with_its_mesh_and_rotation_scale(self):
-        oracle_section = json.loads(ORACLE_PATH.read_text(encoding='utf-8'))['section']
-        served = self.oracle_section_manifest(oracle_section)
+    def test_the_generic_20_20_plan_places_every_frozen_tile_placement_in_its_chunk_with_its_mesh_and_matrix(self):
+        served_chunks = served_tile_chunks_frozen_in_the_oracle(self)
         unit, plan = self.generic_plan()
-        placed = {placement['id']: placement for placements in plan.placements_by_chunk.values() for placement in placements}
-        self.assertEqual([placement['id'] for placement in oracle_section['placements'] if placement['id'] not in placed], [])
-        translation_differences = set()
-        for oracle_placement in oracle_section['placements']:
-            generic, source = placed[oracle_placement['id']], served[oracle_placement['id']]['matrix']
-            self.assertEqual(generic['sourceMesh'], oracle_placement['sourceMesh'])
-            self.assertEqual([generic['matrix'][column:column + 3] for column in (0, 4, 8)], [source[column:column + 3] for column in (0, 4, 8)])
-            translation_differences.add(tuple(served_value - generic_value for served_value, generic_value in zip(source[12:15], generic['matrix'][12:15])))
-        self.assertEqual(len(translation_differences), 1)
+        for chunk in served_chunks:
+            planned = {placement['id']: placement for placement in plan.placements_by_chunk[chunk.chunk_id]}
+            self.assertEqual([placement['id'] for placement in chunk.placements if placement['id'] not in planned], [], chunk.chunk_id)
+            for placement in chunk.placements:
+                generic = planned[placement['id']]
+                self.assertEqual((generic['sourceMesh'], generic['matrix']), (placement['sourceMesh'], placement['matrix']), placement['id'])
         requested = {request['object'].casefold() for request in unit.requests_by_reference.values()}
-        self.assertEqual([model['sourceObject'] for model in oracle_section['models'] if model['sourceObject'].casefold() not in requested], [])
+        self.assertEqual(sorted({placement['sourceMesh'] for chunk in served_chunks for placement in chunk.placements
+                                 if placement['sourceMesh'].casefold() not in requested}), [])
 
 
 if __name__ == '__main__':

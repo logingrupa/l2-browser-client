@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { NativePlacementAudio, NativeWorldAudioSound } from "../../src/assets/native/loadNativeWorldAudio";
+import { placementSlotStatusesAbsentReason, type NativePlacementAudio, type NativeWorldAudioSound } from "../../src/assets/native/loadNativeWorldAudio";
 import { createNativeFootstepPlacementSounds } from "../../src/audio/nativeFootstepPlacementSounds";
 
 const sound = (key: string, object: string): NativeWorldAudioSound =>
@@ -12,7 +12,9 @@ const sounds = new Map([
 
 function placementAudio(fetchSound: NativePlacementAudio["fetchSound"], properties = ["StepSound_1", "StepSound_2", "StepSound_3"]): NativePlacementAudio {
   return { manifestSha256: "84a725873383efd13938de5707417c7bfe84b68bfc70af5925db8f95b509bde1", sourceMap: "maps/20_20.unr", properties, sounds, fetchSound,
-    placements: [{ placementId: "interlude:20_20.StaticMeshActor1910", sounds: woodKeys }, { placementId: "interlude:20_20.StaticMeshActorIce", sounds: [null, null, "chrsound.step_ice.ice_walk_01"] }] };
+    placements: [{ placementId: "interlude:20_20.StaticMeshActor1910", sounds: woodKeys, slots: null },
+      { placementId: "interlude:20_20.StaticMeshActorIce", sounds: [null, null, "chrsound.step_ice.ice_walk_01"], slots: null }],
+    slotStatusGap: placementSlotStatusesAbsentReason };
 }
 
 describe("served placement step sounds", () => {

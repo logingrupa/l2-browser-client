@@ -9,7 +9,10 @@ import {
 } from "./loadResidencyChunk";
 import type { CollisionCellContext } from "./movement/collisionCellContext";
 import type { CollisionLevelScope } from "./movement/core/collisionWorld";
-import { anchorOnChunkFloor, authoredAnchorPosition, collisionFloorBelow, describeTerrainChunks, tileSpawnAnchor } from "./nativeTileChunkContents";
+import {
+  anchorOnChunkFloor, authoredAnchorPosition, collisionFloorBelow, describeTerrainChunks, describeTileBspRecords, describeTileModels, describeTilePlacements,
+  tileSpawnAnchor,
+} from "./nativeTileChunkContents";
 import {
   createNativeTileChunkResidency, type NativeTileChunkResidency, type NativeTileChunkResidencyInspection, type ResidentChunk,
 } from "./nativeTileChunkResidency";
@@ -182,7 +185,11 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     const bspChunks = selectedResident.flatMap(({ loaded }) => loaded.bspChunk === null ? [] : [loaded.bspChunk]);
     const attached = await activeTileSystems.attachSelectedTile();
     const selectedVisibility = attached.visibility.binding;
-    const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(selected.chunks), bspChunks, anchor, models: [], placements: [],
+    const readTileChunks = () => [...tiles.values()].flatMap(tile => tile.chunks);
+    const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(selected.chunks), bspChunks, anchor,
+      get models() { return describeTileModels(readTileChunks()); },
+      get placements() { return describeTilePlacements(readTileChunks()); },
+      get bsp() { return [...tiles.values()].flatMap(tile => describeTileBspRecords(tile.tileId, tile.chunks)); },
       terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes },
       gaps: selected.manifest.gaps.filter(row => row.status !== "pass").map(describeNativeTileGapRow) };
     const residentTerrainExtent = () => {

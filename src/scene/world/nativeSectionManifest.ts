@@ -1,37 +1,35 @@
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { nativeBspResources } from "./nativeBspResources";
-import { parseNativeTerrainPatches, type NativeTerrainPatch } from "./nativeTerrainPatch";
+import { parseNativeTerrainPatches } from "./nativeTerrainPatch";
+import type { NativeTileSectionViewFields, NativeTileSectionViewResource } from "./nativeTileSectionViewFields";
 
-interface NativeSectionResource { file: string; sha256: string; bytes: number; }
-interface NativeSectionModel { id: string; sourceObject: string; model: NativeSectionResource; archive: NativeSectionResource; }
-interface NativeSectionPlacement { id: string; modelId: string; sourceMesh: string; matrix: number[]; materialOverrides: unknown[]; }
-export interface NativeBspResource {
-  id: string; sourceModel: string; sourceBrush: string; sourceMapSha256: string;
-  model: NativeSectionResource; source: NativeSectionResource; supportPlacementIds: string[];
-}
-export interface UnsupportedRuntimeMaterial {
-  modelId: string; sourceObject: string; runtimeStatus: string; graphManifest: string;
-  runtimeGaps: string[]; placementIds: string[];
-}
 interface SurfaceSpawnCandidate {
   sourcePosition: [number, number, number]; gltfGroundPosition: [number, number, number];
   nativeSpawnVerified: false; collisionVerified: false;
 }
-export interface NativeSectionManifest {
+interface NativeSectionModel {
+  id: string; sourceObject: string; model: NativeTileSectionViewResource; archive: NativeTileSectionViewResource;
+}
+interface NativeSectionPlacement { id: string; modelId: string; sourceMesh: string; matrix: number[]; materialOverrides: unknown[]; }
+interface NativeBspResource {
+  id: string; sourceModel: string; sourceBrush: string; sourceMapSha256: string;
+  model: NativeTileSectionViewResource; source: NativeTileSectionViewResource; supportPlacementIds: string[];
+}
+export interface NativeSectionManifest extends NativeTileSectionViewFields {
   schemaVersion: 1; kind: "native-map-section-runtime";
   resourceRoots: { terrain: "../map-section"; models: "../map-section-models" };
-  terrain: NativeSectionResource & { materialStatus: string }; models: NativeSectionModel[]; placements: NativeSectionPlacement[];
+  terrain: NativeTileSectionViewResource & { materialStatus: string };
+  models: NativeSectionModel[];
+  placements: NativeSectionPlacement[];
+  bsp?: NativeBspResource[];
   support: "section-products-ready-for-runtime-validation"; errors: []; gaps: string[];
   surfaceSpawnCandidate?: SurfaceSpawnCandidate;
-  unsupportedRuntimeMaterials?: UnsupportedRuntimeMaterial[];
-  bsp?: NativeBspResource[];
-  terrainPatches?: NativeTerrainPatch[];
 }
 
 const sha256Pattern = /^[a-f0-9]{64}$/;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isFiniteNumberArray = (value: unknown, length: number): value is number[] => Array.isArray(value) && value.length === length && value.every(item => typeof item === "number" && Number.isFinite(item));
-function isPinnedSectionResource(value: unknown, filePattern: RegExp): value is NativeSectionResource {
+function isPinnedSectionResource(value: unknown, filePattern: RegExp): value is NativeTileSectionViewResource {
   return isRecord(value) && typeof value.file === "string" && filePattern.test(value.file) &&
     typeof value.sha256 === "string" && sha256Pattern.test(value.sha256) && typeof value.bytes === "number" &&
     Number.isSafeInteger(value.bytes) && value.bytes > 0 && value.bytes <= 128 * 1024 * 1024;

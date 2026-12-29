@@ -20,6 +20,9 @@ import {
 import { assetFixture } from "../fixtures/assetPackageFixture";
 import { collisionTileArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 import { noStaticPlacementIds } from "../../src/scene/world/nativeTileStaticPlacements";
+import { inspectNativeGroundContact } from "../../src/scene/world/nativeGroundContact";
+import { groundContactOnMesh } from "../support/groundContactOnMesh";
+import { staticMeshVertexStreamsUnstagedReason } from "../../src/scene/world/nativeTileChunkManifest";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", () => ({ LoadAssetContainerAsync: vi.fn() }));
 vi.mock("../../src/scene/world/nativeSkyPresentation", () => ({ createNativeSkyPresentation: vi.fn(async () => null) }));
@@ -264,6 +267,24 @@ describe("native tile chunk loading", () => {
     expect(scene.meshes.filter(mesh => mesh.name === "static mesh")).toEqual([]);
   });
 
+  it("lists the served chunk placements and models in the view, so a ground contact on a placement mesh resolves to its placement and model", async () => {
+    const modelId = "interlude:Fixture_S.FixtureMesh";
+    const archiveBytes = new Uint8Array((await assetFixture("model", { id: modelId })).bytes), archiveSha256 = sha256Hex(archiveBytes);
+    const archive = `/l2/${archiveSha256}/asset.l2asset`, placementId = `interlude:${fixtureTileId}.StaticMeshActor3`;
+    const placement = { id: placementId, modelId, sourceActor: `${fixtureTileId}.StaticMeshActor3`, exportIndex: 3, sourceMesh: "Fixture_S.FixtureMesh",
+      matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 2, 1], materialOverrides: [], collision: {} };
+    serve(tileStore({ archives: new Map([[archive, archiveBytes]]), secondChunkModels: [{ id: modelId, archive, archiveSha256, placements: [placement] }] }));
+    const section = (await load())!;
+    const view = section.manifest as NativeTileSectionView;
+    const model = { id: modelId, archive, archiveSha256, vertexStreams: { status: "gap", reason: staticMeshVertexStreamsUnstagedReason } };
+    expect(view.models).toEqual([model]);
+    expect(view.placements).toEqual([{ ...placement, vertexStreams: model.vertexStreams }]);
+    const root = scene.transformNodes.find(node => node.metadata?.nativePlacement?.id === placementId)!;
+    const source = inspectNativeGroundContact(scene, groundContactOnMesh(root.getChildMeshes()[0]!), section).meshReferences[0]!.source;
+    expect(source).toMatchObject({ status: "metadata-linked", kind: "placement", reason: null, rootUniqueId: root.uniqueId,
+      manifestRecord: { id: placementId, modelId, exportIndex: 3 }, model });
+  });
+
   it("refuses a model archive whose bytes differ from its pinned SHA-256", async () => {
     const modelId = "interlude:Fixture_S.FixtureMesh";
     const archive = await assetFixture("model", { id: modelId });
@@ -286,7 +307,20 @@ describe("native tile chunk loading", () => {
     expect(view.bspChunks.map(chunk => [chunk.chunkId, chunk.resource, chunk.sections.length, chunk.nodeRanges.length])).toEqual([
       ["chunk-0-1", resource, 1, 1]]);
     expect(section.inspection()).toMatchObject({ bspMeshes: 1, bspSections: 1, bspResources: [resource] });
-    expect(view.bspChunks[0]!.meshes[0]!.metadata.nativeTileBsp).toEqual({ tileId: fixtureTileId, chunkId: "chunk-0-1", resource });
+  });
+
+  it("marks each chunk BSP mesh with the served BSP record the view lists, so a ground contact on it resolves to that record", async () => {
+    const bsp = chunkBspGlb(1);
+    serve(tileStore({ secondChunkBsp: { glb: bsp } }));
+    const section = (await load())!;
+    const view = section.manifest as NativeTileSectionView;
+    const record = { id: `${fixtureTileId}/chunk-0-1`, tileId: fixtureTileId, chunkId: "chunk-0-1",
+      resource: `/l2/maps/${sha256Hex(bsp)}/native-tile-chunk-bsp/bsp.glb`, sha256: sha256Hex(bsp) };
+    expect(view.bsp).toEqual([record]);
+    const mesh = view.bspChunks[0]!.meshes[0]!;
+    expect(mesh.metadata.nativeBsp).toEqual(record);
+    expect(inspectNativeGroundContact(scene, groundContactOnMesh(mesh), section).meshReferences[0]!.source).toMatchObject({
+      status: "metadata-linked", kind: "bsp", reason: null, sectionManifestSha256: section.manifestSha256, marker: record, manifestRecord: record });
   });
 
   it("refuses a chunk BSP GLB whose bytes differ from its pin or whose sections differ from its meshes", async () => {

@@ -14,8 +14,11 @@ import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./movement/core
 import type { NativeTileBspChunk, NativeTileSpawnAnchor, NativeTileTerrainChunk } from "./loadNativeTileChunks";
 import { parseNativeBspSectionExtras, type NativeTileBspResource } from "./nativeBspResources";
 import {
-  describeNativeTileGapRow, parseNativeTileChunkManifest, type NativeTileChunkManifest, type NativeTileChunkModel, type NativeTileChunkTerrain,
+  describeNativeTileGapRow, parseNativeTileChunkManifest, type NativeTileChunkManifest, type NativeTileChunkModel, type NativeTileChunkPlacement,
+  type NativeTileChunkTerrain,
 } from "./nativeTileChunkManifest";
+import type { NativeTileBspRecord, NativeTileSectionViewModel } from "./nativeTileSectionViewFields";
+import { nativeTileCollisionCellId } from "./movement/nativeTileCollisionCellId";
 import type { NativeTileManifest } from "./nativeTileManifest";
 import { attachTerrainLayerUvRows, parseTerrainLayerUvExtras } from "./terrainLayerMaterials";
 
@@ -135,13 +138,34 @@ export async function loadChunkBsp(scene: Scene, tileId: string, chunkId: string
     container.dispose();
     throw new Error(`Native tile chunk BSP ${chunkId} holds ${meshes.length} meshes for ${sections.length} sections.`);
   }
-  for (const mesh of meshes) mesh.metadata = { ...mesh.metadata, nativeTileBsp: { tileId, chunkId, resource: bsp.resource } };
+  const nativeBsp = nativeTileBspRecord(tileId, chunkId, bsp);
+  for (const mesh of meshes) mesh.metadata = { ...mesh.metadata, nativeBsp };
   const chunk: NativeTileBspChunk = { chunkId, resource: bsp.resource, sections, nodeRanges, meshes };
   return { container, chunk };
 }
 
 export function chunkMeshGapCount(chunks: readonly NativeTileChunkManifest[]): number {
   return chunks.filter(chunk => chunk.gaps.some(row => row.step === staticMeshStep && row.status !== "pass")).length;
+}
+
+function nativeTileBspRecord(tileId: string, chunkId: string, bsp: NativeTileBspResource): NativeTileBspRecord {
+  return { id: nativeTileCollisionCellId(tileId, chunkId), tileId, chunkId, resource: bsp.resource, sha256: bsp.sha256 };
+}
+
+export function describeTileBspRecords(tileId: string, chunks: readonly NativeTileChunkManifest[]): NativeTileBspRecord[] {
+  return chunks.flatMap(chunk => chunk.bsp === null ? [] : [nativeTileBspRecord(tileId, chunk.chunkId, chunk.bsp)]);
+}
+
+export function describeTileModels(chunks: readonly NativeTileChunkManifest[]): NativeTileSectionViewModel[] {
+  const modelsById = new Map<string, NativeTileSectionViewModel>();
+  for (const { id, archive, archiveSha256, vertexStreams } of chunks.flatMap(chunk => chunk.models)) {
+    if (!modelsById.has(id)) modelsById.set(id, { id, archive, archiveSha256, vertexStreams });
+  }
+  return [...modelsById.values()];
+}
+
+export function describeTilePlacements(chunks: readonly NativeTileChunkManifest[]): NativeTileChunkPlacement[] {
+  return chunks.flatMap(chunk => chunk.models.flatMap(model => model.placements));
 }
 
 export function describeTerrainChunks(chunks: readonly NativeTileChunkManifest[]): NativeTileTerrainChunk[] {
