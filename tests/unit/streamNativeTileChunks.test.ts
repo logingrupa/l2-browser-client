@@ -3,6 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world/nativeFlameGraphContract";
 import { streamNativeTileChunks } from "../../src/scene/world/streamNativeTileChunks";
 import { attachNativeTileSystems, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "../../src/scene/world/attachNativeTileSystems";
@@ -20,6 +21,8 @@ import { residencyDrawLimitRules } from "../../src/scene/world/worldResidencyRin
 import { sourcePositionToWorld, type WorldPosition } from "../../src/world/sourceFrame";
 import { fixtureTileId } from "../support/nativeTileFixtureStore";
 import { servedStairPlacementIds, serveStairTileStore } from "../support/servedStairTileStore";
+import { groundContactOnMesh } from "../support/groundContactOnMesh";
+import { inspectNativeGroundContact } from "../../src/scene/world/nativeGroundContact";
 
 vi.mock("../../src/scene/world/nativeTileResidencyTiles", () => ({ readResidencyTile: vi.fn() }));
 vi.mock("../../src/scene/world/nativeTileChunkResidency", () => ({ createNativeTileChunkResidency: vi.fn() }));
@@ -390,6 +393,25 @@ describe("streamed native tile chunks", () => {
     expect(section.staticPlacementIdOf!(fixtureTileId, 923)).toBeNull();
     expect(section.staticPlacementIdOf!(selectedTileId, 922)).toBeNull();
     expect((section.manifest as NativeTileSectionView).placements.map(placement => placement.id)).toEqual([...servedStairPlacementIds(3).values()]);
+    section.dispose();
+  });
+
+  it("lists every read tile's chunk placements, models and BSP records in the streamed view, so a selected or neighbour tile hit resolves", async () => {
+    const modelId = "interlude:Fixture_S.FixtureMesh", sha256 = "c".repeat(64), resource = `/l2/maps/${sha256}/native-tile-chunk-bsp/bsp.glb`;
+    const tilesWithContents = [selectedTileId, readableNeighbourTileId].map(tileId => Object.assign(residencyTile(tileId, ["chunk-0-0"], anchorLocation), {
+      chunks: [{ chunkId: "chunk-0-0", bsp: { resource, sha256 }, models: [{ id: modelId, archive: `/l2/${sha256}/asset.l2asset`, archiveSha256: sha256,
+        placements: [{ id: `interlude:${tileId}.StaticMeshActor1`, modelId, sourceMesh: "Fixture_S.FixtureMesh", matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }] }] }] }));
+    vi.mocked(readResidencyTile).mockImplementation(async tileId => tilesWithContents.find(tile => tile.tileId === tileId) ?? null);
+    const section = await streamWithStartupChunks(tilesWithContents.map(tile => residencyChunk(tile.tileId, "chunk-0-0")));
+    const hitMeshes = tilesWithContents.flatMap(({ tileId, chunks: [chunk] }) => {
+      const root = new TransformNode(`placement ${tileId}`, scene), placementMesh = MeshBuilder.CreateBox(`placement mesh ${tileId}`, { size: 1 }, scene);
+      root.metadata = { nativePlacement: chunk!.models[0]!.placements[0] }; placementMesh.parent = root;
+      const bspMesh = MeshBuilder.CreateBox(`bsp mesh ${tileId}`, { size: 1 }, scene);
+      bspMesh.metadata = { nativeBsp: { id: `${tileId}/chunk-0-0`, tileId, chunkId: "chunk-0-0", resource, sha256 } };
+      return [placementMesh, bspMesh];
+    });
+    expect(hitMeshes.map(mesh => inspectNativeGroundContact(scene, groundContactOnMesh(mesh), section).meshReferences[0]!.source)
+      .map(source => [source!.kind, source!.status])).toEqual([["placement", "metadata-linked"], ["bsp", "metadata-linked"], ["placement", "metadata-linked"], ["bsp", "metadata-linked"]]);
     section.dispose();
   });
 });

@@ -185,8 +185,11 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     const bspChunks = selectedResident.flatMap(({ loaded }) => loaded.bspChunk === null ? [] : [loaded.bspChunk]);
     const attached = await activeTileSystems.attachSelectedTile();
     const selectedVisibility = attached.visibility.binding;
+    const readTileChunks = () => [...tiles.values()].flatMap(tile => tile.chunks);
     const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(selected.chunks), bspChunks, anchor,
-      models: describeTileModels(selected.chunks), placements: describeTilePlacements(selected.chunks), bsp: describeTileBspRecords(tileId, selected.chunks),
+      get models() { return describeTileModels(readTileChunks()); },
+      get placements() { return describeTilePlacements(readTileChunks()); },
+      get bsp() { return [...tiles.values()].flatMap(tile => describeTileBspRecords(tile.tileId, tile.chunks)); },
       terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes },
       gaps: selected.manifest.gaps.filter(row => row.status !== "pass").map(describeNativeTileGapRow) };
     const residentTerrainExtent = () => {

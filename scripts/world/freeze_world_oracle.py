@@ -154,12 +154,16 @@ def read_tile_chunk_contents(store_root, tile):
     return sorted(contents, key=lambda content: content.chunk_id)
 
 
+def require_oracle_fields(read_oracle_part):
+    try:
+        return read_oracle_part()
+    except (KeyError, TypeError) as error:
+        raise WorldOracleError(f'store manifest is missing a field the oracle needs: {error!r}') from error
+
+
 def read_from_oracle_tile(store_root, read_tile_part):
     _, catalog = read_store_catalog(store_root)
-    try:
-        return read_tile_part(store_root, oracle_tile_manifest(store_root, catalog))
-    except (KeyError, TypeError) as error:
-        raise WorldOracleError(f'tile manifest is missing a field the oracle needs: {error!r}') from error
+    return require_oracle_fields(lambda: read_tile_part(store_root, oracle_tile_manifest(store_root, catalog)))
 
 
 def tile_chunk_oracle(content):
@@ -263,16 +267,16 @@ def world_audio_oracles(store_root, tile):
                   key=lambda record: record['kind'])
 
 
+def world_oracle_of_catalog(store_root, catalog_payload, catalog):
+    tile = oracle_tile_manifest(store_root, catalog)
+    return {'schemaVersion': WORLD_ORACLE_SCHEMA_VERSION, 'catalogSha256': sha256_hex(catalog_payload), 'tile': tile_oracle(store_root, tile),
+            'sky': sky_oracle(store_root, catalog), 'environment': environment_oracle(store_root, catalog),
+            'movers': movers_oracle(store_root, tile), 'worldAudio': world_audio_oracles(store_root, tile)}
+
+
 def freeze_world_oracle(store_root):
     catalog_payload, catalog = read_store_catalog(store_root)
-    try:
-        tile = oracle_tile_manifest(store_root, catalog)
-        oracle = {'schemaVersion': WORLD_ORACLE_SCHEMA_VERSION, 'catalogSha256': sha256_hex(catalog_payload), 'tile': tile_oracle(store_root, tile),
-                  'sky': sky_oracle(store_root, catalog), 'environment': environment_oracle(store_root, catalog),
-                  'movers': movers_oracle(store_root, tile), 'worldAudio': world_audio_oracles(store_root, tile)}
-    except (KeyError, TypeError) as error:
-        raise WorldOracleError(f'store manifest is missing a field the oracle needs: {error!r}') from error
-    return validate_world_oracle(oracle)
+    return validate_world_oracle(require_oracle_fields(lambda: world_oracle_of_catalog(store_root, catalog_payload, catalog)))
 
 
 def is_hash_field(field_name):

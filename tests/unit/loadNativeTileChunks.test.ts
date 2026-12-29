@@ -7,7 +7,6 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { loadNativeSliceWorld } from "../../src/runtime/loadNativeSliceWorld";
 import { createNativeSkyPresentation } from "../../src/scene/world/nativeSkyPresentation";
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
@@ -22,7 +21,7 @@ import { assetFixture } from "../fixtures/assetPackageFixture";
 import { collisionTileArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 import { noStaticPlacementIds } from "../../src/scene/world/nativeTileStaticPlacements";
 import { inspectNativeGroundContact } from "../../src/scene/world/nativeGroundContact";
-import type { WorldGroundContact } from "../../src/world/WorldNavigation";
+import { groundContactOnMesh } from "../support/groundContactOnMesh";
 import { staticMeshVertexStreamsUnstagedReason } from "../../src/scene/world/nativeTileChunkManifest";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", () => ({ LoadAssetContainerAsync: vi.fn() }));
@@ -72,12 +71,6 @@ function chunkBspGlb(sectionCount: number): Uint8Array<ArrayBuffer> {
     nativeRenderSection: primitive, translucent: false, water: false }));
   const nodeRanges = sections.map((_, primitive) => ({ node: primitive, primitive, firstIndex: 0, indexCount: 6 }));
   return glb({ asset: { version: "2.0" }, extras: { nativeBspChunk: "chunk-0-1", nativeBspSections: sections, nativeBspNodeRanges: nodeRanges } });
-}
-
-function groundContactOn(mesh: AbstractMesh): WorldGroundContact {
-  const position = { x: 0, y: 0, z: 0 };
-  return { queryPosition: position, position, controllingSample: 0,
-    samples: [{ meshId: mesh.id, meshUniqueId: mesh.uniqueId, meshName: mesh.name, indexOffset: 0, triangleIndex: 0, position }] };
 }
 
 function tileStore(options: TileStoreOptions = {}) {
@@ -287,7 +280,7 @@ describe("native tile chunk loading", () => {
     expect(view.models).toEqual([model]);
     expect(view.placements).toEqual([{ ...placement, vertexStreams: model.vertexStreams }]);
     const root = scene.transformNodes.find(node => node.metadata?.nativePlacement?.id === placementId)!;
-    const source = inspectNativeGroundContact(scene, groundContactOn(root.getChildMeshes()[0]!), section).meshReferences[0]!.source;
+    const source = inspectNativeGroundContact(scene, groundContactOnMesh(root.getChildMeshes()[0]!), section).meshReferences[0]!.source;
     expect(source).toMatchObject({ status: "metadata-linked", kind: "placement", reason: null, rootUniqueId: root.uniqueId,
       manifestRecord: { id: placementId, modelId, exportIndex: 3 }, model });
   });
@@ -326,7 +319,7 @@ describe("native tile chunk loading", () => {
     expect(view.bsp).toEqual([record]);
     const mesh = view.bspChunks[0]!.meshes[0]!;
     expect(mesh.metadata.nativeBsp).toEqual(record);
-    expect(inspectNativeGroundContact(scene, groundContactOn(mesh), section).meshReferences[0]!.source).toMatchObject({
+    expect(inspectNativeGroundContact(scene, groundContactOnMesh(mesh), section).meshReferences[0]!.source).toMatchObject({
       status: "metadata-linked", kind: "bsp", reason: null, sectionManifestSha256: section.manifestSha256, marker: record, manifestRecord: record });
   });
 

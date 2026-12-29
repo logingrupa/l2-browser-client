@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from support import served_tile_oracle
 from world import freeze_world_oracle as world_oracle
 from world.committed_world_data import CommittedWorldDataError, require_committed_destination
 from world.freeze_world_oracle import (ORACLE_TILE_ID, WORLD_ORACLE_RELATIVE_PATH, WorldOracleError, canonical_sha256, freeze_world_oracle,
@@ -159,6 +160,17 @@ class SyntheticWorldOracleTests(unittest.TestCase):
         self.store.write_catalog()
         with self.assertRaisesRegex(WorldOracleError, "missing a field the oracle needs: KeyError\\('models'\\)"):
             read_from_oracle_tile(self.store.root, read_tile_chunk_contents)
+
+    def test_served_tile_chunks_that_differ_from_the_frozen_oracle_fail_and_name_the_re_freeze(self):
+        frozen = freeze_world_oracle(self.store.root)
+        drifted = copy.deepcopy(frozen)
+        drifted['tile']['chunks'][1]['placementCount'] += 1
+        with patch.object(served_tile_oracle, 'DEFAULT_STORE_ROOT', self.store.root):
+            with patch.object(served_tile_oracle, 'committed_world_oracle', return_value=frozen):
+                self.assertEqual([content.chunk_id for content in served_tile_oracle.served_tile_chunks_frozen_in_the_oracle(self)], ['chunk-0-0', 'chunk-1-0'])
+            with patch.object(served_tile_oracle, 'committed_world_oracle', return_value=drifted):
+                with self.assertRaisesRegex(AssertionError, 'differ from the frozen world oracle; re-freeze it'):
+                    served_tile_oracle.served_tile_chunks_frozen_in_the_oracle(self)
 
     def test_the_freeze_counts_world_audio_pins_sorted_by_kind(self):
         oracle = freeze_world_oracle(self.store.root)

@@ -1,11 +1,8 @@
 import json
-from pathlib import Path
 
-from world.freeze_world_oracle import (ORACLE_TILE_ID, WORLD_ORACLE_RELATIVE_PATH, WorldOracleError, read_from_oracle_tile, read_tile_chunk_contents,
-                                       read_tile_movers, tile_chunk_oracles)
-
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
-SERVED_STORE_ROOT = REPOSITORY_ROOT / 'public' / 'l2'
+from world.committed_world_data import REPOSITORY_ROOT
+from world.freeze_world_oracle import (DEFAULT_STORE_ROOT, ORACLE_TILE_ID, WORLD_ORACLE_RELATIVE_PATH, WorldOracleError, read_from_oracle_tile,
+                                       read_tile_chunk_contents, read_tile_movers, tile_chunk_oracles)
 
 
 def committed_world_oracle():
@@ -14,7 +11,7 @@ def committed_world_oracle():
 
 def served_tile_part(test_case, read_tile_part):
     try:
-        return read_from_oracle_tile(SERVED_STORE_ROOT, read_tile_part)
+        return read_from_oracle_tile(DEFAULT_STORE_ROOT, read_tile_part)
     except WorldOracleError as error:
         test_case.skipTest(f'the served store holds no readable {ORACLE_TILE_ID} tile: {error}')
 
@@ -22,7 +19,7 @@ def served_tile_part(test_case, read_tile_part):
 def served_tile_chunks_frozen_in_the_oracle(test_case):
     contents = served_tile_part(test_case, read_tile_chunk_contents)
     if tile_chunk_oracles(contents) != committed_world_oracle()['tile']['chunks']:
-        test_case.skipTest(f'the served {ORACLE_TILE_ID} tile chunks differ from the frozen world oracle; re-freeze it with scripts/world/freeze_world_oracle.py')
+        raise AssertionError(f'served {ORACLE_TILE_ID} tile chunks differ from the frozen world oracle; re-freeze it with scripts/world/freeze_world_oracle.py')
     return contents
 
 
