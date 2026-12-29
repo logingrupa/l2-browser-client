@@ -3,6 +3,7 @@ import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sour
 import { stepSoundBanksSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
 import type { NativeFootstepDispatch } from "../../src/audio/nativeFootstepPreview";
 import { desktopViewport } from "./browserViewports";
+import { footstepRowsAddedSince, servedFootstepLegs, type FootstepLeg } from "./support/servedFootstepLegs";
 
 interface ServedRecord { readonly id: string; readonly manifest: string }
 interface ServedTileResource { readonly kind: string; readonly manifest: string }
@@ -14,8 +15,6 @@ const walkLegCount = 6;
 const servedNotifyGain = Math.fround(250 / 255);
 const servedNotifyRadius = 30;
 const woodStairPlacementId = "interlude:20_20.StaticMeshActor1910";
-const woodStairLocationsOfCaptureRows37And38: readonly SourcePosition[] = [{ x: 11070.576171875, y: 95368, z: -3059 }, { x: 11091.162109375, y: 95368, z: -3059.999267578125 }];
-const bspLocationsOfCaptureRows61And63: readonly SourcePosition[] = [{ x: 8975.33984375, y: 78592, z: -2592.706787109375 }, { x: 9080.1494140625, y: 78592, z: -2586.85791015625 }];
 const woodStepSound = /^stepsound\.wood\.(wood_walk_01|wood_walk_03)$/i;
 const stoneHardWalkSound = /^StepSound\.Stone_Hard\.Stone_Hard_Walk_0[123]$/;
 const gaitsServedRunFirst = ["run", "walk"] as const;
@@ -41,7 +40,7 @@ const footstepState = (page: Page) => page.evaluate(() => {
   const pawn = snapshot.movement?.presenter.pawns.find(entry => entry.entityId === "local-player") ?? null;
   return { collision: snapshot.collisionCells?.status ?? "loading", placementSounds: snapshot.nativeAudio?.footstepPlacementSounds ?? null,
     recent: snapshot.nativeAudio?.footsteps.recent ?? [], gaps: (snapshot.worldSourceGaps ?? []).map(sourceGap => sourceGap.gap),
-    feet: pawn?.feetPosition ?? null, floor: pawn?.floor ?? null, moving: pawn?.isMoving ?? false };
+    feet: pawn?.feetPosition ?? null, floor: pawn?.floor ?? null, moving: pawn?.isMoving ?? false, collisionRadius: pawn?.collisionRadius ?? null };
 });
 
 async function openTile(page: Page, pageErrors: string[]): Promise<void> {
@@ -54,18 +53,19 @@ async function openTile(page: Page, pageErrors: string[]): Promise<void> {
   await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
 }
 
-async function stepBetween(page: Page, gait: typeof gaitsServedRunFirst[number], locations: readonly SourcePosition[], baseLabel: string): Promise<NativeFootstepDispatch> {
+async function stepAlong(page: Page, gait: typeof gaitsServedRunFirst[number], leg: FootstepLeg, baseLabel: string): Promise<NativeFootstepDispatch> {
+  const locations: readonly SourcePosition[] = [leg.start, leg.end];
   await page.evaluate(({ mode, start }) => {
     window.__nativeSlice!.dispatch({ type: "set-locomotion", mode });
     window.__nativeSlice!.dispatch({ type: "teleport-local", position: start, heading: 0 });
   }, { mode: gait, start: locations[0]! });
   await expect.poll(async () => (await footstepState(page)).floor !== null, { timeout: footstepTimeout }).toBe(true);
   for (let leg = 1; leg <= walkLegCount; leg += 1) {
-    const feet = (await footstepState(page)).feet!;
+    const { feet, recent: rowsBeforeLeg } = await footstepState(page);
     const target = locations[leg % locations.length]!;
-    await page.evaluate(position => window.__nativeSlice!.dispatch({ type: "move-local", position }), sourcePositionToWorld({ ...target, z: feet.z }));
+    await page.evaluate(position => window.__nativeSlice!.dispatch({ type: "move-local", position }), sourcePositionToWorld({ ...target, z: feet!.z }));
     await expect.poll(async () => (await footstepState(page)).moving, { timeout: footstepTimeout }).toBe(false);
-    const found = (await footstepState(page)).recent.find(row => row.mode === "auto" && row.gait === gait && row.context?.base.startsWith(baseLabel));
+    const found = footstepRowsAddedSince(rowsBeforeLeg, (await footstepState(page)).recent).find(row => row.mode === "auto" && row.gait === gait && row.context?.base.startsWith(baseLabel));
     if (found) return found;
   }
   throw new Error(`no ${gait} footstep on ${baseLabel} within ${walkLegCount} legs: ${JSON.stringify((await footstepState(page)).recent.slice(-3))}`);
@@ -80,15 +80,18 @@ test.describe("desktop", () => {
     test.setTimeout(tileLoadTimeout * 2 + footstepTimeout * 4);
     const pageErrors: string[] = [];
     await openTile(page, pageErrors);
-    expect((await footstepState(page)).gaps).toContain(stepSoundBanksSourceGap.gap);
+    const { gaps, collisionRadius } = await footstepState(page);
+    expect(gaps).toContain(stepSoundBanksSourceGap.gap);
+    if (collisionRadius === null) throw new Error("the local player pawn has no served collision radius");
+    const legs = servedFootstepLegs(collisionRadius);
     for (const gait of gaitsServedRunFirst) {
-      const wood = await stepBetween(page, gait, woodStairLocationsOfCaptureRows37And38, woodStairPlacementId);
+      const wood = await stepAlong(page, gait, legs.woodStair, woodStairPlacementId);
       expect(wood).toMatchObject({ gaitSource: "movement-state", branch: "base", reason: "played", accepted: true, random: { value: 100 } });
       expect(wood.plays).toHaveLength(1);
       expect(wood.plays[0]!.name).toMatch(woodStepSound);
       expect(wood.plays[0]!).toMatchObject({ layer: "surface", radius: servedNotifyRadius, reason: "played" });
       expect(wood.plays[0]!.gain).toBeCloseTo(servedNotifyGain, 12);
-      const bsp = await stepBetween(page, gait, bspLocationsOfCaptureRows61And63, "LevelInfo");
+      const bsp = await stepAlong(page, gait, legs.bsp, "LevelInfo");
       expect(bsp).toMatchObject({ gaitSource: "movement-state", branch: "actor-default", reason: "bank-not-served", accepted: false, context: { base: "LevelInfo" } });
       expect(bsp.plays).toHaveLength(1);
       expect(bsp.plays[0]!.name).toMatch(stoneHardWalkSound);

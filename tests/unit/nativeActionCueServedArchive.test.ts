@@ -1,32 +1,12 @@
-import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { readAssetPackage, sha256, type AssetPackage } from "../../src/assets/package/readAssetPackage";
+import { sha256, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { createNativeActionCuePreview, type NativeActionCuePreview, type NativeActionCueProfile } from "../../src/audio/nativeActionCuePreview";
 import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { copyAssetPackage } from "./support/copyAssetPackage";
 import { servedCharacterOnePlayerProfile, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
-
-interface ServedModelRecord { readonly id: string; readonly archive: string; readonly archiveSha256: string }
-
-const servedCatalogPath = "public/l2/catalog.json";
-const servedModelRecords = existsSync(servedCatalogPath)
-  ? (JSON.parse(readFileSync(servedCatalogPath, "utf8")) as { models: ServedModelRecord[] }).models : [];
-
-function servedArchivePath(catalogId: string): string | null {
-  const records = servedModelRecords.filter(record => record.id === catalogId);
-  if (records.length !== 1) return null;
-  const archivePath = `public${records[0]!.archive}`;
-  return existsSync(archivePath) ? archivePath : null;
-}
-
-async function readServedArchive(catalogId: string): Promise<AssetPackage> {
-  const record = servedModelRecords.find(candidate => candidate.id === catalogId)!;
-  const bytes = new Uint8Array(readFileSync(servedArchivePath(catalogId)!));
-  expect(await sha256(bytes)).toBe(record.archiveSha256);
-  return readAssetPackage(bytes);
-}
+import { readServedModelArchive, servedModelArchivePath } from "../support/servedModelArchive";
 
 const maleDeathClip = "Death_MFighter";
 const maleDeathDurationSeconds = 51 / 15;
@@ -65,9 +45,9 @@ const servedProfileCases = [
 ];
 
 describe.each(servedProfileCases)("action cues of the served $profile.catalogId archive", servedCase => {
-  const archivePresent = servedArchivePath(servedCase.profile.catalogId) !== null;
+  const archivePresent = servedModelArchivePath(servedCase.profile.catalogId) !== null;
   let archive: AssetPackage;
-  beforeAll(async () => { if (archivePresent) archive = await readServedArchive(servedCase.profile.catalogId); });
+  beforeAll(async () => { if (archivePresent) archive = await readServedModelArchive(servedCase.profile.catalogId); });
 
   it.skipIf(!archivePresent)("admits all four death and all four special attack cues with no diagnostics", async () => {
     const { preview, output } = await createPreview(servedCase.profile, archive, true);
@@ -81,9 +61,9 @@ describe.each(servedProfileCases)("action cues of the served $profile.catalogId 
   });
 });
 
-describe.skipIf(servedArchivePath(servedCharacterZeroPlayerProfile.catalogId) === null)("action cue clock on the served character-model:0 archive", () => {
+describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogId) === null)("action cue clock on the served character-model:0 archive", () => {
   let fighter: AssetPackage;
-  beforeAll(async () => { fighter = await readServedArchive(servedCharacterZeroPlayerProfile.catalogId); });
+  beforeAll(async () => { fighter = await readServedModelArchive(servedCharacterZeroPlayerProfile.catalogId); });
   const setup = (asset: AssetPackage | null = fighter) => createPreview(servedCharacterZeroPlayerProfile, asset);
 
   it("registers each death payload once and dispatches each cue at its source time", async () => {
@@ -227,13 +207,13 @@ describe.skipIf(servedArchivePath(servedCharacterZeroPlayerProfile.catalogId) ==
   });
 });
 
-describe.skipIf(servedArchivePath(servedCharacterOnePlayerProfile.catalogId) === null)("special attack cue ledger on the served character-model:1 archive", () => {
+describe.skipIf(servedModelArchivePath(servedCharacterOnePlayerProfile.catalogId) === null)("special attack cue ledger on the served character-model:1 archive", () => {
   const femaleSpecialAttackClock = (elapsedSeconds: number): NativeActorClock => ({ clip: "SpAtk01_1HS_FFighter", mode: "once", elapsedSeconds,
     durationSeconds: 47 / 30, playing: true, completed: false });
   const afterFistTwoCueSeconds = .6;
 
   it("records the played fist_2 cue on its pawn under the casefolded source sound and releases it on restart and disposal", async () => {
-    const female = await readServedArchive(servedCharacterOnePlayerProfile.catalogId);
+    const female = await readServedModelArchive(servedCharacterOnePlayerProfile.catalogId);
     const { preview, output } = await createPreview(servedCharacterOnePlayerProfile, female, true);
     const ledger = nativePawnSoundLedger(output), player = preview.bindActor("local-player", female);
     player.start(femaleSpecialAttackClock(0)); player.advance(femaleSpecialAttackClock(0), femaleSpecialAttackClock(afterFistTwoCueSeconds));
