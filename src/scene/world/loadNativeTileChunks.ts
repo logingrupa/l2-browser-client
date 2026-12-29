@@ -2,13 +2,14 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { nativeMeshBounds, type NativeSection } from "./nativeWorldGeometry";
-import type { NativeTileSectionViewFields } from "./nativeTileSectionViewFields";
+import type { NativeTileBspRecord, NativeTileSectionViewFields, NativeTileSectionViewModel } from "./nativeTileSectionViewFields";
 import { attachNativeTileSystems, createTileChunkFailureLog, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "./attachNativeTileSystems";
 import type { NativeBspNodeRange, NativeBspSection } from "./nativeBspResources";
 import { collisionCellContextFor } from "./movement/collisionCellContext";
 import type { CollisionPrimitive } from "./movement/core/collisionTrace";
 import {
-  anchorOnChunkFloor, authoredAnchorPosition, collisionFloorBelow, describeTerrainChunks, loadChunkBsp, loadChunkTerrain, loadTileModelTemplate, tileSpawnAnchor,
+  anchorOnChunkFloor, authoredAnchorPosition, collisionFloorBelow, describeTerrainChunks, describeTileBspRecords, describeTileModels, describeTilePlacements,
+  loadChunkBsp, loadChunkTerrain, loadTileModelTemplate, tileSpawnAnchor,
   type LoadedChunkTerrain, type TileSpawnAnchorRule,
 } from "./nativeTileChunkContents";
 import { inspectNativeTileSection } from "./nativeTileSectionInspection";
@@ -52,6 +53,9 @@ export interface NativeTileBspChunk {
 export interface NativeTileSectionView extends NativeTileSectionViewFields {
   readonly kind: "native-tile-runtime";
   readonly tileId: string;
+  readonly models: readonly NativeTileSectionViewModel[];
+  readonly placements: readonly NativeTileChunkPlacement[];
+  readonly bsp: readonly NativeTileBspRecord[];
   readonly terrainChunks: readonly NativeTileTerrainChunk[];
   readonly bspChunks: readonly NativeTileBspChunk[];
   readonly anchor: NativeTileSpawnAnchor;
@@ -168,7 +172,8 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
         }
       },
     };
-    const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(chunks), bspChunks, anchor, models: [], placements: [],
+    const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(chunks), bspChunks, anchor,
+      models: describeTileModels(chunks), placements: describeTilePlacements(chunks), bsp: describeTileBspRecords(tileId, chunks),
       terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes },
       gaps: manifest.gaps.filter(row => row.status !== "pass").map(describeNativeTileGapRow) };
     const extent = nativeMeshBounds(terrainMeshes);

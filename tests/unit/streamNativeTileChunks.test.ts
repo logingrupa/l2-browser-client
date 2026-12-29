@@ -15,11 +15,11 @@ import { readResidencyTile, type ResidencyTile } from "../../src/scene/world/nat
 import { committedMovementRules } from "../../src/runtime/committedMovementRules";
 import type { CollisionCellContext } from "../../src/scene/world/movement/collisionCellContext";
 import type { CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
-import type { NativeTileBspChunk } from "../../src/scene/world/loadNativeTileChunks";
+import type { NativeTileBspChunk, NativeTileSectionView } from "../../src/scene/world/loadNativeTileChunks";
 import { residencyDrawLimitRules } from "../../src/scene/world/worldResidencyRing";
 import { sourcePositionToWorld, type WorldPosition } from "../../src/world/sourceFrame";
 import { fixtureTileId } from "../support/nativeTileFixtureStore";
-import { serveStairTileStore } from "../support/servedStairTileStore";
+import { servedStairPlacementIds, serveStairTileStore } from "../support/servedStairTileStore";
 
 vi.mock("../../src/scene/world/nativeTileResidencyTiles", () => ({ readResidencyTile: vi.fn() }));
 vi.mock("../../src/scene/world/nativeTileChunkResidency", () => ({ createNativeTileChunkResidency: vi.fn() }));
@@ -53,7 +53,7 @@ function residencyChunk(tileId: string, chunkId: string): ResidencyChunk {
 function residencyTile(tileId: string, chunkIds: readonly string[], anchorLocation: readonly number[]): ResidencyTile {
   const [locationX, locationY] = terrainLocations[tileId]!;
   const tile = { tileId, manifest: { tileId, anchor: { location: anchorLocation, playerStart: "Fixture.PlayerStart0" }, gaps: [], resources: [], chunks: [] },
-    manifestSha256: "b".repeat(64), chunks: chunkIds.map(chunkId => ({ chunkId })), grid: { chunkEdgeSourceUnits, locationX, locationY },
+    manifestSha256: "b".repeat(64), chunks: chunkIds.map(chunkId => ({ chunkId, models: [], bsp: null })), grid: { chunkEdgeSourceUnits, locationX, locationY },
     terrainPlacement: { location: [locationX, locationY, 0], terrainScale: [128, 128, 76], heightmapWidth: 256, heightmapHeight: 256 },
     residencyChunks: chunkIds.map(chunkId => residencyChunk(tileId, chunkId)), ownershipGap: null };
   return tile as unknown as ResidencyTile;
@@ -389,6 +389,7 @@ describe("streamed native tile chunks", () => {
     expect(section.staticPlacementIdOf!(fixtureTileId, 920)).toBe(`interlude:${fixtureTileId}.StaticMeshActor1908`);
     expect(section.staticPlacementIdOf!(fixtureTileId, 923)).toBeNull();
     expect(section.staticPlacementIdOf!(selectedTileId, 922)).toBeNull();
+    expect((section.manifest as NativeTileSectionView).placements.map(placement => placement.id)).toEqual([...servedStairPlacementIds(3).values()]);
     section.dispose();
   });
 });

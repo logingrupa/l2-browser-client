@@ -1,13 +1,10 @@
 import type { NativeTerrainPatch } from "./nativeTerrainPatch";
+import type { NativeTileChunkModel } from "./nativeTileChunkManifest";
 
 export interface NativeTileSectionViewResource { file: string; sha256: string; bytes: number; }
-export interface NativeTileSectionViewModel {
-  id: string; sourceObject: string; model: NativeTileSectionViewResource; archive: NativeTileSectionViewResource;
-}
-export interface NativeTileSectionViewPlacement { id: string; modelId: string; sourceMesh: string; matrix: number[]; materialOverrides: unknown[]; }
-export interface NativeBspResource {
-  id: string; sourceModel: string; sourceBrush: string; sourceMapSha256: string;
-  model: NativeTileSectionViewResource; source: NativeTileSectionViewResource; supportPlacementIds: string[];
+export type NativeTileSectionViewModel = Omit<NativeTileChunkModel, "placements">;
+export interface NativeTileBspRecord {
+  readonly id: string; readonly tileId: string; readonly chunkId: string; readonly resource: string; readonly sha256: string;
 }
 export interface UnsupportedRuntimeMaterial {
   modelId: string; sourceObject: string; runtimeStatus: string; graphManifest: string;
@@ -15,9 +12,6 @@ export interface UnsupportedRuntimeMaterial {
 }
 export interface NativeTileSectionViewFields {
   terrain: NativeTileSectionViewResource;
-  models: NativeTileSectionViewModel[];
-  placements: NativeTileSectionViewPlacement[];
   unsupportedRuntimeMaterials?: UnsupportedRuntimeMaterial[];
-  bsp?: NativeBspResource[];
   terrainPatches?: NativeTerrainPatch[];
 }
