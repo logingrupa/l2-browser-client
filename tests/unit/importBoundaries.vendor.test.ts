@@ -35,7 +35,7 @@ function readPackageManifest(): PackageManifest {
 }
 
 const sourceModules = listTypeScriptModules("src");
-const sourceModuleTextEntries = [...await readSourceModuleTexts(sourceModules)];
+const sourceModuleTextEntries = await readSourceModuleTexts(sourceModules);
 
 describe("vendor boundary over src", () => {
   it("scans every source module, the lazy inspector entry included", () => {

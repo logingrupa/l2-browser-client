@@ -31,11 +31,8 @@ export function readSourceModuleText(modulePath: string): string {
   return sourceText;
 }
 
-export async function readSourceModuleTexts(modulePaths: readonly string[]): Promise<ReadonlyMap<string, string>> {
-  const sourceTextEntries = await Promise.all(modulePaths.map(async modulePath =>
-    [modulePath, sourceTextByModulePath.get(modulePath) ?? await readFile(path.join(projectDirectory, modulePath), "utf8")] as const));
-  for (const [modulePath, sourceText] of sourceTextEntries) sourceTextByModulePath.set(modulePath, sourceText);
-  return new Map(sourceTextEntries);
+export function readSourceModuleTexts(modulePaths: readonly string[]): Promise<readonly (readonly [modulePath: string, sourceText: string])[]> {
+  return Promise.all(modulePaths.map(async modulePath => [modulePath, await readFile(path.join(projectDirectory, modulePath), "utf8")] as const));
 }
 
 export function readSourceImports(modulePath: string): SourceImport[] {
