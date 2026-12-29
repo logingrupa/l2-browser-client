@@ -54,9 +54,8 @@ def class_defaults_declared_by(declaring_class):
     return SimpleNamespace(values=lambda class_name, fields: {fields[0]: ClassDefaultValue(fields[0], None, 'ue-zero', declaring_class)})
 
 
-def class_defaults_with_value(value, package_paths=()):
-    return SimpleNamespace(values=lambda class_name, fields: {fields[0]: ClassDefaultValue(fields[0], value, 'class-default', class_name)},
-                           class_chain_package_paths=lambda class_name: list(package_paths))
+def class_defaults_with_value(value):
+    return SimpleNamespace(values=lambda class_name, fields: {fields[0]: ClassDefaultValue(fields[0], value, 'class-default', class_name)})
 
 
 def one_omitted_slot_placements():
@@ -179,11 +178,11 @@ class PlacementAudioTests(unittest.TestCase):
         class_scripts = PackagePerClassScripts(STATIC_MESH_ACTOR_CHAIN_SCRIPTS)
         work_root = scratch_work_root(self, 'placement-audio-class-chain-')
         class_scripts.client_root = work_root
-        self.assertEqual(ClassDefaults(work_root, class_scripts).class_chain_package_paths('Engine.StaticMeshActor'), ['system/Core.u', 'system/Engine.u'])
+        self.assertEqual(world_audio_step.static_mesh_actor_class_chain_package_paths(ClassDefaults(work_root, class_scripts)), ['system/Core.u', 'system/Engine.u'])
 
 
 class PlacementAudioReceiptInputTests(unittest.TestCase):
-    def sealed_receipt_inputs(self, class_defaults):
+    def sealed_receipt_inputs(self, class_defaults, package_paths=('system/Core.u', 'system/Engine.u')):
         project_root = scratch_work_root(self, 'placement-audio-receipt-')
         actors = [static_mesh_actor(9, [property_tag('StepSound_1', {'index': -3, 'object': 'StepSound.Wood.walk_02'})])]
         seal_raw_unit(project_root, RERUN_TILE_ID, json.dumps(actors).encode('utf-8'))
@@ -195,6 +194,7 @@ class PlacementAudioReceiptInputTests(unittest.TestCase):
         with patch.object(world_audio_step, 'read_locked_map_package'), patch.object(world_audio_step, 'TileSounds', return_value=sounds), \
                 patch.object(world_audio_step, 'inventory_ambient_sounds', return_value=SimpleNamespace(items=[], references={})), \
                 patch.object(world_audio_step, 'read_class_evidence', return_value=class_defaults), \
+                patch.object(world_audio_step, 'static_mesh_actor_class_chain_package_paths', return_value=list(package_paths)), \
                 patch.object(world_audio_step, 'convert_tile_music', return_value=music), \
                 patch.object(world_audio_step, 'pinned_music_encoder', return_value=SimpleNamespace(identity=PINNED_ENCODER_IDENTITY)):
             run_world_audio_step(project_root, REFERENCE_CLIENT, RERUN_TILE_ID)
@@ -202,11 +202,11 @@ class PlacementAudioReceiptInputTests(unittest.TestCase):
         return [record['path'] for record in receipt['inputs']]
 
     def test_the_receipt_locks_the_class_chain_packages_when_an_omitted_slot_serves_its_class_default(self):
-        self.assertEqual(self.sealed_receipt_inputs(class_defaults_with_value(None, ['system/Core.u', 'system/Engine.u'])),
+        self.assertEqual(self.sealed_receipt_inputs(class_defaults_with_value(None)),
                          [f'maps/{RERUN_TILE_ID}.unr', 'system/Core.u', 'system/Engine.u'])
 
     def test_the_receipt_locks_no_class_package_when_no_omitted_slot_serves_a_class_default(self):
-        self.assertEqual(self.sealed_receipt_inputs(class_defaults_with_value({'symbol': 'StepSound_Wood'}, ['system/Core.u', 'system/Engine.u'])),
+        self.assertEqual(self.sealed_receipt_inputs(class_defaults_with_value({'symbol': 'StepSound_Wood'})),
                          [f'maps/{RERUN_TILE_ID}.unr'])
 
 

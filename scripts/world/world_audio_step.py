@@ -10,6 +10,7 @@ from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from reference_client_guard import ReferenceClientLockError, require_reference_client
+from world.class_default_reads import kept_class_chain
 from world.ambient_sound_inventory import AMBIENT_EMITTER_UNREADABLE_REASON, AmbientEmitterUnreadable, ambient_emitter_row, inventory_ambient_sounds
 from world.exact_sound_sources import ExactSoundPackages, SoundSourceGap, convert_exact_sound, lock_equal_sound_package_paths, resolve_exact_sound, \
     sound_record, world_sound_converter
@@ -197,10 +198,15 @@ def omitted_slots_by_property(placements, properties, class_defaults, gaps):
     return {name: omitted_slot_of_property(class_defaults, name, gaps) for name in properties if name in omitted}
 
 
+def static_mesh_actor_class_chain_package_paths(class_defaults):
+    chain = kept_class_chain(STATIC_MESH_ACTOR_CLASS, class_defaults.work_root, class_defaults.class_scripts)
+    return sorted({definition['identity']['package'] for definition in chain})
+
+
 def class_default_input_paths(omitted_slots, class_defaults):
     if not any(slot['status'] == OMITTED_SLOT_STATUS for slot in omitted_slots.values()):
         return []
-    return class_defaults.class_chain_package_paths(STATIC_MESH_ACTOR_CLASS)
+    return static_mesh_actor_class_chain_package_paths(class_defaults)
 
 
 def bound_sound_key(slot, available):
