@@ -7,6 +7,7 @@ import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 import { absentWindowName, absentWindowOpenNoteText, servedWindowIds } from "./support/servedWindowCatalog";
 
 const staged = existsSync(resolve("public/l2/catalog.json"));
+const targetStatusWindowName = "TargetStatusWnd";
 
 const entities = (page: Page) => page.evaluate(() => {
   if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
@@ -27,11 +28,13 @@ async function zoomCameraOut(page: Page) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("sandbox pickers spawn and equip by ID, open a typed window and mark missing assets without a stand-in", async ({ page }) => {
+test("sandbox pickers spawn and equip by ID, open TargetStatusWnd on one page-wide catalog read, open a typed window and mark missing assets without a stand-in", async ({ page }) => {
   test.skip(!staged, "The native store must be staged at public/l2/catalog.json.");
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
+  let catalogRequestCount = 0;
+  page.on("request", request => { if (new URL(request.url()).pathname === "/l2/catalog.json") catalogRequestCount++; });
   await page.goto("/");
   await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: 240_000 });
   await page.getByTestId("dev-sheet-toggle").click();
@@ -66,6 +69,10 @@ test("sandbox pickers spawn and equip by ID, open a typed window and mark missin
   await expect(page.getByTestId("sandbox-equip-note")).toHaveAttribute("data-tone", "info");
   await submitIdEntry(page, "sandbox-equip-item", { itemId: "999999" });
   await expect(page.getByTestId("sandbox-equip-note")).toHaveText("item:999999 not in catalog");
+  await pickComboboxRow(page, "sandbox-window-keys", targetStatusWindowName, `window:${targetStatusWindowName}`);
+  await expect(page.getByTestId("sandbox-window-note")).toHaveText(new RegExp(`^window:${targetStatusWindowName} opened`));
+  await expect(page.locator(`[data-native-window="${targetStatusWindowName}"]`)).toBeVisible();
+  expect(catalogRequestCount).toBe(1);
   expect(servedWindowIds(JSON.parse(await readFile(resolve("public/l2/catalog.json"), "utf8")))).not.toContain(absentWindowName);
   await pickComboboxRow(page, "sandbox-window-keys", absentWindowName, `window:${absentWindowName}`);
   await expect(page.getByTestId("sandbox-window-note")).toHaveText(absentWindowOpenNoteText);
