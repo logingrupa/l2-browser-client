@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -10,10 +11,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import hard_link_name_limit, linked_file_copy
-from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, TOO_MANY_LINKS_WINDOWS_ERROR, NameLimitCopyError
+from native_store import hard_link_name_limit, linked_file_copy, verified_file_writes
+from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, TOO_MANY_LINKS_WINDOWS_ERROR
 from native_store.linked_file_copy import link_or_copy_file, paths_are_on_one_volume, source_can_be_linked
 from support.second_volume_simulation import simulate_a_second_volume
+from native_store.verified_file_writes import CatalogWriteError
 from support.shared_lane_fixture import SharedLaneTestCase, file_number, link_count, payload_of, write_file
 
 ARCHIVE = payload_of('converted archive')
@@ -102,15 +104,11 @@ class LinkOrCopyFileTests(unittest.TestCase):
                 link_or_copy_file(self.source, other_destination)
         self.assertFalse(other_destination.exists())
 
-    def test_a_copy_that_does_not_hold_the_source_bytes_is_removed_and_refused(self):
-        def copy_other_bytes(source_path, destination_path):
-            Path(destination_path).write_bytes(OTHER_ARCHIVE)
-
+    def test_a_copy_that_does_not_hash_to_the_source_bytes_is_refused(self):
         simulate_a_second_volume(self)
-        with patch.object(hard_link_name_limit.shutil, 'copyfile', copy_other_bytes):
-            with self.assertRaisesRegex(NameLimitCopyError, 'did not hold the SHA-256 .* after its copy; the copy was removed$'):
+        with patch.object(verified_file_writes, 'sha256_of_file', return_value='f' * 64):
+            with self.assertRaisesRegex(CatalogWriteError, 'Runtime copy hash differs: ' + re.escape(str(self.destination))):
                 link_or_copy_file(self.source, self.destination)
-        self.assertFalse(self.destination.exists())
 
 
 class LinkedUnitArchiveTests(SharedLaneTestCase):

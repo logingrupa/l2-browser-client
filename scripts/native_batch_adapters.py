@@ -129,7 +129,7 @@ def adapter_pins(name):
         actual = digest(tool.read_bytes())
         require(actual == native_assets.UMODEL_SHA256, 'UModel differs from pinned converter tool')
         result['tool:UEViewer-UModel-build1590'] = actual
-        files.add('scripts/native_assets.py')
+        files.update(('scripts/native_assets.py', 'scripts/native_store/converter_cache_identity.py'))
     if name in ADAPTERS_THAT_DECODE_RECIPE_BOUND_TABLES:
         from native_store.converter_source_closure import process_converter_sources_sha256
         result['fingerprint:recipe-bound-tables'] = process_converter_sources_sha256((RECIPE_BOUND_TABLES_MODULE,))
@@ -205,12 +205,6 @@ def _checked_files(output, descriptors):
     return result
 
 
-def _is_current_converter_identity(converter_identity):
-    import native_assets
-    return (isinstance(converter_identity, dict) and converter_identity.get('converterSha256') == native_assets.implementation_hash()
-            and converter_identity.get('umodelSha256') == native_assets.UMODEL_SHA256)
-
-
 def _index_records_naming(archive_path):
     folder = archive_path.parent
     return [record for record in (read_json(path) for path in sorted((folder.parent / 'index').glob('*.json')))
@@ -219,7 +213,8 @@ def _index_records_naming(archive_path):
 
 def _asset(output, relative, converter_identities, pins, dependencies, expected_request=None):
     import native_assets
-    require(any(_is_current_converter_identity(identity) for identity in converter_identities),
+    from native_store.converter_cache_identity import holds_this_checkout_converter_identity
+    require(any(holds_this_checkout_converter_identity(identity) for identity in converter_identities),
             'Asset converter identity differs from this checkout: ' + relative)
     archive_path = child(output, relative)
     checked = native_assets.verify_archive(archive_path)

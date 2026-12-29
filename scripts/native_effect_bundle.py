@@ -450,8 +450,10 @@ def _verify(client, output, pins):
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     if receipt.get('schemaVersion') != SCHEMA_VERSION or manifest.get('schemaVersion') != SCHEMA_VERSION:
         raise FormatError('Unsupported native effect bundle version')
-    if receipt.get('tools') != pins or manifest.get('tools') != pins:
+    if receipt.get('tools') != pins:
         raise FormatError('Effect bundle tool/implementation pins changed')
+    if 'tools' in manifest:
+        raise FormatError('Effect bundle manifest holds tool pins; only its receipt holds them')
     if file_hash(manifest_path) != receipt.get('manifestSha256'):
         raise FormatError('Effect manifest hash mismatch')
     if receipt.get('recipeSha256') != digest(_recipe(manifest['recipe'])):
@@ -541,7 +543,7 @@ def migrate_effect_bundle(client: Path, recipe: dict, output: Path, converter_ou
         raise FormatError('Effect migration implementation/tool changed while the job ran; rerun the job')
     files = [artifacts[name] for name in sorted(artifacts)]
     manifest = {'schemaVersion': SCHEMA_VERSION, 'id': recipe['id'], 'kind': 'native-effect-bundle',
-        'recipe': recipe, 'tools': pins, **data, 'files': files}
+        'recipe': recipe, **data, 'files': files}
     write_owned('manifest.json', json_bytes(manifest))
     receipt = {'schemaVersion': SCHEMA_VERSION, 'recipeSha256': digest(recipe), 'tools': pins,
         'manifestSha256': file_hash(output / 'manifest.json'), 'sourceFiles': data['sourceFiles'], 'files': files}

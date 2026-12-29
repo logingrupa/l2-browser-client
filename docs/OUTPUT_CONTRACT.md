@@ -59,6 +59,8 @@ boundTables)`. The record sits outside the archive and holds:
 No host name or absolute path is written anywhere.
 
 A converter edit changes index keys, index records and receipts. It never changes archive bytes.
+An effect bundle `manifest.json`, served as `source-bundle/<sha>.json`, holds no tool pins: `converterSha256`, `umodelSha256` and the other
+tool pins live only in its `receipt.json`.
 
 `implementation_hash()` hashes the source closure of `native_assets`
 (`scripts/native_store/converter_source_closure.py`): every module it imports,
@@ -139,8 +141,8 @@ differ.
 `/l2/catalog.json` is schemaVersion 1. Its slices are `models`, `textures`,
 `sections`, `movers`, `npcProfiles`, `playerProfiles`, `animationAudio`,
 `combatAudio`, `worldAudio`, `effectComponents`, `tiles`, `tables` and
-`windows`. A model record that the npc, item and character batches write
-(through `scripts/native_store/converted_model_store_files.py`) carries
+`windows`. A model record that the npc, item and character batches and
+`scripts/stage_native_runtime.py` write (through `scripts/native_store/converted_model_store_files.py`) carries
 exactly its `MODEL_RECORD_FIELD_NAMES`: `id`, `assetId`,
 `source` (the archive `source`, with no path from v3 on), `archive` (`/l2/<archiveSha256>/asset.l2asset`), `archiveSha256`
 and `nativeSkinAdapter`, plus the served fields of its

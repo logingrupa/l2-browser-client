@@ -50,7 +50,7 @@ PINNED_MANIFEST_RECORD_FIELDS = ('id', 'manifest', 'manifestSha256', 'manifestBy
 TABLE_RECORD_FIELDS = (*PINNED_MANIFEST_RECORD_FIELDS, 'recordCount', 'sourceSha256')
 NATIVE_RESOURCE_PREFIX = '/l2/'
 PINNED_FILE_REFERENCE_FIELDS = (('manifest', 'manifestSha256', 'manifestBytes'), ('archive', 'archiveSha256', None),
-                                ('model', 'modelSha256', None), ('image', 'imageSha256', 'imageBytes'), ('resource', 'sha256', None))
+                                ('image', 'imageSha256', 'imageBytes'), ('resource', 'sha256', None))
 BUNDLE_MEMBER_PATH_FIELD = 'file'
 BUNDLE_MEMBER_SHA256_FIELD = 'sha256'
 BUNDLE_MEMBER_BYTES_FIELD = 'bytes'

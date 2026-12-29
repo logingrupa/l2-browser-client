@@ -1,19 +1,13 @@
 from __future__ import annotations
 
-import hashlib
 import os
-from pathlib import Path
-import shutil
+
+from native_store.file_identity import DEVICE_POSITION, FILE_INDEX_POSITION
 
 MAXIMUM_NAMES_PER_SHARED_FILE = 1000
 NAMES_NEAR_THE_NAME_LIMIT = 900
 TOO_MANY_LINKS_WINDOWS_ERROR = 1142
 AT_THE_NAME_LIMIT_RULE = 'at-the-name-limit'
-DEVICE_POSITION, FILE_INDEX_POSITION = 0, 1
-
-
-class NameLimitCopyError(ValueError):
-    pass
 
 
 def file_id_text(volume_serial, file_index):
@@ -34,20 +28,6 @@ def linked_unless_at_the_name_limit(source_path, destination_path):
             raise
         return False
     return True
-
-
-def sha256_of_file_bytes(path):
-    with open(path, 'rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
-
-
-def copy_file_with_verified_sha256(source_path, destination_path):
-    source_sha256 = sha256_of_file_bytes(source_path)
-    shutil.copyfile(source_path, destination_path)
-    if sha256_of_file_bytes(destination_path) != source_sha256:
-        Path(destination_path).unlink()
-        raise NameLimitCopyError(f'{destination_path} did not hold the SHA-256 {source_sha256} of {source_path} after its copy; '
-                                 'the copy was removed')
 
 
 def name_counts_after_the_links(candidates, made_links):

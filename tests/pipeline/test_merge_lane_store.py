@@ -13,7 +13,6 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -43,14 +42,6 @@ def sha256_hex(payload):
     return hashlib.sha256(payload).hexdigest()
 
 
-def archive_member(archive_bytes, name):
-    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
-        return archive.read(name)
-
-
-MODEL_VERSION_THREE_GLB = archive_member(MODEL_VERSION_THREE_BYTES, 'model.glb')
-LANE_MODEL_RECORD = dict(MODEL_VERSION_THREE_RECORD, model=f'/l2/{MODEL_VERSION_THREE_SHA256}/model.glb',
-                         modelSha256=sha256_hex(MODEL_VERSION_THREE_GLB))
 LANE_SCRATCH_FILES = ('.work/x.tmp', 'index/key.json', f'{MODEL_VERSION_THREE_SHA256}/evidence/000-export-x.log', 'export-manifest.json',
                       'coverage.json', 'load-checks/check.json', 'logs/convert.log')
 
@@ -77,8 +68,8 @@ class LaneStoreFixture:
         self.target_root = self.temporary_root / 'target' / 'l2'
         self.lane_root = self.temporary_root / 'lane' / 'l2'
         self.build_target_store(self.target_root)
-        self.lane_records = {'models': [copy.deepcopy(LANE_MODEL_RECORD)]}
-        self.lane_files = {MODEL_VERSION_THREE_RECORD['archive']: MODEL_VERSION_THREE_BYTES, LANE_MODEL_RECORD['model']: MODEL_VERSION_THREE_GLB}
+        self.lane_records = {'models': [copy.deepcopy(MODEL_VERSION_THREE_RECORD)]}
+        self.lane_files = {MODEL_VERSION_THREE_RECORD['archive']: MODEL_VERSION_THREE_BYTES}
         self.write_lane_store()
 
     @staticmethod
@@ -118,7 +109,7 @@ class LaneStoreMergeTests(unittest.TestCase):
         target_root = self.fixture.target_root
         merged_catalog_bytes = (target_root / 'catalog.json').read_bytes()
         merged_catalog = json.loads(merged_catalog_bytes)
-        self.assertEqual(merged_catalog['models'], [MODEL_VERSION_ONE_RECORD, LANE_MODEL_RECORD])
+        self.assertEqual(merged_catalog['models'], [MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
         self.assertNotIn('sourceCatalogSha256', merged_catalog)
         for resource_path, payload in self.fixture.lane_files.items():
             self.assertEqual((target_root / relative_resource(resource_path)).read_bytes(), payload)
@@ -185,7 +176,7 @@ class LaneStoreMergeTests(unittest.TestCase):
                                   'skippedRecordsBySlice': {}, 'retiredRecordsBySlice': {}, 'alreadyRetiredRecordsBySlice': {}})
 
     def test_a_lane_record_of_a_target_id_with_other_bytes_replaces_it_in_place_and_leaves_the_superseded_files_on_disk(self):
-        replacing_record = dict(LANE_MODEL_RECORD, id=MODEL_VERSION_ONE_RECORD['id'])
+        replacing_record = dict(MODEL_VERSION_THREE_RECORD, id=MODEL_VERSION_ONE_RECORD['id'])
         self.fixture.lane_records['models'] = [replacing_record]
         self.fixture.write_lane_store()
         result = self.fixture.merge()
@@ -218,7 +209,7 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
         self.assert_refused_without_touching_the_target('lane catalog sourceCatalogSha256 1{64} differs')
 
     def test_a_target_file_with_different_bytes_at_a_lane_path_is_refused(self):
-        write_file(self.fixture.target_root / relative_resource(LANE_MODEL_RECORD['model']), b'different target bytes')
+        write_file(self.fixture.target_root / relative_resource(MODEL_VERSION_THREE_RECORD['archive']), b'different target bytes')
         self.assert_refused_without_touching_the_target('Existing immutable store file differs; preserved')
 
     def test_a_version_one_lane_archive_is_refused(self):
@@ -228,11 +219,11 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
             'lane archive asset.json schemaVersion is 1, only 3 merges: ' + relative_resource(MODEL_VERSION_ONE_RECORD['archive']))
 
     def test_a_pinned_file_missing_from_the_lane_store_is_refused(self):
-        (self.fixture.lane_root / relative_resource(LANE_MODEL_RECORD['model'])).unlink()
-        self.assert_refused_without_touching_the_target('pinned store file is missing from .*: ' + relative_resource(LANE_MODEL_RECORD['model']))
+        (self.fixture.lane_root / relative_resource(MODEL_VERSION_THREE_RECORD['archive'])).unlink()
+        self.assert_refused_without_touching_the_target('pinned store file is missing from .*: ' + relative_resource(MODEL_VERSION_THREE_RECORD['archive']))
 
     def test_a_pinned_file_whose_bytes_differ_from_its_pin_is_refused(self):
-        write_file(self.fixture.lane_root / relative_resource(LANE_MODEL_RECORD['archive']), b'tampered lane archive')
+        write_file(self.fixture.lane_root / relative_resource(MODEL_VERSION_THREE_RECORD['archive']), b'tampered lane archive')
         self.assert_refused_without_touching_the_target('pinned store file SHA-256 differs from its pin')
 
     def test_record_paths_with_a_parent_step_or_a_backslash_are_refused(self):
@@ -263,7 +254,7 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
         self.assert_refused_without_touching_the_target('lane catalog holds fields the merge does not know: skillTrees')
 
     def test_a_lane_archive_that_changes_after_the_verification_walk_is_refused(self):
-        archive_relative = relative_resource(LANE_MODEL_RECORD['archive'])
+        archive_relative = relative_resource(MODEL_VERSION_THREE_RECORD['archive'])
 
         def verify_then_replace_the_lane_archive(store_root, catalog, worker_count):
             verified_store_file_by_key = verify_pinned_store_files(store_root, catalog, worker_count)
@@ -278,7 +269,7 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
 
         def check_then_change_the_lane_archive(lane_store_root, verified_store_file_by_key):
             check_lane_archives(lane_store_root, verified_store_file_by_key)
-            write_file(self.fixture.lane_root / relative_resource(LANE_MODEL_RECORD['archive']), b'lane archive changed before the copy')
+            write_file(self.fixture.lane_root / relative_resource(MODEL_VERSION_THREE_RECORD['archive']), b'lane archive changed before the copy')
 
         with patch.object(merge_lane_store_module, 'require_current_version_lane_archives', check_then_change_the_lane_archive):
             self.assert_refused_without_touching_the_target('Store file source no longer has its expected SHA-256')
@@ -398,7 +389,7 @@ class LaneStoreMergeCommandLineTests(unittest.TestCase):
         self.assertEqual(result['addedRecordsBySlice'], {'models': 1})
         merged_catalog_bytes = (main_checkout / 'public' / 'l2' / 'catalog.json').read_bytes()
         self.assertEqual(result['afterCatalogSha256'], sha256_hex(merged_catalog_bytes))
-        self.assertEqual(json.loads(merged_catalog_bytes)['models'], [MODEL_VERSION_ONE_RECORD, LANE_MODEL_RECORD])
+        self.assertEqual(json.loads(merged_catalog_bytes)['models'], [MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD])
 
 
 if __name__ == '__main__':

@@ -2,8 +2,9 @@ from collections import Counter
 import os
 from pathlib import Path
 
-from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, copy_file_with_verified_sha256, linked_unless_at_the_name_limit
+from native_store.hard_link_name_limit import MAXIMUM_NAMES_PER_SHARED_FILE, linked_unless_at_the_name_limit
 from native_store.unit_ledger import nearest_existing_ancestor
+from native_store.verified_file_writes import replace_file
 
 
 def paths_are_on_one_volume(existing_path, destination_path):
@@ -30,4 +31,4 @@ def bytes_to_copy_beside_links(source_paths, destination_root):
 def link_or_copy_file(source_path, destination_path):
     if paths_are_on_one_volume(source_path, destination_path) and linked_unless_at_the_name_limit(source_path, destination_path):
         return
-    copy_file_with_verified_sha256(source_path, destination_path)
+    replace_file(Path(destination_path), Path(source_path).read_bytes())

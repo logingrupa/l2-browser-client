@@ -57,6 +57,11 @@ def current_converter_identity(bound_table_names):
                                                  for name in sorted(bound_table_names) if name in ALL_TABLE_LAYOUTS}}
 
 
+def holds_this_checkout_converter_identity(converter_identity):
+    return isinstance(converter_identity, dict) and all(
+        converter_identity.get(field) == value for field, value in zip(CONVERTER_IDENTITY_FIELDS, (implementation_hash(), UMODEL_SHA256)))
+
+
 def bound_table_identity_fields(bound_tables, request):
     request_table_names = request_bound_table_names(request)
     if bound_tables is None:

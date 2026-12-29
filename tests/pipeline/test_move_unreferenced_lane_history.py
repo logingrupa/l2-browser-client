@@ -31,7 +31,7 @@ from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, cold_root
 from support.cold_move_windows import cold_roots_allowed_on_the_ssd_drive_of
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
-from test_merge_lane_store import LANE_MODEL_RECORD, LANE_SCRATCH_FILES, MODEL_VERSION_ONE_RECORD, LaneStoreFixture, relative_resource
+from test_merge_lane_store import LANE_SCRATCH_FILES, MODEL_VERSION_ONE_RECORD, MODEL_VERSION_THREE_RECORD, LaneStoreFixture, relative_resource
 
 OLD_MODEL_PAYLOAD = payload_of('old model generation', 7000)
 ORPHAN_ARCHIVE_PAYLOAD = payload_of('archive of a converter target no index record names', 5000)
@@ -99,8 +99,8 @@ class LaneHistoryTestCase(unittest.TestCase):
         write_file(self.actors / 'l2' / served_archive, (self.served_root / served_archive).read_bytes())
         os.link(self.served_root / served_archive, self.actors / 'l2' / 'old' / 'linked-to-the-served-store.l2asset')
         write_file(self.actors / 'l2' / 'coverage.json', COVERAGE_PAYLOAD)
-        os.link(self.lane_stores / 'integration' / 'l2' / relative_resource(LANE_MODEL_RECORD['model']),
-                self.actors / 'l2' / 'old' / 'linked-to-the-union.glb')
+        os.link(self.lane_stores / 'integration' / 'l2' / relative_resource(MODEL_VERSION_THREE_RECORD['archive']),
+                self.actors / 'l2' / 'old' / 'linked-to-the-union.l2asset')
         os.link(write_file(self.temporary_root / 'outside' / 'kept-outside.bin', OUTSIDE_PAYLOAD), self.actors / 'l2' / 'old' / 'linked-outside.bin')
         write_file(self.actors / 'l2' / 'receipt-only' / 'output.bin', RECEIPT_OUTPUT_PAYLOAD)
         self.write_sealed_receipt('armor-mesh__a', 'l2/receipt-only/output.bin')
@@ -180,11 +180,11 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         holders = plan_lane_history(self.lane_checkout)['unreferencedKeptByHolder']
         outside_holders = [holder for holder in holders if holder.startswith('outside the lane stores: ')]
         served_archive_bytes = (self.served_root / relative_resource(MODEL_VERSION_ONE_RECORD['archive'])).stat().st_size
-        union_glb_bytes = (self.lane_stores / 'integration' / 'l2' / relative_resource(LANE_MODEL_RECORD['model'])).stat().st_size
+        union_archive_bytes = (self.lane_stores / 'integration' / 'l2' / relative_resource(MODEL_VERSION_THREE_RECORD['archive'])).stat().st_size
         self.assertEqual((len(outside_holders), holders[outside_holders[0]]), (1, {'files': 1, 'bytes': len(OUTSIDE_PAYLOAD)}))
         self.assertEqual({holder: value for holder, value in holders.items() if holder not in outside_holders}, {
             'public/l2 referenced': {'files': 1, 'bytes': served_archive_bytes, 'recordsBySlice': {'models': 1}, 'heldFilesNoRecordReaches': 0},
-            'integration union referenced': {'files': 1, 'bytes': union_glb_bytes, 'recordsBySlice': {'models': 1}, 'heldFilesNoRecordReaches': 0},
+            'integration union referenced': {'files': 1, 'bytes': union_archive_bytes, 'recordsBySlice': {'models': 1}, 'heldFilesNoRecordReaches': 0},
             'kept with its content folder': {'files': 1, 'bytes': len(LINKED_FOLDER_PAYLOAD)}})
 
     def test_a_move_keeps_every_referenced_file_and_a_restore_brings_the_history_back(self):
