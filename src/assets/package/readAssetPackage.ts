@@ -29,9 +29,14 @@ export interface AssetPackageManifestVersionThree extends AssetPackageManifestFi
   source: AssetPackageSource;
   clientBuild: AssetPackageClientBuild;
 }
-export type AssetPackageManifest = AssetPackageManifestVersionOne | AssetPackageManifestVersionTwo | AssetPackageManifestVersionThree;
-export const assetPackageManifestSchemaVersions = [1, 2, 3] as const satisfies readonly AssetPackageManifest["schemaVersion"][];
-export type AssetPackageManifestSchemaVersion = AssetPackageManifest["schemaVersion"];
+export const assetPackageManifestSchemaVersions = [1, 2, 3] as const;
+export type AssetPackageManifestSchemaVersion = (typeof assetPackageManifestSchemaVersions)[number];
+interface AssetPackageManifestsBySchemaVersion {
+  1: AssetPackageManifestVersionOne;
+  2: AssetPackageManifestVersionTwo;
+  3: AssetPackageManifestVersionThree;
+}
+export type AssetPackageManifest = AssetPackageManifestsBySchemaVersion[AssetPackageManifestSchemaVersion];
 export function isAssetPackageManifestSchemaVersion(value: unknown): value is AssetPackageManifestSchemaVersion {
   return assetPackageManifestSchemaVersions.some(version => version === value);
 }

@@ -75,6 +75,7 @@ Source intel: `.planning/intel/requirements.md`, `constraints.md`, `decisions.md
 - [ ] **INT-01**: The integration lane stages lane output in the main checkout and publishes one coverage report from the catalog (per part: converted, loads, gap); the sandbox marks IDs as available or gap.
 - [x] **CONV-01**: Conversion is independent per-system scripts sharing readers and packaging helpers; one character, skill or tile converts without running all extraction; `assets:pipeline` stays optional.
 - [ ] **CONV-02**: Source-preserving conversion: UModel build1590 pinned (SHA-256 `13502e5a...364a0`); no 1.8 m normalization, ground fitting, root-drift removal or weight normalization; unbound material slots become a visible magenta diagnostic; repairs only for a demonstrated defect; `.l2asset` limits respected. Material graphs are preserved, never flattened; a typed program derived next to the raw graph records which values are authored and which are class defaults.
+- [ ] **CONV-03** (provisional, owner review): `asset.json` schemaVersion 1 is retired. It depends on the map-section-model archives that the flame route reads (`src/scene/world/nativeFlamePresentation.ts`) being reconverted to schemaVersion 3, because the catalog does not reach them. After that reconversion one change lands the held v1 drop (`ece9790c` on `native-store/v1-drop-held`: the package reader refuses v1 and the v1 manifest, model entry, coordinates and fixtures are deleted) and removes 1 from the Python `SUPPORTED_ASSET_MANIFEST_VERSIONS`.
 - [ ] **MAT-01** (provisional, owner review): Native materials render through one UE2 material library. The converter keeps each material graph source-preserving (`native-materials/graph.json`) for any root owner: static mesh slot, BSP surface, terrain layer, skeletal slot, emitter or sky surface. Beside it the converter writes a typed `native-materials/program.json` that records per field whether the value is authored, a class default or a UE zero. Every class in the Interlude material census is either reviewed or recorded with gap reason `material-class-unported:<class>`, which renders as a named magenta diagnostic. The runtime evaluates Shader, Combiner with all colour and alpha operations, FinalBlend (FB_Add once its factors are confirmed), ColorModifier, FadeColor, ConstantColor, TexPanner, TexRotator, TexOscillator, TexScaler, TexEnvMap, TexCoordSource, MaterialSequence and AnimNext textures. Triggered modifiers stay unported until a typed server record supplies the trigger. Colour stays in the byte domain with no sRGB step, and the L2 fog targets and the display gamma ramp apply. `src/materials/ue2/model/**` imports no Babylon code and nothing outside itself except `src/shared/**`. A swatch route renders any material id at a given level time, hour and environment type.
 
 ### Stage A checks (Phase 3)
@@ -211,6 +212,7 @@ Source intel: `.planning/intel/requirements.md`, `constraints.md`, `decisions.md
 | INT-01 | Phase 2 | Pending |
 | CONV-01 | Phase 2 | Complete |
 | CONV-02 | Phase 2 | Pending |
+| CONV-03 | Phase 2 | Pending (provisional, owner review) |
 | MAT-01 | Phase 2 | Pending (provisional, owner review) |
 | CHECK-01 | Phase 3 | Pending |
 | CHECK-02 | Phase 3 | Pending |
@@ -237,8 +239,8 @@ Source intel: `.planning/intel/requirements.md`, `constraints.md`, `decisions.md
 | EDIT-02 | Phase 6 | Pending |
 
 **Coverage:**
-- v1 requirements: 66 total (WORLD-07, WORLD-08, MAT-01, MAT-02, VIS-01, MOVE-01, MOVE-02, FX-01, NET-09 and NET-10 provisional, owner review)
-- Mapped to phases: 66
+- v1 requirements: 67 total (WORLD-07, WORLD-08, MAT-01, MAT-02, VIS-01, MOVE-01, MOVE-02, FX-01, CONV-03, NET-09 and NET-10 provisional, owner review)
+- Mapped to phases: 67
 - Unmapped: 0
 
 ---

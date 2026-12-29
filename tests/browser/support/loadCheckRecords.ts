@@ -3,12 +3,12 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { readLaneOwnership } from "../../../scripts/check-lane-ownership.mjs";
 import { formatRigaTimestamp } from "../../../scripts/check-machine-schedule.mjs";
+import type { AssetPackageManifestSchemaVersion } from "../../../src/assets/package/readAssetPackage";
 import type { LoadCheckHarnessState } from "../harness/loadCheckHarness";
 import { isCatalogKey, servedLaneCatalogSha256, readLoadCheckRecords, writeLoadCheckRecord, type LoadCheckRecord } from "./loadCheckRecordFile";
 
 export const LOAD_CHECK_KINDS = ["tiles", "npcs", "items", "skills", "windows", "tables"] as const;
 export type LoadCheckKind = (typeof LOAD_CHECK_KINDS)[number];
-export type AssetManifestSchemaVersion = Exclude<LoadCheckRecord["assetManifestSchemaVersion"], null>;
 export type LoadCheckOutcome = Omit<LoadCheckRecord, "key" | "atRiga">;
 
 export const loadCheckKeyTimeoutMilliseconds = 90_000;
@@ -93,8 +93,8 @@ export function keysNotRecordedExactlyOnce(checkedKeys: readonly string[], recor
   return checkedKeys.filter(key => recordedKeys.filter(recordedKey => recordedKey === key).length !== 1);
 }
 
-export function lowestAssetManifestSchemaVersion(versions: readonly AssetManifestSchemaVersion[]): AssetManifestSchemaVersion | null {
-  return versions.reduce<AssetManifestSchemaVersion | null>((lowest, version) => lowest === null || version < lowest ? version : lowest, null);
+export function lowestAssetManifestSchemaVersion(versions: readonly AssetPackageManifestSchemaVersion[]): AssetPackageManifestSchemaVersion | null {
+  return versions.reduce<AssetPackageManifestSchemaVersion | null>((lowest, version) => lowest === null || version < lowest ? version : lowest, null);
 }
 
 export function loadCheckSpecTitle(kind: LoadCheckKind): string {
