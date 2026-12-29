@@ -1,17 +1,13 @@
-import io
 import json
-from pathlib import Path
-import re
-import string
-import struct
-import zipfile
 
+from actors.animation_clip_name_matching import CLIP_NAME_CASE_RULE, bound_family_clip
 from actors.animation_rate_rows import ANIMATION_RATE_LIMITATION, unread_animation_rate_row_limitations
 from actors.character_requests import (ACTOR_CLASS_DEFAULT_BONE_FIELDS, CHARGRP_ROW_COLLECTION, PROFILE_WEAPON_TYPE,
                                        profile_weapon_type_slot)
 from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, QUALIFIED_OBJECT_PATTERN, REQUIRED_ALIASES,
                                             SOCIAL_ANIMATION_FIELD, stored_player_profiles, write_player_profile_pack)
 from actors.pawn_pre_pivot import PRE_PIVOT_ZERO_LIMITATION
+from actors.sealed_unit_outputs import sealed_output_bytes
 from native_assets_lib.finite_vectors import VECTOR_AXES
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_store.catalog_index_keys import character_model_record_id
@@ -24,14 +20,9 @@ CHARACTER_CLIP_MISSING_REASON_PREFIX = 'character-clip-missing:'
 CHARACTER_PROFILE_ID_PREFIX = 'character-'
 CHARACTER_FORWARD_AXIS = [1, 0, 0]
 CHARACTER_SOURCE_UNITS_PER_METRE = 100
-IDENTIFIER_PATTERN = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
-ASCII_UPPERCASE_TO_LOWERCASE = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
-GLB_MAGIC, GLB_JSON_CHUNK_KIND = 0x46546c67, 0x4e4f534a
 ALIAS_FIELD_BY_ALIAS = dict(PLAYER_ALIAS_FIELDS)
 ACTOR_CLASS_DEFAULT_FIELDS = frozenset(('class', 'classPackageSha256') + ACTOR_CLASS_DEFAULT_BONE_FIELDS)
 SOCIAL_ALIAS_PREFIX = 'social'
-CLIP_NAME_CASE_RULE = ('Clip names match their native sequence ASCII case-insensitively: Engine GetAnimNamed 0x106b3b70 compares FName indices, '
-                       'and Core FName hash 0x1014fa60 uppercases a-z (RM-9, verified-animation-name-resolution.md); a case-only binding follows that rule.')
 CHARACTER_PROFILE_LIMITATIONS = (
     'Only the WT_HAND (weapon type 0) clips are bound; the other weapon slots follow CurWeaponType once equipment sets it (03-30).',
     'Movement speed comes from server data, not from this profile.',
@@ -48,38 +39,6 @@ class CharacterPlayerProfileError(ValueError):
 def require(condition, message):
     if not condition:
         raise CharacterPlayerProfileError(message)
-
-
-def ascii_case_folded(name):
-    return name.translate(ASCII_UPPERCASE_TO_LOWERCASE)
-
-
-def bound_family_clip(value, clips):
-    if value is None:
-        return 'no-family-value', None, []
-    if not isinstance(value, str) or IDENTIFIER_PATTERN.fullmatch(value) is None:
-        return 'unsupported-syntax', None, []
-    matches = [name for name in clips if ascii_case_folded(name) == ascii_case_folded(value)]
-    if not matches:
-        return 'missing-clip', None, []
-    if len(matches) != 1:
-        return 'ambiguous', None, matches
-    return ('exact' if matches[0] == value else 'case-only'), matches[0], matches
-
-
-def glb_animation_clip_names(glb):
-    require(len(glb) >= 28 and struct.unpack_from('<3I', glb) == (GLB_MAGIC, 2, len(glb)), 'Invalid model GLB header')
-    length, kind = struct.unpack_from('<2I', glb, 12)
-    require(kind == GLB_JSON_CHUNK_KIND and 20 + length <= len(glb), 'Invalid model GLB JSON chunk')
-    names = [animation.get('name') for animation in json.loads(glb[20:20 + length]).get('animations', [])]
-    require(names and all(isinstance(name, str) and name for name in names) and len(set(names)) == len(names), 'Missing or duplicate clip names')
-    return names
-
-
-def archive_animation_clip_names(archive_path):
-    with zipfile.ZipFile(io.BytesIO(Path(archive_path).read_bytes())) as archive:
-        manifest = json.loads(archive.read('asset.json'))
-        return glb_animation_clip_names(archive.read(manifest['model']['file']))
 
 
 def alias_key(alias, field):
@@ -107,6 +66,7 @@ def alias_binding_row(alias, field, families_of_class, slot, clip_names, catalog
 
 
 def family_clip_binding(families_of_class, clip_names, catalog_id):
+    require(clip_names, f'{catalog_id} has no animation clip names')
     slot = profile_weapon_type_slot(families_of_class)
     rows, clips = [], {}
     for alias, field in PLAYER_ALIAS_FIELDS:
@@ -174,14 +134,6 @@ def character_player_profile(receipt, receipt_identity, binding, model_record):
             'limitations': case_only_limitations(binding['rows']) + list(CHARACTER_PROFILE_LIMITATIONS)
             + [ANIMATION_RATE_LIMITATION, *unread_animation_rate_row_limitations(families['section'], families['unreadRateRows']),
                pivot_limitation(fields['presentation']['prePivot'])]}
-
-
-def sealed_output_bytes(ledger, receipt, file_name):
-    outputs = [output for output in receipt['outputs'] if output['path'].rsplit('/', 1)[-1] == file_name]
-    require(len(outputs) == 1, f'{receipt["unitKey"]} receipt holds {len(outputs)} {file_name} outputs')
-    payload = ledger.lane_output_path(outputs[0]['path']).read_bytes()
-    require(sha256_hex_digest(payload) == outputs[0]['sha256'], f'{receipt["unitKey"]} {file_name} differs from its receipt')
-    return payload
 
 
 def receipt_identity(ledger, unit_key):
