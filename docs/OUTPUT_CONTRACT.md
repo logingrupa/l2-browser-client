@@ -421,6 +421,9 @@ root at or under the realpath of `public/l2` stops Vite with the reason.
   turns off `copyPublicDir` and copies only `public/vendor`, refusing any link
   or junction; `tests/unit/buildPublicFilesShipping.test.ts` checks it. The
   native client is served only by the dev server, which reads `public/l2`.
+  `scripts/measure-native-world.mjs` is the one exception: it times a built
+  bundle and answers its own headless browser's store requests from
+  `public/l2`.
 
 ## Load-check records
 

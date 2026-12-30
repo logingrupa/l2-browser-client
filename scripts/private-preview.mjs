@@ -8,6 +8,7 @@ import net from 'node:net';
 import http from 'node:http';
 import { privatePreviewHostname, privatePreviewOrigin } from './private-preview-targets.mjs';
 import { buildPrivatePreviewNginxConfig, devServerPort, slash } from './private-preview-nginx-config.mjs';
+import { isRetiredStaticMode, refuseRetiredStaticOrigin, staticModeRetiredMessage } from './private-preview-origin-state.mjs';
 
 const execute = promisify(execFile);
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,8 +24,6 @@ const cookieName = '__Host-l2_preview';
 const hostname = privatePreviewHostname;
 const port = 8189;
 const devMode = 'dev';
-const retiredStaticMode = 'static';
-const staticModeRetiredMessage = 'Static mode is retired by DEC-OWN-17: the private preview serves the native client only through the dev server, which reads the store from public/l2, and builds never copy it. Run pnpm preview:private start.';
 const quotePs = (value) => `'${value.replaceAll("'", "''")}'`;
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -118,7 +117,7 @@ async function anonymousStatus() {
 }
 async function start() {
   if (await exists(directory)) {
-    const existing = await ownedState();
+    const existing = refuseRetiredStaticOrigin(await ownedState());
     if (existing) {
       await initialize();
       return { status: 'running', pid: existing.pid, port, inviteFile };
@@ -170,7 +169,7 @@ async function stop() {
 }
 
 function requestedCommand([command, modeArgument, ...extraArguments]) {
-  if (modeArgument === retiredStaticMode) throw Error(staticModeRetiredMessage);
+  if (isRetiredStaticMode(modeArgument)) throw Error(staticModeRetiredMessage);
   const modeArgumentIsValid = modeArgument === undefined || (command === 'start' && modeArgument === devMode);
   if (!['start', 'stop', 'status'].includes(command) || !modeArgumentIsValid || extraArguments.length > 0) throw Error('Usage: pnpm preview:private start [dev]|stop|status');
   return command;
@@ -183,7 +182,7 @@ try {
   if (command === 'start') result = await start();
   else if (command === 'stop') result = await stop();
   else {
-    const state = await exists(directory) ? await ownedState() : null;
+    const state = await exists(directory) ? refuseRetiredStaticOrigin(await ownedState()) : null;
     result = { status: state ? 'running' : 'stopped', port, ...(state ? { pid: state.pid, anonymousStatus: await anonymousStatus(), inviteFile } : {}) };
   }
   console.log(JSON.stringify(result, null, 2));
