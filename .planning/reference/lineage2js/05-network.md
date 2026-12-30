@@ -182,6 +182,16 @@ Intents leave as these packets (row `move-report-rounding`):
 
 Intent coordinates are the float32 source Location from the MOVE-01 core. JS `Math.round` takes halves toward +infinity, so a capture with negative halves settles L2.exe's rule. Cadence and the stuck rule belong to the MOVE-02 reporter ([03-movement.md](03-movement.md)).
 
+### Combat packets
+
+The native client (RW-5 q6, `rea-deliveries/20261230-npc-attacks-rw5` manifest 9d717dde, q6.json a44d02a4, Engine.dll 4dd2f63c) dispatches the decrypted first byte through dispatcher 0x10421cfe to the entry at `byte * 0x104 + 0x10a57310`. Check each against its Mobius class before a decoder (NET-04, NET-05).
+
+| Server packet | Native reader and fields after the opcode | Event |
+|---|---|---|
+| Attack 0x05 | 0x10424e80, format `dddcdddh`: attacker id at 0, target id at 4, damage at 8, flags byte at 12 (bits 0 to 3 one value; 0x10, 0x20, 0x40, 0x80 separate flags), x y z at 13, 17, 21, extra hit count `h` at 25; the extra hit layout is unread | `attack` |
+| AutoAttackStart 0x2B | 0x10427890, `d` object id | `auto-attack-start` |
+| AutoAttackStop 0x2C | 0x10427960, `d` object id | `auto-attack-stop` |
+
 ### Game time
 
 The adapter emits `environment {gameMinutes, environmentType}` as values, not a clock. MAT-02 advances time between updates at the Env.int TimeRatio ([01-materials-fog.md](01-materials-fog.md)).
