@@ -176,6 +176,15 @@ def unparsed_values(value, path=''):
             yield from unparsed_values(child, f'{path}[{index}]')
 
 
+def reference_package_name(reference):
+    return reference.split('.')[0]
+
+
+def exports_named_by_last_name_part(package, reference):
+    last_name_part = reference.rsplit('.', 1)[-1].lower()
+    return [item for item in package.exports if item['name'].lower() == last_name_part]
+
+
 class SourcePackages:
     def __init__(self, client):
         self.client, self.loaded = client, {}
@@ -207,11 +216,11 @@ class SourcePackages:
         return self.loaded[key]
 
     def resolve(self, reference, expected=None):
-        path, package = self.get(reference.split('.')[0])
+        path, package = self.get(reference_package_name(reference))
         exact = [item for item in package.exports if item['object'].lower() == reference.lower()]
         resolution = 'exact-qualified-object'
         if not exact:
-            exact = [item for item in package.exports if item['name'].lower() == reference.rsplit('.', 1)[-1].lower()]
+            exact = exports_named_by_last_name_part(package, reference)
             resolution = 'unique-package-leaf-reference'
         if len(exact) != 1:
             raise FormatError('Native object missing/ambiguous: ' + reference)

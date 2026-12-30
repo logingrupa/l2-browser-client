@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from actors.skill_agent_flying_time import (AGENT_ABSENT_FROM_SKILL_USK_REASON_PREFIX, AUTHORED_FLYING_TIME_STATUS, FLYING_TIME_UE_ZERO_REASON_PREFIX,
-                                            SKILL_AGENT_CLASS_NAME, SKILL_AGENT_CLASS_OBJECT, SkillEffectAgents)
+from actors.skill_agent_flying_time import (ABSENT_FLYING_TIME_STATUS, AGENT_ABSENT_FROM_SKILL_USK_REASON_PREFIX, AUTHORED_FLYING_TIME_STATUS,
+                                            FLYING_TIME_UE_ZERO_REASON_PREFIX, SKILL_AGENT_CLASS_NAME, SKILL_AGENT_CLASS_OBJECT, SkillEffectAgents)
 from actors.skill_binding_table import DecodedSkillTables, skill_bindings_by_visual_root
 from native_assets_lib.class_defaults import ReferenceClientClassScripts
 from native_catalog.unreal_class_sources import UELIB
@@ -30,6 +30,8 @@ REA_LAST_NAME_PART_REFERENCE_COUNT = 11
 REA_ABSENT_REFERENCE_COUNT = 3
 REA_LAST_NAME_PART_PAIRS_SHA256 = 'c1d9870b16a34f3109e783c6b05063ca98987bbc0b33c9f2d00ea0d070d06ec2'
 REA_ABSENT_REFERENCES_SHA256 = 'c437214927a64e01ba67fc7ef3e1e9958aa3a21da9ef9991adf636ec5a05e369'
+SKILLGRP_AUTHORED_REFERENCE_COUNT = 14
+SKILLGRP_UE_ZERO_REFERENCE_COUNT = 228
 UE_ZERO_FLYING_TIME = {'status': 'absent', 'reason': FLYING_TIME_UE_ZERO_REASON_PREFIX + SKILL_AGENT_CLASS_OBJECT}
 
 
@@ -39,6 +41,11 @@ def float32_bits(seconds):
 
 def sorted_lines_sha256(lines):
     return hashlib.sha256(''.join(sorted(f'{line}\n' for line in lines)).encode('utf-8')).hexdigest()
+
+
+def flying_time_status_and_reason_prefix(flying_time):
+    reason_head, separator, _ = flying_time.get('reason', '').partition(':')
+    return flying_time['status'], reason_head + separator
 
 
 def authored_agent_flying_times_sha256(seconds_by_agent):
@@ -74,6 +81,10 @@ class SkillAgentFlyingTimeReaCrossCheckTests(unittest.TestCase):
         self.assertEqual(Counter(agent['resolution'] for agent in served), {EXACT_QUALIFIED_RESOLUTION: REA_EXACT_PATH_REFERENCE_COUNT,
                                                                             LEAF_REFERENCE_RESOLUTION: REA_LAST_NAME_PART_REFERENCE_COUNT,
                                                                             None: REA_ABSENT_REFERENCE_COUNT})
+        self.assertEqual(Counter(flying_time_status_and_reason_prefix(agent['flyingTime']) for agent in served),
+                         {(AUTHORED_FLYING_TIME_STATUS, ''): SKILLGRP_AUTHORED_REFERENCE_COUNT,
+                          (ABSENT_FLYING_TIME_STATUS, FLYING_TIME_UE_ZERO_REASON_PREFIX): SKILLGRP_UE_ZERO_REFERENCE_COUNT,
+                          (ABSENT_FLYING_TIME_STATUS, AGENT_ABSENT_FROM_SKILL_USK_REASON_PREFIX): REA_ABSENT_REFERENCE_COUNT})
         last_name_part_agents = [agent for agent in served if agent['resolution'] == LEAF_REFERENCE_RESOLUTION]
         self.assertEqual(sorted_lines_sha256(f'{agent["reference"].lower()}:{agent["object"].lower()}' for agent in last_name_part_agents),
                          REA_LAST_NAME_PART_PAIRS_SHA256)

@@ -6,6 +6,7 @@ import struct
 from native_assets_lib.class_defaults import read_class_defaults_with_provenance, read_class_field_declarations
 from native_assets_lib.object_property_values import object_values
 from native_catalog.ue2 import FormatError
+from native_catalog.unreal_class_sources import exports_named_by_last_name_part, reference_package_name
 
 SKILL_AGENT_CLASS_NAME = 'SkillVisualEffect'
 SKILL_AGENT_CLASS_OBJECT = 'Engine.SkillVisualEffect'
@@ -77,15 +78,6 @@ def class_flying_time(class_object, work_root, class_scripts):
 def effect_agent_without_object(reference, reason_prefix):
     return {'reference': reference, 'resolution': None, 'object': None, 'package': None, 'packageSha256': None,
             'flyingTime': absent_flying_time(reason_prefix + reference)}
-
-
-def reference_package_name(reference):
-    return reference.split('.')[0]
-
-
-def exports_named_by_last_name_part(package, reference):
-    last_name_part = reference.rsplit('.', 1)[-1].lower()
-    return [item for item in package.exports if item['name'].lower() == last_name_part]
 
 
 class SkillEffectAgents:
