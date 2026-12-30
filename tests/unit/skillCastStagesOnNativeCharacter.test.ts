@@ -58,7 +58,7 @@ describe("skill cast stages driven by a native character", () => {
     wiring = wireSkillCastAnimation({ casterId: initial.id,
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
-        effectAgentOfSkill: servedSkillWithoutEffectAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) }, clips: hub, ...sandboxCasterContext() });
+        hitOffsetAgentOfSkill: servedSkillWithoutEffectAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) }, clips: hub, ...sandboxCasterContext() });
     wiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);
     wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   });

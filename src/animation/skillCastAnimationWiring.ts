@@ -2,7 +2,7 @@ import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import { animationFamilyClipsOrUnavailableReason, memoizedAnimationFamilyClipsOrFailure } from "../assets/native/nativeAnimationFamilyClips";
 import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
 import type { ServedSkillCastTables } from "../assets/native/servedSkillCastTables";
-import type { SkillEffectAgentRead, SkillMagicTypeRead } from "../assets/native/skillgrpCastColumns";
+import type { SkillMagicTypeRead } from "../assets/native/skillgrpCastColumns";
 import {
   overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationLastSliceOverride, type SkillAnimationSelection, type SkillAnimationSlice,
 } from "../assets/native/skillAnimationSelection";
@@ -14,7 +14,7 @@ import type { WorldEntity } from "../world/worldTypes";
 import type { ActorClip, ActorClipListing, ActorClipPlayRequest } from "./actorClipPlayback";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import { skillCastTurnAimOf, type SkillCastCasterTurn } from "./skillCastCasterTurn";
-import type { SkillCastHitOffsetAgent } from "./skillCastHitOffset";
+import type { SkillCastHitOffsetAgent, SkillCastHitOffsetAgentRead } from "./skillCastHitOffset";
 import {
   scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillHitTimeNegativeRefusal,
   skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastScheduleRead,
@@ -28,7 +28,7 @@ export interface SkillCastAnimationContext {
   readonly casterId: string;
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
-  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "effectAgentOfSkill" | "handnessOfItem">;
+  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "hitOffsetAgentOfSkill" | "handnessOfItem">;
   readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
   readonly casterTurn: SkillCastCasterTurn;
   readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
@@ -98,18 +98,14 @@ function failureText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
-function hitOffsetAgentOf(effectAgent: string | null): SkillCastHitOffsetAgent {
-  return effectAgent === null ? { status: "no-agent" } : { status: "agent", agent: effectAgent };
-}
-
-function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead, effectAgent: SkillEffectAgentRead, castSpeedRate: number | null): SkillCastInit {
+function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead, hitOffsetAgent: SkillCastHitOffsetAgentRead, castSpeedRate: number | null): SkillCastInit {
   if (event.hitTimeMilliseconds < 0) return { status: "refused", reason: skillHitTimeNegativeRefusal };
   if (castStyle.status === "unresolved") return { status: "refused", reason: castStyle.reason };
-  if (effectAgent.status === "unresolved") return { status: "refused", reason: effectAgent.reason };
+  if (hitOffsetAgent.status === "unresolved") return { status: "refused", reason: hitOffsetAgent.reason };
   const magicType = skillMagicTypeOfCastStyle(castStyle.magicType);
   if (magicType.status === "refused") return magicType;
   const refusal = skillCastInitRefusal(magicType.magicType, event.targetId !== undefined, castSpeedRate);
-  return refusal === null ? { status: "ready", magicType: magicType.magicType, castSpeedRate, hitOffsetAgent: hitOffsetAgentOf(effectAgent.effectAgent) }
+  return refusal === null ? { status: "ready", magicType: magicType.magicType, castSpeedRate, hitOffsetAgent: hitOffsetAgent.agent }
     : { status: "refused", reason: refusal };
 }
 
@@ -136,10 +132,10 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   let latestSchedule: SkillCastScheduleInspection | null = null;
   const casterFamilies = animationFamilyClipsOrUnavailableReason(memoizedAnimationFamilyClipsOrFailure(context.casterPackage), "skill-anim");
   const selectionOf = async (event: SkillCastEvent, castSpeedRateAtCast: number | null): Promise<SkillCastSelectionRead> => {
-    const [castStyle, effectAgent, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
-      context.tables.effectAgentOfSkill(event.skillId, event.level), context.tables.animationTokenOfSkill(event.skillId, event.level),
+    const [castStyle, hitOffsetAgent, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
+      context.tables.hitOffsetAgentOfSkill(event.skillId, event.level), context.tables.animationTokenOfSkill(event.skillId, event.level),
       resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem, "player")]);
-    const init = castInitOf(event, castStyle, effectAgent, castSpeedRateAtCast);
+    const init = castInitOf(event, castStyle, hitOffsetAgent, castSpeedRateAtCast);
     if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, init, magicStopWaitRequestClips: [] };
     const loadedFamilies = casterFamilies();
     if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies }, init, magicStopWaitRequestClips: [] };

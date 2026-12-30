@@ -3,6 +3,9 @@ export interface CastSkillRecord {
   readonly id: string; readonly skillId: number; readonly level: number; readonly recordSource: string; readonly entry: Readonly<Record<string, unknown>>;
 }
 export type CastSkillIndex = ReadonlyMap<string, CastSkillRecord>;
+export type CastSkillIndexRead =
+  | { readonly status: "built"; readonly index: CastSkillIndex }
+  | { readonly status: "refused"; readonly reason: string };
 export type SkillEffectDispatchPath =
   | { readonly status: "agent" | "legacy"; readonly evidence: string }
   | { readonly status: "unresolved"; readonly reason: string };
@@ -46,6 +49,14 @@ export function buildCastSkillIndex(effectComponentRecords: readonly unknown[]):
     index.set(key, { id: entry.id, ...identity, entry });
   }
   return index;
+}
+
+export function readCastSkillIndex(effectComponentRecords: readonly unknown[]): CastSkillIndexRead {
+  try {
+    return { status: "built", index: buildCastSkillIndex(effectComponentRecords) };
+  } catch (error) {
+    return { status: "refused", reason: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 export function lookupCastSkill(index: CastSkillIndex, skillId: number, level: number): CastSkillRecord | null {

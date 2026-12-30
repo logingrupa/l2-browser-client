@@ -43,7 +43,7 @@ describe("skillgrp cast columns", () => {
     expect(await columns.magicTypeOfSkill(3, 2)).toEqual({ status: "unresolved", reason: "skill-magic-type-unresolved:3:2" });
     expect(await columns.effectAgentOfSkill(3, 1)).toEqual({ status: "resolved", effectAgent: null });
     expect(await columns.effectAgentOfSkill(1184, 1)).toEqual({ status: "resolved", effectAgent: "skill.el.1184" });
-    expect(await columns.effectAgentOfSkill(3, 2)).toEqual({ status: "unresolved", reason: "skill-effect-agent-unresolved:3:2" });
+    expect(await columns.effectAgentOfSkill(3, 2)).toEqual({ status: "unresolved", reason: "skill-description-unresolved:3:2" });
     expect(readTable).toHaveBeenCalledOnce();
     expect(readTable).toHaveBeenCalledWith(skillgrpTableId, expect.any(AbortSignal));
   });

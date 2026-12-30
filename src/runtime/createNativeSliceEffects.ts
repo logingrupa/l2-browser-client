@@ -2,7 +2,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
-import { buildCastSkillIndex } from "../effects/castSkillIndex";
+import type { CastSkillIndexRead } from "../effects/castSkillIndex";
 import { createSkillCastPresentation, type SkillCastPresentation } from "../effects/skillCastPresentation";
 import type { SkillDispatchEffectSources } from "../effects/skillDispatchEffectCast";
 import { loadNativeEffectComponents } from "../effects/nativeEffectComponents";
@@ -23,7 +23,7 @@ export interface NativeSliceEffectInputs {
   scene: Scene;
   registry: EntityRegistry;
   catalogIndex: NativeCatalogIndex;
-  effectComponentRecords: readonly unknown[];
+  castSkillIndex: CastSkillIndexRead;
   casterRightHandBone: CasterRightHandBoneBinding | null;
   pawnCylinder: (entityId: string) => MovementSourceCylinder | null;
   pawnSkeletalOwner: (entityId: string) => NativePawnSkeletalOwner;
@@ -52,9 +52,10 @@ export function registryRightHandBone(registry: Pick<EntityRegistry, "attachment
 const localPlayerAlive = (registry: EntityRegistry) => () => (registry.localPlayer?.health ?? 0) > 0;
 
 function createRegistrySkillCastPresentation(inputs: NativeSliceEffectInputs): Pick<NativeSliceEffects, "skillCast" | "skillCastFailure"> {
-  const { scene, registry, catalogIndex, signal, casterRightHandBone, pawnCylinder, pawnSkeletalOwner } = inputs;
+  const { scene, registry, catalogIndex, castSkillIndex, signal, casterRightHandBone, pawnCylinder, pawnSkeletalOwner } = inputs;
+  if (castSkillIndex.status === "refused") return { skillCast: null, skillCastFailure: castSkillIndex.reason };
   try {
-    const skillCast = createSkillCastPresentation({ scene, catalogIndex, castSkillIndex: buildCastSkillIndex(inputs.effectComponentRecords), signal,
+    const skillCast = createSkillCastPresentation({ scene, catalogIndex, castSkillIndex: castSkillIndex.index, signal,
       dispatch: { pawnCylinder, pawnSkeletalOwner, rightHandBone: registryRightHandBone(registry, casterRightHandBone) } });
     inputs.addRelease(() => skillCast.dispose());
     return { skillCast, skillCastFailure: null };

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  buildCastSkillIndex, lookupCastSkill, parseSkillEffectComponentId, reviewedPowerStrikeSkill, selectedCastSkill, skillEffectDispatchPathOf,
+  buildCastSkillIndex, lookupCastSkill, parseSkillEffectComponentId, readCastSkillIndex, reviewedPowerStrikeSkill, selectedCastSkill, skillEffectDispatchPathOf,
 } from "../../src/effects/castSkillIndex";
 import { loadNativeEffectComponents, parseEffectManifest, simulatedEffectEmitterClasses } from "../../src/effects/nativeEffectComponents";
 
@@ -87,6 +87,12 @@ describe("skill effect component identity", () => {
     const index = buildCastSkillIndex(servedCatalog.effectComponents);
     expect(skillEffectDispatchPathOf(index, { skillId: 1184, level: 1 }).status).toBe("agent");
     expect(skillEffectDispatchPathOf(index, reviewedPowerStrikeSkill).status).toBe("legacy");
+  });
+
+  it("reads the index once for the runtime, refusing records the index refuses with their message", () => {
+    const read = readCastSkillIndex([{ id: "interlude:skill:1011:level:1:native-description-action" }]);
+    expect(read.status === "built" && lookupCastSkill(read.index, 1011, 1)?.recordSource).toBe("native-description-action");
+    expect(readCastSkillIndex([{ id: 7 }])).toEqual({ status: "refused", reason: "Cast skill index: an effect component record has no string id." });
   });
 
   it("refuses two records for one skill key", () => {

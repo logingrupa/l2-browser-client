@@ -1,4 +1,7 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import { skillCastAgentFlyingTimeUnservedGap, type SkillCastHitOffsetAgent } from "../../../src/animation/skillCastHitOffset";
+import { buildCastSkillIndex, lookupCastSkill } from "../../../src/effects/castSkillIndex";
+import { readServedSkillEffectAgent } from "../../../src/effects/servedSkillEffectAgent";
 import { sandboxGreaterMusverenNpcId } from "../../../src/runtime/sandboxTargetNpc";
 import { sandboxStartRoute } from "../nativeSandboxRoute";
 import { fetchServedJson, servedCatalogPath } from "./servedSandboxRecords";
@@ -39,6 +42,29 @@ export async function servedSkillSoundSelectionStagesNumeric(page: Page, rowKey:
   const selection = manifest.selections.find(candidate => typeof candidate.id === "string" && candidate.id.endsWith(selectionIdSuffix));
   if (selection === undefined) throw new Error(`The served ${manifestPath} has no selection ending ${selectionIdSuffix}.`);
   return typeof selection.numeric?.soundVolume === "number" && typeof selection.numeric.soundRadius === "number";
+}
+
+export async function servedHitOffsetAgentOfSkill(page: Page, skillId: number, level: number): Promise<SkillCastHitOffsetAgent | null> {
+  const catalog = await fetchServedJson(page.request, servedCatalogPath) as { effectComponents?: unknown[] };
+  if (!Array.isArray(catalog.effectComponents)) throw new Error(`The served ${servedCatalogPath} has no effectComponents list.`);
+  const record = lookupCastSkill(buildCastSkillIndex(catalog.effectComponents), skillId, level);
+  return record === null ? null : readServedSkillEffectAgent(record)?.hitOffsetAgent ?? null;
+}
+
+export function castWaitsOnUnservedFlyingTime(agent: SkillCastHitOffsetAgent | null): boolean {
+  return agent === null || agent.status === "unserved";
+}
+
+export async function expectUnservedFlyingTimeGapOfFirstCast(page: Page, agent: SkillCastHitOffsetAgent | null): Promise<void> {
+  await expect.poll(() => page.evaluate(() => {
+    const animation = window.__nativeSlice?.snapshot().skillCast?.animation;
+    return animation?.casts === 1 ? animation.schedule?.status ?? null : null;
+  }), { timeout: sandboxCastNoteTimeout }).toBe("gap");
+  const animation = await page.evaluate(() => window.__nativeSlice!.snapshot().skillCast!.animation);
+  const reason = animation.schedule?.status === "gap" ? animation.schedule.reason : null;
+  expect(animation.played).toBe(0);
+  if (agent?.status === "unserved") expect(reason).toBe(`${skillCastAgentFlyingTimeUnservedGap}:${agent.agent}`);
+  else expect(reason?.startsWith(`${skillCastAgentFlyingTimeUnservedGap}:`)).toBe(true);
 }
 
 export async function openNativeWorld(page: Page): Promise<string[]> {

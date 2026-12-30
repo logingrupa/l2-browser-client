@@ -33,7 +33,7 @@ export type SkillEffectAgentRead =
   | { readonly status: "resolved"; readonly effectAgent: string | null }
   | { readonly status: "unresolved"; readonly reason: string };
 
-type SkillEffectAgentOfSkill = (skillId: number, level: number) => Promise<SkillEffectAgentRead>;
+export type SkillEffectAgentOfSkill = (skillId: number, level: number) => Promise<SkillEffectAgentRead>;
 
 export interface SkillgrpCastColumns {
   readonly hitTimeOfCast: SkillHitTimeOfCast;
@@ -122,7 +122,7 @@ export function createSkillgrpCastColumns(readTable: ServedNativeTableReader, si
     async effectAgentOfSkill(skillId, level) {
       const read = await columnsOfSkill(skillId, level);
       if (typeof read === "string") return { status: "unresolved", reason: read };
-      return read === null ? { status: "unresolved", reason: `skill-effect-agent-unresolved:${skillId}:${level}` } : { status: "resolved", effectAgent: read.effectAgent };
+      return read === null ? { status: "unresolved", reason: `skill-description-unresolved:${skillId}:${level}` } : { status: "resolved", effectAgent: read.effectAgent };
     },
   };
 }

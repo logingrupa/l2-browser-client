@@ -35,7 +35,7 @@ export function deferredToken() {
 
 export function servedTables(magicType: SkillMagicTypeRead = { status: "resolved", magicType: servedPowerStrikeMagicType }): SkillCastAnimationContext["tables"] {
   return { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve(magicType),
-    effectAgentOfSkill: servedSkillWithoutEffectAgent,
+    hitOffsetAgentOfSkill: servedSkillWithoutEffectAgent,
     handnessOfItem: () => Promise.resolve(servedItem7826Handness) };
 }
 
