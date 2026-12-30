@@ -1,6 +1,7 @@
 import {
   drawSwordAttackAnimation, readMeleeAttackOnAttack, readRangedAttackAnimation, type MeleeAttackAnimationChoice,
 } from "../assets/native/meleeAttackAnimationSelection";
+import { animationFamilyClipsOrUnavailableReason } from "../assets/native/nativeAnimationFamilyClips";
 import { authoredAttackAnimationRateOfFamilyKey, type NativeAnimationRates } from "../assets/native/nativeProfileAnimationRates";
 import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
@@ -113,10 +114,7 @@ const playAnimProcessOfChoice = (choice: MeleeAttackAnimationChoice): AttackPlay
   choice.status !== "gap" && choice.process === "SwordAttackProcess" ? "melee" : "ranged";
 
 export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions): MeleeAttackAnimation {
-  const families = () => {
-    const read = options.families();
-    return typeof read === "string" ? `melee-attack-families-unavailable:${read}` : read;
-  };
+  const families = animationFamilyClipsOrUnavailableReason(options.families, "melee-attack");
   let attacks = 0, last: MeleeAttackAnimationChoice | null = null, lastPlayAnim: MeleeAttackClipPlay | null = null, action = idleMeleeAttackAction;
   let attackSpeedRate: number | null = null;
   const playAnim = (choice: { readonly key: string; readonly clip: string }, process: AttackPlayAnimProcess): MeleeAttackClipPlay => {

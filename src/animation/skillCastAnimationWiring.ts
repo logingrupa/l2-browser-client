@@ -1,5 +1,5 @@
 import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
-import { memoizedAnimationFamilyClipsOrReason } from "../assets/native/nativeAnimationFamilyClips";
+import { animationFamilyClipsOrUnavailableReason, memoizedAnimationFamilyClipsOrFailure } from "../assets/native/nativeAnimationFamilyClips";
 import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
 import type { ServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import type { SkillMagicTypeRead } from "../assets/native/skillgrpCastColumns";
@@ -119,7 +119,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   };
   let latest: Omit<SkillCastAnimationInspection, "casts" | "played" | "schedule"> = { skill: null, token: null, selection: null };
   let latestSchedule: SkillCastScheduleInspection | null = null;
-  const casterFamilies = memoizedAnimationFamilyClipsOrReason(context.casterPackage, "skill-anim-families-unavailable");
+  const casterFamilies = animationFamilyClipsOrUnavailableReason(memoizedAnimationFamilyClipsOrFailure(context.casterPackage), "skill-anim");
   const selectionOf = async (event: SkillCastEvent): Promise<SkillCastSelectionRead> => {
     const [castStyle, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
       context.tables.animationTokenOfSkill(event.skillId, event.level), resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem, "player")]);

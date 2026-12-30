@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { memoizedAnimationFamilyClipsOrReason } from "../../src/assets/native/nativeAnimationFamilyClips";
+import { animationFamilyClipsOrUnavailableReason, memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { animationRateReadByGetter, authoredAnimationRateOfWeaponType } from "../../src/assets/native/nativeProfileAnimationRates";
 import { runAnimationReasonPrefix } from "../../src/assets/native/pawnLocomotionAnimationSelection";
 import { pawnPlayAnimSequenceOfKey } from "../../src/assets/native/pawnPlayAnimSequence";
@@ -139,7 +139,8 @@ test.describe("local player run clip, run rate and standing wait by CurWeaponTyp
     const pageErrors = await openWorld(page, `${sandboxStartRoute}&character=${servedFMagicProfileId}`);
     const constructionClip = await localPlayerActiveClip(page);
     expect(constructionClip).not.toBeNull();
-    const servedFamilies = memoizedAnimationFamilyClipsOrReason(await readServedLocalPlayerPackage(page), `${runAnimationReasonPrefix}-families-unavailable`)();
+    const servedFamilies = animationFamilyClipsOrUnavailableReason(memoizedAnimationFamilyClipsOrFailure(await readServedLocalPlayerPackage(page)),
+      runAnimationReasonPrefix)();
     await setLocalPlayerAnimation(page, "run");
     if (typeof servedFamilies === "string") {
       await expect.poll(async () => (await pawnLocomotion(page))?.run, { timeout: clipSettleTimeout })

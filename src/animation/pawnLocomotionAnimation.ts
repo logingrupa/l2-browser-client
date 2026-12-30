@@ -1,4 +1,4 @@
-import type { NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
+import { animationFamilyClipsOrUnavailableReason, type NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
 import { authoredAnimationRateOfWeaponType, type NativeAnimationRates } from "../assets/native/nativeProfileAnimationRates";
 import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
 import type { NpcSpeedRead } from "../assets/native/npcgrpNpcSpeed";
@@ -186,10 +186,7 @@ function headingUnitsPerMillisecond(yawChangeRadians: number, deltaSeconds: numb
 }
 
 export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOptions): PawnLocomotionAnimation {
-  const familiesOrReasonFor = (reasonPrefix: string) => () => {
-    const families = options.families();
-    return typeof families === "string" ? `${reasonPrefix}-families-unavailable:${families}` : families;
-  };
+  const familiesOrReasonFor = (reasonPrefix: string) => animationFamilyClipsOrUnavailableReason(options.families, reasonPrefix);
   const runFamilies = familiesOrReasonFor(runAnimationReasonPrefix), walkFamilies = familiesOrReasonFor(walkAnimationReasonPrefix);
   const waitFamilies = familiesOrReasonFor(standingWaitAnimationReasonPrefix), turnFamilies = familiesOrReasonFor(turnAnimationReasonPrefix);
   const familiesUnavailableGaps = (): PawnLocomotionNamedGap[] => [runFamilies(), walkFamilies(), waitFamilies(), turnFamilies()]

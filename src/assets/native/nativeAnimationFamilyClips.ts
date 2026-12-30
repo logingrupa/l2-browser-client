@@ -115,10 +115,10 @@ export function memoizedAnimationFamilyClipsOrFailure(asset: AssetPackage): () =
   };
 }
 
-export function memoizedAnimationFamilyClipsOrReason(asset: AssetPackage, unavailableReasonPrefix: string): () => NativeAnimationFamilyClips | string {
-  const familiesOrFailure = memoizedAnimationFamilyClipsOrFailure(asset);
+export function animationFamilyClipsOrUnavailableReason(families: () => NativeAnimationFamilyClips | string, reasonPrefix: string):
+  () => NativeAnimationFamilyClips | string {
   return () => {
-    const families = familiesOrFailure();
-    return typeof families === "string" ? `${unavailableReasonPrefix}:${families}` : families;
+    const familiesOrFailure = families();
+    return typeof familiesOrFailure === "string" ? `${reasonPrefix}-families-unavailable:${familiesOrFailure}` : familiesOrFailure;
   };
 }
