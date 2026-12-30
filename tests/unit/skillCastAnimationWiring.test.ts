@@ -51,7 +51,7 @@ describe("skill cast animation wiring", () => {
     showClip(servedAttackShot167Record.timeSeconds);
     expect(stages().map(transition => transition.kind)).toEqual(["init", "shot"]);
     expect(stages()[1]).toMatchObject({ pending: 2, clipSeconds: servedAttackShot167Record.timeSeconds });
-    showClip(47 / 30, true);
+    showClip(47 / 30);
     expect(stages().map(transition => transition.kind)).toEqual(["init", "shot"]);
     passLastAniDues();
     expect(stages().map(transition => transition.kind)).toEqual(["init", "shot", "ended"]);
@@ -90,7 +90,7 @@ describe("skill cast animation wiring", () => {
     emit(untargetedPowerStrikeCast);
     await settle();
     showClip(servedAttackShot167Record.timeSeconds);
-    showClip(47 / 30, true);
+    showClip(47 / 30);
     passLastAniDues();
     expect(play).toHaveBeenCalledOnce();
     expect(stages().map(transition => transition.kind)).toEqual(["init", "ended"]);
@@ -107,7 +107,7 @@ describe("skill cast animation wiring", () => {
     await settle();
     showClip(servedAttackShot167Record.timeSeconds);
     showClip(servedAttackShot167Record.timeSeconds + .1);
-    showClip(47 / 30, true);
+    showClip(47 / 30);
     passLastAniDues();
     passLastAniDues();
     expect(notices).toEqual(["3:1:init", "3:1:shot", "3:1:ended"]);
@@ -124,7 +124,7 @@ describe("skill cast animation wiring", () => {
     await settle();
     expect(play).toHaveBeenCalledOnce();
     expect(calls).toEqual(["start:native-musveren"]);
-    showClip(47 / 30, true);
+    showClip(47 / 30);
     passLastAniDues();
     expect(calls).toEqual(["start:native-musveren", "end"]);
     wiring.update(.25);

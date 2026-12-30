@@ -50,7 +50,7 @@ describe("skill cast native action stop", () => {
     expect(noticeKinds(notices)).toEqual(["init", "ended"]);
     expect(notices.at(-1)).toEqual({ event: powerStrikeCast, transition: nativeActionStopped });
     expect(turnCalls).toEqual(["start:native-musveren", "end"]);
-    showClip(0, false, clipTakingChannelZero);
+    showClip(0, clipTakingChannelZero);
     showClip(servedAttackShot167Record.timeSeconds);
     passLastAniDues();
     wiring.stopNativeAction();
@@ -71,7 +71,8 @@ describe("skill cast native action stop", () => {
     expect([notices, calls, wiring.inspection().casts]).toEqual([[], [], 0]);
     emit(powerStrikeCast);
     await settle();
-    showClip(47 / 30, true);
+    showClip(servedAttackShot167Record.timeSeconds);
+    showClip(47 / 30);
     passLastAniDues();
     wiring.stopNativeAction();
     expect(stages().map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "shot", "slice-end"]);

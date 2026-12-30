@@ -1,12 +1,13 @@
 import {
-  playActorClip, type ActorClipClock, type ActorClipListingSource, type ActorClipPlayer, type ActorClipPlayRequest, type PlayRefusalReasonOrNullWhenPlaying,
+  playActorClip, type ActorClipListingSource, type ActorClipPlayer, type ActorClipPlayRequest, type PlayRefusalReasonOrNullWhenPlaying,
 } from "../../animation/actorClipPlayback";
+import type { NativeActorClock } from "./NativeActor";
 
 type UnregisterPreviewPlayer = () => void;
 
 export interface NativeClipPreviewHub extends ActorClipListingSource {
   play(entityId: string, clip: string, request?: ActorClipPlayRequest): PlayRefusalReasonOrNullWhenPlaying;
-  previewClock(entityId: string): ActorClipClock | null;
+  previewClock(entityId: string): NativeActorClock | null;
   actorClipPlayer(entityId: string): ActorClipPlayer | undefined;
   register(entityId: string, player: ActorClipPlayer): UnregisterPreviewPlayer;
 }

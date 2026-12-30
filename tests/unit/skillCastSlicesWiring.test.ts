@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ActorClipClock, ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
+import type { ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
+import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import { nativeActorClockOf } from "./support/nativeActorClockFixture";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
 import { magicStopWaitPoseBlendUnmeasuredGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { WorldEvent } from "../../src/world/worldTypes";
@@ -26,10 +28,10 @@ async function settle() {
 
 function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: string | null = null) {
   const listeners: ((event: WorldEvent) => void)[] = [];
-  let clock: ActorClipClock | null = null;
-  const play = vi.fn((_entityId: string, clip: string, _request?: ActorClipPlayRequest): string | null => {
+  let clock: NativeActorClock | null = null;
+  const play = vi.fn((_entityId: string, clip: string, request?: ActorClipPlayRequest): string | null => {
     if (clip === refusedClip) return "The native model was replaced.";
-    clock = { clip, elapsedSeconds: 0, completed: false };
+    clock = nativeActorClockOf(clip, 0, listing.clips.find(listed => listed.name === clip)!.durationSeconds, request?.loop ? "loop" : "once");
     return null;
   });
   const context: SkillCastAnimationContext = {
@@ -47,7 +49,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
   const runFor = (seconds: number) => {
     for (let elapsed = 0; elapsed < seconds; elapsed += frameSeconds) {
-      if (clock !== null) clock = { ...clock, elapsedSeconds: clock.elapsedSeconds + frameSeconds };
+      if (clock !== null) clock = nativeActorClockOf(clock.clip!, clock.elapsedSeconds + frameSeconds, clock.durationSeconds, clock.mode);
       wiring.update(frameSeconds);
     }
   };
@@ -122,7 +124,7 @@ describe("skill cast wiring of the f token slices", () => {
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1, token: "D", selection: { status: "gap", reason: "skill-anim-token-undecoded:D" } });
   });
 
-  it("finishes the looped CastEnd into the wait clip when the MagicThrow play is refused", async () => {
+  it("keeps the cast running to its slice end and finishes the looped CastEnd into the wait clip when the MagicThrow play is refused (RW-7 q6)", async () => {
     const { wiring, emit, runFor, plays } = wireIceBolt(casterListing, "MagicThrow_MMagic");
     emit(iceBoltCast);
     await settle();
@@ -131,7 +133,7 @@ describe("skill cast wiring of the f token slices", () => {
     expect(plays()[3]).toEqual(castEndFinishedOnce);
     const schedule = wiring.inspection().schedule;
     expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
-      .toEqual(["init", "slice", "slice", "clip-replaced"]);
+      .toEqual(["init", "slice", "slice", "slice-end"]);
     expect(wiring.inspection().selection).toEqual({ status: "gap", reason: "skill-anim-play-refused:The native model was replaced." });
   });
 

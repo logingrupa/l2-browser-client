@@ -28,7 +28,7 @@ const targetHitSoundRoles = ["defense", "damage"];
 const endedPowerStrikeSchedule = { status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", pending: 2 },
   { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] };
 const rw6FixtureStopCastSeconds = .5;
-const clipReplacedEffectGap = "skill-cast-clip-replaced-stop-or-cancel-unmapped";
+const retiredClipReplacedEffectGap = "skill-cast-clip-replaced-stop-or-cancel-unmapped";
 const retiredEffectActorCleanupGap = "native-action-stop-effect-actor-cleanup-untraced";
 const initEnrollmentWordsUnpublishedGap = "skill-effect-effect-actor-enrollment-words-unpublished:init";
 const nativeActionStopHandlers = [
@@ -246,7 +246,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         await expect.poll(() => nativeActionStopOutcome(page), { timeout: sandboxCastNoteTimeout })
           .toMatchObject({ transitions: ["init", "native-action-stop"], shotEffectActors: 0, lastTrigger: handler });
         const outcome = await nativeActionStopOutcome(page);
-        expect(outcome.effectGaps).not.toContain(clipReplacedEffectGap);
+        expect(outcome.effectGaps).not.toContain(retiredClipReplacedEffectGap);
         expect(outcome.effectGaps).not.toContain(retiredEffectActorCleanupGap);
         expectInitEffectActorsDestroyedByMagicStop(outcome);
         expect(outcome.firedSoundStages).not.toContain(2);

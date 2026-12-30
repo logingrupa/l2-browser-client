@@ -98,14 +98,16 @@ describe("skill cast stages driven by a native character", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
   });
 
-  it("ends the cast as clip-replaced when another state cuts the skill clip short", async () => {
+  it("keeps the cast running to its slice end without the lost AttackShot when another state cuts the skill clip short (RW-7 q6)", async () => {
     for (const listener of listeners) listener(fixtureCast);
     await settle();
     visual.animation.update(frameSeconds); wiring.update(frameSeconds);
     visual.animation.setState("run");
-    visual.animation.update(frameSeconds); wiring.update(frameSeconds);
     const schedule = wiring.inspection().schedule;
-    expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
-      .toEqual(["init", "clip-replaced"]);
+    if (schedule?.status !== "scheduled") throw new Error("Fixture cast was not scheduled.");
+    for (let castSeconds = frameSeconds; castSeconds <= schedule.aniDuesSeconds.at(-1)! + frameSeconds; castSeconds += frameSeconds) {
+      visual.animation.update(frameSeconds); wiring.update(frameSeconds);
+    }
+    expect(schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice-end"]);
   });
 });
