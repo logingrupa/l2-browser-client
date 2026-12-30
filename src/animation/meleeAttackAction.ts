@@ -2,7 +2,7 @@ import type { MeleeAttackAnimationChoice, MeleeAttackOnAttackRead } from "../ass
 
 export const throwAttackEndAnswers = "rea-in/20261227-throw-end-ta1 (manifest 88a86060, Engine.dll 4dd2f63c)";
 export const npcAttackAnswers = "rea-deliveries/20261230-npc-attacks-rw5 (manifest 9d717dde, Engine.dll 4dd2f63c)";
-export const bowAttackNoneClipUntracedReason = "bow-attack-none-clip-untraced";
+const bowAttackNoneClipUntracedReason = "bow-attack-none-clip-untraced";
 export const attackProjectileArrivalUnportedReason = "attack-projectile-arrival-unported";
 
 export type MeleeAttackActionState =

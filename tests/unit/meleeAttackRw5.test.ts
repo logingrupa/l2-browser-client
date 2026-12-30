@@ -126,15 +126,17 @@ describe("one melee owner for every pawn against the RW-5 live attacks", () => {
       return draw;
     };
     const fighter = baseEntity("local-player", { kind: "local-player", characterTemplateIndex: 0, animation: "attack", animationSequence: 1 });
+    const target = baseEntity("npc-20001-1", { kind: "monster", npcId: 20001 });
     const melee = servedMelee(npcFamilies("Atk01_Wait", attackClip, "Atk03_Wait", 0), 0, () => drawFromSharedStream("melee"), everyRateRowAbsentAnimationRates);
     let clock: { clip: string; elapsedSeconds: number } | null = null;
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice: () => null, stopOwner() {} }, pawnSounds: nativePawnSoundLedger({ stopOwner() {} }),
       appRand: () => drawFromSharedStream("attackItem"),
       actor: entityId => entityId === fighter.id ? { entity: fighter, sounds: { bundleId: fighterBundle.id, bundle: fighterBundle, reason: null }, attackVoice: null,
-        weaponType: null, meleeAttackAction: melee.inspection().action } : null,
+        weaponType: null, meleeAttackAction: melee.action() } : entityId === target.id ? { entity: target, sounds: null, attackVoice: null, weaponType: null,
+        meleeAttackAction: null } : null,
       clipEvents: () => fighterAttackEvents, location: () => null, listener: () => null,
       clipClock: () => clock && { ...clock, mode: "once", durationSeconds: 43 / 30, playing: true, completed: false } });
-    combat.recordAttack({ type: "attack", attackerId: fighter.id, targetId: "npc-20001-1", flags: 0x80, soulshot: false });
+    combat.recordAttack({ type: "attack", attackerId: fighter.id, targetId: target.id, flags: 0x80, soulshot: false });
     expect(attackAndFirstTick(melee).clipToPlay?.clip).toBe(attackClip);
     clock = { clip: attackClip, elapsedSeconds: 0 }; combat.update();
     clock = { clip: attackClip, elapsedSeconds: .4 }; combat.update();
@@ -148,6 +150,22 @@ describe("one melee owner for every pawn against the RW-5 live attacks", () => {
     scene.advanceTo(.5);
     expect(scene.records().filter(([role]) => role === "defense" || role === "damage")).toEqual([]);
     expect(scene.records()).toContainEqual(["attack", "skipped", "attack-shot-outside-sword-action: BowAttackProcess action 2"]);
+  });
+
+  it("plays the AttackItem sound for a bow attack (action 2) and none for a throw (action 7), an untraced action or an absent target, with no appRand draw", () => {
+    const attackItemRecords = (scene: ReturnType<typeof combatScene>) => { scene.attack(0); scene.advanceTo(.5); return scene.records().filter(([role]) => role === "attackItem"); };
+    const bowScene = combatScene({ fighterMeleeAttackAction: { process: "BowAttackProcess", action: 2, attackState: 4, clip: attackClip, targetHeld: true }, draws: [99, 0] });
+    expect(attackItemRecords(bowScene)).toEqual([["attackItem", "played", expect.stringMatching(/^chargrp\.attack_sound\[1\/3\]/) as unknown]]);
+    const throwScene = combatScene({ fighterMeleeAttackAction: { process: "ThrowAttackProcess", action: 7, attackState: 4, clip: attackClip, targetHeld: true }, draws: [99] });
+    expect(attackItemRecords(throwScene)).toEqual([["attackItem", "skipped", "attack-item-outside-sword-or-bow-action: ThrowAttackProcess action 7"]]);
+    const untracedScene = combatScene({ fighterMeleeAttackAction: { process: "untraced", reason: "weapongrp-not-in-catalog" }, draws: [99] });
+    expect(attackItemRecords(untracedScene)).toEqual([["attackItem", "skipped", "attack-item-outside-sword-or-bow-action: action untraced (weapongrp-not-in-catalog)"]]);
+    const targetlessScene = combatScene({ draws: [99] });
+    targetlessScene.entities.delete(targetlessScene.target.id);
+    expect(attackItemRecords(targetlessScene)).toEqual([["attackItem", "skipped", "attack-item-outside-sword-or-bow-action: target npc-20001-1 absent"]]);
+    for (const scene of [bowScene, throwScene, untracedScene, targetlessScene]) expect(scene.draws).toEqual([]);
+    expect(throwScene.combat.inspection().verifiedSilentRoutes.find(route => route.name === "attack-item-outside-sword-or-bow-action")?.detail)
+      .toContain(npcAttacksRw5ReportCitation("q3"));
   });
 
   it("cites the RW-5 delivery for the shared path, the bow, the throw and the absent rates", () => {

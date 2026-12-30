@@ -90,7 +90,8 @@ export interface MeleeAttackNativeTick extends MeleeAttackChannelZeroRead {
 }
 
 export interface MeleeAttackAnimation {
-  runOnAttack(): MeleeAttackActionState;
+  runOnAttack(): void;
+  action(): MeleeAttackActionState;
   tickNativeActionProcess(tick: MeleeAttackNativeTick): MeleeAttackChannelZeroStep;
   stopNativeAction(): void;
   setServedAttackSpeedRate(served: unknown): void;
@@ -135,9 +136,11 @@ export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions)
   return {
     runOnAttack() {
       attacks += 1;
-      action = meleeAttackActionAfterOnAttack(readMeleeAttackOnAttack(options.weaponType(), families()));
-      return action;
+      const onAttack = readMeleeAttackOnAttack(options.weaponType(), families());
+      if (onAttack.status === "gap") last = onAttack;
+      action = meleeAttackActionAfterOnAttack(onAttack);
     },
+    action: () => action,
     tickNativeActionProcess(tick) {
       let clipToPlay: MeleeAttackClipPlay | null = null;
       action = meleeAttackActionAfterNativeTick(action, tick, () => {

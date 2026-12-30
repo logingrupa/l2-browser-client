@@ -11,7 +11,7 @@ import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNative
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
-  appRandPercentRange, attackHitBranch, attackShotOutsideSwordActionRoute, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
+  appRandPercentRange, attackHitBranch, attackItemOutsideSwordOrBowActionRoute, attackShotOutsideSwordActionRoute, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
   defenseSoundSettings, isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, skillCastDroppedAttackRoute,
   spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes, type CombatNamedRoute, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
@@ -123,9 +123,13 @@ function attackShotReachesActionAttack(action: MeleeAttackActionState | null): b
   return action?.process === "SwordAttackProcess" && action.attackState === 3 && action.attackShotCount !== 0;
 }
 
-function attackShotSkippedDetail(action: MeleeAttackActionState | null): string {
-  const read = action === null ? "no melee action read" : action.process === "untraced" ? `action untraced (${action.reason})` : `${action.process} action ${action.action}`;
-  return `${attackShotOutsideSwordActionRoute.name}: ${read}`;
+function attackItemNotifyPlays(action: MeleeAttackActionState | null): boolean {
+  return action !== null && action.process !== "untraced" && (action.action === 1 || action.action === 2);
+}
+
+function meleeAttackActionReadText(action: MeleeAttackActionState | null): string {
+  if (action === null) return "no melee action read";
+  return action.process === "untraced" ? `action untraced (${action.reason})` : `${action.process} action ${action.action}`;
 }
 
 function attackItemWeaponDetail(weaponType: WeaponAnimTypeRead | null, handSlotItemIds: readonly number[]): string {
@@ -181,7 +185,15 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   };
 
   const attackItemSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
-    const pawnId = attacker.entity.id;
+    const pawnId = attacker.entity.id, { targetId } = attempt.attack;
+    if (!attackItemNotifyPlays(attacker.meleeAttackAction)) {
+      remember(attempt, { role: "attackItem", pawnId, outcome: "skipped",
+        detail: `${attackItemOutsideSwordOrBowActionRoute.name}: ${meleeAttackActionReadText(attacker.meleeAttackAction)}` });
+      return;
+    }
+    if (options.actor(targetId) === null) {
+      remember(attempt, { role: "attackItem", pawnId, outcome: "skipped", detail: `${attackItemOutsideSwordOrBowActionRoute.name}: target ${targetId} absent` }); return;
+    }
     const handSlotItemIds = sortedEquippedHandSlotItemIds(attacker.entity.equipment);
     if (handSlotItemIds.length > 0) {
       remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: attackItemWeaponDetail(attacker.weaponType, handSlotItemIds) }); return;
@@ -253,7 +265,8 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
 
   const attackShotSounds = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
     if (attackShotReachesActionAttack(attacker.meleeAttackAction)) { hitSounds(attempt); return; }
-    remember(attempt, { role: "attack", pawnId: attacker.entity.id, outcome: "skipped", detail: attackShotSkippedDetail(attacker.meleeAttackAction) });
+    remember(attempt, { role: "attack", pawnId: attacker.entity.id, outcome: "skipped",
+      detail: `${attackShotOutsideSwordActionRoute.name}: ${meleeAttackActionReadText(attacker.meleeAttackAction)}` });
   };
 
   const fire = (pending: PendingAttack, attacker: SpawnedActorCombatActor, notify: AttackNotify, offsetSeconds: number) => {

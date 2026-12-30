@@ -267,7 +267,7 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     for (const visual of [bareHandedVisual, swordsmanVisual]) { visual.animation.update(0); visual.animation.setState("attack"); visual.animation.update(0); }
     expect(bareHandedVisual.animation.playback).toMatchObject({ activeClip: synthetic.firstAttack, looping: false });
     expect(spawnedPawnInspection(spawned, bareHanded.id).meleeAttack?.last).toEqual({ status: "play", process: "SwordAttackProcess", appRandDraw: 0,
-      key: "Atk01AnimName[0]", clip: synthetic.firstAttack, nextState: "attack-state-3" });
+      key: "Atk01AnimName[0]", clip: synthetic.firstAttack });
     bareHandedVisual.animation.setState("idle"); bareHandedVisual.animation.update(3); bareHandedVisual.animation.update(0);
     expect(bareHandedVisual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     swordsmanVisual.animation.update(.1);

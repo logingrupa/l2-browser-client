@@ -32,6 +32,7 @@ import { collisionCylinderOf, sandboxSpawnCollision } from "./sandboxSpawnCollis
 import { attachNativeSliceSandbox } from "./attachNativeSliceSandbox";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSoundWiring";
 import { wireSpawnedPawnLocomotion } from "./spawnedPawnLocomotion";
+import { meleeAttackActionOfPawns } from "./meleeAttackActionOfPawns";
 import { sessionSeededNativeAppRand } from "../audio/nativeAppRand";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
@@ -204,7 +205,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const spawnedActorSounds = wireSpawnedActorSounds({ adapter, initialSpawns: adapter.initialSpawnEvents(), catalogIndex, mixer: audio, signal,
       actionCueClips: entityId => actionCues.admittedClipsOf(entityId), appRand, handnessOfItem: skillCastTables.handnessOfItem,
       clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId),
-      meleeAttackActionOf: entityId => entityId === localPlayerId ? meleeAttack.inspection().action : spawnedPawnLocomotion.meleeAttackActionOf(entityId),
+      meleeAttackActionOf: meleeAttackActionOfPawns({ localPlayerId, localPlayerMeleeAttack: meleeAttack, spawnedPawnLocomotion }),
       location: entityId => { const pawn = movement.pose(entityId)?.location; return pawn ? [pawn.x, pawn.y, pawn.z] : null; }, listener: localPawnListener });
     boundaryReleases.push(() => spawnedActorSounds.dispose());
     localPlayerFocus = () => registry.localPlayerPosition;

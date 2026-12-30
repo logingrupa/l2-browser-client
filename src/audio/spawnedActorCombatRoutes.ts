@@ -62,8 +62,13 @@ export const attackShotOutsideSwordActionRoute: CombatNamedRoute = { name: "atta
     + "returns at once when +0x640 is 0 or the action +0x62c is not 1, so a bow attack (action 2) runs no Action_Attack, plays no hit or damage sound "
     + "and leaves +0x644 0; only a sword attack in its played clip with a nonzero shot count reaches the hit sounds." };
 
+export const attackItemOutsideSwordOrBowActionRoute: CombatNamedRoute = { name: "attack-item-outside-sword-or-bow-action",
+  detail: "RW-5 q3 (rea-deliveries/20261230-npc-attacks-rw5 q3.json 9dd21350, manifest 9d717dde, Engine.dll 4dd2f63c): AttackItem::Notify 0x106bce40 "
+    + "plays GetAttackItemSound only when the action +0x62c is 1 or 2 and the target is a pawn, so the port plays it for a sword or bow action with its "
+    + "target present and skips a throw (action 7), a cleared action, an untraced action or an absent target with no appRand draw." };
+
 export const spawnedActorCombatVerifiedSilentRoutes: readonly CombatNamedRoute[] = [attackMissNoImpactSoundRoute, skillShotHitSoundRoute,
-  targetedSkillCastStopsPendingAttackRoute, attackShotOutsideSwordActionRoute];
+  targetedSkillCastStopsPendingAttackRoute, attackShotOutsideSwordActionRoute, attackItemOutsideSwordOrBowActionRoute];
 
 const skillEffectShotUpstreamGatesGap: CombatNamedRoute = { name: "skill-effect-shot-upstream-gates-unaudited",
   detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "

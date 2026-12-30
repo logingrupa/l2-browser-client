@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
 import { memoizedAnimationFamilyClipsOrFailure, readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { drawSwordAttackAnimation, readMeleeAttackOnAttack, readRangedAttackAnimation } from "../../src/assets/native/meleeAttackAnimationSelection";
+import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterBowReferences, servedMFighterMeleeAttackReferences, servedMFighterWeaponTypes,
 } from "./support/nativeAnimationFamiliesFixture";
@@ -35,7 +36,7 @@ describe("melee attack animation selection", () => {
     expect(selectedClips("WT_1HS", [0, 1, 2, 4, 7, 10])).toEqual(["Atk01_1HS_MFighter", "Atk02_1HS_MFighter", "Atk03_1HS_MFighter",
       "Atk02_1HS_MFighter", "Atk02_1HS_MFighter", "Atk02_1HS_MFighter"]);
     expect(swordAttackChoice("WT_1HS", families, drawing([5]))).toEqual({ status: "play", process: "SwordAttackProcess", appRandDraw: 5,
-      key: "Atk03AnimName[1]", clip: "Atk03_1HS_MFighter", nextState: "attack-state-3" });
+      key: "Atk03AnimName[1]", clip: "Atk03_1HS_MFighter" });
   });
 
   it("plays the served Atk01_Hand_MFighter for every WT_HAND draw, because the served profile authors it in all three slots", () => {
@@ -50,16 +51,16 @@ describe("melee attack animation selection", () => {
 
   it("reads Atk01AnimName[w] with no draw for the bow and throw processes, keeping the current sequence at attack state 4 for a None name", () => {
     expect(readRangedAttackAnimation(families, "ThrowAttackProcess", () => weaponType("WT_THROW"))).toEqual({ status: "keep-current",
-      process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", nextState: "attack-state-4" });
+      process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]" });
     const bowFamilies = readNativeAnimationFamilyClips(packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterMeleeAttackReferences,
       ...servedMFighterBowReferences])));
     expect(readRangedAttackAnimation(bowFamilies, "BowAttackProcess", () => weaponType("WT_BOW"))).toEqual({ status: "play", process: "BowAttackProcess",
-      appRandDraw: null, key: "Atk01AnimName[5]", clip: "Atk01_Bow_MFighter", nextState: "attack-state-4" });
+      appRandDraw: null, key: "Atk01AnimName[5]", clip: "Atk01_Bow_MFighter" });
   });
 
   it("keeps the current sequence and stops the action when the drawn sword attack name is None", () => {
     expect(swordAttackChoice("WT_1HS", familiesWithoutAtk02OneHanded, drawing([1]))).toEqual({ status: "keep-current",
-      process: "SwordAttackProcess", appRandDraw: 1, key: "Atk02AnimName[1]", nextState: "action-stopped" });
+      process: "SwordAttackProcess", appRandDraw: 1, key: "Atk02AnimName[1]" });
   });
 
   it("names an unread, unresolved or unknown weapon type and unreadable families instead of drawing", () => {
@@ -78,7 +79,8 @@ describe("melee attack animation selection", () => {
   it("holds the sword attack at action 1, state 1 from the event and draws appRand() % 3 only in the first native tick's state 1, after the shared stream's earlier draws", () => {
     const sharedStream = drawing([0, 2]);
     const melee = createMeleeAttackAnimation({ animationRates: undefined, families: servedFamilies, appRand: sharedStream, weaponType: () => weaponType("WT_1HS") });
-    expect(melee.runOnAttack()).toEqual(swordAttackStateOne);
+    melee.runOnAttack();
+    expect(melee.action()).toEqual(swordAttackStateOne);
     expect(sharedStream).not.toHaveBeenCalled();
     expect(sharedStream()).toBe(0);
     expect(melee.tickNativeActionProcess(swordChannelZero)).toEqual({
@@ -129,7 +131,8 @@ describe("melee attack animation selection", () => {
     expect(melee.tickNativeActionProcess({ ...swordChannelZero, isLoadedClip: clip => clip !== "Atk01_1HS_MFighter" }))
       .toEqual({ action: { process: "untraced", reason: "melee-attack-clip-unlisted:Atk01_1HS_MFighter" }, clipToPlay: null });
     currentWeaponType = weaponType("WT_THROW");
-    expect(melee.runOnAttack()).toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 1, targetHeld: true });
+    melee.runOnAttack();
+    expect(melee.action()).toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 1, targetHeld: true });
     melee.tickNativeActionProcess(swordChannelZero);
     const inspection = melee.inspection();
     expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" },
@@ -183,8 +186,20 @@ describe("melee attack animation selection", () => {
       .toContain(`for action 1 only (0x106bd16d, rea-in/20261227-throw-end-ta1 (${throwEndTa1ManifestPrefix}, Engine.dll 4dd2f63c) ${throwEndTa1ReportCitation("q3")})`);
   });
 
+  it("records the OnAttack gap as the last attack when a later attack meets an unresolved weapon type, so the readout no longer shows the earlier clip", () => {
+    let currentWeaponType: WeaponAnimTypeRead = weaponType("WT_1HS");
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, families: servedFamilies, appRand: drawing([1]), weaponType: () => currentWeaponType });
+    melee.runOnAttack();
+    expect(melee.tickNativeActionProcess(swordChannelZero)).toMatchObject({ clipToPlay: { clip: "Atk02_1HS_MFighter" } });
+    currentWeaponType = { status: "unresolved", reason: "weapongrp-not-in-catalog" };
+    melee.runOnAttack();
+    expect(melee.inspection()).toMatchObject({ attacks: 2, last: { status: "gap", reason: "weapongrp-not-in-catalog" },
+      action: { process: "untraced", reason: "weapongrp-not-in-catalog" } });
+  });
+
   it("names unreadable families once per lifetime instead of throwing on attack", () => {
     const melee = createMeleeAttackAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies({ schemaVersion: 2 })), appRand: drawing([]), weaponType: () => weaponType("WT_1HS") });
-    expect(melee.runOnAttack()).toMatchObject({ process: "untraced", reason: expect.stringMatching(/^melee-attack-families-unavailable:.*schemaVersion must be 1/) as unknown });
+    melee.runOnAttack();
+    expect(melee.action()).toMatchObject({ process: "untraced", reason: expect.stringMatching(/^melee-attack-families-unavailable:.*schemaVersion must be 1/) as unknown });
   });
 });

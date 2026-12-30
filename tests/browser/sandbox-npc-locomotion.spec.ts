@@ -169,11 +169,11 @@ async function attackLocalPlayerWhileItMoves(page: Page, entityId: string): Prom
     .toBeGreaterThan(localPlayerBefore.position.x + .3);
 }
 
-function servedAttackRate(profile: ServedNpcProfile, key: string, attackSpeedRate: number): number {
+function servedAttackRate(profile: ServedNpcProfile, key: string, attackSpeedRate: number): number | null {
   const slot = /^Atk0([123])AnimName\[([0-9])\]$/.exec(key);
   if (slot === null) throw new Error(`${key} names no Atk01 to Atk03AnimName slot`);
   const authored = profile.animationRates?.arrays[`Atk0${slot[1]}AnimRate`]?.values[Number(slot[2])];
-  if (authored === undefined || authored === null) throw new Error(`npc ${profile.npcId} serves no rate for ${key}`);
+  if (authored === undefined || authored === null) return null;
   return Math.fround(attackSpeedRate) * (authored === 0 ? 1 : Math.fround(authored));
 }
 
@@ -201,8 +201,8 @@ async function attackLocalPlayerWithDistinctMeleeClips(page: Page, pick: Distinc
     expect(melee.namedGaps.map(gap => gap.name)).toContain("attack-speed-rate-unserved");
   } else {
     const attackRate = servedAttackRate(profile, melee.last.key, attackSpeedRate);
-    expect(melee.lastPlayAnim?.pacing).toEqual({ status: "served", attackRate, rate: Math.fround(attackRate * meleePlayRateScale),
-      tweenSeconds: Math.fround(meleeTweenSecondsTimesRate / attackRate) });
+    expect(melee.lastPlayAnim?.pacing).toEqual(attackRate === null ? { status: "unserved", missingInputs: ["attack-anim-rate-unserved"] }
+      : { status: "served", attackRate, rate: Math.fround(attackRate * meleePlayRateScale), tweenSeconds: Math.fround(meleeTweenSecondsTimesRate / attackRate) });
   }
   await despawnEntity(page, entityId);
 }

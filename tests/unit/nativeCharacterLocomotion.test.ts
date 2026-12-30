@@ -270,7 +270,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(meleeAttack.inspection().last).toBeNull();
     expect(nativeActionFields(meleeAttack)).toEqual(throwEndTa1.swordOnAttackReturn);
     visual.animation.update(0);
-    expect(meleeAttack.inspection().last).toMatchObject({ status: "keep-current", nextState: "action-stopped" });
+    expect(meleeAttack.inspection().last).toMatchObject({ status: "keep-current" });
     expect(meleeAttack.inspection().action).toEqual({ process: "none", action: 0, targetHeld: false });
     expect(channelZeroPlays).not.toHaveBeenCalled();
     visual.animation.update(0);

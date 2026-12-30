@@ -13,17 +13,16 @@ const throwOnAttack: MeleeAttackOnAttackRead = { status: "process", process: "Th
 const bowOnAttack: MeleeAttackOnAttackRead = { status: "process", process: "BowAttackProcess" };
 const swordOnAttack: MeleeAttackOnAttackRead = { status: "process", process: "SwordAttackProcess" };
 const noneThrowName = (): MeleeAttackAnimationChoice =>
-  ({ status: "keep-current", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", nextState: "attack-state-4" });
+  ({ status: "keep-current", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]" });
 const throwPlaying = (): MeleeAttackAnimationChoice =>
-  ({ status: "play", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", clip: "atk01", nextState: "attack-state-4" });
+  ({ status: "play", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", clip: "atk01" });
 const bowPlaying = (): MeleeAttackAnimationChoice =>
-  ({ status: "play", process: "BowAttackProcess", appRandDraw: null, key: "Atk01AnimName[5]", clip: "atk01", nextState: "attack-state-4" });
+  ({ status: "play", process: "BowAttackProcess", appRandDraw: null, key: "Atk01AnimName[5]", clip: "atk01" });
 const noneBowName = (): MeleeAttackAnimationChoice =>
-  ({ status: "keep-current", process: "BowAttackProcess", appRandDraw: null, key: "Atk01AnimName[5]", nextState: "attack-state-4" });
+  ({ status: "keep-current", process: "BowAttackProcess", appRandDraw: null, key: "Atk01AnimName[5]" });
 const swordPlaying = (clip: string): MeleeAttackAnimationChoice =>
-  ({ status: "play", process: "SwordAttackProcess", appRandDraw: 2, key: "Atk03AnimName[1]", clip, nextState: "attack-state-3" });
-const noneSwordName: MeleeAttackAnimationChoice = { status: "keep-current", process: "SwordAttackProcess", appRandDraw: 1, key: "Atk02AnimName[1]",
-  nextState: "action-stopped" };
+  ({ status: "play", process: "SwordAttackProcess", appRandDraw: 2, key: "Atk03AnimName[1]", clip });
+const noneSwordName: MeleeAttackAnimationChoice = { status: "keep-current", process: "SwordAttackProcess", appRandDraw: 1, key: "Atk02AnimName[1]" };
 const oneAttackShotPerSwordClip = (clip: string) => clip.includes("_1HS_") ? 1 : -1;
 const keptChannelZero = (clip: string | null) => ({ clip, replacedSinceAttackEvent: false, attackShotCountOfClip: oneAttackShotPerSwordClip });
 const noSwordDraw = (): MeleeAttackAnimationChoice => { throw new Error("state 1 drew outside a sword attack state 1"); };
@@ -139,7 +138,8 @@ describe("native melee attack action process", () => {
     const melee = createMeleeAttackAnimation({ animationRates: undefined, appRand,
       families: memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences))),
       weaponType: () => ({ status: "resolved", weaponType: servedMFighterWeaponTypes.WT_1HS }) });
-    expect(melee.runOnAttack()).toMatchObject({ process: "SwordAttackProcess", attackState: 1 });
+    melee.runOnAttack();
+    expect(melee.action()).toMatchObject({ process: "SwordAttackProcess", attackState: 1 });
     melee.stopNativeAction();
     expect(melee.inspection().action).toEqual(idleMeleeAttackAction);
     expect(melee.tickNativeActionProcess({ ...keptChannelZero("AtkWait_1HS_MFighter"), isLoadedClip: () => true }))

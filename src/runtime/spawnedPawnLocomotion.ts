@@ -190,7 +190,7 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       return { locomotion, meleeAttack, gait: () => spawned.gait };
     },
     inspection: () => [...spawnedPawns].map(([entityId, spawned]) => inspectSpawnedPawn(entityId, spawned)),
-    meleeAttackActionOf: entityId => spawnedPawns.get(entityId)?.meleeAttack?.inspection().action ?? null,
+    meleeAttackActionOf: entityId => spawnedPawns.get(entityId)?.meleeAttack?.action() ?? null,
     dispose() {
       unsubscribe();
       for (const entityId of [...spawnedPawns.keys()]) release(entityId);
