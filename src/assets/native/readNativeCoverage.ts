@@ -1,4 +1,4 @@
-import { nativeResourceUrl } from "./nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "./requireBoundedNativeResourcePath";
 
 export type NativeCoverageStatus = "pass" | "gap" | "pending" | "failed";
 export type NativeCoverageLoads = "pass" | "failed" | "unverified";
@@ -120,7 +120,7 @@ function parseCoverageBody(body: string): unknown {
 export async function readNativeCoverageUnlessAbsent(signal: AbortSignal, servedCatalogSha256: string, laneCatalogSha256: string | null,
   fetchResource: typeof fetch = fetch): Promise<NativeCoverage | null> {
   signal.throwIfAborted();
-  const response = await fetchResource(nativeResourceUrl(nativeCoveragePath), { signal });
+  const response = await fetchResource(requireBoundedNativeResourcePath(nativeCoveragePath), { signal });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Native coverage report returned HTTP ${response.status}.`);
   if (Number(response.headers.get("content-length") ?? 0) > maximumCoverageBytes) throw invalidCoverage();

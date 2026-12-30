@@ -1,5 +1,5 @@
 import { sha256 } from "../assets/package/readAssetPackage";
-import { nativeResourceUrl } from "../assets/native/nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "../assets/native/requireBoundedNativeResourcePath";
 import { readNativeCatalog } from "../assets/native/readNativeCatalog";
 import { SIMULATED_EMITTER_CLASSES } from "./particles/sim/emitterRecords";
 import { spriteAtlasCellOf, spriteAtlasCellRange } from "./particles/sim/spriteEmitter";
@@ -147,7 +147,7 @@ function differsFromManifest(bytes: Uint8Array, expected: { bytes?: number }, ma
 }
 
 async function fetchVerified(path: string, expected: { sha256: string; bytes?: number }, signal: AbortSignal, maximum: number) {
-  const response = await fetch(nativeResourceUrl(path), { signal });
+  const response = await fetch(requireBoundedNativeResourcePath(path), { signal });
   if (!response.ok) throw new Error(`Effect resource returned HTTP ${response.status}.`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (differsFromManifest(bytes, expected, maximum) || await sha256(bytes) !== expected.sha256) throw new Error("Effect resource content differs from its manifest.");

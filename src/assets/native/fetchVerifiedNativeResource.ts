@@ -1,8 +1,8 @@
 import { sha256 } from "../package/readAssetPackage";
-import { nativeResourceUrl } from "./nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "./requireBoundedNativeResourcePath";
 
 export async function fetchVerifiedNativeResource(url: string, hash: string, signal: AbortSignal, length?: number): Promise<Uint8Array<ArrayBuffer>> {
-  const response = await fetch(nativeResourceUrl(url), { signal });
+  const response = await fetch(requireBoundedNativeResourcePath(url), { signal });
   if (!response.ok) throw new Error(`Native resource returned HTTP ${response.status}: ${url}`);
   const buffer = await response.arrayBuffer();
   signal.throwIfAborted();

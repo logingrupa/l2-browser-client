@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { nativeResourceUrl } from "../../src/assets/native/nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "../../src/assets/native/requireBoundedNativeResourcePath";
 import { loadNativeActorCatalog } from "../../src/assets/native/loadNativeCatalog";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
 import { assetFixture } from "../fixtures/assetPackageFixture";
@@ -9,14 +9,10 @@ import { playerProfileManifest } from "../support/nativeCatalogIndexFixtures";
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("native public resources", () => {
-  it("keeps root /l2 URLs under every page protocol and accepts only bounded native resource paths", () => {
-    expect(nativeResourceUrl("/l2/catalog.json")).toBe("/l2/catalog.json");
-    for (const protocol of ["https:", "http:", "file:"]) {
-      vi.stubGlobal("location", { protocol });
-      expect(nativeResourceUrl("/l2/catalog.json")).toBe("/l2/catalog.json");
-      for (const path of ["/assets/model.glb", "l2/catalog.json", "/l2/../private", "/l2/%2e%2e/private", "/l2/a\\b", "/l2//a", "https://elsewhere/l2/catalog.json"]) {
-        expect(() => nativeResourceUrl(path)).toThrow("bounded /l2 path");
-      }
+  it("returns a bounded /l2 path unchanged and refuses every other path", () => {
+    expect(requireBoundedNativeResourcePath("/l2/catalog.json")).toBe("/l2/catalog.json");
+    for (const path of ["/assets/model.glb", "l2/catalog.json", "/l2/../private", "/l2/%2e%2e/private", "/l2/a\\b", "/l2//a", "https://elsewhere/l2/catalog.json"]) {
+      expect(() => requireBoundedNativeResourcePath(path)).toThrow("bounded /l2 path");
     }
   });
 

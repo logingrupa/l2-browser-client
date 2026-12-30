@@ -25,7 +25,7 @@ from native_store.tile_manifest_validation import (CHUNK_COMPONENT_PATH_TEMPLATE
 
 GOLDEN_ROOT = ROOT / 'tests' / 'fixtures' / 'golden'
 GOLDEN_CATALOG = json.loads((GOLDEN_ROOT / 'l2' / 'catalog.json').read_bytes())
-BROWSER_RESOURCE_URL_SOURCE = ROOT / 'src' / 'assets' / 'native' / 'nativeResourceUrl.ts'
+BROWSER_RESOURCE_PATH_RULE_SOURCE = ROOT / 'src' / 'assets' / 'native' / 'requireBoundedNativeResourcePath.ts'
 BROWSER_TILE_MANIFEST_SOURCES = tuple(ROOT / 'src' / 'scene' / 'world' / name
                                       for name in ('nativeTileManifest.ts', 'nativeTileChunkManifest.ts', 'nativeBspResources.ts'))
 CATALOG_INDEX_KEYS_PATH = ROOT / 'tests' / 'fixtures' / 'catalog-index-keys.json'
@@ -120,7 +120,7 @@ class CatalogRecordShapeTests(unittest.TestCase):
         self.assertEqual(merge_catalog_slice(catalog, 'tiles', GOLDEN_TILE_RECORD, 1)['tiles'], [GOLDEN_TILE_RECORD])
 
     def test_python_path_pattern_matches_browser_regex(self):
-        self.assertIn('/' + NATIVE_RESOURCE_PATH_PATTERN.pattern + '/', BROWSER_RESOURCE_URL_SOURCE.read_text(encoding='utf-8'))
+        self.assertIn('/' + NATIVE_RESOURCE_PATH_PATTERN.pattern + '/', BROWSER_RESOURCE_PATH_RULE_SOURCE.read_text(encoding='utf-8'))
         golden_paths = [GOLDEN_TILE_RECORD['manifest'], GOLDEN_TABLE_RECORD['manifest'], GOLDEN_WINDOW_RECORD['manifest'],
                         *(chunk['manifest'] for chunk in GOLDEN_TILE_MANIFEST['chunks'])]
         for path in golden_paths:

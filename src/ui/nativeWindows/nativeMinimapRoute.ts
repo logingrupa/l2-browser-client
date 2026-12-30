@@ -1,4 +1,4 @@
-import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "../../assets/native/requireBoundedNativeResourcePath";
 import { isPlainRecord, nativeTileSha256Pattern } from "../../scene/world/nativeManifestRecordGuards";
 import { SEAMLESS_TILE_LEVEL_CONSTANTS } from "../../shared/seamlessMapIndex";
 
@@ -115,7 +115,7 @@ function parseRouteTexture(value: unknown, what: string): NativeMinimapRouteText
   if (typeof archiveSha256 !== "string" || !nativeTileSha256Pattern.test(archiveSha256) || texture.archive !== `/l2/${archiveSha256}/asset.l2asset`) {
     fail(`${what} archive must be /l2/<archiveSha256>/asset.l2asset.`);
   }
-  nativeResourceUrl(texture.archive);
+  requireBoundedNativeResourcePath(texture.archive);
   return { archive: texture.archive, archiveSha256, archiveBytes: requireInteger(texture.archiveBytes, `${what} archiveBytes`, 1, maximumArchiveBytes),
     object: requireText(texture.object, `${what} object`), rule: requireText(texture.rule, `${what} rule`) };
 }

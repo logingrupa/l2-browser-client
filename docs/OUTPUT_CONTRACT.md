@@ -177,7 +177,7 @@ new slices hold exactly these fields:
 | `tables` | `{id, manifest, manifestSha256, manifestBytes, recordCount, sourceSha256}` | `id` is the inventory table name, lower case only (`^[a-z][a-z0-9_]*(?:-[a-z])?$`, for example `npcgrp`, `skillname-e`), or a derived `native-table-name-index` id ending in `_names` (for example `npcname_e_names`), which coverage keeps outside the data denominator; `manifest` is `/l2/tables/<manifestSha256>/<id>.json`; `manifestBytes` 1 to 32 MiB (`TABLE_MANIFEST_MAXIMUM_BYTES`); `recordCount` a safe integer of at least 0; `sourceSha256` 64 hex. The records stay in the manifest, fetched on demand, never inlined. The slice holds at most one record per inventory table (`EXPECTED_DAT_TABLE_COUNT`, the 40 `system/*.dat` files of the reference client lock) plus one per name index source (3): `TABLES_CATALOG_CAPACITY` 43 in `convert_tables.py`, the one capacity both `convert_tables.py` and `table_name_indexes.py` merge with |
 | `windows` | `{id, manifest, manifestSha256, manifestBytes}` | `id` is `<name>` or `<name>#<ordinal>` (`^[A-Za-z][A-Za-z0-9_]{0,63}(?:#[1-9]\d{0,3})?$`); `manifest` is `/l2/windows/<manifestSha256>/window.json`; `manifestBytes` 1 to 8,000,000 (`WINDOW_MANIFEST_MAXIMUM_BYTES`) |
 
-Every manifest path also matches the `nativeResourceUrl.ts` path rule, and
+Every manifest path also matches the `requireBoundedNativeResourcePath.ts` path rule, and
 the SHA-256 in the path equals the pinned `manifestSha256`. A record whose id
 already exists with other content is refused ("differs; preserved"); an
 identical one is kept once, so a re-merge leaves the catalog bytes unchanged.
@@ -350,7 +350,7 @@ A lane store reuses the shared store prefixes exactly:
 
 The prefix `/l2/models/<sha>/` is never used. The tile resource kinds,
 including the DEC-OWN-12 kinds, are listed under "Manifest kinds". Every
-resource name satisfies the `nativeResourceUrl.ts` path rule. Beside `l2/`, a lane folder holds `work/` (the unit ledger, plan 02-02),
+resource name satisfies the `requireBoundedNativeResourcePath.ts` path rule. Beside `l2/`, a lane folder holds `work/` (the unit ledger, plan 02-02),
 `gap-rows/` (plan 02-02) and `load-checks/` (plan 02-06).
 
 Output guard: `require_converter_output` accepts only a dedicated folder under
@@ -402,10 +402,10 @@ root at or under the realpath of `public/l2` stops Vite with the reason.
 - The header `X-Native-Store-Source: lane`, `shared` or `union` names which
   store answered. A missing file answers 404 instead of the SPA page; only GET
   and HEAD are served.
-- Request paths are checked against a copy of the `nativeResourceUrl.ts`
+- Request paths are checked against a copy of the `requireBoundedNativeResourcePath.ts`
   regex after one decode. `tests/unit/nativeStoreRootPlugin.test.ts` feeds the
   same cases to both and checks that the copy's source text appears in
-  `nativeResourceUrl.ts`. Encoded traversal such as `/l2/%2e%2e/package.json`
+  `requireBoundedNativeResourcePath.ts`. Encoded traversal such as `/l2/%2e%2e/package.json`
   answers 400.
 - Content types: `.json` `application/json`, `.glb` `model/gltf-binary`,
   `.png` `image/png`, `.ogg` `audio/ogg`, `.wav` `audio/wav`, `.l2asset`

@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { nativeResourceUrl } from "../../../src/assets/native/nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "../../../src/assets/native/requireBoundedNativeResourcePath";
 
 export interface TwoLaneStoreNames { readonly windowLane: string; readonly tileLane: string }
 
@@ -32,7 +32,7 @@ function twoLaneCatalog(lanes: TwoLaneStoreNames): LaneCatalog {
 
 function isBoundedNativeResourcePath(path: string): boolean {
   try {
-    nativeResourceUrl(path);
+    requireBoundedNativeResourcePath(path);
     return true;
   } catch {
     return false;

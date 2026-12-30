@@ -1,5 +1,5 @@
 import { decodeUtf8Json } from "../../../assets/native/decodeUtf8Json";
-import { nativeResourceUrl } from "../../../assets/native/nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "../../../assets/native/requireBoundedNativeResourcePath";
 import { sha256 } from "../../../assets/package/readAssetPackage";
 import { decodeNativeStorePng, type NativeStorePngPixels } from "../../../assets/native/decodeNativeStorePng";
 import { settleAllInOrder, settlePairInOrder } from "../../../shared/settleInOrder";
@@ -76,7 +76,7 @@ export function nativeMaterialProgramPath(materialId: string): string {
 }
 
 async function fetchPinnedBytes(path: string, expectedSha256: string, maximumBytes: number, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
-  const answer = await fetch(nativeResourceUrl(path), { signal });
+  const answer = await fetch(requireBoundedNativeResourcePath(path), { signal });
   if (!answer.ok) throw new NativeMaterialLoadError(`Native material resource ${path} answered ${answer.status}.`);
   const bytes = new Uint8Array(await answer.arrayBuffer());
   if (bytes.length === 0 || bytes.length > maximumBytes) throw new NativeMaterialLoadError(`Native material resource ${path} holds ${bytes.length} bytes, outside 1 to ${maximumBytes}.`);
