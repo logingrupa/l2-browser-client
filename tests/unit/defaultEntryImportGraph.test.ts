@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { retiredEditorPackageNames } from "../support/retiredEditorPackages";
 import { staticImportClosure, type StaticImportClosure } from "../support/staticImportGraph";
 
-const editorPackagePrefixes = ["babylonjs-editor-tools", "babylonjs-editor-cli", "l2-editor-webgpu-compat"];
 const inspectorPackagePrefixes = ["@babylonjs/inspector", "react", "react-dom", "@fluentui/", "@fluentui-contrib/"];
 const inspectorModulePath = "src/scene/openBabylonInspector.ts";
 
@@ -18,7 +18,7 @@ describe("default entry static import graph", () => {
 
   it("imports no Editor package", () => {
     const editorPackages = [...defaultEntryClosure.packages].filter(packagePath =>
-      editorPackagePrefixes.some(prefix => packagePath === prefix || packagePath.startsWith(`${prefix}/`)));
+      retiredEditorPackageNames.some(packageName => packagePath === packageName || packagePath.startsWith(`${packageName}/`)));
     expect(editorPackages).toEqual([]);
   });
 

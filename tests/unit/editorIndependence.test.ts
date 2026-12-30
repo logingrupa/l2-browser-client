@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { resolveConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import defaultVitestConfiguration from "../../vitest.config";
+import { retiredEditorPackageNames } from "../support/retiredEditorPackages";
 
 const projectDirectory = fileURLToPath(new URL("../../", import.meta.url));
 const readProjectFile = (relativePath: string): string => readFileSync(`${projectDirectory}${relativePath}`, "utf8");
@@ -12,8 +13,7 @@ const packageManifest = JSON.parse(readProjectFile("package.json")) as {
   devDependencies: Record<string, string>;
 };
 const packageScripts = packageManifest.scripts;
-const retiredEditorPackages = ["babylonjs-editor-tools", "babylonjs-editor-cli", "l2-editor-webgpu-compat"];
-const retiredToolingPackages = [...retiredEditorPackages, "@recast-navigation/core", "@recast-navigation/generators"];
+const retiredToolingPackages = [...retiredEditorPackageNames, "@recast-navigation/core", "@recast-navigation/generators"];
 const retiredEditorViewerPaths = [
   "project.bjseditor", "src/editor", "src/scripts", "src/scripts.ts", "src/scene/authoredNativeWorld.ts", "src/scene/authoredWorldSelection.ts",
   "src/scene/world/loadAuthoredNativeSection.ts", "src/scene/guardSceneStartup.ts", "tests/editor", "vitest.editor.config.ts", "vitest.editor-runtime.config.ts",
@@ -26,8 +26,10 @@ const editorBuildSteps = [
   "babylonjs-editor-cli", "ensure-webgpu-project", "validate-editor-materials", "preserve-native-editor-uv2",
   "preserve-native-editor-fog", "share-native-terrain-export-materials", "generate:editor", "test:editor",
 ];
-const editorReferenceMarkers = [...retiredEditorPackages, "src/scripts\"", "src/editor/", "authoredNativeWorld"];
-const editorGuardTestFiles = ["tests/unit/editorIndependence.test.ts", "tests/unit/defaultEntryImportGraph.test.ts"];
+const editorReferenceMarkers = [...retiredEditorPackageNames, "src/scripts\"", "src/editor/", "authoredNativeWorld"];
+const editorGuardFiles = [
+  "tests/unit/editorIndependence.test.ts", "tests/unit/defaultEntryImportGraph.test.ts", "tests/support/retiredEditorPackages.ts",
+];
 const scannedSourceDirectories = ["src/", "tests/unit/", "tests/support/", "tests/browser/", "tests/startup/"];
 const typeScriptSourcePattern = /\.(?:ts|mts)$/;
 
@@ -77,7 +79,7 @@ describe("retired Babylon.js Editor viewer", () => {
     const scannedFiles = scannedSourceDirectories.flatMap(projectFilesUnder);
     expect(scannedFiles).toContain("tests/support/nativeSliceRuntimeHarness.ts");
     const filesReferencingEditor = scannedFiles
-      .filter(projectPath => typeScriptSourcePattern.test(projectPath) && !editorGuardTestFiles.includes(projectPath))
+      .filter(projectPath => typeScriptSourcePattern.test(projectPath) && !editorGuardFiles.includes(projectPath))
       .filter(projectPath => editorReferenceMarkers.some(marker => readProjectFile(projectPath).includes(marker)));
     expect(filesReferencingEditor).toEqual([]);
   });
