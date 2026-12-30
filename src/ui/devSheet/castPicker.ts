@@ -1,3 +1,4 @@
+import { nativeActionStopRw6Answers } from "../../animation/skillCastNativeActionStopGaps";
 import { skillCatalogKey } from "../../assets/native/nativeCatalogIndex";
 import type { NativeTableNameEntry } from "../nativeTables/readNativeTableNameIndex";
 import {
@@ -7,6 +8,7 @@ import type { SandboxPickerFactory } from "./sandboxPickerRegistry";
 
 const skillNameTable = "skillname-e";
 const minimumSkillLevel = 1;
+const magicCancelSource = `${nativeActionStopRw6Answers} q1: OnReceiveMagicSkillCanceled 0x10489ae0 is the only caller of MagicCancel 0x10512760`;
 
 interface SkillIdentity { readonly skillId: number; readonly level: number }
 
@@ -45,6 +47,18 @@ export const castPicker: SandboxPickerFactory = {
       label: "Cast skill by ID", testId: "sandbox-cast-skill", submitText: "Cast", hint, variables: nameCombobox.variables,
       fields: [{ name: "skillId", label: "Skill ID", kind: "integer", minimum: 0 }, { name: "level", label: "Level", kind: "integer", minimum: minimumSkillLevel }],
       onSubmit: values => { if (lifetime.active()) castSkill({ skillId: submittedInteger(values, "skillId"), level: submittedInteger(values, "level") }); },
+    });
+    group.button({
+      label: "Cancel cast", testId: "sandbox-cast-cancel",
+      hint: "Dispatches cancel-skill-cast through the sandbox host; the adapter answers with skill-cast-canceled for the local player, as a MagicSkillCanceld "
+        + "packet would, and the cast stops through MagicCancel.",
+      variables: () => [
+        { name: "sandbox.cast.cancel.handler", value: () => "OnReceiveMagicSkillCanceled 0x10489ae0", values: "native packet handler", source: magicCancelSource,
+          status: "native" },
+        { name: "sandbox.cast.cancel.stop", value: () => "MagicCancel 0x10512760", values: "native cast stop the handler calls", source: magicCancelSource,
+          status: "native" },
+      ],
+      onClick: () => { if (lifetime.active()) context.host.dispatch({ type: "cancel-skill-cast" }); },
     });
     return lifetime.release;
   },

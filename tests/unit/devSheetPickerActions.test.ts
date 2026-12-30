@@ -179,6 +179,20 @@ describe("cast picker", () => {
     await picker.pick("sandbox-cast-search", 0);
     expect(picker.fakeHost.dispatched).toEqual([]);
   });
+
+  it("dispatches cancel-skill-cast on Cancel cast with the 0x49 handler and MagicCancel as native variables, and nothing after release", async () => {
+    const picker = mountPicker("cast"), cancelButton = picker.byTestId("sandbox-cast-cancel")!;
+    cancelButton.click();
+    await settleMicrotasks();
+    expect(picker.fakeHost.dispatched).toEqual([{ type: "cancel-skill-cast" }]);
+    const variables = picker.variables("sandbox-cast-cancel");
+    expect(variables.map(variable => [variable.name, variable.value(), variable.status])).toEqual([
+      ["sandbox.cast.cancel.handler", "OnReceiveMagicSkillCanceled 0x10489ae0", "native"], ["sandbox.cast.cancel.stop", "MagicCancel 0x10512760", "native"]]);
+    for (const variable of variables) expect(variable.source).toContain("rea-deliveries/20261230-cast-stop-rw6 (manifest 90de2417, Engine.dll 4dd2f63c) q1");
+    picker.release();
+    cancelButton.click();
+    expect(picker.fakeHost.dispatched).toEqual([{ type: "cancel-skill-cast" }]);
+  });
 });
 
 describe("attack picker", () => {
