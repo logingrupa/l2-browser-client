@@ -99,7 +99,6 @@ describe("accepted native-world support inspection", () => {
     const { scene, mesh, section, manifest } = fixture();
     expect(firstSource(inspectNativeGroundContact(scene, contact(mesh), section)).reason).toBe("source-marker-missing");
     const root = addPlacement(scene, manifest, "placement"); mesh.parent = root;
-    expect(firstSource(inspectNativeGroundContact(scene, contact(mesh), null)).reason).toBe("section-missing");
     root.metadata.nativePlacement.matrix[12]++;
     expect(firstSource(inspectNativeGroundContact(scene, contact(mesh), section)).reason).toBe("placement-source-identity-or-matrix-differs");
   });

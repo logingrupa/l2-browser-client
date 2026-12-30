@@ -13,8 +13,4 @@ describe("native world location titles", () => {
       expect([titles.heading, titles.sheetTitle]).toEqual([`${tileId} · native world tile`, `${tileId} native world tile`]);
     }
   });
-
-  it("titles the asset slice when no world section loaded", () => {
-    expect(nativeWorldLocationTitles(null)).toMatchObject({ heading: "Native asset slice", sheetTitle: "Native asset slice" });
-  });
 });

@@ -19,7 +19,6 @@ export function registerFlamePresentationWorldCases(harness: NativeSliceRuntimeH
   const settings = baseRuntimeSettings;
 
   it("feeds independent uncapped flame clocks while actors retain their capped step in the source world", async () => {
-    harness.mockSourceSectionWithRealTerrain();
     const { owner, inspection } = presentationFixture(), controller = new AbortController();
     const replay = { ...settings, flameTextureSeconds: 2.25, flameFadeSeconds: 8.5, flameTextureRate: 3, flameFadeRate: 0.25 };
     const stop = await startRuntime(replay, controller.signal); stops.push(stop);
@@ -51,62 +50,62 @@ export function registerFlamePresentationWorldCases(harness: NativeSliceRuntimeH
   });
 
   it("passes disabled preview intent through without creating a presentation in the source world", async () => {
-    harness.mockSourceSectionWithRealTerrain();
     stops.push(await startRuntime({ ...settings, flamePreviewEnabled: false, flameTextureRate: NaN }, new AbortController().signal));
     expect(runtimeBoundaryMocks.flames).not.toHaveBeenCalled();
-    expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeTerrain: "source-section-loaded", worldFailure: null, nativeFlames: null, flameReplay: null, flameFailure: null });
+    expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeFlames: null, flameReplay: null, flameFailure: null });
   });
 
-  it("contains initial flame-update failures within the valid source world", async () => {
-    harness.mockSourceSectionWithRealTerrain();
-    const { owner } = presentationFixture(); owner.update.mockImplementationOnce(() => { throw new Error("Flame initial update failed"); });
-    const stop = await startRuntime(settings, new AbortController().signal); stops.push(stop);
-    const section = runtimeBoundaryMocks.flames.mock.calls[0]![1] as NativeSection;
-    expect(owner.dispose).toHaveBeenCalledTimes(1); expect(section.dispose).not.toHaveBeenCalled(); expect(section.terrainMeshes[0]!.isDisposed()).toBe(false);
-    expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeTerrain: "source-section-loaded", worldFailure: null, nativeFlames: null, flameFailure: "Flame initial update failed" });
-    expect(runtimeBoundaryMocks.uis[0]!.showStatus).toHaveBeenLastCalledWith("Flame initial update failed World and saved materials retained.");
-    harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene); expect(runtimeBoundaryMocks.registries[0]!.update).toHaveBeenLastCalledWith(0.1);
-    expect(owner.update).toHaveBeenCalledTimes(1); stop(); expect(owner.dispose).toHaveBeenCalledTimes(1); expect(section.dispose).toHaveBeenCalledTimes(1);
+  it("rejects startup on an initial flame-update failure and releases the flames before the source world", async () => {
+    const source = harness.mockSourceSectionWithRealTerrain();
+    const order: string[] = [], { owner } = presentationFixture(order);
+    owner.update.mockImplementationOnce(() => { throw new Error("Flame initial update failed"); });
+    await expect(startRuntime(settings, new AbortController().signal)).rejects.toThrow("Flame initial update failed");
+    expect(order).toEqual(["flames", "section"]); expect(owner.update).toHaveBeenCalledTimes(1);
+    expectSourceSectionReleased(source);
+    expect(runtimeBoundaryMocks.uis).toEqual([]); expect(window.__nativeSlice).toBeUndefined();
   });
 
-  it("retains the source world after a presentation-local aborted load", async () => {
-    harness.mockSourceSectionWithRealTerrain();
+  it("rejects startup on a presentation-local aborted load and releases the source world", async () => {
+    const source = harness.mockSourceSectionWithRealTerrain();
     runtimeBoundaryMocks.flames.mockRejectedValueOnce(new DOMException("Flame asset load aborted", "AbortError"));
-    stops.push(await startRuntime(settings, new AbortController().signal));
-    const section = runtimeBoundaryMocks.flames.mock.calls[0]![1] as NativeSection;
-    expect(section.terrainMeshes[0]!.isDisposed()).toBe(false);
-    expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeTerrain: "source-section-loaded", worldFailure: null, nativeFlames: null, flameFailure: "Flame asset load aborted" });
-    harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene); expect(runtimeBoundaryMocks.registries[0]!.update).toHaveBeenLastCalledWith(0.1);
+    await expect(startRuntime(settings, new AbortController().signal)).rejects.toThrow("Flame asset load aborted");
+    expectSourceSectionReleased(source);
+    expect(runtimeBoundaryMocks.uis).toEqual([]); expect(window.__nativeSlice).toBeUndefined();
   });
 
   it("stops failed flame frames without disposing the valid source world or actor loop", async () => {
-    harness.mockSourceSectionWithRealTerrain();
     const { owner } = presentationFixture();
     const stop = await startRuntime(settings, new AbortController().signal); stops.push(stop);
     const section = runtimeBoundaryMocks.flames.mock.calls[0]![1] as NativeSection;
     owner.update.mockImplementationOnce(() => { throw new Error("Flame frame failed"); });
     expect(() => harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene)).not.toThrow();
     expect(owner.dispose).toHaveBeenCalledTimes(1); expect(section.dispose).not.toHaveBeenCalled();
-    expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeTerrain: "source-section-loaded", worldFailure: null, nativeFlames: null, flameFailure: "Flame frame failed" });
+    expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeFlames: null, flameFailure: "Flame frame failed" });
     expect(runtimeBoundaryMocks.uis[0]!.showStatus).toHaveBeenLastCalledWith("Flame frame failed World and saved materials retained.");
     harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene); expect(owner.update).toHaveBeenCalledTimes(2);
     expect(runtimeBoundaryMocks.registries[0]!.update).toHaveBeenCalledTimes(3); expect(section.terrainMeshes[0]!.isDisposed()).toBe(false);
     stop(); expect(owner.dispose).toHaveBeenCalledTimes(1); expect(section.dispose).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ["preparation", "failed"], ["preparation", "aborted"], ["frame", "failed"], ["frame", "aborted"],
-  ] as const)("retains the source world when presentation %s reports %s without throwing", async (phase, status) => {
-    harness.mockSourceSectionWithRealTerrain();
+  it.each(["failed", "aborted"] as const)("rejects startup when presentation preparation reports %s and releases the flames before the source world", async status => {
+    const source = harness.mockSourceSectionWithRealTerrain();
+    const order: string[] = [], { owner, inspection } = presentationFixture(order);
+    inspection.status = status; inspection.failure = `Presentation ${status} during preparation`;
+    await expect(startRuntime(settings, new AbortController().signal)).rejects.toThrow(`Presentation ${status} during preparation`);
+    expect(order).toEqual(["flames", "section"]); expect(owner.update).not.toHaveBeenCalled();
+    expectSourceSectionReleased(source);
+    expect(runtimeBoundaryMocks.uis).toEqual([]); expect(window.__nativeSlice).toBeUndefined();
+  });
+
+  it.each(["failed", "aborted"] as const)("retains the source world when presentation frame reports %s without throwing", async status => {
     const { owner, inspection } = presentationFixture();
-    const fail = () => { inspection.status = status; inspection.failure = `Presentation ${status} during ${phase}`; };
-    if (phase === "preparation") fail();
     const stop = await startRuntime(settings, new AbortController().signal); stops.push(stop);
-    if (phase === "frame") { fail(); harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene); }
+    inspection.status = status; inspection.failure = `Presentation ${status} during frame`;
+    harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene);
     const section = runtimeBoundaryMocks.flames.mock.calls[0]![1] as NativeSection;
     expect(owner.dispose).toHaveBeenCalledTimes(1); expect(section.dispose).not.toHaveBeenCalled();
-    expect(owner.update).toHaveBeenCalledTimes(phase === "preparation" ? 0 : 2);
-    expect(window.__nativeSlice!.snapshot()).toMatchObject({ worldFailure: null, nativeTerrain: "source-section-loaded", nativeFlames: null, flameFailure: inspection.failure });
+    expect(owner.update).toHaveBeenCalledTimes(2);
+    expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeFlames: null, flameFailure: inspection.failure });
     const calls = owner.update.mock.calls.length; harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene);
     expect(owner.update).toHaveBeenCalledTimes(calls); expect(section.terrainMeshes[0]!.isDisposed()).toBe(false);
     expect(runtimeBoundaryMocks.registries[0]!.update).toHaveBeenLastCalledWith(0.1);
@@ -155,7 +154,6 @@ export function registerFlamePresentationWorldCases(harness: NativeSliceRuntimeH
 
 export function registerPackageInspectionWorldCase(harness: NativeSliceRuntimeHarness) {
   it("opens package inspection from source world controls without advancing or changing the world", async () => {
-    harness.mockSourceSectionWithRealTerrain();
     const { owner } = harness.presentationFixture();
     const stopVoices = vi.spyOn(WorldAudioBufferVoices.prototype, "stopAll");
     const scene = harness.scene;

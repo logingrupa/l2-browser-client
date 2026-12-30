@@ -103,7 +103,6 @@ export const baseRuntimeSettings: NativeSliceSettings = { playerProfileId: serve
 export interface SourceSectionFixture {
   readonly authored: ReturnType<typeof MeshBuilder.CreateBox>;
   readonly ground: ReturnType<typeof MeshBuilder.CreateGround>;
-  dispose(): void;
 }
 
 export interface FlameInspectionFixture { status: "ready" | "failed" | "aborted"; failure: string | null; bindings: number }
@@ -127,6 +126,17 @@ function createFlameOwner(inspection: FlameInspectionFixture, order: string[]) {
   }), update: vi.fn(), inspect: vi.fn(() => inspection), dispose: vi.fn(() => { order.push("flames"); }) };
 }
 
+function sourceSectionWithRealTerrain(scene: Scene, signal: AbortSignal, materialFailure?: string) {
+  const ground = MeshBuilder.CreateGround("Source terrain", { width: 20, height: 20 }, scene); ground.position.set(210, -30, 790);
+  const disposeGround = () => { signal.removeEventListener("abort", disposeGround); ground.dispose(); };
+  signal.addEventListener("abort", disposeGround, { once: true });
+  const section = { manifest: { terrain: { sha256: "a".repeat(64) }, placements: [] }, terrainMeshes: [ground], spawnCandidate: new Vector3(210, -30, 790),
+    minimum: new Vector3(200, -30, 780), maximum: new Vector3(220, -30, 800), manifestSha256: "a".repeat(64), dispose: disposeGround,
+    inspection: () => ({ modelCount: 1, placementCount: 1, terrainTriangles: 2, collisionVerified: false,
+      ...materialFailure ? { materialFailure } : {} }) };
+  return { ground, section };
+}
+
 function resetRuntimeBoundaryMocks() {
   const mocks = runtimeBoundaryMocks;
   mocks.uis.length = 0; mocks.registries.length = 0; mocks.sheetGroups.clear(); mocks.sheetButtons.clear(); mocks.sheetReadouts.clear(); mocks.worldInterfaceRootElements.clear();
@@ -143,7 +153,7 @@ function resetRuntimeBoundaryMocks() {
     release: mocks.releaseSandboxWindowLayer });
   mocks.load.mockResolvedValue({ models: new Map([[servedCharacterZeroPlayerProfile.catalogId, servedCharacterZeroModel]]), ...servedCharacterZeroCatalogSelection,
     npcProfiles: new Map() });
-  mocks.section.mockResolvedValue(null);
+  mocks.section.mockImplementation(async (scene: Scene, signal: AbortSignal) => sourceSectionWithRealTerrain(scene, signal).section);
   mocks.flames.mockImplementation(async () => ({ validateReplayTime: vi.fn(), update: vi.fn(), inspect: () => ({ status: "not-present", failure: null }), dispose: vi.fn() }));
   mocks.camera.mockReturnValue(mocks.detachCamera); mocks.targeting.mockReturnValue(mocks.detachTargeting);
 }
@@ -170,20 +180,15 @@ export function useNativeSliceRuntimeHarness(): NativeSliceRuntimeHarness {
 
   function mockSourceSectionWithRealTerrain(materialFailure?: string): SourceSectionFixture {
     const authored = MeshBuilder.CreateBox("Retained inspection floor", {}, scene);
-    let ground!: ReturnType<typeof MeshBuilder.CreateGround>;
-    let lifetime: AbortSignal;
-    const disposeGround = () => { lifetime.removeEventListener("abort", disposeGround); ground.dispose(); };
-    const subscribeGroundDisposalBeforeRuntimeLikeRealSection = (signal: AbortSignal) => signal.addEventListener("abort", disposeGround, { once: true });
-    runtimeBoundaryMocks.section.mockImplementationOnce(async (_scene: Scene, signal: AbortSignal) => {
-      lifetime = signal;
-      ground = MeshBuilder.CreateGround("Source terrain", { width: 20, height: 20 }, scene); ground.position.set(210, -30, 790);
-      subscribeGroundDisposalBeforeRuntimeLikeRealSection(signal);
-      return { manifest: { terrain: { sha256: "a".repeat(64) }, placements: [] }, terrainMeshes: [ground], spawnCandidate: new Vector3(210, -30, 790),
-        minimum: new Vector3(200, -30, 780), maximum: new Vector3(220, -30, 800), manifestSha256: "a".repeat(64), dispose: disposeGround,
-        inspection: () => ({ modelCount: 1, placementCount: 1, terrainTriangles: 2, collisionVerified: false,
-          ...materialFailure ? { materialFailure } : {} }) };
+    let loaded: ReturnType<typeof sourceSectionWithRealTerrain> | undefined;
+    runtimeBoundaryMocks.section.mockImplementationOnce(async (sectionScene: Scene, signal: AbortSignal) => {
+      loaded = sourceSectionWithRealTerrain(sectionScene, signal, materialFailure);
+      return loaded.section;
     });
-    return { authored, get ground() { return ground; }, dispose: disposeGround };
+    return { authored, get ground() {
+      if (!loaded) throw new Error("The runtime has not loaded the source section.");
+      return loaded.ground;
+    } };
   }
 
   function presentationFixture(order: string[] = []) {

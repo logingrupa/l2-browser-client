@@ -31,7 +31,7 @@ describe("terrain layer developer sheet variables", () => {
   });
 
   it("names the terrain layer binding as the source and keeps every row unverified", () => {
-    for (const variable of terrainLayerVariables(() => ({ gap: "world-section-absent" }))) {
+    for (const variable of terrainLayerVariables(() => ({ gap: "tile-lighting-absent" }))) {
       expect(variable).toMatchObject({ source: "bindTerrainLayerMaterials, world lighting.terrainLayers", status: "unverified" });
     }
   });

@@ -81,7 +81,7 @@ test.afterEach(async ({ page }, testInfo) => {
     return { url: location.href, graphics: window.__webgpuProbe, engine: document.getElementById("canvas")?.dataset.engine,
       readyFrame: document.getElementById("canvas")?.dataset.readyFrame, worldState: document.body.dataset.worldState,
       loadingError: document.getElementById("loading-error")?.textContent,
-      native: state ? { nativeTerrain: state.nativeTerrain, worldFailure: state.worldFailure,
+      native: state ? {
         world: world ? { manifestSha256: world.manifestSha256, disposed: world.disposed, modelCount: world.modelCount,
           placementCount: world.placementCount, terrainTriangles: world.terrainTriangles,
           terrainLayers: world.lighting !== undefined && "terrainLayers" in world.lighting ? world.lighting.terrainLayers : world.lighting?.gap ?? null,
@@ -134,8 +134,6 @@ test("renders native terrain and actors on WebGPU in the source world", async ({
   const errors = await openWebGPUSourceWorld(page);
   await waitForFullStartTileResidency(page, startTile);
   const initial = await page.evaluate(() => window.__nativeSlice!.snapshot());
-  expect(initial.nativeTerrain).toBe("source-section-loaded");
-  expect(initial.worldFailure).toBeNull();
   expect(initial.world).toMatchObject({ manifestSha256: startTile.manifestSha256, disposed: false, modelCount: startTile.modelCount,
     placementCount: startTile.placements.length, texturesReady: true, finiteBounds: true, materialFailure: null });
   expectTerrainLayersDrawnFromServedListing(await readStartTileTerrainLayers(page), readServedStartTileTerrainMaterials(startTile));

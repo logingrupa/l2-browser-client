@@ -120,12 +120,11 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
     spawnedPawnLocomotion: inputs.spawnedPawnLocomotion.inspection(),
     devSheet: inputs.ui.sheet.inspect(),
     flameReplay: flames.clock ? { ...flames.clock.inspect(), billboardTarget: "browser camera position proxy; native viewport actor equality unverified" } : null,
-    nativeTerrain: section ? "source-section-loaded" : "not-loaded-in-actor-scene", phase2Networking: false,
-    worldFailure: world.worldFailure ?? null,
+    phase2Networking: false,
     viewFog: world.viewFog?.environment().fog ?? null,
-    world: section ? { manifestSha256: section.manifestSha256, ...section.inspection(),
+    world: { manifestSha256: section.manifestSha256, ...section.inspection(),
       sourceSpawn: sourcePositionComponents(worldPositionToSource(origin)), nativeLocationMatch: "unverified", walkTrace: inputs.movement.localWalkTrace(),
-      collision: "MOVE-01 collision world over native-tile-collision cells; native server geodata unverified" } : null,
+      collision: "MOVE-01 collision world over native-tile-collision cells; native server geodata unverified" },
     fps: scene.getEngine().getFps(), camera: { target: camera.target.asArray(), alpha: camera.alpha, beta: camera.beta, radius: camera.radius,
       lowerRadiusLimit: camera.lowerRadiusLimit, upperRadiusLimit: camera.upperRadiusLimit, lowerBetaLimit: camera.lowerBetaLimit, upperBetaLimit: camera.upperBetaLimit } };
 }
@@ -163,7 +162,7 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
       return module.captureFrameVariants(scene, variants);
     },
     setTileCulling(enabled: boolean) {
-      const tileVisibility = world.section?.tileVisibility;
+      const tileVisibility = world.section.tileVisibility;
       if (!tileVisibility) throw new Error("The native tile has no BSP visibility binding.");
       tileVisibility.setCulling(enabled);
     },
@@ -214,7 +213,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   collisionCells?: WorldMovementCollisionCells; movement?: WorldMovementInspection; environment?: WorldEnvironmentInspection;
   groundContact?: ReturnType<typeof inspectNativeGroundContact>;
   doors?: (ReturnType<ReturnType<typeof createNativeDoorInteractions>["inspection"]> & { manifestSha256: string }) | null;
-  nativeAttackReference: string; sandboxTarget?: SandboxTargetSpawn; nativeNpcProfile?: NativeNpcProfile | null; worldSourceGaps?: readonly SandboxWorldSourceGap[]; nativeTerrain: string; phase2Networking: boolean; worldFailure: string | null;
+  nativeAttackReference: string; sandboxTarget?: SandboxTargetSpawn; nativeNpcProfile?: NativeNpcProfile | null; worldSourceGaps?: readonly SandboxWorldSourceGap[]; phase2Networking: boolean;
   materialOverride?: ReturnType<ReturnType<typeof createNativeMaterialOverrides>["snapshot"]>; diagnosticMaterials?: DiagnosticMaterialRecord[];
   nativeFlames?: ReturnType<NativeFlamePresentation["inspect"]> | null; flameFailure?: string | null;
   nativeSky?: ReturnType<NativeSkyPresentation["inspection"]> | null; skyFailure?: string | null;

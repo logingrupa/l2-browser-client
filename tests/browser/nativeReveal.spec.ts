@@ -70,9 +70,9 @@ async function observeReveal(page: Page, startTile: ServedStartTile) {
       const snapshot = !loader || canvasVisible || hudVisible ? window.__nativeSlice?.snapshot() : undefined;
       const entities = snapshot?.entities ?? [];
       const fighter = entities.find(entity => entity.id === "local-player");
-      const terrainReady = Boolean(snapshot?.nativeTerrain === "source-section-loaded" && snapshot.world &&
+      const terrainReady = Boolean(snapshot?.world &&
         snapshot.world.texturesReady && snapshot.world.terrainTriangles > 0 && snapshot.world.modelCount === startTileCounts.models &&
-        snapshot.world.placementCount === startTileCounts.placements && snapshot.world.finiteBounds && !snapshot.worldFailure && !snapshot.world.materialFailure);
+        snapshot.world.placementCount === startTileCounts.placements && snapshot.world.finiteBounds && !snapshot.world.materialFailure);
       const nativeActorCount = entities.filter(entity => entity.hasNativeModel && entity.meshCount > 0 &&
         entity.skeletons.some(skeleton => skeleton.bones > 0) && Boolean(entity.playback?.activeClip)).length;
       const bodyPartsReady = Boolean(fighter?.parts.some(part => part.enabled && part.material === starterMaterial));

@@ -135,9 +135,9 @@ describe("hourly lighting developer variables", () => {
   });
 
   it("reads the tile lighting once per task for every value and status, and again in the next task", async () => {
-    const readLighting = vi.fn(() => ({ gap: "world-section-absent" }));
+    const readLighting = vi.fn(() => ({ gap: "tile-lighting-absent" }));
     const variables = hourlyLightingVariables(readLighting);
-    for (const entry of variables) expect([entry.value(), entry.status]).toEqual(["world-section-absent", "unverified"]);
+    for (const entry of variables) expect([entry.value(), entry.status]).toEqual(["tile-lighting-absent", "unverified"]);
     expect(readLighting).toHaveBeenCalledTimes(1);
     await Promise.resolve();
     variables[0]!.value();

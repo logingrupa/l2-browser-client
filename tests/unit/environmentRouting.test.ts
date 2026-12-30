@@ -47,7 +47,6 @@ describe("environment routing", () => {
     expect(settings).not.toHaveProperty("leatherShirt");
     expect(settings.materialSource).toBeUndefined();
     expect(settings.materialTint?.asArray()).toEqual([0.45, 1, 0.6]);
-    expect(options?.requireWorld).toBe(true);
     await Promise.resolve();
     scene.dispose();
     expect(signal.aborted).toBe(true);

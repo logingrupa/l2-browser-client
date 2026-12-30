@@ -28,10 +28,10 @@ function runningTimeOfDay(scene: Scene = newScene()): RunningWorldTimeOfDay {
   return startWorldTimeOfDay(scene, dayNightTimeTables(), () => 0);
 }
 
-function environmentOn(timeOfDay: WorldTimeOfDay = runningTimeOfDay(), viewFog: SceneViewFog | null = null, nativeSectionLoaded = viewFog !== null) {
+function environmentOn(timeOfDay: WorldTimeOfDay = runningTimeOfDay(), viewFog: SceneViewFog | null = null) {
   let emit!: (event: WorldEvent) => void;
   const camera = { minZ: 0.005, maxZ: 1 }, scene = { clearColor: new Color4(0.25, 0.25, 0.25, 1) };
-  const environment = wireWorldEnvironment({ adapter: { subscribe(listener) { emit = listener; return () => { emit = () => {}; }; } }, camera, scene, timeOfDay, viewFog, nativeSectionLoaded });
+  const environment = wireWorldEnvironment({ adapter: { subscribe(listener) { emit = listener; return () => { emit = () => {}; }; } }, camera, scene, timeOfDay, viewFog });
   return { environment, camera, scene, emit: (event: WorldEvent) => emit(event) };
 }
 
@@ -78,20 +78,15 @@ describe("world environment wiring", () => {
       lastRejectedEvent: "environment-time-tables-unstaged" });
   });
 
-  it("keeps the presentation camera range without a native section, names the clear colour gap without a view fog, and takes the RM-41 near 10 and far 65536 UU with a section", () => {
-    const presentation = environmentOn(unstagedTimeOfDay);
-    expect(presentation.camera).toEqual({ minZ: 0.005, maxZ: 1 });
-    expect(presentation.environment.inspection()).toMatchObject({ perspective: { minZ: 0.005, maxZ: 1, source: "presentation" },
-      clearColour: { status: "unresolved", reason: viewClearSceneViewFogAbsentReason } });
-    expect(presentation.scene.clearColor.asArray()).toEqual([0.25, 0.25, 0.25, 1]);
+  it("takes the RM-41 near 10 and far 65536 UU and names the clear colour gap without a view fog", () => {
     const scene = newScene(), timeOfDay = runningTimeOfDay(scene);
     const native = environmentOn(timeOfDay, createSceneViewFog(scene, timeOfDay, { position: () => null }));
     expect(native.camera).toEqual({ minZ: 0.1, maxZ: 655.36 });
-    expect(native.environment.inspection().perspective).toEqual({ minZ: 0.1, maxZ: 655.36, source: "native-perspective" });
-    const withoutViewFog = environmentOn(unstagedTimeOfDay, null, true);
+    expect(native.environment.inspection().perspective).toEqual({ minZ: 0.1, maxZ: 655.36 });
+    const withoutViewFog = environmentOn(unstagedTimeOfDay);
     expect(withoutViewFog.camera).toEqual({ minZ: 0.1, maxZ: 655.36 });
-    expect(withoutViewFog.environment.inspection()).toMatchObject({ perspective: { source: "native-perspective" },
-      clearColour: { status: "unresolved", reason: viewClearSceneViewFogAbsentReason } });
+    expect(withoutViewFog.environment.inspection()).toMatchObject({ clearColour: { status: "unresolved", reason: viewClearSceneViewFogAbsentReason } });
+    expect(withoutViewFog.scene.clearColor.asArray()).toEqual([0.25, 0.25, 0.25, 1]);
     expect(NATIVE_VIEW_PERSPECTIVE.farSourceUnits).toMatchObject({ value: 65536, status: "confirmed-interlude" });
     expect(NATIVE_VIEW_PERSPECTIVE.nearSourceUnits.provenance).toMatch(/^RM-41 .*rm41.json ff6f2d0a q3/);
   });
