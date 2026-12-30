@@ -3,6 +3,7 @@ import type { NativeNpcAnimationFamilies } from "../../../src/assets/native/nati
 import { animationFamilyKeyAbsentReason } from "../../../src/assets/native/npcAnimationFamilyGapNames";
 import { parseNativeNpcAnimationFamilyClips } from "../../../src/assets/native/nativeNpcAnimationFamilyClips";
 import { parseNativeAnimationRates, servedAnimationRateArrayNames, type NativeAnimationRates } from "../../../src/assets/native/nativeProfileAnimationRates";
+import { foldAsciiCase } from "../../../src/shared/foldAsciiCase";
 import { servedMFighterWeaponTypes } from "./nativeAnimationFamiliesFixture";
 
 export const noneSlotName = "None";
@@ -10,7 +11,19 @@ export const missingClipSlot = null;
 
 export type SyntheticNpcFamilySlots = Readonly<Record<string, readonly (string | typeof missingClipSlot)[]>>;
 
-export function syntheticNpcFamilyClips(slots: SyntheticNpcFamilySlots, keyAbsentFamilies: readonly string[]): NativeAnimationFamilyClips {
+export type ExportedClipNameOfReference = (reference: string) => string;
+
+const exportedUnderTheReferenceName: ExportedClipNameOfReference = reference => reference;
+
+function clipBindingOfReference(reference: string | typeof missingClipSlot, exportedClipNameOf: ExportedClipNameOfReference) {
+  if (reference === missingClipSlot) return { status: "missing", matchingExportedClips: [] };
+  const exported = exportedClipNameOf(reference);
+  if (foldAsciiCase(exported) !== foldAsciiCase(reference)) throw new Error(`${exported} is no ASCII case variant of ${reference}`);
+  return { status: exported === reference ? "exact" : "case-only", matchingExportedClips: [{ index: 0, name: exported }] };
+}
+
+export function syntheticNpcFamilyClips(slots: SyntheticNpcFamilySlots, keyAbsentFamilies: readonly string[],
+  exportedClipNameOf: ExportedClipNameOfReference = exportedUnderTheReferenceName): NativeAnimationFamilyClips {
   let line = 0;
   const servedSlots = Object.entries(slots).map(([family, names]) => [family, names.flatMap((name, index) => name === noneSlotName ? []
     : [{ index, clip: name, line: line += 1 }])] as const);
@@ -19,8 +32,7 @@ export function syntheticNpcFamilyClips(slots: SyntheticNpcFamilySlots, keyAbsen
       line: slotLine }))])),
     gaps: keyAbsentFamilies.map(family => ({ family, reason: animationFamilyKeyAbsentReason })), unreadRows: [] };
   const references = servedSlots.flatMap(([family, rows]) => rows.map(({ index, clip, line: slotLine }) => ({ key: `${family}[${index}]`,
-    reference: clip ?? "absent", line: slotLine, selectionPath: "synthetic-getter 0x0", status: clip === missingClipSlot ? "missing" : "exact",
-    matchingExportedClips: clip === missingClipSlot ? [] : [{ index: 0, name: clip }] })));
+    reference: clip ?? "absent", line: slotLine, selectionPath: "synthetic-getter 0x0", ...clipBindingOfReference(clip, exportedClipNameOf) })));
   return parseNativeNpcAnimationFamilyClips({ schemaVersion: 1, section: "synthetic_npc", weaponTypes: servedMFighterWeaponTypes,
     clipResolution: { schemaVersion: 1, clipCount: references.length, referenceCount: references.length, counts: {}, references, policy: "synthetic",
       limitations: [] } }, "LineageMonster.synthetic_npc", families);

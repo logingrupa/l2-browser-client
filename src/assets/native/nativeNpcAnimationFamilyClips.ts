@@ -1,14 +1,8 @@
 import { foldAsciiCase } from "../../shared/foldAsciiCase";
 import {
-  animationFamilyClipsOfDocument, readAnimationFamilyClipsDocument, type NativeAnimationFamilyClips, type NativeFamilyClipRead,
+  animationFamilyClipsOfDocument, familyOfAnimationFamilyKey, readAnimationFamilyClipsDocument, type NativeAnimationFamilyClips, type NativeFamilyClipRead,
 } from "./nativeAnimationFamilyClips";
 import { characterAnimationFamilyWeaponTypes, type NativeNpcAnimationFamilies } from "./nativeNpcAnimationFamilies";
-
-const familyOfKeyPattern = /^([A-Za-z_][A-Za-z_0-9]*)(?:\[[0-9]+\])?$/;
-
-function familyOfKey(key: string): string {
-  return familyOfKeyPattern.exec(key)?.[1] ?? key;
-}
 
 function servedSlotKeys(families: NativeNpcAnimationFamilies): ReadonlySet<string> {
   return new Set(Object.entries(families.families).flatMap(([family, slots]) => slots.map(slot => `${family}[${slot.index}]`)));
@@ -31,7 +25,7 @@ export function parseNativeNpcAnimationFamilyClips(value: unknown, actorClass: s
   if (unboundSlot !== undefined) throw invalid(`served animation family slot ${unboundSlot} has no clip reference`);
   const familyGapReasons = new Map(families.gaps.map(gap => [gap.family, gap.reason] as const));
   return animationFamilyClipsOfDocument(document, (key): NativeFamilyClipRead => {
-    const reason = familyGapReasons.get(familyOfKey(key));
+    const reason = familyGapReasons.get(familyOfAnimationFamilyKey(key));
     return reason === undefined ? { status: "none" } : { status: "unbound", referenceStatus: reason };
   });
 }

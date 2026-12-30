@@ -48,7 +48,8 @@ const nActionStopSkillCastUnportedGap: PawnLocomotionNamedGap = { name: "pawn-na
 export const spawnedPawnHandlerStopsUnportedGap: PawnLocomotionNamedGap = { name: "spawned-pawn-handler-stops-unported", detail: "OnChangeWaitType, "
   + "past its same wait type check, and OnDie stop every pawn's movement through controller +0x320 (AController::StopMove 0x1056cdd0) and its "
   + "action through NActionStop. A spawned pawn gets no move record and runs no OnAttack, so the port stops only the local player "
-  + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
+  + `(${sitDeathRw3Answers} q2.json e3d9cae9). A spawned pawn set to run that dies keeps its run: Death[w] takes channel 0 and the next moving tick `
+  + "plays Run[w] over it, which loops while the pawn is dead until a set-animation idle stops it and the stationary tick plays DeathWait[w]." };
 
 const remotePawnWaitTypeLocationSnapUnportedGap: PawnLocomotionNamedGap = { name: "remote-pawn-wait-type-location-snap-unported",
   detail: "OnChangeWaitType passes its location to AdjustPawnLocation 0x1048e300 before the same wait type check: another player's pawn that is "

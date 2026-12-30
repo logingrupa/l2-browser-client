@@ -3,7 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { CharacterAnimator } from "../../src/animation/CharacterAnimator";
+import { CharacterAnimator, motionlessCharacterAnimationDriver } from "../../src/animation/CharacterAnimator";
 import type { ActorClipPlayer } from "../../src/animation/actorClipPlayback";
 import type { CharacterVisual, CharacterVisualFactory } from "../../src/assets/CharacterVisual";
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
@@ -59,7 +59,7 @@ describe("spawn-character presentation through the catalog index", () => {
   function nextFactoryDouble() {
     return vi.fn<CharacterVisualFactory>((visualScene, entity) => {
       const root = new TransformNode(`entity:${entity.id}`, visualScene);
-      const animation = new CharacterAnimator({ setState() {}, update() {}, dispose() {} });
+      const animation = new CharacterAnimator(motionlessCharacterAnimationDriver);
       const visual: CharacterVisual = { root, animation, hasNativeModel: true, modelId: entity.appearanceId ?? null,
         bounds: { minimum: Vector3.Zero(), maximum: Vector3.One(), labelHeight: 1, selectionRadius: .5 },
         ready: Promise.resolve(), forwardDirection: null, missingAssetDiagnostic: null,

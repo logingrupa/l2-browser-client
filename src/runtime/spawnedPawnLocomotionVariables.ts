@@ -46,6 +46,7 @@ function npcSpeedText(npcSpeed: SpawnedPawnNpcSpeed): string {
   if (npcSpeed.status === "factor") return `served ${npcSpeed.npcSpeed}`;
   if (npcSpeed.status === "no-factor") return `no factor (${npcSpeed.cause})`;
   if (npcSpeed.status === "unserved") return npcSpeed.reason;
+  if (npcSpeed.status === "npc-id-absent") return "no npcId spawned";
   return npcSpeed.status === "unread" ? "unread" : "not an NPC";
 }
 

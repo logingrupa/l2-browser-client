@@ -2,7 +2,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { WorldEntity, AnimationState, LocomotionMode, SourceActionPreview } from "../../world/worldTypes";
-import { CharacterAnimator, type CharacterAnimationDriver, type CharacterPlayback } from "../../animation/CharacterAnimator";
+import { CharacterAnimator, motionlessCharacterAnimationDriver, type CharacterAnimationDriver, type CharacterPlayback } from "../../animation/CharacterAnimator";
 import { bindPoseActiveClip } from "../../animation/bindPoseActiveClip";
 import type { CharacterBounds, CharacterVisual, CharacterVisualFactory } from "../CharacterVisual";
 import type { AssetPackage } from "../package/readAssetPackage";
@@ -210,11 +210,12 @@ class NativeActorDriver implements CharacterAnimationDriver {
     }
     this.actionPreview = action;
   }
-  setState(state: AnimationState, retrigger = false): void {
-    if (state === this.requested && !retrigger) return;
+  setState(state: AnimationState, retrigger = false): AnimationState {
+    if ((this.dead && state !== "idle") || (state === this.requested && !retrigger)) return this.requested;
     this.requested = state;
     if (!this.dead) this.show(state);
-    else if (isPawnMovementState(this.showing) && state === "idle") this.keepShowingCurrentSequence("idle");
+    else if (isPawnMovementState(this.showing)) this.keepShowingCurrentSequence("idle");
+    return state;
   }
   update(seconds: number): void {
     const previous = this.actor.clock();
@@ -244,8 +245,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     let unregisterPreview: (() => void) | undefined;
     const root = new TransformNode(`entity:${initial.id}`, scene);
     root.setEnabled(false);
-    const meshlessDriverWhileAssemblyLoads: CharacterAnimationDriver = { setState() {}, update() {}, dispose() {} };
-    const animation = new CharacterAnimator(meshlessDriverWhileAssemblyLoads);
+    const animation = new CharacterAnimator(motionlessCharacterAnimationDriver);
     animation.setState(initial.animation);
     const lifetime = new AbortController();
     let current = initial, actor: NativeActor | undefined, driver: NativeActorDriver | undefined, disposed = false;

@@ -1,4 +1,4 @@
-type NpcFamilySlotNames = Readonly<Record<string, readonly string[]>>;
+export type NpcFamilySlotNames = Readonly<Record<string, readonly string[]>>;
 
 export const npcLocomotionRw4 = {
   delivery: "rea-deliveries/20261230-npc-locomotion-rw4",
@@ -26,6 +26,18 @@ export const gremlinSlotsRw4: NpcFamilySlotNames = {
   DeathAnimName: ["death", "None", "None", "None", "None", "None", "None", "None"],
   DeathWaitAnimName: ["deathwait", "None", "None", "None", "None", "None", "None", "None"],
 };
+
+export const rw2NpcLiveMovementClips = {
+  source: "rea-deliveries/20261228-run-wait-rw2 rw2-npc.jsonl ba8c14ef rows 3 (20001 baseline) and 9 (30001 right 1HS), run and walk arrays",
+  [gremlinNpcId]: { run: ["run", "None", "None", "None", "None", "None", "None", "None"], walk: ["Walk", "None", "None", "None", "None", "None", "None", "None"] },
+  [traderNpcId]: { run: ["Run_Hand", "Run_1HS", "Run_1HS", "None", "None", "None", "None", "None"],
+    walk: ["walk_hand", "Walk_1HS", "Walk_1HS", "None", "None", "None", "None", "None"] },
+} as const;
+
+export const gremlinMeshClipNames = {
+  source: "docs/parts/npcs/EVIDENCE.md, the 8 clips of LineageMonsters.gremlin_anim in the converted gremlin mesh package",
+  clips: ["atk01", "atkwait", "run", "Wait", "Walk", "death", "deathwait", "SpWait01"],
+} as const;
 
 export const npcFamiliesKeyAbsentRw4 = ["TurnAnimName", "DeathStandAnimName"] as const;
 

@@ -170,6 +170,8 @@ Opcodes 0x2E, 0x36, 0x60 and 0x61 and all field orders below are C4 (`lineage2js
 
 Positions are wire integers in source units, and headings are masked to 16 bits. From the latest UserInfo, CharInfo or NpcInfo, `moveType` takes the running flag (or ChangeMoveType), `speeds` the speed `d` fields and movement multiplier `f` unchanged, and `collision {radius, height}` the `f` collision fields.
 
+The native client differs: it reads the NpcInfo or CharInfo MoveType byte only when the packet creates the pawn (0x1049547c, 0x1049652a), so a resend keeps the gait and only OnChangeMoveType 0x10489080 changes it (`rea-deliveries/20261228-run-wait-rw2` q3.json adbb3110).
+
 Intents leave as these packets (row `move-report-rounding`):
 
 | Intent | Packet | Fields |

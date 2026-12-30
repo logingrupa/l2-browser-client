@@ -91,7 +91,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
   it("retires the construction clip gap when a previewed clip takes channel 0", async () => {
     const clipPreview = createNativeClipPreviewHub();
     await create(localPlayer, clipPreview);
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null })).toBeNull();
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-untraced");
   });
 
@@ -154,7 +154,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     await create(localPlayer, clipPreview);
     weaponTypeRead = resolved(0);
     visual.animation.update(0);
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null })).toBeNull();
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
     visual.animation.update(.5);
     const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
     visual.root.rotation.y += Math.PI / 2;
@@ -300,15 +300,14 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     combat.dispose();
   });
 
-  it("ends a skill cast into the next UpdateMovementAnimation tick, so combat stance plays AtkWait_Hand once and not the post-wait follower", async () => {
+  it("ends a skill cast into the next UpdateMovementAnimation tick, so combat stance plays AtkWait_Hand once", async () => {
     const clipPreview = createNativeClipPreviewHub();
     await create(localPlayer, clipPreview);
     weaponTypeRead = resolved(0);
     visual.animation.setState("run");
     visual.animation.update(.5);
     visual.animation.setState("idle");
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false,
-      followedBy: { clip: "Wait_Hand_MFighter", rate: 1, tweenSeconds: 0 } })).toBeNull();
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
     locomotion.setCombatStance(true);
     const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
     visual.animation.update(1);

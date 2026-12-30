@@ -66,11 +66,11 @@ describe("NPC attacker AttackItem sounds on a supplied attack", () => {
     expect(attackItemSoundSettings(musveren, greaterMusverenBundle)).not.toHaveProperty("chancePercent");
   });
 
-  it("takes the weapon step first for an NPC attacker, so an undecoded hand item lists the AttackItem with no draw and no npcgrp pick", () => {
+  it("takes the weapon step first for an NPC attacker, so a hand item whose weapon type is unread lists the AttackItem with no draw and no npcgrp pick", () => {
     const scene = combatScene({ npcAttacker: true, fighter: { equipment: { "body-part:7": 2369 } } });
     scene.attack(0x80);
     scene.advanceTo(.45);
-    expect(scene.records()[1]).toEqual(["attackItem", "listed", "attack-item-hand-slot-undecoded:2369"]);
+    expect(scene.records()[1]).toEqual(["attackItem", "listed", "attack-item-weapon-type-unread:2369"]);
     expect(scene.voices).toEqual([]);
   });
 

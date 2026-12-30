@@ -18,22 +18,9 @@ const mfighterCastFamiliesTrimmedOfWeaponTypeOneCastSlices = readNativeAnimation
   servedMFighterCastReferences.filter(reference => !trimmedWeaponTypeOneCastKeys.has(reference.key)))));
 
 describe("skill animation selection", () => {
-  it("selects SpAtk01AnimName[CurWeaponType] for the S token, so WT_1HS plays SpAtk01_1HS_MFighter followed by the served wait_1HS_MFighter", () => {
+  it("selects SpAtk01AnimName[CurWeaponType] for the S token, so WT_1HS plays SpAtk01_1HS_MFighter", () => {
     expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_1HS"), families)).toEqual({
-      status: "selected", slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip: "SpAtk01_1HS_MFighter" }], flexibleSlice: null, weaponTypeName: "WT_1HS",
-      postWait: { status: "selected", clip: "Wait_1HS_MFighter", key: "WaitAnimName[1]" } });
-  });
-
-  it("keeps the current sequence after the skill clip when the wait family value is None, and still selects the skill clip", () => {
-    expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_2HS"), families)).toMatchObject({ status: "selected",
-      postWait: { status: "keep-current", key: "WaitAnimName[2]" } });
-  });
-
-  it("names a wait family value that resolves to no exported clip as a post-wait gap", () => {
-    const unboundWait = readNativeAnimationFamilyClips(packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterSpecialAttackReferences,
-      { key: "WaitAnimName[2]", line: 101, reference: "wait_2HS_MFighter", selectionPath: "base-class-direct-getter", status: "missing", matchingExportedClips: [] }])));
-    expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_2HS"), unboundWait)).toMatchObject({ status: "selected",
-      postWait: { status: "gap", reason: "skill-anim-clip-unresolved:WaitAnimName[2]:missing" } });
+      status: "selected", slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip: "SpAtk01_1HS_MFighter" }], flexibleSlice: null, weaponTypeName: "WT_1HS" });
   });
 
   it("names the absent WT_HAND family value instead of playing a clip", () => {
@@ -53,8 +40,7 @@ describe("skill animation selection", () => {
   it("selects [CastMid, CastEnd, MagicThrow][CurWeaponType] with flexible slice 1 for the f token from the served MMagic and MFighter families", () => {
     expect(selectSkillAnimation(servedIceBoltToken, weaponType("WT_HAND"), mmagicFamilies)).toEqual({ status: "selected", weaponTypeName: "WT_HAND",
       slices: [{ key: "CastMidAnimName[0]", status: "bound", clip: "CastMid_MMagic" }, { key: "CastEndAnimName[0]", status: "bound", clip: "CastEnd_MMagic" },
-        { key: "MagicThrowAnimName[0]", status: "bound", clip: "MagicThrow_MMagic" }], flexibleSlice: 1,
-      postWait: { status: "selected", clip: "Wait_Hand_MMagic", key: "WaitAnimName[0]" } });
+        { key: "MagicThrowAnimName[0]", status: "bound", clip: "MagicThrow_MMagic" }], flexibleSlice: 1 });
     for (const weaponTypeName of ["WT_HAND", "WT_1HS"] as const) {
       expect(selectSkillAnimation(servedIceBoltToken, weaponType(weaponTypeName), mfighterCastFamilies)).toMatchObject({ status: "selected",
         slices: [{ clip: "CastMid_MFighter" }, { clip: "CastEnd_MFighter" }, { clip: "MagicThrow_MFighter" }], flexibleSlice: 1 });

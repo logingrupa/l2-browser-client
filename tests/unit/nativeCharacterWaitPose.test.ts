@@ -119,8 +119,7 @@ describe("wait pose transitions on the local player's native character", () => {
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.sitWait.clip, frame: 0, looping: true });
     visual.animation.setState("idle");
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false,
-      followedBy: { clip: "Wait_Hand_MFighter", rate: 1, tweenSeconds: 0 } })).toBeNull();
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
     visual.animation.update(secondsPastTweenedFixtureClip);
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.sitWait.clip, frame: 0, looping: true });
@@ -135,7 +134,7 @@ describe("wait pose transitions on the local player's native character", () => {
     visual.animation.setState("attack");
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null }))
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false }))
       .toBe("Revive the character to preview its clips.");
     visual.animation.setState("run");
     visual.animation.update(.1);
@@ -143,6 +142,6 @@ describe("wait pose transitions on the local player's native character", () => {
     locomotion.revive();
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.revive.clip, looping: false });
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null })).toBeNull();
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
   });
 });
