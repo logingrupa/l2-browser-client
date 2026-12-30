@@ -12,6 +12,7 @@ export const skillCastScheduleGaps = [
   skillCastStyleZeroRouteUnportedGap,
   "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0",
   "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
+  "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
 ] as const;
 
 const untargetedCastMagicType = 11;

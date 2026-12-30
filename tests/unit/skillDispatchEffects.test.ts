@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
+import { skillEffectActorAnimByOwnerUnportedGap } from "../../src/effects/skillDispatchEffectCast";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
 import {
@@ -118,6 +119,12 @@ describe("skill cast dispatch effects", () => {
     unpublished.stage(initTransition);
     expect(unpublished.lastCast().effectActorReferences).toEqual([]);
     expect(unpublished.actorOf(initActorObject).gaps).toContain("skill-effect-effect-actor-enrollment-words-unpublished:init");
+  });
+
+  it("names Actor.bAnimByOwner, the RW-7 q7 meaning of +0x2e4 & 0x8000, on every effect cast, since no effect actor class is known to set it", async () => {
+    const cast = presentedPowerStrike();
+    await cast.presentation.present(powerStrikeCast);
+    expect(cast.lastCast().gaps).toContain(skillEffectActorAnimByOwnerUnportedGap);
   });
 
   it("keeps the init reference at Finalize while cleanupOnFinalize is the superseded destroy value and only drops it once the drop value is published", async () => {

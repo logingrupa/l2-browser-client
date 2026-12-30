@@ -74,7 +74,8 @@ describe("skill cast schedule of one slice", () => {
 
   it("names the gaps it does not port", () => {
     expect(skillCastScheduleGaps).toEqual(["skill-cast-cast-style-0-route-unported:row+0x44",
-      "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0", "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured"]);
+      "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0", "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
+      "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat"]);
   });
 
   it("plays a MagicType 13 slice without a flexible slice at PlayAnim rate 1.0 and keeps ShotTime and AniDues on the MagicSpeed divisor of the untraced flexIndex<0 path", () => {
