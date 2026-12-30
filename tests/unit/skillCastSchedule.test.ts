@@ -6,6 +6,7 @@ import {
 } from "../../src/animation/skillCastSchedule";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
 import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCases";
+import { rw8Q3IceBoltCast, rw8SkillAgentsSource } from "./support/rw8SkillAgentCases";
 
 const castWithoutAgent = { status: "no-agent" } as const;
 const tweenSecondsInPlayRateDivisor = 0.2;
@@ -74,7 +75,7 @@ describe("skill cast schedule of one slice", () => {
   });
 
   it("names the gaps it does not port", () => {
-    expect(skillCastScheduleGaps).toEqual(["skill-cast-cast-style-0-route-unported:row+0x44",
+    expect(skillCastScheduleGaps).toEqual(["skill-cast-cast-style-0-route-unported:row+0x44", "skill-cast-type-0-without-agent-spawn-transient-effect-unported",
       "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0", "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
       "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
       "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat"]);
@@ -104,12 +105,14 @@ describe("skill cast schedule of one slice", () => {
 });
 
 describe("skill cast schedule of the f token slices", () => {
-  it("pins the verified Q9 Ice Bolt fixture dues, shot and rate for hit time 3.1 from the served MMagic clips", () => {
+  it(`pins the verified Q9 Ice Bolt dues, shot and rate for hit time 3.1 from the served MMagic clips, which RW-8 q3 measured live (${rw8SkillAgentsSource})`, () => {
     const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType, castSpeedRateOfCaseRow1177CastSpeed1);
     schedule.aniDuesSeconds.forEach((dueSeconds, index) => expect(dueSeconds).toBeCloseTo(verifiedIceBoltAniDuesSeconds[index]!, f32Digits));
-    expect(schedule.aniDuesSeconds).toEqual([1.9299434423446655, 2.3466098308563232, 3.8799431324005127]);
+    expect(schedule.aniDuesSeconds).toEqual(rw8Q3IceBoltCast.duesSeconds);
     expect(schedule.shotTimeSeconds).toBeCloseTo(verifiedIceBoltShotTimeSeconds, f32Digits);
-    expect(schedule).toMatchObject({ magicSpeed: verifiedIceBoltRate, tweenSeconds: 0.20000000298023224, hitOffsetSeconds: Math.fround(.15), shotSlice: 2,
+    expect(schedule.shotTimeSeconds).toBe(rw8Q3IceBoltCast.shotDueSeconds);
+    expect(Math.fround(servedIceBoltHitTimeSeconds)).toBe(Math.fround(rw8Q3IceBoltCast.hitTimeSeconds));
+    expect(schedule).toMatchObject({ magicSpeed: rw8Q3IceBoltCast.rate, tweenSeconds: 0.20000000298023224, hitOffsetSeconds: Math.fround(rw8Q3IceBoltCast.hitOffsetSeconds), shotSlice: 2,
       flexibleSlice: 1, lastShotName: "AnimNotify_AttackShot Magic.AnimNotify_AttackShot96" });
     expect(schedule.slices.map(slice => [slice.clip, slice.loop, slice.tweenSeconds])).toEqual([
       ["CastMid_MMagic", false, skillClipTweenSeconds], ["CastEnd_MMagic", true, 0], ["MagicThrow_MMagic", false, 0]]);
@@ -191,9 +194,18 @@ describe("skill cast MagicType from the skillgrp cast_style", () => {
     ["Power Strike cast_style 3", 3, { status: "resolved", magicType: 3 }],
     ["Summon Friend cast_style 11", 11, { status: "resolved", magicType: 11 }],
     ["Spell Force cast_style 13", 13, { status: "resolved", magicType: 13 }],
-    ["cast_style 0, whose row+0x44 receive route is not ported", 0,
-      { status: "refused", reason: "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44" }],
   ] as const)("gives %s the SetMagicInfo outcome", (_label, castStyle, outcome) => {
-    expect(skillMagicTypeOfCastStyle(castStyle)).toEqual(outcome);
+    expect(skillMagicTypeOfCastStyle(castStyle, castWithoutAgent)).toEqual(outcome);
+  });
+
+  it.each([
+    ["an agent with a FlyingTime, whose row+0x44 TriggerTransientEffect route is not ported", { status: "flying-time", flyingTimeSeconds: 0 },
+      "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
+    ["an agent whose FlyingTime is unserved, whose row+0x44 TriggerTransientEffect route is not ported", { status: "unserved", agent: "skill.mu.4334" },
+      "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
+    ["no agent, as skill.it.2178 of skills 2036 and 2320, whose SpawnNTransientEffect route is not ported (RW-8 q2)", castWithoutAgent,
+      "skill-cast-init-refused:cast-style-0:skill-cast-type-0-without-agent-spawn-transient-effect-unported"],
+  ] as const)("refuses cast_style 0 with %s, as the type 0 packet handler starts no cast (RW-8 q2)", (_label, agent, reason) => {
+    expect(skillMagicTypeOfCastStyle(0, agent)).toEqual({ status: "refused", reason });
   });
 });

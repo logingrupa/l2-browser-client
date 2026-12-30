@@ -5,11 +5,13 @@ import { firstSliceDueShorteningSeconds, shortensFirstSliceDue, skillCastHitOffs
 
 export const skillClipTweenSeconds = Math.fround(0.2);
 export const skillCastStyleZeroRouteUnportedGap = "skill-cast-cast-style-0-route-unported:row+0x44";
+export const skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap = "skill-cast-type-0-without-agent-spawn-transient-effect-unported";
 export const skillHitTimeNegativeRefusal = "skill-cast-packet-refused:MagicSkillUse-hit-time-negative";
 export const skillCastSpeedRateUnservedGap = "skill-cast-speed-rate-unserved";
 export const skillCastSpeedRateZeroRefusal = "skill-cast-init-refused:cast-speed-rate-0:MagicStop-next-tick";
 export const skillCastScheduleGaps = [
   skillCastStyleZeroRouteUnportedGap,
+  skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap,
   "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0",
   "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
   "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
@@ -96,9 +98,10 @@ function scheduleGap(reason: string): SkillCastScheduleRead {
   return { status: "gap", reason };
 }
 
-export function skillMagicTypeOfCastStyle(castStyle: number): SkillMagicTypeOutcome {
-  return castStyle === castStyleWithoutMagicInfo ? { status: "refused", reason: `skill-cast-init-refused:cast-style-0:${skillCastStyleZeroRouteUnportedGap}` }
-    : { status: "resolved", magicType: castStyle };
+export function skillMagicTypeOfCastStyle(castStyle: number, agent: SkillCastHitOffsetAgent): SkillMagicTypeOutcome {
+  if (castStyle !== castStyleWithoutMagicInfo) return { status: "resolved", magicType: castStyle };
+  const unportedRoute = agent.status === "no-agent" ? skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap : skillCastStyleZeroRouteUnportedGap;
+  return { status: "refused", reason: `skill-cast-init-refused:cast-style-0:${unportedRoute}` };
 }
 
 export function skillCastInitRefusal(magicType: number, hasTarget: boolean, castSpeedRate: number | null): string | null {

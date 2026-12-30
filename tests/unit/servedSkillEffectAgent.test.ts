@@ -1,27 +1,37 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { skillCastAgentFlyingTimeUnservedGap, skillCastHitOffsetOf, type SkillCastHitOffsetAgentRead } from "../../src/animation/skillCastHitOffset";
+import {
+  skillCastAgentFlyingTimeUnservedGap, skillCastHitOffsetOf, type SkillCastHitOffsetAgent, type SkillCastHitOffsetAgentRead,
+} from "../../src/animation/skillCastHitOffset";
 import type { SkillDescriptionRead } from "../../src/assets/native/skillgrpCastColumns";
 import { readCastSkillIndex, type CastSkillIndexRead } from "../../src/effects/castSkillIndex";
 import {
-  servedSkillCastHitOffsetAgents, skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix, skillEffectAgentFlyingTimeUeZeroReasonPrefix,
-  skillEffectAgentFlyingTimeUndeclaredReasonPrefix, skillEffectAgentNotExactQualifiedReasonPrefix, skillEffectAgentUnresolvedReasonPrefix,
+  exactQualifiedEffectAgentResolution, servedSkillCastHitOffsetAgents, skillEffectAgentAbsentFromSkillUskReasonPrefix,
+  skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix, skillEffectAgentFlyingTimeUeZeroReasonPrefix, skillEffectAgentFlyingTimeUndeclaredReasonPrefix,
+  uniquePackageLeafReferenceEffectAgentResolution,
 } from "../../src/effects/servedSkillEffectAgent";
 import {
   rw7CastTimingCases, rw7CastTimingCasesSource, rw7Q9PseudocodeZeroOffsetAgentMagicType, rw7Q9PseudocodeZeroOffsetSeconds, type Rw7CastTimingCaseRow,
 } from "./support/rw7CastTimingCases";
+import {
+  rw8Q1AgentsAbsentFromSkillUsk, rw8Q2NoAgentNpcCasts, rw8Q3IceBoltCast, rw8Q4AgentsLoadedFromAnotherGroup, rw8SkillAgentsSource,
+  type Rw8AgentAbsentFromSkillUskReference,
+} from "./support/rw8SkillAgentCases";
 import { servedIceBoltRow } from "./support/servedSkillgrpFixture";
 import {
-  reaSkillAgentsSource, servedDescriptionActionRecordId, servedSkillEffectAgentRecord, unresolvedSkillEffectAgentRecord,
+  absentFromSkillUskEffectAgentRecord, reaSkillAgentsSource, servedDescriptionActionRecordId, servedSkillEffectAgentRecord,
 } from "./support/servedSkillEffectAgentFixture";
 
 const skillAgentFlyingTimePythonPath = "scripts/actors/skill_agent_flying_time.py";
+const packageResolverPythonPath = "scripts/native_catalog/unreal_class_sources.py";
 const castSkill = { skillId: servedIceBoltRow.skill_id, level: servedIceBoltRow.skill_level };
 const iceBoltDescription = servedIceBoltRow.description;
 const skillAgentClassObject = "Engine.SkillVisualEffect";
-const leafReferenceResolution = "unique-package-leaf-reference";
-const syntheticUnresolvedAgentReference = "skill.synthetic.unresolved";
+const ueZeroFlyingTime = { status: "absent", reason: `${skillEffectAgentFlyingTimeUeZeroReasonPrefix}${skillAgentClassObject}` };
+const noAgent: SkillCastHitOffsetAgent = { status: "no-agent" };
+const absentIceBoltAgent = absentFromSkillUskEffectAgentRecord(castSkill.skillId, castSkill.level, iceBoltDescription).effectAgent;
 const f32Digits = 6;
+const typeZeroPacketHandlerMagicType = 0;
 
 function pythonStringConstant(source: string, name: string): string {
   const match = new RegExp(`^${name} = '([^']*)'$`, "m").exec(source);
@@ -47,8 +57,15 @@ function hitOffsetAgentOfRecords(description: string, records: readonly unknown[
   return hitOffsetAgentOf(description, readCastSkillIndex(records));
 }
 
-function recordServing(reference: string, flyingTime: Readonly<Record<string, unknown>>, resolution?: string) {
-  return servedSkillEffectAgentRecord({ ...castSkill, reference, flyingTime, ...resolution === undefined ? {} : { resolution } });
+function recordServing(reference: string, flyingTime: Readonly<Record<string, unknown>>, resolution?: string, object?: string) {
+  return servedSkillEffectAgentRecord({ ...castSkill, reference, flyingTime, ...resolution === undefined ? {} : { resolution },
+    ...object === undefined ? {} : { object } });
+}
+
+function tableHitOffsetSecondsOf(magicType: number): number {
+  const hitOffset = skillCastHitOffsetOf(magicType, noAgent);
+  if (hitOffset.status !== "resolved") throw new Error(hitOffset.reason);
+  return hitOffset.hitOffsetSeconds;
 }
 
 async function hitOffsetSecondsOf(magicType: number, description: string, records: readonly unknown[]): Promise<number> {
@@ -61,8 +78,6 @@ async function hitOffsetSecondsOf(magicType: number, description: string, record
 
 type RefusedEffectAgentCase = [label: string, effectAgent: unknown, problem: string];
 
-const notExactQualifiedFlyingTime ={ status: "absent", reason: `${skillEffectAgentNotExactQualifiedReasonPrefix}${iceBoltDescription}` };
-
 async function expectRefusedEffectAgent(effectAgent: unknown, problem: string): Promise<void> {
   const id = servedDescriptionActionRecordId(castSkill.skillId, castSkill.level);
   const read = await hitOffsetAgentOfRecords(iceBoltDescription, [{ id, effectAgent }]);
@@ -70,23 +85,29 @@ async function expectRefusedEffectAgent(effectAgent: unknown, problem: string): 
   expect(read.status === "unresolved" && read.reason).toContain(problem);
 }
 
-describe(`served skill effect agent FlyingTime (${rw7CastTimingCasesSource}, ${reaSkillAgentsSource})`, () => {
+describe(`served skill effect agent FlyingTime (${rw7CastTimingCasesSource}, ${reaSkillAgentsSource}, ${rw8SkillAgentsSource})`, () => {
   it("pins the absent reason prefixes to the plan 91 Python constants", () => {
     const pythonSource = readFileSync(skillAgentFlyingTimePythonPath, "utf-8");
-    expect([skillEffectAgentUnresolvedReasonPrefix, skillEffectAgentNotExactQualifiedReasonPrefix, skillEffectAgentFlyingTimeUndeclaredReasonPrefix,
+    expect([skillEffectAgentAbsentFromSkillUskReasonPrefix, skillEffectAgentFlyingTimeUndeclaredReasonPrefix,
       skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix, skillEffectAgentFlyingTimeUeZeroReasonPrefix]).toEqual([
-      "AGENT_UNRESOLVED_REASON_PREFIX", "AGENT_NOT_EXACT_QUALIFIED_REASON_PREFIX", "FLYING_TIME_UNDECLARED_REASON_PREFIX",
-      "FLYING_TIME_DECLARED_TYPE_REASON_PREFIX", "FLYING_TIME_UE_ZERO_REASON_PREFIX"].map(name => pythonStringConstant(pythonSource, name)));
+      "AGENT_ABSENT_FROM_SKILL_USK_REASON_PREFIX", "FLYING_TIME_UNDECLARED_REASON_PREFIX", "FLYING_TIME_DECLARED_TYPE_REASON_PREFIX",
+      "FLYING_TIME_UE_ZERO_REASON_PREFIX"].map(name => pythonStringConstant(pythonSource, name)));
+  });
+
+  it("pins the two resolutions that serve a FlyingTime to the package resolver the plan 91 agent reader calls", () => {
+    const resolverSource = readFileSync(packageResolverPythonPath, "utf-8");
+    expect([...resolverSource.matchAll(/^ +resolution = '([^']*)'\r?$/gm)].map(match => match[1]))
+      .toEqual([exactQualifiedEffectAgentResolution, uniquePackageLeafReferenceEffectAgentResolution]);
   });
 
   it.each(["row 345, type 7 with agent 0.4", "row 5073, type 2 with agent"] satisfies Rw7CastTimingCaseRow[])(
-    "takes an authored FlyingTime as the offset, case row %s (q9)", async rowName => {
+    "takes an authored FlyingTime as the offset, case row %s (RW-7 q9)", async rowName => {
       const reference = agentNameOf(rowName), row = rw7CastTimingCases[rowName];
       const seconds = await hitOffsetSecondsOf(row.magicType, reference, [recordServing(reference, { status: "authored", seconds: row.agent!.flyingTimeSeconds })]);
       expect(seconds).toBeCloseTo(row.hitOffsetSeconds, f32Digits);
     });
 
-  it("takes a class-default FlyingTime as the offset, a synthetic class-default provenance with the FlyingTime value of case row row 5073, type 2 with agent (q9)", async () => {
+  it("takes a class-default FlyingTime as the offset, a synthetic class-default provenance with the FlyingTime value of case row row 5073, type 2 with agent (RW-7 q9)", async () => {
     const rowName = "row 5073, type 2 with agent", reference = agentNameOf(rowName), row = rw7CastTimingCases[rowName];
     const seconds = await hitOffsetSecondsOf(row.magicType, reference, [recordServing(reference,
       { status: "class-default", seconds: row.agent!.flyingTimeSeconds, declaringClass: skillAgentClassObject })]);
@@ -94,39 +115,56 @@ describe(`served skill effect agent FlyingTime (${rw7CastTimingCasesSource}, ${r
   });
 
   it.each(["row 3167, type 2 with agent 0", "row 1403, type 11"] satisfies Rw7CastTimingCaseRow[])(
-    "reads the ue-zero agent as FlyingTime 0, so off is 0.15 and not the MagicType table, case row %s (q9)", async rowName => {
+    "reads the ue-zero agent as FlyingTime 0, so off is 0.15 and not the MagicType table, case row %s (RW-7 q9)", async rowName => {
       const reference = agentNameOf(rowName);
-      const seconds = await hitOffsetSecondsOf(rw7CastTimingCases[rowName].magicType, reference, [recordServing(reference,
-        { status: "absent", reason: `${skillEffectAgentFlyingTimeUeZeroReasonPrefix}${skillAgentClassObject}` })]);
+      const seconds = await hitOffsetSecondsOf(rw7CastTimingCases[rowName].magicType, reference, [recordServing(reference, ueZeroFlyingTime)]);
       expect(seconds).toBeCloseTo(rw7CastTimingCases[rowName].hitOffsetSeconds, f32Digits);
     });
 
-  it("gives MagicType 3 off 0 for a ue-zero agent, as the q9 pseudocode reads the agent branch", async () => {
-    const seconds = await hitOffsetSecondsOf(rw7Q9PseudocodeZeroOffsetAgentMagicType, iceBoltDescription, [recordServing(iceBoltDescription,
-      { status: "absent", reason: `${skillEffectAgentFlyingTimeUeZeroReasonPrefix}${skillAgentClassObject}` })]);
+  it("gives MagicType 3 off 0 for a ue-zero agent, as the RW-7 q9 pseudocode reads the agent branch", async () => {
+    const seconds = await hitOffsetSecondsOf(rw7Q9PseudocodeZeroOffsetAgentMagicType, iceBoltDescription, [recordServing(iceBoltDescription, ueZeroFlyingTime)]);
     expect(seconds).toBe(rw7Q9PseudocodeZeroOffsetSeconds);
   });
 
-  it("reads the MagicType table for an agent that is not an exact qualified object, case row type 2, one slice (q9 unresolved[1])", async () => {
-    const records = [recordServing(iceBoltDescription, { status: "absent", reason: `${skillEffectAgentNotExactQualifiedReasonPrefix}${iceBoltDescription}` },
-      leafReferenceResolution)];
-    expect(await hitOffsetAgentOfRecords(iceBoltDescription, records)).toEqual({ status: "resolved", agent: { status: "no-agent" } });
-    expect(await hitOffsetSecondsOf(rw7CastTimingCases["type 2, one slice"].magicType, iceBoltDescription, records)).toBeCloseTo(rw7CastTimingCases["type 2, one slice"].hitOffsetSeconds, f32Digits);
+  it("reads the exact Ice Bolt export Skill.el.1184, which stores no FlyingTime, as FlyingTime 0 and off 0.15 (RW-8 q3)", async () => {
+    expect(iceBoltDescription.toLowerCase()).toBe(rw8Q3IceBoltCast.agentObject.toLowerCase());
+    const records = [recordServing(iceBoltDescription, ueZeroFlyingTime, exactQualifiedEffectAgentResolution, rw8Q3IceBoltCast.agentObject)];
+    expect(await hitOffsetAgentOfRecords(iceBoltDescription, records))
+      .toEqual({ status: "resolved", agent: { status: "flying-time", flyingTimeSeconds: rw8Q3IceBoltCast.agentFlyingTimeSeconds } });
+    expect(await hitOffsetSecondsOf(rw8Q3IceBoltCast.magicType, iceBoltDescription, records)).toBeCloseTo(rw8Q3IceBoltCast.hitOffsetSeconds, f32Digits);
   });
 
-  it("keeps the named agent FlyingTime gap for a synthetic unresolved agent reference (q9)", async () => {
-    const reference = syntheticUnresolvedAgentReference;
-    const read = await hitOffsetAgentOfRecords(reference, [unresolvedSkillEffectAgentRecord(castSkill.skillId, castSkill.level, reference)]);
-    expect(read).toEqual({ status: "resolved", agent: { status: "unserved", agent: reference } });
-    expect(read.status === "resolved" && skillCastHitOffsetOf(servedIceBoltRow.cast_style, read.agent))
-      .toEqual({ status: "gap", reason: `${skillCastAgentFlyingTimeUnservedGap}:${reference}` });
+  it.each(Object.entries(rw8Q4AgentsLoadedFromAnotherGroup).filter(([, agent]) => !agent.magicTypes.some(magicType => magicType === typeZeroPacketHandlerMagicType)))(
+    "takes the FlyingTime of %s, loaded by its last name part from another group, which gives the table offset of its MagicType (RW-8 q4)",
+    async (reference, agent) => {
+      const records = [recordServing(reference, ueZeroFlyingTime, uniquePackageLeafReferenceEffectAgentResolution, agent.object)];
+      expect(await hitOffsetAgentOfRecords(reference, records))
+        .toEqual({ status: "resolved", agent: { status: "flying-time", flyingTimeSeconds: agent.flyingTimeSeconds } });
+      for (const magicType of agent.magicTypes) expect(await hitOffsetSecondsOf(magicType, reference, records)).toBe(tableHitOffsetSecondsOf(magicType));
+    });
+
+  it.each(Object.keys(rw8Q1AgentsAbsentFromSkillUsk) as Rw8AgentAbsentFromSkillUskReference[])(
+    "serves no agent for %s, absent from Skill.usk, so the cast reads the MagicType table (RW-8 q1, q2)", async reference => {
+      const records = [absentFromSkillUskEffectAgentRecord(castSkill.skillId, castSkill.level, reference)];
+      expect(await hitOffsetAgentOfRecords(reference, records)).toEqual({ status: "resolved", agent: noAgent });
+    });
+
+  it.each(Object.entries(rw8Q2NoAgentNpcCasts))("gives the no-agent MagicType 1 cast %s off 0.15 and its shot on hit - off (RW-8 q2)", async (_cast, npcCast) => {
+    const records = [absentFromSkillUskEffectAgentRecord(castSkill.skillId, castSkill.level, "skill.mo.87")];
+    const seconds = await hitOffsetSecondsOf(npcCast.magicType, "skill.mo.87", records);
+    expect(seconds).toBeCloseTo(npcCast.hitOffsetSeconds, f32Digits);
+    expect(Math.fround(npcCast.hitTimeSeconds - seconds)).toBeCloseTo(npcCast.shotDueSeconds, f32Digits);
   });
 
   it.each([
-    [skillEffectAgentFlyingTimeUndeclaredReasonPrefix, skillAgentClassObject], [skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix, "int"],
-  ])("keeps the named gap when the agent class leaves FlyingTime unread (%s)", async (prefix, detail) => {
-    expect(await hitOffsetAgentOfRecords(iceBoltDescription, [recordServing(iceBoltDescription, { status: "absent", reason: `${prefix}${detail}` })]))
-      .toEqual({ status: "resolved", agent: { status: "unserved", agent: iceBoltDescription } });
+    [skillEffectAgentFlyingTimeUndeclaredReasonPrefix, skillAgentClassObject, exactQualifiedEffectAgentResolution],
+    [skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix, "int", exactQualifiedEffectAgentResolution],
+    [skillEffectAgentFlyingTimeUndeclaredReasonPrefix, skillAgentClassObject, uniquePackageLeafReferenceEffectAgentResolution],
+  ])("keeps the named gap when the agent class leaves FlyingTime unread (%s, %s, %s)", async (prefix, detail, resolution) => {
+    const read = await hitOffsetAgentOfRecords(iceBoltDescription, [recordServing(iceBoltDescription, { status: "absent", reason: `${prefix}${detail}` }, resolution)]);
+    expect(read).toEqual({ status: "resolved", agent: { status: "unserved", agent: iceBoltDescription } });
+    expect(read.status === "resolved" && skillCastHitOffsetOf(servedIceBoltRow.cast_style, read.agent))
+      .toEqual({ status: "gap", reason: `${skillCastAgentFlyingTimeUnservedGap}:${iceBoltDescription}` });
   });
 
   it("keeps the named gap from the skillgrp description when the cast skill has no record or its record has no effectAgent", async () => {
@@ -137,7 +175,7 @@ describe(`served skill effect agent FlyingTime (${rw7CastTimingCasesSource}, ${r
 
   it("reads no record for a skill without a description and refuses an agent skill when the cast skill index is refused", async () => {
     const refusedIndex: CastSkillIndexRead = { status: "refused", reason: "Cast skill index: an effect component record has no string id." };
-    expect(await hitOffsetAgentOf(null, refusedIndex)).toEqual({ status: "resolved", agent: { status: "no-agent" } });
+    expect(await hitOffsetAgentOf(null, refusedIndex)).toEqual({ status: "resolved", agent: noAgent });
     expect(await hitOffsetAgentOf(iceBoltDescription, refusedIndex)).toEqual({ status: "unresolved", reason: refusedIndex.reason });
     expect(await servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "unresolved", reason: "skillgrp-not-in-catalog" }), refusedIndex)(1, 1))
       .toEqual({ status: "unresolved", reason: "skillgrp-not-in-catalog" });
@@ -154,8 +192,10 @@ describe(`served skill effect agent FlyingTime (${rw7CastTimingCasesSource}, ${r
       "is not an authored, class-default or absent"],
     ["an unknown absent reason", recordServing(iceBoltDescription, { status: "absent", reason: "skill-effect-agent-flying-time-zero" }).effectAgent,
       "has no served absent prefix"],
-    ["a reason naming another agent", recordServing(iceBoltDescription,
-      { status: "absent", reason: `${skillEffectAgentNotExactQualifiedReasonPrefix}skill.el.1177` }).effectAgent, "does not name"],
+    ["a deleted unresolved reason", { ...absentIceBoltAgent, flyingTime: { status: "absent", reason: `skill-effect-agent-unresolved:${iceBoltDescription}` } },
+      "has no served absent prefix"],
+    ["an absent reason naming another agent", { ...absentFromSkillUskEffectAgentRecord(castSkill.skillId, castSkill.level, "skill.el.1177").effectAgent,
+      reference: iceBoltDescription }, "does not name"],
     ["a reference other than the skillgrp description", recordServing("skill.el.1177", { status: "authored", seconds: 0.4 }).effectAgent,
       "is not the skillgrp description"],
     ...[skillEffectAgentFlyingTimeUeZeroReasonPrefix, skillEffectAgentFlyingTimeUndeclaredReasonPrefix, skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix]
@@ -166,32 +206,18 @@ describe(`served skill effect agent FlyingTime (${rw7CastTimingCasesSource}, ${r
   });
 
   it.each([
-    ["an authored FlyingTime of a leaf reference", recordServing(iceBoltDescription, { status: "authored", seconds: 0.4 }, leafReferenceResolution).effectAgent],
-    ["a class-default FlyingTime of a leaf reference", recordServing(iceBoltDescription,
-      { status: "class-default", seconds: 0.4, declaringClass: skillAgentClassObject }, leafReferenceResolution).effectAgent],
-    ["a ue-zero FlyingTime of a leaf reference", recordServing(iceBoltDescription,
-      { status: "absent", reason: `${skillEffectAgentFlyingTimeUeZeroReasonPrefix}${skillAgentClassObject}` }, leafReferenceResolution).effectAgent],
-    ["an undeclared FlyingTime of a leaf reference", recordServing(iceBoltDescription,
-      { status: "absent", reason: `${skillEffectAgentFlyingTimeUndeclaredReasonPrefix}${skillAgentClassObject}` }, leafReferenceResolution).effectAgent],
-    ["a declared-type FlyingTime of a leaf reference", recordServing(iceBoltDescription,
-      { status: "absent", reason: `${skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix}int` }, leafReferenceResolution).effectAgent],
-    ["an authored FlyingTime without an object", { ...recordServing(iceBoltDescription, { status: "authored", seconds: 0.4 }).effectAgent, object: null }],
+    ["an authored FlyingTime without a resolution", { ...recordServing(iceBoltDescription, { status: "authored", seconds: 0.4 }).effectAgent, resolution: null }],
+    ["an authored FlyingTime of an unknown resolution", recordServing(iceBoltDescription, { status: "authored", seconds: 0.4 }, "package-leaf-guess").effectAgent],
+    ["a ue-zero FlyingTime of a leaf reference without an object", { ...recordServing(iceBoltDescription, ueZeroFlyingTime,
+      uniquePackageLeafReferenceEffectAgentResolution).effectAgent, object: null }],
     ["an authored FlyingTime without a package", { ...recordServing(iceBoltDescription, { status: "authored", seconds: 0.4 }).effectAgent, package: null }],
     ["an authored FlyingTime without a package hash", { ...recordServing(iceBoltDescription, { status: "authored", seconds: 0.4 }).effectAgent,
       packageSha256: null }],
-  ])("refuses %s, as plan 91 serves a FlyingTime only for an exact qualified object", async (_label, effectAgent) => {
+  ])("refuses %s, as plan 91 serves a FlyingTime only for an agent the resolver loaded", async (_label, effectAgent) => {
     await expectRefusedEffectAgent(effectAgent, "serves a FlyingTime with resolution");
   });
 
-  it.each([
-    ["the exact qualified resolution", recordServing(iceBoltDescription, notExactQualifiedFlyingTime).effectAgent],
-    ["a null resolution", { ...recordServing(iceBoltDescription, notExactQualifiedFlyingTime, leafReferenceResolution).effectAgent, resolution: null }],
-  ])("refuses a not exact qualified agent with %s", async (_label, effectAgent) => {
-    await expectRefusedEffectAgent(effectAgent, "serves a not exact qualified agent with resolution");
-  });
-
-  it.each(["resolution", "object", "package", "packageSha256"])("refuses an unresolved agent with a non-null %s", async field => {
-    const { effectAgent } = unresolvedSkillEffectAgentRecord(castSkill.skillId, castSkill.level, iceBoltDescription);
-    await expectRefusedEffectAgent({ ...effectAgent, [field]: leafReferenceResolution }, "serves an unresolved agent with a non-null");
+  it.each(["resolution", "object", "package", "packageSha256"])("refuses an agent absent from Skill.usk with a non-null %s", async field => {
+    await expectRefusedEffectAgent({ ...absentIceBoltAgent, [field]: uniquePackageLeafReferenceEffectAgentResolution }, "serves an agent absent from Skill.usk with a non-null");
   });
 });

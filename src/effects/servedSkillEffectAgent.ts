@@ -3,19 +3,19 @@ import type { SkillDescriptionOfSkill } from "../assets/native/skillgrpCastColum
 import { hasExactKeys } from "../scene/world/nativeManifestRecordGuards";
 import { lookupCastSkill, type CastSkillIndexRead, type CastSkillRecord } from "./castSkillIndex";
 
-export const skillEffectAgentUnresolvedReasonPrefix = "skill-effect-agent-unresolved:";
-export const skillEffectAgentNotExactQualifiedReasonPrefix = "skill-effect-agent-not-exact-qualified:";
+export const skillEffectAgentAbsentFromSkillUskReasonPrefix = "skill-effect-agent-absent-from-skill-usk:";
 export const skillEffectAgentFlyingTimeUndeclaredReasonPrefix = "skill-effect-agent-flying-time-undeclared:";
 export const skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix = "skill-effect-agent-flying-time-declared-type:";
 export const skillEffectAgentFlyingTimeUeZeroReasonPrefix = "skill-effect-agent-flying-time-ue-zero:";
 export const exactQualifiedEffectAgentResolution = "exact-qualified-object";
+export const uniquePackageLeafReferenceEffectAgentResolution = "unique-package-leaf-reference";
 
 export interface ServedSkillEffectAgent {
   readonly reference: string;
   readonly hitOffsetAgent: SkillCastHitOffsetAgent;
 }
 
-type EffectAgentSource = "exact-qualified-object" | "not-exact-qualified" | "unresolved";
+type EffectAgentSource = "loaded-agent" | "absent-from-skill-usk";
 
 interface FlyingTimeOfEffectAgent {
   readonly hitOffsetAgent: SkillCastHitOffsetAgent;
@@ -29,10 +29,10 @@ const effectAgentSourceFields = ["resolution", "object", "package", "packageSha2
 const authoredFlyingTimeFields = ["status", "seconds"] as const;
 const classDefaultFlyingTimeFields = ["status", "seconds", "declaringClass"] as const;
 const absentFlyingTimeFields = ["status", "reason"] as const;
-const absentReasonPrefixesNamingTheReference = [skillEffectAgentUnresolvedReasonPrefix, skillEffectAgentNotExactQualifiedReasonPrefix] as const;
 const absentReasonPrefixesNamingTheFlyingTimeDeclaration = [skillEffectAgentFlyingTimeUndeclaredReasonPrefix,
   skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix, skillEffectAgentFlyingTimeUeZeroReasonPrefix] as const;
 const ueZeroFlyingTimeSeconds = 0;
+const loadedAgentResolutions: readonly string[] = [exactQualifiedEffectAgentResolution, uniquePackageLeafReferenceEffectAgentResolution];
 
 class ServedSkillEffectAgentError extends Error {}
 
@@ -54,30 +54,29 @@ function requireNonEmptyStringOrNull(record: CastSkillRecord, value: unknown, fi
   return value === null ? null : requireNonEmptyString(record, value, field);
 }
 
-function exactQualifiedFlyingTime(hitOffsetAgent: SkillCastHitOffsetAgent): FlyingTimeOfEffectAgent {
-  return { hitOffsetAgent, source: "exact-qualified-object" };
+function loadedAgentFlyingTime(hitOffsetAgent: SkillCastHitOffsetAgent): FlyingTimeOfEffectAgent {
+  return { hitOffsetAgent, source: "loaded-agent" };
 }
 
 function absentFlyingTimeOfEffectAgent(record: CastSkillRecord, reference: string, reason: string): FlyingTimeOfEffectAgent {
-  if (reason === `${skillEffectAgentUnresolvedReasonPrefix}${reference}`) return { hitOffsetAgent: { status: "unserved", agent: reference }, source: "unresolved" };
-  if (reason === `${skillEffectAgentNotExactQualifiedReasonPrefix}${reference}`) return { hitOffsetAgent: { status: "no-agent" }, source: "not-exact-qualified" };
-  if (absentReasonPrefixesNamingTheReference.some(prefix => reason.startsWith(prefix))) throw malformedEffectAgent(record, `reason ${reason} does not name ${reference}`);
+  if (reason === `${skillEffectAgentAbsentFromSkillUskReasonPrefix}${reference}`) return { hitOffsetAgent: { status: "no-agent" }, source: "absent-from-skill-usk" };
+  if (reason.startsWith(skillEffectAgentAbsentFromSkillUskReasonPrefix)) throw malformedEffectAgent(record, `reason ${reason} does not name ${reference}`);
   const declarationPrefix = absentReasonPrefixesNamingTheFlyingTimeDeclaration.find(prefix => reason.startsWith(prefix));
   if (declarationPrefix === undefined) throw malformedEffectAgent(record, `reason ${reason} has no served absent prefix`);
   if (reason === declarationPrefix) throw malformedEffectAgent(record, `reason ${reason} names nothing after its prefix`);
   if (declarationPrefix === skillEffectAgentFlyingTimeUeZeroReasonPrefix) {
-    return exactQualifiedFlyingTime({ status: "flying-time", flyingTimeSeconds: ueZeroFlyingTimeSeconds });
+    return loadedAgentFlyingTime({ status: "flying-time", flyingTimeSeconds: ueZeroFlyingTimeSeconds });
   }
-  return exactQualifiedFlyingTime({ status: "unserved", agent: reference });
+  return loadedAgentFlyingTime({ status: "unserved", agent: reference });
 }
 
 function flyingTimeOfEffectAgent(record: CastSkillRecord, reference: string, flyingTime: unknown): FlyingTimeOfEffectAgent {
   if (hasExactKeys(flyingTime, authoredFlyingTimeFields) && flyingTime.status === "authored") {
-    return exactQualifiedFlyingTime({ status: "flying-time", flyingTimeSeconds: requireFlyingTimeSeconds(record, flyingTime.seconds) });
+    return loadedAgentFlyingTime({ status: "flying-time", flyingTimeSeconds: requireFlyingTimeSeconds(record, flyingTime.seconds) });
   }
   if (hasExactKeys(flyingTime, classDefaultFlyingTimeFields) && flyingTime.status === "class-default") {
     requireNonEmptyString(record, flyingTime.declaringClass, "flyingTime declaringClass");
-    return exactQualifiedFlyingTime({ status: "flying-time", flyingTimeSeconds: requireFlyingTimeSeconds(record, flyingTime.seconds) });
+    return loadedAgentFlyingTime({ status: "flying-time", flyingTimeSeconds: requireFlyingTimeSeconds(record, flyingTime.seconds) });
   }
   if (hasExactKeys(flyingTime, absentFlyingTimeFields) && flyingTime.status === "absent") {
     return absentFlyingTimeOfEffectAgent(record, reference, requireNonEmptyString(record, flyingTime.reason, "flyingTime reason"));
@@ -87,14 +86,12 @@ function flyingTimeOfEffectAgent(record: CastSkillRecord, reference: string, fly
 
 function sourceProblemOf(fields: EffectAgentSourceFields, source: EffectAgentSource): string | null {
   const { resolution, object, package: agentPackage, packageSha256 } = fields;
-  if (source === "unresolved") {
-    return effectAgentSourceFields.every(field => fields[field] === null) ? null : "serves an unresolved agent with a non-null resolution, object, package or packageSha256";
+  if (source === "absent-from-skill-usk") {
+    return effectAgentSourceFields.every(field => fields[field] === null) ? null
+      : "serves an agent absent from Skill.usk with a non-null resolution, object, package or packageSha256";
   }
-  if (source === "not-exact-qualified") {
-    return resolution !== null && resolution !== exactQualifiedEffectAgentResolution ? null : `serves a not exact qualified agent with resolution ${resolution}`;
-  }
-  return resolution === exactQualifiedEffectAgentResolution && object !== null && agentPackage !== null && packageSha256 !== null ? null
-    : `serves a FlyingTime with resolution ${resolution} and not an exact qualified object, package and packageSha256`;
+  return resolution !== null && loadedAgentResolutions.includes(resolution) && object !== null && agentPackage !== null && packageSha256 !== null ? null
+    : `serves a FlyingTime with resolution ${resolution} and not a loaded agent object, package and packageSha256`;
 }
 
 export function readServedSkillEffectAgent(record: CastSkillRecord): ServedSkillEffectAgent | null {

@@ -1,4 +1,4 @@
-import { exactQualifiedEffectAgentResolution, skillEffectAgentUnresolvedReasonPrefix } from "../../../src/effects/servedSkillEffectAgent";
+import { exactQualifiedEffectAgentResolution, skillEffectAgentAbsentFromSkillUskReasonPrefix } from "../../../src/effects/servedSkillEffectAgent";
 
 export const reaSkillAgentsSource = "rea-deliveries/20261230-cast-timing-rw7 agents-flying-time.json sha256 fb959e60af37bde7e393d3025bb85e8d5ee9fbcfc83c8b46e4fb9e27a3cc8f62";
 
@@ -11,19 +11,21 @@ export interface ServedSkillEffectAgentRecordOptions {
   readonly reference: string;
   readonly flyingTime: Readonly<Record<string, unknown>>;
   readonly resolution?: string;
+  readonly object?: string;
 }
 
 export function servedDescriptionActionRecordId(skillId: number, level: number): string {
   return `interlude:skill:${skillId}:level:${level}:native-description-action`;
 }
 
-export function servedSkillEffectAgentRecord({ skillId, level, reference, flyingTime, resolution = exactQualifiedEffectAgentResolution }: ServedSkillEffectAgentRecordOptions) {
+export function servedSkillEffectAgentRecord({ skillId, level, reference, flyingTime, resolution = exactQualifiedEffectAgentResolution,
+  object = reference }: ServedSkillEffectAgentRecordOptions) {
   return { id: servedDescriptionActionRecordId(skillId, level),
-    effectAgent: { reference, resolution, object: reference, package: reaSkillAgentPackage, packageSha256: reaSkillAgentPackageSha256, flyingTime } };
+    effectAgent: { reference, resolution, object, package: reaSkillAgentPackage, packageSha256: reaSkillAgentPackageSha256, flyingTime } };
 }
 
-export function unresolvedSkillEffectAgentRecord(skillId: number, level: number, reference: string) {
+export function absentFromSkillUskEffectAgentRecord(skillId: number, level: number, reference: string) {
   return { id: servedDescriptionActionRecordId(skillId, level),
     effectAgent: { reference, resolution: null, object: null, package: null, packageSha256: null,
-      flyingTime: { status: "absent", reason: `${skillEffectAgentUnresolvedReasonPrefix}${reference}` } } };
+      flyingTime: { status: "absent", reason: `${skillEffectAgentAbsentFromSkillUskReasonPrefix}${reference}` } } };
 }

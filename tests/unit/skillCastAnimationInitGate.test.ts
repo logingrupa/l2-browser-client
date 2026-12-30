@@ -9,8 +9,8 @@ import { powerStrikeCast, servedTables, settle, untargetedPowerStrikeCast, wireW
 describe("skill cast InitSkillProcess gate on the animation wiring", () => {
   const initRefusalCases: readonly (readonly [string, WorldEvent, SkillMagicTypeRead, string])[] = [
     ["an untargeted Power Strike", untargetedPowerStrikeCast, { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-init-refused:target-null"],
-    ["a targeted cast_style 0 cast, whose row+0x44 receive route is not ported", powerStrikeCast, { status: "resolved", magicType: 0 },
-      "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
+    ["a targeted cast_style 0 cast without an agent, whose SpawnNTransientEffect route is not ported (RW-8 q2)", powerStrikeCast,
+      { status: "resolved", magicType: 0 }, "skill-cast-init-refused:cast-style-0:skill-cast-type-0-without-agent-spawn-transient-effect-unported"],
     ["a cast whose MagicSkillUse hit time is negative", { ...powerStrikeCast, hitTimeMilliseconds: -1 } as WorldEvent,
       { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-packet-refused:MagicSkillUse-hit-time-negative"],
     ["a skill whose MagicType is unresolved", powerStrikeCast, { status: "unresolved", reason: "skill-magic-type-unresolved:3:1" }, "skill-magic-type-unresolved:3:1"],

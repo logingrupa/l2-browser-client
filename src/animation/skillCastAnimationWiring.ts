@@ -102,7 +102,7 @@ function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead, hitOff
   if (event.hitTimeMilliseconds < 0) return { status: "refused", reason: skillHitTimeNegativeRefusal };
   if (castStyle.status === "unresolved") return { status: "refused", reason: castStyle.reason };
   if (hitOffsetAgent.status === "unresolved") return { status: "refused", reason: hitOffsetAgent.reason };
-  const magicType = skillMagicTypeOfCastStyle(castStyle.magicType);
+  const magicType = skillMagicTypeOfCastStyle(castStyle.magicType, hitOffsetAgent.agent);
   if (magicType.status === "refused") return magicType;
   const refusal = skillCastInitRefusal(magicType.magicType, event.targetId !== undefined, castSpeedRate);
   return refusal === null ? { status: "ready", magicType: magicType.magicType, castSpeedRate, hitOffsetAgent: hitOffsetAgent.agent }
