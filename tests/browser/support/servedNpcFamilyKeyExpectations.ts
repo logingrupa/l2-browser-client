@@ -46,15 +46,26 @@ async function expectBindPoseUnderUnservedFamilies(page: Page, entityId: string,
   expect(await npcNamedGapNames(page, entityId)).toContain(npcAnimationFamiliesUnservedGap);
 }
 
+async function expectPresentedClipOfWaitingKey(page: Page, entityId: string, profile: ServedNpcProfile, key: string, timeout: number): Promise<void> {
+  const waiting = expectedSelectionOfKey(profile, key);
+  if (waiting.kind === "play") await expect.poll(() => presentedActiveClip(page, entityId), { timeout }).toBe(waiting.clip);
+  expect(await npcNamedGapNames(page, entityId)).not.toContain(npcAnimationFamiliesUnservedGap);
+}
+
+export async function expectNpcStandingWaitOnServedFamilies(page: Page, entityId: string, profile: ServedNpcProfile, timeout: number): Promise<void> {
+  if (!servesAnimationFamilyClips(profile)) return expectBindPoseUnderUnservedFamilies(page, entityId, timeout);
+  const waitKey = familyKey("WaitAnimName", await resolvedWeaponTypeOfNpc(page, entityId, timeout));
+  await expectKeySelection(page, entityId, profile, waitKey, "standingWait", "standingWait", timeout);
+  await expectPresentedClipOfWaitingKey(page, entityId, profile, waitKey, timeout);
+}
+
 export async function expectNpcDeathOnServedFamilies(page: Page, entityId: string, profile: ServedNpcProfile, timeout: number): Promise<void> {
   if (!servesAnimationFamilyClips(profile)) return expectBindPoseUnderUnservedFamilies(page, entityId, timeout);
   const weaponType = await resolvedWeaponTypeOfNpc(page, entityId, timeout);
   await expectKeySelection(page, entityId, profile, familyKey("DeathAnimName", weaponType), "waitTypeTransition", "waitTypeTransition", timeout);
   const deathWaitKey = familyKey("DeathWaitAnimName", weaponType);
   await expectKeySelection(page, entityId, profile, deathWaitKey, "playWaiting", "standingWait", timeout);
-  const deathWait = expectedSelectionOfKey(profile, deathWaitKey);
-  if (deathWait.kind === "play") await expect.poll(() => presentedActiveClip(page, entityId), { timeout }).toBe(deathWait.clip);
-  expect(await npcNamedGapNames(page, entityId)).not.toContain(npcAnimationFamiliesUnservedGap);
+  await expectPresentedClipOfWaitingKey(page, entityId, profile, deathWaitKey, timeout);
 }
 
 export async function expectNpcReviveOnServedFamilies(page: Page, entityId: string, profile: ServedNpcProfile, timeout: number): Promise<void> {

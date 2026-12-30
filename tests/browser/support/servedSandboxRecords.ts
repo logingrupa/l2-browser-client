@@ -85,21 +85,26 @@ export function readServedStartTileTerrainMaterials(startTile: ServedStartTile =
   return { layers: listing.layers, quadLayerBits: listing.quadLayerBits };
 }
 
-function sandboxTargetProfileOfPacks<Profile extends { readonly npcId: number }>(packs: readonly ServedNpcProfilePack<Profile>[]): Profile {
-  const profile = packs.flatMap(pack => pack.profiles).find(row => row.npcId === sandboxGreaterMusverenNpcId);
-  if (profile === undefined) throw new Error(`The served catalog lists no npc:${sandboxGreaterMusverenNpcId} profile for the sandbox target.`);
+function npcProfileOfPacks<Profile extends { readonly npcId: number }>(packs: readonly ServedNpcProfilePack<Profile>[], npcId: number): Profile {
+  const profile = packs.flatMap(pack => pack.profiles).find(row => row.npcId === npcId);
+  if (profile === undefined) throw new Error(`The served catalog lists no npc:${npcId} profile.`);
   return profile;
 }
 
 export function readServedSandboxTargetProfile(catalog: ServedCatalog = readServedCatalog()): NativeNpcProfile {
-  return sandboxTargetProfileOfPacks((catalog.npcProfiles ?? []).map(pack => readServedJson<ServedNpcProfilePack<NativeNpcProfile>>(pack.manifest)));
+  return npcProfileOfPacks((catalog.npcProfiles ?? []).map(pack => readServedJson<ServedNpcProfilePack<NativeNpcProfile>>(pack.manifest)),
+    sandboxGreaterMusverenNpcId);
 }
 
-export async function fetchServedSandboxTargetProfile(request: APIRequestContext): Promise<ServedSandboxTargetProfile> {
+export async function fetchServedNpcProfile<Profile extends ServedNpcProfile = ServedNpcProfile>(request: APIRequestContext, npcId: number): Promise<Profile> {
   const catalog = await fetchServedJson(request, servedCatalogPath) as Pick<ServedCatalog, "npcProfiles">;
   const packs = await Promise.all((catalog.npcProfiles ?? [])
-    .map(pack => fetchServedJson(request, pack.manifest) as Promise<ServedNpcProfilePack<ServedSandboxTargetProfile>>));
-  return sandboxTargetProfileOfPacks(packs);
+    .map(pack => fetchServedJson(request, pack.manifest) as Promise<ServedNpcProfilePack<Profile>>));
+  return npcProfileOfPacks(packs, npcId);
+}
+
+export function fetchServedSandboxTargetProfile(request: APIRequestContext): Promise<ServedSandboxTargetProfile> {
+  return fetchServedNpcProfile<ServedSandboxTargetProfile>(request, sandboxGreaterMusverenNpcId);
 }
 
 export function readServedSandboxTargetModel(catalog: ServedCatalog = readServedCatalog()): ServedModelRecord {
