@@ -20,6 +20,7 @@ from native_store.pinned_store_verification import (PINNED_STORE_VERIFICATION_WO
                                                     verified_file_child_references, verify_pinned_store_files)
 from native_store import write_lane_catalog as lane_catalog_module
 from native_store.write_lane_catalog import write_lane_catalog
+from support.synthetic_skill_agents import expected_authored_effect_agent
 from test_bundle_member_pins import (POOLED_WALK_WORKER_COUNT, ProfileBundle, ProfileBundleProjectTestCase, SyntheticEffectBundle,
                                      SyntheticWorldTile, TemporaryStoreTestCase, native_material_program_pin, sha256_hex,
                                      synthetic_profile_bundle_members, write_file)
@@ -143,7 +144,8 @@ class StagedSkillEffectStoreWalkTests(TemporaryStoreTestCase):
         files = {}
         add_staged_effect_store_files(files, staged_root, manifest_sha256)
         catalog = merge_catalog_slice({'schemaVersion': 1, 'models': []}, 'effectComponents',
-                                      skill_effect_component_record(3, 1, 'skill.fixture.root', manifest_sha256), 1)
+                                      skill_effect_component_record(3, 1, 'skill.fixture.root', manifest_sha256,
+                                                                    expected_authored_effect_agent('skill.fixture.root')), 1)
         write_store(store_root, files, None, canonical_json_bytes(catalog))
         self.assert_every_walk_verifies(store_root, catalog)
         source_graph_member = json.loads((staged_root / 'manifest.json').read_bytes())['sourceBundle']['graph']['file']

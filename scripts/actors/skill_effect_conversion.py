@@ -11,6 +11,7 @@ from actors.emitter_feature_coverage import read_emitter_feature_rules, unported
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS, GAP_STATUS, TRANSIENT_FAILURES
 from actors.actor_store_files import file_output_record
 from actors.path_free_messages import path_free_reason
+from actors.skill_agent_flying_time import SKILL_AGENT_CLASS_OBJECT, SkillEffectAgents
 from actors.skill_binding_table import (DISPATCH_CANDIDATE_STATUSES, EFFECT_BUNDLE_CLASS_LIMIT_REASON_PREFIX, NO_EXACT_SKILLSOUND_ROW_REASON,
                                         REVIEWED_SOURCE_DISPATCH_STATUS, SKILLS_GAP_ROW_STEP, VISUAL_ROOT_STATUS, DecodedSkillTables,
                                         emitter_class_root_outcome, representative_skill_binding, skill_binding_gap_rows,
@@ -28,6 +29,7 @@ from native_catalog.unreal_class_sources import UELIB_SHA256, SourcePackages, sk
 from native_catalog.ue2 import FormatError
 from native_effect_bundle import migrate_effect_bundle
 from native_assets_lib.class_default_inheritance import MAX_CLASSES
+from native_assets_lib.class_defaults import ReferenceClientClassScripts
 from native_assets_lib.emitter_classes import read_simulated_emitter_classes
 from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
@@ -103,9 +105,10 @@ def add_staged_effect_store_files(files, staged_root, manifest_sha256):
             add_store_file(files, f'{EFFECT_STORE_FOLDER}/{manifest_sha256}/{path.relative_to(staged_root).as_posix()}', path.read_bytes())
 
 
-def skill_effect_component_record(skill_id, level, visual_root, manifest_sha256):
+def skill_effect_component_record(skill_id, level, visual_root, manifest_sha256, effect_agent):
     return {'id': skill_effect_component_id(skill_id, level), 'bundleId': skill_root_bundle_id(visual_root),
-            'manifest': f'/l2/{EFFECT_STORE_FOLDER}/{manifest_sha256}/{STAGED_MANIFEST_NAME}', 'manifestSha256': manifest_sha256}
+            'manifest': f'/l2/{EFFECT_STORE_FOLDER}/{manifest_sha256}/{STAGED_MANIFEST_NAME}', 'manifestSha256': manifest_sha256,
+            'effectAgent': effect_agent}
 
 
 def skill_source_dispatch_component_record(record_id, manifest_sha256):
@@ -157,6 +160,8 @@ class SkillEffectConversionRun:
         self.simulated_emitter_classes = read_simulated_emitter_classes(project_root)
         self.emitter_feature_rules = read_emitter_feature_rules(project_root)
         self.packages = packages or SourcePackages(client_access.root)
+        self.effect_agents = SkillEffectAgents(self.packages, ReferenceClientClassScripts(client_access.root), self.ledger.work_root,
+                                               (SKILL_AGENT_CLASS_OBJECT,))
         self.tool_identity = {'umodelSha256': UMODEL_SHA256, 'uelibSha256': UELIB_SHA256, 'converterSha256': implementation_hash(),
                               **{path: hashlib.sha256((self.project_root / path).read_bytes()).hexdigest() for path in TOOL_IDENTITY_FILES}}
         self.input_records = locked_input_records(sorted({self.tables.skill_table['source'], self.tables.sound_table['source']}))
@@ -209,6 +214,10 @@ class SkillEffectConversionRun:
         return {'status': GAP_STATUS, 'reason': reason, 'emitterClasses': [], 'manifestSha256': None}
 
     def root_conversion_outcome(self, visual_root, representative, step_directory):
+        effect_agent = self.effect_agents.effect_agent(visual_root)
+        return {**self.root_bundle_outcome(visual_root, representative, step_directory), 'effectAgent': effect_agent}
+
+    def root_bundle_outcome(self, visual_root, representative, step_directory):
         if representative is None:
             return self.gap_outcome(NO_EXACT_SKILLSOUND_ROW_REASON)
         recipe = {'schemaVersion': 1, 'id': skill_root_bundle_id(visual_root), 'skillId': representative['skillId'],
@@ -272,8 +281,8 @@ class SkillEffectConversionRun:
                 continue
             staged_root = self.ledger.unit_step_directory(skill_root_key(visual_root)) / STAGED_EFFECTS_FOLDER / outcome['manifestSha256']
             add_staged_effect_store_files(files, staged_root, outcome['manifestSha256'])
-            records += [skill_effect_component_record(binding['skillId'], binding['level'], visual_root, outcome['manifestSha256'])
-                        for binding in self.bindings_by_root[visual_root]]
+            records += [skill_effect_component_record(binding['skillId'], binding['level'], visual_root, outcome['manifestSha256'],
+                                                      outcome['effectAgent']) for binding in self.bindings_by_root[visual_root]]
         for effect_object, outcome in sorted(class_outcomes.items()):
             if not outcome['converted']:
                 continue
