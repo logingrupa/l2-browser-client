@@ -186,7 +186,7 @@ describe("skill cast native action stop from the local player animation's server
     const calls: string[] = [], listeners: ((event: WorldEvent) => void)[] = [];
     vi.spyOn(localPlayer.meleeAttack, "stopNativeAction").mockImplementation(() => { calls.push("melee"); });
     const release = localPlayer.followServerInputs({ subscribe: listener => { listeners.push(listener); return () => undefined; } }, [],
-      () => { calls.push("stopMove"); }, { stopNativeAction: () => { calls.push("cast"); } });
+      () => { calls.push("stopMove"); }, { stopNativeAction: () => { calls.push("cast"); }, setServedCastSpeedRate: () => undefined });
     const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
     return { calls, emit, release };
   }

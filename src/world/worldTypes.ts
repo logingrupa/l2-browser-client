@@ -32,6 +32,7 @@ export interface WorldEntity {
   readonly equipment?: Readonly<Partial<Record<BodyPartEquipmentSlot, number>>>;
   readonly attackSpeedRate?: number;
   readonly moveMultiplier?: number;
+  readonly castSpeedRate?: number;
 }
 
 export interface WorldEntry {

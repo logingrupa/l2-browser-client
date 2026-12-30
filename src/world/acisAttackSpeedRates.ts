@@ -46,6 +46,24 @@ export function acisAttackSpeedDerivation(basePhysicalAttackSpeed: number, dexte
   return Object.freeze({ dexterityBonus, physicalAttackSpeed, attackSpeedRate });
 }
 
+const acisWitBonusBase = 1.05;
+const acisWitBonusOffset = 20;
+const acisBaseMagicAttackSpeed = 333;
+
+function acisWitBonus(wit: number): number {
+  return Math.floor(Math.pow(acisWitBonusBase, wit - acisWitBonusOffset) * 100 + 0.5) / 100;
+}
+
+export interface AcisMagicAttackSpeedDerivation {
+  readonly witBonus: number;
+  readonly magicAttackSpeed: number;
+}
+
+export function acisMagicAttackSpeedDerivation(wit: number): AcisMagicAttackSpeedDerivation {
+  const witBonus = acisWitBonus(wit);
+  return Object.freeze({ witBonus, magicAttackSpeed: Math.trunc(acisBaseMagicAttackSpeed * witBonus) });
+}
+
 function acisNpcAttackSpeedRate(row: AcisNpcAttackSpeedRow): SourcedNpcAttackSpeedRate {
   const { dexterityBonus, physicalAttackSpeed, attackSpeedRate } = acisAttackSpeedDerivation(row.basePhysicalAttackSpeed, row.dexterity);
   const derivation = `so with no buff or debuff: DEX_BONUS[${row.dexterity}] = ${dexterityBonus}, pAtkSpd (int)(${row.basePhysicalAttackSpeed} × `

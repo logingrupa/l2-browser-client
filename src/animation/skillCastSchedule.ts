@@ -5,6 +5,7 @@ import type { ActorClip } from "./actorClipPlayback";
 export const skillClipTweenSeconds = Math.fround(0.2);
 export const skillCastStyleZeroRouteUnportedGap = "skill-cast-cast-style-0-route-unported:row+0x44";
 export const skillHitTimeNegativeRefusal = "skill-cast-packet-refused:MagicSkillUse-hit-time-negative";
+export const skillCastSpeedRateUnservedGap = "skill-cast-speed-rate-unserved";
 export const skillCastScheduleGaps = [
   skillCastStyleZeroRouteUnportedGap,
   "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0",

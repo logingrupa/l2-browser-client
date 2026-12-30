@@ -1,4 +1,4 @@
-export type ServedPawnSpeedRateField = "attackSpeedRate" | "moveMultiplier";
+export type ServedPawnSpeedRateField = "attackSpeedRate" | "moveMultiplier" | "castSpeedRate";
 
 export function requireServedPawnSpeedRate(field: ServedPawnSpeedRateField, served: unknown): number | null {
   if (served === undefined || served === null) return null;

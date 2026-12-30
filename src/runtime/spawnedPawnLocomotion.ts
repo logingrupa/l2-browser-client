@@ -17,7 +17,7 @@ import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { LocomotionMode, WorldEvent } from "../world/worldTypes";
-import { followServedAttackSpeedRate } from "./attackSpeedRateServerInput";
+import { followServedAttackSpeedRate } from "./servedSpeedRateServerInputs";
 import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimType, type EquippedWeaponAnimTypeFollower } from "./equippedWeaponAnimTypeFollower";
 import { followPawnLocomotionServerInputs, type PawnHandlerStops } from "./pawnLocomotionServerInputs";
 import { failureText } from "./settledTasks";

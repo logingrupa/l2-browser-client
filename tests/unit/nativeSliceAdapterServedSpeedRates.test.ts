@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import { ACIS_HUMAN_FIGHTER_SPEED, itemStatSpeedUnmodelledGap, nativeSliceSpeedProfile } from "../../src/world/nativeSliceSpeedProfile";
-import { acisAttackSpeedDerivation, sourcedNpcAttackSpeedRate } from "../../src/world/acisAttackSpeedRates";
+import { ACIS_HUMAN_FIGHTER_SPEED, castSpeedRateOfCastingSpeed, itemStatSpeedUnmodelledGap, nativeSliceSpeedProfile } from "../../src/world/nativeSliceSpeedProfile";
+import { acisAttackSpeedDerivation, acisMagicAttackSpeedDerivation, sourcedNpcAttackSpeedRate } from "../../src/world/acisAttackSpeedRates";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { committedMoveTypes } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const origin = { x: 0, y: 0, z: 0 };
-const servedSpeedRates = { attackSpeedRate: Math.fround(1.21), moveMultiplier: Math.fround(1.1) };
+const acisHumanFighterLevelOneCastingSpeed = 213;
+const servedSpeedRates = { attackSpeedRate: Math.fround(1.21), moveMultiplier: Math.fround(1.1),
+  castSpeedRate: castSpeedRateOfCastingSpeed(acisHumanFighterLevelOneCastingSpeed) };
+const rw7CastSpeedRateFixture = { player: { user23c: 333, pawn6b8: 1 }, npc: { npc: 18013, user23c: 253, pawn6b8: 0.759759783744812 } };
 
 function sandboxAdapter(playerClass = "LineageWarrior.MFighter"): NativeSliceAdapter {
   return new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, speed: nativeSliceSpeedProfile(playerClass, 100),
@@ -28,7 +31,27 @@ function updatedEntities(events: readonly WorldEvent[]): WorldEntity[] {
   return events.flatMap(event => event.type === "update" ? [event.entity] : []);
 }
 
-describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
+describe("served attack speed rate, move multiplier and cast speed rate (AR-1 q2, q5; RW-7 q1)", () => {
+  it("divides the served casting speed int by 333.0 into the float32 B, as RW-7 q1.json claims[0].fixture.outputs records", () => {
+    expect(castSpeedRateOfCastingSpeed(rw7CastSpeedRateFixture.player.user23c)).toBe(rw7CastSpeedRateFixture.player.pawn6b8);
+    expect(castSpeedRateOfCastingSpeed(rw7CastSpeedRateFixture.npc.user23c)).toBe(rw7CastSpeedRateFixture.npc.pawn6b8);
+  });
+
+  it("derives the aCis mAtkSpd from WIT_BONUS[wit] on the base 333, so wit 11 gives 213 and wit 20 keeps 333", () => {
+    expect(acisMagicAttackSpeedDerivation(11)).toEqual({ witBonus: 0.64, magicAttackSpeed: acisHumanFighterLevelOneCastingSpeed });
+    expect(acisMagicAttackSpeedDerivation(20)).toEqual({ witBonus: 1, magicAttackSpeed: 333 });
+  });
+
+  it("records the aCis human fighter level 1 casting speed 213 with the formulas and file hashes it comes from", () => {
+    expect(ACIS_HUMAN_FIGHTER_SPEED.castSpeedRate).toBe(Math.fround(acisHumanFighterLevelOneCastingSpeed / 333));
+    for (const citation of ["UserInfo.java line 133", "PlayerStatus.java lines 1002-1014, sha256 1fb8082dc5602928", "Creature.java line 202 adds FuncMAtkSpeed",
+      "FuncMAtkSpeed.java line 24, sha256 d8d693ba969dd736", "Formulas.java lines 66-70 and 103", "wit 11 on humanFighter.xml line 5",
+      "WIT_BONUS[11] = floor(1.05^-9 × 100 + 0.5) / 100 = 0.64", "mAtkSpd (int)(333 × 0.64) = 213",
+      "q1.json claim RW7-1: \"Pawn +0x6b8 is User +0x23c divided by the f64 at 0x1088ae20, which is 333.0. User +0x23c is the integer casting speed"]) {
+      expect(ACIS_HUMAN_FIGHTER_SPEED.source).toContain(citation);
+    }
+  });
+
   it("records the aCis human fighter pair as float32 values with the formulas and file hashes they come from", () => {
     expect(ACIS_HUMAN_FIGHTER_SPEED).toMatchObject(servedSpeedRates);
     expect(ACIS_HUMAN_FIGHTER_SPEED.source).toContain("getMovementSpeedMultiplier and getAttackSpeedMultiplier");
@@ -37,13 +60,13 @@ describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
     expect(nativeSliceSpeedProfile("LineageWarrior.FFighter", 100)).toMatchObject(servedSpeedRates);
   });
 
-  it("serves the pair on the unequipped local player in the initial state and its spawn event", () => {
+  it("serves the three rates on the unequipped local player in the initial state and its spawn event", () => {
     const adapter = sandboxAdapter();
     expect(localPlayerOf(adapter)).toMatchObject(servedSpeedRates);
     expect(adapter.initialSpawnEvents()[0]!.entity).toMatchObject(servedSpeedRates);
   });
 
-  it("carries the current pair on every later local player update, as each UserInfo rewrites both", () => {
+  it("carries the current rates on every later local player update, as each UserInfo rewrites them", () => {
     const adapter = sandboxAdapter(), events = recordedEvents(adapter);
     adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
     const gremlin = adapter.getInitialState().find(entity => entity.npcId === 20001)!;
@@ -55,7 +78,7 @@ describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
     for (const update of updates) expect(update).toMatchObject(servedSpeedRates);
   });
 
-  it("keeps both while an item is equipped and names item-stat-speed-unmodelled until the last item is removed", () => {
+  it("keeps all three while an item is equipped and names item-stat-speed-unmodelled until the last item is removed", () => {
     const adapter = sandboxAdapter(), events = recordedEvents(adapter);
     expect(adapter.localPlayerSpeedRateGaps).toEqual([]);
     adapter.dispatch({ type: "equip-item", slot: "body-part:7", itemId: 7826 });
@@ -80,9 +103,8 @@ describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
       { walk: 80, run: 115, swimWalk: 50, swimRun: 50, nonAttackSpeedRate: servedSpeedRates.moveMultiplier }]);
   });
 
-  it("serves neither for a class without a sourced server speed, for a spawned character or for a spawned NPC", () => {
-    expect(localPlayerOf(sandboxAdapter("LineageWarrior.MMagic"))).not.toHaveProperty("attackSpeedRate");
-    expect(localPlayerOf(sandboxAdapter("LineageWarrior.MMagic"))).not.toHaveProperty("moveMultiplier");
+  it("serves none for a class without a sourced server speed, for a spawned character or for a spawned NPC", () => {
+    for (const field of ["attackSpeedRate", "moveMultiplier", "castSpeedRate"]) expect(localPlayerOf(sandboxAdapter("LineageWarrior.MMagic"))).not.toHaveProperty(field);
     const adapter = sandboxAdapter(), events = recordedEvents(adapter);
     adapter.dispatch({ type: "spawn-character", characterTemplateIndex: 0 });
     adapter.dispatch({ type: "spawn-npc", npcId: 20432 });
@@ -91,6 +113,7 @@ describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
     for (const entity of spawned) {
       expect(entity).not.toHaveProperty("attackSpeedRate");
       expect(entity).not.toHaveProperty("moveMultiplier");
+      expect(entity).not.toHaveProperty("castSpeedRate");
     }
   });
 });

@@ -17,8 +17,8 @@ import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEvent } from "../world/worldTypes";
 import { casterRightHandAnchorId } from "./createNativeSliceEffects";
 import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimType } from "./equippedWeaponAnimTypeFollower";
-import { followServedAttackSpeedRate } from "./attackSpeedRateServerInput";
 import { followPawnLocomotionServerInputs } from "./pawnLocomotionServerInputs";
+import { followServedAttackSpeedRate, followServedCastSpeedRate } from "./servedSpeedRateServerInputs";
 
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 
@@ -43,7 +43,7 @@ export interface LocalPlayerAnimation {
   readonly rightHandBoneAnchor: ReturnType<typeof resolveNativeCharacterBoneAnchor>;
   readonly profile: NativeCharacterProfile;
   followServerInputs(adapter: Pick<GameWorldAdapter, "subscribe">, initialSpawns: readonly SpawnEvent[], stopLocalMove: () => void,
-    skillCast: Pick<SkillCastAnimationWiring, "stopNativeAction">): () => void;
+    skillCast: Pick<SkillCastAnimationWiring, "stopNativeAction" | "setServedCastSpeedRate">): () => void;
 }
 
 export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): LocalPlayerAnimation {
@@ -70,7 +70,8 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
       const releaseLocomotionInputs = followPawnLocomotionServerInputs(adapter, initialSpawns, localPlayerId, locomotion,
         { stopMove: stopLocalMove, stopNativeAction: () => { meleeAttack.stopNativeAction(); skillCast.stopNativeAction(); } });
       const releaseAttackSpeedRate = followServedAttackSpeedRate(adapter, initialSpawns, localPlayerId, meleeAttack);
-      return () => { releaseAttackSpeedRate(); releaseLocomotionInputs(); releaseWeaponAnimType(); };
+      const releaseCastSpeedRate = followServedCastSpeedRate(adapter, initialSpawns, localPlayerId, skillCast);
+      return () => { releaseCastSpeedRate(); releaseAttackSpeedRate(); releaseLocomotionInputs(); releaseWeaponAnimType(); };
     },
   };
 }
