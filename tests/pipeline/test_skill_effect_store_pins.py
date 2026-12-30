@@ -16,6 +16,7 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_writer import merge_catalog_slice, write_store
 from native_store.verified_file_writes import CatalogWriteError
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
+from support.synthetic_skill_agents import EXACT_QUALIFIED_RESOLUTION, expected_authored_effect_agent, expected_effect_agent
 
 VISUAL_ROOT = 'skill.fixture.root'
 
@@ -36,7 +37,7 @@ class StagedSkillEffectStoreTests(unittest.TestCase):
         self.store_root = self.root / 'store'
         files = {}
         add_staged_effect_store_files(files, self.staged_root, self.manifest_sha256)
-        record = skill_effect_component_record(3, 1, VISUAL_ROOT, self.manifest_sha256)
+        record = skill_effect_component_record(3, 1, VISUAL_ROOT, self.manifest_sha256, expected_authored_effect_agent(VISUAL_ROOT))
         self.catalog = merge_catalog_slice({'schemaVersion': 1, 'models': []}, 'effectComponents', record, 1)
         write_store(self.store_root, files, None, canonical_json_bytes(self.catalog))
 
@@ -68,6 +69,21 @@ class StagedSkillEffectStoreTests(unittest.TestCase):
         class_files = verify_pinned_store_files(self.store_root, class_catalog, PINNED_STORE_VERIFICATION_WORKER_COUNT)
         skill_files = verify_pinned_store_files(self.store_root, self.catalog, PINNED_STORE_VERIFICATION_WORKER_COUNT)
         self.assertEqual({entry.relative for entry in class_files.values()}, {entry.relative for entry in skill_files.values()})
+
+    def test_the_written_skill_record_serves_its_effect_agent_beside_the_pinned_manifest(self):
+        [record] = json.loads((self.store_root / 'catalog.json').read_bytes())['effectComponents']
+        self.assertEqual(set(record), {'id', 'bundleId', 'manifest', 'manifestSha256', 'effectAgent'})
+        self.assertEqual(record['effectAgent'], expected_authored_effect_agent(VISUAL_ROOT))
+        self.assertEqual(record['effectAgent']['object'].lower(), record['bundleId'].removeprefix('interlude:skill-root:').lower())
+
+    def test_a_ue_zero_agent_record_pins_the_same_files_as_an_authored_agent_record(self):
+        ue_zero_agent = expected_effect_agent(VISUAL_ROOT, EXACT_QUALIFIED_RESOLUTION,
+                                              {'status': 'absent', 'reason': 'skill-effect-agent-flying-time-ue-zero:Synthetic.SkillAgentBase'})
+        ue_zero_catalog = merge_catalog_slice({'schemaVersion': 1, 'models': []}, 'effectComponents',
+                                              skill_effect_component_record(3, 1, VISUAL_ROOT, self.manifest_sha256, ue_zero_agent), 1)
+        ue_zero_files = verify_pinned_store_files(self.store_root, ue_zero_catalog, PINNED_STORE_VERIFICATION_WORKER_COUNT)
+        authored_files = verify_pinned_store_files(self.store_root, self.catalog, PINNED_STORE_VERIFICATION_WORKER_COUNT)
+        self.assertEqual({entry.relative for entry in ue_zero_files.values()}, {entry.relative for entry in authored_files.values()})
 
     def test_a_store_missing_the_source_graph_is_still_refused_by_the_pin_check(self):
         (self.store_root / self.effect_store_relative(self.staged_manifest['sourceBundle']['graph']['file'])).unlink()

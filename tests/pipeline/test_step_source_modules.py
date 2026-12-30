@@ -112,6 +112,12 @@ class StepSourceModulesTests(unittest.TestCase):
                         if placement_edits & set(index.closure_relative_paths(modules)))
         self.assertEqual(staled, [('actors', 'skill-dispatch-class'), ('actors', 'skill-effect-root'), ('actors', 'skill-source-dispatch')])
 
+    def test_the_skill_agent_flying_time_reader_sits_only_in_the_three_skill_step_closures(self):
+        index = ScriptsSourceIndex(SCRIPTS_ROOT)
+        reaching = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
+                          if 'actors/skill_agent_flying_time.py' in index.closure_relative_paths(modules))
+        self.assertEqual(reaching, [('actors', 'skill-dispatch-class'), ('actors', 'skill-effect-root'), ('actors', 'skill-source-dispatch')])
+
     def test_a_character_converter_edit_stales_only_the_characters_step(self):
         index = ScriptsSourceIndex(SCRIPTS_ROOT)
         character_converter_edits = {'actors/character_requests.py', 'actors/character_conversion.py', 'actors/character_census.py',
