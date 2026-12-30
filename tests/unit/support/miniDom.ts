@@ -151,7 +151,7 @@ const kebabToCamel = (value: string) => value.replace(/-([a-z])/g, (_, letter: s
 
 class FakeStyle {
   [key: string]: unknown;
-  width = ""; height = ""; left = ""; top = ""; inset = ""; visibility = ""; clipPath = "";
+  width = ""; height = ""; left = ""; top = ""; inset = ""; visibility = "";
   private readonly properties = new Map<string, string>();
   setProperty(name: string, value: string): void { this.properties.set(name, value); }
   getPropertyValue(name: string): string { return this.properties.get(name) ?? String(this[kebabToCamel(name)] ?? ""); }

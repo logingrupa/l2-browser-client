@@ -1,6 +1,6 @@
 import { assetPackageLimits, readAssetPackage, sha256, type AssetPackage } from "../package/readAssetPackage";
 import { createSharedLoadCache, type SharedLoadCache } from "../../shared/sharedLoadCache";
-import { nativeResourceUrl } from "./nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "./requireBoundedNativeResourcePath";
 import { loadNativeNpcProfiles } from "./loadNativeNpcProfiles";
 import { loadNativePlayerProfiles, validateNativePlayerAssets } from "./loadNativePlayerProfiles";
 import { readNativeCatalog, type NativeCatalog } from "./readNativeCatalog";
@@ -23,7 +23,7 @@ function modelPackagesOf(catalog: NativeCatalog): SharedLoadCache<AssetPackage> 
 }
 
 async function fetchVerifiedModelPackage(archive: string, archiveSha256: string, signal: AbortSignal): Promise<AssetPackage> {
-  const response = await fetch(nativeResourceUrl(archive), { signal });
+  const response = await fetch(requireBoundedNativeResourcePath(archive), { signal });
   if (!response.ok) throw new Error(`Native package request returned ${response.status}.`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (await sha256(bytes) !== archiveSha256) throw new Error("Native catalog archive hash mismatch.");

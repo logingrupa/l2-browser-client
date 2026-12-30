@@ -37,7 +37,7 @@ MODEL_VERSION_THREE_ARCHIVE = MODEL_VERSION_THREE_RECORD['archive'][len('/l2/'):
 MODEL_VERSION_ONE_BYTES = (GOLDEN_ROOT / 'model-v1.l2asset').read_bytes()
 MODEL_VERSION_ONE_RECORD = GOLDEN_CATALOG['models'][0]
 MODEL_VERSION_ONE_ARCHIVE = MODEL_VERSION_ONE_RECORD['archive'][len('/l2/'):]
-BROWSER_RESOURCE_URL_SOURCE = ROOT / 'src' / 'assets' / 'native' / 'nativeResourceUrl.ts'
+BROWSER_RESOURCE_PATH_RULE_SOURCE = ROOT / 'src' / 'assets' / 'native' / 'requireBoundedNativeResourcePath.ts'
 MALFORMED_MANIFEST_RECORD_FIELDS = {'tiles': {'id': '0_00'}, 'tables': {'records': [{'id': 0}]}, 'windows': {'id': 'StatusWnd#0'}}
 
 
@@ -324,7 +324,7 @@ class LaneCatalogWriterTests(unittest.TestCase):
         self.assertFalse(self.world_store.exists())
 
     def test_resource_path_pattern_is_the_browser_regex(self):
-        self.assertIn('/' + NATIVE_RESOURCE_PATH_PATTERN.pattern + '/', BROWSER_RESOURCE_URL_SOURCE.read_text(encoding='utf-8'))
+        self.assertIn('/' + NATIVE_RESOURCE_PATH_PATTERN.pattern + '/', BROWSER_RESOURCE_PATH_RULE_SOURCE.read_text(encoding='utf-8'))
 
     def test_union_copies_lane_files_and_merges_records_in_order_byte_identically(self):
         self.build_world_and_actors_lanes()

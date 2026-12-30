@@ -149,6 +149,17 @@ async function assertCompleteReveal(page: Page, startTile: ServedStartTile) {
   return observation;
 }
 
+async function expectHudAndLabelsCoverTheWholeCanvas(page: Page) {
+  const viewport = page.viewportSize()!;
+  const boxes = await page.evaluate(() => ["#canvas", ".world-interface", ".entity-labels"].map(selector => {
+    const { left, top, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+    return { left, top, width, height };
+  }));
+  const viewportRectangle = { left: 0, top: 0, width: viewport.width, height: viewport.height };
+  expect(boxes).toEqual([viewportRectangle, viewportRectangle, viewportRectangle]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+}
+
 const revealViewports = [
   { name: "desktop", options: { viewport: { width: 1440, height: 900 } } },
   { name: "mobile", options: { viewport: { width: 932, height: 430 }, isMobile: true, hasTouch: true } },
@@ -183,6 +194,7 @@ for (const { name, options } of revealViewports) {
           gate.release();
         }
         const observation = await assertCompleteReveal(page, source.startTile);
+        await expectHudAndLabelsCoverTheWholeCanvas(page);
         await page.screenshot({ path: resolve(directory, "after-loader.png") });
         const snapshot = await page.evaluate(() => window.__nativeSlice!.snapshot());
         await writeFile(resolve(directory, "transition.json"), JSON.stringify({ viewport: page.viewportSize(), observation, snapshot, heldPaths: paths, errors }, null, 2));
@@ -190,7 +202,8 @@ for (const { name, options } of revealViewports) {
         expect(gates.flatMap(gate => gate.errors)).toEqual([]);
         expect(errors).toEqual([]);
         await page.setViewportSize({ width: 430, height: 932 });
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(430);
+        await frames(page);
+        await expectHudAndLabelsCoverTheWholeCanvas(page);
       } finally { gates.forEach(gate => gate.release()); }
     });
   });

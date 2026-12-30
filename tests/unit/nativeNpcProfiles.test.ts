@@ -33,18 +33,17 @@ async function actorCatalogStore(npcManifests: readonly { bytes: Uint8Array; rec
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("source-backed native NPC profile loading", () => {
-  it.each(["https:", "file:"] as const)("uses one catalog snapshot and exact hashed metadata in %s", async protocol => {
+  it("uses one catalog snapshot and exact hashed metadata", async () => {
     const npcManifest = await npcProfileManifest([profile]);
     const store = await actorCatalogStore([npcManifest]);
-    const fetcher = serveStoreFiles(store.files, protocol);
+    const fetcher = serveStoreFiles(store.files);
     const catalog = await loadNativeActorCatalog(new AbortController().signal, fixturePlayerProfile.id);
     const loaded = catalog.npcProfiles.get("npc:21622");
     expect(loaded).toMatchObject({ npcId: 21622, actorClass: profile.actorClass, drawScale: 1.2, collisionHeight: 36, drawScale3D: [1, 1, 1] });
     expect(loaded).not.toHaveProperty("prePivot");
     expect([...catalog.models.keys()]).toEqual([fixturePlayerProfile.catalogId]);
-    const prefix = protocol === "file:" ? "l2/" : "/l2/", served = (path: string) => path.replace("/l2/", prefix);
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([served("/l2/catalog.json"), served(npcManifest.record.manifest),
-      served(store.playerManifest.record.manifest), served(store.body.archive)]);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/l2/catalog.json", npcManifest.record.manifest,
+      store.playerManifest.record.manifest, store.body.archive]);
   });
 
   it("loads shared-store and lane npc profiles in a merged catalog without fetching any npc model archive", async () => {

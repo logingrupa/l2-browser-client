@@ -2,7 +2,6 @@ import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldCommand } from "../world/worldTypes";
 import { worldStyles } from "./worldStyles";
-import { canvasHudInset } from "./canvasHudInset";
 import { DevSheet } from "./devSheet/DevSheet";
 import type { DevSheetStorage } from "./devSheet/devSheetState";
 import { iconMarkup } from "./devSheet/icons";
@@ -210,15 +209,12 @@ export class WorldInterface {
 
   private updateBounds(): void {
     const bounds = this.canvas.getBoundingClientRect();
-    const topInset = canvasHudInset(this.canvas, bounds);
-    const key = `${bounds.x},${bounds.y},${bounds.width},${bounds.height},${topInset}`;
+    const key = `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`;
     if (key === this.previousBounds) return;
     this.previousBounds = key;
     for (const overlay of [this.root, this.labels]) {
-      const inset = overlay === this.root ? topInset : 0;
-      Object.assign(overlay.style, { inset: "auto", left: `${bounds.x}px`, top: `${bounds.y + inset}px`, width: `${bounds.width}px`, height: `${bounds.height - inset}px` });
+      Object.assign(overlay.style, { inset: "auto", left: `${bounds.x}px`, top: `${bounds.y}px`, width: `${bounds.width}px`, height: `${bounds.height}px` });
     }
-    this.labels.style.clipPath = topInset ? `inset(${topInset}px 0 0)` : "";
     (this.sheet as DevSheet | undefined)?.layout();
   }
 

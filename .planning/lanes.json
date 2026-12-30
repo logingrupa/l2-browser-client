@@ -133,7 +133,6 @@
         "src/materials/**",
         "src/net/**",
         "src/runtime/**",
-        "src/scene/getWorldCanvas.ts",
         "src/scene/loadEnvironment.ts",
         "src/scene/prepareSceneForReveal.ts",
         "src/scene/projectPosition.ts",

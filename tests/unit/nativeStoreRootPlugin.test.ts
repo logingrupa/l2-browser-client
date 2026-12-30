@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { nativeResourceUrl } from "../../src/assets/native/nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "../../src/assets/native/requireBoundedNativeResourcePath";
 import {
 	NATIVE_STORE_FIXTURE_NAME,
 	NATIVE_STORE_PATH_PATTERN,
@@ -144,11 +144,11 @@ describe("native store request paths and content types", () => {
 		expect(nativeStoreRequestPath("/l2/")).toBeNull();
 	});
 
-	it("accepts and refuses the same paths as nativeResourceUrl", () => {
+	it("accepts and refuses the same paths as requireBoundedNativeResourcePath", () => {
 		const agreementCases = ["/l2/catalog.json", "/l2/a/b.glb", "/l2/.hidden", "/l2/a/../b", "/l2/a//b", "/l2/a b", "/l2/", "/l3/a", "/l2/a%2Fb"];
 		const browserAccepts = (path: string) => {
 			try {
-				nativeResourceUrl(path);
+				requireBoundedNativeResourcePath(path);
 				return true;
 			} catch {
 				return false;
@@ -158,8 +158,8 @@ describe("native store request paths and content types", () => {
 		expect(agreementCases.map(browserAccepts)).toEqual([true, true, false, false, false, false, false, false, false]);
 	});
 
-	it("copies the regex source text of nativeResourceUrl.ts", () => {
-		expect(readFileSync("src/assets/native/nativeResourceUrl.ts", "utf8")).toContain(`/${NATIVE_STORE_PATH_PATTERN.source}/`);
+	it("copies the regex source text of requireBoundedNativeResourcePath.ts", () => {
+		expect(readFileSync("src/assets/native/requireBoundedNativeResourcePath.ts", "utf8")).toContain(`/${NATIVE_STORE_PATH_PATTERN.source}/`);
 	});
 
 	it("parses one satisfiable byte range", () => {

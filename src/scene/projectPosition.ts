@@ -1,7 +1,6 @@
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Viewport } from "@babylonjs/core/Maths/math.viewport";
 import type { Scene } from "@babylonjs/core/scene";
-import { getWorldCanvas } from "./getWorldCanvas";
 
 export interface WorldCanvasSize {
   readonly width: number;
@@ -12,7 +11,7 @@ const projectionViewport = new Viewport(0, 0, 1, 1);
 const projectionSource = new Vector3();
 
 export function readWorldCanvasSize(scene: Scene): WorldCanvasSize | null {
-  const canvas = getWorldCanvas(scene.getEngine());
+  const canvas = scene.getEngine().getRenderingCanvas();
   return canvas ? { width: canvas.clientWidth, height: canvas.clientHeight } : null;
 }
 

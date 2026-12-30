@@ -1,6 +1,6 @@
 import { waitUnlessAborted } from "../../shared/sharedLoadCache";
 import { sha256 } from "../package/readAssetPackage";
-import { nativeResourceUrl } from "./nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "./requireBoundedNativeResourcePath";
 import { NATIVE_STORE_LANE_CATALOG_SHA256_HEADER } from "./nativeStoreLaneCatalogHeader";
 
 const nativeCatalogPath = "/l2/catalog.json";
@@ -90,7 +90,7 @@ function validateNativeCatalog(input: unknown, servedCatalogSha256: string, lane
 }
 
 async function fetchNativeCatalog(fetchResource: typeof fetch): Promise<NativeCatalog> {
-  const response = await fetchResource(nativeResourceUrl(nativeCatalogPath));
+  const response = await fetchResource(requireBoundedNativeResourcePath(nativeCatalogPath));
   if (response.status === 404) throw new NativeStoreNotStagedError();
   if (!response.ok) throw new Error(`Native asset catalog returned HTTP ${response.status}.`);
   const bytes = new Uint8Array(await response.arrayBuffer());

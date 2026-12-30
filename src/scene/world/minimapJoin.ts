@@ -1,4 +1,4 @@
-import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
+import { requireBoundedNativeResourcePath } from "../../assets/native/requireBoundedNativeResourcePath";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
 import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 import { hasExactKeys, nativeTileSha256Pattern } from "./nativeManifestRecordGuards";
@@ -133,7 +133,7 @@ function parseZoneKeyTexture(value: unknown, label: string): NativeTileMinimapZo
   if (typeof value.archive !== "string" || value.archive !== `/l2/${value.archiveSha256}/asset.l2asset`) {
     fail(label, "zone key texture archive must be /l2/<archiveSha256>/asset.l2asset.");
   }
-  nativeResourceUrl(value.archive);
+  requireBoundedNativeResourcePath(value.archive);
   return { archive: value.archive, archiveSha256: value.archiveSha256, archiveBytes: value.archiveBytes, sourceObject: value.sourceObject,
     rule: zoneKeyTextureRule, source: parseTextureSource(value.source, label) };
 }
@@ -145,7 +145,7 @@ function parseRoutePin(value: unknown, label: string): NativeTileMinimapRoutePin
   if (value.manifest !== `/l2/maps/${value.manifestSha256}/native-minimap-route/manifest.json`) {
     fail(label, "route pin manifest must be /l2/maps/<manifestSha256>/native-minimap-route/manifest.json.");
   }
-  nativeResourceUrl(value.manifest);
+  requireBoundedNativeResourcePath(value.manifest);
   return { manifest: value.manifest, manifestSha256: value.manifestSha256, manifestBytes: value.manifestBytes };
 }
 
