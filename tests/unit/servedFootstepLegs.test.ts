@@ -92,7 +92,13 @@ const servedStorePresent = existsSync(servedCatalogPath);
 describe.skipIf(!servedStorePresent)("served footstep legs on the served 20_20 collision", () => {
   let world: CollisionWorld;
   let tile: ServedTileManifest;
-  beforeAll(() => { tile = servedTileManifest(); world = servedTileCollisionWorld(tile); });
+  let woodStairFootprintFloors: readonly (CollisionPrimitive | null)[];
+  let bspFootprintFloors: readonly (CollisionPrimitive | null)[];
+  beforeAll(() => {
+    tile = servedTileManifest(); world = servedTileCollisionWorld(tile);
+    woodStairFootprintFloors = footprintAlongLeg(legs.woodStair).map(position => floorUnder(world, position));
+    bspFootprintFloors = footprintAlongLeg(legs.bsp).map(position => floorUnder(world, position));
+  });
 
   it("starts the wood stair leg one served collision radius east of the served west edge of the StaticMeshActor1910 top", () => {
     const woodStairChunk = tile.chunks.find(chunk => `${servedTileId}/${chunk.chunkId}` === woodStairCellId)!;
@@ -105,10 +111,10 @@ describe.skipIf(!servedStorePresent)("served footstep legs on the served 20_20 c
   });
 
   it("keeps the whole pawn footprint of the wood stair leg on StaticMeshActor1910 and of the BSP leg on the BSP floor", () => {
-    expect(new Set(footprintAlongLeg(legs.woodStair).map(position => JSON.stringify(floorUnder(world, position)))))
-      .toEqual(new Set([JSON.stringify(floorUnder(world, legs.woodStair.end))]));
-    expect(floorUnder(world, legs.woodStair.end)).toMatchObject({ kind: "static-mesh", cellId: woodStairCellId, exportIndex: woodStairExportIndex });
-    expect(footprintAlongLeg(legs.bsp).map(position => floorUnder(world, position)).filter(floor => floor?.kind !== "bsp-tree")).toEqual([]);
+    const woodStairEndFloor = floorUnder(world, legs.woodStair.end);
+    expect(new Set(woodStairFootprintFloors.map(floor => JSON.stringify(floor)))).toEqual(new Set([JSON.stringify(woodStairEndFloor)]));
+    expect(woodStairEndFloor).toMatchObject({ kind: "static-mesh", cellId: woodStairCellId, exportIndex: woodStairExportIndex });
+    expect(bspFootprintFloors.filter(floor => floor?.kind !== "bsp-tree")).toEqual([]);
   });
 
   it("sweeps the pawn box along both legs without a served wall", () => {
