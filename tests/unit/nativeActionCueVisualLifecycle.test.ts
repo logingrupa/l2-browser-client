@@ -8,7 +8,8 @@ import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
-import { controllablePawnDeath } from "../fixtures/controllablePawnDeathFixture";
+import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns, withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 import { armorCharacterFixture, armorChestPartFixture, armorEquippedItemSource, chestCell, chestItemLookup, fixtureChestCatalogId, maleFighterArmorProfile }
   from "../fixtures/nativeArmorVisualFixture";
 
@@ -19,7 +20,8 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
     const preview = { bindActor: vi.fn(() => cues) } as unknown as NativeActionCuePreview;
     const entity: WorldEntity = { id: "attack-fixture", kind: "monster", displayName: "Fixture", appearanceId: "fixture",
       health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture(), clips: nativeVisualClips }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, preview)(scene, entity);
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset: withNativeVisualHandFamilies(await nativeVisualFixture()) }]]),
+      itemlessEquippedItemSource, unlistedActorMaterialPrograms, preview, undefined, undefined, bareHandedSpawnedPawns().inputs)(scene, entity);
     try {
       await visual.ready; cues.start.mockClear();
       visual.animation.setState("attack"); visual.animation.update(.5);
@@ -29,6 +31,7 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
         expect.objectContaining({ clip: nativeVisualClips.attack, elapsedSeconds: 0, playing: true }),
         expect.objectContaining({ clip: nativeVisualClips.attack, elapsedSeconds: 2, completed: true }),
       ]);
+      visual.animation.update(2); visual.animation.update(0);
       expect(cues.start.mock.calls.map(([state]) => state.clip)).toEqual([nativeVisualClips.attack, nativeVisualClips.attack, nativeVisualClips.idle]);
       expect(preview.bindActor).toHaveBeenCalledTimes(1);
     } finally { visual.dispose(); scene.dispose(); engine.dispose(); }
@@ -41,16 +44,16 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
     const preview = { bindActor: vi.fn(() => cues) } as unknown as NativeActionCuePreview;
     const entity: WorldEntity = { id: "audio-fixture", kind: "local-player", displayName: "Fixture", appearanceId: "fixture",
       health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
-    const asset = await armorCharacterFixture(), item = await armorChestPartFixture("replacement");
+    const asset = withNativeVisualHandFamilies(await armorCharacterFixture()), item = await armorChestPartFixture("replacement");
     const armorSource = armorEquippedItemSource(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), item]]));
-    const death = controllablePawnDeath();
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, armorProfile: maleFighterArmorProfile }]]), armorSource,
-      unlistedActorMaterialPrograms, preview, undefined, undefined, death.inputs)(scene, entity);
+    const locomotion = bareHandedLocalPlayerLocomotion(asset);
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, armorProfile: maleFighterArmorProfile,
+      localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion) }]]), armorSource, unlistedActorMaterialPrograms, preview)(scene, entity);
     try {
       await visual.ready;
-      death.die(); visual.animation.update(0);
+      locomotion.die(); visual.animation.update(0);
       expect(cues.start.mock.calls.at(-1)?.[0]).toMatchObject({ clip: nativeVisualClips.death, elapsedSeconds: 0, mode: "once" });
-      visual.animation.update(2);
+      visual.animation.update(2 + pawnStateChangeTweenSeconds);
       expect(cues.advance.mock.calls.at(-1)).toEqual([
         expect.objectContaining({ elapsedSeconds: 0, playing: true }), expect.objectContaining({ elapsedSeconds: 2, completed: true, playing: false }),
       ]);
@@ -58,7 +61,7 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
       visual.setEntity({ ...entity, equipment: { "body-part:10": 22 } });
       await vi.waitFor(() => expect(scene.materials.some(material => material.name === "replacement:Upper")).toBe(true));
       expect(preview.bindActor).toHaveBeenCalledTimes(1);
-      visual.setEntity(entity); death.revive(); visual.animation.update(0); expect(cues.start.mock.calls.at(-1)?.[0].clip).toBe(nativeVisualClips.idle);
+      visual.setEntity(entity); locomotion.revive(); visual.animation.update(0); expect(cues.start.mock.calls.at(-1)?.[0].clip).toBe(nativeVisualClips.idle);
       visual.dispose(); expect(cues.dispose).toHaveBeenCalled();
     } finally { visual.dispose(); scene.dispose(); engine.dispose(); }
   });

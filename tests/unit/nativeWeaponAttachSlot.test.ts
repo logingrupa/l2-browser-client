@@ -58,7 +58,7 @@ describe("weapon attach render slots 10..13", () => {
       + " texture does not match the chest set");
     expect(weaponAttachSelectorRule("object-id", 10)).toContain("EQ-2 q1 44d01dec, q3 37a9589e, manifest 300aa15e");
     expect(weaponAttachSelectorRule("object-id", 12)).toContain("only the throw attack 0x1062e600 sets 0x100");
-    expect(weaponAttachSelectorRule("object-id", 12)).toContain("the throw clip path is throw-attack-playable-clip-code-only");
+    expect(weaponAttachSelectorRule("object-id", 12)).toContain("the port releases no thrown weapon, attack-projectile-arrival-unported");
     expect(weaponAttachSelectorRule("object-id", 13)).toContain("0x200 bHideLeftHandMesh stops this slot and nothing sets it");
     expect(weaponAttachSelectorRule("direct-class-id", 11)).toContain("Else if L positive: choose L and accept type 1, or User+8 != 0 with type in {3,5,7}.");
     expect(weaponAttachSelectorRule("object-id", 12)).toContain("Choose positive R, else positive B. Accept type 0.");

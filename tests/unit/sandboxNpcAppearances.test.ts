@@ -3,10 +3,12 @@ import type { NativeCharacterProfile } from "../../src/assets/native/NativeChara
 import type { NativeNpcProfile } from "../../src/assets/native/loadNativeNpcProfiles";
 import type { NativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
-import { nativeNpcStateClips } from "../../src/runtime/nativeNpcStateClips";
+import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
+import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { sandboxNpcAppearances, type SandboxNpcAppearanceSources } from "../../src/runtime/sandboxNpcAppearances";
 import { resolveSandboxNpcPresentation } from "../../src/runtime/sandboxNpcVisual";
 import { assetFixture } from "../fixtures/assetPackageFixture";
+import { syntheticSectionAnimationRates } from "../fixtures/servedAnimationRatesFixture";
 import { catalogWith, musverenProfile, serveFiles } from "../support/nativeCatalogIndexFixtures";
 
 const modelCatalogId = `npc-model:${"b".repeat(64)}`;
@@ -31,12 +33,30 @@ describe("sandbox NPC appearances", () => {
     const sources = await laneSources();
     expect(sandboxNpcAppearances(sources)(gremlinRecord)).toEqual({ appearanceId: "native-npc:20001" });
     const profile = sources.characterProfiles.get("native-npc:20001")!;
-    expect(profile.clips).toEqual(nativeNpcStateClips);
+    expect(profile.specialAttackClip).toBeUndefined();
+    expect(profile.profileServedAnimationFamilies).toBe(npcAnimationFamiliesUnservedGap);
     expect(profile.actorScale?.asArray()).toEqual([1, 3, 2]);
     if (typeof profile.asset !== "function") throw new Error("the converted NPC profile must load its model on spawn");
     const asset = await profile.asset(new AbortController().signal);
     expect(asset.manifest.source.object).toBe(gremlinMesh);
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the served profile family clips to the pawn locomotion owner instead of the package", async () => {
+    const animationFamilyClips: NativeAnimationFamilyClips = { weaponTypes: () => [0], weaponTypeName: () => "WT_HAND", clipOfKey: () => ({ status: "none" }) };
+    const sources = await laneSources(new Map([["npc:20001", { ...gremlinProfile, animationFamilyClips }]]));
+    sandboxNpcAppearances(sources)(gremlinRecord);
+    expect(sources.characterProfiles.get("native-npc:20001")?.profileServedAnimationFamilies).toBe(animationFamilyClips);
+  });
+
+  it("hands the served RunAnimRate and WalkAnimRate of the NPC section to its pawn locomotion owner, and none when the profile serves none", async () => {
+    const withRates = await laneSources(new Map([["npc:20001", { ...gremlinProfile, animationRates: syntheticSectionAnimationRates }]]));
+    sandboxNpcAppearances(withRates)(gremlinRecord);
+    expect(withRates.characterProfiles.get("native-npc:20001")?.animationRates).toBe(syntheticSectionAnimationRates);
+    const { animationRates: _unserved, ...withoutRatesProfile } = gremlinProfile;
+    const withoutRates = await laneSources(new Map([["npc:20001", withoutRatesProfile as NativeNpcProfile]]));
+    sandboxNpcAppearances(withoutRates)(gremlinRecord);
+    expect(withoutRates.characterProfiles.get("native-npc:20001")).not.toHaveProperty("animationRates");
   });
 
   it("keeps one profile for repeated spawns of the same NPC", async () => {

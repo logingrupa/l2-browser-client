@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { memoizedAnimationFamilyClipsOrReason } from "../../../src/assets/native/nativeAnimationFamilyClips";
+import { animationFamilyClipsOrUnavailableReason, memoizedAnimationFamilyClipsOrFailure } from "../../../src/assets/native/nativeAnimationFamilyClips";
 import { standingWaitAnimationReasonPrefix } from "../../../src/assets/native/pawnLocomotionAnimationSelection";
 import { pawnPlayAnimSequenceOfKey } from "../../../src/assets/native/pawnPlayAnimSequence";
 import { waitPoseRw2 } from "../../fixtures/waitPoseRw2Fixture";
@@ -68,7 +68,8 @@ async function screenshotWithSheetClosed(page: Page, fileName: string): Promise<
 }
 
 async function servedDeathStandClip(page: Page): Promise<string | null> {
-  const families = memoizedAnimationFamilyClipsOrReason(await readServedLocalPlayerPackage(page), `${standingWaitAnimationReasonPrefix}-families-unavailable`)();
+  const families = animationFamilyClipsOrUnavailableReason(memoizedAnimationFamilyClipsOrFailure(await readServedLocalPlayerPackage(page)),
+    standingWaitAnimationReasonPrefix)();
   if (typeof families === "string") throw new Error(families);
   const sequence = pawnPlayAnimSequenceOfKey(families, deathStandFamilyKey, standingWaitAnimationReasonPrefix);
   return sequence.status === "play" ? sequence.clip : null;

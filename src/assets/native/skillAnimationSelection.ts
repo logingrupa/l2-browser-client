@@ -1,5 +1,4 @@
 import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
-import { standingWaitSequence } from "./pawnLocomotionAnimationSelection";
 
 interface SkillAnimationTokenSlices {
   readonly fields: readonly string[];
@@ -11,16 +10,10 @@ const skillAnimationSlicesOfToken: ReadonlyMap<string, SkillAnimationTokenSlices
   ["f", { fields: ["CastMidAnimName", "CastEndAnimName", "MagicThrowAnimName"], flexibleSlice: 1 }],
 ]);
 const skillAnimationReasonPrefix = "skill-anim";
-const postWaitGaps = ["skill-anim-post-wait-only-without-movement-tick:pawn-locomotion-spawned-pawns-unported"] as const;
 
 export type WeaponAnimTypeRead =
   | { readonly status: "resolved"; readonly weaponType: number }
   | { readonly status: "unresolved"; readonly reason: string };
-
-export type SkillAnimationPostWait =
-  | { readonly status: "selected"; readonly clip: string; readonly key: string; readonly gaps: readonly string[] }
-  | { readonly status: "keep-current"; readonly key: string }
-  | { readonly status: "gap"; readonly reason: string };
 
 export type SkillAnimationSlice<Clip = string> =
   | { readonly key: string; readonly status: "bound"; readonly clip: Clip }
@@ -34,8 +27,7 @@ export const localPlayerLastSliceOverrideFlagClear: SkillAnimationLastSliceOverr
 const lastSliceOverrideKey = "skill-anim-last-slice-override:+0x694&4";
 
 export type SkillAnimationSelection =
-  | { readonly status: "selected"; readonly weaponTypeName: string; readonly slices: readonly SkillAnimationSlice[]; readonly flexibleSlice: number | null;
-    readonly postWait: SkillAnimationPostWait }
+  | { readonly status: "selected"; readonly weaponTypeName: string; readonly slices: readonly SkillAnimationSlice[]; readonly flexibleSlice: number | null }
   | { readonly status: "gap"; readonly reason: string };
 
 function gap(reason: string): SkillAnimationSelection {
@@ -47,13 +39,6 @@ function familyClipOrGap(key: string, families: NativeAnimationFamilyClips): { r
   if (family.status === "none") return { reason: `${skillAnimationReasonPrefix}-family-value-none:${key}` };
   if (family.status === "unbound") return { reason: `${skillAnimationReasonPrefix}-clip-unresolved:${key}:${family.referenceStatus}` };
   return { clip: family.clip };
-}
-
-function selectPostWait(weaponType: number, families: NativeAnimationFamilyClips): SkillAnimationPostWait {
-  const sequence = standingWaitSequence(weaponType, families, skillAnimationReasonPrefix);
-  if (sequence.status === "gap") return { status: "gap", reason: sequence.reason };
-  if (sequence.status === "keep-current") return { status: "keep-current", key: sequence.key };
-  return { status: "selected", clip: sequence.clip, key: sequence.key, gaps: postWaitGaps };
 }
 
 function selectSlice(field: string, weaponType: number, families: NativeAnimationFamilyClips): SkillAnimationSlice {
@@ -79,7 +64,7 @@ export function selectSkillAnimation(token: string, weaponType: WeaponAnimTypeRe
   const slices = tokenSlices.fields.map(field => selectSlice(field, weaponType.weaponType, families));
   const everySliceZeroed = reasonWhenEverySliceIsZeroed(slices);
   if (everySliceZeroed !== null) return gap(everySliceZeroed);
-  return { status: "selected", weaponTypeName, slices, flexibleSlice: tokenSlices.flexibleSlice, postWait: selectPostWait(weaponType.weaponType, families) };
+  return { status: "selected", weaponTypeName, slices, flexibleSlice: tokenSlices.flexibleSlice };
 }
 
 export function overrideLastSkillAnimationSlice(slices: readonly SkillAnimationSlice[], override: SkillAnimationLastSliceOverride): readonly SkillAnimationSlice[] {

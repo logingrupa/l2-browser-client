@@ -24,8 +24,10 @@ describe("native slice runtime player profiles", () => {
     const profiles = runtimeBoundaryMocks.factory.mock.calls[0]![0];
     expect([...profiles.keys()]).toEqual(["native-player:character-0"]);
     const actor = profiles.get("native-player:character-0");
-    expect(actor.clips).toMatchObject(servedCharacterZeroPlayerProfile.clips);
-    expect(actor.clips.idle).toBe("Wait_Hand_MFighter");
+    expect(actor).not.toHaveProperty("clips");
+    expect(actor.localPlayerAnimationOwners.meleeAttack).toEqual(expect.objectContaining({ runOnAttack: expect.any(Function) as unknown,
+      tickNativeActionProcess: expect.any(Function) as unknown }));
+    expect(window.__nativeSlice!.snapshot().meleeAttack).toMatchObject({ attacks: 0, last: null, lastPlayAnim: null });
     expect(actor.actorScale.asArray()).toEqual([...servedCharacterZeroPlayerProfile.actorScale]);
     expect(actor).not.toHaveProperty("upperItems");
     expect(actor.boneAnchorProfile).toBe(servedCharacterZeroPlayerProfile);
@@ -45,7 +47,7 @@ describe("native slice runtime player profiles", () => {
       new AbortController().signal));
     expect(runtimeBoundaryMocks.load.mock.calls[0]![1]).toBe(servedCharacterOnePlayerProfile.id);
     const profiles = runtimeBoundaryMocks.factory.mock.calls[0]![0], actor = profiles.get("native-player:character-1");
-    expect(actor.clips).toEqual(servedCharacterOnePlayerProfile.clips); expect(actor.asset).toBe(servedCharacterOneModel);
+    expect(actor).not.toHaveProperty("clips"); expect(actor.asset).toBe(servedCharacterOneModel);
     expect(profiles.has("native-player:character-0")).toBe(false);
     expect(window.__nativeSlice!.snapshot().playerProfile).toEqual(servedCharacterOnePlayerProfile);
     expect(window.__nativeSlice!.snapshot().servedPlayerProfiles).toContainEqual(servedCharacterOnePlayerProfile);
@@ -59,7 +61,7 @@ describe("native slice runtime player profiles", () => {
     Object.assign(window, { location: { search: "?character=character-8" } });
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     const actor = runtimeBoundaryMocks.factory.mock.calls[0]![0].get("native-player:character-8");
-    expect(actor.clips).toMatchObject(servedCharacterEightPlayerProfile.clips); expect(actor.armorProfile).toBe(servedCharacterEightPlayerProfile);
+    expect(actor).not.toHaveProperty("clips"); expect(actor.armorProfile).toBe(servedCharacterEightPlayerProfile);
     const adapter = runtimeBoundaryMocks.uis[0]!.adapter;
     expect(adapter.speedProfile).toEqual({ isSourced: false, playerClass: "LineageWarrior.MMagic",
       source: "speed unresolved for LineageWarrior.MMagic: no sourced server speed is recorded for this class" });

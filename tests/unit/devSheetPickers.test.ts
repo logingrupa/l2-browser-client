@@ -24,7 +24,7 @@ describe("spawn picker", () => {
     expect(picker.nameIndexReads).toEqual(["npcname-e"]);
     expect(picker.rowTexts(spawnSearch)).toEqual(["Greater Musveren npc:21622 not in catalog"]);
     await picker.pick(spawnSearch, 0);
-    expect(picker.fakeHost.dispatched).toEqual([{ type: "spawn-npc", npcId: 21622 }]);
+    expect(picker.fakeHost.dispatched).toEqual([{ type: "spawn-npc", npcId: 21622, locomotion: "run" }]);
     expect(picker.note("sandbox-spawn-note")).toBe("npc:21622 not in catalog");
   });
 
@@ -38,7 +38,7 @@ describe("spawn picker", () => {
     expect(picker.fakeHost.dispatched).toEqual([]);
     expect(picker.byTestId(`${spawnSearch}-pick`)!.disabled).toBe(true);
     await picker.pick(spawnSearch, 0);
-    expect(picker.fakeHost.dispatched).toEqual([{ type: "spawn-npc", npcId: 20001 }]);
+    expect(picker.fakeHost.dispatched).toEqual([{ type: "spawn-npc", npcId: 20001, locomotion: "run" }]);
   });
 
   it("matches a typed ID against the catalog key of each row", async () => {
@@ -85,7 +85,7 @@ describe("spawn picker", () => {
       .toBe("table:npcname_e_names not in catalog: no tables record in the served catalog; table:npcname-e converted. ID entry still works.");
     expect(picker.byTestId(`${spawnSearch}-list`)!.hidden).toBe(true);
     await picker.submit("sandbox-spawn-npc", { npcId: "20001" });
-    expect(picker.fakeHost.dispatched).toEqual([{ type: "spawn-npc", npcId: 20001 }]);
+    expect(picker.fakeHost.dispatched).toEqual([{ type: "spawn-npc", npcId: 20001, locomotion: "run" }]);
     expect(picker.note("sandbox-spawn-note")).toBe("npc:20001 not in catalog");
   });
 
@@ -143,8 +143,9 @@ describe("spawn picker", () => {
 });
 
 describe("sandbox picker registry", () => {
-  it("lists the tile, spawn, equip, cast, attack, wait pose, window and clips pickers in that order", () => {
-    expect(sandboxPickerSections.map(picker => picker.id)).toEqual(["tile", "spawn", "equip", "cast", "attack", "wait-pose", "window", "clips"]);
+  it("lists the tile, spawn, equip, cast, attack, wait pose, NPC locomotion, window and clips pickers in that order", () => {
+    expect(sandboxPickerSections.map(picker => picker.id)).toEqual(["tile", "spawn", "equip", "cast", "attack", "wait-pose", "npc-locomotion", "window",
+      "clips"]);
   });
 
   it.each(sandboxPickerSections.map(picker => picker.id))("%s picker releases every node it added and ignores a second release", pickerId => {

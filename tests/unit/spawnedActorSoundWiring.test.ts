@@ -11,6 +11,7 @@ import { actorClipListingEvents, wireSpawnedActorSounds } from "../../src/runtim
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 import { installMiniDom } from "./support/miniDom";
+import { swordAttackPlayingClip } from "./support/spawnedActorCombatScene";
 import { attachSandboxSheetWithFakes, fakeCatalogIndexOver } from "./support/sandboxCommandSheetFakes";
 
 const servedBundles = vi.hoisted(() => new Map<string, NativeCombatAudioBundle>());
@@ -86,6 +87,7 @@ function wiredWithFakes(initialEntities: readonly WorldEntity[] = [], appRandDra
     initialSpawns: initialEntities.map(initial => ({ type: "spawn", entity: initial, collision: null })),
     actionCueClips: entityId => actionCueClipsByEntity.get(entityId) ?? new Set(), appRand: () => appRandDraws.shift() ?? 0, handnessOfItem,
     clipEvents: entityId => listedClipEvents.get(entityId) ?? null, clipClock: entityId => clocks.get(entityId) ?? null,
+    meleeAttackActionOf: entityId => { const clip = clocks.get(entityId)?.clip ?? null; return clip === null ? null : swordAttackPlayingClip(clip); },
     location: () => null, listener: () => null });
   const unsubscribeChanges = sounds.subscribe(changes);
   const clockAt = (entityId: string, elapsedSeconds: number) => {
@@ -359,17 +361,13 @@ describe("local player and combat sounds through the spawned actor sound wiring"
       .toEqual([["attack", "skipped", "targeted-skill-cast-stops-pending-attack: skill-shot-plays-no-hit-sound"]]);
   });
 
-  it("lists the attack voice of a pawn whose sole hand item weapongrp does not list and drops the group bundle", async () => {
-    const { emit, sounds, mixer, lifetime } = wiredWithFakes([localPlayer]);
-    const keysOf = (calls: readonly unknown[][]) => calls.map(call => call[0]).sort();
+  it("plays attack voice group 0 for a pawn whose sole hand item weapongrp does not list, a filled non-weapon field (RW-4 q3)", async () => {
+    const { emit, sounds } = wiredWithFakes([localPlayer]);
     await settle();
     emit({ type: "update", entity: { ...localPlayer, equipment: { "body-part:7": 2369 } } });
     await settle();
-    expect(texts(sounds)).toEqual(["local-player: actor-sounds:character:0 loaded, waiting for the native model clip list; " +
-      "attack voice skill-anim-hand-slot-undecoded:2369"]);
-    expect(keysOf(mixer.release.mock.calls)).toEqual([voiceKey]);
-    lifetime.abort();
-    expect(keysOf(mixer.release.mock.calls)).toEqual(keysOf(mixer.register.mock.calls));
+    expect(loadedCatalogKeys).toEqual(["character:0", "character:0:attack-voice:0"]);
+    expect(texts(sounds)[0]).toMatch(/; attack voice group 0: actor-sounds:character:0:attack-voice:0 /);
   });
 
   describe("an armed attacker", () => {
@@ -418,16 +416,14 @@ describe("local player and combat sounds through the spawned actor sound wiring"
       expect(texts(sounds)[0]).toMatch(/; attack voice group 1: actor-sounds:character:0:attack-voice:1 loaded$/);
     });
 
-    it("leaves the attack voice of a weapon beside a left hand item weapongrp does not list unresolved, and drops the group bundle", async () => {
+    it("keeps attack voice group 1 for a weapon beside a left hand item weapongrp does not list, which fills the left field as a non-weapon (RW-4 q3)", async () => {
       const handnessOfItem = vi.fn(handnessOneWeapon);
-      const { emit, sounds, mixer } = wiredWithFakes([localPlayer], [], new Map(), handnessOfItem);
+      const { emit, sounds } = wiredWithFakes([localPlayer], [], new Map(), handnessOfItem);
       await settle();
       emit(armed({ "body-part:7": servedHandnessOneItemId, "body-part:8": shieldItemId }));
       await settle();
-      expect(handnessOfItem.mock.calls.map(call => call[0])).toEqual([shieldItemId]);
-      expect(texts(sounds)[0]).toMatch(new RegExp(`; attack voice skill-anim-hand-slot-undecoded:${shieldItemId},${servedHandnessOneItemId}$`));
-      expect(mixer.release).toHaveBeenCalledWith(voiceKey);
-      expect(loadedCatalogKeys).toEqual(["character:0", "character:0:attack-voice:0"]);
+      expect(handnessOfItem.mock.calls.map(call => call[0])).toEqual([servedHandnessOneItemId, shieldItemId]);
+      expect(texts(sounds)[0]).toMatch(/; attack voice group 1: actor-sounds:character:0:attack-voice:1 loaded$/);
     });
 
     it("loads attack voice group 1 for the sword in the right hand beside a handness 0 shield in the left, as eq1-q1 shows", async () => {

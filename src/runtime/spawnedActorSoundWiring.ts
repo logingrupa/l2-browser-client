@@ -1,4 +1,5 @@
 import type { ActorClipListing } from "../animation/actorClipPlayback";
+import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import {
@@ -6,6 +7,7 @@ import {
 } from "../assets/native/nativeCatalogIndex";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
+import { weaponTypePawnOfEntityKind } from "../assets/native/nativeWeaponAnimType";
 import type { NativeCombatAudioBundle } from "../audio/loadNativeCombatAudio";
 import { nativePawnSoundLedger } from "../audio/nativePawnSounds";
 import {
@@ -44,6 +46,7 @@ export interface SpawnedActorSoundsOptions {
   readonly handnessOfItem: WeaponHandnessOfItem;
   readonly clipEvents: (entityId: string) => readonly ActorClipEvent[] | null;
   readonly clipClock: (entityId: string) => NativeActorClock | null;
+  readonly meleeAttackActionOf: (entityId: string) => MeleeAttackActionState | null;
   readonly location: (entityId: string) => WorldAudioVector | null;
   readonly listener: () => WorldAudioVector | null;
   readonly signal: AbortSignal;
@@ -140,8 +143,9 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     const entity = entities.get(entityId);
     if (!entity) return null;
     const sounds = soundsByEntity.get(entityId);
-    if (!sounds) return { entity, sounds: null, attackVoice: null, weaponType: null };
-    return { entity, sounds: sounds.sounds, attackVoice: combatAttackVoiceOf(sounds), weaponType: sounds.weaponTypeFollower?.current() ?? null };
+    const meleeAttackAction = options.meleeAttackActionOf(entityId);
+    if (!sounds) return { entity, sounds: null, attackVoice: null, weaponType: null, meleeAttackAction };
+    return { entity, sounds: sounds.sounds, attackVoice: combatAttackVoiceOf(sounds), weaponType: sounds.weaponTypeFollower?.current() ?? null, meleeAttackAction };
   };
   const combat = createSpawnedActorCombatSounds({ mixer, pawnSounds, appRand: options.appRand, actor: combatActor,
     clipEvents: options.clipEvents, clipClock: options.clipClock, location: options.location, listener: options.listener });
@@ -193,7 +197,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
   const followAttackVoiceGroup = (sounds: EntityActorSounds, entity: WorldEntity) => {
     const characterTemplateIndex = entity.characterTemplateIndex;
     if (characterTemplateIndex === undefined) return;
-    sounds.weaponTypeFollower ??= createEquippedWeaponAnimTypeFollower(options.handnessOfItem, attackVoiceGroupFailedReason,
+    sounds.weaponTypeFollower ??= createEquippedWeaponAnimTypeFollower(options.handnessOfItem, attackVoiceGroupFailedReason, weaponTypePawnOfEntityKind(entity.kind),
       weaponType => applyWeaponType(sounds, characterTemplateIndex, weaponType));
     if (sounds.weaponTypeFollower.follow(entity.equipment)) notify();
   };

@@ -29,7 +29,11 @@ export const attackPlayRateSource = "Melee 0x10631a78: r = pawn +0x6b0 x GetAtk0
   + "float 1.1), 0.1 / r (double 0x108a01b0, float 0.1), no loop); bow 0x10630f56 and the throw attack: PlayAnim(0, clip, r, 0.2 / r (double "
   + `0x108a0530, float 0.2)) (${attackRateAnswers} q4.json 67342a65). The live sword attacks with +0x6b0 1 played rate 0.91663 and tween 0.12000, `
   + "with +0x6b0 1.2 rate 1.09996 and tween 0.10000, and the bow rate 1.1111 and tween 0.18000 (q6.json 147189e0, attacks.json 0a521a91); the "
-  + "2026-12-27 0.978 was channel +0x14, the last frame position 1 - 1/46, not a rate.";
+  + "2026-12-27 0.978 was channel +0x14, the last frame position 1 - 1/46, not a rate. With +0x6b0 1.2 the NPCs 20001 and 30001 played rate 1.32 "
+  + "and tween 0.08333 (Atk0NAnimRate 0 read as 1), the bow of NPC 20301 rate 1.8 and tween 0.1111 (Atk01AnimRate[5] 1.5) and the throw of NPC 20296 "
+  + "rate 1.44 and tween 0.13889 (Atk01AnimRate[6] 1.2), neither with the 1.1; all 1,092 NPC pawn classes derive directly from LineagePawn, whose 24 "
+  + "attack rate slots are 0, so a slot without its own .int row stays 0 and plays at 1 (rea-deliveries/20261230-npc-attacks-rw5, manifest 9d717dde, "
+  + "q1.json 1f8a96c3, q3.json 9dd21350, q4.json 64a70d7b, q7.json 0bcd8b4e).";
 
 export type AttackPlayAnimPacing =
   | { readonly status: "served"; readonly attackRate: number; readonly rate: number; readonly tweenSeconds: number }

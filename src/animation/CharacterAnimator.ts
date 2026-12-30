@@ -2,10 +2,12 @@ import type { AnimationState } from "../world/worldTypes";
 
 export interface CharacterAnimationDriver {
   readonly playback?: CharacterPlayback;
-  setState(state: AnimationState, retrigger?: boolean): void;
+  setState(state: AnimationState, retrigger?: boolean): AnimationState;
   update(deltaTimeSeconds: number): void;
   dispose(): void;
 }
+
+export const motionlessCharacterAnimationDriver: CharacterAnimationDriver = { setState: state => state, update() {}, dispose() {} };
 
 export interface CharacterPlayback {
   readonly activeClip: string;
@@ -28,8 +30,7 @@ export class CharacterAnimator {
 
   setState(state: AnimationState, retrigger = false): void {
     if (this.isDisposed || (this.currentState === state && !retrigger)) return;
-    this.currentState = state;
-    this.driver.setState(state, retrigger);
+    this.currentState = this.driver.setState(state, retrigger);
   }
 
   update(deltaTimeSeconds: number): void {
@@ -47,7 +48,7 @@ export class CharacterAnimator {
     }
     this.driver.dispose();
     this.driver = driver;
-    this.driver.setState(this.currentState);
+    this.currentState = this.driver.setState(this.currentState);
   }
 
   dispose(): void {

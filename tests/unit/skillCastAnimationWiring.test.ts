@@ -15,7 +15,7 @@ import {
 const liveCapturePlayAnimRate = 1.0492424965;
 
 describe("skill cast animation wiring", () => {
-  it("plays SpAtk01_1HS_MFighter at MagicSpeed after the 0.2 s first-slice tween, followed by the looped wait_1HS_MFighter at tween 0.2", async () => {
+  it("plays SpAtk01_1HS_MFighter at MagicSpeed after the 0.2 s first-slice tween", async () => {
     const { wiring, play, emit, stages } = wireWith({ "body-part:7": 7826 });
     emit(powerStrikeCast);
     await settle();
@@ -23,21 +23,21 @@ describe("skill cast animation wiring", () => {
     const [casterId, clip, request] = play.mock.calls[0]!;
     expect([casterId, clip]).toEqual([localPlayerId, "SpAtk01_1HS_MFighter"]);
     expect(Math.fround(request!.rate)).toBe(Math.fround(liveCapturePlayAnimRate));
-    expect(request).toMatchObject({ tweenSeconds: Math.fround(.2), loop: false, followedBy: { clip: "Wait_1HS_MFighter", rate: 1, tweenSeconds: Math.fround(.2) } });
+    expect(request).toEqual({ rate: request!.rate, tweenSeconds: Math.fround(.2), loop: false });
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 1, skill: "3:1", token: "S",
-      selection: { status: "selected", slices: [{ status: "bound", clip: "SpAtk01_1HS_MFighter" }], postWait: { status: "selected", clip: "Wait_1HS_MFighter" } },
+      selection: { status: "selected", slices: [{ status: "bound", clip: "SpAtk01_1HS_MFighter" }] },
       schedule: { status: "scheduled", channel: 0, slices: [{ clip: "SpAtk01_1HS_MFighter", loop: false }], transitions: [{ kind: "init", atSeconds: 0 }] } });
     expect(wiring.inspection().selection).not.toHaveProperty("playbackRateGap");
     expect(stages().map(transition => transition.kind)).toEqual(["init"]);
     expect(wiring.inspection().schedule).toMatchObject({ gaps: expect.arrayContaining(["skill-cast-magic-timer-assumed-nonzero:Q8-live-capture"]) });
   });
 
-  it("still selects SpAtk01_1HS_MFighter and Wait_1HS_MFighter when a head armor is worn beside the handness 1 weapon", async () => {
+  it("still selects SpAtk01_1HS_MFighter when a head armor is worn beside the handness 1 weapon", async () => {
     const { wiring, play, emit } = wireWith({ "body-part:6": 26, "body-part:7": 7826 });
     emit(powerStrikeCast);
     await settle();
     expect(play.mock.calls[0]![1]).toBe("SpAtk01_1HS_MFighter");
-    expect(wiring.inspection().selection).toMatchObject({ status: "selected", weaponTypeName: "WT_1HS", postWait: { status: "selected", clip: "Wait_1HS_MFighter" } });
+    expect(wiring.inspection().selection).toMatchObject({ status: "selected", weaponTypeName: "WT_1HS" });
   });
 
   it("emits the shot stage on the update in which the caster clip crosses the AttackShot, then ends at AniDues and not on clip completion", async () => {

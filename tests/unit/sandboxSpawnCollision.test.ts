@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NativeCatalogIndex, NativeCatalogLookup, NativeCatalogRecord } from "../../src/assets/native/nativeCatalogIndex";
 import { sandboxSpawnCollision } from "../../src/runtime/sandboxSpawnCollision";
-import { createSpawnedCharacterEntity, createSpawnedNpcEntity } from "../../src/world/sandboxCommands";
+import { createSpawnedCharacterEntity, createSpawnedNpcEntity } from "../../src/world/sandboxSpawnedEntities";
 import type { WorldEntity } from "../../src/world/worldTypes";
 
 const convertedRecords = new Map<string, NativeCatalogRecord>([
@@ -25,14 +25,14 @@ const position = { x: 0, y: 0, z: 0 };
 
 describe("sandbox spawn collision from the class defaults the runtime already holds", () => {
   it("reads an NPC cylinder through its catalog profile and a character cylinder through its player profile", () => {
-    expect(resolve(createSpawnedNpcEntity(21622, 1, position, null))).toEqual({ radius: 30, height: 36 });
-    expect(resolve(createSpawnedCharacterEntity(0, 1, position))).toEqual({ radius: 9, height: 23 });
+    expect(resolve(createSpawnedNpcEntity({ type: "spawn-npc", npcId: 21622 }, 1, position, null))).toEqual({ radius: 30, height: 36 });
+    expect(resolve(createSpawnedCharacterEntity({ type: "spawn-character", characterTemplateIndex: 0 }, 1, position))).toEqual({ radius: 9, height: 23 });
   });
 
   it("leaves the cylinder unresolved for an unconverted id, an unserved profile and an entity without catalog ids", () => {
-    expect(resolve(createSpawnedNpcEntity(12345, 1, position, null))).toBeNull();
-    expect(resolve(createSpawnedNpcEntity(30000, 1, position, null))).toBeNull();
-    expect(resolve(createSpawnedCharacterEntity(7, 1, position))).toBeNull();
+    expect(resolve(createSpawnedNpcEntity({ type: "spawn-npc", npcId: 12345 }, 1, position, null))).toBeNull();
+    expect(resolve(createSpawnedNpcEntity({ type: "spawn-npc", npcId: 30000 }, 1, position, null))).toBeNull();
+    expect(resolve(createSpawnedCharacterEntity({ type: "spawn-character", characterTemplateIndex: 7 }, 1, position))).toBeNull();
     expect(resolve({ id: "bare", kind: "npc", displayName: "bare", position, orientationRadians: 0, health: 1, maximumHealth: 1, animation: "idle" })).toBeNull();
     const appearanceOnly: WorldEntity = { id: "appearance-only", kind: "monster", displayName: "appearance only", appearanceId: "native-npc:21622",
       position, orientationRadians: 0, health: 100, maximumHealth: 100, animation: "idle" };

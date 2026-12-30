@@ -1,5 +1,5 @@
 import { moveMultiplierUnservedGapName } from "../scene/world/movement/core/pawnVelocity";
-import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
+import { npcAnimationFamiliesUnservedGap } from "../assets/native/npcAnimationFamilyGapNames";
 import { throwAttackEndAnswers } from "./meleeAttackAction";
 
 export interface PawnLocomotionNamedGap {
@@ -8,6 +8,7 @@ export interface PawnLocomotionNamedGap {
 }
 
 const runWaitAnswers = "rea-in/20261204-run-wait-rw1 (manifest 812a0cb7, Engine.dll 4dd2f63c)";
+export const npcLocomotionAnswers = "rea-deliveries/20261230-npc-locomotion-rw4 (manifest 29b39aa9, Engine.dll 4dd2f63c)";
 export const runWalkRateAnswers = "rea-deliveries/20261228-run-wait-rw2 (manifest e03ef9fe, Engine.dll 4dd2f63c)";
 
 export const pawnWeaponTypeUnreadGap: PawnLocomotionNamedGap = { name: "pawn-weapon-type-unread", detail: "Every ordinary ground clip is a "
@@ -23,11 +24,10 @@ export function locomotionFamiliesUnavailableGap(reason: string): PawnLocomotion
     + "families, so the selection plays nothing and channel 0 keeps its current clip." };
 }
 
-export const constructionClipProfileWaitIndexZeroGap: PawnLocomotionNamedGap = { name: "pawn-construction-clip-profile-wait-index-zero",
+export const constructionClipUntracedGap: PawnLocomotionNamedGap = { name: "pawn-construction-clip-untraced",
   detail: "From construction until UpdateMovementAnimation selects the clip channel 0 holds or plays another, or an attack, skill, preview or death "
-    + "clip takes channel 0, channel 0 holds the served player profile's idle alias. "
-    + "The profile binds that alias to WaitAnimName[0], the hand family (aliasEvidence key WaitAnimName[0], APawn::GetWaitAnimName 0x103416e0), "
-    + "not to WaitAnimName[CurWeaponType]; what channel 0 holds when a pawn is created before its weapon type is known is not traced." };
+    + "clip takes channel 0, channel 0 holds no clip, so the pawn shows its bind pose; what channel 0 holds when a pawn is created before its weapon "
+    + "type is known is not traced." };
 
 export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: moveMultiplierUnservedGapName, detail: "Every ordinary ground PlayAnim rate "
   + "multiplies pawn +0x6b4, which UserInfo copies from User +0x1c4 as a float (0x104973b0, 0x104964ff, 0x10435525; q3.json 09f3c723). No server has "
@@ -54,13 +54,10 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
   + `ThrowAttackProcess state 6 clears the action (${throwAttackEndAnswers} q1.json 02fd00aa), so the gate holds through the UpdateMovementAnimation `
   + "of the three ticks that run states 1, 4 and 6, the first being the update after the attack event, and the fourth tick's UpdateMovementAnimation "
   + "owns channel 0; a None sword name holds it through the first update only, whose SwordAttackProcess state 1 stops the action; an accepted "
-  + "attack that plays no clip for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next "
-  + "requested state, and a playable Atk01AnimName[6], whose ThrowAttackProcess path is read from code only, ends the gate on its last frame as a "
-  + "sword clip does." };
+  + "attack whose action stays untraced (a None bow name or an unresolved weapon type) still holds the gate until the next requested state, and a "
+  + "played sword, bow or throw clip ends the gate on its last frame." };
 
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
-  { name: "pawn-run-rate-npc-scale-unported", detail: "GetRunAnimRate multiplies an NPC row float +0x58 when the pawn is an NPC (q3.json 09f3c723); "
-    + "only player pawns are ported." },
   { name: "pawn-run-rate-environment-speed-ratio-unported", detail: "GetRunAnimRate multiplies speed +0x1554 / +0x1550 when envType +0x778 is 1 "
     + "(q3.json 09f3c723); the environment type is not served." },
   { name: "pawn-run-start-walk-sequence-check-unported", detail: "The run start also passes at once when the pawn has no Walk[w] sequence "
@@ -80,17 +77,34 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "(+0x112c) in combat stance and SwimWaitAnimName[w] (+0x10ec) in pose 1, and UpdateMovementAnimation has separate swimming and physics 0x12 paths "
     + "(q1.json 0bbdaec3, q2.json cff6a3a7); a Run[w] or Walk[w] that replaces SwimAnimName[w] on channel 0 tweens 0.4 instead of 0.1 "
     + `(${runWalkRateAnswers} q4.json 55c00668). The client has no water physics, so the ground paths run and channel 0 never holds a swim clip.` },
-  { name: "pawn-locomotion-handness-above-one-undecoded", detail: "A hand item of weapongrp handness above 1 leaves CurWeaponType unresolved (03-30), "
-    + `except a sole handness 5 bow in the both-hands field, which gives WT_BOW 5 as bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (eq1-q1 d118bab8) `
-    + "through CharInfo class IDs, and the UserInfo (+0x94 = 1, object IDs) path was not run live; so channel 0 keeps its current clip." },
+  { name: "pawn-weapon-type-own-player-mode-unported", detail: "The own player's GetItemClassID 0x10482100 (User +0x94 = 1, inventory "
+    + "ids) lets a non-weapon through in the right slot, so GetAnimType 0x10485c10 then gives 0 unless a left weapon decides; read in code only "
+    + `(${npcLocomotionAnswers} q3.json eeaaceef). Every pawn here, the local player too, resolves CurWeaponType in class-id mode.` },
 ];
 
-export const spawnedNpcLocomotionUnportedGap: PawnLocomotionNamedGap = { name: "pawn-locomotion-spawned-pawns-unported", detail: "The local player "
-  + "and spawned characters run UpdateMovementAnimation; a spawned NPC does not, so it keeps its profile clips." };
+export const npcAnimationFamiliesUnservedNamedGap: PawnLocomotionNamedGap = { name: npcAnimationFamiliesUnservedGap, detail: "The served NPC "
+  + "profile binds no animationFamilyClips, so UpdateMovementAnimation selects no clip for it and channel 0 stays empty: the NPC shows its bind pose." };
 
-export const charInfoRunByteUntracedGap: PawnLocomotionNamedGap = { name: "pawn-charinfo-run-byte-untraced", detail: "CharInfo carries the run byte "
-  + "that sets moveByte, which picks the walk or run gait of a remote pawn (asked in RW-2 q3); no server sends it, so a spawned character moves on "
-  + "the gait its entity carries." };
+export const npcSpeedUnservedGap: PawnLocomotionNamedGap = { name: "pawn-npc-speed-unserved", detail: "GetRunAnimRate 0x1061fe20 and "
+  + "GetWalkAnimRate 0x1061fd60 multiply the npcgrp npc_speed (+0x58) of the row keyed by NpcClassID +0x69c, the NpcInfo id minus 1,000,000, when "
+  + `bNpc is set and the row's npc_speed is not 0 (${runWaitAnswers} q3.json 09f3c723; ${runWalkRateAnswers} q3.json adbb3110; `
+  + `${npcLocomotionAnswers} q4.json d05dedde). This NPC's npc_speed read found no served npcgrp table (the npcSpeed row names why), so its run and `
+  + "walk clips play without it." };
+
+export const npcSpeedNpcIdAbsentGap: PawnLocomotionNamedGap = { name: "pawn-npc-speed-npc-id-absent", detail: "GetRunAnimRate 0x1061fe20 and "
+  + "GetWalkAnimRate 0x1061fd60 key the npcgrp npc_speed row by NpcClassID +0x69c, the NpcInfo id minus 1,000,000 "
+  + `(${npcLocomotionAnswers} q4.json d05dedde). This NPC spawned without an npcId, so no npcgrp row is read and its run and walk clips play at `
+  + "their source rate." };
+
+export const npcSpeedUnreadInput = "pawn-npc-speed-unread";
+
+const spawnMoveTypeUnservedDetail = "The second NpcInfo or CharInfo byte sets MoveType, 1 run and 0 walk, only when the packet creates the pawn "
+  + `(0x1049547c, 0x1049652a; ${runWalkRateAnswers} q3.json adbb3110); later changes come through OnChangeMoveType 0x10489080. This spawn carried no `
+  + "MoveType, so a moving tick keeps channel 0's clip until a change-move-type arrives.";
+
+export const npcSpawnMoveTypeUnservedGap: PawnLocomotionNamedGap = { name: "npc-spawn-move-type-unserved", detail: spawnMoveTypeUnservedDetail };
+export const characterSpawnMoveTypeUnservedGap: PawnLocomotionNamedGap = { name: "character-spawn-move-type-unserved",
+  detail: spawnMoveTypeUnservedDetail };
 
 const groundSpeedAnswers = "rea-deliveries/20261228-ground-speed-spd1 (manifest 5011f8c7, Engine.dll 4dd2f63c)";
 

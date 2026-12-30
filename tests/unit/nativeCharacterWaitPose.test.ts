@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -15,12 +16,13 @@ import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisual
 import { waitPoseRw2 } from "../fixtures/waitPoseRw2Fixture";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
-  servedMFighterRunAndWaitReferences,
+  servedMFighterMeleeAttackReferences, servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
+import { bareHandedMeleeAttack } from "./support/nativeVisualPawnLocomotionFixture";
 
 const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
-  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences]));
-const servedClips = ["Wait_Hand_MFighter", "Run_Hand_MFighter", "Walk_Hand_MFighter", "AtkWait_Hand_MFighter",
+  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences, ...servedMFighterMeleeAttackReferences]));
+const servedClips = ["Wait_Hand_MFighter", "Run_Hand_MFighter", "Walk_Hand_MFighter", "AtkWait_Hand_MFighter", "Atk01_Hand_MFighter",
   ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
@@ -31,11 +33,11 @@ describe("wait pose transitions on the local player's native character", () => {
   let cueStarts: (string | null)[];
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); cueStarts = []; clipPreview = createNativeClipPreviewHub();
-    locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedWaitPosePackage,
+    locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage),
       weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
     const cueRecorder = { bindActor: () => ({ start: (clock: NativeActorClock) => { cueStarts.push(clock.clip); }, advance() {}, dispose() {} }) };
     visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedClips }),
-      clips: nativeVisualClips, localPlayerLocomotion: locomotion }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
+      localPlayerAnimationOwners: { locomotion, meleeAttack: bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage)) } }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
     cueRecorder, clipPreview)(scene, localPlayer);
     await visual.ready;
   });
@@ -71,7 +73,7 @@ describe("wait pose transitions on the local player's native character", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.revive.clip, frame: 0, looping: false });
     visual.animation.update(secondsPastTweenedFixtureClip);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.reviveWait.clip, frame: 0, looping: true });
-    expect(cueStarts).toEqual(["Native_Wait", "Wait_Hand_MFighter", waitPoseRw2.die.clip, waitPoseRw2.deathWait.clip, waitPoseRw2.revive.clip,
+    expect(cueStarts).toEqual(["Wait_Hand_MFighter", waitPoseRw2.die.clip, waitPoseRw2.deathWait.clip, waitPoseRw2.revive.clip,
       waitPoseRw2.reviveWait.clip]);
   });
 
@@ -100,11 +102,11 @@ describe("wait pose transitions on the local player's native character", () => {
   });
 
   it("retires the construction clip gap when the death clip is the first clip that takes channel 0", () => {
-    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("pawn-construction-clip-profile-wait-index-zero");
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("pawn-construction-clip-untraced");
     locomotion.die();
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.die.clip, looping: false });
-    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-untraced");
   });
 
   it("ends an attack clip and a previewed clip through AnimEnd, so the sitting pawn's PlayWaiting returns to SitWait", () => {
@@ -113,13 +115,14 @@ describe("wait pose transitions on the local player's native character", () => {
     visual.animation.update(0);
     visual.animation.update(secondsPastTweenedFixtureClip);
     visual.animation.setState("attack");
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", looping: false });
     expect(locomotion.inspection().waitPose.updateMovementAnimType).toBe(0);
     visual.animation.update(secondsPastTweenedFixtureClip);
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.sitWait.clip, frame: 0, looping: true });
     visual.animation.setState("idle");
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false,
-      followedBy: { clip: "Wait_Hand_MFighter", rate: 1, tweenSeconds: 0 } })).toBeNull();
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
     visual.animation.update(secondsPastTweenedFixtureClip);
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.sitWait.clip, frame: 0, looping: true });
@@ -134,7 +137,7 @@ describe("wait pose transitions on the local player's native character", () => {
     visual.animation.setState("attack");
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null }))
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false }))
       .toBe("Revive the character to preview its clips.");
     visual.animation.setState("run");
     visual.animation.update(.1);
@@ -142,6 +145,6 @@ describe("wait pose transitions on the local player's native character", () => {
     locomotion.revive();
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.revive.clip, looping: false });
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null })).toBeNull();
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
   });
 });

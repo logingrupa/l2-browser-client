@@ -18,12 +18,20 @@ export interface PawnMovementAnimationRates {
   readonly poseTransition: PawnAnimationRate;
 }
 
-interface RateFactor {
+export interface PawnAnimationRateFactor {
   readonly input: string;
+  readonly label: string;
   readonly value: number | null;
 }
 
-function productOfServedFactors(factors: readonly RateFactor[]): PawnAnimationRate {
+export type PawnMovementAnimationRateFactors = Readonly<Record<keyof PawnMovementAnimationRates, readonly PawnAnimationRateFactor[]>>;
+
+const runAnimRateFactorLabel = "RunAnimRate[w] +0x1180";
+const walkAnimRateFactorLabel = "WalkAnimRate[w] +0x1160";
+export const npcSpeedFactorLabel = "npc_speed +0x58";
+const moveMultiplierFactorLabel = "moveMultiplier +0x6b4";
+
+function productOfServedFactors(factors: readonly PawnAnimationRateFactor[]): PawnAnimationRate {
   const missingInputs = factors.flatMap(factor => factor.value === null ? [factor.input] : []);
   const servedValues = factors.flatMap(factor => factor.value === null ? [] : [factor.value]);
   if (missingInputs.length > 0) return { status: "unserved", missingInputs };
@@ -35,19 +43,30 @@ interface AuthoredMovementAnimationRates {
   readonly walk: number | null;
 }
 
-function getterRateFactor(input: string, authoredRate: number | null): RateFactor {
-  return { input, value: authoredRate === null ? null : animationRateReadByGetter(authoredRate) };
+function getterRateFactor(input: string, label: string, authoredRate: number | null): PawnAnimationRateFactor {
+  return { input, label, value: authoredRate === null ? null : animationRateReadByGetter(authoredRate) };
 }
 
-export function pawnMovementAnimationRates(moveMultiplier: number | null, authored: AuthoredMovementAnimationRates): PawnMovementAnimationRates {
-  const movement: RateFactor = { input: moveMultiplierUnservedGap.name, value: moveMultiplier };
+export function pawnMovementAnimationRateFactors(moveMultiplier: number | null, authored: AuthoredMovementAnimationRates,
+  npcSpeed: PawnAnimationRateFactor | null): PawnMovementAnimationRateFactors {
+  const movement: PawnAnimationRateFactor = { input: moveMultiplierUnservedGap.name, label: moveMultiplierFactorLabel, value: moveMultiplier };
+  const npcSpeedFactors = npcSpeed === null ? [] : [npcSpeed];
   return {
-    run: productOfServedFactors([getterRateFactor(runAnimRateUnservedGap.name, authored.run), movement]),
-    walk: productOfServedFactors([getterRateFactor(walkAnimRateUnservedGap.name, authored.walk), movement]),
-    wait: productOfServedFactors([movement]),
-    turn: productOfServedFactors([movement]),
-    poseTransition: productOfServedFactors([movement]),
+    run: [getterRateFactor(runAnimRateUnservedGap.name, runAnimRateFactorLabel, authored.run), ...npcSpeedFactors, movement],
+    walk: [getterRateFactor(walkAnimRateUnservedGap.name, walkAnimRateFactorLabel, authored.walk), ...npcSpeedFactors, movement],
+    wait: [movement],
+    turn: [movement],
+    poseTransition: [movement],
   };
+}
+
+export function pawnMovementAnimationRatesOfFactors(factors: PawnMovementAnimationRateFactors): PawnMovementAnimationRates {
+  return { run: productOfServedFactors(factors.run), walk: productOfServedFactors(factors.walk), wait: productOfServedFactors(factors.wait),
+    turn: productOfServedFactors(factors.turn), poseTransition: productOfServedFactors(factors.poseTransition) };
+}
+
+export function pawnAnimationRateFactorsText(factors: readonly PawnAnimationRateFactor[]): string {
+  return factors.map(factor => factor.value === null ? `${factor.label} missing (${factor.input})` : `${factor.label} ${factor.value}`).join(" × ");
 }
 
 export function pacingAtRate(rate: PawnAnimationRate, tweenSeconds: number): ActorClipPacing {

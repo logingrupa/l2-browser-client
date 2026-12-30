@@ -47,10 +47,6 @@ function walkSequence(weaponType: number, families: NativeAnimationFamilyClips):
   return pawnPlayAnimSequenceOfKey(families, `${walkAnimationField}[${weaponType}]`, walkAnimationReasonPrefix);
 }
 
-export function standingWaitSequence(weaponType: number, families: NativeAnimationFamilyClips, reasonPrefix: string): PawnPlayAnimSequence {
-  return pawnPlayAnimSequenceOfKey(families, `${waitAnimationField}[${weaponType}]`, reasonPrefix);
-}
-
 export function selectWeaponTypeSequence(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string, reasonPrefix: string,
   sequenceOf: (weaponType: number, families: NativeAnimationFamilyClips) => PawnPlayAnimSequence): PawnLocomotionAnimationChoice {
   const current = readCurrentWeaponTypeFamilies(weaponType, families, reasonPrefix);

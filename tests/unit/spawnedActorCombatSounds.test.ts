@@ -6,7 +6,7 @@ import { attackHitBranch } from "../../src/audio/spawnedActorCombatRoutes";
 import { createSpawnedActorCombatSounds, type SkillCastEvent } from "../../src/audio/spawnedActorCombatSounds";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
-  servedOneHandedAttackClip, servedOneHandedAttackEvents, servedOneHandedAttackVoiceSeconds, soundSet } from "./support/spawnedActorCombatScene";
+  servedOneHandedAttackClip, servedOneHandedAttackEvents, servedOneHandedAttackVoiceSeconds, soundSet, swordAttackPlayingClip } from "./support/spawnedActorCombatScene";
 import { servedAttackShot167Record } from "./support/servedSpecialAttackClipFixture";
 import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
@@ -107,7 +107,7 @@ describe("player combat sounds on a supplied attack", () => {
     expect(scene.records()).toHaveLength(1);
     const inspection = scene.combat.inspection();
     expect(inspection.verifiedSilentRoutes.map(route => route.name)).toEqual(["attack-miss-no-impact-sound", "skill-shot-plays-no-hit-sound",
-      "targeted-skill-cast-stops-pending-attack"]);
+      "targeted-skill-cast-stops-pending-attack", "attack-shot-outside-sword-action", "attack-item-outside-sword-or-bow-action"]);
     const stopDetail = inspection.verifiedSilentRoutes.find(route => route.name === "targeted-skill-cast-stops-pending-attack")?.detail;
     expect(stopDetail).toContain("q1.json cea2cd37, manifest 1af05ad0");
     expect(stopDetail).toContain("NActionStop(caster) at 0x1049c848 before SetMagicInfo");
@@ -273,25 +273,27 @@ describe("player combat sounds on a supplied attack", () => {
     const withEmptySlot = { ...fighterBundle, selections: [{ ...fighterBundle.selections[0]!, roles: { ...fighterBundle.selections[0]!.roles,
       attackItem: soundSet("fighter", "chargrp", "attack_sound", ["ItemSound.fist_1"], 3) } }] };
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice: () => null, stopOwner() {} }, pawnSounds: scene.pawnSounds, appRand: () => 3,
-      actor: entityId => entityId === "local-player" ? { entity: scene.fighter, sounds: { bundleId: withEmptySlot.id, bundle: withEmptySlot, reason: null }, attackVoice: null, weaponType: null } : null,
+      actor: entityId => entityId === "local-player" ? { entity: scene.fighter, sounds: { bundleId: withEmptySlot.id, bundle: withEmptySlot, reason: null }, attackVoice: null, weaponType: null,
+        meleeAttackAction: swordAttackPlayingClip(attackClip) } : entityId === scene.target.id ? { entity: scene.target, sounds: null, attackVoice: null, weaponType: null,
+        meleeAttackAction: null } : null,
       clipEvents: () => fighterAttackEvents, clipClock: () => ({ clip: attackClip, mode: "once", elapsedSeconds: .37, durationSeconds: 43 / 30, playing: true, completed: false }),
       location: () => null, listener: () => null });
-    combat.recordAttack({ type: "attack", attackerId: "local-player", targetId: "npc-20001-1", flags: 0x80, soulshot: false });
+    combat.recordAttack({ type: "attack", attackerId: "local-player", targetId: scene.target.id, flags: 0x80, soulshot: false });
     combat.update();
     expect(combat.inspection().recent.find(record => record.role === "attackItem")?.detail).toBe("chargrp.attack_sound[4/4] is an unadmitted original slot");
   });
 
-  it("lists the attackItem of an attacker with an undecoded hand slot item and the undecoded defense armor slot of a target in a chest item", () => {
+  it("lists the attackItem of an attacker whose hand slot item has an unread weapon type and the undecoded defense armor slot of a target in a chest item", () => {
     const scene = combatScene({ draws: [0, 0, 0, 0], fighter: { equipment: { "body-part:7": 2369 } },
       target: baseEntity("character-0-2", { characterTemplateIndex: 0, equipment: { "body-part:10": 1101 } }) });
     scene.attack(0);
     scene.advanceTo(.5);
     expect(scene.records().map(([role, outcome, detail]) => [role, outcome, outcome === "played" ? "" : detail])).toEqual([
-      ["attackVoice", "played", ""], ["attackItem", "listed", "attack-item-hand-slot-undecoded:2369"],
+      ["attackVoice", "played", ""], ["attackItem", "listed", "attack-item-weapon-type-unread:2369"],
       ["defense", "listed", "defense-armor-slot-undecoded:1101"], ["damage", "played", ""]]);
   });
 
-  it("lists the unbuilt weapongrp attackItem bundle of an attacker whose hand items decode to a weapon type, WT_BOW included, and the hand slot ids while they do not", () => {
+  it("lists the unbuilt weapongrp attackItem bundle of an attacker whose hand items decode to a weapon type, WT_BOW included, and the hand slot ids with the reason while the weapon type is unread or unresolved", () => {
     const records = (fighterWeaponType: WeaponAnimTypeRead | undefined, equipment: NonNullable<WorldEntity["equipment"]> = { "body-part:7": servedHandnessOneItemId }) => {
       const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment },
         ...(fighterWeaponType ? { fighterWeaponType } : {}) });
@@ -302,9 +304,9 @@ describe("player combat sounds on a supplied attack", () => {
     expect(records({ status: "resolved", weaponType: 1 })).toEqual([["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"]]);
     expect(records({ status: "resolved", weaponType: liveCaptures.bowWeaponType.weaponType }, { "body-part:14": liveCaptures.bowWeaponType.bowItemId }))
       .toEqual([["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"]]);
-    expect(records({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${servedHandnessOneItemId}` }))
-      .toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
-    expect(records(undefined)).toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
+    expect(records({ status: "unresolved", reason: "weapongrp-not-in-catalog" }))
+      .toEqual([["attackItem", "listed", `attack-item-weapon-type-unresolved:${servedHandnessOneItemId}:weapongrp-not-in-catalog`]]);
+    expect(records(undefined)).toEqual([["attackItem", "listed", `attack-item-weapon-type-unread:${servedHandnessOneItemId}`]]);
   });
 
   it("plays the chargrp fist attackItem of a bare-handed attacker wearing a body-part armor, because only hand slots 7, 8 and 14 hold a weapon", () => {

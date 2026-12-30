@@ -1,3 +1,4 @@
+import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify } from "../assets/native/nativeClipNotifies";
@@ -10,7 +11,7 @@ import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNative
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
-  appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
+  appRandPercentRange, attackHitBranch, attackItemOutsideSwordOrBowActionRoute, attackShotOutsideSwordActionRoute, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
   defenseSoundSettings, isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, skillCastDroppedAttackRoute,
   spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes, type CombatNamedRoute, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
@@ -33,6 +34,7 @@ export interface SpawnedActorCombatActor {
   readonly sounds: CombatActorBundle | null;
   readonly attackVoice: CombatActorBundle | null;
   readonly weaponType: WeaponAnimTypeRead | null;
+  readonly meleeAttackAction: MeleeAttackActionState | null;
 }
 
 export interface SpawnedActorCombatSoundRecord {
@@ -117,6 +119,25 @@ function settingsDetail(settings: CombatPlaySoundSettings): string {
   return `${settings.source}: Vol ${settings.volume}, Radius ${settings.radiusUnits}`;
 }
 
+function attackShotReachesActionAttack(action: MeleeAttackActionState | null): boolean {
+  return action?.process === "SwordAttackProcess" && action.attackState === 3 && action.attackShotCount !== 0;
+}
+
+function attackItemNotifyPlays(action: MeleeAttackActionState | null): boolean {
+  return action !== null && action.process !== "untraced" && (action.action === 1 || action.action === 2);
+}
+
+function meleeAttackActionReadText(action: MeleeAttackActionState | null): string {
+  if (action === null) return "no melee action read";
+  return action.process === "untraced" ? `action untraced (${action.reason})` : `${action.process} action ${action.action}`;
+}
+
+function attackItemWeaponDetail(weaponType: WeaponAnimTypeRead | null, handSlotItemIds: readonly number[]): string {
+  if (weaponType === null) return `attack-item-weapon-type-unread:${handSlotItemIds.join(",")}`;
+  if (weaponType.status === "unresolved") return `attack-item-weapon-type-unresolved:${handSlotItemIds.join(",")}:${weaponType.reason}`;
+  return "equipped-item-bundles-not-built:weapongrp/attackItem";
+}
+
 export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSoundsOptions): SpawnedActorCombatSounds {
   const { mixer, pawnSounds, appRand } = options;
   const pendingByAttacker = new Map<string, PendingAttack>(), soundingPawnIds = new Set<string>(), recent: SpawnedActorCombatSoundRecord[] = [];
@@ -164,12 +185,18 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   };
 
   const attackItemSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
-    const pawnId = attacker.entity.id;
+    const pawnId = attacker.entity.id, { targetId } = attempt.attack;
+    if (!attackItemNotifyPlays(attacker.meleeAttackAction)) {
+      remember(attempt, { role: "attackItem", pawnId, outcome: "skipped",
+        detail: `${attackItemOutsideSwordOrBowActionRoute.name}: ${meleeAttackActionReadText(attacker.meleeAttackAction)}` });
+      return;
+    }
+    if (options.actor(targetId) === null) {
+      remember(attempt, { role: "attackItem", pawnId, outcome: "skipped", detail: `${attackItemOutsideSwordOrBowActionRoute.name}: target ${targetId} absent` }); return;
+    }
     const handSlotItemIds = sortedEquippedHandSlotItemIds(attacker.entity.equipment);
     if (handSlotItemIds.length > 0) {
-      const detail = attacker.weaponType?.status === "resolved" ? "equipped-item-bundles-not-built:weapongrp/attackItem"
-        : `attack-item-hand-slot-undecoded:${handSlotItemIds.join(",")}`;
-      remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail }); return;
+      remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: attackItemWeaponDetail(attacker.weaponType, handSlotItemIds) }); return;
     }
     const bundle = loadedBundleOrReason(attacker.sounds, `actor-sounds-key-absent:${pawnId}`);
     if ("reason" in bundle) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: bundle.reason }); return; }
@@ -236,11 +263,17 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     damageSound(attempt, target, targetBundle);
   };
 
+  const attackShotSounds = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
+    if (attackShotReachesActionAttack(attacker.meleeAttackAction)) { hitSounds(attempt); return; }
+    remember(attempt, { role: "attack", pawnId: attacker.entity.id, outcome: "skipped",
+      detail: `${attackShotOutsideSwordActionRoute.name}: ${meleeAttackActionReadText(attacker.meleeAttackAction)}` });
+  };
+
   const fire = (pending: PendingAttack, attacker: SpawnedActorCombatActor, notify: AttackNotify, offsetSeconds: number) => {
     const attempt: CombatSoundAttempt = { attack: pending.attack, notify: notify.notify, offsetSeconds };
     if (notify.type === "AnimNotify_AttackItem") attackItemSound(attempt, attacker);
     else if (notify.type === "AnimNotify_AttackVoice") attackVoiceSound(attempt, attacker, notify);
-    else if (notify.type === attackShotNotifyType) hitSounds(attempt);
+    else if (notify.type === attackShotNotifyType) attackShotSounds(attempt, attacker);
   };
 
   const release = (entityId: string) => {

@@ -1,6 +1,7 @@
 import type { SourcePosition, WorldPosition } from "./sourceFrame";
 
-export type AnimationState = "idle" | "run" | "attack";
+export type SettableAnimationState = "idle" | "run";
+export type AnimationState = SettableAnimationState | "attack";
 export type LocomotionMode = "walk" | "run";
 export type SourceActionPreview = "special-attack";
 type EntityKind = "local-player" | "remote-player" | "monster" | "npc";
@@ -61,6 +62,7 @@ export type WorldEvent =
   | { readonly type: "change-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType; readonly position: SourcePosition }
   | { readonly type: "die"; readonly entityId: string }
   | { readonly type: "revive"; readonly entityId: string }
+  | { readonly type: "change-move-type"; readonly entityId: string; readonly mode: LocomotionMode }
   | { readonly type: "command-rejected"; readonly commandType: WorldCommand["type"]; readonly reason: string }
   | { readonly type: "server-time"; readonly gameMinutes: number }
   | { readonly type: "environment-ssq-info"; readonly first: number; readonly second: number }
@@ -81,23 +83,24 @@ export type WorldEvent =
   | { readonly type: "teleport"; readonly entityId: string; readonly position: SourcePosition };
 
 export type WorldCommand =
-  | { readonly type: "set-animation"; readonly animation: AnimationState; readonly entityId?: string }
+  | { readonly type: "set-animation"; readonly animation: SettableAnimationState; readonly entityId?: string }
   | { readonly type: "preview-action"; readonly action: SourceActionPreview; readonly targetId?: string }
   | { readonly type: "set-locomotion"; readonly mode: LocomotionMode }
   | { readonly type: "move-local"; readonly position: WorldPosition; readonly origin?: WorldPosition }
-  | { readonly type: "spawn-npc"; readonly npcId: number }
-  | { readonly type: "spawn-character"; readonly characterTemplateIndex: number }
+  | { readonly type: "spawn-npc"; readonly npcId: number; readonly rightHandItemId?: number; readonly leftHandItemId?: number; readonly locomotion?: LocomotionMode }
+  | { readonly type: "spawn-character"; readonly characterTemplateIndex: number; readonly locomotion?: LocomotionMode }
   | { readonly type: "play-clip"; readonly entityId: string; readonly clipName: string }
   | { readonly type: "despawn"; readonly entityId: string }
   | { readonly type: "set-paused"; readonly isPaused: boolean }
   | { readonly type: "equip-item"; readonly slot: BodyPartEquipmentSlot; readonly itemId: number | null; readonly entityId?: string }
   | { readonly type: "cast-skill"; readonly skillId: number; readonly level: number; readonly targetId?: string }
   | { readonly type: "set-health"; readonly entityId: string; readonly health: number }
-  | { readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
+  | { readonly type: "attack"; readonly attackerId?: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "set-auto-attack"; readonly active: boolean }
   | { readonly type: "set-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType }
   | { readonly type: "die"; readonly entityId: string }
   | { readonly type: "revive"; readonly entityId: string }
+  | { readonly type: "set-move-type"; readonly entityId: string; readonly mode: LocomotionMode }
   | { readonly type: "report-position"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "cannot-move"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  ACIS_HUMAN_FIGHTER_SPEED, NativeSliceAdapter, isNativeSliceAdapterWithSourcedSpeed, nativeSliceSpeedProfile, type NativeSliceSpeedProfile,
-} from "../../src/world/NativeSliceAdapter";
+import { NativeSliceAdapter, isNativeSliceAdapterWithSourcedSpeed } from "../../src/world/NativeSliceAdapter";
+import { ACIS_HUMAN_FIGHTER_SPEED, nativeSliceSpeedProfile, type NativeSliceSpeedProfile } from "../../src/world/nativeSliceSpeedProfile";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import { boxVolumeWorld, committedMoveTypes, floorSlab, pawnRules } from "../fixtures/movement/pawnWorldFixtures";

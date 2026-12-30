@@ -9,7 +9,7 @@ import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import { readTypedPayload } from "../../src/shared/typedPayload";
-import { ACIS_HUMAN_FIGHTER_SPEED } from "../../src/world/NativeSliceAdapter";
+import { ACIS_HUMAN_FIGHTER_SPEED } from "../../src/world/nativeSliceSpeedProfile";
 import type { SourcePosition } from "../../src/world/sourceFrame";
 import { committedMovementRules } from "../fixtures/movement/movementCollisionFixtures";
 import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";

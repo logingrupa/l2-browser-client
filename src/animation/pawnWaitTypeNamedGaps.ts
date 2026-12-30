@@ -1,4 +1,4 @@
-import { runWalkRateAnswers, type PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
+import { npcLocomotionAnswers, runWalkRateAnswers, type PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 import { nativeActionStopRw6Answers } from "./skillCastNativeActionStopGaps";
 
 export const waitPoseAnswers = `${runWalkRateAnswers} q2.json ebae235e, pose-sequence.json 1b0bf2a4, rw2-pose.jsonl de646388`;
@@ -45,11 +45,6 @@ const nActionStopSkillCastUnportedGap: PawnLocomotionNamedGap = { name: "pawn-na
   + "same call (wait pose blend not measured; none on MagicThrow or SpAtk) "
   + `(${sitDeathRw3Answers} q2.json e3d9cae9; ${nativeActionStopRw6Answers} q1, q2, q5, q9).` };
 
-export const spawnedPawnHandlerStopsUnportedGap: PawnLocomotionNamedGap = { name: "spawned-pawn-handler-stops-unported", detail: "OnChangeWaitType, "
-  + "past its same wait type check, and OnDie stop every pawn's movement through controller +0x320 (AController::StopMove 0x1056cdd0) and its "
-  + "action through NActionStop. A spawned pawn gets no move record and runs no OnAttack, so the port stops only the local player "
-  + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
-
 const remotePawnWaitTypeLocationSnapUnportedGap: PawnLocomotionNamedGap = { name: "remote-pawn-wait-type-location-snap-unported",
   detail: "OnChangeWaitType passes its location to AdjustPawnLocation 0x1048e300 before the same wait type check: another player's pawn that is "
     + "alive, more than 200 units from its feet in 3D and holds no reserved move points (+0x424 0) is moved there through FarMoveActor and placed on "
@@ -70,9 +65,12 @@ const sameAnimExceptionsUnportedGap: PawnLocomotionNamedGap = { name: "pawn-same
 const teleportWaitTypeWriteUntracedGap: PawnLocomotionNamedGap = { name: "pawn-teleport-wait-type-write-untraced", detail: "The teleport "
   + "handler writes WaitType 0 (0x1049b9ac); when and what it plays is not traced, so a teleport leaves WaitType alone." };
 
-export const npcMoveWhileDeadUntracedGap: PawnLocomotionNamedGap = { name: "npc-move-while-dead-untraced", detail: "CheckSameAnim 0x1062a250 "
-  + "skips NPCs (bNpc), so bSameAnim does not stop a dead NPC's UpdateMovementAnimation, and NPC locomotion is not ported: what a move does to a "
-  + `dead NPC is not traced (${sitDeathRw3Answers} q3.json 49298ae8).` };
+export const npcDeadTeleportFallUnportedGap: PawnLocomotionNamedGap = { name: "npc-dead-teleport-fall-unported", detail: "OnMoveToLocation "
+  + "0x104941f6 and the OnMoveToPawn, OnMoveToActor, OnMoveBackwardToLocation, OnFlyToLocation, OnValidateLocation, OnStopMove and AdjustPawnLocation "
+  + "handlers return on bDead, so a dead pawn's move never reaches its locomotion and the port drops it at the input; UpdateMovementAnimation has no "
+  + "bDead test on its moving path. OnTeleportToLocation 0x1049b7a0 has none either: it places a dead NPC 10 units above the sent point, the corpse "
+  + "falls on FallAnimName[w] or WaitAnimName[w] for about 0.12 s, then returns to DeathWait[w] (live on 20001 and 30001). No NPC teleport is "
+  + `served, so the fall is not ported (${npcLocomotionAnswers} q2.json b33b6a21).` };
 
 const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wait-type-unserved", detail: "NpcInfo 0x10495476 and CharInfo "
   + "0x10496521 write WaitType and only NpcInfo writes bDead (0x10495492); no entity field carries them yet, so every pawn spawns standing (WaitType "

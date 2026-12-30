@@ -14,7 +14,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 describe("equipped weapon anim type follower", () => {
   it("reads WT_HAND bare-handed and WT_1HS for a sole handness 1 weapon, once per hand slot change", async () => {
     const reads = vi.fn();
-    const follower = createEquippedWeaponAnimTypeFollower(handnessOneWeapon, "fixture-failed", reads);
+    const follower = createEquippedWeaponAnimTypeFollower(handnessOneWeapon, "fixture-failed", "player", reads);
     expect(follower.follow(undefined)).toBe(true);
     expect(follower.current()).toBeNull();
     await settle();
@@ -28,7 +28,7 @@ describe("equipped weapon anim type follower", () => {
 
   it("reads nothing again when only an armor slot changes beside the weapon", async () => {
     const reads = vi.fn();
-    const follower = createEquippedWeaponAnimTypeFollower(handnessOneWeapon, "fixture-failed", reads);
+    const follower = createEquippedWeaponAnimTypeFollower(handnessOneWeapon, "fixture-failed", "player", reads);
     follower.follow(oneHanded);
     await settle();
     expect(follower.follow({ ...oneHanded, "body-part:6": 26 })).toBe(false);
@@ -42,7 +42,7 @@ describe("equipped weapon anim type follower", () => {
     const slowThenFailing: WeaponHandnessOfItem = itemId => itemId === servedHandnessOneItemId
       ? new Promise(resolve => { releaseSlowRead = () => resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }); })
       : Promise.reject(new Error("weapongrp unavailable"));
-    const follower = createEquippedWeaponAnimTypeFollower(slowThenFailing, "fixture-failed");
+    const follower = createEquippedWeaponAnimTypeFollower(slowThenFailing, "fixture-failed", "player");
     follower.follow(oneHanded);
     follower.follow({ "body-part:7": 1 });
     await settle();
@@ -55,7 +55,7 @@ describe("equipped weapon anim type follower", () => {
   it("follows the spawned and updated equipment of one entity through the adapter until released", async () => {
     const listeners = new Set<(event: WorldEvent) => void>();
     const adapter = { subscribe: (listener: (event: WorldEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } };
-    const follower = createEquippedWeaponAnimTypeFollower(handnessOneWeapon, "fixture-failed");
+    const follower = createEquippedWeaponAnimTypeFollower(handnessOneWeapon, "fixture-failed", "player");
     const release = followEntityEquippedWeaponAnimType(adapter, [{ type: "spawn", entity: localPlayer, collision: null }], localPlayer.id, follower);
     await settle();
     expect(follower.current()).toEqual({ status: "resolved", weaponType: 0 });

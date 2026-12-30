@@ -4,14 +4,13 @@ import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { CharacterAnimator } from "../../src/animation/CharacterAnimator";
+import { CharacterAnimator, motionlessCharacterAnimationDriver } from "../../src/animation/CharacterAnimator";
 import type { CharacterVisual, CharacterVisualFactory } from "../../src/assets/CharacterVisual";
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { EntityRegistry } from "../../src/entities/EntityRegistry";
-import { nativeNpcStateClips } from "../../src/runtime/nativeNpcStateClips";
 import { createMissingAssetMarkerVisual, sandboxNpcVisualFactory, type SandboxAppearanceOfNpc } from "../../src/runtime/sandboxNpcVisual";
-import { createSpawnedNpcEntity } from "../../src/world/sandboxCommands";
+import { createSpawnedNpcEntity } from "../../src/world/sandboxSpawnedEntities";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { installMiniDom, type FakeElement, type MiniDom } from "./support/miniDom";
@@ -44,7 +43,7 @@ describe("sandbox NPC presentation through the catalog index", () => {
     return vi.fn<CharacterVisualFactory>((visualScene, entity) => {
       const root = new TransformNode(`entity:${entity.id}`, visualScene);
       MeshBuilder.CreateBox(`${entity.id}-body`, {}, visualScene).parent = root;
-      const animation = new CharacterAnimator({ setState() {}, update() {}, dispose() {} });
+      const animation = new CharacterAnimator(motionlessCharacterAnimationDriver);
       const visual: CharacterVisual = { root, animation, hasNativeModel: true, modelId: entity.appearanceId ?? null,
         bounds: { minimum: Vector3.Zero(), maximum: Vector3.One(), labelHeight: 1, selectionRadius: .5 },
         ready: Promise.resolve(), forwardDirection: null, missingAssetDiagnostic: null,
@@ -62,14 +61,14 @@ describe("sandbox NPC presentation through the catalog index", () => {
     dom.document.body.append(labels);
     const registry = new EntityRegistry(scene, adapter, labels as unknown as HTMLElement, () => {}, {
       createVisual: sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc) });
-    const spawnNpc = (npcId: number, sequence: number) => emit({ type: "spawn", entity: createSpawnedNpcEntity(npcId, sequence, { x: sequence, y: 0, z: 0 }, null), collision: null });
+    const spawnNpc = (npcId: number, sequence: number) => emit({ type: "spawn", entity: createSpawnedNpcEntity({ type: "spawn-npc", npcId: npcId }, sequence, { x: sequence, y: 0, z: 0 }, null), collision: null });
     const labelOf = (entityId: string) => labels.querySelector(`[data-entity-id="${entityId}"]`) as FakeElement;
     return { registry, spawnNpc, labelOf };
   }
 
   it("gives an ID absent from the index a marker with no meshes and a diagnostic", () => {
     const nativeFactory = nativeFactoryDouble();
-    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc)(scene, createSpawnedNpcEntity(12345, 1, { x: 0, y: 0, z: 0 }, null));
+    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc)(scene, createSpawnedNpcEntity({ type: "spawn-npc", npcId: 12345 }, 1, { x: 0, y: 0, z: 0 }, null));
     expect(nativeFactory).not.toHaveBeenCalled();
     expect(visual.root.getChildMeshes()).toHaveLength(0);
     expect(visual.missingAssetDiagnostic).toBe("npc:12345 not in catalog");
@@ -81,7 +80,7 @@ describe("sandbox NPC presentation through the catalog index", () => {
 
   it("gives an ID the coverage report marks as a gap a marker with the gap reason", () => {
     const nativeFactory = nativeFactoryDouble();
-    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc)(scene, createSpawnedNpcEntity(20001, 1, { x: 0, y: 0, z: 0 }, null));
+    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc)(scene, createSpawnedNpcEntity({ type: "spawn-npc", npcId: 20001 }, 1, { x: 0, y: 0, z: 0 }, null));
     expect(nativeFactory).not.toHaveBeenCalled();
     expect(visual.root.getChildMeshes()).toHaveLength(0);
     expect(visual.missingAssetDiagnostic).toBe("npc:20001 gap: skeletal-licensee-unsupported:123/30");
@@ -125,7 +124,7 @@ describe("sandbox NPC presentation through the catalog index", () => {
   it("shows the reason on the label and in the snapshot when a converted NPC model fails to load on spawn", async () => {
     const loadFailure = "Converted NPC model source differs from its profile mesh.";
     const nativeFactory = nativeCharacterFactory(new Map([["native-musveren", {
-      asset: () => Promise.reject(new Error(loadFailure)), clips: nativeNpcStateClips }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms);
+      asset: () => Promise.reject(new Error(loadFailure)), clips: {} }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms);
     const { registry, spawnNpc, labelOf } = registryWithSandboxFactory((visualScene, entity, onAssetStatus) =>
       entity.npcId === undefined ? nativeFactoryDouble()(visualScene, entity, onAssetStatus) : nativeFactory(visualScene, entity, onAssetStatus));
     spawnNpc(21622, 1);
@@ -144,14 +143,14 @@ describe("sandbox NPC presentation through the catalog index", () => {
   });
 
   it("marks a converted NPC whose model is not loaded in this sandbox instead of substituting a body", () => {
-    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactoryDouble(), appearanceOfNpc)(scene, createSpawnedNpcEntity(30001, 1, { x: 0, y: 0, z: 0 }, null));
+    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactoryDouble(), appearanceOfNpc)(scene, createSpawnedNpcEntity({ type: "spawn-npc", npcId: 30001 }, 1, { x: 0, y: 0, z: 0 }, null));
     expect(visual.missingAssetDiagnostic).toBe("npc:30001 converted but model unstaged:0 is not loaded in this sandbox");
     expect(visual.root.getChildMeshes()).toHaveLength(0);
     visual.dispose();
   });
 
   it("builds a marker whose ready promise is already settled, so a later spawn never re-blocks the startup barrier", async () => {
-    const marker = createMissingAssetMarkerVisual(scene, createSpawnedNpcEntity(7, 1, { x: 0, y: 0, z: 0 }, null), "npc:7 not in catalog");
+    const marker = createMissingAssetMarkerVisual(scene, createSpawnedNpcEntity({ type: "spawn-npc", npcId: 7 }, 1, { x: 0, y: 0, z: 0 }, null), "npc:7 not in catalog");
     const settlement = await Promise.race([marker.ready.then(() => "settled"), Promise.resolve().then(() => "pending")]);
     expect(settlement).toBe("settled");
     const { registry, spawnNpc } = registryWithSandboxFactory(nativeFactoryDouble());

@@ -7,7 +7,6 @@ import { createLocalPlayerAnimation } from "../../src/runtime/localPlayerAnimati
 import { followPawnLocomotionServerInputs, type ServerInputWaitTypeOutcome } from "../../src/runtime/pawnLocomotionServerInputs";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { PawnWaitType, WorldEvent } from "../../src/world/worldTypes";
-import { nativeVisualClips } from "../fixtures/nativeVisualFixture";
 import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
@@ -182,7 +181,7 @@ describe("skill cast native action stop from the local player animation's server
     const fighter = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
       ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences]));
     const localPlayer = createLocalPlayerAnimation({ fighter, playerProfile: servedCharacterZeroPlayerProfile,
-      configuredPlayer: { asset: fighter, clips: nativeVisualClips }, handnessOfItem: () => Promise.resolve({ status: "unlisted" }), actionCueCoverage: [],
+      configuredPlayer: { asset: fighter }, handnessOfItem: () => Promise.resolve({ status: "unlisted" }), actionCueCoverage: [],
       appRand: () => 0, runStartOf: () => npcRunsFromFirstTick });
     const calls: string[] = [], listeners: ((event: WorldEvent) => void)[] = [];
     vi.spyOn(localPlayer.meleeAttack, "stopNativeAction").mockImplementation(() => { calls.push("melee"); });

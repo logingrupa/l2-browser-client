@@ -1,13 +1,13 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 import { sandboxGreaterMusverenNpcId } from "../../../src/runtime/sandboxTargetNpc";
 import { sandboxStartRoute } from "../nativeSandboxRoute";
+import { fetchServedJson, servedCatalogPath } from "./servedSandboxRecords";
 
 export const sandboxWorldReadyTimeout = 240_000;
 export const sandboxCastNoteTimeout = 120_000;
 
 export interface SandboxSkillChoice { readonly skillId: number; readonly level: number; readonly key: string }
 
-const servedCatalogPath = "/l2/catalog.json";
 const integrationStoreRoot = "integration";
 
 interface ServedCombatAudioRecord { readonly id: string; readonly skillId?: unknown; readonly manifest?: unknown }
@@ -19,14 +19,8 @@ export function skipUnlessSharedOrIntegrationStore(heldRecords: string): void {
     `run without NATIVE_STORE_ROOT or with NATIVE_STORE_ROOT=${integrationStoreRoot} so /l2 serves a store that holds ${heldRecords}`);
 }
 
-async function servedJson(page: Page, path: string): Promise<unknown> {
-  const answer = await page.request.get(path);
-  if (!answer.ok()) throw new Error(`The dev server answered ${answer.status()} for ${path}.`);
-  return answer.json();
-}
-
 async function servedCombatAudioRecord(page: Page, rowKey: string): Promise<ServedCombatAudioRecord> {
-  const catalog = await servedJson(page, servedCatalogPath) as { combatAudio?: ServedCombatAudioRecord[] };
+  const catalog = await fetchServedJson(page.request, servedCatalogPath) as { combatAudio?: ServedCombatAudioRecord[] };
   if (!Array.isArray(catalog.combatAudio)) throw new Error(`The served ${servedCatalogPath} has no combatAudio list.`);
   const row = catalog.combatAudio.find(record => record.id === rowKey);
   if (row === undefined) throw new Error(`The served ${servedCatalogPath} has no ${rowKey} record.`);
@@ -40,7 +34,7 @@ export async function servedSkillSoundRowCarriesJoin(page: Page, rowKey: string)
 export async function servedSkillSoundSelectionStagesNumeric(page: Page, rowKey: string, selectionIdSuffix: string): Promise<boolean> {
   const manifestPath = (await servedCombatAudioRecord(page, rowKey)).manifest;
   if (typeof manifestPath !== "string") throw new Error(`The served ${rowKey} record names no manifest.`);
-  const manifest = await servedJson(page, manifestPath) as { selections?: ServedCombatSelection[] };
+  const manifest = await fetchServedJson(page.request, manifestPath) as { selections?: ServedCombatSelection[] };
   if (!Array.isArray(manifest.selections)) throw new Error(`The served ${manifestPath} has no selections list.`);
   const selection = manifest.selections.find(candidate => typeof candidate.id === "string" && candidate.id.endsWith(selectionIdSuffix));
   if (selection === undefined) throw new Error(`The served ${manifestPath} has no selection ending ${selectionIdSuffix}.`);

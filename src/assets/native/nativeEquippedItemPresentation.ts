@@ -3,6 +3,7 @@ import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes"
 import { describeNativeCatalogLookup, parseItemModelRecordId, type NativeCatalogLookup } from "./nativeCatalogIndex";
 import { resolveNativeCharacterBoneAnchor, type BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
 import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeEquipmentGapNames";
+import { remotePawnWeaponAttachUnwiredReason } from "./remotePawnWeaponAttachGap";
 import { sortedEquippedHandSlotItemIds } from "./nativeWeaponAnimType";
 import { resolveWeaponAttachRenderSlots, type WeaponAttachIdMode, type WeaponAttachRenderSlot,
   type WeaponAttachRenderSlotRoute } from "./nativeWeaponAttachSlot";
@@ -36,7 +37,6 @@ export type WeaponRenderSlotStep =
   | { readonly kind: "gap"; readonly diagnostic: string };
 
 const weaponBodyPartRouteUndecodedReasonPrefix = "weapon-attach-body-part-route-undecoded:";
-const npcPawnWeaponAttachReason = "weapon-attach-remote-pawn-class-id-path-unwired";
 
 export function renderSlotDiagnostic(slot: WeaponAttachRenderSlot | ArmorRenderSlot, diagnostic: string): string {
   return `slot ${slot} ${diagnostic}`;
@@ -74,7 +74,7 @@ export function bodyPartItemGapReason(slot: BodyPartEquipmentSlot, lookup: Nativ
 export async function weaponRenderSlotSteps(equipment: WorldEntity["equipment"], character: EquippedItemCharacter): Promise<readonly WeaponRenderSlotStep[]> {
   const weaponAttach = character.weaponAttach;
   if (!weaponAttach) {
-    return sortedEquippedHandSlotItemIds(equipment).map(itemId => ({ kind: "gap", diagnostic: `item:${itemId} gap: ${npcPawnWeaponAttachReason}` }));
+    return sortedEquippedHandSlotItemIds(equipment).map(itemId => ({ kind: "gap", diagnostic: `item:${itemId} gap: ${remotePawnWeaponAttachUnwiredReason}` }));
   }
   const reads = await resolveWeaponAttachRenderSlots(equipment, weaponAttach.rowOfItem, weaponAttach.idMode);
   const scale = weaponAttachScale(weaponAttach.collision);

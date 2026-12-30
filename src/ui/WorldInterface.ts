@@ -1,7 +1,9 @@
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
+import { unflaggedAttackCommand } from "../world/sandboxCommands";
 import type { WorldCommand } from "../world/worldTypes";
 import { worldStyles } from "./worldStyles";
+import { noSelectedTargetText } from "./devSheet/attackRecordInputs";
 import { DevSheet } from "./devSheet/DevSheet";
 import type { DevSheetStorage } from "./devSheet/devSheetState";
 import { iconMarkup } from "./devSheet/icons";
@@ -132,7 +134,8 @@ export class WorldInterface {
     const action = button.dataset.action;
     let command: WorldCommand;
     switch (action) {
-      case "attack": case "run": case "idle": command = { type: "set-animation", animation: action }; break;
+      case "attack": this.attackSelectedTarget(); return;
+      case "run": case "idle": command = { type: "set-animation", animation: action }; break;
       case "despawn": {
         const selected = this.getRegistry().selectedEntityId;
         if (!selected) return;
@@ -147,6 +150,18 @@ export class WorldInterface {
     this.adapter.dispatch(command);
     this.renderGait();
     if (action !== "pause") this.showStatus(`${button.textContent?.trim()} demonstration`, { transient: true });
+  }
+
+  attackSelectedTarget(): void {
+    const targetId = this.getRegistry().selectedEntityId;
+    if (targetId === null) { this.showStatus(noSelectedTargetText, { transient: true }); return; }
+    const rejectionReasons: string[] = [];
+    const unsubscribe = this.adapter.subscribe(event => {
+      if (event.type === "command-rejected" && event.commandType === "attack") rejectionReasons.push(event.reason);
+    });
+    try { this.adapter.dispatch(unflaggedAttackCommand(targetId)); } finally { unsubscribe(); }
+    const rejectionReason = rejectionReasons[0];
+    this.showStatus(rejectionReason === undefined ? "Attack demonstration" : `Attack refused: ${rejectionReason}`, { transient: true });
   }
 
   showStatus(message: string, options: StatusOptions = {}): void {

@@ -7,7 +7,7 @@ export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualFixtu
 export const nativeVisualClips = { idle: "Native_Wait", run: "Native_Run", attack: "Native_Attack", death: "Native_Death" } as const;
 
 export async function nativeVisualFixture(options: {
-  material?: string; parts?: string[]; omitDeath?: boolean; height?: number; minimumY?: number; skinned?: boolean; nativeSkinWeights?: boolean;
+  material?: string; parts?: string[]; height?: number; minimumY?: number; skinned?: boolean; nativeSkinWeights?: boolean;
   verticalMotion?: Partial<Record<keyof typeof nativeVisualClips, readonly [number, number]>>;
   nativeParentTranslation?: readonly [number, number, number];
   additionalClipNames?: readonly string[];
@@ -46,8 +46,7 @@ export async function nativeVisualFixture(options: {
   }
   const clipAnimation = (name: string, output: number) => ({ name, extras: { nativeDurationSeconds: 2 },
     samplers: [{ input: times, output, interpolation: "LINEAR" }], channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) });
-  const animations = (Object.entries(nativeVisualClips) as [keyof typeof nativeVisualClips, string][])
-    .filter(([state]) => !(state === "death" && options.omitDeath)).map(([state, name]) => {
+  const animations = (Object.entries(nativeVisualClips) as [keyof typeof nativeVisualClips, string][]).map(([state, name]) => {
       const vertical = options.verticalMotion?.[state];
       return clipAnimation(name, accessor(new Float32Array(vertical ? [0, vertical[0], 0, 0, vertical[1], 0] : [0, 0, 0, 0, .1, 0]), "VEC3", 3));
     });

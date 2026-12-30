@@ -3,7 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { CharacterAnimator } from "../../src/animation/CharacterAnimator";
+import { CharacterAnimator, motionlessCharacterAnimationDriver } from "../../src/animation/CharacterAnimator";
 import { EntityRegistry } from "../../src/entities/EntityRegistry";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
@@ -32,7 +32,7 @@ describe("entity startup readiness", () => {
         const ready = new Promise<void>((done, fail) => { resolve = done; reject = fail; });
         void ready.catch(() => undefined);
         const root = new TransformNode(entity.id, scene);
-        const animation = new CharacterAnimator({ setState() {}, update() {}, dispose() {} });
+        const animation = new CharacterAnimator(motionlessCharacterAnimationDriver);
         const visual: CharacterVisual = { root, animation, ready, hasNativeModel: true, modelId: entity.appearanceId ?? null,
           bounds: { minimum: Vector3.Zero(), maximum: Vector3.One(), labelHeight: 1, selectionRadius: .5 },
           forwardDirection: null, missingAssetDiagnostic: null,

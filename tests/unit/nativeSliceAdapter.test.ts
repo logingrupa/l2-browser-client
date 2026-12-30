@@ -41,32 +41,33 @@ describe("native slice adapter boundary", () => {
     adapter.dispose();
   });
 
-  it("increments action sequences for repeated explicit attacks and stops the local move once", () => {
-    const adapter = movingAdapter(), events = recorded(adapter);
+  it("increments action sequences for repeated local attacks and stops the local move facing the target on each", () => {
+    const adapter = movingAdapter(), monster = spawnedTarget(adapter), events = recorded(adapter);
     adapter.dispatch({ type: "move-local", position: { x: 5, y: 0, z: 4 } });
-    adapter.dispatch({ type: "set-animation", animation: "attack" });
-    adapter.dispatch({ type: "set-animation", animation: "attack" });
-    expect(events.filter(event => event.type === "stop")).toEqual([{ type: "stop", entityId: "local-player", position: { x: 200, y: 400, z: 300 }, heading: 16384 }]);
-    expect(player(adapter)).toMatchObject({ position: origin, animation: "attack", animationSequence: 2 });
+    adapter.dispatch({ type: "attack", targetId: monster.id, flags: 0, soulshot: false });
+    adapter.dispatch({ type: "attack", targetId: monster.id, flags: 0, soulshot: false });
+    const stopFacingMonster = { type: "stop", entityId: "local-player", position: { x: 200, y: 400, z: 300 }, heading: 0 };
+    expect(events.filter(event => event.type === "stop")).toEqual([stopFacingMonster, stopFacingMonster]);
+    expect(player(adapter)).toMatchObject({ position: origin, animation: "attack", animationSequence: 2, actionTargetId: monster.id });
     adapter.dispose();
   });
 
-  it("targets repeated monster attacks without interrupting local movement and ignores unknown targets", () => {
+  it("plays repeated monster attacks on the player without interrupting local movement and ignores unknown animation targets", () => {
     const adapter = movingAdapter();
     const monster = spawnedTarget(adapter);
     adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
     const movingPlayer = player(adapter), events = recorded(adapter);
-    adapter.dispatch({ type: "set-animation", entityId: monster.id, animation: "attack" });
-    adapter.dispatch({ type: "set-animation", entityId: monster.id, animation: "attack" });
-    expect(events).toEqual([
-      { type: "update", entity: { ...monster, animation: "attack", animationSequence: 1 } },
-      { type: "update", entity: { ...monster, animation: "attack", animationSequence: 2 } },
-    ]);
+    adapter.dispatch({ type: "attack", attackerId: monster.id, targetId: "local-player", flags: 0, soulshot: false });
+    adapter.dispatch({ type: "attack", attackerId: monster.id, targetId: "local-player", flags: 0, soulshot: false });
+    const attackingMonster = { ...monster, animation: "attack", orientationRadians: -Math.PI / 2, actionTargetId: "local-player" } as const;
+    const attackRecord = { type: "attack", attackerId: monster.id, targetId: "local-player", flags: 0, soulshot: false } as const;
+    expect(events).toEqual([{ type: "update", entity: { ...attackingMonster, animationSequence: 1 } }, attackRecord,
+      { type: "update", entity: { ...attackingMonster, animationSequence: 2 } }, attackRecord]);
     expect(player(adapter)).toEqual(movingPlayer);
     const beforeUnknown = adapter.getInitialState();
     adapter.dispatch({ type: "set-animation", entityId: "unknown", animation: "idle" });
     expect(adapter.getInitialState()).toEqual(beforeUnknown);
-    expect(events).toHaveLength(2);
+    expect(events).toHaveLength(4);
     adapter.dispose();
   });
 
@@ -118,7 +119,7 @@ describe("native slice adapter boundary", () => {
     adapter.dispatch({ type: "move-local", position: { x: 9, y: 3, z: 4 } });
     adapter.dispatch({ type: "report-position", position: { x: 500, y: 600, z: 300 }, heading: 16384 });
     const events = recorded(adapter);
-    adapter.dispatch({ type: "set-animation", animation: "attack" });
+    adapter.dispatch({ type: "set-animation", animation: "idle" });
     expect(events.filter(event => event.type === "stop")).toEqual([{ type: "stop", entityId: "local-player", position: { x: 500, y: 600, z: 300 }, heading: 16384 }]);
     adapter.dispose();
   });
@@ -173,7 +174,7 @@ describe("native slice adapter boundary", () => {
     adapter.dispatch({ type: "cannot-move", position: { x: 500, y: 600, z: 300 }, heading: 16384 });
     expect(events).toEqual([{ type: "update", entity: player(adapter) },
       { type: "stop", entityId: "local-player", position: { x: 500, y: 600, z: 300 }, heading: 16384 }]);
-    adapter.dispatch({ type: "set-animation", animation: "attack" });
+    adapter.dispatch({ type: "set-animation", animation: "idle" });
     expect(events.filter(event => event.type === "stop")).toHaveLength(1);
     expect(player(adapter)).toMatchObject({ position: { x: 5, y: 3, z: 6 } });
     adapter.dispose();
@@ -188,7 +189,7 @@ describe("native slice adapter boundary", () => {
     expect(events).toEqual([{ type: "update", entity: player(adapter), shouldSnap: true },
       { type: "teleport", entityId: "local-player", position: { x: 500, y: 600, z: 300 } },
       { type: "stop", entityId: "local-player", position: { x: 500, y: 600, z: 300 }, heading: 16384 }]);
-    adapter.dispatch({ type: "set-animation", animation: "attack" });
+    adapter.dispatch({ type: "set-animation", animation: "idle" });
     expect(events.filter(event => event.type === "stop")).toHaveLength(1);
     adapter.dispose();
   });
@@ -229,7 +230,7 @@ describe("native slice adapter boundary", () => {
     expect(events).toEqual([{ type: "despawn", entityId: target.id }]);
     expect(adapter.getInitialState().map(entity => entity.id)).toEqual(["local-player"]);
     unsubscribe(); adapter.dispatch({ type: "set-animation", animation: "run" });
-    adapter.dispose(); adapter.dispose(); adapter.dispatch({ type: "set-animation", animation: "attack" });
+    adapter.dispose(); adapter.dispose(); adapter.dispatch({ type: "set-animation", animation: "run" });
     expect(listener).toHaveBeenCalledTimes(1); expect(adapter.getInitialState()).toEqual([]);
   });
 });

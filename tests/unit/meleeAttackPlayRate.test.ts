@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { attackPlayAnimPacing, attackPlayRateSource, clipPacingOfAttackPlayAnim } from "../../src/animation/meleeAttackPlayRate";
 import {
   animationRateReadByGetter, authoredAttackAnimationRateOfFamilyKey, type NativeAnimationRates,
@@ -16,7 +17,7 @@ const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocu
 const swordChannelZero = { clip: "AtkWait_1HS_MFighter", replacedSinceAttackEvent: false, isLoadedClip: () => true, attackShotCountOfClip: () => 1 };
 
 function oneHandedSwordMelee(animationRates: NativeAnimationRates | undefined = undefined) {
-  return createMeleeAttackAnimation({ animationRates, pawnPackage: servedFamiliesPackage, appRand: () => 0, weaponType: () => ({ status: "resolved", weaponType: 1 }) });
+  return createMeleeAttackAnimation({ animationRates, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage), appRand: () => 0, weaponType: () => ({ status: "resolved", weaponType: 1 }) });
 }
 
 describe("attack PlayAnim rate and tween (AR-1 q1, q4, q6)", () => {
@@ -82,7 +83,7 @@ describe("served attack speed rate on the local player melee attack", () => {
   it("plays the drawn sword clip at the served Atk01AnimRate[1] and the served attack speed rate, as the q6 MFighter sword capture", () => {
     const melee = oneHandedSwordMelee(servedMFighterAnimationRates);
     melee.setServedAttackSpeedRate(1);
-    melee.runOnAttack(() => true);
+    melee.runOnAttack();
     melee.tickNativeActionProcess(swordChannelZero);
     const inspection = melee.inspection();
     expect(inspection.lastPlayAnim).toEqual({ clip: "Atk01_1HS_MFighter", pacing: attackPlayAnimPacing("melee", Math.fround(0.8333), 1) });
@@ -92,12 +93,12 @@ describe("served attack speed rate on the local player melee attack", () => {
 
   it("keeps attack-anim-rate-unserved for a profile without animationRates and drops attack-speed-rate-unserved once the rate is served", () => {
     const melee = oneHandedSwordMelee();
-    melee.runOnAttack(() => true);
+    melee.runOnAttack();
     melee.tickNativeActionProcess(swordChannelZero);
     expect(melee.inspection()).toMatchObject({ attackSpeedRate: null, lastPlayAnim: { clip: "Atk01_1HS_MFighter",
       pacing: { status: "unserved", missingInputs: ["attack-anim-rate-unserved", "attack-speed-rate-unserved"] } } });
     melee.setServedAttackSpeedRate(1.2);
-    melee.runOnAttack(() => true);
+    melee.runOnAttack();
     melee.tickNativeActionProcess(swordChannelZero);
     const inspection = melee.inspection();
     expect(inspection).toMatchObject({ attackSpeedRate: Math.fround(1.2),

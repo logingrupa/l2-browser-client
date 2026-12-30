@@ -8,7 +8,8 @@ import { nativeCharacterFactory, type NativeCharacterProfile } from "../assets/n
 import { actorMaterialProgramsOfCatalog } from "../assets/native/actorMaterialPrograms";
 import { catalogEquippedItemSource } from "../assets/native/nativeEquippedItemSource";
 import { createNativeClipPreviewHub } from "../assets/native/nativeClipPreview";
-import { NativeSliceAdapter, nativeSliceSpeedProfile } from "../world/NativeSliceAdapter";
+import { NativeSliceAdapter } from "../world/NativeSliceAdapter";
+import { nativeSliceSpeedProfile } from "../world/nativeSliceSpeedProfile";
 import { readSandboxWorldEntry } from "../world/sandboxWorldEntry";
 import { EntityRegistry } from "../entities/EntityRegistry";
 import { WorldInterface } from "../ui/WorldInterface";
@@ -32,12 +33,14 @@ import { collisionCylinderOf, sandboxSpawnCollision } from "./sandboxSpawnCollis
 import { attachNativeSliceSandbox } from "./attachNativeSliceSandbox";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSoundWiring";
 import { wireSpawnedPawnLocomotion } from "./spawnedPawnLocomotion";
+import { meleeAttackActionOfPawns } from "./meleeAttackActionOfPawns";
 import { sessionSeededNativeAppRand } from "../audio/nativeAppRand";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
 import { loadChargrpWalkAnimFrames } from "../assets/native/chargrpWalkAnimFrames";
 import { followPawnRunStarts } from "./pawnRunStarts";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
+import { createNpcgrpNpcSpeedOfNpc } from "../assets/native/npcgrpNpcSpeed";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
 import { wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
 import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
@@ -167,7 +170,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       rules: committedMovementRules });
     boundaryReleases.push(() => pawnRunStarts.release());
     const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem,
-      runStartOf: pawnRunStarts.runStartOf });
+      npcSpeedOfNpc: createNpcgrpNpcSpeedOfNpc(fetchServedNativeTable, signal),
+      runStartOf: pawnRunStarts.runStartOf, appRand });
     boundaryReleases.push(() => spawnedPawnLocomotion.dispose());
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
@@ -202,6 +206,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const spawnedActorSounds = wireSpawnedActorSounds({ adapter, initialSpawns: adapter.initialSpawnEvents(), catalogIndex, mixer: audio, signal,
       actionCueClips: entityId => actionCues.admittedClipsOf(entityId), appRand, handnessOfItem: skillCastTables.handnessOfItem,
       clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId),
+      meleeAttackActionOf: meleeAttackActionOfPawns({ localPlayerId, localPlayerMeleeAttack: meleeAttack, spawnedPawnLocomotion }),
       location: entityId => { const pawn = movement.pose(entityId)?.location; return pawn ? [pawn.x, pawn.y, pawn.z] : null; }, listener: localPawnListener });
     boundaryReleases.push(() => spawnedActorSounds.dispose());
     localPlayerFocus = () => registry.localPlayerPosition;

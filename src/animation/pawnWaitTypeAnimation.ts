@@ -55,12 +55,20 @@ export interface PawnWaitTypeInspection {
   readonly source: string;
 }
 
+export interface PawnWaitPose {
+  readonly waitType: PawnControllerWaitType;
+  readonly dead: boolean;
+}
+
 export interface PawnWaitTypeAnimation {
   changeWaitType(change: PawnWaitType): OnChangeWaitTypeOutcome;
   die(): void;
   revive(): void;
   acceptMove(): void;
   isDead(): boolean;
+  takePendingStopMove(): boolean;
+  currentWaitPose(): PawnWaitPose;
+  restoreWaitPose(pose: PawnWaitPose): void;
   currentWaitInputs(combatStance: boolean): PawnCurrentWaitInputs;
   skipsStandingMovementUpdate(): boolean;
   liesOnDeathWaitPastFirstFrame(clip: string | null, elapsedSeconds: number): boolean;
@@ -107,7 +115,7 @@ const pawnWaitTypeSource = `${onChangeWaitTypeHandler} (user, type, location) re
 export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOptions): PawnWaitTypeAnimation {
   let waitType: PawnControllerWaitType = standingWaitType, dead = false;
   let updateMovementAnimType: PawnUpdateMovementAnimType = clearedUpdateMovementAnimType;
-  let pending: PendingTransition | null = null, lastTrigger: PawnWaitTypeTrigger | null = null;
+  let pending: PendingTransition | null = null, lastTrigger: PawnWaitTypeTrigger | null = null, stopMovePending = false;
   const unresolvedFamilyGaps = new Map<WaitTypeTransitionFamily, PawnLocomotionNamedGap>();
   const queueTransition = (trigger: PawnWaitTypeTrigger, family: WaitTypeTransitionFamily, rate: PawnAnimationRate) => {
     const choice = selectWeaponTypeSequence(options.weaponType(), options.families(), standingWaitAnimationReasonPrefix, (current, families) =>
@@ -128,12 +136,16 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
     changeWaitType(change) {
       if (onChangeWaitTypeArgumentOfChange[change] === waitType) return "same-wait-type";
       changeWaitTypeHandlers[change]();
+      stopMovePending = true;
       return "handled";
     },
-    die() { dead = true; queueTransition("die", "DeathAnimName", deathAnimationRate); },
+    die() { dead = true; stopMovePending = true; queueTransition("die", "DeathAnimName", deathAnimationRate); },
     revive() { dead = false; queueTransition("revive", "DeathStandAnimName", options.poseTransitionRate()); },
     acceptMove() { waitType = standingWaitType; },
     isDead: () => dead,
+    takePendingStopMove() { const stopMove = stopMovePending; stopMovePending = false; return stopMove; },
+    currentWaitPose: () => ({ waitType, dead }),
+    restoreWaitPose(pose) { waitType = pose.waitType; dead = pose.dead; },
     currentWaitInputs: combatStance => ({ combatStance, waitType, dead }),
     skipsStandingMovementUpdate: () => updateMovementAnimType !== clearedUpdateMovementAnimType,
     liesOnDeathWaitPastFirstFrame(clip, elapsedSeconds) {

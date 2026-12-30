@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { nativeNpcStateClips } from "../../src/runtime/nativeNpcStateClips";
 import { nativeWindowBoundMaximumAttribute, nativeWindowBoundValueAttribute } from "../../src/ui/nativeWindows/nativeWindowBoundValueAttributes";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { nativeSandboxStaged, nativeSandboxStagingRequirement, sandboxStartRoute } from "./nativeSandboxRoute";
 import { pickComboboxRow } from "./support/devSheetComboboxDriver";
 import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
+import { expectNpcDeathOnServedFamilies, expectNpcStandingWaitOnServedFamilies } from "./support/servedNpcFamilyKeyExpectations";
+import { fetchServedNpcProfile } from "./support/servedSandboxRecords";
 
 const evidenceDirectory = resolve("artifacts/combat-evidence");
 const gremlinNpcId = 20001;
@@ -16,6 +17,7 @@ const targetHealthControlName = "barHP";
 const suppliedTargetHealth = 37;
 const worldReadyTimeout = 240_000;
 const modelLoadTimeout = 90_000;
+const gremlinClipTimeout = 35_000;
 
 type MeshPress = (page: Page, x: number, y: number) => Promise<void>;
 
@@ -67,6 +69,7 @@ async function pressGremlinMesh(page: Page, gremlinEntityId: string, pressMesh: 
 
 async function runCombatLoop(page: Page, pressMesh: MeshPress, screenshotName: string): Promise<void> {
   const pageErrors = collectPageErrors(page);
+  const gremlinProfile = await fetchServedNpcProfile(page.request, gremlinNpcId);
   const gremlinEntityId = await spawnGremlinAndOpenTargetWindow(page);
   await pressGremlinMesh(page, gremlinEntityId, pressMesh);
   await openSandboxTab(page);
@@ -85,12 +88,9 @@ async function runCombatLoop(page: Page, pressMesh: MeshPress, screenshotName: s
   await page.getByTestId("sandbox-target-health-health").fill("0");
   await page.getByTestId("sandbox-target-health-submit").click();
   await expect(targetHealthBar).toHaveAttribute(nativeWindowBoundValueAttribute, "0");
-  expect((await presentedEntity(page, gremlinEntityId))?.playback?.activeClip).not.toBe(nativeNpcStateClips.death);
+  await expectNpcStandingWaitOnServedFamilies(page, gremlinEntityId, gremlinProfile, gremlinClipTimeout);
   await page.evaluate(entityId => window.__nativeSlice!.dispatch({ type: "die", entityId }), gremlinEntityId);
-  await expect.poll(async () => {
-    const playback = (await presentedEntity(page, gremlinEntityId))?.playback;
-    return { activeClip: playback?.activeClip ?? null, looping: playback?.looping ?? null };
-  }).toEqual({ activeClip: nativeNpcStateClips.death, looping: false });
+  await expectNpcDeathOnServedFamilies(page, gremlinEntityId, gremlinProfile, gremlinClipTimeout);
   await page.getByTestId("dev-sheet-toggle").click();
   mkdirSync(evidenceDirectory, { recursive: true });
   await page.screenshot({ path: resolve(evidenceDirectory, screenshotName) });
@@ -100,7 +100,7 @@ async function runCombatLoop(page: Page, pressMesh: MeshPress, screenshotName: s
 test.describe("sandbox combat loop at 1440 x 900", () => {
   test.use({ viewport: desktopViewport });
 
-  test("selects the spawned npc:20001 by clicking its mesh, attacks it, shows supplied HP in TargetStatusWnd and plays death on die, not at HP 0", async ({ page }) => {
+  test("selects the spawned npc:20001 by clicking its mesh, attacks it, shows supplied HP in TargetStatusWnd, then plays its served Wait clip at HP 0 and Death then DeathWait on die, or holds its bind pose under npc-animation-families-unserved", async ({ page }) => {
     test.setTimeout(worldReadyTimeout + modelLoadTimeout * 2);
     await runCombatLoop(page, (pressedPage, x, y) => pressedPage.mouse.click(x, y), "sandbox-combat-loop-1440x900.png");
   });
@@ -109,7 +109,7 @@ test.describe("sandbox combat loop at 1440 x 900", () => {
 test.describe("sandbox combat loop at 932 x 430 on a landscape touch phone", () => {
   test.use(landscapePhone);
 
-  test("selects the spawned npc:20001 by tapping its mesh, attacks it, shows supplied HP in TargetStatusWnd and plays death on die, not at HP 0", async ({ page }) => {
+  test("selects the spawned npc:20001 by tapping its mesh, attacks it, shows supplied HP in TargetStatusWnd, then plays its served Wait clip at HP 0 and Death then DeathWait on die, or holds its bind pose under npc-animation-families-unserved", async ({ page }) => {
     test.setTimeout(worldReadyTimeout + modelLoadTimeout * 2);
     await runCombatLoop(page, (pressedPage, x, y) => pressedPage.touchscreen.tap(x, y), "sandbox-combat-loop-932x430.png");
     await expectNoHorizontalScrollOnPortraitPhone(page);

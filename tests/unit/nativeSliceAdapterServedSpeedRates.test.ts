@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ACIS_HUMAN_FIGHTER_SPEED, itemStatSpeedUnmodelledGap, NativeSliceAdapter, nativeSliceSpeedProfile } from "../../src/world/NativeSliceAdapter";
+import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
+import { ACIS_HUMAN_FIGHTER_SPEED, itemStatSpeedUnmodelledGap, nativeSliceSpeedProfile } from "../../src/world/nativeSliceSpeedProfile";
+import { acisAttackSpeedDerivation, sourcedNpcAttackSpeedRate } from "../../src/world/acisAttackSpeedRates";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { committedMoveTypes } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
@@ -43,8 +45,10 @@ describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
 
   it("carries the current pair on every later local player update, as each UserInfo rewrites both", () => {
     const adapter = sandboxAdapter(), events = recordedEvents(adapter);
+    adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
+    const gremlin = adapter.getInitialState().find(entity => entity.npcId === 20001)!;
     adapter.dispatch({ type: "set-locomotion", mode: "walk" });
-    adapter.dispatch({ type: "set-animation", animation: "attack" });
+    adapter.dispatch({ type: "attack", targetId: gremlin.id, flags: 0, soulshot: false });
     adapter.dispatch({ type: "set-health", entityId: "local-player", health: 50 });
     const updates = updatedEntities(events);
     expect(updates).toHaveLength(3);
@@ -88,5 +92,54 @@ describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
       expect(entity).not.toHaveProperty("attackSpeedRate");
       expect(entity).not.toHaveProperty("moveMultiplier");
     }
+  });
+});
+
+describe("served NPC attack speed rate from the cited aCis npc rows", () => {
+  const citedNpcRows = [[20001, "npcs/20000-20999.xml lines 3-81, sha256 5f893ed8430ca15c"],
+    [21622, "npcs/21000-21999.xml lines 60881-60999, sha256 f6a4d41f39b1e60c"],
+    [30001, "npcs/30000-30999.xml lines 3-52, sha256 b63dca181e4db1ed"]] as const;
+
+  function float32Bits(value: number): number {
+    const view = new DataView(new ArrayBuffer(4));
+    view.setFloat32(0, value, true);
+    return view.getUint32(0, true);
+  }
+
+  it("records float32 0x3F9AC9AE for each cited row with the formula, its file hashes and the row lines", () => {
+    for (const [npcId, rowCitation] of citedNpcRows) {
+      const sourced = sourcedNpcAttackSpeedRate(npcId)!;
+      expect(sourced.attackSpeedRate).toBe(1.2092797756195068);
+      expect(float32Bits(sourced.attackSpeedRate)).toBe(0x3F9AC9AE);
+      expect(sourced.source).toContain(rowCitation);
+      expect(sourced.source).toContain("CreatureStatus.java lines 795-801, sha256 0dd90961f1822528");
+      expect(sourced.source).toContain("AbstractNpcInfo.java lines 157-158, sha256 0006ee164764a00c");
+      expect(sourced.source).toContain("(float)(1.1 × 272 / 247.42) = 1.2092797756195068");
+    }
+  });
+
+  it("derives each rate from the row's atkSpd and dex, so other inputs give their own rate and source", () => {
+    expect(acisAttackSpeedDerivation(247.42, 30)).toEqual({ dexterityBonus: 1.1, physicalAttackSpeed: 272, attackSpeedRate: 1.2092797756195068 });
+    expect(acisAttackSpeedDerivation(300, 30)).toEqual({ dexterityBonus: 1.1, physicalAttackSpeed: 330, attackSpeedRate: Math.fround(1.21) });
+    expect(ACIS_HUMAN_FIGHTER_SPEED.attackSpeedRate).toBe(acisAttackSpeedDerivation(300, 30).attackSpeedRate);
+    expect(acisAttackSpeedDerivation(300, 19)).toEqual({ dexterityBonus: 1, physicalAttackSpeed: 300, attackSpeedRate: Math.fround(1.1) });
+    expect(sourcedNpcAttackSpeedRate(20001)!.source).toContain("DEX_BONUS[30] = 1.1, pAtkSpd (int)(247.42 × 1.1) = 272");
+  });
+
+  it("serves the rate on a spawned cited NPC and keeps it on the NPC's attack update", () => {
+    const adapter = sandboxAdapter(), events = recordedEvents(adapter);
+    adapter.dispatch({ type: "spawn-npc", npcId: 21622 });
+    const musveren = adapter.getInitialState().find(entity => entity.npcId === 21622)!;
+    expect(musveren.attackSpeedRate).toBe(1.2092797756195068);
+    expect(musveren).not.toHaveProperty("moveMultiplier");
+    adapter.dispatch({ type: "attack", attackerId: musveren.id, targetId: "local-player", flags: 0, soulshot: false });
+    expect(updatedEntities(events).find(entity => entity.id === musveren.id)?.attackSpeedRate).toBe(1.2092797756195068);
+  });
+
+  it("serves no rate for an npc id without a cited row", () => {
+    expect(sourcedNpcAttackSpeedRate(20432)).toBeNull();
+    const adapter = sandboxAdapter();
+    adapter.dispatch({ type: "spawn-npc", npcId: 20432 });
+    expect(adapter.getInitialState().find(entity => entity.npcId === 20432)).not.toHaveProperty("attackSpeedRate");
   });
 });

@@ -1,16 +1,21 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { readAssetPackage } from "../../src/assets/package/readAssetPackage";
+import { readAssetPackage, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
+import { attackTargetDeadReason } from "../../src/world/sandboxCommands";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
-import { readServedSandboxTargetModel, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
+import { bindPoseVerticalBoundsAtUnitActorScale } from "./support/servedBindPoseVerticalBounds";
+import { expectNpcDeathOnServedFamilies, expectNpcReviveOnServedFamilies } from "./support/servedNpcFamilyKeyExpectations";
+import { servesAnimationFamilyClips } from "./support/servedNpcFamilyKeys";
+import { fetchServedSandboxTargetProfile, readServedSandboxTargetModel, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
 import { expectTerrainLayersDrawnFromServedListing, readStartTileTerrainLayers } from "./support/startTileTerrainLayers";
 import { servedStarterUpperBodyMaterial as starterMaterial } from "./support/servedStarterMaterial";
 
 const evidence = resolve(process.env.NATIVE_SLICE_EVIDENCE ?? "artifacts/native-parity/browser");
+const sandboxTargetClipTimeout = 35_000;
 type NativeSliceSnapshot = ReturnType<NonNullable<Window["__nativeSlice"]>["snapshot"]>;
 const readFullSnapshot = (page: Page) => page.evaluate(() => {
   if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
@@ -55,7 +60,7 @@ async function servedDefaultPlayerProfile(catalog: Record<string, unknown>): Pro
   }
   throw new Error(`The served player profile ${nativeSandboxConfiguration.playerProfileId} is missing.`);
 }
-async function sandboxState() {
+async function sandboxState(request: APIRequestContext) {
   const { materialOverrideEnabled, materialEntityId, materialTint, materialRoughness } = nativeSandboxConfiguration;
   const settings = { materialOverrideEnabled, materialEntityId, materialTint: [...materialTint], materialRoughness };
   const { alpha, beta, radius } = nativeSandboxPresentation.camera;
@@ -65,14 +70,16 @@ async function sandboxState() {
   const { idle, run, attack } = playerProfile.clips;
   const clips = { idle, run, attack };
   const models = objects(catalog.models);
-  const rig = async (id: string): Promise<SourceRig> => {
+  const servedModelAsset = async (id: string): Promise<AssetPackage> => {
     const matching = models.filter(model => model.id === id); expect(matching).toHaveLength(1);
     const entry = matching[0]!;
     const { archive: archivePath, archiveSha256 } = entry;
     if (typeof archiveSha256 !== "string" || typeof archivePath !== "string" || archivePath !== `/l2/${archiveSha256}/asset.l2asset`) throw new Error(`Unexpected staged archive path for ${id}.`);
     const archive = await readFile(resolve("public", archivePath.slice(1)));
     expect(hash(archive)).toBe(archiveSha256);
-    const asset = await readAssetPackage(new Uint8Array(archive));
+    return readAssetPackage(new Uint8Array(archive));
+  };
+  const rig = (id: string, asset: AssetPackage): SourceRig => {
     const glb = asset.files.get(asset.manifest.model?.file ?? "");
     if (glb === undefined) throw new Error(`The served archive of ${id} holds no model file.`);
     const bytes = Buffer.from(glb), modelSha256 = hash(bytes);
@@ -93,11 +100,17 @@ async function sandboxState() {
     const clips = objects(gltf.animations).map(clip => { if (typeof clip.name !== "string") throw new Error("Source clip name is missing."); return clip.name; });
     return { modelSha256, skeletonBones, skinMeshes, clips };
   };
-  const [fighter, musveren] = await Promise.all([rig(playerProfile.catalogId), rig(readServedSandboxTargetModel().id)]);
+  const musverenModelId = readServedSandboxTargetModel().id;
+  const [fighterAsset, musverenAsset] = await Promise.all([servedModelAsset(playerProfile.catalogId), servedModelAsset(musverenModelId)]);
+  const fighter = rig(playerProfile.catalogId, fighterAsset), musveren = rig(musverenModelId, musverenAsset);
   expect(fighter.skeletonBones).toEqual([70, 70, 70, 70, 1, 1, 1]); expect(fighter.skinMeshes).toBe(7);
   expect(musveren.skeletonBones).toEqual([49]); expect(musveren.skinMeshes).toBe(2);
   for (const clip of [clips.idle, clips.run, clips.attack]) expect(fighter.clips).toContain(clip);
-  return { settings, clips, camera, fighter, musveren, playerProfile };
+  const musverenProfile = await fetchServedSandboxTargetProfile(request);
+  const musverenSourceUpDrawScale3D = musverenProfile.drawScale3D[2];
+  const musverenBindPoseVerticalBounds = bindPoseVerticalBoundsAtUnitActorScale(musverenAsset);
+  const musverenActorScaleY = musverenProfile.drawScale * musverenSourceUpDrawScale3D;
+  return { settings, clips, camera, fighter, musveren, musverenProfile, musverenBindPoseVerticalBounds, musverenActorScaleY, playerProfile };
 }
 type SandboxState = Awaited<ReturnType<typeof sandboxState>>;
 function assertRigs(snapshot: RigFields, sandbox: SandboxState, hasTarget = true) {
@@ -153,11 +166,11 @@ async function ready(page: Page, sandbox: SandboxState) {
   await assertMaterialOverrideDisabled(page);
 }
 
-test("native packages retain rigs, hold death, move and clean up", async ({ page }) => {
+test("native packages retain rigs, play the served NPC death and revive clips or hold its bind pose under npc-animation-families-unserved on die and HP, move and clean up", async ({ page }) => {
   test.skip(!nativeSandboxStaged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(240_000);
   const errors = errorsFor(page);
-  const sandbox = await sandboxState();
+  const sandbox = await sandboxState(page.request);
   await page.setViewportSize({ width: 1440, height: 900 });
   await ready(page, sandbox);
   const initial = await readFullSnapshot(page), targetId = sandboxTargetEntityId(initial);
@@ -189,10 +202,8 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
     expect(rootAboveRayHit).toBeDefined();
     expect(actor.position.y - collisionSurfaceY!).toBeCloseTo((collisionHeightByEntityId.get(actor.id)! + rootAboveRayHit) / 100, 4);
     if (actor.id === targetId) {
-      const musverenDrawScale = 1.2;
-      const musverenIdleBoundsAtUnitActorScale = { minimumY: -.11751600205898288, maximumY: .2797630667686462 };
-      expect(actor.bounds.minimum[1]).toBeCloseTo(musverenIdleBoundsAtUnitActorScale.minimumY * musverenDrawScale, 5);
-      expect(actor.bounds.maximum[1]).toBeCloseTo(musverenIdleBoundsAtUnitActorScale.maximumY * musverenDrawScale, 5);
+      expect(actor.bounds.minimum[1]).toBeCloseTo(sandbox.musverenBindPoseVerticalBounds.minimumY * sandbox.musverenActorScaleY, 5);
+      expect(actor.bounds.maximum[1]).toBeCloseTo(sandbox.musverenBindPoseVerticalBounds.maximumY * sandbox.musverenActorScaleY, 5);
     }
   }
   await page.getByRole("button", { name: "Run", exact: true }).click();
@@ -214,26 +225,39 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   assertRigs(await readRigFields(page), sandbox);
   await page.getByTestId("dev-tab-combat").click();
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "die", entityId: id }), targetId);
-  await expect.poll(async () => (await entity(page, targetId)).playback?.playing, { timeout: 35_000 }).toBe(false);
+  await expectNpcDeathOnServedFamilies(page, targetId, sandbox.musverenProfile, sandboxTargetClipTimeout);
   const dead = await entity(page, targetId);
-  expect(dead.playback).toMatchObject({ activeClip: "death", looping: false, playing: false });
   expect(dead.position).toEqual(settledEntities.find(actor => actor.id === targetId)!.position);
   await mkdir(evidence, { recursive: true });
   await page.getByTestId("dev-sheet-toggle").click();
   await page.screenshot({ path: resolve(evidence, "native-death.png") });
+  const targetLabel = page.locator(`.entity-label[data-entity-id="${targetId}"]`);
+  await expect(targetLabel).toBeInViewport();
+  await targetLabel.click();
+  await expect(targetLabel).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("dev-sheet-toggle").click();
   await page.getByRole("button", { name: "Attack", exact: true }).click();
+  expect(await page.evaluate(() => window.__nativeSlice!.snapshot().attackRecords)).toEqual([]);
+  await expect(page.getByTestId("world-status")).toHaveText(`Attack refused: ${attackTargetDeadReason}`);
+  const deadAfterRefusedAttack = await entity(page, targetId);
+  expect(deadAfterRefusedAttack.playback?.activeClip).toBe(dead.playback?.activeClip);
+  if (!servesAnimationFamilyClips(sandbox.musverenProfile)) expect(deadAfterRefusedAttack.pose).toEqual(dead.pose);
+  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "revive", entityId: id }), targetId);
+  await expectNpcReviveOnServedFamilies(page, targetId, sandbox.musverenProfile, sandboxTargetClipTimeout);
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
+  expect(await page.evaluate(() => window.__nativeSlice!.snapshot().attackRecords))
+    .toEqual([{ type: "attack", attackerId: "local-player", targetId, flags: 0, soulshot: false }]);
   await expect.poll(async () => (await entity(page)).playback?.activeClip).toBe(sandbox.clips.attack);
+  const combatWaitKey = () => page.evaluate(() => window.__nativeSlice!.snapshot().pawnLocomotion?.lastPlayed.standingWait?.key ?? null);
+  await expect.poll(combatWaitKey, { timeout: 35_000 }).toBe("AtkWaitAnimName[0]");
+  await page.evaluate(() => window.__nativeSlice!.dispatch({ type: "set-auto-attack", active: false }));
   await expect.poll(async () => (await entity(page)).playback?.activeClip, { timeout: 35_000 }).toBe(sandbox.clips.idle);
-  expect((await entity(page, targetId)).pose).toEqual(dead.pose);
   await page.getByTestId("dev-tab-general").click();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   expect((await entity(page)).playback).toMatchObject({ activeClip: sandbox.clips.attack, frame: 0, looping: false });
+  await page.evaluate(() => window.__nativeSlice!.dispatch({ type: "set-auto-attack", active: false }));
   await page.getByRole("button", { name: "Idle", exact: true }).click();
-  await page.getByTestId("dev-tab-combat").click();
-  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "revive", entityId: id }), targetId);
-  await expect.poll(async () => (await entity(page, targetId)).playback?.activeClip).toBe("Wait");
   await page.getByTestId("dev-sheet-toggle").click();
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "native-desktop.png") });
@@ -269,7 +293,7 @@ test("native actors remain usable on a landscape phone", async ({ browser }) => 
   const context = await browser.newContext({ viewport: { width: 932, height: 430 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const page = await context.newPage(), errors = errorsFor(page);
   try {
-    const sandbox = await sandboxState();
+    const sandbox = await sandboxState(page.request);
     await ready(page, sandbox);
     const initial = await readFullSnapshot(page);
     await page.getByRole("button", { name: "Run", exact: true }).tap();

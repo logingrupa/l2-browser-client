@@ -2,7 +2,7 @@ import type { Vector3 } from "../../../src/shared/math/vector3";
 import type { CollisionWorld } from "../../../src/scene/world/movement/core/collisionWorld";
 import type { PawnBody, PawnPhysicsContext } from "../../../src/scene/world/movement/core/pawnBody";
 import type { MovementNativeRules } from "../../../src/scene/world/movement/core/movementRules";
-import { nativeSliceSpeedProfile } from "../../../src/world/NativeSliceAdapter";
+import { nativeSliceSpeedProfile } from "../../../src/world/nativeSliceSpeedProfile";
 import { boxHalfExtent } from "../../support/nativeTileCollisionFixture";
 import {
   collisionWorldFromFixtures, committedMovementRules, emptyChunkArrays, flatTerrainChunkArrays, floorTreeArrays, terrainWorldPoint,

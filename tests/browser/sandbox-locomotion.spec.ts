@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { memoizedAnimationFamilyClipsOrReason } from "../../src/assets/native/nativeAnimationFamilyClips";
+import { animationFamilyClipsOrUnavailableReason, memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { animationRateReadByGetter, authoredAnimationRateOfWeaponType } from "../../src/assets/native/nativeProfileAnimationRates";
 import { runAnimationReasonPrefix } from "../../src/assets/native/pawnLocomotionAnimationSelection";
 import { pawnPlayAnimSequenceOfKey } from "../../src/assets/native/pawnPlayAnimSequence";
@@ -76,7 +76,7 @@ test.describe("local player run clip, run rate and standing wait by CurWeaponTyp
     const pageErrors = await openWorld(page, sandboxStartRoute);
     await expectLocalPlayerClip(page, "Wait_Hand_MFighter");
     await expect.poll(async () => (await pawnLocomotion(page))?.namedGaps.map(gap => gap.name), { timeout: clipSettleTimeout })
-      .not.toContain("pawn-construction-clip-profile-wait-index-zero");
+      .not.toContain("pawn-construction-clip-untraced");
     expect(await page.evaluate(() => window.__nativeSlice!.snapshot().nativeAudio?.footsteps.definitions))
       .toBe((await servedLocalPlayerGaitClipsCarryingFootstepNotifies(page)).length);
     expect(await pawnLocomotion(page)).toMatchObject({ lastPlayed: { walk: null, run: null },
@@ -139,14 +139,15 @@ test.describe("local player run clip, run rate and standing wait by CurWeaponTyp
     const pageErrors = await openWorld(page, `${sandboxStartRoute}&character=${servedFMagicProfileId}`);
     const constructionClip = await localPlayerActiveClip(page);
     expect(constructionClip).not.toBeNull();
-    const servedFamilies = memoizedAnimationFamilyClipsOrReason(await readServedLocalPlayerPackage(page), `${runAnimationReasonPrefix}-families-unavailable`)();
+    const servedFamilies = animationFamilyClipsOrUnavailableReason(memoizedAnimationFamilyClipsOrFailure(await readServedLocalPlayerPackage(page)),
+      runAnimationReasonPrefix)();
     await setLocalPlayerAnimation(page, "run");
     if (typeof servedFamilies === "string") {
       await expect.poll(async () => (await pawnLocomotion(page))?.run, { timeout: clipSettleTimeout })
         .toMatchObject({ status: "gap", reason: servedFamilies });
       expect(await localPlayerActiveClip(page)).toBe(constructionClip);
       expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["run-anim-families-unavailable",
-        "wait-anim-families-unavailable", "pawn-construction-clip-profile-wait-index-zero"]));
+        "wait-anim-families-unavailable", "pawn-construction-clip-untraced"]));
       expect(pageErrors).toEqual([]);
       return;
     }

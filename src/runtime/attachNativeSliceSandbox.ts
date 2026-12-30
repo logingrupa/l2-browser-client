@@ -7,6 +7,7 @@ import { attachSandboxCommandSheet, type SandboxCommandSheetContext } from "./at
 import { mountSandboxWindowLayer, type SandboxWindowEntitySource } from "./mountSandboxWindowLayer";
 import { createSandboxRuntimeActions, type SandboxRuntimeActionsOptions } from "./sandboxRuntimeActions";
 import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
+import { createSandboxSpawnedNpcs } from "./sandboxSpawnedNpcs";
 import { createSandboxWaitPoseActors, type SandboxLocalPlayerWaitPose } from "./sandboxWaitPoseActors";
 import type { SpawnedPawnLocomotion } from "./spawnedPawnLocomotion";
 import { spawnedPawnLocomotionSummary, spawnedPawnLocomotionVariables } from "./spawnedPawnLocomotionVariables";
@@ -45,7 +46,7 @@ export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): ()
   const { spawnedPawnLocomotion } = context;
   context.section.group("spawned-pawn-locomotion", "Spawned pawn locomotion").readout({ label: "Locomotion", testId: "sandbox-spawned-pawn-locomotion",
     value: () => spawnedPawnLocomotionSummary(spawnedPawnLocomotion),
-    hint: "Each spawned character's UpdateMovementAnimation selection: CurWeaponType, the last wait and run clips, and its open gaps.",
+    hint: "Each spawned character's and NPC's UpdateMovementAnimation selection: CurWeaponType, the last wait and run clips, and its open gaps.",
     variables: () => spawnedPawnLocomotionVariables(spawnedPawnLocomotion) });
   const sandboxWindows = mountSandboxWindowLayer(context.interfaceRoot, adapter, registry);
   const detachCommandSheet = attachSandboxCommandSheet({ section: context.section, indexFailure: context.indexFailure,
@@ -55,6 +56,7 @@ export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): ()
       catalogIndex: context.catalogIndex, readNameIndex: readNativeTableNameIndex, selectedEntityId: () => registry.selectedEntityId,
       currentTileId: () => selectedNativeTileIdentity(window.location), prepareSkillEffects: context.prepareSkillEffects, signal: sandboxLifetime.signal,
       waitPoseActors: createSandboxWaitPoseActors(context.localPlayerWaitPose, spawnedPawnLocomotion),
+      spawnedNpcs: createSandboxSpawnedNpcs(spawnedPawnLocomotion),
     } });
   return () => {
     detachCommandSheet();
