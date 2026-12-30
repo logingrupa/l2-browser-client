@@ -83,7 +83,7 @@ def require_lane_records_built_on_the_current_base(lane_name, catalog, verified_
                 raise VerifiedLaneRecordsError(f'lane {lane_name} catalog {slice_name} record {record_id} has no recorded public/l2 base and the '
                                                f'lane was built on an earlier public/l2 catalog, while public/l2 now holds {base_digest} for it; '
                                                'reconvert it on the current base or drop it; preserved')
-        elif verified_record.base_record_digest != base_digest:
+        elif base_digest not in (verified_record.base_record_digest, verified_record.lane_record_digest):
             raise VerifiedLaneRecordsError(f'lane {lane_name} catalog {slice_name} record {record_id} was written on the public/l2 record '
                                            f'{verified_record.base_record_digest}, but public/l2 now holds {base_digest}; a restage would carry '
                                            'the older lane record back over it, so reconvert or drop it before the rebase; preserved')
