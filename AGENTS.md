@@ -45,7 +45,7 @@ Use the smallest command that fits the work.
 - Only one full `pnpm test:unit` runs on a machine at a time; concurrent lanes run targeted test files instead. The Vitest worker budget (`maxWorkers: "50%"` in `vitest.config.ts`) is sized for one suite per machine.
 
 ### Build
-- The Babylon.js Editor is not in the build path (DEC-OWN-8, NOED-01 to NOED-05). Do not add Editor steps to `pnpm dev` or `pnpm build`.
+- The Babylon.js Editor viewer is retired (DEC-OWN-14). Do not add Editor steps, Editor scenes or an Editor route back.
 - `stage-webgpu-compilers` stays in dev and build, because the runtime loads those compilers.
 
 ### Test process cleanup

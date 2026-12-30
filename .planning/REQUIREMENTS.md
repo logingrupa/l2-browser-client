@@ -23,11 +23,11 @@ Source intel: `.planning/intel/requirements.md`, `constraints.md`, `decisions.md
 
 ### Editor off the build and runtime path (Phase 1, integration thread, before Phase 2 lanes start; DEC-OWN-8)
 
-- [x] **NOED-01**: The native route boots without an Editor scene. `/` builds its scene (camera, lights, readiness barrier) in code and loads the world from the `.l2asset` catalog through `loadNativeSection`. The `native-parity.babylon` bootstrap goes away, and the settings now held as Editor inspector fields in `src/scripts/nativeParity.ts` (player profile, clips, material override) become typed config shown on the sandbox sheet. `?authored=1` stays optional and is reached only by a dynamic import.
-- [x] **NOED-02**: `pnpm dev` and `pnpm build` no longer run `babylonjs-editor-cli pack`, `ensure-webgpu-project`, `validate-editor-materials`, `preserve-native-editor-uv2`, `preserve-native-editor-fog` or `share-native-terrain-export-materials`, and do not need the l2-editor-webgpu-compat plugin. These move to an optional `pnpm generate:editor`. `stage-webgpu-compilers` stays in dev and build, because `src/engine/createWebGPUEngine.ts` loads glslang and twgsl from `/vendor/babylon/9.27.1/` at runtime. A test fails if the default entry statically imports `babylonjs-editor-tools` or the generated `src/scripts.ts`.
+- [x] **NOED-01**: The native route boots without an Editor scene. `/` builds its scene (camera, lights, readiness barrier) in code and loads the world from the `.l2asset` catalog through `loadNativeSection`. The `native-parity.babylon` bootstrap goes away, and the settings now held as Editor inspector fields in `src/scripts/nativeParity.ts` (player profile, clips, material override) become typed config shown on the sandbox sheet. `?authored=1` stays optional and is reached only by a dynamic import. Editor viewer parts retired by DEC-OWN-14.
+- [x] **NOED-02**: `pnpm dev` and `pnpm build` no longer run `babylonjs-editor-cli pack`, `ensure-webgpu-project`, `validate-editor-materials`, `preserve-native-editor-uv2`, `preserve-native-editor-fog` or `share-native-terrain-export-materials`, and do not need the l2-editor-webgpu-compat plugin. These move to an optional `pnpm generate:editor`. `stage-webgpu-compilers` stays in dev and build, because `src/engine/createWebGPUEngine.ts` loads glslang and twgsl from `/vendor/babylon/9.27.1/` at runtime. A test fails if the default entry statically imports `babylonjs-editor-tools` or the generated `src/scripts.ts`. Editor viewer parts retired by DEC-OWN-14.
 - [x] **NOED-03**: The legacy courtyard demo (`assets/example.scene`) is retired (2026-11-08, DEC-OWN-11). A clean checkout's default view loads no Editor scene.
 - [x] **NOED-04**: Babylon Inspector opens in the sandbox with `?inspect=1`, lazy-loaded by dynamic import and absent from the default bundle; `@babylonjs/inspector` is pinned to the same exact version as `@babylonjs/core`.
-- [x] **NOED-05**: The Editor stays an optional viewer: `project.bjseditor` and `pnpm assets:editor` remain, and no test, build step, lane or phase gate depends on them. Revisit only if the SpacetimeDB route starts authoring new, non-L2 content.
+- [x] **NOED-05**: The Editor stays an optional viewer: `project.bjseditor` and `pnpm assets:editor` remain, and no test, build step, lane or phase gate depends on them. Revisit only if the SpacetimeDB route starts authoring new, non-L2 content. Retired by DEC-OWN-14.
 
 ### Sandbox
 
@@ -115,7 +115,7 @@ Source intel: `.planning/intel/requirements.md`, `constraints.md`, `decisions.md
 ## v2 Requirements (deferred)
 
 - **GEO-01**: Real geodata-backed movement display (PORT_SCOPE part 11); no geodata files exist on DATABASE-PC and geodata is server data. Revisit when the adapter needs it. Client collision (WORLD-08) and the pawn port (MOVE-01) are not geodata and do not depend on it.
-- **VIEW-01**: Optional viewer work only, not a gate (DEC-OWN-8): open converted tiles in Babylon.js Editor through `pnpm generate:editor` / `pnpm assets:editor`. Replaces the former EDIT-01 per-tile Editor scenes requirement.
+- **VIEW-01**: Optional viewer work only, not a gate (DEC-OWN-8): open converted tiles in Babylon.js Editor through `pnpm generate:editor` / `pnpm assets:editor`. Replaces the former EDIT-01 per-tile Editor scenes requirement. Retired by DEC-OWN-14.
 - **LATE-01**: Windows for sieges, Olympiad, bosses, Seven Signs, GM tools and boats (PORT_SCOPE part 19, layer 4); not in the stage B list.
 
 ## Out of Scope
