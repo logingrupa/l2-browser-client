@@ -57,9 +57,13 @@ describe("explicit special attack preview intent", () => {
 
   it("normal attack, idle and accepted movement leave the explicit preview", () => {
     const adapter = createAdapter();
-    for (const animation of ["attack", "idle", "run"] as const) {
+    adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
+    const gremlin = adapter.getInitialState().find(entity => entity.npcId === 20001)!;
+    const commands: readonly WorldCommand[] = [{ type: "attack", targetId: gremlin.id, flags: 0, soulshot: false },
+      { type: "set-animation", animation: "idle" }, { type: "set-animation", animation: "run" }];
+    for (const [command, animation] of commands.map((command, index) => [command, (["attack", "idle", "run"] as const)[index]] as const)) {
       adapter.dispatch(preview); const sequence = player(adapter).animationSequence!;
-      adapter.dispatch({ type: "set-animation", animation });
+      adapter.dispatch(command);
       expect(player(adapter)).toMatchObject({ animation, animationSequence: sequence + 1 });
       expect(player(adapter).actionPreview).toBeUndefined();
     }

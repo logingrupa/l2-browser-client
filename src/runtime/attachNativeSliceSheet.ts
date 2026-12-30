@@ -92,7 +92,7 @@ function attachHeadsUpDisplayCards(context: NativeSliceSheetContext, tools: Nati
   context.addRelease(ui.bindGait(() => adapter.locomotionMode));
   const locationTitles = nativeWorldLocationTitles(section);
   describe.element(ui.root.querySelector(".world-location"), { title: locationTitles.sheetTitle, description: locationTitles.description }, "none");
-  describe.element(ui.root.querySelector('[data-action="attack"]'), { title: "Attack", description: "Plays the fighter's melee attack clip, drawn by appRand() % 3 over Atk01 to Atk03AnimName[CurWeaponType] as SwordAttackProcess does. Combat sounds follow a supplied attack record (Sandbox tab attack row): AttackItem and AttackVoice on the attacker, then the hit sound order and the gated damage sound on the target at each AttackShot.",
+  describe.element(ui.root.querySelector('[data-action="attack"]'), { title: "Attack", description: "Sends the attack command on the selected entity with flags 0 and no soulshot, the only path to OnAttack: the fighter's melee attack clip is drawn by appRand() % 3 over Atk01 to Atk03AnimName[CurWeaponType] as SwordAttackProcess does, and combat sounds follow that attack record: AttackItem and AttackVoice on the attacker, then the hit sound order and the gated damage sound on the target at each AttackShot. The Sandbox tab attack row sends other flags and the soulshot bit.",
     variables: () => [...tools.actorVariables("local-player", "fighter"), ...describeCombatSounds(combatSounds)] }, "none");
   describe.element(ui.root.querySelector(".diagnostics"), { title: "World diagnostics", description: "Frame rate, entity count and fighter position in browser metres. Debug tab shows camera and native coordinates.",
     variables: () => [{ name: "debug.fps", value: () => String(Math.round(scene.getEngine().getFps())), values: "frames per second", source: "AbstractEngine.getFps()", status: "presentation" }] }, "none");
@@ -190,13 +190,13 @@ function attachMovementSection(section: DevSection, context: NativeSliceSheetCon
 }
 
 function attachCombatSection(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools) {
-  const { adapter, specialAttackPreview } = context;
+  const { adapter, ui, specialAttackPreview } = context;
   const { button, actorVariables } = tools;
   const actionGroup = section.group("actions", "Actions");
   const specialAttackText = specialAttackPreview.reason ??
     "Original special-attack animation with its direct sound cues and the optional timed init effects (Effects tab). Full native skill playback remains unverified.";
-  button(actionGroup, "Fighter attack", () => adapter.dispatch({ type: "set-animation", entityId: "local-player", animation: "attack" }),
-    { testId: "native-fighter-attack", hint: "Same as the HUD Attack action: the original attack clip, without a supplied attack record.", variables: () => actorVariables("local-player", "fighter") });
+  button(actionGroup, "Fighter attack", () => ui.attackSelectedTarget(),
+    { testId: "native-fighter-attack", hint: "Same as the HUD Attack action: the attack command on the selected entity with flags 0 and no soulshot.", variables: () => actorVariables("local-player", "fighter") });
   button(actionGroup, "Special attack preview", () => adapter.dispatch({ type: "preview-action", action: "special-attack" }),
     { testId: "native-special-attack-preview", disabled: specialAttackPreview.clip === null, hint: specialAttackText,
       variables: () => [{ name: "specialAttack.clip", value: () => specialAttackPreview.clip ?? "unavailable", values: "original clip", source: "fighter animation archive", status: "native" }, ...actorVariables("local-player", "fighter")] });

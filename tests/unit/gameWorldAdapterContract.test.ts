@@ -40,7 +40,9 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "change-move-type" }>>()
       .toEqualTypeOf<{ readonly type: "change-move-type"; readonly entityId: string; readonly mode: LocomotionMode }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "attack" }>>()
-      .toEqualTypeOf<{ readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }>();
+      .toEqualTypeOf<{ readonly type: "attack"; readonly attackerId?: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "set-animation" }>>()
+      .toEqualTypeOf<{ readonly type: "set-animation"; readonly animation: "idle" | "run"; readonly entityId?: string }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "set-auto-attack" }>>().toEqualTypeOf<{ readonly type: "set-auto-attack"; readonly active: boolean }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "play-clip" }>>()
       .toEqualTypeOf<{ readonly type: "play-clip"; readonly entityId: string; readonly clipName: string }>();

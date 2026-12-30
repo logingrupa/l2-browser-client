@@ -1,5 +1,6 @@
 import { isLocomotionMode } from "../../world/sandboxSpawnedEntities";
 import type { LocomotionMode } from "../../world/worldTypes";
+import { attackSentText, createAttackRecordInputs, noSelectedTargetText } from "./attackRecordInputs";
 import { pawnDieAction, pawnReviveAction, pawnSandboxActionHint, pawnSandboxActionVariables, type PawnSandboxAction } from "./pawnSandboxActions";
 import { createSandboxResultNote, startPickerLifetime } from "./sandboxPickerControls";
 import type { SandboxPickerFactory } from "./sandboxPickerRegistry";
@@ -8,6 +9,9 @@ import type { VariableInfo } from "./types";
 const npcLocomotionVariablePrefix = "npcLocomotion";
 const noNpcText = "No NPC is spawned.";
 const updateMovementAnimationHandler = "UpdateMovementAnimation 0x10624cc0";
+const npcAttackHint = "Dispatches attack with the chosen NPC as attacker and the selected entity as target, carrying the entered flags byte and "
+  + "the soulshot switch; the adapter emits the attack record for that attacker and never stops the local player's move (a sandbox choice, not a "
+  + "native rule). The client derives no outcome from it.";
 
 function changeMoveTypeAction(mode: () => LocomotionMode): PawnSandboxAction {
   return { label: "Change move type", testIdSuffix: "change-move-type", command: entityId => ({ type: "set-move-type", entityId, mode: mode() }),
@@ -51,6 +55,21 @@ export const npcLocomotionPicker: SandboxPickerFactory = {
         result.show({ tone: "info", text: `${command.type === "set-move-type" ? `set-move-type ${command.mode}` : action.commandText} sent for ${npcChoice.value}` });
       },
     }));
+    const attackInputs = createAttackRecordInputs(group, { soulshotTestId: "sandbox-npc-locomotion-attack-soulshot",
+      variablePrefix: `${npcLocomotionVariablePrefix}.attack`, selectedTargetId: () => context.selectedEntityId() });
+    group.idEntry({
+      label: "Attack selected target", testId: "sandbox-npc-locomotion-attack", submitText: "Attack", hint: npcAttackHint,
+      variables: () => [...attackInputs.variables(), ...liveVariables()], fields: [attackInputs.flagsField],
+      onSubmit: values => {
+        if (!lifetime.active()) return;
+        if (npcChoice.value === "") { result.show({ tone: "warning", text: noNpcText }); return; }
+        const targetId = context.selectedEntityId();
+        if (targetId === null) { result.show({ tone: "warning", text: noSelectedTargetText }); return; }
+        const command = attackInputs.attackCommand(values, targetId, npcChoice.value);
+        context.host.dispatch(command);
+        result.show({ tone: "info", text: attackSentText(command) });
+      },
+    });
     const rereadNpcs = () => {
       if (!lifetime.active()) return;
       const entityIds = context.spawnedNpcs.entityIds();

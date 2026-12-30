@@ -3,6 +3,7 @@ import "@babylonjs/core/Rendering/outlineRenderer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
+import { isLocalPlayerAttack } from "../../world/sandboxCommands";
 import type { WorldCommand, WorldEntity, WorldEvent } from "../../world/worldTypes";
 import type { WorldPosition } from "../../world/sourceFrame";
 import type { WorldNavigation } from "../../world/WorldNavigation";
@@ -73,7 +74,8 @@ export function createNativeDoorInteractions(scene: Scene, targets: readonly Nat
   };
   const unsubscribeCommands = actor.onCommand(command => {
     if (ownCommand || !pending) return;
-    if (command.type === "move-local" || command.type === "set-animation" || command.type === "preview-action") cancel(false);
+    if (command.type === "move-local" || command.type === "set-animation" || command.type === "preview-action"
+      || (command.type === "attack" && isLocalPlayerAttack(command))) cancel(false);
   });
   const unsubscribeEvents = actor.onEvent(event => { if (event.type === "die" && event.entityId === actor.player()?.id) cancel(); });
   const leave = () => hover(null);

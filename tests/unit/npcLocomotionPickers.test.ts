@@ -70,6 +70,33 @@ describe("NPC locomotion picker", () => {
     ]);
   });
 
+  it("attacks the selected entity with the chosen NPC as attacker, the entered flags byte and the soulshot switch, deriving no outcome", async () => {
+    const picker = harness.mountPicker("npc-locomotion", { spawnedNpcs: spawnedNpcsOf(() => ["npc-30001-1", "npc-30001-2"]), selectedEntityId: "local-player" });
+    expect(picker.byTestId("sandbox-npc-locomotion-attack-flags")!.value).toBe("0");
+    await picker.submit("sandbox-npc-locomotion-attack", {});
+    fire(picker.byTestId("sandbox-npc-locomotion-attack-soulshot")!.querySelector('[role="switch"]')!, "click");
+    await picker.submit("sandbox-npc-locomotion-attack", { flags: "160" });
+    expect(picker.fakeHost.dispatched).toEqual([
+      { type: "attack", attackerId: "npc-30001-2", targetId: "local-player", flags: 0, soulshot: false },
+      { type: "attack", attackerId: "npc-30001-2", targetId: "local-player", flags: 160, soulshot: true }]);
+    expect(picker.note("sandbox-npc-locomotion-note")).toBe("attack sent from npc-30001-2 to local-player with flags 160, soulshot on");
+    expect(picker.variables("sandbox-npc-locomotion-attack").map(variable => [variable.name, variable.value()])).toEqual([
+      ["npcLocomotion.attack.target", "local-player"], ["npcLocomotion.attack.flags", "160"], ["npcLocomotion.attack.soulshot", "true"],
+      ["npc-30001-2.gait", "walk (OnChangeMoveType)"]]);
+  });
+
+  it("names a missing NPC or a missing selected target on attack and dispatches nothing", async () => {
+    let entityIds: readonly string[] = [];
+    const picker = harness.mountPicker("npc-locomotion", { spawnedNpcs: spawnedNpcsOf(() => entityIds) });
+    await picker.submit("sandbox-npc-locomotion-attack", {});
+    expect(picker.note("sandbox-npc-locomotion-note")).toBe("No NPC is spawned.");
+    entityIds = ["npc-20001-1"];
+    picker.byTestId("sandbox-npc-locomotion-reread")!.click();
+    await picker.submit("sandbox-npc-locomotion-attack", {});
+    expect(picker.note("sandbox-npc-locomotion-note")).toBe("No selected target: tap or click an entity first.");
+    expect(picker.fakeHost.dispatched).toEqual([]);
+  });
+
   it("names the handler on each hover card and reads the chosen NPC's live locomotion rows", () => {
     const picker = harness.mountPicker("npc-locomotion", { spawnedNpcs: spawnedNpcsOf(() => ["npc-30001-1"]) });
     const variablesOf = (suffix: string) => picker.variables(`sandbox-npc-locomotion-${suffix}`);

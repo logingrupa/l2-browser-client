@@ -109,8 +109,10 @@ describe("native slice locomotion intent", () => {
 
   it("stops the local move on an attack and does not turn a gait change into movement", () => {
     const value = adapter(), events = recorded(value);
+    value.dispatch({ type: "spawn-npc", npcId: 21622 });
+    const monster = value.getInitialState().find(entity => entity.npcId === 21622)!;
     value.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.8 } });
-    value.dispatch({ type: "set-animation", animation: "attack" }); const action = player(value);
+    value.dispatch({ type: "attack", targetId: monster.id, flags: 0, soulshot: false }); const action = player(value);
     value.dispatch({ type: "set-locomotion", mode: "walk" });
     expect(player(value)).toMatchObject({ position: origin, animation: "attack", locomotion: "walk", animationSequence: action.animationSequence });
     value.dispatch({ type: "set-animation", animation: "idle" }); const idle = player(value);

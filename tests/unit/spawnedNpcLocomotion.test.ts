@@ -260,7 +260,7 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
       .toMatch(new RegExp(`^${npcAnimationFamiliesUnservedGap} `));
   });
 
-  it("plays Atk01[w] from its families on set-animation attack, hands channel 0 back to its wait, and keeps the wait on a missing Atk01[1]", async () => {
+  it("plays Atk01[w] from its families on an attack update, hands channel 0 back to its wait, and keeps the wait on a missing Atk01[1]", async () => {
     const bareHanded = spawnedNpc("npc-21622-1"), swordsman = spawnedNpc("npc-21622-2", { equipment: { "body-part:7": swordItemId } });
     await spawn(bareHanded); await spawn(swordsman);
     const bareHandedVisual = await createVisual(bareHanded), swordsmanVisual = await createVisual(swordsman);

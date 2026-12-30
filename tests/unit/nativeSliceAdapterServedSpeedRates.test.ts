@@ -43,8 +43,10 @@ describe("served attack speed rate and move multiplier (AR-1 q2, q5)", () => {
 
   it("carries the current pair on every later local player update, as each UserInfo rewrites both", () => {
     const adapter = sandboxAdapter(), events = recordedEvents(adapter);
+    adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
+    const gremlin = adapter.getInitialState().find(entity => entity.npcId === 20001)!;
     adapter.dispatch({ type: "set-locomotion", mode: "walk" });
-    adapter.dispatch({ type: "set-animation", animation: "attack" });
+    adapter.dispatch({ type: "attack", targetId: gremlin.id, flags: 0, soulshot: false });
     adapter.dispatch({ type: "set-health", entityId: "local-player", health: 50 });
     const updates = updatedEntities(events);
     expect(updates).toHaveLength(3);

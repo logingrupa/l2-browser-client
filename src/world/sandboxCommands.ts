@@ -1,4 +1,4 @@
-import type { BodyPartEquipmentSlot, PawnWaitType, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
+import type { BodyPartEquipmentSlot, PawnWaitType, SettableAnimationState, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import { worldPositionToSource, type WorldPosition } from "./sourceFrame";
 
 type EquipItemCommand = Extract<WorldCommand, { readonly type: "equip-item" }>;
@@ -16,6 +16,7 @@ const bodyPartEquipmentSlotPrefix = "body-part:";
 const canonicalBodyPartEquipmentSlotPattern = /^body-part:(0|[1-9][0-9]*)$/;
 
 export const maximumSandboxClipNameLength = 128;
+export const attackAttackerUnknownReason = "attack-attacker-unknown";
 export const attackTargetUnknownReason = "attack-target-unknown";
 export const attackTargetIsAttackerReason = "attack-target-is-attacker";
 export const attackAttackerDeadReason = "attack-attacker-dead";
@@ -23,11 +24,15 @@ export const attackTargetDeadReason = "attack-target-dead";
 export const attackFlagsNotByteReason = "attack-flags-not-byte";
 export const attackSoulshotNotBooleanReason = "attack-soulshot-not-boolean";
 export const largestAttackFlagsByte = 255;
+export const noAttackFlags = 0;
+export const setAnimationNotIdleOrRunReason = "set-animation-not-idle-or-run";
 export const waitTypeNotKnownReason = "wait-type-not-known";
 export const waitTypeEntityUnknownReason = "wait-type-entity-unknown";
 export const lifeStateEntityUnknownReason = "life-state-entity-unknown";
 
 const pawnWaitTypes: ReadonlySet<unknown> = new Set<PawnWaitType>(["sit", "stand", "fake-death", "fake-death-end"]);
+const settableAnimationStates: ReadonlySet<unknown> = new Set<SettableAnimationState>(["idle", "run"]);
+const localPlayerEntityId = "local-player";
 
 export function isLineageIdentifier(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
@@ -119,10 +124,28 @@ export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, deadE
   };
 }
 
-export type AttackTargetResolution = { readonly target: WorldEntity } | { readonly rejectionReason: string };
+export type AttackParticipantsResolution = { readonly attacker: WorldEntity; readonly target: WorldEntity } | { readonly rejectionReason: string };
 
-export function resolveAttackTarget(entities: ReadonlyMap<string, WorldEntity>, deadEntityIds: SandboxDeadEntityIds, attacker: WorldEntity,
-  command: AttackCommand): AttackTargetResolution {
+export function attackerIdOfCommand(command: AttackCommand): string {
+  return command.attackerId ?? localPlayerEntityId;
+}
+
+export function isLocalPlayerAttack(command: AttackCommand): boolean {
+  return attackerIdOfCommand(command) === localPlayerEntityId;
+}
+
+export function unflaggedAttackCommand(targetId: string): AttackCommand {
+  return { type: "attack", targetId, flags: noAttackFlags, soulshot: false };
+}
+
+export function isSettableAnimationState(value: unknown): value is SettableAnimationState {
+  return settableAnimationStates.has(value);
+}
+
+export function resolveAttackParticipants(entities: ReadonlyMap<string, WorldEntity>, deadEntityIds: SandboxDeadEntityIds,
+  command: AttackCommand): AttackParticipantsResolution {
+  const attacker = entities.get(attackerIdOfCommand(command));
+  if (!attacker) return { rejectionReason: attackAttackerUnknownReason };
   if (command.targetId === attacker.id) return { rejectionReason: attackTargetIsAttackerReason };
   const target = typeof command.targetId === "string" ? entities.get(command.targetId) : undefined;
   if (!target) return { rejectionReason: attackTargetUnknownReason };
@@ -130,7 +153,7 @@ export function resolveAttackTarget(entities: ReadonlyMap<string, WorldEntity>, 
   if (deadEntityIds.has(target.id)) return { rejectionReason: attackTargetDeadReason };
   if (!Number.isInteger(command.flags) || command.flags < 0 || command.flags > largestAttackFlagsByte) return { rejectionReason: attackFlagsNotByteReason };
   if (typeof command.soulshot !== "boolean") return { rejectionReason: attackSoulshotNotBooleanReason };
-  return { target };
+  return { attacker, target };
 }
 
 export function isPawnWaitType(value: unknown): value is PawnWaitType {

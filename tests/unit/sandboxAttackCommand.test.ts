@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import { attackAttackerDeadReason, attackFlagsNotByteReason, attackSoulshotNotBooleanReason, attackTargetDeadReason, attackTargetIsAttackerReason,
-  attackTargetUnknownReason } from "../../src/world/sandboxCommands";
+import { attackAttackerDeadReason, attackAttackerUnknownReason, attackFlagsNotByteReason, attackSoulshotNotBooleanReason, attackTargetDeadReason,
+  attackTargetIsAttackerReason, attackTargetUnknownReason, setAnimationNotIdleOrRunReason } from "../../src/world/sandboxCommands";
 import type { WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
-function createAdapterWithSpawnedGremlin() {
-  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation);
+const movingLocalPlayer = { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes };
+
+function createAdapterWithSpawnedGremlin(locomotion?: typeof movingLocalPlayer) {
+  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, locomotion);
   const events: WorldEvent[] = [];
   adapter.subscribe(event => events.push(event));
   adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
@@ -99,6 +102,48 @@ describe("attack on NativeSliceAdapter", () => {
     adapter.dispatch(attackOnGremlin);
     expect(events.filter(event => event.type === "attack")).toHaveLength(2);
     expect(events.some(event => event.type === "command-rejected")).toBe(false);
+    adapter.dispose();
+  });
+  it("emits the attack record for an NPC attacker facing its target, with no stop record and the local move left running", () => {
+    const { adapter, events, gremlin } = createAdapterWithSpawnedGremlin(movingLocalPlayer);
+    adapter.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 5 } });
+    const movingPlayer = entityById(adapter, "local-player");
+    events.length = 0;
+    adapter.dispatch({ type: "attack", attackerId: gremlin.id, targetId: "local-player", flags: 32, soulshot: true });
+    expect(events).toEqual([
+      { type: "update", entity: { ...gremlin, animation: "attack", orientationRadians: Math.atan2(-gremlin.position.x, -gremlin.position.z),
+        actionTargetId: "local-player", animationSequence: 1 } },
+      { type: "attack", attackerId: gremlin.id, targetId: "local-player", flags: 32, soulshot: true }]);
+    expect(entityById(adapter, "local-player")).toEqual(movingPlayer);
+    adapter.dispatch({ type: "set-animation", animation: "idle" });
+    expect(events.filter(event => event.type === "stop")).toEqual([{ type: "stop", entityId: "local-player", position: { x: 0, y: 0, z: 0 }, heading: 16384 }]);
+    adapter.dispose();
+  });
+
+  it("refuses an unknown attacker, an NPC attacking itself, a dead NPC attacker and an NPC attack on a dead target by bDead", () => {
+    const { adapter, events, gremlin } = createAdapterWithSpawnedGremlin();
+    const rejectionReasons = () => events.flatMap(event => event.type === "command-rejected" ? [event.reason] : []);
+    adapter.dispatch({ type: "attack", attackerId: "no-such-entity", targetId: gremlin.id, flags: 0, soulshot: false });
+    adapter.dispatch({ type: "attack", attackerId: gremlin.id, targetId: gremlin.id, flags: 0, soulshot: false });
+    adapter.dispatch({ type: "die", entityId: gremlin.id });
+    adapter.dispatch({ type: "attack", attackerId: gremlin.id, targetId: "local-player", flags: 0, soulshot: false });
+    adapter.dispatch({ type: "revive", entityId: gremlin.id });
+    adapter.dispatch({ type: "die", entityId: "local-player" });
+    adapter.dispatch({ type: "attack", attackerId: gremlin.id, targetId: "local-player", flags: 0, soulshot: false });
+    expect(rejectionReasons()).toEqual([attackAttackerUnknownReason, attackTargetIsAttackerReason, attackAttackerDeadReason, attackTargetDeadReason]);
+    expect(events.some(event => event.type === "attack" || event.type === "update")).toBe(false);
+    expect(entityById(adapter, gremlin.id)?.animationSequence).toBeUndefined();
+    adapter.dispose();
+  });
+
+  it("runs no OnAttack from set-animation attack: it refuses the animation by name and emits no update and no attack record", () => {
+    const { adapter, events, gremlin } = createAdapterWithSpawnedGremlin();
+    for (const entityId of [undefined, gremlin.id]) {
+      adapter.dispatch({ type: "set-animation", animation: "attack", ...(entityId === undefined ? {} : { entityId }) } as unknown as WorldCommand);
+    }
+    expect(events).toEqual([setAnimationNotIdleOrRunReason, setAnimationNotIdleOrRunReason]
+      .map(reason => ({ type: "command-rejected", commandType: "set-animation", reason })));
+    expect([entityById(adapter, "local-player"), entityById(adapter, gremlin.id)].map(entity => entity?.animation)).toEqual(["idle", "idle"]);
     adapter.dispose();
   });
 });

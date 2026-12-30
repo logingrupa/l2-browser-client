@@ -122,12 +122,15 @@ describe("independent doors and proximity interaction", () => {
     for (let i = 0; i < 60; i++) f.frame();
     expect(f.doors.inspection().pendingId).toBeNull(); expect(f.targets[0]!.inspection().state).toBe("open");
   });
-  it("cancels a pending approach on the die event, action, other target or disposal", () => {
+  it("cancels a pending approach on the die event, a local attack but not an NPC attack, other target or disposal", () => {
     const f = fixture({ x: .75, y: 0, z: -5 });
     f.doors.activate(f.targets[0]!.source.id); f.dispatch({ type: "die", entityId: "local-player" });
     expect(f.doors.inspection().pendingId).toBeNull();
     f.dispatch({ type: "revive", entityId: "local-player" }); f.doors.activate(f.targets[0]!.source.id);
-    f.dispatch({ type: "set-animation", animation: "attack" }); expect(f.doors.inspection().pendingId).toBeNull();
+    f.dispatch({ type: "spawn-npc", npcId: 20001 });
+    f.dispatch({ type: "attack", attackerId: f.adapter.getInitialState()[1]!.id, targetId: "local-player", flags: 0, soulshot: false });
+    expect(f.doors.inspection().pendingId).toBe(f.targets[0]!.source.id);
+    f.dispatch({ type: "attack", targetId: f.adapter.getInitialState()[1]!.id, flags: 0, soulshot: false }); expect(f.doors.inspection().pendingId).toBeNull();
     f.doors.activate(f.targets[0]!.source.id); f.doors.activate(f.targets[1]!.source.id); expect(f.doors.inspection().pendingId).toBe(f.targets[1]!.source.id);
     f.doors.dispose(); expect(f.doors.inspection().pendingId).toBeNull(); expect(f.adapter.getInitialState()[0]!.animation).toBe("idle");
   });

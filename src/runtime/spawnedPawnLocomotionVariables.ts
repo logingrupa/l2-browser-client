@@ -40,7 +40,7 @@ const clipRateFactorsSource = "Each factor of the played rate: RunAnimRate[w] +0
 const turnClipSource = "TurnAnimName[CurWeaponType] (+0x78c, getter 0x10617620) while the stationary yaw change exceeds 1 heading unit per ms; a "
   + "key-absent family names animation-family-key-absent and keeps the current clip.";
 
-const attackClipSource = `Atk01AnimName[CurWeaponType] on set-animation attack. ${npcAttackProcessUnportedGap.detail}`;
+const attackClipSource = `Atk01AnimName[CurWeaponType] on the attack command with this pawn as attacker. ${npcAttackProcessUnportedGap.detail}`;
 
 function npcSpeedText(npcSpeed: SpawnedPawnNpcSpeed): string {
   if (npcSpeed.status === "factor") return `served ${npcSpeed.npcSpeed}`;

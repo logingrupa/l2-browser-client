@@ -1,8 +1,8 @@
 import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
-import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip,
-  isCastableSkillCommand, isLineageIdentifier, lifeStateEvent, reportedPositionRejectionReason, resolveAttackTarget, skillCastEvent,
-  unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
+import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip, isCastableSkillCommand,
+  isLineageIdentifier, isSettableAnimationState, lifeStateEvent, reportedPositionRejectionReason, resolveAttackParticipants,
+  setAnimationNotIdleOrRunReason, skillCastEvent, unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
 import { createSpawnedCharacterEntity, createSpawnedNpcEntity, moveTypeChange, spawnAppearanceRejectionReason } from "./sandboxSpawnedEntities";
 import { skillHitTimeReadFailedReason, skillHitTimeSourceAbsent, type SkillHitTimeOfCast } from "./sandboxSkillHitTime";
 import { requireServerGameMinutes } from "./serverGameMinutes";
@@ -15,6 +15,7 @@ type CannotMoveCommand = Extract<WorldCommand, { readonly type: "cannot-move" }>
 type TeleportLocalCommand = Extract<WorldCommand, { readonly type: "teleport-local" }>;
 type MoveLocalCommand = Extract<WorldCommand, { readonly type: "move-local" }>;
 type AttackCommand = Extract<WorldCommand, { readonly type: "attack" }>;
+type SetAnimationCommand = Extract<WorldCommand, { readonly type: "set-animation" }>;
 type SpawnNpcCommand = Extract<WorldCommand, { readonly type: "spawn-npc" }>;
 type SpawnCharacterCommand = Extract<WorldCommand, { readonly type: "spawn-character" }>;
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
@@ -220,7 +221,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         if (player) this.previewAction(player, command);
         break;
       case "attack":
-        if (player) this.attack(player, command);
+        this.attack(command);
         break;
       case "set-auto-attack":
         if (player && typeof command.active === "boolean") this.emit({ type: command.active ? "auto-attack-start" : "auto-attack-stop", entityId: player.id });
@@ -232,15 +233,9 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       case "revive":
         this.emitLifeState(lifeStateEvent(this.entities, command));
         break;
-      case "set-animation": {
-        const entity = this.entities.get(command.entityId ?? "local-player");
-        if (entity) {
-          if (entity.id === "local-player") this.stopLocalMove(entity);
-          const { actionPreview: _preview, actionTargetId: _target, ...ordinary } = entity;
-          this.update({ ...ordinary, animation: command.animation, animationSequence: (entity.animationSequence ?? 0) + 1 });
-        }
+      case "set-animation":
+        this.setAnimation(command);
         break;
-      }
       case "move-local":
         if (player) this.moveLocalPlayer(player, command);
         break;
@@ -303,12 +298,20 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.update({ ...unbound, animation: "attack", actionPreview: command.action, orientationRadians: facing,
       ...(target ? { actionTargetId: target.id } : {}), animationSequence: (player.animationSequence ?? 0) + 1 });
   }
-  private attack(attacker: WorldEntity, command: AttackCommand): void {
-    const resolution = resolveAttackTarget(this.entities, this.deadEntityIds, attacker, command);
+  private setAnimation(command: SetAnimationCommand): void {
+    if (!isSettableAnimationState(command.animation)) { this.emit(commandRejectedEvent(command.type, setAnimationNotIdleOrRunReason)); return; }
+    const entity = this.entities.get(command.entityId ?? "local-player");
+    if (!entity) return;
+    if (entity.id === "local-player") this.stopLocalMove(entity);
+    const { actionPreview: _preview, actionTargetId: _target, ...ordinary } = entity;
+    this.update({ ...ordinary, animation: command.animation, animationSequence: (entity.animationSequence ?? 0) + 1 });
+  }
+  private attack(command: AttackCommand): void {
+    const resolution = resolveAttackParticipants(this.entities, this.deadEntityIds, command);
     if ("rejectionReason" in resolution) { this.emit(commandRejectedEvent(command.type, resolution.rejectionReason)); return; }
-    const { target } = resolution;
+    const { attacker, target } = resolution;
     const facing = yawFacingTarget(attacker, target);
-    this.stopLocalPawnFacing(attacker, facing);
+    if (attacker.id === "local-player") this.stopLocalPawnFacing(attacker, facing);
     const { actionPreview: _preview, ...ordinary } = attacker;
     this.update({ ...ordinary, animation: "attack", orientationRadians: facing, actionTargetId: target.id,
       animationSequence: (attacker.animationSequence ?? 0) + 1 });

@@ -99,8 +99,8 @@ export const npcSpeedNpcIdAbsentGap: PawnLocomotionNamedGap = { name: "pawn-npc-
 
 export const npcSpeedUnreadInput = "pawn-npc-speed-unread";
 
-export const npcAttackProcessUnportedGap: PawnLocomotionNamedGap = { name: "npc-attack-process-unported", detail: "set-animation attack plays "
-  + "Atk01AnimName[CurWeaponType] once at its source rate. A spawned NPC runs no OnAttack 0x10497900, so the SwordAttackProcess appRand draw over "
+export const npcAttackProcessUnportedGap: PawnLocomotionNamedGap = { name: "npc-attack-process-unported", detail: "The attack command with this "
+  + "NPC as attacker plays Atk01AnimName[CurWeaponType] once at its source rate. A spawned NPC runs no OnAttack 0x10497900, so the SwordAttackProcess appRand draw over "
   + "Atk01 to Atk03, the throw and bow processes and the attack PlayAnim rate are not ported for it." };
 
 const spawnMoveTypeUnservedDetail = "The second NpcInfo or CharInfo byte sets MoveType, 1 run and 0 walk, only when the packet creates the pawn "

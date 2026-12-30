@@ -1,6 +1,7 @@
 import type { SourcePosition, WorldPosition } from "./sourceFrame";
 
-export type AnimationState = "idle" | "run" | "attack";
+export type SettableAnimationState = "idle" | "run";
+export type AnimationState = SettableAnimationState | "attack";
 export type LocomotionMode = "walk" | "run";
 export type SourceActionPreview = "special-attack";
 type EntityKind = "local-player" | "remote-player" | "monster" | "npc";
@@ -82,7 +83,7 @@ export type WorldEvent =
   | { readonly type: "teleport"; readonly entityId: string; readonly position: SourcePosition };
 
 export type WorldCommand =
-  | { readonly type: "set-animation"; readonly animation: AnimationState; readonly entityId?: string }
+  | { readonly type: "set-animation"; readonly animation: SettableAnimationState; readonly entityId?: string }
   | { readonly type: "preview-action"; readonly action: SourceActionPreview; readonly targetId?: string }
   | { readonly type: "set-locomotion"; readonly mode: LocomotionMode }
   | { readonly type: "move-local"; readonly position: WorldPosition; readonly origin?: WorldPosition }
@@ -94,7 +95,7 @@ export type WorldCommand =
   | { readonly type: "equip-item"; readonly slot: BodyPartEquipmentSlot; readonly itemId: number | null; readonly entityId?: string }
   | { readonly type: "cast-skill"; readonly skillId: number; readonly level: number; readonly targetId?: string }
   | { readonly type: "set-health"; readonly entityId: string; readonly health: number }
-  | { readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
+  | { readonly type: "attack"; readonly attackerId?: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "set-auto-attack"; readonly active: boolean }
   | { readonly type: "set-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType }
   | { readonly type: "die"; readonly entityId: string }

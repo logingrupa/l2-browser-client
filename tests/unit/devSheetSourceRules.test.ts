@@ -8,7 +8,7 @@ const commentFreeDevSheetFiles = [
   "DevSheet.ts", "devSheetLayout.ts", "devSheetDrag.ts", "devSheetKeyboard.ts", "devSheetTabs.ts", "hoverCards.ts", "devSheetIdEntry.ts", "types.ts",
   "devSheetCombobox.ts", "devSheetParts.ts", "devSheetStyles.ts", "sandboxPickerHost.ts", "sandboxPickerRegistry.ts", "sandboxPickerControls.ts",
   "tilePicker.ts", "spawnPicker.ts", "equipPicker.ts", "castPicker.ts", "windowPicker.ts", "waitPosePicker.ts", "npcLocomotionPicker.ts",
-  "pawnSandboxActions.ts", "npcHandItemPresets.ts",
+  "pawnSandboxActions.ts", "npcHandItemPresets.ts", "attackPicker.ts", "attackRecordInputs.ts",
 ].map(file => `${devSheetFolder}/${file}`);
 
 function typeScriptFilesIn(folder: string): string[] {
@@ -16,7 +16,7 @@ function typeScriptFilesIn(folder: string): string[] {
 }
 
 const devSheetSourceFiles = typeScriptFilesIn(devSheetFolder);
-const pickerModuleNamePattern = /\/(?:sandboxPicker\w*|tilePicker|spawnPicker|equipPicker|castPicker|windowPicker|waitPosePicker|npcLocomotionPicker|pawnSandboxActions)\.ts$/;
+const pickerModuleNamePattern = /\/(?:sandboxPicker\w*|tilePicker|spawnPicker|equipPicker|castPicker|windowPicker|waitPosePicker|npcLocomotionPicker|pawnSandboxActions|attackPicker|attackRecordInputs)\.ts$/;
 const unstyledPickerFiles = [...devSheetSourceFiles.filter(file => pickerModuleNamePattern.test(file)), ...typeScriptFilesIn(nativeTablesFolder)];
 
 const stylingRules: readonly (readonly [string, RegExp])[] = [
@@ -96,7 +96,7 @@ describe("developer sheet source rules", () => {
     expect(unstyledPickerFiles).toEqual(expect.arrayContaining([
       `${devSheetFolder}/tilePicker.ts`, `${devSheetFolder}/spawnPicker.ts`, `${devSheetFolder}/equipPicker.ts`, `${devSheetFolder}/castPicker.ts`,
       `${devSheetFolder}/windowPicker.ts`, `${devSheetFolder}/waitPosePicker.ts`, `${devSheetFolder}/npcLocomotionPicker.ts`,
-      `${devSheetFolder}/pawnSandboxActions.ts`, `${devSheetFolder}/sandboxPickerControls.ts`, `${devSheetFolder}/sandboxPickerHost.ts`,
+      `${devSheetFolder}/pawnSandboxActions.ts`, `${devSheetFolder}/attackPicker.ts`, `${devSheetFolder}/attackRecordInputs.ts`, `${devSheetFolder}/sandboxPickerControls.ts`, `${devSheetFolder}/sandboxPickerHost.ts`,
       `${devSheetFolder}/sandboxPickerRegistry.ts`, `${nativeTablesFolder}/readNativeTableNameIndex.ts`,
     ]));
   });

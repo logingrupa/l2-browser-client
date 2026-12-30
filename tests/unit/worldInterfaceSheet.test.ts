@@ -6,7 +6,7 @@ import { fakeMedia, installMiniDom, memoryStorage, throwingStorage, type FakeEle
 
 let dom: MiniDom;
 const interfaces: WorldInterface[] = [];
-let registry: { localPlayer: null; selectedEntity: null; selectedEntityId: null; count: number; localPlayerPosition: { x: number; y: number; z: number } | null };
+let registry: { localPlayer: null; selectedEntity: null; selectedEntityId: string | null; count: number; localPlayerPosition: { x: number; y: number; z: number } | null };
 
 function create(storage: Parameters<typeof memoryStorage>[0] | "throwing" = {}) {
   const app = dom.document.createElement("main"), canvas = dom.document.createElement("canvas");
@@ -113,9 +113,24 @@ describe("WorldInterface HUD and developer sheet", () => {
     expect(walk.hasAttribute("aria-pressed")).toBe(false);
   });
 
+  it("sends the HUD attack as the attack command on the selected entity and names a missing selection instead", () => {
+    const { ui, root, dispatch } = create();
+    const status = root.querySelector('[data-testid="world-status"]')!;
+    root.querySelector('[data-action="attack"]')!.click();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(status.textContent).toBe("No selected target: tap or click an entity first.");
+    registry.selectedEntityId = "npc-20001-1";
+    root.querySelector('[data-action="attack"]')!.click();
+    ui.attackSelectedTarget();
+    expect(dispatch.mock.calls).toEqual([[{ type: "attack", targetId: "npc-20001-1", flags: 0, soulshot: false }],
+      [{ type: "attack", targetId: "npc-20001-1", flags: 0, soulshot: false }]]);
+    expect(status.textContent).toBe("Attack demonstration");
+  });
+
   it("clears transient action statuses after a few seconds or once the player moves", () => {
     const { ui, root } = create();
     const status = root.querySelector('[data-testid="world-status"]')!;
+    registry.selectedEntityId = "npc-20001-1";
     root.querySelector('[data-action="attack"]')!.click();
     expect(status.textContent).toBe("Attack demonstration");
     ui.update(3.9, 60);
