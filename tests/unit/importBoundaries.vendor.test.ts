@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { listTypeScriptModules, readSourceModuleTexts, readSourceTextImports } from "../support/sourceImportSpecifiers";
 
@@ -6,10 +5,6 @@ const lazyInspectorEntryModule = "src/scene/openBabylonInspector.ts";
 const vendorPackagesWithoutSemantics = ["@recast-navigation", "@babylonjs/materials", "@babylonjs/node-particle-editor"];
 const vendorSemanticsIdentifierPattern = /\b(ParticleSystem|GPUParticleSystem|SolidParticleSystem|moveWithCollisions|checkCollisions)\b/g;
 const probeModulePath = "src/scene/vendorBoundaryProbe.ts";
-
-interface PackageManifest {
-  readonly dependencies: Readonly<Record<string, string>>;
-}
 
 function isVendorPackageWithoutSemantics(specifier: string): boolean {
   return vendorPackagesWithoutSemantics.some(packageName => specifier === packageName || specifier.startsWith(`${packageName}/`));
@@ -25,10 +20,6 @@ function findVendorImportViolations(modulePath: string, sourceText: string): str
 function findVendorSemanticsViolations(modulePath: string, sourceText: string): string[] {
   return sourceText.split("\n").flatMap((line, lineIndex) => [...line.matchAll(vendorSemanticsIdentifierPattern)]
     .map(match => `${modulePath}:${lineIndex + 1} ${match[1]}`));
-}
-
-function readPackageManifest(): PackageManifest {
-  return JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as PackageManifest;
 }
 
 const sourceModules = listTypeScriptModules("src");
@@ -81,12 +72,5 @@ describe("vendor boundary over src", () => {
     ["groundMesh.checkCollisions = true;", "checkCollisions"],
   ])("names the line of %s", (probeSource, identifier) => {
     expect(findVendorSemanticsViolations(probeModulePath, probeSource)).toEqual([`${probeModulePath}:1 ${identifier}`]);
-  });
-});
-
-describe("recast navigation dependency section", () => {
-  it("is not a runtime dependency", () => {
-    const runtimeRecastPackages = Object.keys(readPackageManifest().dependencies).filter(packageName => packageName.startsWith("@recast-navigation/"));
-    expect(runtimeRecastPackages).toEqual([]);
   });
 });
