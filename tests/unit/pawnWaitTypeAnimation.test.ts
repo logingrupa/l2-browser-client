@@ -243,6 +243,10 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     expect(gapNames(locomotion)).toEqual(expect.arrayContaining(["pawn-die-abnormal-appendix-and-wyvern-unported",
       "local-player-stop-move-extras-unported", "pawn-nactionstop-skill-cast-unported", "remote-pawn-wait-type-location-snap-unported"]));
     expect(gapNames(locomotion)).not.toContain("wait-type-handler-side-calls-untraced");
+    const nActionStopSkillCast = locomotion.inspection().namedGaps.find(gap => gap.name === "pawn-nactionstop-skill-cast-unported")?.detail;
+    expect(nActionStopSkillCast).toContain("The port ends the local player's skill cast there (native-action-stop");
+    expect(nActionStopSkillCast).toContain("the undecoded parts wait for RW-6.1 to RW-6.9");
+    expect(nActionStopSkillCast).not.toContain("keeps its stages, sounds and effects");
   });
 
   it("turns a sitting player on Turn[w], and stops a dead or fake dead player from turning or running once DeathWait[w] is past frame 0", () => {

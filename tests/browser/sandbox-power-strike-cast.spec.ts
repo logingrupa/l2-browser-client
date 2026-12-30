@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { nativeActionStopEffectActorCleanupUntracedGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import { desktopViewport, landscapePhone } from "./browserViewports";
-import { castPowerStrikeAt, equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
+import { castPowerStrikeAt, equipServedHandnessOneWeapon, powerStrikeAt } from "./support/powerStrikeDispatchCast";
 import {
   castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, servedSkillSoundRowCarriesJoin,
   skipUnlessSharedOrIntegrationStore, withContext,
@@ -29,6 +30,14 @@ const servedPowerStrikeSoundRow = { key: servedPowerStrikeSoundRowKey, rowLevel:
 const targetHitSoundRoles = ["defense", "damage"];
 const endedPowerStrikeSchedule = { status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", pending: 2 },
   { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] };
+const rw6FixtureStopCastSeconds = .5;
+const clipReplacedEffectGap = "skill-cast-clip-replaced-stop-or-cancel-unmapped";
+const nativeActionStopHandlers = [
+  ["die", { type: "die", entityId: "local-player" }],
+  ["sit", { type: "set-wait-type", entityId: "local-player", waitType: "sit" }],
+] as const;
+
+type NativeActionStopCommand = (typeof nativeActionStopHandlers)[number][1];
 
 async function latestCombatSoundSequence(page: Page): Promise<number> {
   return page.evaluate(() => {
@@ -88,6 +97,42 @@ async function stageTwoOfLatestCast(page: Page) {
     };
     readEachFrame();
   }));
+}
+
+async function stopPowerStrikeHeldAtCastSeconds(page: Page, targetId: string, stopCommand: NativeActionStopCommand) {
+  return page.evaluate(async ({ castCommand, stopCommand, castSeconds }) => {
+    const nativeSlice = window.__nativeSlice!, { holdCastClock, releaseCastClock } = nativeSlice;
+    if (holdCastClock === undefined || releaseCastClock === undefined) throw new Error("The native slice exposes no cast clock hold.");
+    const cast = (nativeSlice.snapshot().skillCast?.animation.played ?? 0) + 1;
+    const held = holdCastClock({ stop: { cast, kind: "cast-seconds", castSeconds }, drawnActorObject: null });
+    nativeSlice.dispatch(castCommand);
+    try {
+      await held;
+      nativeSlice.dispatch(stopCommand);
+      const schedule = nativeSlice.snapshot().skillCast?.animation.schedule;
+      if (schedule?.status !== "scheduled") throw new Error(`The held cast has no schedule: ${schedule?.reason ?? "none"}`);
+      return { lastSliceEndSeconds: schedule.aniDuesSeconds.at(-1)!, transitions: [...schedule.transitions] };
+    } finally { releaseCastClock(); }
+  }, { castCommand: powerStrikeAt(targetId), stopCommand, castSeconds: rw6FixtureStopCastSeconds });
+}
+
+async function castPastLastSliceEnd(page: Page, lastSliceEndSeconds: number) {
+  await expect.poll(() => page.evaluate(() => {
+    const schedule = window.__nativeSlice!.snapshot().skillCast?.animation.schedule;
+    return schedule?.status === "scheduled" ? schedule.castSeconds : 0;
+  }), { timeout: sandboxCastNoteTimeout }).toBeGreaterThan(lastSliceEndSeconds);
+}
+
+async function nativeActionStopOutcome(page: Page) {
+  return page.evaluate(() => {
+    const snapshot = window.__nativeSlice!.snapshot(), skillCast = snapshot.skillCast!, effects = skillCast.effects;
+    const dispatchCast = "lastCast" in effects ? effects.lastCast : null, schedule = skillCast.animation.schedule;
+    return { transitions: schedule?.status === "scheduled" ? schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind) : [],
+      firedSoundStages: skillCast.sound.lastCast?.firedStages ?? [], effectGaps: dispatchCast?.gaps ?? [],
+      shotEffectActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "shot").length,
+      lastTrigger: snapshot.pawnLocomotion?.waitPose.lastTrigger ?? null,
+      activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null };
+  });
 }
 
 test.describe("Power Strike cast in the sandbox from the shared native store", () => {
@@ -158,6 +203,30 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         await powerStrikeScheduleEnded(page);
         expect(await page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip))
           .toBe(servedOneHandedWaitClip);
+        expect(pageErrors).toEqual([]);
+      });
+    });
+  }
+
+  for (const [handler, stopCommand] of nativeActionStopHandlers) {
+    test(`ends a Power Strike held at 0.5 s on ${handler} through NActionStop: no stage 2 sound, no shot effect, no clip-replaced gap, the ${handler} clip on channel 0 at 1440 x 900`, async ({ browser }) => {
+      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
+      await withContext(browser, { viewport: desktopViewport }, async page => {
+        const pageErrors = await openSandboxTab(page);
+        await equipServedHandnessOneWeapon(page);
+        const stopped = await stopPowerStrikeHeldAtCastSeconds(page, await servedGreaterMusverenEntityId(page), stopCommand);
+        expect(stopped.transitions).toMatchObject([{ kind: "init" }, { kind: "ended", atSeconds: rw6FixtureStopCastSeconds, reason: "native-action-stop",
+          effectEntries: nativeActionStopEffectActorCleanupUntracedGap }]);
+        await castPastLastSliceEnd(page, stopped.lastSliceEndSeconds);
+        await expect.poll(() => nativeActionStopOutcome(page), { timeout: sandboxCastNoteTimeout })
+          .toMatchObject({ transitions: ["init", "native-action-stop"], shotEffectActors: 0, lastTrigger: handler,
+            effectGaps: expect.arrayContaining([nativeActionStopEffectActorCleanupUntracedGap]) });
+        const outcome = await nativeActionStopOutcome(page);
+        expect(outcome.effectGaps).not.toContain(clipReplacedEffectGap);
+        expect(outcome.firedSoundStages).not.toContain(2);
+        expect(outcome.activeClip).not.toBeNull();
+        expect(outcome.activeClip).not.toBe(servedOneHandedSkillClip);
+        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-native-action-stop-${handler}-1440x900.png`) });
         expect(pageErrors).toEqual([]);
       });
     });

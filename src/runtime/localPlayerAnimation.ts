@@ -1,5 +1,6 @@
 import { createMeleeAttackAnimation, meleeAttackWeaponTypeFailedReason, type MeleeAttackAnimation } from "../animation/meleeAttackAnimation";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
+import type { SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
 import type { NativeCharacterProfile } from "../assets/native/NativeCharacterVisual";
 import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfiles";
 import { resolveNativeCharacterBoneAnchor } from "../assets/native/nativeCharacterBoneAnchor";
@@ -40,7 +41,8 @@ export interface LocalPlayerAnimation {
   readonly specialAttackPreview: ReturnType<typeof resolveNativeSpecialAttackPreview>;
   readonly rightHandBoneAnchor: ReturnType<typeof resolveNativeCharacterBoneAnchor>;
   readonly profile: NativeCharacterProfile;
-  followServerInputs(adapter: Pick<GameWorldAdapter, "subscribe">, initialSpawns: readonly SpawnEvent[], stopLocalMove: () => void): () => void;
+  followServerInputs(adapter: Pick<GameWorldAdapter, "subscribe">, initialSpawns: readonly SpawnEvent[], stopLocalMove: () => void,
+    skillCast: Pick<SkillCastAnimationWiring, "stopNativeAction">): () => void;
 }
 
 export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): LocalPlayerAnimation {
@@ -63,10 +65,10 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
     boneName: rightHandBoneAnchor.binding.boneName }] : [], localPlayerMeleeAttack: meleeAttack, localPlayerLocomotion: locomotion };
   return {
     locomotion, meleeAttack, footstepDefinitions, locomotionClips, specialAttackPreview, rightHandBoneAnchor, profile,
-    followServerInputs(adapter, initialSpawns, stopLocalMove) {
+    followServerInputs(adapter, initialSpawns, stopLocalMove, skillCast) {
       const releaseWeaponAnimType = followEntityEquippedWeaponAnimType(adapter, initialSpawns, localPlayerId, weaponAnimType);
       const releaseLocomotionInputs = followPawnLocomotionServerInputs(adapter, initialSpawns, localPlayerId, locomotion,
-        { stopMove: stopLocalMove, stopNativeAction: () => meleeAttack.stopNativeAction() });
+        { stopMove: stopLocalMove, stopNativeAction: () => { meleeAttack.stopNativeAction(); skillCast.stopNativeAction(); } });
       const releaseAttackSpeedRate = followServedAttackSpeedRate(adapter, initialSpawns, localPlayerId, meleeAttack);
       return () => { releaseAttackSpeedRate(); releaseLocomotionInputs(); releaseWeaponAnimType(); };
     },

@@ -36,9 +36,11 @@ const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "lo
   + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
 
 const nActionStopSkillCastUnportedGap: PawnLocomotionNamedGap = { name: "pawn-nactionstop-skill-cast-unported", detail: "OnChangeWaitType, past "
-  + "its same wait type check, and OnDie call NActionStop 0x10630720, which stops a running attack or cast and clears the action state. The port's "
-  + "NActionStop resets only the melee action, so a skill cast running at a die or a wait type change keeps its stages, sounds and effects "
-  + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
+  + "its same wait type check, and OnDie call NActionStop 0x10630720. The port ends the local player's skill cast there (native-action-stop: no "
+  + "later slice, AttackShot, stage 2 sound or shot effect, and the handler clip keeps channel 0); the undecoded parts wait for RW-6.1 to RW-6.9: "
+  + "the action 5 call 0x103035b2 (0x10512160, 0x10512760 or MagicCancel 0x10512d70), a wait clip or +0x394 write on an action 5 stop, the "
+  + "stores Clear(1) resets, whether any stop path stops a voice, a projectile or MagicSkillLaunched after the caster died, action 6 and what "
+  + `NPrimeActionEnd and the +0x74c vector restore (${sitDeathRw3Answers} q2.json e3d9cae9).` };
 
 export const spawnedPawnHandlerStopsUnportedGap: PawnLocomotionNamedGap = { name: "spawned-pawn-handler-stops-unported", detail: "OnChangeWaitType, "
   + "past its same wait type check, and OnDie stop every pawn's movement through controller +0x320 (AController::StopMove 0x1056cdd0) and its "

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipClock, ActorClipListing } from "../../src/animation/actorClipPlayback";
+import { wireSkillCastAnimation } from "../../src/animation/skillCastAnimationWiring";
 import type { SkillCastEvent } from "../../src/effects/skillCastPresentation";
 import type { NativeCombatSelection } from "../../src/audio/loadNativeCombatAudio";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
@@ -432,12 +433,13 @@ describe("skill sound stages", () => {
     const clockState: { clock: ActorClipClock | null } = { clock: null };
     const play = vi.fn((): string | null => null);
     const listing: ActorClipListing = { clips: [servedSpecialAttackClip(), { name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] };
-    const wiring = wireSkillCast({
-      adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
+    const adapter = { subscribe: (listener: (event: WorldEvent) => void) => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } };
+    const animation = wireSkillCastAnimation({ adapter,
       casterId: localPlayerId, casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => ({ "body-part:7": 7826 }),
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
         handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
-      clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext(),
+      clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext() });
+    const wiring = wireSkillCast({ adapter, casterId: localPlayerId, animation,
       presentation: { prepare: vi.fn(), present: vi.fn(() => new Promise<never>(() => undefined)), observeStage: vi.fn(), advance: vi.fn(),
         initEffectActorFollower: () => () => spawnedInitEffectActorAtCaster, effectDispatchPath: () => legacyDispatchPath,
         effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }) },
@@ -468,6 +470,7 @@ describe("skill sound stages", () => {
     expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
     expect(wiring.sound.inspection().lastCast?.stages.map(fired => fired.trigger)).toEqual(["cast-start", "attack-shot-notify"]);
     wiring.release();
+    wiring.animation.release();
     expect(listeners).toHaveLength(0);
   });
 
