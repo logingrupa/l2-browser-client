@@ -22,7 +22,6 @@ const untargetedCastMagicType = 11;
 const fixedRateMagicType = 13;
 const fixedPlayRate = 1;
 const castStyleWithoutMagicInfo = 0;
-const tweenSecondsInPlayRateDivisor = 0.2;
 const shortestAcceleratedWindowSeconds = 0.0001;
 const slicesThatShortenTheFirstDue = 2;
 
@@ -147,7 +146,7 @@ function scanSlicesFromLast(slices: readonly SkillAnimationSlice<ActorClip>[], f
 
 function pacingWithoutLoopSlice(shotWindowSeconds: number, hitWindowSeconds: number, hitTimeSeconds: number): SlicePacing | string {
   if (!(hitWindowSeconds > skillClipTweenSeconds)) return `skill-anim-hit-time-within-tween:${hitTimeSeconds}`;
-  return { magicSpeed: Math.fround(shotWindowSeconds / (hitWindowSeconds - tweenSecondsInPlayRateDivisor)), tweenSeconds: skillClipTweenSeconds,
+  return { magicSpeed: Math.fround(shotWindowSeconds / (hitWindowSeconds - skillClipTweenSeconds)), tweenSeconds: skillClipTweenSeconds,
     loopSliceSeconds: 0 };
 }
 
@@ -157,10 +156,10 @@ function loopSlicePacingRuleOf(magicType: number, castSpeedRate: number | null):
 }
 
 function pacingWithLoopSlice(shotWindowSeconds: number, hitWindowSeconds: number, { loopRate, acceleratesNegativeLoopSlice }: LoopSlicePacingRule): SlicePacing {
-  const tweenSeconds = Math.fround(tweenSecondsInPlayRateDivisor / loopRate);
-  const loopSliceSeconds = Math.fround(hitWindowSeconds - (shotWindowSeconds + tweenSecondsInPlayRateDivisor) / loopRate);
+  const tweenSeconds = Math.fround(skillClipTweenSeconds / loopRate);
+  const loopSliceSeconds = Math.fround(hitWindowSeconds - (shotWindowSeconds + skillClipTweenSeconds) / loopRate);
   if (!acceleratesNegativeLoopSlice || !(loopSliceSeconds < 0)) return { magicSpeed: loopRate, tweenSeconds, loopSliceSeconds };
-  const acceleratedWindowSeconds = hitWindowSeconds - tweenSecondsInPlayRateDivisor / loopRate;
+  const acceleratedWindowSeconds = hitWindowSeconds - skillClipTweenSeconds / loopRate;
   if (!(Math.fround(acceleratedWindowSeconds) > shortestAcceleratedWindowSeconds)) return { magicSpeed: loopRate, tweenSeconds, loopSliceSeconds };
   return { magicSpeed: Math.fround(shotWindowSeconds / acceleratedWindowSeconds), tweenSeconds, loopSliceSeconds: 0 };
 }

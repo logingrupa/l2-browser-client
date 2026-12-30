@@ -23,8 +23,8 @@ const acisNpcAttackSpeedFormulaSource = "aCis server data, not client data (Elbe
   + "NpcData.java lines 150-195, sha256 e21e18b0a3f67733…, race skill 4416 adds none); atkSpd and dex come from the npc row (CreatureTemplate.java "
   + "lines 42 and 58, sha256 60f2669e183902ab…)";
 
-function acisDexterityBonus(dexterity: number): number {
-  return Math.floor(Math.pow(acisDexterityBonusBase, dexterity - acisDexterityBonusOffset) * 100 + 0.5) / 100;
+function acisStatBonus(base: number, offset: number, stat: number): number {
+  return Math.floor(Math.pow(base, stat - offset) * 100 + 0.5) / 100;
 }
 
 function float32Hex(value: number): string {
@@ -40,7 +40,7 @@ export interface AcisAttackSpeedDerivation {
 }
 
 export function acisAttackSpeedDerivation(basePhysicalAttackSpeed: number, dexterity: number): AcisAttackSpeedDerivation {
-  const dexterityBonus = acisDexterityBonus(dexterity);
+  const dexterityBonus = acisStatBonus(acisDexterityBonusBase, acisDexterityBonusOffset, dexterity);
   const physicalAttackSpeed = Math.trunc(basePhysicalAttackSpeed * dexterityBonus);
   const attackSpeedRate = Math.fround(acisAttackSpeedMultiplierScale * physicalAttackSpeed / basePhysicalAttackSpeed);
   return Object.freeze({ dexterityBonus, physicalAttackSpeed, attackSpeedRate });
@@ -50,17 +50,13 @@ const acisWitBonusBase = 1.05;
 const acisWitBonusOffset = 20;
 const acisBaseMagicAttackSpeed = 333;
 
-function acisWitBonus(wit: number): number {
-  return Math.floor(Math.pow(acisWitBonusBase, wit - acisWitBonusOffset) * 100 + 0.5) / 100;
-}
-
 export interface AcisMagicAttackSpeedDerivation {
   readonly witBonus: number;
   readonly magicAttackSpeed: number;
 }
 
 export function acisMagicAttackSpeedDerivation(wit: number): AcisMagicAttackSpeedDerivation {
-  const witBonus = acisWitBonus(wit);
+  const witBonus = acisStatBonus(acisWitBonusBase, acisWitBonusOffset, wit);
   return Object.freeze({ witBonus, magicAttackSpeed: Math.trunc(acisBaseMagicAttackSpeed * witBonus) });
 }
 

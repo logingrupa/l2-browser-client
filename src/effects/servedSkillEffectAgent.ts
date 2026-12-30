@@ -84,14 +84,28 @@ function flyingTimeOfEffectAgent(record: CastSkillRecord, reference: string, fly
   throw malformedEffectAgent(record, "flyingTime is not an authored, class-default or absent record with exactly its keys");
 }
 
-function sourceProblemOf(fields: EffectAgentSourceFields, source: EffectAgentSource): string | null {
+function lastNamePartOf(qualifiedName: string): string {
+  return qualifiedName.split(".").at(-1)!.toLowerCase();
+}
+
+function resolvedObjectProblemOf(reference: string, resolution: string, object: string): string | null {
+  if (resolution === exactQualifiedEffectAgentResolution) {
+    return object.toLowerCase() === reference.toLowerCase() ? null : `serves resolution ${resolution} with object ${object} that is not the reference ${reference}`;
+  }
+  return lastNamePartOf(object) === lastNamePartOf(reference) ? null
+    : `serves resolution ${resolution} with object ${object} whose last name part is not that of the reference ${reference}`;
+}
+
+function sourceProblemOf(reference: string, fields: EffectAgentSourceFields, source: EffectAgentSource): string | null {
   const { resolution, object, package: agentPackage, packageSha256 } = fields;
   if (source === "absent-from-skill-usk") {
     return effectAgentSourceFields.every(field => fields[field] === null) ? null
       : "serves an agent absent from Skill.usk with a non-null resolution, object, package or packageSha256";
   }
-  return resolution !== null && loadedAgentResolutions.includes(resolution) && object !== null && agentPackage !== null && packageSha256 !== null ? null
-    : `serves a FlyingTime with resolution ${resolution} and not a loaded agent object, package and packageSha256`;
+  if (resolution === null || !loadedAgentResolutions.includes(resolution) || object === null || agentPackage === null || packageSha256 === null) {
+    return `serves a FlyingTime with resolution ${resolution} and not a loaded agent object, package and packageSha256`;
+  }
+  return resolvedObjectProblemOf(reference, resolution, object);
 }
 
 export function readServedSkillEffectAgent(record: CastSkillRecord): ServedSkillEffectAgent | null {
@@ -105,12 +119,12 @@ export function readServedSkillEffectAgent(record: CastSkillRecord): ServedSkill
     packageSha256: requireNonEmptyStringOrNull(record, effectAgent.packageSha256, "packageSha256"),
   };
   const { hitOffsetAgent, source } = flyingTimeOfEffectAgent(record, reference, effectAgent.flyingTime);
-  const sourceProblem = sourceProblemOf(sourceFields, source);
+  const sourceProblem = sourceProblemOf(reference, sourceFields, source);
   if (sourceProblem !== null) throw malformedEffectAgent(record, sourceProblem);
   return { reference, hitOffsetAgent };
 }
 
-export function skillCastHitOffsetAgentOfDescription(description: string, record: CastSkillRecord | null): SkillCastHitOffsetAgent {
+function skillCastHitOffsetAgentOfDescription(description: string, record: CastSkillRecord | null): SkillCastHitOffsetAgent {
   const unserved: SkillCastHitOffsetAgent = { status: "unserved", agent: description };
   if (record === null) return unserved;
   const served = readServedSkillEffectAgent(record);

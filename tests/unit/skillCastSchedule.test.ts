@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ActorClip } from "../../src/animation/actorClipPlayback";
 import {
-  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, skillMagicTypeOfCastStyle, type SkillCastSchedule,
-  type SkillCastSlicesInput,
+  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap, skillClipTweenSeconds,
+  skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastSlicesInput,
 } from "../../src/animation/skillCastSchedule";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
 import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCases";
-import { rw8Q3IceBoltCast, rw8SkillAgentsSource } from "./support/rw8SkillAgentCases";
+import { rw8Q3IceBoltCast, rw8Q4AgentsLoadedFromAnotherGroup, rw8SkillAgentsSource } from "./support/rw8SkillAgentCases";
 
 const castWithoutAgent = { status: "no-agent" } as const;
-const tweenSecondsInPlayRateDivisor = 0.2;
 
 function scheduleWithoutAgent(input: SkillCastSlicesInput, hitTimeSeconds: number, magicType: number) {
   return scheduleSkillCast(input, { hitTimeSeconds, magicType, castSpeedRate: castSpeedRateOfCaseRow1177CastSpeed1, hitOffsetAgent: castWithoutAgent });
@@ -22,7 +21,7 @@ import {
 import {
   servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedPowerStrikeMagicType, servedSpecialAttackClip,
 } from "./support/servedSpecialAttackClipFixture";
-import { servedSkillgrpRowOf } from "./support/servedSkillgrpFixture";
+import { servedIceBoltRow, servedSkillgrpRowOf } from "./support/servedSkillgrpFixture";
 import {
   pc5SpellForceAniDuesSeconds, pc5SpellForceFlexBudgetSeconds, pc5SpellForceFlexibleSlice, pc5SpellForceShotTimeSeconds, pc5SpellForceSlices,
 } from "./support/spellForceScheduleFixture";
@@ -123,7 +122,7 @@ describe("skill cast schedule of the f token slices", () => {
     const [castMid, castEnd, magicThrow] = servedMMagicCastClips(), shotOffsetSeconds = Math.fround(Math.fround(0.32608696818351746) * Math.fround(magicThrow!.durationSeconds));
     const hitWindowSeconds = Math.fround(servedIceBoltHitTimeSeconds) - Math.fround(.15);
     const shotWindowSeconds = Math.fround(Math.fround(castMid!.durationSeconds) + shotOffsetSeconds);
-    expect(schedule.slices[1]!.durationSeconds).toBe(Math.fround(hitWindowSeconds - (shotWindowSeconds + tweenSecondsInPlayRateDivisor) / verifiedIceBoltRate));
+    expect(schedule.slices[1]!.durationSeconds).toBe(Math.fround(hitWindowSeconds - (shotWindowSeconds + skillClipTweenSeconds) / verifiedIceBoltRate));
     expect(schedule.slices[1]!.durationSeconds).toBeGreaterThan(castEnd!.durationSeconds);
     expect(schedule.aniDuesSeconds[1]! - schedule.aniDuesSeconds[0]!).toBeCloseTo(schedule.slices[1]!.durationSeconds, f32Digits);
   });
@@ -143,14 +142,14 @@ describe("skill cast schedule of the f token slices", () => {
     const shotWindowSeconds = Math.fround(Math.fround(castMid!.durationSeconds) + shotOffsetSeconds);
     expect(schedule.hitOffsetSeconds).toBe(0);
     expect(schedule.aniDuesSeconds[0]).toBe(Math.fround(schedule.tweenSeconds + Math.fround(castMid!.durationSeconds)));
-    expect(schedule.slices[1]!.durationSeconds).toBe(Math.fround(Math.fround(servedIceBoltHitTimeSeconds) - (shotWindowSeconds + tweenSecondsInPlayRateDivisor) / verifiedIceBoltRate));
+    expect(schedule.slices[1]!.durationSeconds).toBe(Math.fround(Math.fround(servedIceBoltHitTimeSeconds) - (shotWindowSeconds + skillClipTweenSeconds) / verifiedIceBoltRate));
   });
 
   it("zeroes only a slice whose clip is missing, so the flexible slice absorbs its time and the shot still lands at the verified rule", () => {
     const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(0), servedIceBoltHitTimeSeconds, servedIceBoltMagicType, castSpeedRateOfCaseRow1177CastSpeed1);
     const [, , magicThrow] = servedMMagicCastClips(), shotOffsetSeconds = Math.fround(Math.fround(0.32608696818351746) * Math.fround(magicThrow!.durationSeconds));
     const hitWindowSeconds = Math.fround(servedIceBoltHitTimeSeconds) - Math.fround(.15);
-    const flexibleSeconds = Math.fround(hitWindowSeconds - (shotOffsetSeconds + tweenSecondsInPlayRateDivisor) / verifiedIceBoltRate);
+    const flexibleSeconds = Math.fround(hitWindowSeconds - (shotOffsetSeconds + skillClipTweenSeconds) / verifiedIceBoltRate);
     const firstDueSeconds = Math.fround(skillClipTweenSeconds - skillClipTweenSeconds / hitWindowSeconds * Math.fround(.15));
     expect(schedule.slices.map(slice => [slice.clip, slice.zeroedReason, slice.durationSeconds])).toEqual([
       [null, "skill-anim-clip-unlisted:CastMid_MMagic", 0], ["CastEnd_MMagic", null, flexibleSeconds], ["MagicThrow_MMagic", null, Math.fround(magicThrow!.durationSeconds)]]);
@@ -199,12 +198,14 @@ describe("skill cast MagicType from the skillgrp cast_style", () => {
   });
 
   it.each([
-    ["an agent with a FlyingTime, whose row+0x44 TriggerTransientEffect route is not ported", { status: "flying-time", flyingTimeSeconds: 0 },
+    ["the agent skill.mu.4334, loaded as Skill.mm.4334 with FlyingTime 0, whose row+0x44 TriggerTransientEffect route is not ported (RW-8 q4)",
+      { status: "flying-time", flyingTimeSeconds: rw8Q4AgentsLoadedFromAnotherGroup["skill.mu.4334"].flyingTimeSeconds },
       "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
-    ["an agent whose FlyingTime is unserved, whose row+0x44 TriggerTransientEffect route is not ported", { status: "unserved", agent: "skill.mu.4334" },
+    ["the Ice Bolt agent while the store serves no effectAgent record for it, whose row+0x44 TriggerTransientEffect route is not ported",
+      { status: "unserved", agent: servedIceBoltRow.description },
       "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
     ["no agent, as skill.it.2178 of skills 2036 and 2320, whose SpawnNTransientEffect route is not ported (RW-8 q2)", castWithoutAgent,
-      "skill-cast-init-refused:cast-style-0:skill-cast-type-0-without-agent-spawn-transient-effect-unported"],
+      `skill-cast-init-refused:cast-style-0:${skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap}`],
   ] as const)("refuses cast_style 0 with %s, as the type 0 packet handler starts no cast (RW-8 q2)", (_label, agent, reason) => {
     expect(skillMagicTypeOfCastStyle(0, agent)).toEqual({ status: "refused", reason });
   });

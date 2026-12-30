@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   skillCastAgentFlyingTimeUnservedGap, skillCastHitOffsetOf, type SkillCastHitOffsetAgent, type SkillCastHitOffsetAgentRead,
 } from "../../src/animation/skillCastHitOffset";
+import { scheduleSkillCast, skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap, skillMagicTypeOfCastStyle } from "../../src/animation/skillCastSchedule";
 import type { SkillDescriptionRead } from "../../src/assets/native/skillgrpCastColumns";
 import { readCastSkillIndex, type CastSkillIndexRead } from "../../src/effects/castSkillIndex";
 import {
@@ -14,8 +15,8 @@ import {
   rw7CastTimingCases, rw7CastTimingCasesSource, rw7Q9PseudocodeZeroOffsetAgentMagicType, rw7Q9PseudocodeZeroOffsetSeconds, type Rw7CastTimingCaseRow,
 } from "./support/rw7CastTimingCases";
 import {
-  rw8Q1AgentsAbsentFromSkillUsk, rw8Q2NoAgentNpcCasts, rw8Q3IceBoltCast, rw8Q4AgentsLoadedFromAnotherGroup, rw8SkillAgentsSource,
-  type Rw8AgentAbsentFromSkillUskReference,
+  rw8NpcCastSlices, rw8Q1AgentsAbsentFromSkillUsk, rw8Q2NoAgentNpcCasts, rw8Q3IceBoltCast, rw8Q4AgentsLoadedFromAnotherGroup, rw8SkillAgentsSource,
+  type Rw8AgentAbsentFromSkillUsk,
 } from "./support/rw8SkillAgentCases";
 import { servedIceBoltRow } from "./support/servedSkillgrpFixture";
 import {
@@ -32,6 +33,12 @@ const noAgent: SkillCastHitOffsetAgent = { status: "no-agent" };
 const absentIceBoltAgent = absentFromSkillUskEffectAgentRecord(castSkill.skillId, castSkill.level, iceBoltDescription).effectAgent;
 const f32Digits = 6;
 const typeZeroPacketHandlerMagicType = 0;
+const rw8Q1SkillLevel = 1;
+
+interface CastSkillKey {
+  readonly skillId: number;
+  readonly level: number;
+}
 
 function pythonStringConstant(source: string, name: string): string {
   const match = new RegExp(`^${name} = '([^']*)'$`, "m").exec(source);
@@ -49,12 +56,22 @@ function descriptionRead(description: string | null): () => Promise<SkillDescrip
   return () => Promise.resolve({ status: "resolved", description });
 }
 
-function hitOffsetAgentOf(description: string | null, castSkillIndex: CastSkillIndexRead): Promise<SkillCastHitOffsetAgentRead> {
-  return servedSkillCastHitOffsetAgents(descriptionRead(description), castSkillIndex)(castSkill.skillId, castSkill.level);
+function hitOffsetAgentOf(description: string | null, castSkillIndex: CastSkillIndexRead, skill: CastSkillKey = castSkill): Promise<SkillCastHitOffsetAgentRead> {
+  return servedSkillCastHitOffsetAgents(descriptionRead(description), castSkillIndex)(skill.skillId, skill.level);
 }
 
-function hitOffsetAgentOfRecords(description: string, records: readonly unknown[]): Promise<SkillCastHitOffsetAgentRead> {
-  return hitOffsetAgentOf(description, readCastSkillIndex(records));
+function hitOffsetAgentOfRecords(description: string, records: readonly unknown[], skill: CastSkillKey = castSkill): Promise<SkillCastHitOffsetAgentRead> {
+  return hitOffsetAgentOf(description, readCastSkillIndex(records), skill);
+}
+
+function resolvedHitOffsetAgentOfAbsentAgent(reference: string, skill: CastSkillKey): Promise<SkillCastHitOffsetAgentRead> {
+  return hitOffsetAgentOfRecords(reference, [absentFromSkillUskEffectAgentRecord(skill.skillId, skill.level, reference)], skill);
+}
+
+function agentAbsentFromSkillUskOfSkill(skillId: number): readonly [string, Rw8AgentAbsentFromSkillUsk] {
+  const entry = Object.entries(rw8Q1AgentsAbsentFromSkillUsk).find(([, agent]) => agent.skills.some(agentSkillId => agentSkillId === skillId));
+  if (entry === undefined) throw new Error(`RW-8 q1 names no agent absent from Skill.usk for skill ${skillId}.`);
+  return entry;
 }
 
 function recordServing(reference: string, flyingTime: Readonly<Record<string, unknown>>, resolution?: string, object?: string) {
@@ -143,18 +160,33 @@ describe(`served skill effect agent FlyingTime (${rw7CastTimingCasesSource}, ${r
       for (const magicType of agent.magicTypes) expect(await hitOffsetSecondsOf(magicType, reference, records)).toBe(tableHitOffsetSecondsOf(magicType));
     });
 
-  it.each(Object.keys(rw8Q1AgentsAbsentFromSkillUsk) as Rw8AgentAbsentFromSkillUskReference[])(
-    "serves no agent for %s, absent from Skill.usk, so the cast reads the MagicType table (RW-8 q1, q2)", async reference => {
-      const records = [absentFromSkillUskEffectAgentRecord(castSkill.skillId, castSkill.level, reference)];
-      expect(await hitOffsetAgentOfRecords(reference, records)).toEqual({ status: "resolved", agent: noAgent });
+  it.each(Object.entries(rw8Q1AgentsAbsentFromSkillUsk))("serves no agent on each skill of %s, absent from Skill.usk (RW-8 q1)", async (reference, agent) => {
+    for (const skillId of agent.skills) {
+      expect(await resolvedHitOffsetAgentOfAbsentAgent(reference, { skillId, level: rw8Q1SkillLevel })).toEqual({ status: "resolved", agent: noAgent });
+    }
+  });
+
+  it.each(Object.entries(rw8Q1AgentsAbsentFromSkillUsk).filter(([, agent]) => agent.magicType === typeZeroPacketHandlerMagicType))(
+    "refuses each type 0 skill of %s, absent from Skill.usk, on the unported SpawnNTransientEffect route (RW-8 q1, q2)", async (reference, agent) => {
+      for (const skillId of agent.skills) {
+        const read = await resolvedHitOffsetAgentOfAbsentAgent(reference, { skillId, level: rw8Q1SkillLevel });
+        expect(read.status === "resolved" && skillMagicTypeOfCastStyle(agent.magicType, read.agent))
+          .toEqual({ status: "refused", reason: `skill-cast-init-refused:cast-style-0:${skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap}` });
+      }
     });
 
-  it.each(Object.entries(rw8Q2NoAgentNpcCasts))("gives the no-agent MagicType 1 cast %s off 0.15 and its shot on hit - off (RW-8 q2)", async (_cast, npcCast) => {
-    const records = [absentFromSkillUskEffectAgentRecord(castSkill.skillId, castSkill.level, "skill.mo.87")];
-    const seconds = await hitOffsetSecondsOf(npcCast.magicType, "skill.mo.87", records);
-    expect(seconds).toBeCloseTo(npcCast.hitOffsetSeconds, f32Digits);
-    expect(Math.fround(npcCast.hitTimeSeconds - seconds)).toBeCloseTo(npcCast.shotDueSeconds, f32Digits);
-  });
+  it.each(Object.entries(rw8Q2NoAgentNpcCasts))(
+    "schedules the no-agent cast %s of its q1 agent at the live rate, due and shot due, with off 0.15 from the MagicType table (RW-8 q1, q2)",
+    async (_cast, npcCast) => {
+      const [reference, agent] = agentAbsentFromSkillUskOfSkill(npcCast.skillId);
+      expect(agent.magicType).toBe(npcCast.magicType);
+      const read = await resolvedHitOffsetAgentOfAbsentAgent(reference, npcCast);
+      if (read.status !== "resolved") throw new Error(read.reason);
+      const scheduled = scheduleSkillCast(rw8NpcCastSlices(npcCast.clip), { hitTimeSeconds: npcCast.hitTimeSeconds, magicType: agent.magicType,
+        castSpeedRate: npcCast.castSpeedRate, hitOffsetAgent: read.agent });
+      expect(scheduled).toMatchObject({ status: "scheduled", schedule: { hitOffsetSeconds: Math.fround(npcCast.hitOffsetSeconds), magicSpeed: npcCast.rate,
+        aniDuesSeconds: [npcCast.dueSeconds], shotTimeSeconds: npcCast.shotDueSeconds, lastShotName: `AnimNotify_AttackShot ${npcCast.clip.attackShotObject}` } });
+    });
 
   it.each([
     [skillEffectAgentFlyingTimeUndeclaredReasonPrefix, skillAgentClassObject, exactQualifiedEffectAgentResolution],
@@ -198,6 +230,10 @@ describe(`served skill effect agent FlyingTime (${rw7CastTimingCasesSource}, ${r
       reference: iceBoltDescription }, "does not name"],
     ["a reference other than the skillgrp description", recordServing("skill.el.1177", { status: "authored", seconds: 0.4 }).effectAgent,
       "is not the skillgrp description"],
+    ["an exact qualified object other than its reference", recordServing(iceBoltDescription, ueZeroFlyingTime, exactQualifiedEffectAgentResolution,
+      "Skill.other.9").effectAgent, "that is not the reference"],
+    ["a leaf reference object of another last name part", recordServing(iceBoltDescription, ueZeroFlyingTime, uniquePackageLeafReferenceEffectAgentResolution,
+      "Skill.wh.1185").effectAgent, "whose last name part is not that of the reference"],
     ...[skillEffectAgentFlyingTimeUeZeroReasonPrefix, skillEffectAgentFlyingTimeUndeclaredReasonPrefix, skillEffectAgentFlyingTimeDeclaredTypeReasonPrefix]
       .map((prefix): RefusedEffectAgentCase => [`the bare reason ${prefix}`, recordServing(iceBoltDescription, { status: "absent", reason: prefix }).effectAgent,
         "names nothing after its prefix"]),
