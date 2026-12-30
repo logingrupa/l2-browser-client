@@ -549,17 +549,27 @@ describe.skipIf(!existsSync(stagedCatalogPath))("native catalog L2-ID index on t
 });
 
 const laneStoreRoot = "artifacts/lane-store/actors/l2";
-describe.skipIf(!existsSync(`${laneStoreRoot}/catalog.json`))("native catalog L2-ID index on the actors lane store, skipped while that store is absent", () => {
-  it("resolves npc:20001 through its modelCatalogId", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url === nativeCoveragePath) return new Response("missing", { status: 404 });
-      const path = `${laneStoreRoot}${url.replace(/^\/l2/, "")}`;
-      if (!url.startsWith("/l2/") || !existsSync(path)) return new Response("missing", { status: 404 });
-      return new Response(await readFile(path));
-    }));
+
+async function buildActorsLaneStoreIndex() {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === nativeCoveragePath) return new Response("missing", { status: 404 });
+    const path = `${laneStoreRoot}${url.replace(/^\/l2/, "")}`;
+    if (!url.startsWith("/l2/") || !existsSync(path)) return new Response("missing", { status: 404 });
+    return new Response(await readFile(path));
+  }));
+  try {
     const signal = new AbortController().signal;
-    const index = await buildNativeCatalogIndex(await readNativeCatalog(signal), signal);
-    expect(index.lookup(npcCatalogKey(20001))).toMatchObject({ status: "converted", key: "npc:20001",
+    return await buildNativeCatalogIndex(await readNativeCatalog(signal), signal);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+
+const actorsLaneStoreIndex = existsSync(`${laneStoreRoot}/catalog.json`) ? await buildActorsLaneStoreIndex() : null;
+
+describe.skipIf(actorsLaneStoreIndex === null)("native catalog L2-ID index on the actors lane store, built once at collection and skipped while that store is absent", () => {
+  it("resolves npc:20001 through its modelCatalogId", () => {
+    expect(actorsLaneStoreIndex!.lookup(npcCatalogKey(20001))).toMatchObject({ status: "converted", key: "npc:20001",
       record: { npcId: 20001, modelCatalogId: expect.stringMatching(/^npc-model:[a-f0-9]{64}$/), join: "model-catalog-id" } });
   });
 });
