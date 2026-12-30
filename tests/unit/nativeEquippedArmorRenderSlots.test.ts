@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bareHandedLocalPlayerLocomotion } from "./support/nativeVisualPawnLocomotionFixture";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { Scene } from "@babylonjs/core/scene";
@@ -24,8 +25,9 @@ describe("armor render slots through the character presentation", () => {
   async function create(lookups: ReadonlyMap<number, NativeCatalogLookup>, packages: ReadonlyMap<string, AssetPackage>,
     profile: Partial<NativeCharacterProfile> = { armorProfile: maleFighterArmorProfile }) {
     const source = armorEquippedItemSource(lookups, packages), status = vi.fn<(message: string) => void>();
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset: await armorCharacterFixture(), clips: nativeVisualClips, ...profile }]]), source,
-      unlistedActorMaterialPrograms)(scene, initial, status);
+    const asset = await armorCharacterFixture();
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: bareHandedLocalPlayerLocomotion(asset),
+      ...profile }]]), source, unlistedActorMaterialPrograms)(scene, initial, status);
     visuals.push(visual); await visual.ready;
     return { visual, source, status };
   }

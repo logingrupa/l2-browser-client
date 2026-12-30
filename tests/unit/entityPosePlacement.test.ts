@@ -9,7 +9,8 @@ import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
-import { controllablePawnDeath } from "../fixtures/controllablePawnDeathFixture";
+import { ordinaryGroundWaitTweenSeconds, pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 
 vi.mock("../../src/ui/EntityLabel", () => ({ EntityLabel: class {
   select() {} setState() {} setDiagnostic() {} update() {} dispose() {}
@@ -26,13 +27,13 @@ describe("entity root placement from the movement pose", () => {
     let emit!: (event: WorldEvent) => void;
     const adapter: GameWorldAdapter = { getInitialState: () => [initial], subscribe(listener) { emit = listener; return () => {}; },
       dispatch() {}, dispose() {} };
-    const asset = await nativeVisualFixture({ minimumY: -.75, skinned: true,
-      verticalMotion: { idle: [.25, .25], attack: [0, 1], death: [0, -1] } });
+    const asset = withNativeVisualHandFamilies(await nativeVisualFixture({ minimumY: -.75, skinned: true,
+      verticalMotion: { idle: [.25, .25], attack: [0, 1], death: [0, -1] } }));
     const pose: EntityMovementPose = { location: { x: 3, y: 4.255, z: -2 }, orientationRadians: 1.25, isMoving: false };
-    const movementPose = vi.fn(() => hasPose ? pose : null), death = controllablePawnDeath();
+    const movementPose = vi.fn(() => hasPose ? pose : null), locomotion = bareHandedLocalPlayerLocomotion(asset);
     registry = new EntityRegistry(scene, adapter, {} as HTMLElement, () => {}, {
-      createVisual: nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms,
-        undefined, undefined, undefined, death.inputs),
+      createVisual: nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: locomotion }]]),
+        itemlessEquippedItemSource, unlistedActorMaterialPrograms),
       movementPose,
     });
     await vi.waitFor(() => expect(registry!.snapshot()[0]!.hasNativeModel).toBe(true));
@@ -41,9 +42,9 @@ describe("entity root placement from the movement pose", () => {
       if (hasPose) expect(registry!.snapshot()[0]!.orientationRadians).toBe(pose.orientationRadians);
       for (const skeleton of scene.skeletons) expect(skeleton.bones[1]!.getTransformNode()!.position.y).toBeCloseTo(boneY);
     };
-    registry.update(0); check(.25);
+    registry.update(0); registry.update(ordinaryGroundWaitTweenSeconds); check(.25);
     emit({ type: "update", entity: { ...initial, animation: "attack" } }); registry.update(.5); check(.5);
-    death.die(); registry.update(.5); check(-.5);
+    locomotion.die(); registry.update(0); registry.update(.5 + pawnStateChangeTweenSeconds); check(-.5);
     registry.update(10); check(-1);
     expect(registry.snapshot()[0]).not.toHaveProperty("groundClearance");
   });

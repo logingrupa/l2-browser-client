@@ -14,6 +14,10 @@ import { animationFamiliesDocument, packageWithAnimationFamilies } from "./suppo
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
 import { servedPowerStrikeMagicType } from "./support/servedSpecialAttackClipFixture";
 import { sandboxCasterContext } from "./support/skillCastCasterFixture";
+import { withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
+import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle", equipment: { "body-part:7": 7826 } };
@@ -27,7 +31,7 @@ const fixtureFamilyReference = (key: string, clip: string) => ({ key, reference:
 const fixtureFamilyReferences = [
   fixtureFamilyReference("SpAtk01AnimName[1]", nativeVisualClips.attack), fixtureFamilyReference("WaitAnimName[1]", nativeVisualClips.idle),
   fixtureFamilyReference("CastMidAnimName[1]", nativeVisualClips.run), fixtureFamilyReference("CastEndAnimName[1]", nativeVisualClips.death),
-  fixtureFamilyReference("MagicThrowAnimName[1]", nativeVisualClips.attack),
+  fixtureFamilyReference("MagicThrowAnimName[1]", nativeVisualClips.attack), fixtureFamilyReference("RunAnimName[1]", nativeVisualClips.run),
 ];
 const fixtureSlicedCast = { ...fixtureCast, skillId: 1184, hitTimeMilliseconds: 4000 } as const satisfies WorldEvent;
 const frameSeconds = 1 / 30;
@@ -42,9 +46,12 @@ describe("skill cast stages driven by a native character", () => {
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
     const hub = createNativeClipPreviewHub(), asset = await nativeVisualFixture();
-    const assetWithAttackShot = { ...asset, manifest: { ...asset.manifest, animationEvents: [fixtureAttackShot] } };
-    visual = nativeCharacterFactory(new Map([["fixture", { asset: assetWithAttackShot, clips: nativeVisualClips }]]), itemlessEquippedItemSource,
-      unlistedActorMaterialPrograms, undefined, undefined, hub)(scene, initial);
+    const assetWithAttackShot = withNativeVisualHandFamilies({ ...asset, manifest: { ...asset.manifest, animationEvents: [fixtureAttackShot] } },
+      fixtureFamilyReferences);
+    const swordLocomotion = createPawnLocomotionAnimation({ families: memoizedAnimationFamilyClipsOrFailure(assetWithAttackShot),
+      weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick, animationRates: undefined });
+    visual = nativeCharacterFactory(new Map([["fixture", { asset: assetWithAttackShot, clips: nativeVisualClips, localPlayerLocomotion: swordLocomotion }]]),
+      itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, hub)(scene, initial);
     await visual.ready;
     wiring = wireSkillCastAnimation({ adapter: { subscribe: listener => { listeners.push(listener); return () => undefined; } }, casterId: initial.id,
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
@@ -68,7 +75,7 @@ describe("skill cast stages driven by a native character", () => {
     return schedule.transitions;
   }
 
-  it("records init, the AttackShot Finalize and the slice end before the follower wait clip replaces the skill clip", async () => {
+  it("records init, the AttackShot Finalize and the slice end before the pawn owner's served wait replaces the skill clip", async () => {
     const transitions = await castAndRunFrames(fixtureCast);
     expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "shot", "slice-end"]);
     expect(transitions[1]).toMatchObject({ kind: "shot", pending: 2 });

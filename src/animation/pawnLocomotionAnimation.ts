@@ -1,4 +1,4 @@
-import { memoizedAnimationFamilyClipsOrReason } from "../assets/native/nativeAnimationFamilyClips";
+import type { NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
 import { authoredAnimationRateOfWeaponType, type NativeAnimationRates } from "../assets/native/nativeProfileAnimationRates";
 import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
 import {
@@ -7,7 +7,6 @@ import {
   type PawnLocomotionAnimationChoice,
 } from "../assets/native/pawnLocomotionAnimationSelection";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
-import type { AssetPackage } from "../assets/package/readAssetPackage";
 import { pawnRunPhaseAt, pawnRunStartSource, type PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import { worldYawChangeToSourceHeadingUnits } from "../world/sourceFrame";
@@ -15,7 +14,7 @@ import type { LocomotionMode } from "../world/worldTypes";
 import type { ActorClipPacing } from "./actorClipPlayback";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import {
-  actionClipGateUntracedGap, constructionClipProfileWaitIndexZeroGap, locomotionFamiliesUnavailableGap, moveMultiplierUnservedGap, pawnLocomotionStandingGaps,
+  actionClipGateUntracedGap, constructionClipUntracedGap, locomotionFamiliesUnavailableGap, moveMultiplierUnservedGap, pawnLocomotionStandingGaps,
   pawnWeaponTypeUnreadGap, runAnimRateUnservedGap, runWalkRateAnswers, walkAnimRateUnservedGap, type PawnLocomotionNamedGap,
 } from "./pawnLocomotionNamedGaps";
 import {
@@ -122,8 +121,10 @@ export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "ch
   inspection(): PawnLocomotionAnimationInspection;
 }
 
+export type PawnAnimationFamiliesOrFailure = () => NativeAnimationFamilyClips | string;
+
 export interface PawnLocomotionAnimationOptions {
-  readonly pawnPackage: AssetPackage;
+  readonly families: PawnAnimationFamiliesOrFailure;
   readonly weaponType: () => WeaponAnimTypeRead | null;
   readonly runStart: () => PawnRunStart;
   readonly animationRates: NativeAnimationRates | undefined;
@@ -161,7 +162,10 @@ function headingUnitsPerMillisecond(yawChangeRadians: number, deltaSeconds: numb
 }
 
 export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOptions): PawnLocomotionAnimation {
-  const familiesOrReasonFor = (reasonPrefix: string) => memoizedAnimationFamilyClipsOrReason(options.pawnPackage, `${reasonPrefix}-families-unavailable`);
+  const familiesOrReasonFor = (reasonPrefix: string) => () => {
+    const families = options.families();
+    return typeof families === "string" ? `${reasonPrefix}-families-unavailable:${families}` : families;
+  };
   const runFamilies = familiesOrReasonFor(runAnimationReasonPrefix), walkFamilies = familiesOrReasonFor(walkAnimationReasonPrefix);
   const waitFamilies = familiesOrReasonFor(standingWaitAnimationReasonPrefix), turnFamilies = familiesOrReasonFor(turnAnimationReasonPrefix);
   const familiesUnavailableGaps = (): PawnLocomotionNamedGap[] => [runFamilies(), walkFamilies(), waitFamilies(), turnFamilies()]
@@ -271,7 +275,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
       return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, waitPose: waitPoseInspection, combatStance,
         moveMultiplier, elapsedMoveSeconds, runStart, rates: currentRates,
         namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
-          ...(channelZeroHoldsConstructionClip ? [constructionClipProfileWaitIndexZeroGap] : []),
+          ...(channelZeroHoldsConstructionClip ? [constructionClipUntracedGap] : []),
           ...(moveMultiplier === null ? [moveMultiplierUnservedGap] : []), ...rateGaps(currentRates),
           actionClipGateUntracedGap, ...(runStart.kind === "unserved" ? [runStart.gap] : []), ...pawnLocomotionStandingGaps,
           ...waitPoseInspection.namedGaps],

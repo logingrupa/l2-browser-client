@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
@@ -17,6 +18,7 @@ import {
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
+import { bareHandedSpawnedPawns, type BareHandedSpawnedPawns } from "./support/nativeVisualPawnLocomotionFixture";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterMeleeAttackReferences,
   servedMFighterRunAndWaitReferences, servedMFighterWeaponTypes,
@@ -47,33 +49,34 @@ const resolved = (weaponType: number): WeaponAnimTypeRead => ({ status: "resolve
 
 describe("local player UpdateMovementAnimation ticks on the native character", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation, weaponTypeRead: WeaponAnimTypeRead | null;
+  let spawnedPawns: BareHandedSpawnedPawns;
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub, localPlayerMeleeAttack?: MeleeAttackAnimation) => {
     visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedLocomotionClips }), clips: nativeVisualClips,
       localPlayerLocomotion: locomotion, ...(localPlayerMeleeAttack ? { localPlayerMeleeAttack } : {}) }]]), itemlessEquippedItemSource,
-    unlistedActorMaterialPrograms, undefined, undefined, clipPreview)(scene, entity);
+    unlistedActorMaterialPrograms, undefined, undefined, clipPreview, spawnedPawns.inputs)(scene, entity);
     await visual.ready;
   };
   const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ animationRates: undefined, pawnPackage, weaponType: () => weaponTypeRead, appRand: () => 0 });
   const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * nativeVisualFixtureFramesPerSecond;
   beforeEach(() => {
-    engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); weaponTypeRead = null;
-    locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedFamiliesPackage, weaponType: () => weaponTypeRead,
+    engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); weaponTypeRead = null; spawnedPawns = bareHandedSpawnedPawns();
+    locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage), weaponType: () => weaponTypeRead,
       runStart: () => npcRunsFromFirstTick });
   });
   afterEach(() => { vi.restoreAllMocks(); visual.dispose(); scene.dispose(); engine.dispose(); });
 
-  it("keeps the construction clip and names pawn-weapon-type-unread until CurWeaponType is read, then Wait_Hand behind the float 0.2 tween, and Run_Hand once moving", async () => {
+  it("holds the bind pose and names pawn-weapon-type-unread until CurWeaponType is read, then Wait_Hand behind the float 0.2 tween, and Run_Hand once moving", async () => {
     await create(localPlayer);
     const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
     visual.animation.update(0);
     visual.animation.setState("run");
     visual.animation.update(.1);
     expect(channelZeroPlays).not.toHaveBeenCalled();
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+    expect(visual.animation.playback?.activeClip).toBe("");
     expect(locomotion.inspection()).toMatchObject({ standingWait: { status: "gap", reason: "wait-anim-weapon-type-unread" },
       run: { status: "gap", reason: "run-anim-weapon-type-unread" } });
     expect(locomotion.inspection().namedGaps.map(gap => gap.name).slice(0, 2))
-      .toEqual(["pawn-weapon-type-unread", "pawn-construction-clip-profile-wait-index-zero"]);
+      .toEqual(["pawn-weapon-type-unread", "pawn-construction-clip-untraced"]);
     visual.animation.setState("idle");
     weaponTypeRead = resolved(0);
     visual.animation.update(0);
@@ -85,24 +88,11 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 0, looping: true });
   });
 
-  it("retires the construction clip gap when the first stationary tick selects the Wait_Hand the profile idle alias already plays", async () => {
-    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedLocomotionClips }),
-      clips: { ...nativeVisualClips, idle: "Wait_Hand_MFighter" }, localPlayerLocomotion: locomotion }]]), itemlessEquippedItemSource,
-    unlistedActorMaterialPrograms)(scene, localPlayer);
-    await visual.ready;
-    weaponTypeRead = resolved(0);
-    const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
-    visual.animation.update(0);
-    expect(channelZeroPlays).not.toHaveBeenCalled();
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", looping: true });
-    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
-  });
-
   it("retires the construction clip gap when a previewed clip takes channel 0", async () => {
     const clipPreview = createNativeClipPreviewHub();
     await create(localPlayer, clipPreview);
     expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null })).toBeNull();
-    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-untraced");
   });
 
   it("switches Run[w] mid-run without restarting the same Run[w], and forces Wait[w] on the first stationary tick", async () => {
@@ -378,12 +368,14 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(locomotion.inspection().run).toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
   });
 
-  it("leaves another pawn on its profile clips", async () => {
+  it("drives another pawn through its own spawned pawn owner and leaves the local player's owner alone", async () => {
     await create({ ...localPlayer, id: "fixture-npc", kind: "npc" });
     weaponTypeRead = resolved(1);
     visual.animation.setState("run");
     visual.animation.update(.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run });
+    expect(spawnedPawns.locomotionOf("fixture-npc").inspection().run).toEqual({ status: "gap",
+      reason: expect.stringMatching(/^run-anim-families-unavailable:Native package .* has no animation-families\.json\.$/) as unknown });
+    expect(visual.animation.playback?.activeClip).toBe("");
     expect(locomotion.inspection().run).toBeNull();
   });
 });

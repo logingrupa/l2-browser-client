@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { createPawnLocomotionAnimation, playWaitingRate, type PawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import { ordinaryGroundWaitTweenSeconds, pawnStateChangeTweenSeconds, playWaitingTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
@@ -21,7 +22,7 @@ const secondsPastFirstFrame = .1;
 const yawOverOneUnitPerMillisecond = 2 * .1 * 1000 * Math.PI / 32768;
 
 function locomotionWith(pawnPackage: AssetPackage = servedWaitPosePackage, runStart: PawnRunStart = npcRunsFromFirstTick): PawnLocomotionAnimation {
-  return createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage, weaponType: () => ({ status: "resolved", weaponType: 0 }),
+  return createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(pawnPackage), weaponType: () => ({ status: "resolved", weaponType: 0 }),
     runStart: () => runStart });
 }
 
@@ -275,7 +276,7 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
   });
 
   it("keeps the current clip and the gate clear while the weapon type is unread", () => {
-    const unread = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedWaitPosePackage, weaponType: () => null,
+    const unread = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage), weaponType: () => null,
       runStart: () => npcRunsFromFirstTick });
     unread.changeWaitType("sit");
     expect(unread.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });

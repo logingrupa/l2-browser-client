@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns } from "./support/nativeVisualPawnLocomotionFixture";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -118,9 +119,10 @@ describe("weapon render slots on a native character visual", () => {
       loadModel: async catalogId => { loadedCatalogIds.push(catalogId); return weapon; },
     };
     const statuses: string[] = [];
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ skinned: true }), clips: nativeVisualClips,
+    const asset = await nativeVisualFixture({ skinned: true });
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: bareHandedLocalPlayerLocomotion(asset),
       boneAnchorProfile: leftBoneAnchorProfile, weaponAttach: { rowOfItem: servedWeapongrpRowOfItem, collision } }]]), source,
-    unlistedActorMaterialPrograms)(scene, initial, message => statuses.push(message));
+    unlistedActorMaterialPrograms, undefined, undefined, undefined, bareHandedSpawnedPawns().inputs)(scene, initial, message => statuses.push(message));
     releases.push(() => visual.dispose());
     await visual.ready;
     return { scene, visual, statuses, loadedCatalogIds };

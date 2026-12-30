@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -57,16 +58,16 @@ describe("rig anchors cross the character presentation boundary", () => {
     const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
     scene.useRightHandedSystem = true;
     releases.push(() => { scene.dispose(); engine.dispose(); });
-    const asset = await armorCharacterFixture({ nativeParentTranslation: [3, 4, 5] });
+    const asset = withNativeVisualHandFamilies(await armorCharacterFixture({ nativeParentTranslation: [3, 4, 5] }));
     const armor = await armorChestPartFixture("leather", { nativeParentTranslation: [3, 4, 5] });
     const armorSource = armorEquippedItemSource(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), armor]]));
     const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, boneAnchors: bindings, armorProfile: maleFighterArmorProfile,
-      actorScale: new Vector3(1.2, 1.2, 1.2) }]]), armorSource, unlistedActorMaterialPrograms)(scene, initial);
+      actorScale: new Vector3(1.2, 1.2, 1.2), localPlayerLocomotion: bareHandedLocalPlayerLocomotion(asset) }]]), armorSource, unlistedActorMaterialPrograms)(scene, initial);
     releases.push(() => visual.dispose()); return { visual, scene };
   }
 
   it("exposes animated base-rig identity through chest armor changes without changing source keys", async () => {
-    const { visual, scene } = await create(); await visual.ready;
+    const { visual, scene } = await create(); await visual.ready; visual.animation.update(0);
     visual.root.position.set(13, 3, -8); visual.root.rotation.y = .6;
     const inspect = () => visual.attachmentSnapshot()[0]!;
     const first = inspect(), keys = scene.animationGroups.map(group => group.serialize());

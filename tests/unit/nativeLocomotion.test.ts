@@ -20,7 +20,8 @@ import { armorCharacterFixtureOptions, armorChestPartFixtureOptions, armorEquipp
 import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
-import { controllablePawnDeath } from "../fixtures/controllablePawnDeathFixture";
+import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { bareHandedLocalPlayerLocomotion, nativeVisualHandFamilyReferences, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 
 const origin = { x: 2, y: 3, z: 4 };
 const adapters: NativeSliceAdapter[] = [];
@@ -182,20 +183,23 @@ async function testOnlyWalkingFixtureCopiedFromIdle(options: Parameters<typeof n
 }
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Locomotion fixture", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: origin, orientationRadians: 0, animation: "idle" };
+const walkingHandFamilyReferences = [...nativeVisualHandFamilyReferences, { key: "WalkAnimName[0]", line: 4, reference: walkClip,
+  selectionPath: "base-class-direct-getter", status: "exact", matchingExportedClips: [{ name: walkClip }] }];
 function update(visual: CharacterVisual, state: WorldEntity) { visual.setEntity(state); visual.animation.setState(state.animation); }
-async function createVisual(profile: Partial<NativeCharacterProfile> = {}, footsteps?: ReturnType<typeof createNativeFootstepPreview>, entity = initial,
-  equippedItemSource: NativeEquippedItemSource = itemlessEquippedItemSource, death = controllablePawnDeath()) {
+async function createVisual(packageWithFamilies?: AssetPackage, profile: Partial<NativeCharacterProfile> = {},
+  footsteps?: ReturnType<typeof createNativeFootstepPreview>, entity = initial, equippedItemSource: NativeEquippedItemSource = itemlessEquippedItemSource) {
   const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
   disposals.push(() => { scene.dispose(); engine.dispose(); });
-  const configured: NativeCharacterProfile = { asset: await testOnlyWalkingFixtureCopiedFromIdle(), clips: { ...nativeVisualClips, walk: walkClip }, ...profile };
-  const visual = nativeCharacterFactory(new Map([["fixture", configured]]), equippedItemSource, unlistedActorMaterialPrograms, undefined, footsteps, undefined,
-    death.inputs)(scene, entity);
-  disposals.push(() => visual.dispose()); await visual.ready; return { visual, scene, asset: configured.asset };
+  const asset = packageWithFamilies ?? withNativeVisualHandFamilies(await testOnlyWalkingFixtureCopiedFromIdle(), walkingHandFamilyReferences);
+  const locomotion = bareHandedLocalPlayerLocomotion(asset);
+  const configured: NativeCharacterProfile = { asset, clips: nativeVisualClips, localPlayerLocomotion: locomotion, ...profile };
+  const visual = nativeCharacterFactory(new Map([["fixture", configured]]), equippedItemSource, unlistedActorMaterialPrograms, undefined, footsteps)(scene, entity);
+  disposals.push(() => visual.dispose()); await visual.ready; return { visual, scene, asset, locomotion };
 }
 
 describe("native moving gait presentation and source-clock boundary", () => {
-  it("uses the walk clip clock for repeated footsteps and preserves it across ordinary updates and a chest armor bind", async () => {
-    const body = await testOnlyWalkingFixtureCopiedFromIdle(armorCharacterFixtureOptions);
+  it("uses the served Walk[0] clip clock for repeated footsteps and preserves it across ordinary updates and a chest armor bind", async () => {
+    const body = withNativeVisualHandFamilies(await testOnlyWalkingFixtureCopiedFromIdle(armorCharacterFixtureOptions), walkingHandFamilyReferences);
     const shirt = await testOnlyWalkingFixtureCopiedFromIdle({ ...armorChestPartFixtureOptions, material: "shirt" });
     const armorSource = armorEquippedItemSource(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), shirt]]));
     const before = body.files.get("model.glb")!.slice();
@@ -207,9 +211,9 @@ describe("native moving gait presentation and source-clock boundary", () => {
       definitionWithLandDefaultArrays("run", nativeVisualClips.run, [.25, 1.25])], output, { initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT,
       notifyContext: (_owner, gait) => terrainFootstepContext({ moveByte: moveByteOfTestGait(gait) }), soundKey: name => name });
     disposals.push(() => footsteps.dispose());
-    const { visual, scene } = await createVisual({ asset: body, armorProfile: maleFighterArmorProfile }, footsteps, initial, armorSource);
+    const { visual, scene } = await createVisual(body, { armorProfile: maleFighterArmorProfile }, footsteps, initial, armorSource);
     const walking: WorldEntity = { ...initial, animation: "run", locomotion: "walk" };
-    update(visual, walking); visual.animation.update(.6);
+    update(visual, walking); visual.animation.update(0); visual.animation.update(.6 + pawnStateChangeTweenSeconds);
     expect(visual.animation.playback).toMatchObject({ activeClip: walkClip, looping: true, playing: true });
     expect(footsteps.inspection().recent.map(row => [row.gait, row.occurrenceTimeSeconds])).toEqual([["walk", .5]]);
     const clockFrame = visual.animation.playback!.frame;
@@ -218,42 +222,46 @@ describe("native moving gait presentation and source-clock boundary", () => {
     expect(visual.animation.playback!.frame).toBe(clockFrame); expect(output.startVoice).toHaveBeenCalledTimes(1);
     visual.animation.update(.99); visual.animation.update(.92);
     expect(footsteps.inspection().recent.map(row => [row.gait, row.occurrenceTimeSeconds])).toEqual([["walk", .5], ["walk", 1.5], ["walk", 2.5]]);
-    update(visual, { ...walking, locomotion: "run", equipment: { "body-part:10": 22 } });
+    update(visual, { ...walking, locomotion: "run", equipment: { "body-part:10": 22 } }); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true, frame: 0 });
-    visual.animation.update(.3);
+    visual.animation.update(.3 + pawnStateChangeTweenSeconds);
     expect(footsteps.inspection().recent.at(-1)).toMatchObject({ gait: "run", occurrenceTimeSeconds: .25, plays: [{ key: "run" }] });
     expect(output.startVoice.mock.calls.map(call => call[0])).toEqual(["walk", "walk", "walk", "run"]);
-    update(visual, { ...initial, locomotion: "walk", equipment: { "body-part:10": 22 } }); visual.animation.update(3);
+    update(visual, { ...initial, locomotion: "walk", equipment: { "body-part:10": 22 } }); visual.animation.update(0); visual.animation.update(3);
     expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle); expect(output.startVoice).toHaveBeenCalledTimes(4);
     expect(body.files.get("model.glb")).toEqual(before);
     expect(footsteps.inspection()).toMatchObject({ invalidClocks: 0, skippedByCatchup: 0, skippedClockGap: 0 });
   });
 
-  it("keeps attack/death presentation authoritative while gait changes and resumes the selected moving clip on revival", async () => {
-    const death = controllablePawnDeath();
-    const { visual } = await createVisual({}, undefined, initial, itemlessEquippedItemSource, death);
+  it("keeps attack and death on channel 0 while the gait changes, and selects the gait's clip again after revival", async () => {
+    const { visual, locomotion } = await createVisual();
     update(visual, { ...initial, animation: "attack" }); visual.animation.update(.3);
     update(visual, { ...initial, animation: "attack", locomotion: "walk" });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 18, looping: false });
-    visual.animation.update(2); expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle);
+    visual.animation.update(2); visual.animation.update(0); expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle);
     const walking: WorldEntity = { ...initial, animation: "run", locomotion: "walk" };
     update(visual, walking); visual.animation.update(.3);
-    death.die(); visual.animation.update(.2);
-    update(visual, { ...walking, locomotion: "run" });
+    expect(visual.animation.playback!.activeClip).toBe(walkClip);
+    locomotion.die(); visual.animation.update(0);
+    update(visual, { ...initial, locomotion: "run" }); visual.animation.update(.2 + pawnStateChangeTweenSeconds);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, frame: 12, looping: false });
     visual.animation.update(3); expect(visual.animation.playback!.playing).toBe(false);
-    death.revive(); visual.animation.update(0);
+    locomotion.revive(); update(visual, { ...initial, animation: "run", locomotion: "run" }); visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true, playing: true });
-    death.die(); visual.animation.update(3);
-    update(visual, walking); death.revive(); visual.animation.update(0);
+    locomotion.die(); update(visual, { ...initial, locomotion: "run" }); visual.animation.update(0); visual.animation.update(3);
+    locomotion.revive(); update(visual, walking); visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: walkClip, looping: true, playing: true });
   });
 
-  it("keeps existing profiles without walking support usable and rejects a declared missing walk clip", async () => {
-    const { visual } = await createVisual({ asset: await nativeVisualFixture(), clips: nativeVisualClips });
-    update(visual, { ...initial, animation: "run" });
+  it("spawns and changes to the walk gait without a served Walk[0] and never throws: channel 0 keeps its clip", async () => {
+    const walkingSpawn: WorldEntity = { ...initial, animation: "run", locomotion: "walk" };
+    const { visual } = await createVisual(withNativeVisualHandFamilies(await nativeVisualFixture()), {}, undefined, walkingSpawn);
+    visual.animation.update(.1);
+    expect(visual.animation.playback!.activeClip).toBe("");
+    update(visual, { ...walkingSpawn, locomotion: "run" }); visual.animation.update(.1);
     expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.run);
-    await expect(createVisual({ asset: await nativeVisualFixture(), clips: { ...nativeVisualClips, walk: walkClip } }))
-      .rejects.toThrow("Native_Walk is missing");
+    expect(() => update(visual, walkingSpawn)).not.toThrow();
+    visual.animation.update(.1);
+    expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.run);
   });
 });

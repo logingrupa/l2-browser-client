@@ -1,4 +1,5 @@
 import { moveMultiplierUnservedGapName } from "../scene/world/movement/core/pawnVelocity";
+import { npcAnimationFamiliesUnservedGap } from "../assets/native/nativeNpcAnimationFamilies";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import { throwAttackEndAnswers } from "./meleeAttackAction";
 
@@ -23,11 +24,10 @@ export function locomotionFamiliesUnavailableGap(reason: string): PawnLocomotion
     + "families, so the selection plays nothing and channel 0 keeps its current clip." };
 }
 
-export const constructionClipProfileWaitIndexZeroGap: PawnLocomotionNamedGap = { name: "pawn-construction-clip-profile-wait-index-zero",
+export const constructionClipUntracedGap: PawnLocomotionNamedGap = { name: "pawn-construction-clip-untraced",
   detail: "From construction until UpdateMovementAnimation selects the clip channel 0 holds or plays another, or an attack, skill, preview or death "
-    + "clip takes channel 0, channel 0 holds the served player profile's idle alias. "
-    + "The profile binds that alias to WaitAnimName[0], the hand family (aliasEvidence key WaitAnimName[0], APawn::GetWaitAnimName 0x103416e0), "
-    + "not to WaitAnimName[CurWeaponType]; what channel 0 holds when a pawn is created before its weapon type is known is not traced." };
+    + "clip takes channel 0, channel 0 holds no clip, so the pawn shows its bind pose; what channel 0 holds when a pawn is created before its weapon "
+    + "type is known is not traced." };
 
 export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: moveMultiplierUnservedGapName, detail: "Every ordinary ground PlayAnim rate "
   + "multiplies pawn +0x6b4, which UserInfo copies from User +0x1c4 as a float (0x104973b0, 0x104964ff, 0x10435525; q3.json 09f3c723). No server has "
@@ -85,8 +85,8 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "through CharInfo class IDs, and the UserInfo (+0x94 = 1, object IDs) path was not run live; so channel 0 keeps its current clip." },
 ];
 
-export const spawnedNpcLocomotionUnportedGap: PawnLocomotionNamedGap = { name: "pawn-locomotion-spawned-pawns-unported", detail: "The local player "
-  + "and spawned characters run UpdateMovementAnimation; a spawned NPC does not, so it keeps its profile clips." };
+export const npcAnimationFamiliesUnservedNamedGap: PawnLocomotionNamedGap = { name: npcAnimationFamiliesUnservedGap, detail: "The served NPC "
+  + "profile binds no animationFamilyClips, so UpdateMovementAnimation selects no clip for it and channel 0 stays empty: the NPC shows its bind pose." };
 
 export const charInfoRunByteUntracedGap: PawnLocomotionNamedGap = { name: "pawn-charinfo-run-byte-untraced", detail: "CharInfo carries the run byte "
   + "that sets moveByte, which picks the walk or run gait of a remote pawn (asked in RW-2 q3); no server sends it, so a spawned character moves on "
