@@ -102,7 +102,7 @@ describe("spawn-character presentation through the catalog index", () => {
     expect(resolveSandboxCharacterPresentation(catalogIndexOver(characterLookups), 1, appearanceOf)).toEqual({ appearanceId: "native-player:character-1" });
     expect(sources.characterProfiles.get("native-player:character-1")).toBe(registered);
     expect([...sources.characterProfiles.keys()]).toEqual(["native-player:character-1"]);
-    expect(registered.clips).toEqual({ attack: characterOneProfile.clips.attack });
+    expect(registered.specialAttackClip).toBeUndefined();
     expect(registered.actorScale?.asArray()).toEqual([1, 2, 3]);
     expect(registered.boneAnchorProfile).toBe(characterOneProfile);
     expect(registered.weaponAttach).toEqual({ rowOfItem: servedWeapongrpRowOfItem,

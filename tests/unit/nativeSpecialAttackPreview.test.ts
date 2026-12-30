@@ -13,7 +13,7 @@ import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/moveme
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { servedCharacterOnePlayerProfile, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
-import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
@@ -120,8 +120,8 @@ describe("native visual source-action selection and lifetime", () => {
     const entity: WorldEntity = { id: "fixture", kind: "local-player", appearanceId: "fixture", displayName: "Fixture",
       health: 100, maximumHealth: 100, animation: "idle", position: { x: 2, y: 3, z: 4 }, orientationRadians: .2 };
     const locomotion = bareHandedLocalPlayerLocomotion(asset);
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerLocomotion: locomotion,
-      clips: { ...nativeVisualClips, specialAttack: specialAttackClip } }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, entity);
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion),
+      specialAttackClip }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, entity);
     releases.push(() => visual.dispose()); await visual.ready;
     function update(next: WorldEntity, retrigger = false) { visual.setEntity(next); visual.animation.setState(next.animation, retrigger); }
     return { visual, entity, update, scene, locomotion };
@@ -138,7 +138,7 @@ describe("native visual source-action selection and lifetime", () => {
     update({ ...action, equipment: {} });
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
     update(action, true); expect(visual.animation.playback).toMatchObject({ activeClip: specialAttackClip, frame: 0 });
-    update({ ...entity, animation: "attack" }, true);
+    update({ ...entity, animation: "attack" }, true); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: false });
     expect(keys()).toEqual(beforeKeys);
   });

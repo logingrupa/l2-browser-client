@@ -18,12 +18,12 @@ swordsmanLocomotion.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: {
 const swordsmanInspection = swordsmanLocomotion.inspection();
 const inspections: readonly SpawnedPawnLocomotionInspection[] = [
   { entityId: "character-0-1", pawn: "character", weaponType: { status: "resolved", weaponType: 1 }, gait: "run", gaitSource: "spawn-move-type",
-    npcSpeed: { status: "player-pawn" }, locomotion: swordsmanInspection, namedGaps: swordsmanLocomotion.inspection().namedGaps },
+    npcSpeed: { status: "player-pawn" }, locomotion: swordsmanInspection, meleeAttack: null, namedGaps: swordsmanLocomotion.inspection().namedGaps },
   { entityId: "character-0-2", pawn: "character", weaponType: null, gait: null, gaitSource: null, npcSpeed: { status: "player-pawn" }, locomotion: null,
-    namedGaps: [characterSpawnMoveTypeUnservedGap] },
+    meleeAttack: null, namedGaps: [characterSpawnMoveTypeUnservedGap] },
   { entityId: "npc-20101-3", pawn: "npc", weaponType: { status: "resolved", weaponType: 1 }, gait: "walk", gaitSource: "change-move-type",
     npcSpeed: { status: "factor", npcSpeed: Math.fround(1.2) },
-    locomotion: swordsmanInspection, namedGaps: [npcAnimationFamiliesUnservedNamedGap] },
+    locomotion: swordsmanInspection, meleeAttack: null, namedGaps: [npcAnimationFamiliesUnservedNamedGap] },
 ];
 const source = { inspection: () => inspections };
 
@@ -39,7 +39,7 @@ describe("spawned pawn locomotion on the developer sheet", () => {
     const valueOf = (name: string) => variables.find(variable => variable.name === name)?.value();
     const pawnRows = (entityId: string, npcRows: readonly string[]) => [`${entityId}.weaponType`, `${entityId}.gait`, ...npcRows, `${entityId}.clipRates`,
       `${entityId}.clipRateFactors`, `${entityId}.waitType`, `${entityId}.dead`, `${entityId}.waitClip`, `${entityId}.walkClip`, `${entityId}.runClip`,
-      `${entityId}.turnClip`, `${entityId}.attackClip`, `${entityId}.namedGaps`];
+      `${entityId}.turnClip`, `${entityId}.attack`, `${entityId}.namedGaps`];
     expect(variables.map(variable => variable.name)).toEqual([...pawnRows("character-0-1", []), ...pawnRows("character-0-2", []),
       ...pawnRows("npc-20101-3", ["npc-20101-3.npcSpeed"])]);
     expect([valueOf("character-0-1.gait"), valueOf("character-0-2.gait"), valueOf("npc-20101-3.gait")])
@@ -52,8 +52,8 @@ describe("spawned pawn locomotion on the developer sheet", () => {
       + "(move-multiplier-unserved); wait moveMultiplier +0x6b4 missing (move-multiplier-unserved); turn moveMultiplier +0x6b4 missing "
       + "(move-multiplier-unserved)");
     expect([valueOf("npc-20101-3.dead"), valueOf("character-0-2.dead")]).toEqual(["false", "model loading"]);
-    expect([valueOf("npc-20101-3.walkClip"), valueOf("npc-20101-3.turnClip"), valueOf("npc-20101-3.attackClip")])
-      .toEqual(["no selection yet", "no selection yet", "no selection yet"]);
+    expect([valueOf("npc-20101-3.walkClip"), valueOf("npc-20101-3.turnClip"), valueOf("npc-20101-3.attack")])
+      .toEqual(["no selection yet", "no selection yet", "model loading"]);
     expect(valueOf("character-0-1.waitType")).toBe("1 (standing)");
     expect(valueOf("character-0-1.waitClip")).toBe("transition no selection yet; PlayWaiting no selection yet; wait Wait_1HS_MFighter (WaitAnimName[1])");
     expect([valueOf("character-0-2.waitType"), valueOf("character-0-2.waitClip")]).toEqual(["model loading", "model loading"]);
@@ -69,7 +69,7 @@ describe("spawned pawn locomotion on the developer sheet", () => {
       npcPawn: { npcSpeed: () => ({ status: "factor", npcSpeed: traderNpcSpeed }) } });
     traderLocomotion.setServedMoveMultiplier(1);
     const trader: SpawnedPawnLocomotionInspection = { entityId: "npc-30001-1", pawn: "npc", weaponType: { status: "resolved", weaponType: 0 }, gait: "run",
-      gaitSource: "spawn-move-type", npcSpeed: { status: "factor", npcSpeed: traderNpcSpeed }, locomotion: traderLocomotion.inspection(), namedGaps: [] };
+      gaitSource: "spawn-move-type", npcSpeed: { status: "factor", npcSpeed: traderNpcSpeed }, locomotion: traderLocomotion.inspection(), meleeAttack: null, namedGaps: [] };
     const valueOf = (name: string) => spawnedPawnVariables({ inspection: () => [trader] }, trader.entityId, "npc").find(variable => variable.name === name)?.value();
     expect(valueOf("npc-30001-1.clipRateFactors")).toBe(`run RunAnimRate[w] +0x1180 1 × npc_speed +0x58 ${traderNpcSpeed} × moveMultiplier +0x6b4 1; `
       + `walk WalkAnimRate[w] +0x1160 1 × npc_speed +0x58 ${traderNpcSpeed} × moveMultiplier +0x6b4 1; wait moveMultiplier +0x6b4 1; turn moveMultiplier +0x6b4 1`);

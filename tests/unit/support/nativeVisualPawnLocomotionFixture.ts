@@ -1,5 +1,6 @@
+import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../../src/animation/meleeAttackAnimation";
 import { createPawnLocomotionAnimation, type PawnAnimationFamiliesOrFailure, type PawnLocomotionAnimation } from "../../../src/animation/pawnLocomotionAnimation";
-import type { SpawnedPawnAnimationInputs } from "../../../src/assets/native/NativeCharacterVisual";
+import type { PawnAnimationOwners, SpawnedPawnAnimationInputs } from "../../../src/assets/native/NativeCharacterVisual";
 import { animationFamiliesFile, memoizedAnimationFamilyClipsOrFailure } from "../../../src/assets/native/nativeAnimationFamilyClips";
 import type { NativeAnimationRates } from "../../../src/assets/native/nativeProfileAnimationRates";
 import type { AssetPackage } from "../../../src/assets/package/readAssetPackage";
@@ -15,6 +16,9 @@ export const nativeVisualHandFamilyReferences = [
   exactHandReference("WaitAnimName[0]", 1, nativeVisualClips.idle),
   exactHandReference("RunAnimName[0]", 2, nativeVisualClips.run),
   exactHandReference("DeathAnimName[0]", 3, nativeVisualClips.death),
+  exactHandReference("Atk01AnimName[0]", 4, nativeVisualClips.attack),
+  exactHandReference("Atk02AnimName[0]", 5, nativeVisualClips.attack),
+  exactHandReference("Atk03AnimName[0]", 6, nativeVisualClips.attack),
 ];
 
 export function withNativeVisualHandFamilies(asset: AssetPackage, references: readonly unknown[] = nativeVisualHandFamilyReferences): AssetPackage {
@@ -31,6 +35,16 @@ export function bareHandedLocalPlayerLocomotion(asset: AssetPackage): PawnLocomo
   return bareHandedPawnLocomotion(memoizedAnimationFamilyClipsOrFailure(asset), undefined);
 }
 
+const firstAppRandDraw = () => 0;
+
+export function bareHandedMeleeAttack(families: PawnAnimationFamiliesOrFailure, animationRates: NativeAnimationRates | undefined = undefined): MeleeAttackAnimation {
+  return createMeleeAttackAnimation({ families, weaponType: () => ({ status: "resolved", weaponType: 0 }), appRand: firstAppRandDraw, animationRates });
+}
+
+export function bareHandedLocalPlayerAnimationOwners(asset: AssetPackage, locomotion: PawnLocomotionAnimation = bareHandedLocalPlayerLocomotion(asset)): PawnAnimationOwners {
+  return { locomotion, meleeAttack: bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(asset)) };
+}
+
 const bareHandedSpawnGait: LocomotionMode = "run";
 
 export interface BareHandedSpawnedPawns {
@@ -45,7 +59,7 @@ export function bareHandedSpawnedPawns(): BareHandedSpawnedPawns {
       locomotionOfPawn(entityId, families, animationRates) {
         const locomotion = bareHandedPawnLocomotion(families, animationRates);
         locomotions.set(entityId, locomotion);
-        return { locomotion, gait: () => bareHandedSpawnGait, firstAttack: null };
+        return { locomotion, meleeAttack: bareHandedMeleeAttack(families, animationRates), gait: () => bareHandedSpawnGait };
       },
     },
     locomotionOf(entityId) {

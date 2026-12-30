@@ -1,0 +1,137 @@
+{
+  "limit": "offline viewer, no server session: the fixture built NpcInfo, CharInfo and Attack packets and gave them to the client's own packet readers, AttackSpeedRate 1.2",
+  "manifest": {
+    "file": "rea-deliveries/20261230-npc-attacks-rw5/manifest.json",
+    "sha256": "9d717ddeed5d0ea4bf596d177765166fef529ee1fdab5675b21ef842b806690c"
+  },
+  "reports": {
+    "q1": "1f8a96c397fcc975c15dce4e31064ea37d34fbff28243206f69d19b4868ad0f4",
+    "q2": "5054b6749c4e8b197d569ae6fda0cb7de6aa42ad0fb685ecff4d446c421fb664",
+    "q3": "9dd21350475c09a9ec6f0fa3cfe1197aac003f06594637e214bbc2d48a55f02b",
+    "q4": "64a70d7b376f8f105e84eac0dc276cfcc013be8f4d31d21a35f03a1a769ed401",
+    "q7": "0bcd8b4e2a308446480d5c85d6854a7219882e39cbca689e988cf67b64fdc76e"
+  },
+  "attackSpeedRate": 1.2,
+  "npcSwordAttacks": {
+    "npc20001": {
+      "appRand": [
+        22863,
+        5651,
+        7951,
+        12626,
+        21877,
+        3551
+      ],
+      "clips": [
+        "atk01",
+        "atk01",
+        "atk01",
+        "atk01",
+        "atk01",
+        "atk01"
+      ],
+      "rate": 1.3200000524520874,
+      "tween": 0.0833333283662796
+    },
+    "npc20301": {
+      "appRand": [
+        10293,
+        7942,
+        23011,
+        12787,
+        29518,
+        16783
+      ],
+      "clips": [
+        "atk01",
+        "atk02",
+        "atk02",
+        "atk02",
+        "atk02",
+        "atk02"
+      ],
+      "rate": 1.3200000524520874,
+      "tween": 0.0833333283662796
+    }
+  },
+  "npcSwordStates": {
+    "npc20001": [
+      "1->3",
+      "4->5",
+      "5->0"
+    ],
+    "npc30001": [
+      "1->3",
+      "3->5",
+      "5->0"
+    ]
+  },
+  "characterSwordAttacks": {
+    "appRand": [
+      6978,
+      15650,
+      27601,
+      17303,
+      15618,
+      13978
+    ],
+    "clips": [
+      "Atk01_1HS_MFighter",
+      "Atk03_1HS_MFighter",
+      "Atk02_1HS_MFighter",
+      "Atk03_1HS_MFighter",
+      "Atk01_1HS_MFighter",
+      "Atk02_1HS_MFighter"
+    ],
+    "rate": 1.0999560356140137,
+    "tween": 0.10000399500131607
+  },
+  "bowPlays": {
+    "npc20301 bow": {
+      "clip": "atk01",
+      "rate": 1.8000000715255737,
+      "tween": 0.1111111119389534
+    },
+    "char bow": {
+      "clip": "Atk01_Bow_MFighter",
+      "rate": 1.3333200216293335,
+      "tween": 0.15000149607658386
+    }
+  },
+  "throwPlays": {
+    "npc20296 throw": {
+      "clip": "atk01",
+      "rate": 1.440000057220459,
+      "tween": 0.138888880610466,
+      "returned": 1
+    },
+    "char throw": {
+      "clip": "None",
+      "rate": 1.2000000476837158,
+      "tween": 0.1666666567325592,
+      "returned": 0
+    },
+    "npc20001 throw": {
+      "clip": "None",
+      "rate": 1.2000000476837158,
+      "tween": 0.1666666567325592,
+      "returned": 0
+    }
+  },
+  "throwStates": {
+    "npc20296 throw": [
+      "1->4",
+      "4->5",
+      "5->6",
+      "6->0"
+    ],
+    "char throw": [
+      "1->4",
+      "4->6",
+      "6->0"
+    ],
+    "npc20001 throw": [
+      "1->4"
+    ]
+  }
+}

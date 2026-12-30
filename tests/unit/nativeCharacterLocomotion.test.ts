@@ -50,13 +50,15 @@ const resolved = (weaponType: number): WeaponAnimTypeRead => ({ status: "resolve
 describe("local player UpdateMovementAnimation ticks on the native character", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation, weaponTypeRead: WeaponAnimTypeRead | null;
   let spawnedPawns: BareHandedSpawnedPawns;
-  const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub, localPlayerMeleeAttack?: MeleeAttackAnimation) => {
-    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedLocomotionClips }), clips: nativeVisualClips,
-      localPlayerLocomotion: locomotion, ...(localPlayerMeleeAttack ? { localPlayerMeleeAttack } : {}) }]]), itemlessEquippedItemSource,
+  const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ animationRates: undefined,
+    families: memoizedAnimationFamilyClipsOrFailure(pawnPackage), weaponType: () => weaponTypeRead, appRand: () => 0 });
+  const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub,
+    meleeAttack: MeleeAttackAnimation = meleeAttackOnCurrentWeaponType(servedFamiliesWithMeleeAttacksPackage)) => {
+    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedLocomotionClips }),
+      localPlayerAnimationOwners: { locomotion, meleeAttack } }]]), itemlessEquippedItemSource,
     unlistedActorMaterialPrograms, undefined, undefined, clipPreview, spawnedPawns.inputs)(scene, entity);
     await visual.ready;
   };
-  const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ animationRates: undefined, pawnPackage, weaponType: () => weaponTypeRead, appRand: () => 0 });
   const frameAfterWaitTween = (seconds: number, rate = 1) => (seconds - waitTweenSeconds) * rate * nativeVisualFixtureFramesPerSecond;
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); weaponTypeRead = null; spawnedPawns = bareHandedSpawnedPawns();
@@ -122,9 +124,10 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.update(0);
     emit({ type: "attack", attackerId: localPlayer.id, targetId: "monster-1", flags: 0, soulshot: false });
     visual.animation.setState("attack");
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: false });
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", looping: false });
     visual.animation.update(2.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: false });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", looping: false });
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", frame: 0, looping: true });
     visual.animation.update(.5);
@@ -167,7 +170,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(locomotion.inspection().turn).toBeNull();
   });
 
-  it("holds the attack action gate for a WT_BOW attack that plays no clip on every tick, so a stationary facing change fires no TurnAnimName[w]", async () => {
+  it("holds the attack action gate for a WT_BOW attack whose Atk01AnimName[5] is unserved on every tick, so a stationary facing change fires no TurnAnimName[w]", async () => {
     const meleeAttack = meleeAttackOnCurrentWeaponType();
     await create(localPlayer, undefined, meleeAttack);
     weaponTypeRead = resolved(0);
@@ -176,13 +179,14 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     weaponTypeRead = resolved(servedMFighterWeaponTypes.WT_BOW);
     const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
     visual.animation.setState("attack");
-    expect(meleeAttack.inspection().last).toMatchObject({ status: "gap" });
+    expect(meleeAttack.inspection().action).toEqual({ process: "BowAttackProcess", action: 2, attackState: 1, targetHeld: true });
     visual.root.rotation.y += Math.PI / 2;
     for (let tick = 0; tick < 4; tick += 1) visual.animation.update(.1);
+    expect(meleeAttack.inspection().last).toMatchObject({ status: "keep-current", process: "BowAttackProcess", key: "Atk01AnimName[5]", appRandDraw: null });
     expect(channelZeroPlays).not.toHaveBeenCalled();
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", looping: true });
     expect(locomotion.inspection()).toMatchObject({ turn: null, elapsedMoveSeconds: 0 });
-    expect(meleeAttack.inspection().action).toEqual({ process: "untraced", reason: "melee-attack-bow-action-unported" });
+    expect(meleeAttack.inspection().action).toEqual({ process: "untraced", reason: "bow-attack-none-clip-untraced" });
   });
 
   it("holds the attack action gate for an unresolved weapon type on every tick until the next requested state, with the action untraced", async () => {
@@ -278,7 +282,8 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     await create(localPlayer, undefined, meleeAttack);
     const attacker: WorldEntity = { ...localPlayer, animation: "attack", animationSequence: 1 };
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice: () => null, stopOwner() {} }, pawnSounds: nativePawnSoundLedger({ stopOwner() {} }),
-      appRand: () => 0, actor: entityId => entityId === attacker.id ? { entity: attacker, sounds: null, attackVoice: null, weaponType: weaponTypeRead } : null,
+      appRand: () => 0, actor: entityId => entityId === attacker.id ? { entity: attacker, sounds: null, attackVoice: null, weaponType: weaponTypeRead,
+        meleeAttackAction: meleeAttack.inspection().action } : null,
       clipEvents: () => fighterAttackEvents, clipClock: () => visual.sourceClock(), location: () => null, listener: () => null });
     const attackShotsAfterAttack = () => {
       combat.recordAttack({ type: "attack", attackerId: attacker.id, targetId: "monster-1", flags: 0, soulshot: false });

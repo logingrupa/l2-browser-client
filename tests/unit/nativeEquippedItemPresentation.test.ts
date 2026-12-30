@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedSpawnedPawns, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -10,7 +10,7 @@ import { bodyPartItemGapReason, presentWeaponAttachRoute, weaponRenderSlotSteps,
 import type { NativeEquippedItemSource } from "../../src/assets/native/nativeEquippedItemSource";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import { servedPlayerCharacterProfile } from "../../src/runtime/sandboxCharacterAppearances";
@@ -120,7 +120,7 @@ describe("weapon render slots on a native character visual", () => {
     };
     const statuses: string[] = [];
     const asset = await nativeVisualFixture({ skinned: true });
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: bareHandedLocalPlayerLocomotion(asset),
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset),
       boneAnchorProfile: leftBoneAnchorProfile, weaponAttach: { rowOfItem: servedWeapongrpRowOfItem, collision } }]]), source,
     unlistedActorMaterialPrograms, undefined, undefined, undefined, bareHandedSpawnedPawns().inputs)(scene, initial, message => statuses.push(message));
     releases.push(() => visual.dispose());

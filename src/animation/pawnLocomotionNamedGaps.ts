@@ -54,9 +54,8 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
   + `ThrowAttackProcess state 6 clears the action (${throwAttackEndAnswers} q1.json 02fd00aa), so the gate holds through the UpdateMovementAnimation `
   + "of the three ticks that run states 1, 4 and 6, the first being the update after the attack event, and the fourth tick's UpdateMovementAnimation "
   + "owns channel 0; a None sword name holds it through the first update only, whose SwordAttackProcess state 1 stops the action; an accepted "
-  + "attack that plays no clip for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next "
-  + "requested state, and a playable Atk01AnimName[6], whose ThrowAttackProcess path is read from code only, ends the gate on its last frame as a "
-  + "sword clip does." };
+  + "attack whose action stays untraced (a None bow name or an unresolved weapon type) still holds the gate until the next requested state, and a "
+  + "played sword, bow or throw clip ends the gate on its last frame." };
 
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-environment-speed-ratio-unported", detail: "GetRunAnimRate multiplies speed +0x1554 / +0x1550 when envType +0x778 is 1 "
@@ -98,10 +97,6 @@ export const npcSpeedNpcIdAbsentGap: PawnLocomotionNamedGap = { name: "pawn-npc-
   + "their source rate." };
 
 export const npcSpeedUnreadInput = "pawn-npc-speed-unread";
-
-export const npcAttackProcessUnportedGap: PawnLocomotionNamedGap = { name: "npc-attack-process-unported", detail: "The attack command with this "
-  + "NPC as attacker plays Atk01AnimName[CurWeaponType] once at its source rate. A spawned NPC runs no OnAttack 0x10497900, so the SwordAttackProcess appRand draw over "
-  + "Atk01 to Atk03, the throw and bow processes and the attack PlayAnim rate are not ported for it." };
 
 const spawnMoveTypeUnservedDetail = "The second NpcInfo or CharInfo byte sets MoveType, 1 run and 0 walk, only when the packet creates the pawn "
   + `(0x1049547c, 0x1049652a; ${runWalkRateAnswers} q3.json adbb3110); later changes come through OnChangeMoveType 0x10489080. This spawn carried no `

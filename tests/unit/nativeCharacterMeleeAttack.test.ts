@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
-import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
+import { nativeCharacterFactory, type PawnMeleeAttack, type SpawnedPawnAnimationInputs } from "../../src/assets/native/NativeCharacterVisual";
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { createNativeClipPreviewHub, type NativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { MeleeAttackChannelZeroStep, MeleeAttackNativeTick } from "../../src/animation/meleeAttackAnimation";
@@ -20,8 +20,8 @@ import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns, withNativeVisu
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
 const swordAttackStateOne: MeleeAttackActionState = { process: "SwordAttackProcess", action: 1, attackState: 1, targetHeld: true };
-const untracedStep: MeleeAttackChannelZeroStep = { action: { process: "untraced", reason: "fixture-action" }, clipToPlay: null };
-const swordStateOneStep: MeleeAttackChannelZeroStep = { action: swordAttackStateOne, clipToPlay: null };
+const untracedAction: MeleeAttackActionState = { process: "untraced", reason: "fixture-action" };
+const untracedStep: MeleeAttackChannelZeroStep = { action: untracedAction, clipToPlay: null };
 const unservedPacing: AttackPlayAnimPacing = { status: "unserved", missingInputs: ["attack-anim-rate-unserved"] };
 const swordStateThreeStep = (clip: string, pacing: AttackPlayAnimPacing = unservedPacing): MeleeAttackChannelZeroStep =>
   ({ action: { process: "SwordAttackProcess", action: 1, attackState: 3, clip, attackShotCount: 1, targetHeld: true }, clipToPlay: { clip, pacing } });
@@ -29,17 +29,20 @@ const actionStoppedStep: MeleeAttackChannelZeroStep = { action: { process: "none
 
 describe("local player melee attack on the native character", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual;
-  const onAttackSteps: MeleeAttackChannelZeroStep[] = [], tickSteps: MeleeAttackChannelZeroStep[] = [];
-  const runOnAttack = vi.fn((_isLoadedClip: (clip: string) => boolean) => onAttackSteps.shift() ?? untracedStep);
+  const onAttackStates: MeleeAttackActionState[] = [], tickSteps: MeleeAttackChannelZeroStep[] = [];
+  const runOnAttack = vi.fn(() => onAttackStates.shift() ?? untracedAction);
   const tickNativeActionProcess = vi.fn((_tick: MeleeAttackNativeTick) => tickSteps.shift() ?? untracedStep);
   const cueStarts = vi.fn((_clock: NativeActorClock) => undefined);
   const cueAdvances = vi.fn((_previous: NativeActorClock, _current: NativeActorClock) => undefined);
   const cuePlayer: NativeActionCuePlayer = { start: cueStarts, advance: cueAdvances, dispose() {} };
+  const meleeAttack: PawnMeleeAttack = { runOnAttack, tickNativeActionProcess };
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub) => {
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture());
-    visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: bareHandedLocalPlayerLocomotion(asset),
-      localPlayerMeleeAttack: { runOnAttack, tickNativeActionProcess } }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
-    { bindActor: () => cuePlayer }, clipPreview, bareHandedSpawnedPawns().inputs)(scene, entity);
+    const bareHanded = bareHandedSpawnedPawns().inputs;
+    const spawnedPawns: SpawnedPawnAnimationInputs = { locomotionOfPawn: (entityId, families, animationRates) =>
+      ({ ...bareHanded.locomotionOfPawn(entityId, families, animationRates), meleeAttack }) };
+    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: { locomotion: bareHandedLocalPlayerLocomotion(asset), meleeAttack } }]]),
+      itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, { bindActor: () => cuePlayer }, clipPreview, spawnedPawns)(scene, entity);
     await visual.ready;
     visual.animation.update(0); visual.animation.update(ordinaryGroundWaitTweenSeconds);
     for (const spy of [runOnAttack, tickNativeActionProcess, cueStarts, cueAdvances]) spy.mockClear();
@@ -47,7 +50,7 @@ describe("local player melee attack on the native character", () => {
   const ticksSeen = () => tickNativeActionProcess.mock.calls.map(([tick]) => ({ clip: tick.clip, replacedSinceAttackEvent: tick.replacedSinceAttackEvent }));
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
-    onAttackSteps.length = 0; tickSteps.length = 0;
+    onAttackStates.length = 0; tickSteps.length = 0;
     for (const spy of [runOnAttack, tickNativeActionProcess, cueStarts, cueAdvances]) spy.mockClear();
   });
   afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
@@ -55,7 +58,7 @@ describe("local player melee attack on the native character", () => {
   it("keeps channel 0 at the attack event and starts the drawn clip on the first update after its advance, at the clip's start frame, then returns to the served wait on the next pawn tick", async () => {
     await create(localPlayer);
     visual.animation.update(.5);
-    onAttackSteps.push(swordStateOneStep, swordStateOneStep);
+    onAttackStates.push(swordAttackStateOne, swordAttackStateOne);
     tickSteps.push(swordStateThreeStep(nativeVisualClips.run));
     visual.animation.setState("attack");
     expect(tickNativeActionProcess).toHaveBeenCalledTimes(1);
@@ -72,7 +75,7 @@ describe("local player melee attack on the native character", () => {
 
   it("restarts the drawn clip on the first update of a repeated attack even when the earlier attack clip completes in that update", async () => {
     await create(localPlayer);
-    onAttackSteps.push(swordStateOneStep, swordStateOneStep);
+    onAttackStates.push(swordAttackStateOne, swordAttackStateOne);
     tickSteps.push(swordStateThreeStep(nativeVisualClips.run));
     visual.animation.setState("attack");
     visual.animation.update(.1);
@@ -86,7 +89,7 @@ describe("local player melee attack on the native character", () => {
 
   it("plays the drawn clip at the served PlayAnim rate after its tween, and at the source rate with no tween while the rate is unserved", async () => {
     await create(localPlayer);
-    onAttackSteps.push(swordStateOneStep, swordStateOneStep);
+    onAttackStates.push(swordAttackStateOne, swordAttackStateOne);
     tickSteps.push(swordStateThreeStep(nativeVisualClips.run, { status: "served", attackRate: 2, rate: 2, tweenSeconds: .1 }));
     visual.animation.setState("attack");
     visual.animation.update(.1);
@@ -103,7 +106,7 @@ describe("local player melee attack on the native character", () => {
 
   it("reads GetAtkShotNum from the loaded model's served clip listing: 0 for a listed clip without AttackShot notifies and -1 for a clip it lacks", async () => {
     await create(localPlayer);
-    onAttackSteps.push(swordStateOneStep);
+    onAttackStates.push(swordAttackStateOne);
     visual.animation.setState("attack");
     visual.animation.update(.1);
     const tick = tickNativeActionProcess.mock.calls.at(-1)![0];
@@ -113,7 +116,7 @@ describe("local player melee attack on the native character", () => {
 
   it("starts the attack clip's cues on the first update and advances them from the next one, one update later than an event start", async () => {
     await create(localPlayer);
-    onAttackSteps.push(swordStateOneStep);
+    onAttackStates.push(swordAttackStateOne);
     tickSteps.push(swordStateThreeStep(nativeVisualClips.run));
     cueStarts.mockClear();
     visual.animation.setState("attack");
@@ -130,7 +133,7 @@ describe("local player melee attack on the native character", () => {
   it("tells the action process when a skill clip took channel 0 between the attack event and the first update, so state 1 plays nothing", async () => {
     const clipPreview = createNativeClipPreviewHub();
     await create(localPlayer, clipPreview);
-    onAttackSteps.push(swordStateOneStep, swordStateOneStep);
+    onAttackStates.push(swordAttackStateOne, swordAttackStateOne);
     tickSteps.push(actionStoppedStep, untracedStep, swordStateThreeStep(nativeVisualClips.run));
     visual.animation.setState("attack");
     expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
@@ -144,21 +147,23 @@ describe("local player melee attack on the native character", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0 });
   });
 
-  it("keeps the current sequence when the attack plays nothing and plays a clip the OnAttack step names at the event", async () => {
+  it("keeps the current sequence at the attack event and while the attack plays nothing", async () => {
     await create(localPlayer);
     visual.animation.update(.5);
-    onAttackSteps.push(untracedStep, { action: { process: "untraced", reason: "throw-attack-playable-clip-code-only" }, clipToPlay: { clip: nativeVisualClips.run, pacing: unservedPacing } });
+    onAttackStates.push(untracedAction);
     visual.animation.setState("attack");
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, frame: 30, looping: true });
-    visual.animation.setState("attack", true);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0, looping: false });
   });
 
-  it("leaves another pawn on its profile attack clip", async () => {
+  it("runs a spawned pawn's attack through the melee owner its pawn inputs give, with no profile attack clip", async () => {
     await create({ ...localPlayer, id: "fixture-npc", kind: "npc" });
+    onAttackStates.push(swordAttackStateOne);
+    tickSteps.push(swordStateThreeStep(nativeVisualClips.run));
     visual.animation.setState("attack");
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: false });
-    expect(runOnAttack).not.toHaveBeenCalled();
+    expect(runOnAttack).toHaveBeenCalledTimes(1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0, looping: false });
   });
 });

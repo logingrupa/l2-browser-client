@@ -23,7 +23,7 @@ import { musverenProfile } from "../support/nativeCatalogIndexFixtures";
 import type { PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
-import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
@@ -49,7 +49,7 @@ describe("native character presentation boundary", () => {
     const status = vi.fn<(message: string) => void>();
     const asset: AssetPackage = withNativeVisualHandFamilies(await nativeVisualFixture(packageOptions));
     locomotion = bareHandedLocalPlayerLocomotion(asset);
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: locomotion, ...profile }]]),
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion), ...profile }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, entity, status);
     visuals.push(visual); return { visual, status };
   }
@@ -102,7 +102,7 @@ describe("native character presentation boundary", () => {
     const hub = createNativeClipPreviewHub(), status = vi.fn<(message: string) => void>();
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture());
     locomotion = bareHandedLocalPlayerLocomotion(asset);
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: locomotion }]]),
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion) }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, hub)(scene, initial, status);
     visuals.push(visual);
     expect(hub.play(initial.id, nativeVisualClips.death)).toBe("The native model has not loaded yet.");
@@ -127,8 +127,8 @@ describe("native character presentation boundary", () => {
     expect(hub.play(initial.id, nativeVisualClips.idle)).toBe("The native model has not loaded yet.");
   });
 
-  it("rejects and disposes a model missing the profile attack clip it plays without creating a dummy", async () => {
-    const { visual, status } = await create({ clips: { attack: "Native_Absent_Attack" } });
+  it("rejects and disposes a model missing the profile special attack clip it plays without creating a dummy", async () => {
+    const { visual, status } = await create({ specialAttackClip: "Native_Absent_Attack" });
     await expect(visual.ready).rejects.toThrow("Native_Absent_Attack is missing");
     expect(status).toHaveBeenCalledWith(expect.stringContaining("Native_Absent_Attack is missing"));
     expect(visual.hasNativeModel).toBe(false); expect(visual.modelId).toBeNull();
@@ -182,7 +182,7 @@ describe("native character presentation boundary", () => {
       }
       expect(keys()).toEqual(originalKeys);
     };
-    check(0); visual.animation.update(.5); check(.5);
+    check(0); visual.animation.update(0); visual.animation.update(.5); check(.5);
     locomotion.die(); visual.animation.update(0); visual.animation.update(.5 + pawnStateChangeTweenSeconds); check(-.5);
     visual.animation.update(10); check(-1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, playing: false });
@@ -199,8 +199,8 @@ describe("native character presentation boundary", () => {
   it("faces an NPC and a player profile alike: source heading 0 along world +X and heading 16384 along world +Z (CR-14)", async () => {
     scene.useRightHandedSystem = true;
     const asset = await nativeVisualFixture();
-    const npcProfile = { ...nativeNpcCharacterProfile({ ...musverenProfile, drawScale: 1 } as unknown as NativeNpcProfile, asset), clips: nativeVisualClips };
-    const playerProfile = { ...servedPlayerCharacterProfile(servedCharacterZeroPlayerProfile, asset, servedWeapongrpRowOfItem), clips: nativeVisualClips };
+    const npcProfile = { ...nativeNpcCharacterProfile({ ...musverenProfile, drawScale: 1 } as unknown as NativeNpcProfile, asset) };
+    const playerProfile = { ...servedPlayerCharacterProfile(servedCharacterZeroPlayerProfile, asset, servedWeapongrpRowOfItem) };
     for (const profile of [npcProfile, playerProfile]) {
       const { visual } = await create(profile);
       await visual.ready;
@@ -251,21 +251,22 @@ describe("native character presentation boundary", () => {
 
   it("plays one attack, returns visually to idle and retriggers only an explicit repeated action", async () => {
     const { visual } = await create(); await vi.waitFor(() => expect(visual.hasNativeModel).toBe(true));
-    visual.animation.setState("attack"); visual.animation.update(.5);
+    visual.animation.setState("attack"); visual.animation.update(0); visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 30, looping: false });
     visual.animation.setState("attack"); expect(visual.animation.playback?.frame).toBe(30);
     visual.animation.update(10); visual.animation.update(0); expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
-    visual.animation.setState("attack", true); expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0 });
+    visual.animation.setState("attack", true); visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0 });
   });
 
   it.each([false, true])("does not replay a previous attack on revival (completed: %s)", async completed => {
     const { visual } = await create(); await visual.ready;
-    visual.animation.setState("attack"); visual.animation.update(completed ? 10 : .1);
+    visual.animation.setState("attack"); visual.animation.update(0); visual.animation.update(completed ? 10 : .1);
     update(visual, { ...initial, animation: "attack" }); locomotion.die(); visual.animation.update(0); visual.animation.update(10);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.death);
     locomotion.revive(); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
-    visual.animation.setState("attack", true);
+    visual.animation.setState("attack", true); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0, looping: false });
   });
 

@@ -9,7 +9,7 @@ import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisual
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
-import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns, withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 import { armorCharacterFixture, armorChestPartFixture, armorEquippedItemSource, chestCell, chestItemLookup, fixtureChestCatalogId, maleFighterArmorProfile }
   from "../fixtures/nativeArmorVisualFixture";
 
@@ -20,7 +20,7 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
     const preview = { bindActor: vi.fn(() => cues) } as unknown as NativeActionCuePreview;
     const entity: WorldEntity = { id: "attack-fixture", kind: "monster", displayName: "Fixture", appearanceId: "fixture",
       health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset: withNativeVisualHandFamilies(await nativeVisualFixture()), clips: nativeVisualClips }]]),
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset: withNativeVisualHandFamilies(await nativeVisualFixture()) }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, preview, undefined, undefined, bareHandedSpawnedPawns().inputs)(scene, entity);
     try {
       await visual.ready; cues.start.mockClear();
@@ -31,7 +31,7 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
         expect.objectContaining({ clip: nativeVisualClips.attack, elapsedSeconds: 0, playing: true }),
         expect.objectContaining({ clip: nativeVisualClips.attack, elapsedSeconds: 2, completed: true }),
       ]);
-      visual.animation.update(0);
+      visual.animation.update(2); visual.animation.update(0);
       expect(cues.start.mock.calls.map(([state]) => state.clip)).toEqual([nativeVisualClips.attack, nativeVisualClips.attack, nativeVisualClips.idle]);
       expect(preview.bindActor).toHaveBeenCalledTimes(1);
     } finally { visual.dispose(); scene.dispose(); engine.dispose(); }
@@ -47,8 +47,8 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
     const asset = withNativeVisualHandFamilies(await armorCharacterFixture()), item = await armorChestPartFixture("replacement");
     const armorSource = armorEquippedItemSource(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), item]]));
     const locomotion = bareHandedLocalPlayerLocomotion(asset);
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, armorProfile: maleFighterArmorProfile,
-      localPlayerLocomotion: locomotion }]]), armorSource, unlistedActorMaterialPrograms, preview)(scene, entity);
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, armorProfile: maleFighterArmorProfile,
+      localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion) }]]), armorSource, unlistedActorMaterialPrograms, preview)(scene, entity);
     try {
       await visual.ready;
       locomotion.die(); visual.animation.update(0);

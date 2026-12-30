@@ -49,7 +49,8 @@ export interface LocalPlayerAnimation {
 export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): LocalPlayerAnimation {
   const { fighter, playerProfile, configuredPlayer } = inputs;
   const weaponAnimType = createEquippedWeaponAnimTypeFollower(inputs.handnessOfItem, meleeAttackWeaponTypeFailedReason, "player");
-  const locomotion = createPawnLocomotionAnimation({ families: memoizedAnimationFamilyClipsOrFailure(fighter), weaponType: () => weaponAnimType.current(),
+  const families = memoizedAnimationFamilyClipsOrFailure(fighter);
+  const locomotion = createPawnLocomotionAnimation({ families, weaponType: () => weaponAnimType.current(),
     runStart: () => inputs.runStartOf(localPlayerId), animationRates: playerProfile.animationRates });
   const footstepDefinitions = nativeFootstepDefinitionsOf(fighter, {
     profileWalkFirstWalks: playerProfile.clips.walk === undefined ? [] : locomotion.selectableWalkClips(playerProfile.clips.walk),
@@ -57,12 +58,11 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
   const locomotionClips = resolveNativeLocomotionClips(fighter, playerProfile.clips.run, footstepDefinitions, playerProfile.clips.walk);
   const specialAttackPreview = resolveNativeSpecialAttackPreview(playerProfile, inputs.actionCueCoverage);
   const rightHandBoneAnchor = resolveNativeCharacterBoneAnchor(playerProfile, fighter, "RightHandBone");
-  const meleeAttack = createMeleeAttackAnimation({ pawnPackage: fighter, appRand: inputs.appRand, weaponType: () => weaponAnimType.current(),
+  const meleeAttack = createMeleeAttackAnimation({ families, appRand: inputs.appRand, weaponType: () => weaponAnimType.current(),
     animationRates: playerProfile.animationRates });
-  const profile: NativeCharacterProfile = { ...configuredPlayer, clips: { ...configuredPlayer.clips,
-    ...(specialAttackPreview.clip ? { specialAttack: specialAttackPreview.clip } : {}),
-  }, boneAnchors: rightHandBoneAnchor.binding ? [{ id: casterRightHandAnchorId, sourceObject: rightHandBoneAnchor.binding.sourceObject,
-    boneName: rightHandBoneAnchor.binding.boneName }] : [], localPlayerMeleeAttack: meleeAttack, localPlayerLocomotion: locomotion };
+  const profile: NativeCharacterProfile = { ...configuredPlayer, ...(specialAttackPreview.clip ? { specialAttackClip: specialAttackPreview.clip } : {}),
+    boneAnchors: rightHandBoneAnchor.binding ? [{ id: casterRightHandAnchorId, sourceObject: rightHandBoneAnchor.binding.sourceObject,
+    boneName: rightHandBoneAnchor.binding.boneName }] : [], localPlayerAnimationOwners: { locomotion, meleeAttack } };
   return {
     locomotion, meleeAttack, footstepDefinitions, locomotionClips, specialAttackPreview, rightHandBoneAnchor, profile,
     followServerInputs(adapter, initialSpawns, stopLocalMove, skillCast) {

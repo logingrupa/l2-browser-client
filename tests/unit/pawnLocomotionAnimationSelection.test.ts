@@ -348,8 +348,8 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     const gate = inspection.namedGaps.find(gap => gap.name === "pawn-movement-action-clip-gate-untraced")?.detail;
     for (const pin of [throwEndTa1ManifestPrefix, throwEndTa1ReportCitation("q1"), "ThrowAttackProcess state 6 clears the action",
       "APawn::PlayAnim 0x106a7c40 sets +0x70c from its last argument", "the update type that attack, skill and preview plays pass is not traced",
-      "for WT_BOW (action 2, its process untraced) or an unresolved weapon type still holds the gate until the next requested state",
-      "whose ThrowAttackProcess path is read from code only", "the three ticks that run states 1, 4 and 6, the first being the update after the attack event",
+      "(a None bow name or an unresolved weapon type) still holds the gate until the next requested state",
+      "a played sword, bow or throw clip ends the gate on its last frame", "the three ticks that run states 1, 4 and 6, the first being the update after the attack event",
       "a None sword name holds it through the first update only"]) expect(gate).toContain(pin);
     for (const retired of ["tick 8153", "tick 8154", "records neither", "What sets +0x70c"]) expect(gate).not.toContain(retired);
     const ownPlayerModeGap = inspection.namedGaps.find(gap => gap.name === "pawn-weapon-type-own-player-mode-unported")?.detail;

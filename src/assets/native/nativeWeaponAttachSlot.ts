@@ -1,4 +1,4 @@
-import { throwAttackPlayableClipCodeOnlyReason } from "../../animation/meleeAttackAction";
+import { attackProjectileArrivalUnportedReason } from "../../animation/meleeAttackAction";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import type { ActorClassDefaultBoneProperty } from "./nativeCharacterBoneAnchor";
 import { userItemFieldWriterUnverifiedGap } from "./nativeEquipmentGapNames";
@@ -77,7 +77,7 @@ const selectorSourceText = "R = User+0xb4 (body part 7), L = User+0xb8 (body par
 
 const weaponHideRightHandThrowUnportedText = `weapon-hide-right-hand-throw-unported: pawn+0x5c 0x100 bHideRightHandMesh stops slots 10 and 12, 0x200`
   + ` bHideLeftHandMesh stops 11 and 13; only the throw attack 0x1062e600 sets 0x100 when the weapon leaves the hand (0x1062ea6f), APawn::PlayAnim`
-  + ` and Pawn.AnimEnd clear both, nothing sets 0x200 (EQ-2 q8 7e7f1f06); the throw clip path is ${throwAttackPlayableClipCodeOnlyReason}`;
+  + ` and Pawn.AnimEnd clear both, nothing sets 0x200 (EQ-2 q8 7e7f1f06); the port releases no thrown weapon, ${attackProjectileArrivalUnportedReason}`;
 
 const weaponHideRightHandThrowUnportedGap = "weapon-hide-right-hand-throw-unported";
 

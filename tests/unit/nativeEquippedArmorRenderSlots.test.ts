@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bareHandedLocalPlayerLocomotion } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { Scene } from "@babylonjs/core/scene";
@@ -10,7 +10,6 @@ import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogI
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
-import { nativeVisualClips } from "../fixtures/nativeVisualFixture";
 import { armorCharacterFixture, armorChestPartFixture, armorEquippedItemSource, chestCell, chestItemLookup, eq4ItemTwentyTwoLoadedTexture,
   eq4ItemTwentyTwoTextureName, fixtureChestCatalogId, maleFighterArmorProfile } from "../fixtures/nativeArmorVisualFixture";
 
@@ -26,7 +25,7 @@ describe("armor render slots through the character presentation", () => {
     profile: Partial<NativeCharacterProfile> = { armorProfile: maleFighterArmorProfile }) {
     const source = armorEquippedItemSource(lookups, packages), status = vi.fn<(message: string) => void>();
     const asset = await armorCharacterFixture();
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: bareHandedLocalPlayerLocomotion(asset),
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset),
       ...profile }]]), source, unlistedActorMaterialPrograms)(scene, initial, status);
     visuals.push(visual); await visual.ready;
     return { visual, source, status };

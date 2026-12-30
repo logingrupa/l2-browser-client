@@ -16,12 +16,13 @@ import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisual
 import { waitPoseRw2 } from "../fixtures/waitPoseRw2Fixture";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
-  servedMFighterRunAndWaitReferences,
+  servedMFighterMeleeAttackReferences, servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
+import { bareHandedMeleeAttack } from "./support/nativeVisualPawnLocomotionFixture";
 
 const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
-  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences]));
-const servedClips = ["Wait_Hand_MFighter", "Run_Hand_MFighter", "Walk_Hand_MFighter", "AtkWait_Hand_MFighter",
+  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences, ...servedMFighterMeleeAttackReferences]));
+const servedClips = ["Wait_Hand_MFighter", "Run_Hand_MFighter", "Walk_Hand_MFighter", "AtkWait_Hand_MFighter", "Atk01_Hand_MFighter",
   ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
@@ -36,7 +37,7 @@ describe("wait pose transitions on the local player's native character", () => {
       weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
     const cueRecorder = { bindActor: () => ({ start: (clock: NativeActorClock) => { cueStarts.push(clock.clip); }, advance() {}, dispose() {} }) };
     visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedClips }),
-      clips: nativeVisualClips, localPlayerLocomotion: locomotion }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
+      localPlayerAnimationOwners: { locomotion, meleeAttack: bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage)) } }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
     cueRecorder, clipPreview)(scene, localPlayer);
     await visual.ready;
   });
@@ -114,6 +115,8 @@ describe("wait pose transitions on the local player's native character", () => {
     visual.animation.update(0);
     visual.animation.update(secondsPastTweenedFixtureClip);
     visual.animation.setState("attack");
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", looping: false });
     expect(locomotion.inspection().waitPose.updateMovementAnimType).toBe(0);
     visual.animation.update(secondsPastTweenedFixtureClip);
     visual.animation.update(0);

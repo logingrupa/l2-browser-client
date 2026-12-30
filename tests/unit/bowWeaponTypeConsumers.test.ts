@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readMeleeAttackOnAttack } from "../../src/assets/native/meleeAttackAnimationSelection";
+import { readMeleeAttackOnAttack, readRangedAttackAnimation } from "../../src/assets/native/meleeAttackAnimationSelection";
 import { readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { resolveEquippedWeaponAnimType } from "../../src/assets/native/nativeWeaponAnimType";
 import {
@@ -34,8 +34,11 @@ describe("WT_BOW from bow 13 in the both-hands field through every CurWeaponType
     expect(selectCurrentWaitAnimation(bow, families, { ...standingOutOfCombat, combatStance: true })).toEqual({ status: "play", key: "AtkWaitAnimName[5]", clip: "AtkWait_Bow_MFighter" });
   });
 
-  it("keeps the untraced OnAttack action 2 gap for the bow attack instead of drawing Atk01_Bow_MFighter", async () => {
-    expect(readMeleeAttackOnAttack(await resolvedBowWeaponType(), families)).toEqual({ status: "gap", reason: "melee-attack-bow-action-unported" });
+  it("reads OnAttack action 2 as BowAttackProcess and its Atk01_Bow_MFighter with no draw", async () => {
+    const bow = await resolvedBowWeaponType();
+    expect(readMeleeAttackOnAttack(bow, families)).toEqual({ status: "process", process: "BowAttackProcess" });
+    expect(readRangedAttackAnimation(families, "BowAttackProcess", () => bow)).toMatchObject({ status: "play", key: "Atk01AnimName[5]",
+      clip: "Atk01_Bow_MFighter", appRandDraw: null });
   });
 
   it("selects SpAtk01_Bow_MFighter for the S token", async () => {

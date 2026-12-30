@@ -47,7 +47,8 @@ describe("spawned character UpdateMovementAnimation through the local player's l
   const visuals: CharacterVisual[] = [];
   const wire = (handnessOfItem: WeaponHandnessOfItem = handnessOneWeapon) => {
     runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: servedChargrpRowZeroWalkAnimFrame, rules: pawnRules });
-    spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem, npcSpeedOfNpc: npcSpeedOfNoNpc, runStartOf: runStarts.runStartOf });
+    spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem, npcSpeedOfNpc: npcSpeedOfNoNpc, runStartOf: runStarts.runStartOf,
+      appRand: () => 0 });
   };
   const createVisual = async (entity: WorldEntity, animationRates?: NativeAnimationRates) => {
     const visual = nativeCharacterFactory(new Map([["fixture", { asset: characterPackage, clips: nativeVisualClips,

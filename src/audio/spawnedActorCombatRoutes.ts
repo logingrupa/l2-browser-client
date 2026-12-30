@@ -57,8 +57,13 @@ const targetedSkillCastStopsPendingAttackRoute: CombatNamedRoute = { name: "targ
     + "later AttackShot came from SpAtk01_1HS_MFighter and played power_strike_shot with no combat hit or target sound, and nothing resumed the attack; the fixture "
     + "cleared the local-player bit +0x438 during the handler call and the nested NActionStop is read from the state before and after it." };
 
+export const attackShotOutsideSwordActionRoute: CombatNamedRoute = { name: "attack-shot-outside-sword-action",
+  detail: "RW-5 q3 (rea-deliveries/20261230-npc-attacks-rw5 q3.json 9dd21350, manifest 9d717dde, Engine.dll 4dd2f63c): AttackShot::Notify 0x106bd0c0 "
+    + "returns at once when +0x640 is 0 or the action +0x62c is not 1, so a bow attack (action 2) runs no Action_Attack, plays no hit or damage sound "
+    + "and leaves +0x644 0; only a sword attack in its played clip with a nonzero shot count reaches the hit sounds." };
+
 export const spawnedActorCombatVerifiedSilentRoutes: readonly CombatNamedRoute[] = [attackMissNoImpactSoundRoute, skillShotHitSoundRoute,
-  targetedSkillCastStopsPendingAttackRoute];
+  targetedSkillCastStopsPendingAttackRoute, attackShotOutsideSwordActionRoute];
 
 const skillEffectShotUpstreamGatesGap: CombatNamedRoute = { name: "skill-effect-shot-upstream-gates-unaudited",
   detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "

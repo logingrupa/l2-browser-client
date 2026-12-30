@@ -38,9 +38,9 @@ function choosePlayer(picker: MountedPicker, entityId: string): void {
 const valueOf = (picker: MountedPicker, testId: string, name: string) => picker.variables(testId).find(variable => variable.name === name)?.value();
 
 const remotePlayerLoading: SpawnedPawnLocomotionInspection = { entityId: "character-0-1", pawn: "character", weaponType: null, gait: "run",
-  gaitSource: "spawn-move-type", npcSpeed: { status: "player-pawn" }, locomotion: null, namedGaps: [] };
+  gaitSource: "spawn-move-type", npcSpeed: { status: "player-pawn" }, locomotion: null, meleeAttack: null, namedGaps: [] };
 const spawnedNpc: SpawnedPawnLocomotionInspection = { entityId: "npc-20101-2", pawn: "npc", weaponType: null, gait: "run",
-  gaitSource: "spawn-move-type", npcSpeed: { status: "unread" }, locomotion: null, namedGaps: [] };
+  gaitSource: "spawn-move-type", npcSpeed: { status: "unread" }, locomotion: null, meleeAttack: null, namedGaps: [] };
 
 describe("wait pose picker", () => {
   it("dispatches set-wait-type, die and revive for the local player from its six buttons", () => {

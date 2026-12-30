@@ -4,13 +4,22 @@ import {
   meleeAttackNActionStopSource, type MeleeAttackActionState,
 } from "../../src/animation/meleeAttackAction";
 import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterMeleeAttackReferences, servedMFighterWeaponTypes } from "./support/nativeAnimationFamiliesFixture";
 import type { MeleeAttackAnimationChoice, MeleeAttackOnAttackRead } from "../../src/assets/native/meleeAttackAnimationSelection";
 import { throwEndTa1, throwEndTa1ReportCitation, type ThrowEndNativeTickRow } from "../fixtures/throwEndTa1Fixture";
 
-const throwKeepingCurrentSequence: MeleeAttackOnAttackRead = { status: "throw",
-  choice: { status: "keep-current", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", nextState: "attack-state-4" } };
-const swordOnAttack: MeleeAttackOnAttackRead = { status: "sword" };
+const throwOnAttack: MeleeAttackOnAttackRead = { status: "process", process: "ThrowAttackProcess" };
+const bowOnAttack: MeleeAttackOnAttackRead = { status: "process", process: "BowAttackProcess" };
+const swordOnAttack: MeleeAttackOnAttackRead = { status: "process", process: "SwordAttackProcess" };
+const noneThrowName = (): MeleeAttackAnimationChoice =>
+  ({ status: "keep-current", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", nextState: "attack-state-4" });
+const throwPlaying = (): MeleeAttackAnimationChoice =>
+  ({ status: "play", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", clip: "atk01", nextState: "attack-state-4" });
+const bowPlaying = (): MeleeAttackAnimationChoice =>
+  ({ status: "play", process: "BowAttackProcess", appRandDraw: null, key: "Atk01AnimName[5]", clip: "atk01", nextState: "attack-state-4" });
+const noneBowName = (): MeleeAttackAnimationChoice =>
+  ({ status: "keep-current", process: "BowAttackProcess", appRandDraw: null, key: "Atk01AnimName[5]", nextState: "attack-state-4" });
 const swordPlaying = (clip: string): MeleeAttackAnimationChoice =>
   ({ status: "play", process: "SwordAttackProcess", appRandDraw: 2, key: "Atk03AnimName[1]", clip, nextState: "attack-state-3" });
 const noneSwordName: MeleeAttackAnimationChoice = { status: "keep-current", process: "SwordAttackProcess", appRandDraw: 1, key: "Atk02AnimName[1]",
@@ -26,10 +35,10 @@ const nativeFieldsOfRow = ({ action, attackState, targetHeld }: ThrowEndNativeTi
 
 describe("native melee attack action process", () => {
   it.each(Object.entries(throwEndTa1.throwRunsAfterEachNativeTick))("follows the %s OnAttack return, state 1, and native ticks: state 4, state 6, action cleared, then the target cleared", (_run, rows) => {
-    let state = meleeAttackActionAfterOnAttack(throwKeepingCurrentSequence);
+    let state = meleeAttackActionAfterOnAttack(throwOnAttack);
     expect(nativeFieldsOf(state)).toEqual(throwEndTa1.throwOnAttackReturn);
     for (const row of rows) {
-      state = meleeAttackActionAfterNativeTick(state, keptChannelZero(throwEndTa1.channelZeroClip), noSwordDraw);
+      state = meleeAttackActionAfterNativeTick(state, keptChannelZero(throwEndTa1.channelZeroClip), noneThrowName);
       expect(nativeFieldsOf(state)).toEqual(nativeFieldsOfRow(row));
     }
     expect(meleeAttackActionAfterNativeTick(state, keptChannelZero(throwEndTa1.channelZeroClip), noSwordDraw)).toEqual(idleMeleeAttackAction);
@@ -61,19 +70,38 @@ describe("native melee attack action process", () => {
     expect(meleeAttackActionAfterNativeTick(noneSword, keptChannelZero(throwEndTa1.channelZeroClip), () => noneSwordName)).toEqual(idleMeleeAttackAction);
   });
 
-  it("stops a sword attack still in state 1 without a draw when another clip took channel 0 after the event, and leaves the throw states to their own steps", () => {
+  it("stops every attack still in state 1 without a selection when another clip took channel 0 after the event", () => {
     const replaced = { clip: "SpAtk01_1HS_MFighter", replacedSinceAttackEvent: true, attackShotCountOfClip: oneAttackShotPerSwordClip };
-    expect(meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(swordOnAttack), replaced, noSwordDraw)).toEqual(idleMeleeAttackAction);
-    expect(meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(throwKeepingCurrentSequence), replaced, noSwordDraw))
-      .toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true });
+    for (const onAttack of [swordOnAttack, bowOnAttack, throwOnAttack]) {
+      expect(meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(onAttack), replaced, noSwordDraw)).toEqual(idleMeleeAttackAction);
+    }
   });
 
-  it("keeps the WT_BOW, unresolved weapon type and playable throw clip actions untraced on every tick", () => {
-    for (const [onAttack, reason] of [[{ status: "gap", reason: "melee-attack-bow-action-unported" }, "melee-attack-bow-action-unported"],
-      [{ status: "gap", reason: "weapongrp-not-in-catalog" }, "weapongrp-not-in-catalog"],
-      [{ status: "throw", choice: { status: "play", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", clip: "Atk01_Throw",
-        nextState: "attack-state-4" } }, "throw-attack-playable-clip-code-only"]] as const) {
-      const state = meleeAttackActionAfterOnAttack(onAttack);
+  it("plays the bow and throw clip in state 1, holds state 4 while channel 0 plays it and clears the action with the target held once another clip plays", () => {
+    for (const [onAttack, playing, process, action] of [[bowOnAttack, bowPlaying, "BowAttackProcess", 2], [throwOnAttack, throwPlaying, "ThrowAttackProcess", 7]] as const) {
+      const playingState = meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(onAttack), keptChannelZero("Wait_Bow_MFighter"), playing);
+      expect(playingState).toEqual({ process, action, attackState: 4, clip: "atk01", targetHeld: true });
+      expect(meleeAttackActionAfterNativeTick(playingState, keptChannelZero("atk01"), noSwordDraw)).toBe(playingState);
+      const cleared = meleeAttackActionAfterNativeTick(playingState, keptChannelZero("Wait_Bow_MFighter"), noSwordDraw);
+      expect(cleared).toEqual({ process: "none", action: 0, targetHeld: true });
+      expect(meleeAttackActionAfterNativeTick(cleared, keptChannelZero("Wait_Bow_MFighter"), noSwordDraw)).toEqual(idleMeleeAttackAction);
+    }
+    expect(meleeAttackActionSource).toContain("live NPC 20296 with throw item 2507 went 1, 4, 5, 6, 0");
+    expect(meleeAttackActionSource).toContain("live 20301 with a bow played atk01 six times without an appRand call, q3.json 9dd21350");
+  });
+
+  it("holds the None throw state 4 while channel 0 holds no clip, as NPC 20001 with item 2507 stayed in state 4 until the next attack", () => {
+    const stateFour = meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(throwOnAttack), keptChannelZero(null), noneThrowName);
+    expect(stateFour).toEqual({ process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true });
+    expect(meleeAttackActionAfterNativeTick(stateFour, keptChannelZero(null), noSwordDraw)).toBe(stateFour);
+    expect(meleeAttackActionAfterNativeTick(stateFour, keptChannelZero("Wait_Hand_MFighter"), noSwordDraw)).toMatchObject({ attackState: 6 });
+    expect(meleeAttackActionSource).toContain("NPC 20001 with item 2507 and no type 6 wait name");
+  });
+
+  it("keeps an unresolved weapon type and a None bow name untraced on every tick", () => {
+    const noneBow = meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(bowOnAttack), keptChannelZero("Wait_Bow_MFighter"), noneBowName);
+    for (const [state, reason] of [[meleeAttackActionAfterOnAttack({ status: "gap", reason: "weapongrp-not-in-catalog" }), "weapongrp-not-in-catalog"],
+      [noneBow, "bow-attack-none-clip-untraced"]] as const) {
       expect(state).toEqual({ process: "untraced", reason });
       expect(meleeAttackActionAfterNativeTick(meleeAttackActionAfterNativeTick(state, keptChannelZero(null), noSwordDraw),
         keptChannelZero("Wait_1HS_MFighter"), noSwordDraw)).toEqual(state);
@@ -88,16 +116,17 @@ describe("native melee attack action process", () => {
       throwEndTa1.throwActionClear, throwEndTa1.firstNativeTickNActionProcessReturn, throwEndTa1.idleCleanupCall, throwEndTa1.idleCleanupReturn,
       throwEndTa1.swordActionStop.call, throwEndTa1.channelZeroClip, "the byte pawn +0x394", "AnimNotify_AttackShot counts shots against it only for action 1",
       "runs state 1 on the first update after it as that TickSpecial", "a None sword name holds action 1 through the first update's UpdateMovementAnimation",
-      "Every sword attack holds action 1, state 1 from the attack event", "NActionStop 0x1049c848",
+      "Every attack holds its action and state 1 from the attack event", "NActionStop 0x1049c848",
       "State 1 draws appRand() % 3 and then reads CurWeaponType (rea-in/20261204-attack-anim-q2b q1.json 8e038fc7)"]) {
       expect(meleeAttackActionSource).toContain(pin);
     }
   });
 
   it("stops every action state through NActionStop, clearing the action and the target, as OnDie and OnChangeWaitType do", () => {
-    const states = [meleeAttackActionAfterOnAttack(swordOnAttack), meleeAttackActionAfterOnAttack(throwKeepingCurrentSequence),
+    const states = [meleeAttackActionAfterOnAttack(swordOnAttack), meleeAttackActionAfterOnAttack(throwOnAttack),
       meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(swordOnAttack), keptChannelZero("AtkWait_1HS_MFighter"),
-        () => swordPlaying("Atk03_1HS_MFighter")), { process: "untraced", reason: "melee-attack-bow-action-unported" } as const];
+        () => swordPlaying("Atk03_1HS_MFighter")), meleeAttackActionAfterNativeTick(meleeAttackActionAfterOnAttack(bowOnAttack),
+        keptChannelZero("Wait_Bow_MFighter"), bowPlaying)];
     for (const state of states) expect(state).not.toEqual(idleMeleeAttackAction);
     expect(states.map(() => meleeAttackActionAfterNActionStop())).toEqual(states.map(() => idleMeleeAttackAction));
     for (const pin of ["OnDie 0x10490b50", "OnChangeWaitType 0x1049bbc0", "0x1030bef6 to 0x10630720", "manifest 5184585a", "q2.json e3d9cae9"]) {
@@ -108,9 +137,9 @@ describe("native melee attack action process", () => {
   it("draws no sword attack in the first native tick after die stopped the action that the attack event started", () => {
     const appRand = vi.fn(() => 0);
     const melee = createMeleeAttackAnimation({ animationRates: undefined, appRand,
-      pawnPackage: packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences)),
+      families: memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences))),
       weaponType: () => ({ status: "resolved", weaponType: servedMFighterWeaponTypes.WT_1HS }) });
-    expect(melee.runOnAttack(() => true).action).toMatchObject({ process: "SwordAttackProcess", attackState: 1 });
+    expect(melee.runOnAttack()).toMatchObject({ process: "SwordAttackProcess", attackState: 1 });
     melee.stopNativeAction();
     expect(melee.inspection().action).toEqual(idleMeleeAttackAction);
     expect(melee.tickNativeActionProcess({ ...keptChannelZero("AtkWait_1HS_MFighter"), isLoadedClip: () => true }))

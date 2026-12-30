@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { boundAliasStatuses } from "../../src/assets/native/nativeAnimationAliases";
 import { remotePawnWeaponAttachUnwiredReason } from "../../src/assets/native/remotePawnWeaponAttachGap";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
+import { pickNpcWithDistinctMeleeAttackClips, type DistinctMeleeAttackNpc } from "./support/distinctMeleeAttackNpc";
 import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 import { sandboxWorldReadyTimeout, showSandboxTab } from "./support/sandboxCastPicker";
 import { despawnEntity, despawnServedGreaterMusveren, framePawn, withNativeWorldPage, type FramedPawn } from "./support/spawnedPawnPage";
@@ -19,6 +20,7 @@ interface ServedNpcProfile {
   readonly modelCatalogId?: string;
   readonly animationFamilies?: { readonly gaps: readonly { readonly family: string; readonly reason: string }[] };
   readonly animationFamilyClips?: { readonly clipResolution: { readonly references: readonly ServedClipReference[] } };
+  readonly animationRates?: { readonly arrays: Readonly<Record<string, { readonly values: readonly (number | null)[] }>> };
 }
 
 interface ServedCatalog {
@@ -49,6 +51,8 @@ const assertedWeaponTypes = [0, 1] as const;
 const assertedFamilies = ["WaitAnimName", "WalkAnimName", "RunAnimName", "DeathAnimName", "DeathWaitAnimName", "DeathStandAnimName"] as const;
 const boundReferenceStatuses: ReadonlySet<string> = new Set(boundAliasStatuses);
 const played = (family: string, weaponType: number) => `${family}[${weaponType}]`;
+const meleePlayRateScale = Math.fround(1.1);
+const meleeTweenSecondsTimesRate = Math.fround(0.1);
 
 function servedNpcProfiles(): readonly ServedNpcProfile[] {
   const catalog = JSON.parse(readFileSync(resolve(storeRoot, "catalog.json"), "utf8")) as ServedCatalog;
@@ -165,6 +169,44 @@ async function attackLocalPlayerWhileItMoves(page: Page, entityId: string): Prom
     .toBeGreaterThan(localPlayerBefore.position.x + .3);
 }
 
+function servedAttackRate(profile: ServedNpcProfile, key: string, attackSpeedRate: number): number {
+  const slot = /^Atk0([123])AnimName\[([0-9])\]$/.exec(key);
+  if (slot === null) throw new Error(`${key} names no Atk01 to Atk03AnimName slot`);
+  const authored = profile.animationRates?.arrays[`Atk0${slot[1]}AnimRate`]?.values[Number(slot[2])];
+  if (authored === undefined || authored === null) throw new Error(`npc ${profile.npcId} serves no rate for ${key}`);
+  return Math.fround(attackSpeedRate) * (authored === 0 ? 1 : Math.fround(authored));
+}
+
+async function attackLocalPlayerWithDistinctMeleeClips(page: Page, pick: DistinctMeleeAttackNpc<ServedNpcProfile>): Promise<void> {
+  const { profile, weaponType, drawnClips } = pick;
+  const entityId = await spawnNpcFromPicker(page, profile.npcId, weaponType === 0 ? 0 : capturedSwordItemId);
+  await expect.poll(async () => (await npcLocomotionRow(page, entityId))?.weaponType, { timeout: modelLoadTimeout })
+    .toEqual({ status: "resolved", weaponType });
+  await selectLocalPlayer(page);
+  const attackRecordCount = await page.evaluate(() => (window.__nativeSlice!.snapshot().attackRecords ?? []).length);
+  await page.getByTestId("sandbox-npc-locomotion-attack-submit").click();
+  await expect(page.getByTestId("sandbox-npc-locomotion-note"))
+    .toHaveText(`attack sent from ${entityId} to local-player with flags 0, soulshot off`);
+  expect((await page.evaluate(() => window.__nativeSlice!.snapshot().attackRecords ?? [])).slice(attackRecordCount))
+    .toEqual([{ type: "attack", attackerId: entityId, targetId: "local-player", flags: 0, soulshot: false }]);
+  await expect.poll(async () => (await npcLocomotionRow(page, entityId))?.meleeAttack?.last?.status, { timeout: modelLoadTimeout }).toBe("play");
+  const melee = (await npcLocomotionRow(page, entityId))!.meleeAttack!;
+  if (melee.last?.status !== "play") throw new Error(`${entityId} played no attack clip`);
+  expect(melee.attacks).toBe(1);
+  expect(drawnClips).toContain(melee.last.clip);
+  expect(melee.last.key).toMatch(new RegExp(`^Atk0[123]AnimName\\[${weaponType}\\]$`));
+  expect(melee.lastPlayAnim?.clip).toBe(melee.last.clip);
+  const { attackSpeedRate } = melee;
+  if (attackSpeedRate === null) {
+    expect(melee.namedGaps.map(gap => gap.name)).toContain("attack-speed-rate-unserved");
+  } else {
+    const attackRate = servedAttackRate(profile, melee.last.key, attackSpeedRate);
+    expect(melee.lastPlayAnim?.pacing).toEqual({ status: "served", attackRate, rate: Math.fround(attackRate * meleePlayRateScale),
+      tweenSeconds: Math.fround(meleeTweenSecondsTimesRate / attackRate) });
+  }
+  await despawnEntity(page, entityId);
+}
+
 async function runNpcLocomotionSequence(page: Page, profile: ServedNpcProfile, weaponType: number, screenshotSuffix: string | null): Promise<void> {
   const entityId = await spawnNpcFromPicker(page, profile.npcId, weaponType === 0 ? 0 : capturedSwordItemId);
   await expect.poll(async () => (await npcLocomotionRow(page, entityId))?.weaponType, { timeout: modelLoadTimeout })
@@ -200,15 +242,18 @@ test.describe("spawned NPC locomotion through the picker on the integration stor
   test.skip(!existsSync(resolve(storeRoot, "catalog.json")), "the integration union has no catalog; rebuild the union first");
 
   for (const [device, options] of [["1440x900", { viewport: desktopViewport }], ["932x430", landscapePhone]] as const) {
-    test(`a served NPC waits, walks, runs, dies to DeathWait, revives and attacks the moving local player on its served family keys for CurWeaponType 0 and 1 at ${device}`, async ({ browser }) => {
-      test.setTimeout(sandboxWorldReadyTimeout + modelLoadTimeout * 20);
+    test(`a served NPC waits, walks, runs, dies to DeathWait, revives and attacks the moving local player on its served family keys for CurWeaponType 0 and 1, and an NPC with distinct Atk01 to Atk03 plays one of them at ${device}`, async ({ browser }) => {
+      test.setTimeout(sandboxWorldReadyTimeout + modelLoadTimeout * 24);
       const profile = chosenNpcProfile();
       test.skip(profile === null, "no served NPC profile with a model carries animationFamilyClips; the plan 87 npc-profile-pack reseal serves them");
+      const meleePick = pickNpcWithDistinctMeleeAttackClips(servedNpcProfiles(), assertedWeaponTypes, boundReferenceStatuses);
+      if (meleePick === null) throw new Error("no served NPC binds distinct Atk01 to Atk03AnimName clips at CurWeaponType 0 or 1");
       mkdirSync(locomotionEvidenceDirectory, { recursive: true });
       await withNativeWorldPage(browser, options, async page => {
         await despawnServedGreaterMusveren(page);
         await showSandboxTab(page);
         for (const weaponType of assertedWeaponTypes) await runNpcLocomotionSequence(page, profile!, weaponType, weaponType === 0 ? device : null);
+        await attackLocalPlayerWithDistinctMeleeClips(page, meleePick);
         if (device === "932x430") await expectNoHorizontalScrollOnPortraitPhone(page);
       });
     });

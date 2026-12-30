@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
+import { withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -61,8 +61,8 @@ describe("rig anchors cross the character presentation boundary", () => {
     const asset = withNativeVisualHandFamilies(await armorCharacterFixture({ nativeParentTranslation: [3, 4, 5] }));
     const armor = await armorChestPartFixture("leather", { nativeParentTranslation: [3, 4, 5] });
     const armorSource = armorEquippedItemSource(new Map([[22, chestItemLookup(22, chestCell("Fixture.Upper"))]]), new Map([[fixtureChestCatalogId(22), armor]]));
-    const visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, boneAnchors: bindings, armorProfile: maleFighterArmorProfile,
-      actorScale: new Vector3(1.2, 1.2, 1.2), localPlayerLocomotion: bareHandedLocalPlayerLocomotion(asset) }]]), armorSource, unlistedActorMaterialPrograms)(scene, initial);
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, boneAnchors: bindings, armorProfile: maleFighterArmorProfile,
+      actorScale: new Vector3(1.2, 1.2, 1.2), localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset) }]]), armorSource, unlistedActorMaterialPrograms)(scene, initial);
     releases.push(() => visual.dispose()); return { visual, scene };
   }
 
@@ -79,7 +79,7 @@ describe("rig anchors cross the character presentation boundary", () => {
     expect(first).toMatchObject({ id: "right-hand", sourceObject: "Fixture.Upper", boneName: "NativeBone", status: "ready",
       gltfNodePointer: "/nodes/2", gltfSkinPointer: "/skins/0", jointIndex: 1 });
     expect(first.anchorWorldMatrix).toEqual(first.linkedJointWorldMatrix);
-    visual.animation.setState("attack"); visual.animation.update(.5);
+    visual.animation.setState("attack"); visual.animation.update(0); visual.animation.update(.5);
     const moved = inspect();
     expect(visual.sourceClock()).toMatchObject({ clip: nativeVisualClips.attack, mode: "once", elapsedSeconds: .5 });
     expect(moved.anchorWorldMatrix).toEqual(moved.linkedJointWorldMatrix);

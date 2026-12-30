@@ -11,6 +11,7 @@ import { actorClipListingEvents, wireSpawnedActorSounds } from "../../src/runtim
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 import { installMiniDom } from "./support/miniDom";
+import { swordAttackPlayingClip } from "./support/spawnedActorCombatScene";
 import { attachSandboxSheetWithFakes, fakeCatalogIndexOver } from "./support/sandboxCommandSheetFakes";
 
 const servedBundles = vi.hoisted(() => new Map<string, NativeCombatAudioBundle>());
@@ -86,6 +87,7 @@ function wiredWithFakes(initialEntities: readonly WorldEntity[] = [], appRandDra
     initialSpawns: initialEntities.map(initial => ({ type: "spawn", entity: initial, collision: null })),
     actionCueClips: entityId => actionCueClipsByEntity.get(entityId) ?? new Set(), appRand: () => appRandDraws.shift() ?? 0, handnessOfItem,
     clipEvents: entityId => listedClipEvents.get(entityId) ?? null, clipClock: entityId => clocks.get(entityId) ?? null,
+    meleeAttackActionOf: entityId => { const clip = clocks.get(entityId)?.clip ?? null; return clip === null ? null : swordAttackPlayingClip(clip); },
     location: () => null, listener: () => null });
   const unsubscribeChanges = sounds.subscribe(changes);
   const clockAt = (entityId: string, elapsedSeconds: number) => {

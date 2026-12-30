@@ -6,7 +6,7 @@ import { attackHitBranch } from "../../src/audio/spawnedActorCombatRoutes";
 import { createSpawnedActorCombatSounds, type SkillCastEvent } from "../../src/audio/spawnedActorCombatSounds";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
-  servedOneHandedAttackClip, servedOneHandedAttackEvents, servedOneHandedAttackVoiceSeconds, soundSet } from "./support/spawnedActorCombatScene";
+  servedOneHandedAttackClip, servedOneHandedAttackEvents, servedOneHandedAttackVoiceSeconds, soundSet, swordAttackPlayingClip } from "./support/spawnedActorCombatScene";
 import { servedAttackShot167Record } from "./support/servedSpecialAttackClipFixture";
 import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
@@ -107,7 +107,7 @@ describe("player combat sounds on a supplied attack", () => {
     expect(scene.records()).toHaveLength(1);
     const inspection = scene.combat.inspection();
     expect(inspection.verifiedSilentRoutes.map(route => route.name)).toEqual(["attack-miss-no-impact-sound", "skill-shot-plays-no-hit-sound",
-      "targeted-skill-cast-stops-pending-attack"]);
+      "targeted-skill-cast-stops-pending-attack", "attack-shot-outside-sword-action"]);
     const stopDetail = inspection.verifiedSilentRoutes.find(route => route.name === "targeted-skill-cast-stops-pending-attack")?.detail;
     expect(stopDetail).toContain("q1.json cea2cd37, manifest 1af05ad0");
     expect(stopDetail).toContain("NActionStop(caster) at 0x1049c848 before SetMagicInfo");
@@ -273,7 +273,8 @@ describe("player combat sounds on a supplied attack", () => {
     const withEmptySlot = { ...fighterBundle, selections: [{ ...fighterBundle.selections[0]!, roles: { ...fighterBundle.selections[0]!.roles,
       attackItem: soundSet("fighter", "chargrp", "attack_sound", ["ItemSound.fist_1"], 3) } }] };
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice: () => null, stopOwner() {} }, pawnSounds: scene.pawnSounds, appRand: () => 3,
-      actor: entityId => entityId === "local-player" ? { entity: scene.fighter, sounds: { bundleId: withEmptySlot.id, bundle: withEmptySlot, reason: null }, attackVoice: null, weaponType: null } : null,
+      actor: entityId => entityId === "local-player" ? { entity: scene.fighter, sounds: { bundleId: withEmptySlot.id, bundle: withEmptySlot, reason: null }, attackVoice: null, weaponType: null,
+        meleeAttackAction: swordAttackPlayingClip(attackClip) } : null,
       clipEvents: () => fighterAttackEvents, clipClock: () => ({ clip: attackClip, mode: "once", elapsedSeconds: .37, durationSeconds: 43 / 30, playing: true, completed: false }),
       location: () => null, listener: () => null });
     combat.recordAttack({ type: "attack", attackerId: "local-player", targetId: "npc-20001-1", flags: 0x80, soulshot: false });

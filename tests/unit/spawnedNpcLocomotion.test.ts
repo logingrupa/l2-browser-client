@@ -70,7 +70,7 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
       .includes(name as never)) });
     runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: () => ({ status: "unserved", reason: "npc-has-no-chargrp-row" }), rules: pawnRules });
     spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem: swordHandness, npcSpeedOfNpc: servedNpcSpeed,
-      runStartOf: runStarts.runStartOf });
+      runStartOf: runStarts.runStartOf, appRand: () => 0 });
   });
   afterEach(() => { for (const visual of visuals.splice(0)) visual.dispose(); spawned.dispose(); runStarts.release(); scene.dispose(); engine.dispose(); });
 
@@ -260,19 +260,20 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
       .toMatch(new RegExp(`^${npcAnimationFamiliesUnservedGap} `));
   });
 
-  it("plays Atk01[w] from its families on an attack update, hands channel 0 back to its wait, and keeps the wait on a missing Atk01[1]", async () => {
+  it("plays its drawn Atk01[w] one update after the attack event, hands channel 0 back to its wait, and keeps the wait on a missing Atk01[1]", async () => {
     const bareHanded = spawnedNpc("npc-21622-1"), swordsman = spawnedNpc("npc-21622-2", { equipment: { "body-part:7": swordItemId } });
     await spawn(bareHanded); await spawn(swordsman);
     const bareHandedVisual = await createVisual(bareHanded), swordsmanVisual = await createVisual(swordsman);
-    for (const visual of [bareHandedVisual, swordsmanVisual]) { visual.animation.update(0); visual.animation.setState("attack"); }
+    for (const visual of [bareHandedVisual, swordsmanVisual]) { visual.animation.update(0); visual.animation.setState("attack"); visual.animation.update(0); }
     expect(bareHandedVisual.animation.playback).toMatchObject({ activeClip: synthetic.firstAttack, looping: false });
-    expect(spawnedPawnInspection(spawned, bareHanded.id).locomotion?.attack).toEqual({ status: "play", key: "Atk01AnimName[0]", clip: synthetic.firstAttack });
+    expect(spawnedPawnInspection(spawned, bareHanded.id).meleeAttack?.last).toEqual({ status: "play", process: "SwordAttackProcess", appRandDraw: 0,
+      key: "Atk01AnimName[0]", clip: synthetic.firstAttack, nextState: "attack-state-3" });
     bareHandedVisual.animation.setState("idle"); bareHandedVisual.animation.update(3); bareHandedVisual.animation.update(0);
     expect(bareHandedVisual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     swordsmanVisual.animation.update(.1);
     expect(swordsmanVisual.animation.playback).toMatchObject({ activeClip: synthetic.swordWait, looping: true });
-    expect(spawnedPawnInspection(spawned, swordsman.id).locomotion?.attack).toEqual({ status: "gap", reason: "attack-anim-clip-unresolved:Atk01AnimName[1]:missing" });
-    expect(gapNamesOf(swordsman.id)).toContain("npc-attack-process-unported");
+    expect(spawnedPawnInspection(spawned, swordsman.id).meleeAttack?.last).toEqual({ status: "gap", reason: "melee-attack-clip-unresolved:Atk01AnimName[1]:missing" });
+    expect(gapNamesOf(swordsman.id)).not.toContain("npc-attack-process-unported");
   });
 
   it("reads its npc_speed from the npcgrp row of its npc id and scales only run and walk once a moveMultiplier is served", async () => {

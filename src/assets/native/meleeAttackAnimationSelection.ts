@@ -4,12 +4,11 @@ import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 
 const bowWeaponType = 5;
 const throwWeaponType = 6;
-export const meleeAttackBowActionUnportedReason = "melee-attack-bow-action-unported";
 const swordAttackAnimationFields = ["Atk01AnimName", "Atk02AnimName", "Atk03AnimName"] as const;
-const throwAttackAnimationField = "Atk01AnimName";
+const rangedAttackAnimationField = "Atk01AnimName";
 const meleeAttackReasonPrefix = "melee-attack";
 
-export type MeleeAttackProcess = "SwordAttackProcess" | "ThrowAttackProcess";
+export type MeleeAttackProcess = "SwordAttackProcess" | "BowAttackProcess" | "ThrowAttackProcess";
 export type MeleeAttackNextState = "attack-state-3" | "attack-state-4" | "action-stopped";
 
 interface MeleeAttackGap { readonly status: "gap"; readonly reason: string }
@@ -21,10 +20,7 @@ export type MeleeAttackAnimationChoice =
     readonly nextState: MeleeAttackNextState }
   | MeleeAttackGap;
 
-export type MeleeAttackOnAttackRead =
-  | MeleeAttackGap
-  | { readonly status: "throw"; readonly choice: MeleeAttackAnimationChoice }
-  | { readonly status: "sword" };
+export type MeleeAttackOnAttackRead = MeleeAttackGap | { readonly status: "process"; readonly process: MeleeAttackProcess };
 
 const meleeAttackWeaponTypeUnreadReason = "melee-attack-weapon-type-unread";
 
@@ -35,9 +31,9 @@ function gap(reason: string): MeleeAttackGap {
 function choiceOfKey(families: NativeAnimationFamilyClips, key: string, process: MeleeAttackProcess, appRandDraw: number | null): MeleeAttackAnimationChoice {
   const sequence = pawnPlayAnimSequenceOfKey(families, key, meleeAttackReasonPrefix);
   if (sequence.status === "gap") return gap(sequence.reason);
-  const throwing = process === "ThrowAttackProcess";
-  if (sequence.status === "keep-current") return { status: "keep-current", process, appRandDraw, key, nextState: throwing ? "attack-state-4" : "action-stopped" };
-  return { status: "play", process, appRandDraw, key, clip: sequence.clip, nextState: throwing ? "attack-state-4" : "attack-state-3" };
+  const sword = process === "SwordAttackProcess";
+  if (sequence.status === "keep-current") return { status: "keep-current", process, appRandDraw, key, nextState: sword ? "action-stopped" : "attack-state-4" };
+  return { status: "play", process, appRandDraw, key, clip: sequence.clip, nextState: sword ? "attack-state-3" : "attack-state-4" };
 }
 
 function curWeaponTypeOrGap(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips): number | MeleeAttackGap {
@@ -48,15 +44,16 @@ function curWeaponTypeOrGap(weaponType: WeaponAnimTypeRead | null, families: Nat
   return curWeaponType;
 }
 
+function processOfWeaponType(curWeaponType: number): MeleeAttackProcess {
+  if (curWeaponType === bowWeaponType) return "BowAttackProcess";
+  return curWeaponType === throwWeaponType ? "ThrowAttackProcess" : "SwordAttackProcess";
+}
+
 export function readMeleeAttackOnAttack(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string): MeleeAttackOnAttackRead {
   if (typeof families === "string") return gap(families);
   const curWeaponType = curWeaponTypeOrGap(weaponType, families);
   if (typeof curWeaponType !== "number") return curWeaponType;
-  if (curWeaponType === bowWeaponType) return gap(meleeAttackBowActionUnportedReason);
-  if (curWeaponType === throwWeaponType) {
-    return { status: "throw", choice: choiceOfKey(families, `${throwAttackAnimationField}[${curWeaponType}]`, "ThrowAttackProcess", null) };
-  }
-  return { status: "sword" };
+  return { status: "process", process: processOfWeaponType(curWeaponType) };
 }
 
 export function drawSwordAttackAnimation(families: NativeAnimationFamilyClips | string, appRand: () => number,
@@ -67,4 +64,12 @@ export function drawSwordAttackAnimation(families: NativeAnimationFamilyClips | 
   if (typeof curWeaponType !== "number") return curWeaponType;
   const field = swordAttackAnimationFields[appRandDraw % swordAttackAnimationFields.length]!;
   return choiceOfKey(families, `${field}[${curWeaponType}]`, "SwordAttackProcess", appRandDraw);
+}
+
+export function readRangedAttackAnimation(families: NativeAnimationFamilyClips | string, process: Exclude<MeleeAttackProcess, "SwordAttackProcess">,
+  readWeaponType: () => WeaponAnimTypeRead | null): MeleeAttackAnimationChoice {
+  if (typeof families === "string") return gap(families);
+  const curWeaponType = curWeaponTypeOrGap(readWeaponType(), families);
+  if (typeof curWeaponType !== "number") return curWeaponType;
+  return choiceOfKey(families, `${rangedAttackAnimationField}[${curWeaponType}]`, process, null);
 }

@@ -1,3 +1,4 @@
+import type { MeleeAttackActionState } from "../../../src/animation/meleeAttackAction";
 import type { NativeActorClock } from "../../../src/assets/native/NativeActor";
 import { parseActorClipEvents, type ActorClipEvent } from "../../../src/assets/native/actorClipEvents";
 import type { WeaponAnimTypeRead } from "../../../src/assets/native/skillAnimationSelection";
@@ -61,10 +62,14 @@ export const servedOneHandedAttackEvents = parseActorClipEvents([
 ]);
 export const fighterAttackEvents = fighterAttackEventsWithVoice({ Random: 50, Volume: 250, Radius: 30 });
 
+export const swordAttackPlayingClip = (clip: string): MeleeAttackActionState =>
+  ({ process: "SwordAttackProcess", action: 1, attackState: 3, clip, attackShotCount: 1, targetHeld: true });
+
 interface CombatSceneOptions {
   readonly draws?: number[];
   readonly fighter?: Partial<WorldEntity>;
   readonly fighterWeaponType?: WeaponAnimTypeRead;
+  readonly fighterMeleeAttackAction?: MeleeAttackActionState;
   readonly target?: WorldEntity;
   readonly npcAttacker?: boolean;
   readonly attackerBundle?: NativeCombatAudioBundle;
@@ -95,8 +100,9 @@ export function combatScene(options: CombatSceneOptions = {}) {
   const targetBundle = options.targetBundle ?? (target.npcId === undefined ? fighterBundle : gremlinBundle);
   const bundles = new Map<string, Omit<SpawnedActorCombatActor, "entity">>([
     [fighter.id, { sounds: { bundleId: attackerBundle.id, bundle: attackerBundle, reason: null },
-      attackVoice: { bundleId: fighterVoiceBundle.id, bundle: fighterVoiceBundle, reason: null }, weaponType: options.fighterWeaponType ?? null }],
-    [target.id, { sounds: { bundleId: targetBundle.id, bundle: targetBundle, reason: null }, attackVoice: null, weaponType: null }],
+      attackVoice: { bundleId: fighterVoiceBundle.id, bundle: fighterVoiceBundle, reason: null }, weaponType: options.fighterWeaponType ?? null,
+      meleeAttackAction: options.fighterMeleeAttackAction ?? swordAttackPlayingClip(options.playingClip ?? attackClip) }],
+    [target.id, { sounds: { bundleId: targetBundle.id, bundle: targetBundle, reason: null }, attackVoice: null, weaponType: null, meleeAttackAction: null }],
   ]);
   const entities = new Map([[fighter.id, fighter], [target.id, target]]);
   let clock: NativeActorClock | null = null;

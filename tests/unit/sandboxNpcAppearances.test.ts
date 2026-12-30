@@ -33,7 +33,7 @@ describe("sandbox NPC appearances", () => {
     const sources = await laneSources();
     expect(sandboxNpcAppearances(sources)(gremlinRecord)).toEqual({ appearanceId: "native-npc:20001" });
     const profile = sources.characterProfiles.get("native-npc:20001")!;
-    expect(profile.clips).toEqual({});
+    expect(profile.specialAttackClip).toBeUndefined();
     expect(profile.profileServedAnimationFamilies).toBe(npcAnimationFamiliesUnservedGap);
     expect(profile.actorScale?.asArray()).toEqual([1, 3, 2]);
     if (typeof profile.asset !== "function") throw new Error("the converted NPC profile must load its model on spawn");

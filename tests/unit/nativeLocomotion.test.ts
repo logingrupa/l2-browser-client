@@ -21,7 +21,7 @@ import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/moveme
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
-import { bareHandedLocalPlayerLocomotion, nativeVisualHandFamilyReferences, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedLocalPlayerLocomotion, nativeVisualHandFamilyReferences, withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 
 const origin = { x: 2, y: 3, z: 4 };
 const adapters: NativeSliceAdapter[] = [];
@@ -194,7 +194,7 @@ async function createVisual(packageWithFamilies?: AssetPackage, profile: Partial
   disposals.push(() => { scene.dispose(); engine.dispose(); });
   const asset = packageWithFamilies ?? withNativeVisualHandFamilies(await testOnlyWalkingFixtureCopiedFromIdle(), walkingHandFamilyReferences);
   const locomotion = bareHandedLocalPlayerLocomotion(asset);
-  const configured: NativeCharacterProfile = { asset, clips: nativeVisualClips, localPlayerLocomotion: locomotion, ...profile };
+  const configured: NativeCharacterProfile = { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion), ...profile };
   const visual = nativeCharacterFactory(new Map([["fixture", configured]]), equippedItemSource, unlistedActorMaterialPrograms, undefined, footsteps)(scene, entity);
   disposals.push(() => visual.dispose()); await visual.ready; return { visual, scene, asset, locomotion };
 }
@@ -237,7 +237,7 @@ describe("native moving gait presentation and source-clock boundary", () => {
 
   it("keeps attack and death on channel 0 while the gait changes, and selects the gait's clip again after revival", async () => {
     const { visual, locomotion } = await createVisual();
-    update(visual, { ...initial, animation: "attack" }); visual.animation.update(.3);
+    update(visual, { ...initial, animation: "attack" }); visual.animation.update(0); visual.animation.update(.3);
     update(visual, { ...initial, animation: "attack", locomotion: "walk" });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 18, looping: false });
     visual.animation.update(2); visual.animation.update(0); expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle);

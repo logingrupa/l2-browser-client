@@ -19,7 +19,7 @@ function hasUnappliedActorPivot(npcProfile: NativeNpcProfile): boolean {
 
 export function nativeNpcCharacterProfile(npcProfile: NativeNpcProfile, asset: NativeCharacterProfile["asset"]): NativeCharacterProfile {
   const [scaleX, scaleY, scaleZ] = npcProfile.drawScale3D;
-  return { asset, clips: {}, profileServedAnimationFamilies: npcProfile.animationFamilyClips ?? npcAnimationFamiliesUnservedGap,
+  return { asset, profileServedAnimationFamilies: npcProfile.animationFamilyClips ?? npcAnimationFamiliesUnservedGap,
     actorScale: new Vector3(scaleX, scaleZ, scaleY).scale(npcProfile.drawScale),
     ...(npcProfile.animationRates === undefined ? {} : { animationRates: npcProfile.animationRates }) };
 }

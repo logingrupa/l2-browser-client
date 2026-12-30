@@ -1,4 +1,6 @@
-import { npcAttackProcessUnportedGap, npcLocomotionAnswers } from "../animation/pawnLocomotionNamedGaps";
+import type { MeleeAttackAnimationInspection } from "../animation/meleeAttackAnimation";
+import { npcAttackAnswers } from "../animation/meleeAttackAction";
+import { npcLocomotionAnswers } from "../animation/pawnLocomotionNamedGaps";
 import { pawnAnimationRateFactorsText } from "../animation/pawnMovementAnimationRates";
 import type { PawnLocomotionAnimationInspection } from "../animation/pawnLocomotionAnimation";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
@@ -40,7 +42,10 @@ const clipRateFactorsSource = "Each factor of the played rate: RunAnimRate[w] +0
 const turnClipSource = "TurnAnimName[CurWeaponType] (+0x78c, getter 0x10617620) while the stationary yaw change exceeds 1 heading unit per ms; a "
   + "key-absent family names animation-family-key-absent and keeps the current clip.";
 
-const attackClipSource = `Atk01AnimName[CurWeaponType] on the attack command with this pawn as attacker. ${npcAttackProcessUnportedGap.detail}`;
+const meleeAttackSource = "The local player's OnAttack owner, one per spawned pawn: OnAttack 0x10497900 on the attack command with this pawn as attacker, "
+  + "then SwordAttackProcess (appRand() % 3 over Atk01 to Atk03AnimName[CurWeaponType]), BowAttackProcess or ThrowAttackProcess (Atk01AnimName[CurWeaponType], "
+  + "no draw), played at r = AttackSpeedRate x Atk0NAnimRate (0 read as 1): rate r x 1.1 and tween 0.1 / r for the sword, rate r and tween 0.2 / r for "
+  + `the bow and throw; no bNpc or remote attacker test (${npcAttackAnswers} q1.json 1f8a96c3, q2.json 5054b674, q3.json 9dd21350, q4.json 64a70d7b).`;
 
 function npcSpeedText(npcSpeed: SpawnedPawnNpcSpeed): string {
   if (npcSpeed.status === "factor") return `served ${npcSpeed.npcSpeed}`;
@@ -72,7 +77,19 @@ const standingWaitText = loadedLocomotionText(({ lastPlayed, standingWait }) => 
 const runText = loadedLocomotionText(({ lastPlayed, run }) => lastPlayedLocomotionClipText(lastPlayed.run, run));
 const walkText = loadedLocomotionText(({ lastPlayed, walk }) => lastPlayedLocomotionClipText(lastPlayed.walk, walk));
 const turnText = loadedLocomotionText(({ lastPlayed, turn }) => lastPlayedLocomotionClipText(lastPlayed.turn, turn));
-const attackText = loadedLocomotionText(({ attack }) => lastPlayedLocomotionClipText(null, attack));
+
+function meleeAttackPlayText({ last, lastPlayAnim }: MeleeAttackAnimationInspection): string {
+  if (last === null) return "no attack yet";
+  if (last.status === "gap") return `current clip kept (${last.reason})`;
+  const draw = last.appRandDraw === null ? "" : `, appRand ${last.appRandDraw}`;
+  if (last.status === "keep-current") return `current sequence kept (${last.key}${draw}: none-name)`;
+  const pacing = lastPlayAnim?.pacing;
+  const pacingText = pacing === undefined ? "" : pacing.status === "served" ? ` at rate ${pacing.rate}, tween ${pacing.tweenSeconds}`
+    : ` at its source rate (${pacing.missingInputs.join(", ")})`;
+  return `${last.clip} (${last.key}${draw})${pacingText}`;
+}
+
+const meleeAttackText = ({ meleeAttack }: SpawnedPawnLocomotionInspection) => meleeAttack === null ? "model loading" : meleeAttackPlayText(meleeAttack);
 
 function spawnedPawnText(inspection: SpawnedPawnLocomotionInspection): string {
   return `${inspection.entityId}: ${weaponTypeText(inspection.weaponType)}; wait ${standingWaitText(inspection)}; run ${runText(inspection)}`;
@@ -117,7 +134,8 @@ export function spawnedPawnVariables(spawnedPawnLocomotion: SpawnedPawnLocomotio
     clipVariable("walk", walkText, "WalkAnimName[CurWeaponType] (0x10341620, +0x7ac); a gap keeps the current channel 0 clip"),
     clipVariable("run", runText, "RunAnimName[CurWeaponType] (0x10341640, +0x7cc); a gap keeps the current channel 0 clip"),
     clipVariable("turn", turnText, turnClipSource),
-    clipVariable("attack", attackText, attackClipSource),
+    { name: `${entityId}.attack`, value: pawnText(meleeAttackText), values: "drawn clip (family key, appRand draw) at its played rate and tween | "
+      + "source rate with the missing inputs | kept clip and its reason", source: meleeAttackSource, status: "native" },
     { name: `${entityId}.namedGaps`, value: pawnText(inspection => inspection.namedGaps.map(gap => gap.name).join(", ")), values: "open gaps",
       source, status: "unverified" },
   ];

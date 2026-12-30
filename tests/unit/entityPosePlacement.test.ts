@@ -6,11 +6,11 @@ import { EntityRegistry, type EntityMovementPose } from "../../src/entities/Enti
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { ordinaryGroundWaitTweenSeconds, pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
-import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 
 vi.mock("../../src/ui/EntityLabel", () => ({ EntityLabel: class {
   select() {} setState() {} setDiagnostic() {} update() {} dispose() {}
@@ -32,7 +32,7 @@ describe("entity root placement from the movement pose", () => {
     const pose: EntityMovementPose = { location: { x: 3, y: 4.255, z: -2 }, orientationRadians: 1.25, isMoving: false };
     const movementPose = vi.fn(() => hasPose ? pose : null), locomotion = bareHandedLocalPlayerLocomotion(asset);
     registry = new EntityRegistry(scene, adapter, {} as HTMLElement, () => {}, {
-      createVisual: nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: locomotion }]]),
+      createVisual: nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion) }]]),
         itemlessEquippedItemSource, unlistedActorMaterialPrograms),
       movementPose,
     });
@@ -43,7 +43,7 @@ describe("entity root placement from the movement pose", () => {
       for (const skeleton of scene.skeletons) expect(skeleton.bones[1]!.getTransformNode()!.position.y).toBeCloseTo(boneY);
     };
     registry.update(0); registry.update(ordinaryGroundWaitTweenSeconds); check(.25);
-    emit({ type: "update", entity: { ...initial, animation: "attack" } }); registry.update(.5); check(.5);
+    emit({ type: "update", entity: { ...initial, animation: "attack" } }); registry.update(0); registry.update(.5); check(.5);
     locomotion.die(); registry.update(0); registry.update(.5 + pawnStateChangeTweenSeconds); check(-.5);
     registry.update(10); check(-1);
     expect(registry.snapshot()[0]).not.toHaveProperty("groundClearance");
