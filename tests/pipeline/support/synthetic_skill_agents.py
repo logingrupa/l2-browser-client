@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 import struct
 
+from actors.skill_agent_flying_time import SKILL_AGENT_CLASS_NAME
 from native_catalog.ue2 import FormatError
+from native_catalog.unreal_class_sources import SourcePackages
 
+SYNTHETIC_CLIENT_ROOT = Path('synthetic-client')
+SYNTHETIC_SKILL_PACKAGE_NAME = 'skill'
 SYNTHETIC_SKILL_PACKAGE_PATH = 'animations/Synthetic.usk'
 SYNTHETIC_SKILL_PACKAGE_SHA256 = 'c' * 64
 SYNTHETIC_AGENT_CLASS_OBJECT = 'Synthetic.SkillAgent'
@@ -34,31 +39,31 @@ class SyntheticSkillAgent:
     object_name: str
     tags: tuple
     class_object: str = SYNTHETIC_AGENT_CLASS_OBJECT
-    resolution: str = EXACT_QUALIFIED_RESOLUTION
+    class_name: str = SKILL_AGENT_CLASS_NAME
 
 
 class SyntheticSkillAgentPackage:
-    def __init__(self, tags):
-        self.tags = tags
+    def __init__(self, agents):
+        self.filename = SYNTHETIC_SKILL_PACKAGE_PATH.rsplit('/', 1)[-1]
+        self.source_hash = SYNTHETIC_SKILL_PACKAGE_SHA256
+        self.exports = [{'object': agent.object_name, 'name': agent.object_name.rsplit('.', 1)[-1], 'className': agent.class_name,
+                         'classObject': agent.class_object, 'exportIndex': export_index, 'offset': 0, 'size': 0}
+                        for export_index, agent in enumerate(agents)]
+        self.tags_by_export_index = {export_index: agent.tags for export_index, agent in enumerate(agents)}
 
     def properties(self, item):
-        return [dict(tag) for tag in self.tags], None
+        return [dict(tag) for tag in self.tags_by_export_index[item['exportIndex']]], None
 
 
-class SyntheticSkillAgentPackages:
-    def __init__(self, agents_by_reference):
-        self.agents_by_reference = {reference.lower(): agent for reference, agent in agents_by_reference.items()}
+class SyntheticSkillAgentPackages(SourcePackages):
+    def __init__(self, agents):
+        self.client = SYNTHETIC_CLIENT_ROOT
+        self.package = SyntheticSkillAgentPackage(tuple(agents))
 
-    def resolve(self, reference, expected=None):
-        agent = self.agents_by_reference.get(reference.lower())
-        if agent is None:
-            raise FormatError('Native object missing/ambiguous: ' + reference)
-        class_name = agent.class_object.rsplit('.', 1)[-1]
-        item = {'object': agent.object_name, 'name': agent.object_name.rsplit('.', 1)[-1], 'className': class_name,
-                'classObject': agent.class_object}
-        source = {'reference': reference, 'object': agent.object_name, 'class': class_name, 'classObject': agent.class_object,
-                  'resolution': agent.resolution, 'package': SYNTHETIC_SKILL_PACKAGE_PATH, 'packageSha256': SYNTHETIC_SKILL_PACKAGE_SHA256}
-        return source, SyntheticSkillAgentPackage(agent.tags), item
+    def get(self, name):
+        if name.lower() != SYNTHETIC_SKILL_PACKAGE_NAME:
+            raise FormatError('Native package missing/ambiguous: ' + name)
+        return self.client / SYNTHETIC_SKILL_PACKAGE_PATH, self.package
 
 
 def authored_skill_agent(reference):
@@ -66,7 +71,7 @@ def authored_skill_agent(reference):
 
 
 def authored_skill_agent_packages(references):
-    return SyntheticSkillAgentPackages({reference: authored_skill_agent(reference) for reference in references})
+    return SyntheticSkillAgentPackages(authored_skill_agent(reference) for reference in references)
 
 
 def expected_effect_agent(reference, resolution, flying_time, object_name=None):

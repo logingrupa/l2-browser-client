@@ -13,13 +13,12 @@ FLYING_TIME_FIELD = 'FlyingTime'
 FLOAT_PROPERTY_TYPE = 4
 FLOAT_DECLARED_TYPE = 'float'
 FLOAT32_FORMAT = '<f'
-EXACT_QUALIFIED_RESOLUTION = 'exact-qualified-object'
 UE_ZERO_PROVENANCE = 'ue-zero'
 AUTHORED_FLYING_TIME_STATUS = 'authored'
 CLASS_DEFAULT_FLYING_TIME_STATUS = 'class-default'
 ABSENT_FLYING_TIME_STATUS = 'absent'
 AGENT_UNRESOLVED_REASON_PREFIX = 'skill-effect-agent-unresolved:'
-AGENT_NOT_EXACT_QUALIFIED_REASON_PREFIX = 'skill-effect-agent-not-exact-qualified:'
+AGENT_ABSENT_FROM_SKILL_USK_REASON_PREFIX = 'skill-effect-agent-absent-from-skill-usk:'
 FLYING_TIME_UNDECLARED_REASON_PREFIX = 'skill-effect-agent-flying-time-undeclared:'
 FLYING_TIME_DECLARED_TYPE_REASON_PREFIX = 'skill-effect-agent-flying-time-declared-type:'
 FLYING_TIME_UE_ZERO_REASON_PREFIX = 'skill-effect-agent-flying-time-ue-zero:'
@@ -75,9 +74,18 @@ def class_flying_time(class_object, work_root, class_scripts):
             'declaringClass': class_default.declaring_class}
 
 
-def unresolved_effect_agent(reference):
+def effect_agent_without_object(reference, reason_prefix):
     return {'reference': reference, 'resolution': None, 'object': None, 'package': None, 'packageSha256': None,
-            'flyingTime': absent_flying_time(AGENT_UNRESOLVED_REASON_PREFIX + reference)}
+            'flyingTime': absent_flying_time(reason_prefix + reference)}
+
+
+def reference_package_name(reference):
+    return reference.split('.')[0]
+
+
+def exports_named_by_last_name_part(package, reference):
+    last_name_part = reference.rsplit('.', 1)[-1].lower()
+    return [item for item in package.exports if item['name'].lower() == last_name_part]
 
 
 class SkillEffectAgents:
@@ -92,13 +100,18 @@ class SkillEffectAgents:
         return self.flying_time_by_class[class_object]
 
     def effect_agent(self, reference):
+        _, package = self.packages.get(reference_package_name(reference))
+        matching_exports = exports_named_by_last_name_part(package, reference)
+        if not matching_exports:
+            return effect_agent_without_object(reference, AGENT_ABSENT_FROM_SKILL_USK_REASON_PREFIX)
+        if len(matching_exports) > 1:
+            raise SkillAgentFlyingTimeError(f'{reference} names {len(matching_exports)} exports of {package.filename} by its last name part: '
+                                            + ', '.join(item['object'] for item in matching_exports))
         try:
             source, package, item = self.packages.resolve(reference, SKILL_AGENT_CLASS_NAME)
         except FormatError:
-            return unresolved_effect_agent(reference)
+            return effect_agent_without_object(reference, AGENT_UNRESOLVED_REASON_PREFIX)
         agent = {'reference': reference, 'resolution': source['resolution'], 'object': source['object'], 'package': source['package'],
                  'packageSha256': source['packageSha256']}
-        if source['resolution'] != EXACT_QUALIFIED_RESOLUTION:
-            return {**agent, 'flyingTime': absent_flying_time(AGENT_NOT_EXACT_QUALIFIED_REASON_PREFIX + reference)}
         authored = authored_flying_time(package, item)
         return {**agent, 'flyingTime': authored if authored is not None else self.class_flying_time(item['classObject'])}

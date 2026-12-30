@@ -41,7 +41,7 @@ EMITTER_FEATURE_RULES = read_emitter_feature_rules(ROOT)
 BOUND_MESH = {'mesh': {'assetId': 'm'}, 'texture': None, 'primitiveMaterials': [{'textureResourceKey': 't'}]}
 NO_CANDIDATE_DOCUMENT = {'classes': [], 'bindings': [], 'animationNotify': {'classes': [], 'bindings': []}}
 SYNTHETIC_AGENT_REFERENCES = (VISUAL_ROOT, 'skill.wh.1012', 'skill.wh.1014')
-CONVERTED_AGENT_ROOT, GAP_AGENT_ROOT, LEAF_AGENT_ROOT, REFUSED_AGENT_ROOT = 'skill.syn.1', 'skill.syn.2', 'skill.syn.3', 'skill.syn.4'
+CONVERTED_AGENT_ROOT, GAP_AGENT_ROOT, LEAF_AGENT_ROOT, ABSENT_AGENT_ROOT = 'skill.syn.1', 'skill.syn.2', 'skill.syn.3', 'skill.syn.4'
 LEAF_AGENT_OBJECT = 'Skill.other.3'
 SKILL_TABLE_IDENTITY = {'path': 'system/skillgrp.dat', 'sha256': 'a' * 64}
 
@@ -169,14 +169,13 @@ def agent_binding_row(skill_id, level, visual_root, sound_row_ordinal):
 
 AGENT_BINDING_ROWS = [agent_binding_row(21, 1, CONVERTED_AGENT_ROOT, 1), agent_binding_row(21, 2, CONVERTED_AGENT_ROOT, 2),
                       agent_binding_row(22, 1, GAP_AGENT_ROOT, None), agent_binding_row(23, 1, LEAF_AGENT_ROOT, 1),
-                      agent_binding_row(24, 1, REFUSED_AGENT_ROOT, 1)]
+                      agent_binding_row(24, 1, ABSENT_AGENT_ROOT, 1)]
 
 
 class AgentServingSkillEffectRun(SyntheticSkillEffectRun):
     def __init__(self, project_root):
-        leaf_agent = SyntheticSkillAgent(LEAF_AGENT_OBJECT, (float_tag('FlyingTime', 0.25),), resolution=LEAF_REFERENCE_RESOLUTION)
-        packages = SyntheticSkillAgentPackages({CONVERTED_AGENT_ROOT: authored_skill_agent(CONVERTED_AGENT_ROOT),
-                                                GAP_AGENT_ROOT: authored_skill_agent(GAP_AGENT_ROOT), LEAF_AGENT_ROOT: leaf_agent})
+        leaf_agent = SyntheticSkillAgent(LEAF_AGENT_OBJECT, (float_tag('FlyingTime', 0.25),))
+        packages = SyntheticSkillAgentPackages([authored_skill_agent(CONVERTED_AGENT_ROOT), authored_skill_agent(GAP_AGENT_ROOT), leaf_agent])
         super().__init__(project_root, SIMULATED_WITH_RIBBON, skill_agent_packages=packages)
         self.bindings_by_root = skill_bindings_by_visual_root(AGENT_BINDING_ROWS)
         self.tables = SimpleNamespace(binding_rows=AGENT_BINDING_ROWS, skill_table_identity=SKILL_TABLE_IDENTITY)
@@ -222,20 +221,19 @@ class SkillEffectAgentServingTests(unittest.TestCase):
         self.assertEqual(self.run.sealed_effect_agent(GAP_AGENT_ROOT), expected_authored_effect_agent(GAP_AGENT_ROOT))
         self.assertNotIn(skill_root_bundle_id(GAP_AGENT_ROOT), self.records_by_root)
 
-    def test_a_leaf_only_resolution_serves_not_exact_qualified_with_its_resolved_object(self):
+    def test_an_agent_found_by_its_last_name_part_serves_its_flying_time_with_the_object_the_client_loads(self):
         [record] = self.records_by_root[skill_root_bundle_id(LEAF_AGENT_ROOT)]
         self.assertEqual(record['effectAgent'], expected_effect_agent(
-            LEAF_AGENT_ROOT, LEAF_REFERENCE_RESOLUTION, {'status': 'absent', 'reason': f'skill-effect-agent-not-exact-qualified:{LEAF_AGENT_ROOT}'},
-            LEAF_AGENT_OBJECT))
+            LEAF_AGENT_ROOT, LEAF_REFERENCE_RESOLUTION, {'status': 'authored', 'seconds': 0.25}, LEAF_AGENT_OBJECT))
 
-    def test_a_refused_resolution_seals_an_unresolved_agent_and_the_batch_converts_every_other_root(self):
+    def test_an_agent_absent_from_skill_usk_is_sealed_as_absent_and_the_batch_converts_every_other_root(self):
         self.assertEqual([(outcome['key'], outcome['status']) for outcome in self.outcomes],
                          [(f'skill-root:{CONVERTED_AGENT_ROOT}', 'converted'), (f'skill-root:{GAP_AGENT_ROOT}', 'gap'),
-                          (f'skill-root:{LEAF_AGENT_ROOT}', 'converted'), (f'skill-root:{REFUSED_AGENT_ROOT}', 'gap')])
-        self.assertEqual(self.run.sealed_effect_agent(REFUSED_AGENT_ROOT), expected_effect_agent(
-            REFUSED_AGENT_ROOT, None, {'status': 'absent', 'reason': f'skill-effect-agent-unresolved:{REFUSED_AGENT_ROOT}'}))
-        self.assertEqual(self.run.sealed_root_outcome(REFUSED_AGENT_ROOT)['reason'],
-                         f'{CONVERTER_REFUSED_REASON_PREFIX}Native object missing/ambiguous: {REFUSED_AGENT_ROOT}')
+                          (f'skill-root:{LEAF_AGENT_ROOT}', 'converted'), (f'skill-root:{ABSENT_AGENT_ROOT}', 'gap')])
+        self.assertEqual(self.run.sealed_effect_agent(ABSENT_AGENT_ROOT), expected_effect_agent(
+            ABSENT_AGENT_ROOT, None, {'status': 'absent', 'reason': f'skill-effect-agent-absent-from-skill-usk:{ABSENT_AGENT_ROOT}'}))
+        self.assertEqual(self.run.sealed_root_outcome(ABSENT_AGENT_ROOT)['reason'],
+                         f'{CONVERTER_REFUSED_REASON_PREFIX}Native object missing/ambiguous: {ABSENT_AGENT_ROOT}')
         self.assertEqual(self.run.sealed_effect_agent(LEAF_AGENT_ROOT)['resolution'], LEAF_REFERENCE_RESOLUTION)
         self.assertEqual(self.run.sealed_effect_agent(CONVERTED_AGENT_ROOT)['resolution'], EXACT_QUALIFIED_RESOLUTION)
 
