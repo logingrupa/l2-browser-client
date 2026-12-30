@@ -196,7 +196,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     if (cleanups.includes(null)) { addGap(normalCastEndCleanupUnpublishedGap); return; }
     if (cleanups.every(cleanup => cleanup === normalCastEndReleasesReferences)) effectActorReferences = [];
   };
-  const destroyEffectActorsAtMagicStop = (end: "magic-stop" | "magic-cancel") => {
+  const destroyEffectActorReferences = (end: "magic-stop" | "magic-cancel") => {
     for (const actor of effectActorReferences) actor.destroy(end);
     effectActorReferences = [];
   };
@@ -204,7 +204,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     if (stage.kind === "init") spawnInit(stage);
     else if (stage.kind === "shot") spawnShot(stage);
     else if (stage.kind === "normal-end") releaseReferencesAtNormalEnd();
-    else destroyEffectActorsAtMagicStop(stage.kind);
+    else destroyEffectActorReferences(stage.kind);
   };
   const applyFiredStages = () => {
     while (released === null && placements !== null && appliedStages < fired.length) apply(fired[appliedStages++]!);

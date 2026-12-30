@@ -1,22 +1,21 @@
 import { nativeSkillEffectActorEnds, type SkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
 import type { WorldPosition } from "../world/sourceFrame";
 import { detachedNativePlaySoundGain, distanceUnitsBetween, nativePlaySoundGain, type NativePlaySoundGain } from "./nativePlaySoundGain";
+import type { SkillSoundNativeActor } from "./skillSoundStageRoutes";
 import type { WorldAudioVector, WorldAudioVoice } from "./WorldAudioMixer";
 
 export type FollowedLocation = SkillEffectActorLocation | { readonly status: "caster-gone" };
 
-export type FollowedVoiceActor = "caster" | "init-effect-actor";
-
-export interface FollowedVoiceStart {
+interface FollowedVoiceStart {
   readonly voice: WorldAudioVoice;
-  readonly actor: FollowedVoiceActor;
+  readonly actor: SkillSoundNativeActor;
   readonly follow: () => FollowedLocation;
   readonly castGaps: string[];
   readonly gain: NativePlaySoundGain;
   readonly startLocation: WorldAudioVector | null;
 }
 
-export interface SkillSoundFollowedVoices {
+interface SkillSoundFollowedVoices {
   add(start: FollowedVoiceStart): void;
   stopCasterVoicesOfKeys(keys: ReadonlySet<string>): void;
   update(listener: WorldAudioVector | null): void;
@@ -25,7 +24,7 @@ export interface SkillSoundFollowedVoices {
 
 interface FollowedVoice {
   readonly voice: WorldAudioVoice;
-  readonly actor: FollowedVoiceActor;
+  readonly actor: SkillSoundNativeActor;
   readonly follow: () => FollowedLocation;
   readonly castGaps: string[];
   gain: NativePlaySoundGain;

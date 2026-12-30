@@ -27,7 +27,7 @@ import {
 } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { recordedCasterTurn, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
 import {
-  agentDispatchPath, deferredRowBundleOutcome, initTransition, reviewedFighterMeshClass, shotTransition, wireSounds,
+  agentDispatchPath, deferredRowBundleOutcome, initTransition, powerStrikeCast, reviewedFighterMeshClass, shotTransition, wireSounds,
 } from "./support/skillSoundStagesHarness";
 
 const casterId = "local-player";
@@ -56,6 +56,7 @@ const magicShotLastSlice: SkillAnimationLastSliceOverride = { flag: "set", looku
 const magicCanceled: SkillCastStageTransition = { kind: "ended", atSeconds: 1.503, reason: "magic-cancel", effectEntries: "destroyed-by-magic-cancel" };
 const liveMemberNumeric = { soundVolume: 250, soundRadius: 40 };
 const liveVoiceNumeric = { soundVolume: 250, soundRadius: 50 };
+const stopSpellSoundAwaitingRowBundleGap = "skill-sound-stop-spell-sound-waits-for-row-bundle:native-StopSpellSound-0x104eec60-stops-at-the-cancel";
 const rw6SoundKeys = { iceBoltCast: "native-combat:rw6-ice_bolt_cast", element: "native-combat:rw6-M_HFighter_Element",
   windStrikeCast: "native-combat:rw6-wind_strike_cast", windStrikeShot: "native-combat:rw6-wind_strike_shot", shotVoice: "native-combat:rw6-M_HFighter_Shot" };
 
@@ -311,18 +312,34 @@ describe("skill sound StopSpellSound 0x104eec60 at a magic cancel (q5 replay 0x1
     expect(activeVoiceKeys(voices)).toEqual([rw6SoundKeys.element, rw6SoundKeys.windStrikeShot, rw6SoundKeys.shotVoice]);
   });
 
-  it("starts no stage 1 member but the race voice when the row bundle settles after the cancel", async () => {
+  it("starts no stage 1 member but the race voice when the row bundle settles after the cancel, under the named wait gap", async () => {
     const deferred = deferredRowBundleOutcome();
-    const { voices, cast, stage } = wireSounds({ effectDispatchPath: () => agentDispatchPath, loadRowBundle: () => deferred.promise });
+    const { sounds, voices, cast, stage } = wireSounds({ effectDispatchPath: () => agentDispatchPath, loadRowBundle: () => deferred.promise });
     cast();
     stage(initTransition);
     stage(magicCanceled);
+    expect(sounds.inspection().lastCast?.gaps).toEqual([stopSpellSoundAwaitingRowBundleGap]);
     deferred.resolve({ bundle: agentRowBundle(rw6SoundKeys.iceBoltCast, null), reason: null });
     await settle();
     expect(voices.map(voice => voice.key)).toEqual([rw6SoundKeys.element]);
   });
 
-  it("stops every stage 1 member past the three StopSpellSound slots (cmp esi, 3) under the RW-9.4 slot gap", async () => {
+  it("stops the stage 1 voice an earlier cast of the same skill still plays on the caster when the row bundle settles after the cancel", async () => {
+    const { voices, cast, stage } = wireAgentSounds(agentRowBundle(rw6SoundKeys.iceBoltCast, null));
+    cast();
+    await settle();
+    stage(initTransition);
+    const earlierVoiceCount = voices.length, recast = { ...powerStrikeCast };
+    cast(recast);
+    stage(initTransition, recast);
+    stage(magicCanceled, recast);
+    expect(activeVoiceKeys(voices)).toEqual([rw6SoundKeys.iceBoltCast, rw6SoundKeys.element]);
+    await settle();
+    expect(voices.slice(earlierVoiceCount).map(voice => voice.key)).toEqual([rw6SoundKeys.element]);
+    expect(activeVoiceKeys(voices)).toEqual([rw6SoundKeys.element, rw6SoundKeys.element]);
+  });
+
+  it("stops only stage 1 members 0, 1 and 2 (cmp esi, 3) and keeps member 3 playing under the RW-9.4 slot gap", async () => {
     const stageOneKeys = [0, 1, 2, 3].map(member => `native-combat:fixture-stage-1-member-${member}`);
     const bundle = skillSoundRowBundle(stageOneKeys.map((key, member) => skillSoundMemberSelection("cast", member, key, liveMemberNumeric)));
     const { sounds, voices, cast, stage } = wireAgentSounds(bundle);
@@ -330,7 +347,7 @@ describe("skill sound StopSpellSound 0x104eec60 at a magic cancel (q5 replay 0x1
     await settle();
     stage(initTransition);
     stage(magicCanceled);
-    expect(activeVoiceKeys(voices)).toEqual([]);
-    expect(sounds.inspection().lastCast?.gaps).toContain("skill-sound-stop-spell-sound-stage-1-slots-beyond-3-unmapped:0x104eecbf:RW-9.4:4");
+    expect(activeVoiceKeys(voices)).toEqual([stageOneKeys[3]]);
+    expect(sounds.inspection().lastCast?.gaps).toContain("skill-sound-stop-spell-sound-stage-1-slots-beyond-3-unmapped:0x104eecbf:RW-9.4:kept-members-3");
   });
 });

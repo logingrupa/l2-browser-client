@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { skillCastAgentFlyingTimeUnservedGap, skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
+import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import {
   castWaitsOnUnservedFlyingTime, expectUnservedFlyingTimeGapOfFirstCast, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout,
@@ -28,6 +29,7 @@ const rw6IceBoltCancelCastSeconds = 1.503;
 const rw6IceBoltCancelledInitActor = "el_ice_bolt_ca";
 const rw6IceBoltStoppedStageOneSound = "ice_bolt_cast";
 const skillSoundOwner = "skill-sound-stages:local-player";
+const millisecondsPerSecond = 1000;
 
 async function holdIceBoltAtCastSeconds(page: Page, targetId: string, castSeconds: number) {
   return page.evaluate(async ({ targetId, castSeconds }) => {
@@ -51,12 +53,25 @@ async function iceBoltCancelOutcome(page: Page) {
       castSeconds: schedule?.status === "scheduled" ? schedule.castSeconds : null,
       castEndDueSeconds: schedule?.status === "scheduled" ? schedule.aniDuesSeconds[0] ?? null : null,
       activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null,
+      magicStopWait: snapshot.pawnLocomotion?.lastPlayed.magicStopWait ?? null, standingWait: snapshot.pawnLocomotion?.lastPlayed.standingWait ?? null,
       initActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "init").map(actor => ({ actorObject: actor.actorObject, status: actor.status, end: actor.end })),
       soundStatus: sound?.status ?? null, stageOneMembers: stageOne?.members.map(member => ({ reference: member.reference, key: member.key, voiceId: member.voiceId })) ?? [],
       raceVoice: stageOne?.raceVoice ?? null, lastDropReason: snapshot.nativeAudio?.lastDropReason ?? null,
       skillSoundVoiceKeys: (snapshot.nativeAudio?.buses.effects.voices ?? []).filter(voice => voice.owner === owner).map(voice => voice.key),
     };
   }, skillSoundOwner);
+}
+
+async function runFramesForAnimationSeconds(page: Page, animationSeconds: number) {
+  await page.evaluate(({ animationSeconds, frameSecondsCap, millisecondsPerSecond }) => new Promise<void>(resolve => {
+    let ranSeconds = 0, previousFrameMilliseconds: number | null = null;
+    const runFrame = (frameMilliseconds: number) => {
+      if (previousFrameMilliseconds !== null) ranSeconds += Math.min((frameMilliseconds - previousFrameMilliseconds) / millisecondsPerSecond, frameSecondsCap);
+      previousFrameMilliseconds = frameMilliseconds;
+      if (ranSeconds > animationSeconds) resolve(); else requestAnimationFrame(runFrame);
+    };
+    requestAnimationFrame(runFrame);
+  }), { animationSeconds, frameSecondsCap, millisecondsPerSecond });
 }
 
 function hitOffsetSecondsOfServedAgent(servedAgent: SkillCastHitOffsetAgent): number {
@@ -190,13 +205,16 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
       const held = await iceBoltCancelOutcome(page);
       expect(held.transitions).toEqual(["init"]);
       expect(held.activeClip).toBe(servedBareHandedSliceClips[0]);
+      expect(held.magicStopWait).toBeNull();
+      let secondsUntilCastEndDue: number;
       try {
         await page.getByTestId("sandbox-cast-cancel").click();
         await expect.poll(async () => (await iceBoltCancelOutcome(page)).transitions, { timeout: sandboxCastNoteTimeout }).toEqual(["init", "ended:magic-cancel"]);
         const canceled = await iceBoltCancelOutcome(page);
         expect(canceled.castEndDueSeconds).not.toBeNull();
-        expect(canceled.castSeconds!).toBeLessThan(canceled.castEndDueSeconds!);
         expect(canceled.activeClip).toBe(servedBareHandedWaitClip);
+        expect(canceled.magicStopWait?.clip).toBe(servedBareHandedWaitClip);
+        expect(canceled.standingWait).toEqual(held.standingWait);
         const cancelledInitActors = canceled.initActors.filter(actor => actor.actorObject.includes(rw6IceBoltCancelledInitActor));
         expect(cancelledInitActors.length).toBeGreaterThan(0);
         for (const actor of cancelledInitActors) expect(actor).toMatchObject({ status: "destroyed", end: "magic-cancel" });
@@ -207,12 +225,17 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
           if (stoppedMember === undefined || stoppedMember.voiceId === null) throw new Error(`ice_bolt_cast did not start: ${held.lastDropReason ?? "no member"}`);
           expect(held.skillSoundVoiceKeys).toContain(stoppedMember.key);
           expect(canceled.skillSoundVoiceKeys).not.toContain(stoppedMember.key);
-          if (held.raceVoice?.status === "played" && held.raceVoice.voiceId !== null && held.skillSoundVoiceKeys.includes(held.raceVoice.key)) {
-            expect(canceled.skillSoundVoiceKeys).toContain(held.raceVoice.key);
-          }
+          const raceVoice = held.raceVoice;
+          if (raceVoice?.status !== "played" || raceVoice.voiceId === null) throw new Error(`M_HFighter_Element did not start: ${JSON.stringify(raceVoice)}`);
+          expect(held.skillSoundVoiceKeys).toContain(raceVoice.key);
+          expect(canceled.skillSoundVoiceKeys).toContain(raceVoice.key);
         } else expect(canceled.soundStatus).toBe("gap");
+        secondsUntilCastEndDue = canceled.castEndDueSeconds! - canceled.castSeconds!;
       } finally { await page.evaluate(() => window.__nativeSlice!.releaseCastClock?.()); }
-      await expect.poll(async () => (await iceBoltCancelOutcome(page)).transitions, { timeout: sandboxCastNoteTimeout }).toEqual(["init", "ended:magic-cancel"]);
+      await runFramesForAnimationSeconds(page, secondsUntilCastEndDue);
+      const released = await iceBoltCancelOutcome(page);
+      expect(released.transitions).toEqual(["init", "ended:magic-cancel"]);
+      expect(released.activeClip).toBe(servedBareHandedWaitClip);
       expect(pageErrors).toEqual([]);
     });
   });
