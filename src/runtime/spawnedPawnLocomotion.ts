@@ -3,7 +3,7 @@ import {
   type PawnLocomotionAnimationInspection,
 } from "../animation/pawnLocomotionAnimation";
 import { requireServedPawnSpeedRate } from "../animation/servedPawnSpeedRate";
-import { npcDeadTeleportFallUnportedGap, spawnedPawnHandlerStopsUnportedGap } from "../animation/pawnWaitTypeNamedGaps";
+import { npcDeadTeleportFallUnportedGap } from "../animation/pawnWaitTypeNamedGaps";
 import {
   characterSpawnMoveTypeUnservedGap, npcAnimationFamiliesUnservedNamedGap, npcAttackProcessUnportedGap, npcSpawnMoveTypeUnservedGap,
   spawnedPawnMoveRecordUnservedGap, type PawnLocomotionNamedGap,
@@ -70,7 +70,7 @@ interface SpawnedPawn {
   locomotion: PawnLocomotionAnimation | null;
 }
 
-const spawnedPawnHandlerStopsUnported: PawnHandlerStops = { stopMove() {}, stopNativeAction() {} };
+const spawnedPawnWithoutMoveRecordOrActionProcess: PawnHandlerStops = { stopMove() {}, stopNativeAction() {} };
 
 function pawnKindNamedGaps(spawned: SpawnedPawn): readonly PawnLocomotionNamedGap[] {
   if (spawned.pawn === "character") return spawned.gait === null ? [characterSpawnMoveTypeUnservedGap] : [];
@@ -83,7 +83,7 @@ function inspectSpawnedPawn(entityId: string, spawned: SpawnedPawn): SpawnedPawn
   const locomotion = spawned.locomotion?.inspection() ?? null;
   return { entityId, pawn: spawned.pawn, weaponType: spawned.weaponType.current(), gait: spawned.gait, gaitSource: spawned.gaitSource,
     npcSpeed: spawned.npcSpeed, locomotion,
-    namedGaps: [...(locomotion?.namedGaps ?? []), ...pawnKindNamedGaps(spawned), spawnedPawnMoveRecordUnservedGap, spawnedPawnHandlerStopsUnportedGap] };
+    namedGaps: [...(locomotion?.namedGaps ?? []), ...pawnKindNamedGaps(spawned), spawnedPawnMoveRecordUnservedGap] };
 }
 
 function applyOrKeepUntilModelLoad(spawned: SpawnedPawn, input: WaitPoseInputBeforeModelLoad): void {
@@ -133,7 +133,7 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       die() { spawned.combatStance = false; applyOrKeepUntilModelLoad(spawned, locomotion => locomotion.die()); },
       revive() { applyOrKeepUntilModelLoad(spawned, locomotion => locomotion.revive()); },
       acceptMove() { applyOrKeepUntilModelLoad(spawned, locomotion => locomotion.acceptMove()); },
-    }, spawnedPawnHandlerStopsUnported));
+    }, spawnedPawnWithoutMoveRecordOrActionProcess));
     return spawned;
   };
   const spawn = (spawnEvent: SpawnEvent) => {

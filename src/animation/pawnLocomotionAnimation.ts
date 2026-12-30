@@ -115,7 +115,7 @@ export interface PawnLocomotionAnimationInspection {
 }
 
 export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "changeWaitType" | "revive" | "acceptMove" | "isDead" | "currentWaitPose"
-  | "restoreWaitPose"> {
+  | "restoreWaitPose" | "takePendingStopMove"> {
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
   tickMoving(tick: PawnMovingTick): PawnChannelRequest;
   tickKeepingActionClip(tick: PawnActionClipTick): PawnChannelRequest;
@@ -297,6 +297,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     revive: () => waitPose.revive(),
     acceptMove: () => waitPose.acceptMove(),
     isDead: () => waitPose.isDead(),
+    takePendingStopMove: () => waitPose.takePendingStopMove(),
     currentWaitPose: () => waitPose.currentWaitPose(),
     restoreWaitPose: pose => waitPose.restoreWaitPose(pose),
     setCombatStance(active) { combatStance = active; },

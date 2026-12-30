@@ -245,7 +245,7 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     adapter.emit({ type: "revive", entityId: character.id });
     adapter.emit({ type: "change-wait-type", entityId: character.id, waitType: "stand", position: sourcePosition });
     expect(characterInspection(spawned, character.id).locomotion?.waitPose).toMatchObject({ waitType: 1, dead: false, lastTrigger: "stand" });
-    expect(characterInspection(spawned, character.id).namedGaps.map(gap => gap.name)).toContain("spawned-pawn-handler-stops-unported");
+    expect(characterInspection(spawned, character.id).namedGaps.map(gap => gap.name)).not.toContain("spawned-pawn-handler-stops-unported");
   });
 
   it("sets a loaded character's combat stance off on its own die and leaves another pawn's stance alone", async () => {

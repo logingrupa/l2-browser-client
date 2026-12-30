@@ -27,13 +27,16 @@ import {
   everyRateRowAbsentAnimationRates, missingClipSlot, noneSlotName, syntheticNpcFamilyClipNames, syntheticNpcFamilyClips,
 } from "./support/syntheticNpcAnimationFamilies";
 
-const synthetic = { swordWait: "Synthetic_Npc_Wait_1HS", deathWait: "Synthetic_Npc_DeathWait", firstAttack: "Synthetic_Npc_Atk01" } as const;
+const synthetic = { swordWait: "Synthetic_Npc_Wait_1HS", deathWait: "Synthetic_Npc_DeathWait", firstAttack: "Synthetic_Npc_Atk01",
+  sit: "Synthetic_Npc_Sit", sitWait: "Synthetic_Npc_SitWait" } as const;
 const servedSlots = {
   WaitAnimName: [nativeVisualClips.idle, synthetic.swordWait],
   RunAnimName: [nativeVisualClips.run, noneSlotName],
   DeathAnimName: [nativeVisualClips.death, missingClipSlot],
   DeathWaitAnimName: [synthetic.deathWait],
   Atk01AnimName: [synthetic.firstAttack, missingClipSlot],
+  SitAnimName: [synthetic.sit],
+  SitWaitAnimName: [synthetic.sitWait],
 };
 const keyAbsentFamilies = ["WalkAnimName", "TurnAnimName", "AtkWaitAnimName", "DeathStandAnimName"];
 const swordItemId = 7826;
@@ -165,20 +168,39 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true });
   });
 
-  it("keeps running over Death when it dies set to run, since no handler stop reaches a spawned pawn, and lies on DeathWait once stopped", async () => {
+  it("ends its run at the OnDie StopMove, so a running spawned NPC plays Death then DeathWait and stands after its revive (RW-3 q2, RW-4 q2)", async () => {
     const npc = spawnedNpc("npc-21622-1");
     await spawn(npc);
     const visual = await createVisual(npc);
     visual.animation.update(0); visual.animation.setState("run"); visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true });
     adapter.emit({ type: "die", entityId: npc.id });
     visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, frame: 0, looping: false });
+    visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false });
+    visual.animation.update(2 + pawnStateChangeTweenSeconds);
+    expect(visual.animation.playback).toMatchObject({ activeClip: synthetic.deathWait, looping: true });
+    adapter.emit({ type: "revive", entityId: npc.id });
+    visual.animation.update(0); visual.animation.update(3);
+    expect(visual.animation.playback?.activeClip).not.toBe(nativeVisualClips.run);
+  });
+
+  it("ends its run at the OnChangeWaitType StopMove past the same wait type check, and keeps it on a repeated wait type (RW-3 q2)", async () => {
+    const npc = spawnedNpc("npc-21622-1");
+    await spawn(npc);
+    const visual = await createVisual(npc);
+    visual.animation.update(0); visual.animation.setState("run"); visual.animation.update(.1);
+    adapter.emit({ type: "change-wait-type", entityId: npc.id, waitType: "stand", position: { x: 0, y: 0, z: 0 } });
     visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true });
-    expect(spawnedPawnInspection(spawned, npc.id).namedGaps.find(gap => gap.name === "spawned-pawn-handler-stops-unported")?.detail)
-      .toMatch("A spawned pawn set to run that dies keeps its run");
-    visual.animation.setState("idle"); visual.animation.update(.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: synthetic.deathWait, looping: true });
+    adapter.emit({ type: "change-wait-type", entityId: npc.id, waitType: "sit", position: { x: 0, y: 0, z: 0 } });
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: synthetic.sit, frame: 0, looping: false });
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: synthetic.sit, looping: false });
+    visual.animation.update(2 + pawnStateChangeTweenSeconds);
+    expect(visual.animation.playback).toMatchObject({ activeClip: synthetic.sitWait, looping: true });
   });
 
   it("keeps its dead flag across a rebuilt visual, so the new model lies on DeathWait without replaying Death", async () => {
@@ -231,9 +253,9 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     expect(visual.hasNativeModel).toBe(true);
     expect(visual.animation.playback?.activeClip).toBe("");
     expect(gapNamesOf(npc.id)).toEqual(expect.arrayContaining([npcAnimationFamiliesUnservedGap, "run-anim-families-unavailable", "wait-anim-families-unavailable",
-      "spawned-pawn-move-record-unserved", "spawned-pawn-handler-stops-unported"]));
+      "spawned-pawn-move-record-unserved"]));
     for (const retired of ["pawn-locomotion-spawned-pawns-unported", "pawn-run-rate-npc-scale-unported", "npc-auto-attack-handlers-untraced",
-      "pawn-locomotion-both-hands-field-undecoded", "pawn-weapon-type-bow-with-left-item-unresolved"]) expect(gapNamesOf(npc.id)).not.toContain(retired);
+      "pawn-locomotion-both-hands-field-undecoded", "pawn-weapon-type-bow-with-left-item-unresolved", "spawned-pawn-handler-stops-unported"]) expect(gapNamesOf(npc.id)).not.toContain(retired);
     expect(spawnedPawnInspection(spawned, npc.id).namedGaps.find(gap => gap.name === "run-anim-families-unavailable")?.detail)
       .toMatch(new RegExp(`^${npcAnimationFamiliesUnservedGap} `));
   });

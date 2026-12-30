@@ -58,7 +58,7 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess">;
 
 export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
-  | "noteNonLocomotionClipTookChannelZero" | "isDead">;
+  | "noteNonLocomotionClipTookChannelZero" | "isDead" | "takePendingStopMove">;
 
 export type PawnFirstAttackSelection = (isLoadedClip: (clip: string) => boolean) => PawnLocomotionAnimationChoice;
 
@@ -153,6 +153,10 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.previewClip = null; this.completedPreviewClock = null;
     this.showing = displayed;
   }
+  private endMovingStateAtHandlerStopMove(): void {
+    if (this.requested === "run") this.requested = "idle";
+    if (this.showing === "run" || this.showing === "walk") this.keepShowingCurrentSequence("idle");
+  }
   private movementStateOf(state: Exclude<AnimationState, "attack">): PawnMovementState {
     if (state !== "run") return "idle";
     return this.pawnMovement.gait() === "walk" ? "walk" : "run";
@@ -222,6 +226,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.actor.update(seconds);
     const advanced = this.actor.clock();
     for (const cues of this.cuePlayers) cues.advance(previous, advanced);
+    if (this.pawnMovement.locomotion.takePendingStopMove()) this.endMovingStateAtHandlerStopMove();
     this.tickPawnMovement(seconds);
     if (this.meleeAttack) this.tickMeleeAttackAction(this.meleeAttack);
     const current = this.actor.clock();
