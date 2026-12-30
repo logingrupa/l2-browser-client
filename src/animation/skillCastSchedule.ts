@@ -1,6 +1,6 @@
 import { attackShotNotifiesInSourceOrder, attackShotNotifiesInTimeOrder } from "../assets/native/nativeClipNotifies";
 import { reasonWhenEverySliceIsZeroed, type SkillAnimationSlice } from "../assets/native/skillAnimationSelection";
-import type { ActorClip } from "./actorClipPlayback";
+import type { ActorClip, ActorClipListing } from "./actorClipPlayback";
 import { firstSliceDueShorteningSeconds, shortensFirstSliceDue, skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "./skillCastHitOffset";
 
 export const skillClipTweenSeconds = Math.fround(0.2);
@@ -106,6 +106,12 @@ export function skillMagicTypeOfCastStyle(castStyle: number, agent: SkillCastHit
 export function skillCastInitRefusal(magicType: number, hasTarget: boolean, castSpeedRate: number | null): string | null {
   if (castSpeedRate === 0) return skillCastSpeedRateZeroRefusal;
   return magicType !== untargetedCastMagicType && !hasTarget ? "skill-cast-init-refused:target-null" : null;
+}
+
+export function bindSkillAnimationSliceToListedClip(slice: SkillAnimationSlice, listing: ActorClipListing): SkillAnimationSlice<ActorClip> {
+  if (slice.status === "zeroed") return slice;
+  const clip = listing.clips.find(listed => listed.name === slice.clip);
+  return clip ? { key: slice.key, status: "bound", clip } : { key: slice.key, status: "zeroed", reason: `skill-anim-clip-unlisted:${slice.clip}` };
 }
 
 function attackShotsOf(clip: ActorClip): readonly SkillCastAttackShot[] {

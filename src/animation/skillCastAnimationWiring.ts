@@ -4,19 +4,19 @@ import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnim
 import type { ServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import type { SkillMagicTypeRead } from "../assets/native/skillgrpCastColumns";
 import {
-  overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationLastSliceOverride, type SkillAnimationSelection, type SkillAnimationSlice,
+  overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationLastSliceOverride, type SkillAnimationSelection,
 } from "../assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import { skillEffectDispatchPathGaps } from "../effects/castSkillIndex";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
-import type { ActorClip, ActorClipListing, ActorClipPlayRequest } from "./actorClipPlayback";
+import type { ActorClipPlayRequest } from "./actorClipPlayback";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import { skillCastTurnAimOf, type SkillCastCasterTurn } from "./skillCastCasterTurn";
 import type { SkillCastHitOffsetAgent, SkillCastHitOffsetAgentRead } from "./skillCastHitOffset";
 import {
-  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillHitTimeNegativeRefusal,
+  bindSkillAnimationSliceToListedClip, scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillHitTimeNegativeRefusal,
   skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastScheduleRead,
 } from "./skillCastSchedule";
 import { skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type SkillCastClockStop } from "./skillCastClockStop";
@@ -114,12 +114,6 @@ function playRequestOfSlice(schedule: SkillCastSchedule, sliceIndex: number): Ac
   return { rate: schedule.playRate, tweenSeconds: slice.tweenSeconds, loop: slice.loop };
 }
 
-function listedSlice(slice: SkillAnimationSlice, listing: ActorClipListing): SkillAnimationSlice<ActorClip> {
-  if (slice.status === "zeroed") return slice;
-  const clip = listing.clips.find(listed => listed.name === slice.clip);
-  return clip ? { key: slice.key, status: "bound", clip } : { key: slice.key, status: "zeroed", reason: `skill-anim-clip-unlisted:${slice.clip}` };
-}
-
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
   let casts = 0, played = 0, selectionGeneration = 0, released = false, active: ActiveSkillCast | null = null, clockStop: SkillCastClockStop | null = null;
   let loadingSelection: SkillCastEvent | null = null, castSpeedRate: number | null = null;
@@ -145,7 +139,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   const scheduleOf = (event: SkillCastEvent, selection: SelectedSkillAnimation, init: ReadySkillCastInit): SkillCastScheduleRead => {
     const listing = context.clips.actorClipListing(event.casterId);
     if (listing === null) return { status: "gap", reason: "skill-anim-caster-clips-unlisted" };
-    const slices = overrideLastSkillAnimationSlice(selection.slices, context.casterLastSliceOverride).map(slice => listedSlice(slice, listing));
+    const slices = overrideLastSkillAnimationSlice(selection.slices, context.casterLastSliceOverride).map(slice => bindSkillAnimationSliceToListedClip(slice, listing));
     return scheduleSkillCast({ slices, flexibleSlice: selection.flexibleSlice }, { hitTimeSeconds: event.hitTimeMilliseconds / 1000, magicType: init.magicType,
       castSpeedRate: init.castSpeedRate, hitOffsetAgent: init.hitOffsetAgent });
   };
