@@ -8,7 +8,7 @@ How the converted world renders on Babylon.js WebGPU and how it gets faster: the
 - `createWebGPUEngine` requires WebGPU, uses large-world rendering and loads glslang and twgsl from `/vendor/babylon/9.27.1/`, which `scripts/stage-webgpu-compilers.mjs` stages in `pnpm dev` and `pnpm build`.
 - `/`: `loadNativeTileChunks` loads tile `20_20` from its chunk manifests and clones placements with `doNotInstantiate: true` (shared geometry and materials); no LOD yet.
 - The pipeline keeps original mips and supported DDS blocks; terrain and flames upload decoded RGBA ([NATIVE_TEXTURES.md](NATIVE_TEXTURES.md)).
-- `window.__nativeSlice.performance()` lazy-loads the probe. `WORLD_HARDWARE_TEST=1 node scripts/measure-native-world.mjs --label=<id> --route=source` measures built `dist`, as development evidence only.
+- `window.__nativeSlice.performance()` lazy-loads the probe. `WORLD_HARDWARE_TEST=1 node scripts/measure-native-world.mjs --label=<id>` measures a built bundle, as development evidence only. It is the one DEC-OWN-17 exception: it answers its own headless browser's store requests from `public/l2` instead of the dev server, so the timed frames run production code.
 - Pilot lead, not PERF-01: GTX 1060, 1080p, DPR 1, 60 Hz, no GPU timestamps, source route 6.9 ms JS frame median, 98 draws (`artifacts/native-parity/research/webgpu-performance-20261107/REPORT.md`).
 
 ## Open

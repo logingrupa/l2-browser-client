@@ -82,6 +82,7 @@ Stage A breadth-first conversion of the whole client (Phases 1 to 3), stage B se
   - D5: The BSP section key is material, PF_Unlit, lightmap texture and native render section (amended 2026-11-17 by DEC-ENV-3, provisional, owner review). Material-only grouping goes.
   - D6: The adapter contract grows by record types only, in one integration commit before adapter code: `command-rejected`, `AccountSession`, `environment`, `move`, `stop`, `correct`, `teleport`, `report-position`, `cannot-move`, an origin on `move-local`, and EntityKind `npc`. The five `GameWorldAdapter` methods stay frozen.
   - D7: `@recast-navigation/*` leaves runtime dependencies. An import-boundary test keeps `@recast-navigation/*`, `@babylonjs/materials` and `@babylonjs/node-particle-editor` out of `src/**` outside the lazy inspector entry.
+- DEC-OWN-17 (2026-12-30, owner delegated to integration): Serving the native client always reads the store from public/l2 through the dev server; builds never copy it. The one exception is the hardware measurement runner, which times a built bundle and answers its own headless browser's store requests from `public/l2`. A future real deployment serves the store separately as its own requirement when stage B hosting comes. Reason: on 2026-12-30 a plain build copied the 58 GB `public/l2` junction into `dist` and filled C:.
 
 ## Carried, not locked (proposed in sources, consistent with the locked set)
 

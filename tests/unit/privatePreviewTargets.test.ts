@@ -60,8 +60,8 @@ describe("private preview targets", () => {
   });
 
   it("refuses a missing, repeated or unhashed start tile record before any manifest is read", () => {
-    expect(() => nativeTileManifestPath({ tiles: [] }, "20_20")).toThrow("The built native catalog must list tile 20_20 once.");
-    expect(() => nativeTileManifestPath({ tiles: [servedTileRecord, servedTileRecord] }, "20_20")).toThrow("The built native catalog must list tile 20_20 once.");
+    expect(() => nativeTileManifestPath({ tiles: [] }, "20_20")).toThrow("The served native catalog must list tile 20_20 once.");
+    expect(() => nativeTileManifestPath({ tiles: [servedTileRecord, servedTileRecord] }, "20_20")).toThrow("The served native catalog must list tile 20_20 once.");
     expect(() => nativeTileManifestPath({ tiles: [{ ...servedTileRecord, manifestSha256: "../.assets" }] }, "20_20"))
       .toThrow("Native catalog tile 20_20 has no valid manifest hash.");
     expect(() => nativeTileManifestPath({ tiles: [{ ...servedTileRecord, manifest: "/../.assets/private-preview/access-key" }] }, "20_20"))
@@ -78,10 +78,12 @@ describe("private preview targets", () => {
       .toThrow("Native tile 20_20 chunk manifest path is not hash-addressed.");
   });
 
-  it("reads the start tile manifest only through its validated path inside dist in the burst check", () => {
+  it("lists the burst check resources from the catalog and tile manifest the dev server answers", () => {
     const burstScriptText = readFileSync("scripts/check-private-preview-burst.mjs", "utf8");
+    expect(burstScriptText).toContain("fetch(`http://127.0.0.1:${devServerPort}${urlPath}`");
+    expect(burstScriptText).toContain("const catalogBytes = await devServerBytes(privatePreviewCatalogPath);");
     expect(burstScriptText).toContain("const tileManifestPath = nativeTileManifestPath(catalog, privatePreviewStartTileId);");
-    expect(burstScriptText).toContain("JSON.parse(await readDistFile(tileManifestPath))");
-    expect(burstScriptText).not.toMatch(/catalog\.sections/);
+    expect(burstScriptText).toContain("JSON.parse(await devServerBytes(tileManifestPath))");
+    expect(burstScriptText).not.toMatch(/public\/l2|readFile\([^)]*public|catalog\.sections/);
   });
 });

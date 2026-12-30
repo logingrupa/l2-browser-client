@@ -14,7 +14,6 @@
 		"start": "pnpm dev",
 		"dev": "node scripts/stage-webgpu-compilers.mjs && vite --host 127.0.0.1",
 		"build": "node scripts/stage-webgpu-compilers.mjs && pnpm typecheck && vite build",
-		"serve": "vite preview --host 127.0.0.1",
 		"preview:private": "node scripts/private-preview.mjs",
 		"typecheck": "tsc --noEmit",
 		"test": "pnpm test:unit && pnpm test:e2e",

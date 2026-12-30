@@ -5,6 +5,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { nativeTileManifestPath, nativeTileResourcePaths, privatePreviewCatalogPath, privatePreviewStartTileId } from './private-preview-targets.mjs';
+import { devServerPort } from './private-preview-nginx-config.mjs';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(directory, '..');
@@ -21,25 +22,20 @@ const privateDirectory = path.join(root, '.assets/private-preview');
 const key = (await fs.readFile(path.join(privateDirectory, 'access-key'), 'utf8')).trim();
 if (!/^[a-f0-9]{64}$/.test(key)) throw Error('Invalid private access key; value suppressed.');
 const sanitize = value => String(value).replaceAll(key, '[private]').replace(/\/enter\?[^\s"']*/g, '/enter?[private]');
-const distDirectory = path.join(root, 'dist');
-const distFilePath = urlPath => {
-  const local = path.resolve(distDirectory, `.${decodeURIComponent(urlPath)}`);
-  if (!local.startsWith(distDirectory + path.sep)) throw Error('Native resource is outside dist.');
-  return local;
+const devServerBytes = async urlPath => {
+  const response = await fetch(`http://127.0.0.1:${devServerPort}${urlPath}`, { signal: AbortSignal.timeout(30_000) });
+  if (response.status !== 200) throw Error(`Dev server does not answer ${urlPath} directly.`);
+  return Buffer.from(await response.arrayBuffer());
 };
-const readDistFile = urlPath => fs.readFile(distFilePath(urlPath));
-const catalogBytes = await readDistFile(privatePreviewCatalogPath);
+const catalogBytes = await devServerBytes(privatePreviewCatalogPath);
 const catalog = JSON.parse(catalogBytes);
 const tileManifestPath = nativeTileManifestPath(catalog, privatePreviewStartTileId);
-const tileResourcePaths = nativeTileResourcePaths(privatePreviewStartTileId, tileManifestPath, JSON.parse(await readDistFile(tileManifestPath)));
+const tileResourcePaths = nativeTileResourcePaths(privatePreviewStartTileId, tileManifestPath, JSON.parse(await devServerBytes(tileManifestPath)));
 const paths = [...new Set([privatePreviewCatalogPath, ...tileResourcePaths])];
 const concurrencyIndex = process.argv.indexOf('--concurrency');
 const requestedConcurrency = concurrencyIndex >= 0 ? Number(process.argv[concurrencyIndex + 1]) : null;
 if (concurrencyIndex >= 0 && (!Number.isSafeInteger(requestedConcurrency) || requestedConcurrency < 1 || requestedConcurrency > paths.length)) throw Error('--concurrency must be an integer within the resource count.');
 const waves = requestedConcurrency === null ? [64, 256, paths.length] : [requestedConcurrency];
-for (const resource of paths) {
-  if (!(await fs.stat(distFilePath(resource))).isFile()) throw Error('Native resource is missing from dist.');
-}
 const socketAndLogSettleMilliseconds = 250;
 const logFile = path.join(privateDirectory, 'origin-error.log');
 const readLog = async () => { try { return await fs.readFile(logFile, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return ''; throw error; } };

@@ -415,9 +415,15 @@ root at or under the realpath of `public/l2` stops Vite with the reason.
   malformed header get the full 200 body.
 - The plugin has `apply: "serve"`. `tests/unit/nativeStoreRootBuildAbsence.test.ts`
   resolves `vite.config.ts` in both modes and finds `native-store-root` only
-  in serve mode. A production bundle built with `publicDir: false` holds
-  neither `NATIVE_STORE_ROOT` nor `native-store-root`. Plain `pnpm build`
-  is not used for this check, because it would copy the `public/l2` junction.
+  in serve mode. A production bundle holds neither `NATIVE_STORE_ROOT` nor
+  `native-store-root`.
+- Builds never copy the store (DEC-OWN-17). `vite/shippedPublicFilesPlugin.ts`
+  turns off `copyPublicDir` and copies only `public/vendor`, refusing any link
+  or junction; `tests/unit/buildPublicFilesShipping.test.ts` checks it. The
+  native client is served only by the dev server, which reads `public/l2`.
+  `scripts/measure-native-world.mjs` is the one exception: it times a built
+  bundle and answers its own headless browser's store requests from
+  `public/l2`.
 
 ## Load-check records
 

@@ -10,7 +10,7 @@ Node.js 22.12.0 or later, pnpm 10.32.1, a WebGPU browser. Conversion also needs 
 
 - `pnpm install`, then `pnpm dev` (http://127.0.0.1:5173, or `DEV_PORT` from `.env`).
 - `pnpm typecheck`, `pnpm test:unit` (Vitest), `pnpm test:e2e` (Playwright, starts its own `pnpm dev`), `pnpm test` (both), `pnpm test:pipeline` (Python pipeline tests). `pnpm test:setup` installs Chromium once.
-- `pnpm build` writes `dist/`, `pnpm serve` previews it.
+- `pnpm build` writes `dist/` with the bundle and `public/vendor` only, never the native store (DEC-OWN-17). The client is served only by `pnpm dev`, which reads the store from `public/l2`.
 - Lane converters: `pnpm convert:tables`, `convert:world`, `convert:actors`, `convert:ui`, each with `--client <reference client>` and its single-unit selector (for example `pnpm convert:world --client E:/Lineage2-client --map 20_21 --step raw`). pnpm 10 forwards a `--` to the script, so leave it out. They write only to `artifacts/lane-store/<lane>/l2`; restaging the shared store is a Needs Human merge.
 - Native store writers (`assets:*`) run only in the main checkout.
 

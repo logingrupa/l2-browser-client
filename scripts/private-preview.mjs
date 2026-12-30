@@ -7,7 +7,8 @@ import fs from 'node:fs/promises';
 import net from 'node:net';
 import http from 'node:http';
 import { privatePreviewHostname, privatePreviewOrigin } from './private-preview-targets.mjs';
-import { buildPrivatePreviewNginxConfig, devServerPort, privatePreviewModes, slash } from './private-preview-nginx-config.mjs';
+import { buildPrivatePreviewNginxConfig, devServerPort, slash } from './private-preview-nginx-config.mjs';
+import { isRetiredStaticMode, refuseRetiredStaticOrigin, staticModeRetiredMessage } from './private-preview-origin-state.mjs';
 
 const execute = promisify(execFile);
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,10 +20,10 @@ const stateFile = path.join(directory, 'origin-state.json');
 const ownerFile = path.join(directory, 'origin-owner.json');
 const keyFile = path.join(directory, 'access-key');
 const inviteFile = path.join(directory, 'private-invite.txt');
-const dist = path.join(project, 'dist');
 const cookieName = '__Host-l2_preview';
 const hostname = privatePreviewHostname;
 const port = 8189;
+const devMode = 'dev';
 const quotePs = (value) => `'${value.replaceAll("'", "''")}'`;
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -86,22 +87,6 @@ async function initialize() {
   await fs.mkdir(path.join(directory, 'temp'), { recursive: true });
   return key;
 }
-async function validateDist() {
-  if (!await exists(path.join(dist, 'index.html'))) throw Error('Build dist/index.html before starting the private preview.');
-  let files = 0;
-  async function walk(folder) {
-    for (const entry of await fs.readdir(folder, { withFileTypes: true })) {
-      const full = path.join(folder, entry.name);
-      if ((await fs.lstat(full)).isSymbolicLink()) throw Error('The static build contains a link or junction; refusing to serve it.');
-      if (entry.isDirectory()) await walk(full);
-      else if (entry.isFile()) files++;
-      else throw Error('The static build contains a non-file entry.');
-    }
-  }
-  if ((await fs.lstat(dist)).isSymbolicLink()) throw Error('The static build root must not be a link or junction.');
-  await walk(dist);
-  return files;
-}
 async function ownedState() {
   await validateOwner();
   if (!await exists(stateFile)) {
@@ -130,20 +115,18 @@ async function anonymousStatus() {
     request.on('error', reject); request.on('timeout', () => request.destroy(Error('Origin probe timed out.')));
   });
 }
-async function start(mode) {
+async function start() {
   if (await exists(directory)) {
-    const existing = await ownedState();
+    const existing = refuseRetiredStaticOrigin(await ownedState());
     if (existing) {
-      if (existing.mode !== mode) throw Error(`Private preview is running in ${existing.mode} mode; stop it before starting ${mode} mode.`);
       await initialize();
-      return { status: 'running', mode, pid: existing.pid, port, inviteFile };
+      return { status: 'running', pid: existing.pid, port, inviteFile };
     }
   }
   if (!await portAvailable()) throw Error('Port 8189 is occupied; no existing process was changed.');
-  if (mode === 'dev' && !await devServerListening()) throw Error(`Start the dev server on port ${devServerPort} before starting dev mode.`);
-  const files = mode === 'static' ? await validateDist() : null;
+  if (!await devServerListening()) throw Error(`Start the dev server on port ${devServerPort} before starting the private preview.`);
   const key = await initialize();
-  await fs.writeFile(config, buildPrivatePreviewNginxConfig({ key, mode, pidFile, directory, nginxExecutable: nginx, distDirectory: dist, cookieName, hostname, port }), 'utf8');
+  await fs.writeFile(config, buildPrivatePreviewNginxConfig({ key, pidFile, directory, nginxExecutable: nginx, cookieName, hostname, port }), 'utf8');
   if (await exists(pidFile)) await fs.unlink(pidFile);
   if (await exists(stateFile)) await fs.unlink(stateFile);
   await nginxCommand(['-t', '-q']);
@@ -160,7 +143,7 @@ async function start(mode) {
       const info = await processInfo(pid);
       if (!info) { await sleep(100); continue; }
       if (!matchingProcess(info)) throw Error('Started process did not match the private preview identity.');
-      state = { pid, mode, created: info.created, configSha256: digest(await fs.readFile(config)), ...(mode === 'static' ? { distIndexSha256: digest(await fs.readFile(path.join(dist, 'index.html'))), files } : {}) };
+      state = { pid, created: info.created, configSha256: digest(await fs.readFile(config)) };
       await fs.writeFile(stateFile, `${JSON.stringify(state, null, 2)}\n`);
       break;
     }
@@ -168,7 +151,7 @@ async function start(mode) {
   }
   if (!state) throw Error('Private nginx did not publish its owned PID.');
   if (await anonymousStatus() !== 403) { await stop(); throw Error('Anonymous gate check failed; private origin stopped.'); }
-  return { status: 'running', mode, pid: state.pid, port, ...(files === null ? {} : { files }), inviteFile };
+  return { status: 'running', pid: state.pid, port, inviteFile };
 }
 async function stop() {
   if (!await exists(directory)) return { status: 'stopped', port };
@@ -185,18 +168,22 @@ async function stop() {
   throw Error('Owned nginx is still shutting down; no other process was terminated.');
 }
 
+function requestedCommand([command, modeArgument, ...extraArguments]) {
+  if (isRetiredStaticMode(modeArgument)) throw Error(staticModeRetiredMessage);
+  const modeArgumentIsValid = modeArgument === undefined || (command === 'start' && modeArgument === devMode);
+  if (!['start', 'stop', 'status'].includes(command) || !modeArgumentIsValid || extraArguments.length > 0) throw Error('Usage: pnpm preview:private start [dev]|stop|status');
+  return command;
+}
+
 try {
+  const command = requestedCommand(process.argv.slice(2));
   if (process.platform !== 'win32') throw Error('Private preview currently supports this Windows nginx installation only.');
-  const [command, modeArgument, ...extraArguments] = process.argv.slice(2);
-  const requestedMode = modeArgument ?? 'static';
-  const usageIsValid = ['start', 'stop', 'status'].includes(command) && extraArguments.length === 0 && privatePreviewModes.includes(requestedMode) && (modeArgument === undefined || command === 'start');
-  if (!usageIsValid) throw Error('Usage: pnpm preview:private start [static|dev]|stop|status');
   let result;
-  if (command === 'start') result = await start(requestedMode);
+  if (command === 'start') result = await start();
   else if (command === 'stop') result = await stop();
   else {
-    const state = await exists(directory) ? await ownedState() : null;
-    result = { status: state ? 'running' : 'stopped', port, ...(state ? { mode: state.mode, pid: state.pid, anonymousStatus: await anonymousStatus(), inviteFile } : {}) };
+    const state = await exists(directory) ? refuseRetiredStaticOrigin(await ownedState()) : null;
+    result = { status: state ? 'running' : 'stopped', port, ...(state ? { pid: state.pid, anonymousStatus: await anonymousStatus(), inviteFile } : {}) };
   }
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {

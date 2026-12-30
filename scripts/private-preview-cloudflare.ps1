@@ -59,7 +59,7 @@ if (-not $Apply) {
         host = $env:COMPUTERNAME; hostname = $Hostname; tunnel = $TunnelName
         tunnelExists = $matching.Count -eq 1; dnsExists = $existingDns.Count -gt 0
         intendedOrigin = 'DATABASE-PC http://127.0.0.1:8189'
-        prerequisite = 'Local private static origin gate must pass before apply.'
+        prerequisite = 'Local private origin gate must pass before apply.'
         apply = $false
     }
     $plan | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $RunDir 'cloudflare-plan.json') -Encoding utf8NoBOM

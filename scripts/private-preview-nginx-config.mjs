@@ -2,7 +2,6 @@ import path from 'node:path';
 import { privatePreviewWorldPath } from './private-preview-targets.mjs';
 
 export const devServerPort = 5173;
-export const privatePreviewModes = ['static', 'dev'];
 export const slash = (value) => value.replaceAll('\\', '/');
 
 const windowsNginxSelectConnectionLimit = 1024;
@@ -12,18 +11,7 @@ const responseHeaders = `add_header Cache-Control "private, no-store" always;
     add_header Referrer-Policy "no-referrer" always;
     add_header X-Content-Type-Options "nosniff" always;`;
 
-function staticServerBody(distDirectory) {
-  return `root "${slash(distDirectory)}";
-    index index.html;
-    autoindex off;
-    absolute_redirect off;`;
-}
-
-const staticContentLocations = `location ~ (^|/)\\. { return 404; }
-    location ~* \\.(map|ts|tsx|jsx|mjs|cjs)$ { return 404; }
-    location / { try_files $uri $uri/ =404; }`;
-
-const devProxyLocation = `location / {
+const devServerProxyLocation = `location / {
       proxy_pass http://127.0.0.1:${devServerPort};
       proxy_http_version 1.1;
       proxy_set_header Host 127.0.0.1:${devServerPort};
@@ -31,13 +19,12 @@ const devProxyLocation = `location / {
       proxy_set_header Connection $connection_upgrade;
       proxy_read_timeout 3600s;
       proxy_buffering off;
+      proxy_hide_header Cache-Control;
     }`;
 
 const webSocketUpgradeMap = 'map $http_upgrade $connection_upgrade { default upgrade; "" close; }';
 
-export function buildPrivatePreviewNginxConfig({ key, mode, pidFile, directory, nginxExecutable, distDirectory, cookieName, hostname, port }) {
-  if (!privatePreviewModes.includes(mode)) throw Error(`Unknown private preview mode: ${mode}`);
-  const isDevMode = mode === 'dev';
+export function buildPrivatePreviewNginxConfig({ key, pidFile, directory, nginxExecutable, cookieName, hostname, port }) {
   return `worker_processes 1;
 pid "${slash(pidFile)}";
 error_log "${slash(directory)}/origin-error.log" warn;
@@ -60,11 +47,11 @@ http {
     ~^1: 1;
     "0:1:/enter" 1;
   }
-  ${isDevMode ? webSocketUpgradeMap : ''}
+  ${webSocketUpgradeMap}
   server {
     listen 127.0.0.1:${port} default_server backlog=1024;
     server_name ${hostname};
-    ${isDevMode ? 'absolute_redirect off;' : staticServerBody(distDirectory)}
+    absolute_redirect off;
     if ($request_method !~ ^(GET|HEAD)$) { return 403; }
     if ($preview_allowed = 0) { return 403; }
     ${responseHeaders}
@@ -74,7 +61,7 @@ http {
       ${responseHeaders}
       return 303 "${privatePreviewWorldPath}";
     }
-    ${isDevMode ? devProxyLocation : staticContentLocations}
+    ${devServerProxyLocation}
   }
 }
 `;
