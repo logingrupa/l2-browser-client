@@ -23,6 +23,7 @@ export const reviewedFighterMeshClass = "LineageWarrior.MFighter";
 export const legacyDispatchPath: SkillEffectDispatchPath = { status: "legacy", evidence: "fixture legacy SkillEffectInit route" };
 export const agentDispatchPath: SkillEffectDispatchPath = { status: "agent", evidence: "fixture Agent TriggerCasting route" };
 export const spawnedInitEffectActorAtCaster: SkillEffectActorLocation = { status: "following", location: { x: 1, y: 2, z: 3 } };
+export const powerStrikeGain = 250 / 255 * Math.fround(0.2);
 
 export interface FakeVoice extends WorldAudioVoice {
   readonly options: WorldAudioVoiceOptions;
@@ -33,6 +34,12 @@ export interface FakeVoice extends WorldAudioVoice {
 
 export async function settle() {
   for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+}
+
+export function deferredRowBundleOutcome() {
+  let resolve: (outcome: SpawnedActorSoundsOutcome) => void = () => undefined;
+  const promise = new Promise<SpawnedActorSoundsOutcome>(settleOutcome => { resolve = settleOutcome; });
+  return { promise, resolve };
 }
 
 export function fakeMixer() {
