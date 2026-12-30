@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ACIS_HUMAN_FIGHTER_SPEED, itemStatSpeedUnmodelledGap, NativeSliceAdapter, nativeSliceSpeedProfile } from "../../src/world/NativeSliceAdapter";
+import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
+import { ACIS_HUMAN_FIGHTER_SPEED, itemStatSpeedUnmodelledGap, nativeSliceSpeedProfile } from "../../src/world/nativeSliceSpeedProfile";
 import { acisAttackSpeedDerivation, sourcedNpcAttackSpeedRate } from "../../src/world/acisAttackSpeedRates";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { committedMoveTypes } from "../fixtures/movement/pawnWorldFixtures";

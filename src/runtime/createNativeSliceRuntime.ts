@@ -8,7 +8,8 @@ import { nativeCharacterFactory, type NativeCharacterProfile } from "../assets/n
 import { actorMaterialProgramsOfCatalog } from "../assets/native/actorMaterialPrograms";
 import { catalogEquippedItemSource } from "../assets/native/nativeEquippedItemSource";
 import { createNativeClipPreviewHub } from "../assets/native/nativeClipPreview";
-import { NativeSliceAdapter, nativeSliceSpeedProfile } from "../world/NativeSliceAdapter";
+import { NativeSliceAdapter } from "../world/NativeSliceAdapter";
+import { nativeSliceSpeedProfile } from "../world/nativeSliceSpeedProfile";
 import { readSandboxWorldEntry } from "../world/sandboxWorldEntry";
 import { EntityRegistry } from "../entities/EntityRegistry";
 import { WorldInterface } from "../ui/WorldInterface";
