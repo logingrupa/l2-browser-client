@@ -187,7 +187,7 @@ describe("served tile flame archive", () => {
   it("holds only the flame model and its provenance, so the preserved graph route refuses it", async () => {
     const route = await readServedTileFlameRoute();
     expect(route.archive).toBe(`/l2/${route.archiveSha256}/asset.l2asset`);
-    expect(route.asset.manifest).toMatchObject({ schemaVersion: 2, id: nativeFlameModelId, kind: "model", source: { object: nativeFlameSourceMesh } });
+    expect(route.asset.manifest).toMatchObject({ schemaVersion: 3, id: nativeFlameModelId, kind: "model", source: { object: nativeFlameSourceMesh } });
     expect(route.asset.manifest.files.map(file => file.path)).toEqual(["model.glb", "provenance.json"]);
     expect(route.asset.files.has("native-materials/graph.json")).toBe(false);
     await expect(prepareNativeFlameGraph(route.asset)).rejects.toThrow("resource dependency differs: native-materials/graph.json");
