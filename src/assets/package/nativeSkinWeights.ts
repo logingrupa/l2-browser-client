@@ -1,6 +1,6 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { GLTF2 } from "@babylonjs/loaders/glTF";
+import { registerGLTFExtension } from "@babylonjs/loaders/glTF/2.0/glTFLoaderExtensionRegistry";
 import type { IAccessor } from "@babylonjs/loaders/glTF/2.0/glTFLoaderInterfaces";
 
 const weightsAttribute = "_L2_NATIVE_WEIGHTS", jointsAttribute = "_L2_NATIVE_JOINTS";
@@ -11,13 +11,7 @@ function nativeAccessor(accessor: IAccessor | undefined, components: readonly nu
   return accessor;
 }
 
-/** The portable glTF skin may use a standards-compatible derivative. Native
- * float weights (including repeated joint entries) remain independent custom
- * attributes. Apply them before the loader resolves, without normalizing them.
- * The primitive mapping uses Babylon 9.27.1's pinned glTF loader contract.
- * Editor rewrites loader imports to its UMD root, which exposes the registry
- * through GLTF2; the same namespace is available in the browser ESM package. */
-GLTF2.registerGLTFExtension("L2NativeSkinWeights", false, loader => ({
+registerGLTFExtension("L2NativeSkinWeights", false, loader => ({
   name: "L2NativeSkinWeights",
   enabled: true,
   dispose() {},

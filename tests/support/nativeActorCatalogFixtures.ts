@@ -64,12 +64,9 @@ export async function modelArchiveFixture(sourceObject: string, sourceSha256: st
   return { bytes: fixture.bytes, archive: `/l2/${archiveSha256}/asset.l2asset`, archiveSha256 };
 }
 
-export function serveStoreFiles(files: ReadonlyMap<string, Uint8Array>, protocol: "https:" | "file:" = "https:") {
-  vi.stubGlobal("location", { protocol });
-  const servedPrefix = protocol === "file:" ? "l2/" : "/l2/";
+export function serveStoreFiles(files: ReadonlyMap<string, Uint8Array>) {
   const fetcher = vi.fn(async (url: string) => {
-    if (!url.startsWith(servedPrefix)) throw new Error(`Unexpected request ${url}`);
-    const bytes = files.get(`/l2/${url.slice(servedPrefix.length)}`);
+    const bytes = files.get(url);
     if (!bytes) throw new Error(`Unexpected request ${url}`);
     return new Response(bytes.slice());
   });

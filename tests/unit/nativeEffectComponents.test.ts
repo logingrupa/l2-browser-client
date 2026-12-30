@@ -31,15 +31,14 @@ function serveFetchedFiles(files: Map<string, Uint8Array>) {
   });
   vi.stubGlobal("fetch", fetcher); return fetcher;
 }
-async function loadServedEffectComponents(options: { protocol?: string; bytes?: Uint8Array; catalog?: Record<string, unknown> } = {}) {
-  vi.stubGlobal("location", { protocol: options.protocol ?? "https:" });
-  const bytes = options.bytes ?? retainedBytes, entry = retainedCatalogEntry(bytes), prefix = options.protocol === "file:" ? "" : "/";
+async function loadServedEffectComponents(options: { bytes?: Uint8Array; catalog?: Record<string, unknown> } = {}) {
+  const bytes = options.bytes ?? retainedBytes, entry = retainedCatalogEntry(bytes);
   const files = new Map<string, Uint8Array>([
-    [`${prefix}l2/catalog.json`, encodeJson(options.catalog ?? { schemaVersion: 1, models: [], effectComponents: [entry] })],
-    [`${prefix}${entry.manifest.slice(1)}`, bytes],
+    ["/l2/catalog.json", encodeJson(options.catalog ?? { schemaVersion: 1, models: [], effectComponents: [entry] })],
+    [entry.manifest, bytes],
   ]);
   const fetcher = serveFetchedFiles(files), bundle = await loadNativeEffectComponents(liveSignal());
-  return { entry, files, fetcher, bundle, prefix };
+  return { entry, files, fetcher, bundle };
 }
 const chargeMeshComponent = (manifest: EffectManifest) => manifest.components.find(component => component.bindings.mesh?.object.endsWith("skill_charge01"))!;
 const primitiveTexture = (manifest: EffectManifest) => manifest.resources[chargeMeshComponent(manifest).bindings.primitiveMaterials[0]!.textureResourceKey!]!;
@@ -106,12 +105,12 @@ describe("optional effect metadata and lazy resource loading", () => {
     await expect(loadNativeEffectComponents(liveSignal())).rejects.toThrow(/invalid manifest path/);
     expect(fetcher).toHaveBeenCalledOnce();
   });
-  it.each(["https:", "file:"])("loads only metadata until a verified resource is requested under %s", async protocol => {
-    const { bundle, fetcher, files, entry, prefix } = await loadServedEffectComponents({ protocol }); expect(bundle).not.toBeNull();
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([`${prefix}l2/catalog.json`, `${prefix}${entry.manifest.slice(1)}`]);
+  it("loads only metadata until a verified resource is requested", async () => {
+    const { bundle, fetcher, files, entry } = await loadServedEffectComponents(); expect(bundle).not.toBeNull();
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/l2/catalog.json", entry.manifest]);
     const resource = Object.values(bundle!.manifest.resources).find(row => row.file.endsWith(".png"))!;
     const bytes = new Uint8Array(await readFile(resolve(retainedPowerStrikeStageDirectory, resource.file)));
-    const request = `${prefix}l2/effects/${bundle!.manifestSha256}/${resource.file}`; files.set(request, bytes);
+    const request = `/l2/effects/${bundle!.manifestSha256}/${resource.file}`; files.set(request, bytes);
     expect(await bundle!.readResource(resource, liveSignal())).toEqual(bytes);
     expect(fetcher.mock.calls.at(-1)?.[0]).toBe(request);
   });

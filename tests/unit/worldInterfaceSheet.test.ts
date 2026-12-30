@@ -151,6 +151,17 @@ describe("WorldInterface HUD and developer sheet", () => {
     expect(root.dataset.devSheetMode).toBe("bottom");
   });
 
+  it("places the HUD and the entity labels exactly over the canvas rectangle", () => {
+    const { ui, canvas, root } = create();
+    canvas.rect = { left: 24, top: 40, width: 932, height: 430 };
+    ui.update(.1, 60);
+    const labels = ui.labels as unknown as FakeElement;
+    for (const overlay of [root, labels]) {
+      expect({ left: overlay.style.left, top: overlay.style.top, width: overlay.style.width, height: overlay.style.height })
+        .toEqual({ left: "24px", top: "40px", width: "932px", height: "430px" });
+    }
+  });
+
   it("works when storage throws", () => {
     const { ui, root } = create("throwing");
     (root.querySelector('[data-testid="dev-sheet-toggle"]')!).click();

@@ -15,7 +15,6 @@ import { WorldInterface } from "../ui/WorldInterface";
 import { attachTargeting } from "../entities/attachTargeting";
 import { attachWorldCamera } from "../camera/WorldCamera";
 import { createNativeDoorInteractions } from "../scene/world/nativeDoorInteractions";
-import { getWorldCanvas } from "../scene/getWorldCanvas";
 import { createNativeMaterialOverrides } from "../assets/native/nativeMaterialOverrides";
 import type { SceneStartupProgress } from "../scene/sceneStartupProgress";
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "./nativeSliceWorldSource";
@@ -99,7 +98,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     if (camera.isDisposed()) throw new Error("The native slice camera was disposed.");
   };
   validateLifetime();
-  const canvas = getWorldCanvas(scene.getEngine());
+  const canvas = scene.getEngine().getRenderingCanvas();
   if (!canvas) throw new Error("The native scene requires a rendering canvas.");
   options.onProgress?.({ stage: "assets", detail: "Loading native character and equipment packages…" });
   const selectedId = new URLSearchParams(window.location?.search ?? "").get("character") ?? settings.playerProfileId;
