@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Start','Stop','Status')][string]$Action = 'Status',
-    [ValidateSet('static','dev')][string]$Mode = 'static'
+    [string]$Mode = 'dev'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest

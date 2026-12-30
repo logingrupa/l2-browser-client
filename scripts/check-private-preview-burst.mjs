@@ -21,24 +21,24 @@ const privateDirectory = path.join(root, '.assets/private-preview');
 const key = (await fs.readFile(path.join(privateDirectory, 'access-key'), 'utf8')).trim();
 if (!/^[a-f0-9]{64}$/.test(key)) throw Error('Invalid private access key; value suppressed.');
 const sanitize = value => String(value).replaceAll(key, '[private]').replace(/\/enter\?[^\s"']*/g, '/enter?[private]');
-const distDirectory = path.join(root, 'dist');
-const distFilePath = urlPath => {
-  const local = path.resolve(distDirectory, `.${decodeURIComponent(urlPath)}`);
-  if (!local.startsWith(distDirectory + path.sep)) throw Error('Native resource is outside dist.');
+const servedPublicDirectory = path.join(root, 'public');
+const servedPublicFilePath = urlPath => {
+  const local = path.resolve(servedPublicDirectory, `.${decodeURIComponent(urlPath)}`);
+  if (!local.startsWith(servedPublicDirectory + path.sep)) throw Error('Native resource is outside the public folder the dev server serves.');
   return local;
 };
-const readDistFile = urlPath => fs.readFile(distFilePath(urlPath));
-const catalogBytes = await readDistFile(privatePreviewCatalogPath);
+const readServedPublicFile = urlPath => fs.readFile(servedPublicFilePath(urlPath));
+const catalogBytes = await readServedPublicFile(privatePreviewCatalogPath);
 const catalog = JSON.parse(catalogBytes);
 const tileManifestPath = nativeTileManifestPath(catalog, privatePreviewStartTileId);
-const tileResourcePaths = nativeTileResourcePaths(privatePreviewStartTileId, tileManifestPath, JSON.parse(await readDistFile(tileManifestPath)));
+const tileResourcePaths = nativeTileResourcePaths(privatePreviewStartTileId, tileManifestPath, JSON.parse(await readServedPublicFile(tileManifestPath)));
 const paths = [...new Set([privatePreviewCatalogPath, ...tileResourcePaths])];
 const concurrencyIndex = process.argv.indexOf('--concurrency');
 const requestedConcurrency = concurrencyIndex >= 0 ? Number(process.argv[concurrencyIndex + 1]) : null;
 if (concurrencyIndex >= 0 && (!Number.isSafeInteger(requestedConcurrency) || requestedConcurrency < 1 || requestedConcurrency > paths.length)) throw Error('--concurrency must be an integer within the resource count.');
 const waves = requestedConcurrency === null ? [64, 256, paths.length] : [requestedConcurrency];
 for (const resource of paths) {
-  if (!(await fs.stat(distFilePath(resource))).isFile()) throw Error('Native resource is missing from dist.');
+  if (!(await fs.stat(servedPublicFilePath(resource))).isFile()) throw Error('Native resource is missing from public/l2.');
 }
 const socketAndLogSettleMilliseconds = 250;
 const logFile = path.join(privateDirectory, 'origin-error.log');

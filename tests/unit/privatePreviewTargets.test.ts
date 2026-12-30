@@ -60,8 +60,8 @@ describe("private preview targets", () => {
   });
 
   it("refuses a missing, repeated or unhashed start tile record before any manifest is read", () => {
-    expect(() => nativeTileManifestPath({ tiles: [] }, "20_20")).toThrow("The built native catalog must list tile 20_20 once.");
-    expect(() => nativeTileManifestPath({ tiles: [servedTileRecord, servedTileRecord] }, "20_20")).toThrow("The built native catalog must list tile 20_20 once.");
+    expect(() => nativeTileManifestPath({ tiles: [] }, "20_20")).toThrow("The served native catalog must list tile 20_20 once.");
+    expect(() => nativeTileManifestPath({ tiles: [servedTileRecord, servedTileRecord] }, "20_20")).toThrow("The served native catalog must list tile 20_20 once.");
     expect(() => nativeTileManifestPath({ tiles: [{ ...servedTileRecord, manifestSha256: "../.assets" }] }, "20_20"))
       .toThrow("Native catalog tile 20_20 has no valid manifest hash.");
     expect(() => nativeTileManifestPath({ tiles: [{ ...servedTileRecord, manifest: "/../.assets/private-preview/access-key" }] }, "20_20"))
@@ -78,10 +78,10 @@ describe("private preview targets", () => {
       .toThrow("Native tile 20_20 chunk manifest path is not hash-addressed.");
   });
 
-  it("reads the start tile manifest only through its validated path inside dist in the burst check", () => {
+  it("reads the start tile manifest only through its validated path inside the served public folder in the burst check", () => {
     const burstScriptText = readFileSync("scripts/check-private-preview-burst.mjs", "utf8");
     expect(burstScriptText).toContain("const tileManifestPath = nativeTileManifestPath(catalog, privatePreviewStartTileId);");
-    expect(burstScriptText).toContain("JSON.parse(await readDistFile(tileManifestPath))");
+    expect(burstScriptText).toContain("JSON.parse(await readServedPublicFile(tileManifestPath))");
     expect(burstScriptText).not.toMatch(/catalog\.sections/);
   });
 });

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { chromium, webkit } from '@playwright/test';
 import { privatePreviewCatalogPath, privatePreviewOrigin, privatePreviewWorldPath } from './private-preview-targets.mjs';
+import { devServerPort } from './private-preview-nginx-config.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outputIndex = process.argv.indexOf('--output');
@@ -89,11 +90,16 @@ async function request(path, authenticated = false) {
   try { return await fetch(`${base}${path}`, { redirect: 'manual', headers: authenticated ? { Cookie: `__Host-l2_preview=${key}` } : {}, signal: AbortSignal.timeout(30_000) }); }
   catch { throw Error('External HTTPS request failed; private details suppressed.'); }
 }
+async function devServerBytes(path) {
+  const response = await fetch(`http://127.0.0.1:${devServerPort}${path}`, { signal: AbortSignal.timeout(30_000) });
+  assert(response.status === 200, `Dev server answers ${path} directly`);
+  return Buffer.from(await response.arrayBuffer());
+}
 let browser;
 try {
-  const index = await readFile(resolve(root, 'dist/index.html'));
-  const js = index.toString().match(/src="(\/assets\/[^"?]+\.js)"/)?.[1];
-  assert(Boolean(js), 'Built JavaScript entry exists');
+  const index = await devServerBytes(route);
+  const js = index.toString().match(/<script[^>]*\ssrc="(\/src\/[^"?]+)"/)?.[1];
+  assert(Boolean(js), 'Dev server entry module exists');
   for (const path of [route, privatePreviewCatalogPath, js]) {
     const response = await request(path);
     assert(response.status === 403, `Anonymous HTTPS resource denied: ${path}`);
@@ -109,15 +115,15 @@ try {
   const cookie = login.headers.get('set-cookie') ?? '';
   assert(cookie.startsWith(`__Host-l2_preview=${key};`) && /\bSecure\b/i.test(cookie) && /\bHttpOnly\b/i.test(cookie) && /SameSite=Lax/i.test(cookie), 'Secure host-only HttpOnly session established');
   await login.arrayBuffer();
-  for (const [path, source] of [[route, index], [js, await readFile(resolve(root, `dist${js}`))]]) {
+  for (const [path, source] of [[route, index], [js, await devServerBytes(js)]]) {
     const response = await request(path, true);
     assert(response.status === 200, `Authenticated HTTPS resource: ${path}`);
-    assert(hash(Buffer.from(await response.arrayBuffer())) === hash(source), 'External bytes match current build');
+    assert(hash(Buffer.from(await response.arrayBuffer())) === hash(source), 'External bytes match the dev server');
     assert(response.headers.get('cache-control')?.includes('no-store'), 'Authenticated response cannot be cached');
   }
-  for (const path of ['/src/main.ts', '/.assets/private-preview/access-key', '/scripts/private-preview.mjs']) {
+  for (const path of ['/.assets/private-preview/access-key', '/.assets/private-preview/private-invite.txt', '/.env']) {
     const response = await request(path, true);
-    assert([403, 404].includes(response.status), 'Source and private paths are unavailable');
+    assert([403, 404].includes(response.status), 'Private files are unavailable');
     await response.arrayBuffer();
   }
   await writeFile(resolve(evidence, 'http.json'), JSON.stringify({ utc: new Date().toISOString(), url: base + route, passed: checks.length, checks }, null, 2));

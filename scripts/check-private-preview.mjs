@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { privatePreviewCatalogPath, privatePreviewWorldPath } from './private-preview-targets.mjs';
+import { devServerPort } from './private-preview-nginx-config.mjs';
 
 const execute = promisify(execFile);
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,9 +21,9 @@ function assert(condition, name) {
   if (!condition) throw Error(`Private preview check failed: ${name}`);
   checks.push({ name, passed: true });
 }
-function request(target, { method = 'GET', authenticated = false, headers = {} } = {}) {
+function request(target, { method = 'GET', authenticated = false, headers = {}, port = 8189 } = {}) {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port: 8189, path: target, method, headers: { ...(authenticated ? { Cookie: cookie } : {}), ...headers }, timeout: 5000 }, (response) => {
+    const req = http.request({ host: '127.0.0.1', port, path: target, method, headers: { ...(authenticated ? { Cookie: cookie } : {}), ...headers }, timeout: 5000 }, (response) => {
       const chunks = [];
       response.on('data', (chunk) => chunks.push(chunk));
       response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) }));
@@ -32,14 +33,19 @@ function request(target, { method = 'GET', authenticated = false, headers = {} }
     req.end();
   });
 }
+async function devServerBody(target) {
+  const response = await request(target, { port: devServerPort });
+  assert(response.status === 200, `Dev server answers ${target} directly`);
+  return response.body;
+}
 async function command(action) {
   const result = await execute(process.execPath, [helper, action], { windowsHide: true });
   return JSON.parse(result.stdout);
 }
 try {
-  const index = await fs.readFile(path.join(project, 'dist/index.html'));
-  const asset = index.toString('utf8').match(/src="(\/assets\/[^"?]+\.js)"/)?.[1];
-  assert(Boolean(asset), 'Production JavaScript asset found');
+  const index = await devServerBody(privatePreviewWorldPath);
+  const asset = index.toString('utf8').match(/<script[^>]*\ssrc="(\/src\/[^"?]+)"/)?.[1];
+  assert(Boolean(asset), 'Dev server entry module found');
   for (const target of [privatePreviewWorldPath, asset, privatePreviewCatalogPath]) {
     const response = await request(target);
     assert(response.status === 403 && !response.headers['set-cookie'], `Anonymous resource denied: ${target}`);
@@ -61,17 +67,17 @@ try {
     assert([403, 405].includes(response.status) && !response.headers['set-cookie'], `Method ${method} denied without issuing a cookie`);
   }
   const page = await request(privatePreviewWorldPath, { authenticated: true });
-  assert(page.status === 200 && page.body.equals(index), 'Authenticated page exactly matches built dist');
+  assert(page.status === 200 && page.body.equals(index), 'Authenticated page exactly matches the dev server page');
   const javascript = await request(asset, { authenticated: true });
-  assert(javascript.status === 200 && javascript.body.equals(await fs.readFile(path.join(project, 'dist', asset))), 'Authenticated asset exactly matches built dist');
+  assert(javascript.status === 200 && javascript.body.equals(await devServerBody(asset)), 'Authenticated entry module exactly matches the dev server module');
   const head = await request(asset, { authenticated: true, method: 'HEAD' });
   assert(head.status === 200 && head.body.length === 0, 'Authenticated HEAD works without a body');
   for (const response of [page, invitation, await request('/')]) {
     assert(response.headers['cache-control'] === 'private, no-store' && response.headers['referrer-policy'] === 'no-referrer' && response.headers['x-robots-tag'] === 'noindex, nofollow, noarchive' && response.headers['x-content-type-options'] === 'nosniff', 'Private no-store, noindex, referrer, and MIME headers present');
   }
-  for (const target of ['/src/main.ts', '/@vite/client', '/package.json', '/.assets/private-preview/access-key', '/../package.json', '/%2e%2e/package.json', '/assets/', '/assets/absent.js.map']) {
+  for (const target of ['/.assets/private-preview/access-key', '/.assets/private-preview/private-invite.txt', '/.env', '/../package.json', '/%2e%2e/package.json']) {
     const response = await request(target, { authenticated: true });
-    assert([400, 403, 404].includes(response.status), `Source, traversal, or listing unavailable: ${target}`);
+    assert([400, 403, 404].includes(response.status), `Private file or traversal unavailable: ${target}`);
   }
   const beforeState = await command('status');
   assert(beforeState.status === 'running' && beforeState.anonymousStatus === 403, 'Owned status confirms closed anonymous gate');

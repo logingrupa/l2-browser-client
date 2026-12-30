@@ -1,9 +1,10 @@
 import { chromium } from '@playwright/test';
 import { readFile, writeFile, mkdir, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { resolve, relative, dirname, extname, sep, join } from 'node:path';
+import { resolve, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { measurementServedFile } from './measure-native-world-served-file.mjs';
 
 const options = Object.fromEntries(process.argv.slice(2).map(arg => {
   const match = /^--([a-z-]+)=(.+)$/.exec(arg);
@@ -27,7 +28,7 @@ const routeChoice=options.route??'both',view=options.view??'follow';
 check(['both','source','authored'].includes(routeChoice),'Invalid route');
 check(['follow','wide'].includes(view),'Invalid view');
 const variants=routeChoice==='both'?['source','authored']:[routeChoice];
-const root=process.cwd(),dist=await realpath(resolve(root,'dist')),origin='https://l2-world-measurement.invalid';
+const root=process.cwd(),dist=await realpath(resolve(root,'dist')),nativeStore=await realpath(resolve(root,'public/l2')),origin='https://l2-world-measurement.invalid';
 const script=fileURLToPath(import.meta.url),sha=b=>createHash('sha256').update(b).digest('hex');
 const stamp=new Date().toISOString().replace(/[:.]/g,'-');
 const output=resolve(options.output??`artifacts/native-parity/research/webgpu-performance-20261107/browser/${options.label}-${stamp}`);
@@ -59,7 +60,7 @@ const checkSupportedSectionReady=native=>{
 await json('PLAN.json',{label:options.label,map:selectedMap,variants,view,sampleMs,warmupMs,repetitions,profileMs,
   browser:{channel:'chromium',headless:true,gpuOverrideFlags:[],viewport:{width:1920,height:1080},deviceScaleFactor:1},
   host,limits,runnerSha256:sha(await readFile(script)),indexSha256:sha(await readFile(join(dist,'index.html'))),
-  catalogSha256:sha(await readFile(join(dist,'l2/catalog.json'))),finalAcceptance:false});
+  catalogSha256:sha(await readFile(join(nativeStore,'catalog.json'))),finalAcceptance:false});
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
   '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg',
   '.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary','.wav':'audio/wav'};
@@ -82,11 +83,10 @@ try {
       try {
         check(url.origin===origin&&req.method()==='GET','External/non-GET request rejected');
         const pathname=decodeURIComponent(url.pathname); check(!pathname.includes('\\')&&!pathname.includes('\0'),'Invalid path');
-        const path=await realpath(resolve(dist,pathname==='/'?'index.html':'.'+pathname)),rel=relative(dist,path);
-        check(rel!==''&&rel!=='..'&&!rel.startsWith('..'+sep)&&!/^[a-z]:/i.test(rel),'Path escapes dist');
-        const bytes=await readFile(path);
-        Object.assign(item,{status:200,path:rel.replaceAll('\\','/'),bytes:bytes.length,sha256:sha(bytes)});
-        await route.fulfill({status:200,contentType:mime[extname(path).toLowerCase()]??'application/octet-stream',body:bytes,
+        const {filePath,receiptPath}=await measurementServedFile(pathname,dist,nativeStore);
+        const bytes=await readFile(filePath);
+        Object.assign(item,{status:200,path:receiptPath,bytes:bytes.length,sha256:sha(bytes)});
+        await route.fulfill({status:200,contentType:mime[extname(filePath).toLowerCase()]??'application/octet-stream',body:bytes,
           headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
       }catch(error){item.status=404;item.error=String(error);await route.fulfill({status:404,body:'Measurement transport rejected request'});}
     });

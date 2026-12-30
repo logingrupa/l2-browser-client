@@ -16,9 +16,9 @@ function hashAddressedManifestPath(record, label) {
 }
 
 export function nativeTileManifestPath(catalog, tileId) {
-  if (!Array.isArray(catalog?.tiles)) throw Error('The built native catalog lists no tiles.');
+  if (!Array.isArray(catalog?.tiles)) throw Error('The served native catalog lists no tiles.');
   const tileRecords = catalog.tiles.filter(tileRecord => tileRecord?.id === tileId);
-  if (tileRecords.length !== 1) throw Error(`The built native catalog must list tile ${tileId} once.`);
+  if (tileRecords.length !== 1) throw Error(`The served native catalog must list tile ${tileId} once.`);
   return hashAddressedManifestPath(tileRecords[0], `Native catalog tile ${tileId}`);
 }
 
