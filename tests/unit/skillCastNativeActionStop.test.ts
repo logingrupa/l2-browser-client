@@ -50,7 +50,7 @@ describe("skill cast native action stop", () => {
     expect(noticeKinds(notices)).toEqual(["init", "ended"]);
     expect(notices.at(-1)).toEqual({ event: powerStrikeCast, transition: nativeActionStopped });
     expect(turnCalls).toEqual(["start:native-musveren", "end"]);
-    showClip(0, false, clipTakingChannelZero);
+    showClip(0, clipTakingChannelZero);
     showClip(servedAttackShot167Record.timeSeconds);
     passLastAniDues();
     wiring.stopNativeAction();
@@ -71,7 +71,8 @@ describe("skill cast native action stop", () => {
     expect([notices, calls, wiring.inspection().casts]).toEqual([[], [], 0]);
     emit(powerStrikeCast);
     await settle();
-    showClip(47 / 30, true);
+    showClip(servedAttackShot167Record.timeSeconds);
+    showClip(47 / 30);
     passLastAniDues();
     wiring.stopNativeAction();
     expect(stages().map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "shot", "slice-end"]);
@@ -186,7 +187,7 @@ describe("skill cast native action stop from the local player animation's server
     const calls: string[] = [], listeners: ((event: WorldEvent) => void)[] = [];
     vi.spyOn(localPlayer.meleeAttack, "stopNativeAction").mockImplementation(() => { calls.push("melee"); });
     const release = localPlayer.followServerInputs({ subscribe: listener => { listeners.push(listener); return () => undefined; } }, [],
-      () => { calls.push("stopMove"); }, { stopNativeAction: () => { calls.push("cast"); } });
+      () => { calls.push("stopMove"); }, { stopNativeAction: () => { calls.push("cast"); }, setServedCastSpeedRate: () => undefined });
     const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
     return { calls, emit, release };
   }

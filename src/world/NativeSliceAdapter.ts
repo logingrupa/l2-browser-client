@@ -90,7 +90,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.skillHitTime = locomotion.skillHitTime ?? skillHitTimeSourceAbsent;
     const speed = locomotion.speed ?? speedProfileAbsent;
     if (speed.isSourced && (![speed.walkMetresPerSecond, speed.runMetresPerSecond, speed.walkSourceUnitsPerSecond, speed.runSourceUnitsPerSecond,
-      speed.swimSourceUnitsPerSecond, speed.attackSpeedRate, speed.moveMultiplier].every(value => Number.isFinite(value) && value > 0))) {
+      speed.swimSourceUnitsPerSecond, speed.attackSpeedRate, speed.moveMultiplier, speed.castSpeedRate].every(value => Number.isFinite(value) && value > 0))) {
       throw new Error("Invalid native slice speed profile.");
     }
     this.speed = speed;
@@ -209,10 +209,10 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     }
   }
   private localPlayerWithServedSpeedRates(player: WorldEntity): WorldEntity {
-    const { attackSpeedRate: _attackSpeedRate, moveMultiplier: _moveMultiplier, ...withoutSpeedRates } = player;
+    const { attackSpeedRate: _attackSpeedRate, moveMultiplier: _moveMultiplier, castSpeedRate: _castSpeedRate, ...withoutSpeedRates } = player;
     const speed = this.speed;
     if (!speed.isSourced) return withoutSpeedRates;
-    return { ...withoutSpeedRates, attackSpeedRate: speed.attackSpeedRate, moveMultiplier: speed.moveMultiplier };
+    return { ...withoutSpeedRates, attackSpeedRate: speed.attackSpeedRate, moveMultiplier: speed.moveMultiplier, castSpeedRate: speed.castSpeedRate };
   }
   private setLocomotion(player: WorldEntity, mode: LocomotionMode): void {
     if ((mode !== "walk" && mode !== "run") || (mode === "walk" && !this.walkSupported) || mode === player.locomotion) return;

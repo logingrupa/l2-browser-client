@@ -41,6 +41,7 @@ import { loadChargrpWalkAnimFrames } from "../assets/native/chargrpWalkAnimFrame
 import { followPawnRunStarts } from "./pawnRunStarts";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { createNpcgrpNpcSpeedOfNpc } from "../assets/native/npcgrpNpcSpeed";
+import { readCastSkillIndex } from "../effects/castSkillIndex";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
 import { wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
 import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
@@ -115,7 +116,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
   validateLifetime();
   if (!assets.has(playerProfile.catalogId)) throw new Error("The selected native character package is unavailable. Stage its verified player assets.");
   const fighter = assets.get(playerProfile.catalogId)!;
-  const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
+  const castSkillIndex = readCastSkillIndex(servedCatalog.effectComponents);
+  const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, castSkillIndex, signal);
   const profiles = new Map<string, NativeCharacterProfile>([
     [appearanceId, servedPlayerCharacterProfile(playerProfile, fighter, skillCastTables.handnessOfItem)],
   ]);
@@ -232,7 +234,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     validateLifetime();
     registry.update(0);
     const localPlayerSkeletalOwner = readNativePlayerSkeletalOwner(playerProfile, fighter);
-    const effects = await createNativeSliceEffects({ scene, registry, catalogIndex, effectComponentRecords: servedCatalog.effectComponents,
+    const effects = await createNativeSliceEffects({ scene, registry, catalogIndex, castSkillIndex,
       casterRightHandBone: rightHandBoneAnchor.binding ? { entityId: localPlayerId, boneName: rightHandBoneAnchor.binding.boneName } : null,
       pawnCylinder: entityId => movement.sourceCylinder(entityId),
       pawnSkeletalOwner: entityId => entityId === localPlayerId ? localPlayerSkeletalOwner : unboundNativePawnSkeletalOwner,

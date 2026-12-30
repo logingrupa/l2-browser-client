@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { ActorClip } from "../../src/animation/actorClipPlayback";
 import {
-  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, skillMagicTypeOfCastStyle, type SkillCastSchedule,
-  type SkillCastSlicesInput,
+  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap, skillClipTweenSeconds,
+  skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastSlicesInput,
 } from "../../src/animation/skillCastSchedule";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCases";
+import { rw8Q3IceBoltCast, rw8Q4AgentsLoadedFromAnotherGroup, rw8SkillAgentsSource } from "./support/rw8SkillAgentCases";
+
+const castWithoutAgent = { status: "no-agent" } as const;
+
+function scheduleWithoutAgent(input: SkillCastSlicesInput, hitTimeSeconds: number, magicType: number) {
+  return scheduleSkillCast(input, { hitTimeSeconds, magicType, castSpeedRate: castSpeedRateOfCaseRow1177CastSpeed1, hitOffsetAgent: castWithoutAgent });
+}
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import {
   servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicCastClips, servedMMagicIceBoltSlices,
@@ -13,7 +21,7 @@ import {
 import {
   servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedPowerStrikeMagicType, servedSpecialAttackClip,
 } from "./support/servedSpecialAttackClipFixture";
-import { servedSkillgrpRowOf } from "./support/servedSkillgrpFixture";
+import { servedIceBoltRow, servedSkillgrpRowOf } from "./support/servedSkillgrpFixture";
 import {
   pc5SpellForceAniDuesSeconds, pc5SpellForceFlexBudgetSeconds, pc5SpellForceFlexibleSlice, pc5SpellForceShotTimeSeconds, pc5SpellForceSlices,
 } from "./support/spellForceScheduleFixture";
@@ -27,6 +35,7 @@ const verifiedIceBoltAniDuesSeconds = [1.92994344, 2.34660983, 3.87994313];
 const verifiedIceBoltShotTimeSeconds = 2.84660983;
 const verifiedIceBoltRate = 1;
 const f32Digits = 7;
+const magicTypeOfTableHitOffset015 = 1;
 
 function powerStrikeSlices(clip: ActorClip = servedSpecialAttackClip()): SkillCastSlicesInput {
   return { slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip }], flexibleSlice: null };
@@ -39,7 +48,7 @@ function scheduledPowerStrike(hitTimeSeconds = servedHitTimeSeconds, clip = serv
 describe("skill cast schedule of one slice", () => {
   it("derives the verified Power Strike PlayAnim from the served clip and the event hit time", () => {
     const schedule = scheduledPowerStrike();
-    expect(schedule).toMatchObject({ channel: 0, hitTimeSeconds: 1.08, hitOffsetSeconds: null, flexibleSlice: null, shotSlice: 0,
+    expect(schedule).toMatchObject({ channel: 0, hitTimeSeconds: 1.08, hitOffsetSeconds: 0, flexibleSlice: null, shotSlice: 0,
       lastShotName: "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot167", tweenSeconds: 0.20000000298023224,
       slices: [{ key: "SpAtk01AnimName[1]", clip: "SpAtk01_1HS_MFighter", zeroedReason: null, loop: false, tweenSeconds: skillClipTweenSeconds }] });
     expect(Math.fround(schedule.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
@@ -48,38 +57,32 @@ describe("skill cast schedule of one slice", () => {
     expect(schedule.shotTimeSeconds).toBe(Math.fround(verifiedShotTimeSeconds));
   });
 
-  it.each([1, 2, 5, 11, 14])("applies no hitOffset to one slice of MagicType %s, so MagicSpeed and AniDues[0] match the verified Power Strike rule", magicType => {
-    expect(scheduledSkillCastOrThrow(powerStrikeSlices(), servedHitTimeSeconds, magicType)).toEqual(scheduledPowerStrike());
-  });
-
   it("names a clip without an AttackShot and a hit time inside the tween instead of scheduling", () => {
     const withoutShot = servedSpecialAttackClip([{ ...servedAttackShot167Record, type: "AnimNotify_AttackItem", object: "Fighter.AnimNotify_AttackItem136" }]);
-    expect(scheduleSkillCast(powerStrikeSlices(withoutShot), servedHitTimeSeconds, servedPowerStrikeMagicType))
+    expect(scheduleWithoutAgent(powerStrikeSlices(withoutShot), servedHitTimeSeconds, servedPowerStrikeMagicType))
       .toEqual({ status: "gap", reason: "skill-anim-attack-shot-missing:SpAtk01_1HS_MFighter" });
-    expect(scheduleSkillCast(powerStrikeSlices(), .2, servedPowerStrikeMagicType)).toEqual({ status: "gap", reason: "skill-anim-hit-time-within-tween:0.2" });
+    expect(scheduleWithoutAgent(powerStrikeSlices(), .2, servedPowerStrikeMagicType)).toEqual({ status: "gap", reason: "skill-anim-hit-time-within-tween:0.2" });
   });
 
   it("names an AttackShot without a notify object and an AttackShot at clip start instead of scheduling", () => {
     const unnamed = servedSpecialAttackClip([{ ...servedAttackShot167Record, object: null }]);
-    expect(scheduleSkillCast(powerStrikeSlices(unnamed), servedHitTimeSeconds, servedPowerStrikeMagicType))
+    expect(scheduleWithoutAgent(powerStrikeSlices(unnamed), servedHitTimeSeconds, servedPowerStrikeMagicType))
       .toEqual({ status: "gap", reason: "skill-anim-attack-shot-unnamed:SpAtk01_1HS_MFighter" });
     const atClipStart = servedSpecialAttackClip([{ ...servedAttackShot167Record, timeSeconds: 0, normalizedTime: 0 }]);
-    expect(scheduleSkillCast(powerStrikeSlices(atClipStart), servedHitTimeSeconds, servedPowerStrikeMagicType))
+    expect(scheduleWithoutAgent(powerStrikeSlices(atClipStart), servedHitTimeSeconds, servedPowerStrikeMagicType))
       .toEqual({ status: "gap", reason: "skill-anim-attack-shot-at-clip-start:SpAtk01_1HS_MFighter" });
   });
 
   it("names the gaps it does not port", () => {
-    expect(skillCastScheduleGaps).toEqual(["skill-cast-cast-style-0-route-unported:row+0x44",
-      "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0", "skill-anim-tween-pose-blend-unported",
-      "skill-cast-init-gate-unstaged:+0x6b8", "skill-cast-base-rate-assumed-one:+0x6b8", "skill-cast-hit-offset-agent-unsupplied:agent+0x74",
-      "skill-cast-zeroed-slice-pose-unverified:PlayAnim-after-FindSeq-miss", "skill-anim-looped-slice-notify-repeats-unported",
-      "skill-cast-clip-replaced-stop-or-cancel-unmapped", "skill-cast-magic-timer-assumed-nonzero:Q8-live-capture",
-      "skill-anim-attack-shot-skip-flag-unread:+0x2e4&0x8000", "skill-cast-hit-offset-one-slice-unverified",
-      "skill-anim-last-slice-override-key-unverified:+0x69c", "skill-anim-last-slice-override-table-unstaged:0x10478380"]);
+    expect(skillCastScheduleGaps).toEqual(["skill-cast-cast-style-0-route-unported:row+0x44", "skill-cast-type-0-without-agent-spawn-transient-effect-unported",
+      "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0", "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
+      "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
+      "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat"]);
   });
 
   it("plays a MagicType 13 slice without a flexible slice at PlayAnim rate 1.0 and keeps ShotTime and AniDues on the MagicSpeed divisor of the untraced flexIndex<0 path", () => {
-    const powerStrike = scheduledPowerStrike(), fixedRate = scheduledSkillCastOrThrow(powerStrikeSlices(), servedHitTimeSeconds, fixedRateMagicType);
+    const powerStrike = scheduledSkillCastOrThrow(powerStrikeSlices(), servedHitTimeSeconds, magicTypeOfTableHitOffset015);
+    const fixedRate = scheduledSkillCastOrThrow(powerStrikeSlices(), servedHitTimeSeconds, fixedRateMagicType);
     expect(fixedRate.magicSpeed).toBe(powerStrike.magicSpeed);
     expect(fixedRate.playRate).toBe(1);
     expect(fixedRate.shotTimeSeconds).toBe(powerStrike.shotTimeSeconds);
@@ -95,25 +98,27 @@ describe("skill cast schedule of one slice", () => {
 
   it("names a clip whose AttackShot source order differs from time order instead of picking the MagicSpeed shot", () => {
     const earlierShot = { ...servedAttackShot167Record, object: "Fixture.AnimNotify_AttackShotEarlier", timeSeconds: .5, normalizedTime: .5 / (47 / 30) };
-    expect(scheduleSkillCast(powerStrikeSlices(servedSpecialAttackClip([servedAttackShot167Record, earlierShot])), servedHitTimeSeconds, servedPowerStrikeMagicType))
+    expect(scheduleWithoutAgent(powerStrikeSlices(servedSpecialAttackClip([servedAttackShot167Record, earlierShot])), servedHitTimeSeconds, servedPowerStrikeMagicType))
       .toEqual({ status: "gap", reason: "skill-anim-attack-shot-source-order-differs-from-time:SpAtk01_1HS_MFighter" });
   });
 });
 
 describe("skill cast schedule of the f token slices", () => {
-  it("pins the verified Q9 Ice Bolt fixture dues, shot and rate for hit time 3.1 from the served MMagic clips", () => {
-    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType);
+  it(`pins the verified Q9 Ice Bolt dues, shot and rate for hit time 3.1 from the served MMagic clips, which RW-8 q3 measured live (${rw8SkillAgentsSource})`, () => {
+    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType, castSpeedRateOfCaseRow1177CastSpeed1);
     schedule.aniDuesSeconds.forEach((dueSeconds, index) => expect(dueSeconds).toBeCloseTo(verifiedIceBoltAniDuesSeconds[index]!, f32Digits));
-    expect(schedule.aniDuesSeconds).toEqual([1.9299434423446655, 2.3466098308563232, 3.8799431324005127]);
+    expect(schedule.aniDuesSeconds).toEqual(rw8Q3IceBoltCast.duesSeconds);
     expect(schedule.shotTimeSeconds).toBeCloseTo(verifiedIceBoltShotTimeSeconds, f32Digits);
-    expect(schedule).toMatchObject({ magicSpeed: verifiedIceBoltRate, tweenSeconds: 0.20000000298023224, hitOffsetSeconds: Math.fround(.15), shotSlice: 2,
+    expect(schedule.shotTimeSeconds).toBe(rw8Q3IceBoltCast.shotDueSeconds);
+    expect(Math.fround(servedIceBoltHitTimeSeconds)).toBe(Math.fround(rw8Q3IceBoltCast.hitTimeSeconds));
+    expect(schedule).toMatchObject({ magicSpeed: rw8Q3IceBoltCast.rate, tweenSeconds: 0.20000000298023224, hitOffsetSeconds: Math.fround(rw8Q3IceBoltCast.hitOffsetSeconds), shotSlice: 2,
       flexibleSlice: 1, lastShotName: "AnimNotify_AttackShot Magic.AnimNotify_AttackShot96" });
     expect(schedule.slices.map(slice => [slice.clip, slice.loop, slice.tweenSeconds])).toEqual([
       ["CastMid_MMagic", false, skillClipTweenSeconds], ["CastEnd_MMagic", true, 0], ["MagicThrow_MMagic", false, 0]]);
   });
 
   it("gives the flexible CastEnd slice H - (S + 0.2) / B, with S the CastMid seconds plus the MagicThrow seconds up to its AttackShot", () => {
-    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType);
+    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType, castSpeedRateOfCaseRow1177CastSpeed1);
     const [castMid, castEnd, magicThrow] = servedMMagicCastClips(), shotOffsetSeconds = Math.fround(Math.fround(0.32608696818351746) * Math.fround(magicThrow!.durationSeconds));
     const hitWindowSeconds = Math.fround(servedIceBoltHitTimeSeconds) - Math.fround(.15);
     const shotWindowSeconds = Math.fround(Math.fround(castMid!.durationSeconds) + shotOffsetSeconds);
@@ -125,14 +130,14 @@ describe("skill cast schedule of the f token slices", () => {
   it.each([
     [1, Math.fround(.15)], [2, Math.fround(.4)], [5, Math.fround(.4)], [8, Math.fround(.4)], [10, Math.fround(.4)], [14, 2], [11, Math.fround(.15)],
   ] as const)("gives MagicType %s the verified hitOffset %s and shortens AniDues[0] by 1 - 0.15 / H", (magicType, hitOffset) => {
-    const hitTimeSeconds = 6, schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), hitTimeSeconds, magicType), hitWindowSeconds = Math.fround(hitTimeSeconds) - hitOffset;
+    const hitTimeSeconds = 6, schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), hitTimeSeconds, magicType, castSpeedRateOfCaseRow1177CastSpeed1), hitWindowSeconds = Math.fround(hitTimeSeconds) - hitOffset;
     const unshortenedDueSeconds = Math.fround(schedule.tweenSeconds + Math.fround(servedMMagicCastClips()[0]!.durationSeconds));
     expect(schedule.hitOffsetSeconds).toBe(hitOffset);
     expect(schedule.aniDuesSeconds[0]).toBe(Math.fround(unshortenedDueSeconds - unshortenedDueSeconds / hitWindowSeconds * Math.fround(.15)));
   });
 
   it.each([3, 12])("gives MagicType %s without an Agent the verified hitOffset 0, so H is the whole window and AniDues[0] is not shortened", magicType => {
-    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, magicType);
+    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, magicType, castSpeedRateOfCaseRow1177CastSpeed1);
     const [castMid, , magicThrow] = servedMMagicCastClips(), shotOffsetSeconds = Math.fround(Math.fround(0.32608696818351746) * Math.fround(magicThrow!.durationSeconds));
     const shotWindowSeconds = Math.fround(Math.fround(castMid!.durationSeconds) + shotOffsetSeconds);
     expect(schedule.hitOffsetSeconds).toBe(0);
@@ -140,13 +145,8 @@ describe("skill cast schedule of the f token slices", () => {
     expect(schedule.slices[1]!.durationSeconds).toBe(Math.fround(Math.fround(servedIceBoltHitTimeSeconds) - (shotWindowSeconds + skillClipTweenSeconds) / verifiedIceBoltRate));
   });
 
-  it("names the negative residual, whose accelerated rate is unverifiable, instead of scheduling", () => {
-    const read = scheduleSkillCast(servedMMagicIceBoltSlices(), 2.5, servedIceBoltMagicType);
-    expect(read.status === "gap" && read.reason).toMatch(/^skill-cast-negative-residual-acceleration-unverifiable:-0\.18/);
-  });
-
   it("zeroes only a slice whose clip is missing, so the flexible slice absorbs its time and the shot still lands at the verified rule", () => {
-    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(0), servedIceBoltHitTimeSeconds, servedIceBoltMagicType);
+    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(0), servedIceBoltHitTimeSeconds, servedIceBoltMagicType, castSpeedRateOfCaseRow1177CastSpeed1);
     const [, , magicThrow] = servedMMagicCastClips(), shotOffsetSeconds = Math.fround(Math.fround(0.32608696818351746) * Math.fround(magicThrow!.durationSeconds));
     const hitWindowSeconds = Math.fround(servedIceBoltHitTimeSeconds) - Math.fround(.15);
     const flexibleSeconds = Math.fround(hitWindowSeconds - (shotOffsetSeconds + skillClipTweenSeconds) / verifiedIceBoltRate);
@@ -158,9 +158,9 @@ describe("skill cast schedule of the f token slices", () => {
   });
 
   it("names the f slices without an AttackShot once the MagicThrow clip is missing and names a cast whose every slice is missing", () => {
-    expect(scheduleSkillCast(servedMMagicIceBoltSlices(2), servedIceBoltHitTimeSeconds, servedIceBoltMagicType))
+    expect(scheduleWithoutAgent(servedMMagicIceBoltSlices(2), servedIceBoltHitTimeSeconds, servedIceBoltMagicType))
       .toEqual({ status: "gap", reason: "skill-anim-attack-shot-missing:CastMid_MMagic,CastEnd_MMagic" });
-    expect(scheduleSkillCast(servedMMagicIceBoltSlicesWithEverySliceMissing(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType)).toEqual({ status: "gap", reason: "missing:CastMidAnimName[0]" });
+    expect(scheduleWithoutAgent(servedMMagicIceBoltSlicesWithEverySliceMissing(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType)).toEqual({ status: "gap", reason: "missing:CastMidAnimName[0]" });
   });
 });
 
@@ -184,7 +184,7 @@ describe("skill cast InitSkillProcess gate", () => {
     ["an untargeted cast", 11, false, null],
     ["a targeted Power Strike", 3, true, null],
   ] as const)("gives %s of MagicType %s with target %s the refusal %s", (_label, magicType, hasTarget, refusal) => {
-    expect(skillCastInitRefusal(magicType, hasTarget)).toBe(refusal);
+    expect(skillCastInitRefusal(magicType, hasTarget, 1)).toBe(refusal);
   });
 });
 
@@ -193,9 +193,20 @@ describe("skill cast MagicType from the skillgrp cast_style", () => {
     ["Power Strike cast_style 3", 3, { status: "resolved", magicType: 3 }],
     ["Summon Friend cast_style 11", 11, { status: "resolved", magicType: 11 }],
     ["Spell Force cast_style 13", 13, { status: "resolved", magicType: 13 }],
-    ["cast_style 0, whose row+0x44 receive route is not ported", 0,
-      { status: "refused", reason: "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44" }],
   ] as const)("gives %s the SetMagicInfo outcome", (_label, castStyle, outcome) => {
-    expect(skillMagicTypeOfCastStyle(castStyle)).toEqual(outcome);
+    expect(skillMagicTypeOfCastStyle(castStyle, castWithoutAgent)).toEqual(outcome);
+  });
+
+  it.each([
+    ["the agent skill.mu.4334, loaded as Skill.mm.4334 with FlyingTime 0, whose row+0x44 TriggerTransientEffect route is not ported (RW-8 q4)",
+      { status: "flying-time", flyingTimeSeconds: rw8Q4AgentsLoadedFromAnotherGroup["skill.mu.4334"].flyingTimeSeconds },
+      "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
+    ["the Ice Bolt agent while the store serves no effectAgent record for it, whose row+0x44 TriggerTransientEffect route is not ported",
+      { status: "unserved", agent: servedIceBoltRow.description },
+      "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
+    ["no agent, as skill.it.2178 of skills 2036 and 2320, whose SpawnNTransientEffect route is not ported (RW-8 q2)", castWithoutAgent,
+      `skill-cast-init-refused:cast-style-0:${skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap}`],
+  ] as const)("refuses cast_style 0 with %s, as the type 0 packet handler starts no cast (RW-8 q2)", (_label, agent, reason) => {
+    expect(skillMagicTypeOfCastStyle(0, agent)).toEqual({ status: "refused", reason });
   });
 });

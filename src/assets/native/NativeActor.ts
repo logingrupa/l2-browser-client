@@ -1,35 +1,19 @@
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import type { InstantiatedEntries } from "@babylonjs/core/assetContainer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Skeleton } from "@babylonjs/core/Bones/skeleton";
-import type { Matrix } from "@babylonjs/core/Maths/math.vector";
-import type { Node } from "@babylonjs/core/node";
 import type { AssetPackage } from "../package/readAssetPackage";
-import { createNativeClipPlayback, type NativeClipPlayback } from "../package/nativeClipPlayback";
-import { instantiateNativeModel, leaseNativeModelTemplate, type NativeModelNodes } from "./nativeModelTemplates";
-import { loadNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
+import { createNativeClipPlayback } from "../package/nativeClipPlayback";
 import { FOG_DISABLED, type FogState } from "../../materials/ue2/babylon/material";
 import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
 import { readGlbSkinUsage, readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
-import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./actorMaterialPrograms";
-import { bindSkeletalSlotMaterials, type SkeletalSlotLighting, type SkeletalSlotMaterialBinding } from "./nativeSkeletalMaterials";
-import { readMeshSectionKinds } from "./nativeSectionKinds";
+import type { ActorMaterialPrograms } from "./actorMaterialPrograms";
+import { gltfPointers, loadNativeActorModel, worldMatrixThroughAncestors, type NativeModel } from "./nativeActorModel";
 import { createSkinnedActorLightingDrive, type SkinnedActorLightingDrive } from "./skinnedActorLightingDrive";
 import { resolveSkinnedActorLightingProfile } from "../../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
 import { worldPositionToSource } from "../../world/sourceFrame";
 import { sourcePacedClipPlay, type ActorClipPacing } from "../../animation/actorClipPlayback";
-
-interface NativeModel {
-  readonly nodes: NativeModelNodes;
-  readonly root: TransformNode;
-  readonly clips: ReadonlyMap<string, { index: number; duration: number }>;
-  readonly parts: ReadonlyMap<string, readonly AbstractMesh[]>;
-  readonly slotMaterials: SkeletalSlotMaterialBinding;
-  playback?: NativeClipPlayback;
-  dispose(): void;
-}
 
 export interface NativeActorClock {
   readonly clip: string | null;
@@ -99,51 +83,6 @@ const bodySkinIndex = 0;
 const servedArmorSkinIndex = 0;
 const withoutViewFog = () => {};
 
-function worldMatrixThroughAncestors(node: TransformNode): Matrix {
-  const ancestors: TransformNode[] = [];
-  for (let current: Node | null = node; current instanceof TransformNode; current = current.parent) ancestors.unshift(current);
-  for (const ancestor of ancestors) ancestor.computeWorldMatrix(true);
-  return node.getWorldMatrix().clone();
-}
-
-function gltfPointers(node: TransformNode): readonly string[] {
-  const pointers: unknown = node._internalMetadata?.gltf?.pointers;
-  return Array.isArray(pointers) ? pointers.filter((pointer): pointer is string => typeof pointer === "string") : [];
-}
-
-async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNode, materialPrograms: ActorMaterialPrograms, lighting: SkeletalSlotLighting,
-  signal: AbortSignal): Promise<NativeModel> {
-  const lease = await leaseNativeModelTemplate(scene, asset, signal);
-  const { container: template, info, clips } = lease.template;
-  let root: TransformNode | undefined, instance: InstantiatedEntries | undefined, slotMaterials: SkeletalSlotMaterialBinding | undefined;
-  try {
-    if (scene.isDisposed) throw new Error("Native actor scene was disposed during loading.");
-    root = new TransformNode(asset.manifest.id, scene);
-    root.parent = parent;
-    root.setEnabled(false);
-    const instantiated = instantiateNativeModel(lease.template);
-    instance = instantiated.entries;
-    for (const node of instance.rootNodes) node.parent = root;
-    const nodes = instantiated.nodes;
-    const parts = new Map<string, readonly AbstractMesh[]>();
-    for (const [meshIndex, mesh] of info.meshes.entries()) {
-      if (!mesh.name || parts.has(mesh.name)) throw new Error("Native mesh identity is missing or duplicated.");
-      const primitives = nodes.meshes.filter(candidate => {
-        const pointers: unknown = candidate._internalMetadata?.gltf?.pointers;
-        return candidate.getTotalVertices() > 0 && Array.isArray(pointers) && pointers.some(pointer =>
-          typeof pointer === "string" && pointer.startsWith(`/meshes/${meshIndex}/primitives/`));
-      });
-      if (primitives.length !== mesh.primitives) throw new Error("Native mesh primitive identity differs from the glTF loader.");
-      parts.set(mesh.name, primitives);
-    }
-    slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { lighting,
-      sectionKindOf: readMeshSectionKinds(asset, parts), loadProgram: loadNativeMaterial, slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
-    signal.throwIfAborted();
-    const ownedRoot = root, ownedInstance = instance, ownedSlotMaterials = slotMaterials;
-    return { nodes, root, clips, parts, slotMaterials, dispose() { ownedSlotMaterials.dispose(); ownedInstance.dispose(); ownedRoot.dispose(); lease.release(); } };
-  } catch (error) { slotMaterials?.dispose(); instance?.dispose(); root?.dispose(); lease.release(); throw error; }
-}
-
 export class NativeActor {
   readonly root: TransformNode;
   private readonly lifetime = new AbortController();
@@ -154,7 +93,6 @@ export class NativeActor {
   private currentClip: string | undefined;
   private currentMode: "loop" | "once" = "loop";
   private currentPacing: ActorClipPacing = sourcePacedClipPlay;
-  private tweenRemainingSeconds = 0;
   private disposed = false;
   private fog: FogState = FOG_DISABLED;
   private releaseViewFog: () => void = withoutViewFog;
@@ -182,7 +120,7 @@ export class NativeActor {
     const root = new TransformNode("Native actor", scene);
     root.id = `native-actor:${root.uniqueId}`;
     try {
-      const base = await loadModel(scene, asset, root, materialPrograms, lighting.slotLighting, signal);
+      const base = await loadNativeActorModel(scene, asset, root, materialPrograms, lighting.slotLighting, signal);
       const actor = new NativeActor(scene, asset, materialPrograms, lighting, base, root);
       actor.releaseViewFog = sceneViewFogFor(scene)?.observeFog(fog => actor.setFog(fog)) ?? withoutViewFog;
       return actor;
@@ -201,12 +139,11 @@ export class NativeActor {
     return this.disposed ? [] : this.models().flatMap(model => model.nodes.meshes);
   }
 
-  private start(name: string, mode: "loop" | "once"): void {
+  private start(name: string, mode: "loop" | "once", tweenSeconds: number): void {
     const base = this.base, clip = base.clips.get(name);
     if (!clip) throw new Error(`Native part has no exact clip ${name}.`);
     base.playback?.pause();
-    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.duration, mode);
-    base.playback.seek(0);
+    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.duration, mode, tweenSeconds);
     base.playback.play();
   }
 
@@ -217,8 +154,8 @@ export class NativeActor {
     }
     if (!this.base.clips.has(name)) throw new Error(`Native part has no exact clip ${name}.`);
     if (restart || this.currentClip !== name || this.currentMode !== mode) {
-      this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing; this.tweenRemainingSeconds = pacing.tweenSeconds;
-      this.start(name, mode);
+      this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing;
+      this.start(name, mode, pacing.tweenSeconds);
     } else this.base.playback?.play();
   }
 
@@ -237,11 +174,9 @@ export class NativeActor {
   pause(): void { this.base.playback?.pause(); }
   seek(timeSeconds: number): void { this.base.playback?.seek(timeSeconds); }
   update(deltaSeconds: number): void {
-    if (this.disposed) return;
-    const tweenSpentSeconds = this.base.playback?.playing ? Math.min(this.tweenRemainingSeconds, deltaSeconds) : 0;
-    this.tweenRemainingSeconds -= tweenSpentSeconds;
-    const clipSeconds = (deltaSeconds - tweenSpentSeconds) * this.currentPacing.rate;
-    this.base.playback?.advance(clipSeconds);
+    const playback = this.base.playback;
+    if (this.disposed || playback === undefined) return;
+    playback.advance(playback.advanceTween(deltaSeconds) * this.currentPacing.rate);
   }
 
   clock(): NativeActorClock {
@@ -406,7 +341,7 @@ export class NativeActor {
     const signal = AbortSignal.any([request.signal, this.lifetime.signal]);
     let candidate: NativeModel | undefined;
     try {
-      candidate = await loadModel(this.scene, armor, this.root, this.materialPrograms, this.lighting.slotLighting, signal);
+      candidate = await loadNativeActorModel(this.scene, armor, this.root, this.materialPrograms, this.lighting.slotLighting, signal);
       signal.throwIfAborted();
       const binding = this.pointArmorAtBodySkinZero(armor, candidate, bodySkin);
       if (binding.status === "gap") return binding;

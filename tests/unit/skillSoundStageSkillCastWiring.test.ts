@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ActorClipClock, ActorClipListing } from "../../src/animation/actorClipPlayback";
+import type { ActorClipListing } from "../../src/animation/actorClipPlayback";
+import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import { nativeActorClockOf } from "./support/nativeActorClockFixture";
 import { wireSkillCastAnimation } from "../../src/animation/skillCastAnimationWiring";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
 import { wireSkillCast } from "../../src/runtime/skillCastWiring";
@@ -11,7 +13,7 @@ import {
 } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { servedAttackShot167Record, servedPowerStrikeMagicType, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
 import { frameSeconds } from "./support/skillCastAnimationWiringHarness";
-import { sandboxCasterContext } from "./support/skillCastCasterFixture";
+import { sandboxCasterContext, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
 import {
   fakeMixer, legacyDispatchPath, localPlayerId, powerStrikeCast, reviewedFighterMeshClass, settle, spawnedInitEffectActorAtCaster, untargetedPowerStrikeCast,
 } from "./support/skillSoundStagesHarness";
@@ -20,14 +22,14 @@ describe("skill sound stages", () => {
   function wireCastWithSounds(magicType: number) {
     const { mixer, voices } = fakeMixer();
     const listeners: ((event: WorldEvent) => void)[] = [];
-    const clockState: { clock: ActorClipClock | null } = { clock: null };
+    const clockState: { clock: NativeActorClock | null } = { clock: null };
     const play = vi.fn((): string | null => null);
     const listing: ActorClipListing = { clips: [servedSpecialAttackClip(), { name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] };
     const adapter = { subscribe: (listener: (event: WorldEvent) => void) => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } };
     const animation = wireSkillCastAnimation({
       casterId: localPlayerId, casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => ({ "body-part:7": 7826 }),
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
-        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
+        hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
       clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext() });
     const wiring = wireSkillCast({ adapter, casterId: localPlayerId, animation,
       presentation: { prepare: vi.fn(), present: vi.fn(() => new Promise<never>(() => undefined)), observeStage: vi.fn(), advance: vi.fn(),
@@ -39,7 +41,7 @@ describe("skill sound stages", () => {
         casterLocation: () => ({ x: 1, y: 2, z: 3 }), casterMeshClass: reviewedFighterMeshClass, listener: () => [1, 2, 3], nowSeconds: () => 0 },
     });
     const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
-    const showClip = (elapsedSeconds: number, completed = false) => { clockState.clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed }; wiring.update(0); };
+    const showClip = (elapsedSeconds: number) => { clockState.clock = nativeActorClockOf("SpAtk01_1HS_MFighter", elapsedSeconds, 47 / 30); wiring.update(0); };
     const passLastAniDues = () => {
       const schedule = wiring.animation.inspection().schedule;
       if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
@@ -56,7 +58,7 @@ describe("skill sound stages", () => {
     showClip(servedAttackShot167Record.timeSeconds - .01);
     expect(voices).toHaveLength(1);
     showClip(servedAttackShot167Record.timeSeconds);
-    showClip(47 / 30, true);
+    showClip(47 / 30);
     expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
     expect(wiring.sound.inspection().lastCast?.stages.map(fired => fired.trigger)).toEqual(["cast-start", "attack-shot-notify"]);
     wiring.release();
@@ -69,7 +71,7 @@ describe("skill sound stages", () => {
     emit(untargetedPowerStrikeCast);
     await settle();
     showClip(servedAttackShot167Record.timeSeconds);
-    showClip(47 / 30, true);
+    showClip(47 / 30);
     expect(play).not.toHaveBeenCalled();
     expect(voices).toEqual([]);
     expect(wiring.animation.inspection()).toMatchObject({ played: 0, schedule: { status: "gap", reason: "skill-cast-init-refused:target-null" } });
@@ -82,7 +84,7 @@ describe("skill sound stages", () => {
     emit(untargetedPowerStrikeCast);
     await settle();
     showClip(servedAttackShot167Record.timeSeconds);
-    showClip(47 / 30, true);
+    showClip(47 / 30);
     passLastAniDues();
     expect(play).toHaveBeenCalledOnce();
     expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);

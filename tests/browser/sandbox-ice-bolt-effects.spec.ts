@@ -4,7 +4,10 @@ import { resolve } from "node:path";
 import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castAndCaptureHeldFrames, pngBytesOf, type CapturedCastFrame } from "./support/castFrameCapture";
-import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext } from "./support/sandboxCastPicker";
+import {
+  castWaitsOnUnservedFlyingTime, expectUnservedFlyingTimeGapOfFirstCast, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout,
+  servedGreaterMusverenEntityId, servedHitOffsetAgentOfSkill, withContext,
+} from "./support/sandboxCastPicker";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
@@ -23,8 +26,10 @@ const castingActorGaps = [locateEffectTrailFollowUnportedGap, locateEffectCastin
 const shotActorGaps = [locateEffectTrailFollowUnportedGap, locateEffectShotPendingGateUnverifiedGap, skillEffectShotAssociatedTargetsUnportedGap];
 const targetedCastAbsentGaps = [locateEffectProjectileBranchUnportedGap, locateEffectPawnPitchRollUnheldGap];
 
+const iceBoltSkill = { skillId: 1184, level: 1 } as const;
+
 function iceBoltAt(targetId: string) {
-  return { type: "cast-skill", skillId: 1184, level: 1, targetId } as const;
+  return { type: "cast-skill", ...iceBoltSkill, targetId } as const;
 }
 
 async function latestIceBoltCast(page: Page) {
@@ -46,12 +51,19 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`resolves 1184:1, draws el_ice_bolt_ca on the caster before the shot and el_ice_bolt_ta on the Greater Musveren after it, and lists the named gaps at ${label}`,
+    test(`resolves 1184:1, draws el_ice_bolt_ca on the caster before the shot and el_ice_bolt_ta on the Greater Musveren after it, and lists the named gaps, or names the agent FlyingTime the store does not serve, at ${label}`,
       async ({ browser }) => {
         test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
         await withContext(browser, contextOptions, async page => {
           const pageErrors = await openSandboxTab(page);
           const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
+          const servedAgent = await servedHitOffsetAgentOfSkill(page, iceBoltSkill.skillId, iceBoltSkill.level);
+          if (castWaitsOnUnservedFlyingTime(servedAgent)) {
+            await page.evaluate(command => window.__nativeSlice!.dispatch(command), iceBoltAt(greaterMusverenEntityId));
+            await expectUnservedFlyingTimeGapOfFirstCast(page, servedAgent);
+            expect(pageErrors).toEqual([]);
+            return;
+          }
           const [castingFrame, shotFrame] = await castAndCaptureHeldFrames(page, iceBoltAt(greaterMusverenEntityId), [
             { kind: "cast-seconds", castSeconds: castingMomentSeconds, drawnActorObject: castingActorObject },
             { kind: "cast-seconds", castSeconds: shotMomentSeconds, drawnActorObject: shotActorObject },

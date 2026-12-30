@@ -15,6 +15,7 @@ export interface NativeClipPlayback {
   restart(): void;
   pause(): void;
   seek(timeSeconds: number): void;
+  advanceTween(deltaSeconds: number): number;
   advance(deltaSeconds: number): void;
 }
 
@@ -25,6 +26,7 @@ interface NativeChannelWriter {
   readonly keys: readonly IAnimationKey[];
   readonly owner: Record<string, unknown>;
   readonly property: string;
+  readonly drawnValue: NativeKeyValue | null;
   keyCursor: number;
 }
 
@@ -53,7 +55,16 @@ function requireLinearNativeKeys(animation: Animation): readonly IAnimationKey[]
   return keys;
 }
 
-function createNativeChannelWriter(animation: Animation, target: unknown): NativeChannelWriter {
+function cloneKeyValue(value: NativeKeyValue): NativeKeyValue {
+  return typeof value === "number" ? value : value.clone();
+}
+
+function drawnValueToTweenFrom(current: unknown, firstValue: NativeKeyValue, tweensFromDrawnPose: boolean): NativeKeyValue | null {
+  if (!tweensFromDrawnPose || keyValueKind(current) !== keyValueKind(firstValue)) return null;
+  return cloneKeyValue(current as NativeKeyValue);
+}
+
+function createNativeChannelWriter(animation: Animation, target: unknown, tweensFromDrawnPose: boolean): NativeChannelWriter {
   const path = animation.targetPropertyPath;
   let owner = target as Record<string, unknown>;
   for (const segment of path.slice(0, -1)) {
@@ -64,8 +75,9 @@ function createNativeChannelWriter(animation: Animation, target: unknown): Nativ
   const property = path.at(-1);
   if (!property) throw new Error("The native animation has an empty target property.");
   const keys = requireLinearNativeKeys(animation), firstValue = keys[0]!.value as NativeKeyValue;
-  owner[property] = typeof firstValue === "number" ? firstValue : firstValue.clone();
-  return { framesPerSecond: animation.framePerSecond, keys, owner, property, keyCursor: 0 };
+  const drawnValue = drawnValueToTweenFrom(owner[property], firstValue, tweensFromDrawnPose);
+  owner[property] = cloneKeyValue(firstValue);
+  return { framesPerSecond: animation.framePerSecond, keys, owner, property, drawnValue, keyCursor: 0 };
 }
 
 function writeKeyValue(writer: NativeChannelWriter, value: NativeKeyValue): void {
@@ -78,6 +90,14 @@ function writeBlendedValue(writer: NativeChannelWriter, from: NativeKeyValue, to
   if (from instanceof Quaternion) Quaternion.SlerpToRef(from, to as Quaternion, amount, current as Quaternion);
   else if (from instanceof Vector3) Vector3.LerpToRef(from, to as Vector3, amount, current as Vector3);
   else writer.owner[writer.property] = from + ((to as number) - from) * amount;
+}
+
+function writeTweenFrame(writer: NativeChannelWriter, weight: number): void {
+  const firstValue = writer.keys[0]!.value as NativeKeyValue;
+  if (writer.drawnValue === null) return writeKeyValue(writer, firstValue);
+  writeBlendedValue(writer, writer.drawnValue, firstValue, weight);
+  const current = writer.owner[writer.property];
+  if (current instanceof Quaternion) current.normalize();
 }
 
 function writeFrameBetweenKeys(writer: NativeChannelWriter, frame: number): void {
@@ -110,14 +130,20 @@ function writeOneShotFrame(writer: NativeChannelWriter, timeSeconds: number, dur
   writeFrameBetweenKeys(writer, frame);
 }
 
-export function createNativeClipPlayback(group: AnimationGroup, durationSeconds: number, mode: "loop" | "once" = "loop"): NativeClipPlayback {
+export function createNativeClipPlayback(group: AnimationGroup, durationSeconds: number, mode: "loop" | "once" = "loop", tweenSeconds = 0): NativeClipPlayback {
   validateNativeClipDuration(group, durationSeconds);
-  const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target));
-  let elapsed = 0, playing = false;
+  if (!(Number.isFinite(tweenSeconds) && tweenSeconds >= 0)) throw new Error("Native clip tween must be finite and non-negative.");
+  const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target, tweenSeconds > 0));
+  let elapsed = 0, playing = false, tweenRemainingSeconds = tweenSeconds;
   const looping = mode === "loop";
   const completed = () => !looping && elapsed >= durationSeconds;
+  const tweenWeight = () => tweenRemainingSeconds > 0 ? 1 - tweenRemainingSeconds / tweenSeconds : 1;
   const writeFrame = looping ? writeLoopingFrame : writeOneShotFrame;
-  const apply = () => { for (const writer of writers) writeFrame(writer, elapsed, durationSeconds); };
+  const apply = () => {
+    if (tweenRemainingSeconds > 0) { const weight = tweenWeight(); for (const writer of writers) writeTweenFrame(writer, weight); return; }
+    for (const writer of writers) writeFrame(writer, elapsed, durationSeconds);
+  };
+  const endTween = () => { tweenRemainingSeconds = 0; };
   group.stop(); apply();
   return {
     durationSeconds,
@@ -128,13 +154,21 @@ export function createNativeClipPlayback(group: AnimationGroup, durationSeconds:
     get completed() { return completed(); },
     get playing() { return playing; },
     play: () => { if (!completed()) playing = true; },
-    restart: () => { elapsed = 0; playing = true; apply(); },
+    restart: () => { elapsed = 0; playing = true; endTween(); apply(); },
     pause: () => { playing = false; },
     seek(timeSeconds) {
       if (!Number.isFinite(timeSeconds) || timeSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
       elapsed = looping ? timeSeconds : Math.min(timeSeconds, durationSeconds);
       if (completed()) playing = false;
+      endTween(); apply();
+    },
+    advanceTween(deltaSeconds) {
+      if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
+      if (!playing || tweenRemainingSeconds <= 0) return deltaSeconds;
+      const spentSeconds = Math.min(tweenRemainingSeconds, deltaSeconds);
+      tweenRemainingSeconds -= spentSeconds;
       apply();
+      return deltaSeconds - spentSeconds;
     },
     advance(deltaSeconds) {
       if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");

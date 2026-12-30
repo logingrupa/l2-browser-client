@@ -13,11 +13,12 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
 import { servedPowerStrikeMagicType } from "./support/servedSpecialAttackClipFixture";
-import { sandboxCasterContext } from "./support/skillCastCasterFixture";
+import { sandboxCasterContext, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
 import { bareHandedMeleeAttack, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
+import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCases";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle", equipment: { "body-part:7": 7826 } };
@@ -57,7 +58,8 @@ describe("skill cast stages driven by a native character", () => {
     wiring = wireSkillCastAnimation({ casterId: initial.id,
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
-        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) }, clips: hub, ...sandboxCasterContext() });
+        hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) }, clips: hub, ...sandboxCasterContext() });
+    wiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);
     wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   });
   afterEach(() => {
@@ -98,14 +100,16 @@ describe("skill cast stages driven by a native character", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
   });
 
-  it("ends the cast as clip-replaced when another state cuts the skill clip short", async () => {
+  it("keeps the cast running to its slice end without the lost AttackShot when another state cuts the skill clip short (RW-7 q6)", async () => {
     for (const listener of listeners) listener(fixtureCast);
     await settle();
     visual.animation.update(frameSeconds); wiring.update(frameSeconds);
     visual.animation.setState("run");
-    visual.animation.update(frameSeconds); wiring.update(frameSeconds);
     const schedule = wiring.inspection().schedule;
-    expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
-      .toEqual(["init", "clip-replaced"]);
+    if (schedule?.status !== "scheduled") throw new Error("Fixture cast was not scheduled.");
+    for (let castSeconds = frameSeconds; castSeconds <= schedule.aniDuesSeconds.at(-1)! + frameSeconds; castSeconds += frameSeconds) {
+      visual.animation.update(frameSeconds); wiring.update(frameSeconds);
+    }
+    expect(schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice-end"]);
   });
 });

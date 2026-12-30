@@ -5,7 +5,7 @@ import { attackPlayAnimPacing, attackPlayRateSource, clipPacingOfAttackPlayAnim 
 import {
   animationRateReadByGetter, authoredAttackAnimationRateOfFamilyKey, type NativeAnimationRates,
 } from "../../src/assets/native/nativeProfileAnimationRates";
-import { followServedAttackSpeedRate } from "../../src/runtime/attackSpeedRateServerInput";
+import { followServedAttackSpeedRate } from "../../src/runtime/servedSpeedRateServerInputs";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterMeleeAttackReferences } from "./support/nativeAnimationFamiliesFixture";
 import { attackRateAr1 } from "../fixtures/attackRateAr1Fixture";

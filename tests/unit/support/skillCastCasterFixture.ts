@@ -1,6 +1,11 @@
 import type { SkillCastCasterTurn } from "../../../src/animation/skillCastCasterTurn";
+import type { SkillCastHitOffsetAgentRead } from "../../../src/animation/skillCastHitOffset";
 import type { SkillCastAnimationContext } from "../../../src/animation/skillCastAnimationWiring";
 import { localPlayerLastSliceOverrideFlagClear } from "../../../src/assets/native/skillAnimationSelection";
+
+export function servedSkillWithoutHitOffsetAgent(): Promise<SkillCastHitOffsetAgentRead> {
+  return Promise.resolve({ status: "resolved", agent: { status: "no-agent" } });
+}
 
 export function recordedCasterTurn(): { readonly calls: string[]; readonly casterTurn: SkillCastCasterTurn } {
   const calls: string[] = [];

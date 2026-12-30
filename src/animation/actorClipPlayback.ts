@@ -1,4 +1,5 @@
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
+import type { NativeActorClock } from "../assets/native/NativeActor";
 
 export interface ActorClip {
   readonly name: string;
@@ -20,18 +21,12 @@ export interface ActorClipPlayRequest extends ActorClipPacing {
   readonly loop: boolean;
 }
 
-export interface ActorClipClock {
-  readonly clip: string | null;
-  readonly elapsedSeconds: number;
-  readonly completed: boolean;
-}
-
 export const sourcePacedClipPlay: ActorClipPlayRequest = { rate: 1, tweenSeconds: 0, loop: false };
 
 export interface ActorClipPlayer {
   play(clipName: string, request: ActorClipPlayRequest): void;
   readonly previewing: string | null;
-  readonly previewClock: ActorClipClock | null;
+  readonly previewClock: NativeActorClock | null;
   readonly listing: ActorClipListing;
 }
 

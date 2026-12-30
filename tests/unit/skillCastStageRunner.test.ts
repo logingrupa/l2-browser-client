@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { ActorClipClock } from "../../src/animation/actorClipPlayback";
+import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { startSkillCastStages, type SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCases";
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
-import { servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicIceBoltSlices } from "./support/servedIceBoltClipsFixture";
+import { servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicCastClips, servedMMagicIceBoltSlices } from "./support/servedIceBoltClipsFixture";
+import { nativeActorClockOf } from "./support/nativeActorClockFixture";
 import {
   servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedPowerStrikeMagicType, servedSpecialAttackClip,
 } from "./support/servedSpecialAttackClipFixture";
 
 const frameSeconds = 1 / 60;
+const servedClipSeconds = new Map([...servedMMagicCastClips(), servedSpecialAttackClip()].map(clip => [clip.name, clip.durationSeconds]));
 
 interface PlayingSliceClip { readonly clip: string; readonly loop: boolean; readonly durationSeconds: number; tweenSeconds: number; elapsedSeconds: number }
 
@@ -19,26 +22,27 @@ function scheduledPowerStrike(clip = servedSpecialAttackClip(), magicType = serv
 }
 
 function scheduledIceBolt(zeroedSlice: number | null = null): SkillCastSchedule {
-  return scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(zeroedSlice), servedIceBoltHitTimeMilliseconds / 1000, servedIceBoltMagicType);
+  return scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(zeroedSlice), servedIceBoltHitTimeMilliseconds / 1000, servedIceBoltMagicType,
+    castSpeedRateOfCaseRow1177CastSpeed1);
 }
 
 function playingSliceClip(schedule: SkillCastSchedule, slice: number): PlayingSliceClip | null {
   const scheduledSlice = schedule.slices[slice]!;
-  return scheduledSlice.clip === null ? null : { clip: scheduledSlice.clip, loop: scheduledSlice.loop, durationSeconds: scheduledSlice.durationSeconds,
+  return scheduledSlice.clip === null ? null : { clip: scheduledSlice.clip, loop: scheduledSlice.loop, durationSeconds: servedClipSeconds.get(scheduledSlice.clip)!,
     tweenSeconds: scheduledSlice.tweenSeconds, elapsedSeconds: 0 };
 }
 
-function advancePlayingClip(playing: PlayingSliceClip, schedule: SkillCastSchedule, stepSeconds: number): ActorClipClock {
+function advancePlayingClip(playing: PlayingSliceClip, schedule: SkillCastSchedule, stepSeconds: number): NativeActorClock {
   const tweenSpentSeconds = Math.min(playing.tweenSeconds, stepSeconds), advancedSeconds = (stepSeconds - tweenSpentSeconds) * schedule.playRate;
   playing.tweenSeconds -= tweenSpentSeconds;
   const clipDurationSeconds = playing.loop ? Number.POSITIVE_INFINITY : playing.durationSeconds;
   playing.elapsedSeconds = Math.min(clipDurationSeconds, playing.elapsedSeconds + advancedSeconds);
-  return { clip: playing.clip, elapsedSeconds: playing.elapsedSeconds, completed: playing.elapsedSeconds >= clipDurationSeconds };
+  return nativeActorClockOf(playing.clip, playing.elapsedSeconds, playing.durationSeconds, playing.loop ? "loop" : "once");
 }
 
 function runFrames(schedule: SkillCastSchedule, hasTarget: boolean, stepSeconds = frameSeconds, magicType = servedPowerStrikeMagicType) {
-  const runner = startSkillCastStages(schedule, hasTarget, magicType), frames: { clock: ActorClipClock | null; fresh: readonly SkillCastStageTransition[] }[] = [];
-  let playing = playingSliceClip(schedule, 0), clock: ActorClipClock | null = null;
+  const runner = startSkillCastStages(schedule, hasTarget, magicType), frames: { clock: NativeActorClock | null; fresh: readonly SkillCastStageTransition[] }[] = [];
+  let playing = playingSliceClip(schedule, 0), clock: NativeActorClock | null = null;
   for (let frame = 1; !runner.ended && frame < 600; frame += 1) {
     if (playing !== null) clock = advancePlayingClip(playing, schedule, stepSeconds);
     const fresh = runner.observe(clock, stepSeconds);
@@ -123,6 +127,16 @@ describe("skill cast stage runner of one slice", () => {
     expect(runner.transitions.flatMap(transition => transition.kind === "shot" ? [transition.pending] : [])).toEqual([1]);
   });
 
+  it("finalizes the AttackShot crossed by the update in which the once clip completes, and none for a clip first seen completed (q6)", () => {
+    const schedule = scheduledPowerStrike(), clip = servedSpecialAttackClip(), runner = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
+    runner.observe(nativeActorClockOf(clip.name, servedAttackShot167Record.timeSeconds / 2, clip.durationSeconds), frameSeconds);
+    const completingClock = nativeActorClockOf(clip.name, clip.durationSeconds, clip.durationSeconds);
+    expect(completingClock.playing).toBe(false);
+    expect(kindsOf(runner.observe(completingClock, frameSeconds))).toEqual(["shot"]);
+    const firstSeenCompleted = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
+    expect(firstSeenCompleted.observe(completingClock, frameSeconds)).toEqual([]);
+  });
+
   it("plays a MagicType 13 slice at rate 1.0, so its AttackShot follows the clip, and still ends after AniDues on the MagicSpeed divisor of the untraced flexIndex<0 path", () => {
     const schedule = scheduledPowerStrike(servedSpecialAttackClip(), fixedRateMagicType), { runner } = runFrames(schedule, true);
     const clipShotSeconds = schedule.tweenSeconds + servedAttackShot167Record.timeSeconds / schedule.playRate;
@@ -152,24 +166,14 @@ describe("skill cast stage runner of one slice", () => {
     expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
   });
 
-  it("ends a cast whose clip was replaced or cut short once and fires nothing after it", () => {
-    const schedule = scheduledPowerStrike(), replaced = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
-    expect(replaced.observe({ clip: "Wait_1HS_MFighter", elapsedSeconds: 0, completed: false }, frameSeconds))
-      .toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);
-    expect(replaced.observe({ clip: "SpAtk01_1HS_MFighter", elapsedSeconds: 1, completed: false }, frameSeconds)).toEqual([]);
-    const cutShort = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
-    expect(cutShort.observe(null, frameSeconds)).toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);
-    expect(cutShort.ended).toBe(true);
-  });
-
   it("ends a running cast once at its cast seconds on a stop, then fires no shot and admits no second stop", () => {
     const schedule = scheduledPowerStrike(), runner = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
-    runner.observe({ clip: "SpAtk01_1HS_MFighter", elapsedSeconds: .1, completed: false }, .5);
+    runner.observe(nativeActorClockOf("SpAtk01_1HS_MFighter", .1, 47 / 30), .5);
     expect(runner.stop("native-action-stop")).toEqual({ kind: "ended", atSeconds: .5, reason: "native-action-stop",
       effectEntries: "destroyed-by-magic-stop" });
     expect(runner.stop("superseded")).toBeNull();
     expect(runner.castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
-    expect(runner.observe({ clip: "SpAtk01_1HS_MFighter", elapsedSeconds: servedAttackShot167Record.timeSeconds, completed: false }, 1)).toEqual([]);
+    expect(runner.observe(nativeActorClockOf("SpAtk01_1HS_MFighter", servedAttackShot167Record.timeSeconds, 47 / 30), 1)).toEqual([]);
     expect(kindsOf(runner.transitions)).toEqual(["init", "ended"]);
     const superseded = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
     expect(superseded.stop("superseded")).toEqual({ kind: "ended", atSeconds: 0, reason: "superseded", effectEntries: "superseding-cast-magic-stop-unported" });
@@ -197,13 +201,5 @@ describe("skill cast stage runner of the f token slices", () => {
     expect(kindsOf(runner.transitions)).toEqual(["init", "slice:CastEnd_MMagic", "slice:MagicThrow_MMagic", "shot", "ended"]);
     expect(atSecondsOf(runner.transitions, "slice:CastEnd_MMagic")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
     expect(atSecondsOf(runner.transitions, "slice:CastEnd_MMagic")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
-  });
-
-  it("ends the cast as clip-replaced when the looped CastEnd slice is replaced", () => {
-    const schedule = scheduledIceBolt(), runner = startSkillCastStages(schedule, true, servedIceBoltMagicType);
-    runner.observe({ clip: "CastMid_MMagic", elapsedSeconds: 1.8, completed: false }, schedule.aniDuesSeconds[0]! + frameSeconds);
-    expect(runner.observe({ clip: "Wait_Hand_MMagic", elapsedSeconds: 0, completed: false }, frameSeconds))
-      .toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);
-    expect(kindsOf(runner.transitions)).toEqual(["init", "slice:CastEnd_MMagic", "ended"]);
   });
 });

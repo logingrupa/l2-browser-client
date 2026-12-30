@@ -7,14 +7,17 @@ import {
   overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationLastSliceOverride, type SkillAnimationSelection, type SkillAnimationSlice,
 } from "../assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
+import { skillEffectDispatchPathGaps } from "../effects/castSkillIndex";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
 import type { ActorClip, ActorClipListing, ActorClipPlayRequest } from "./actorClipPlayback";
+import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import { skillCastTurnAimOf, type SkillCastCasterTurn } from "./skillCastCasterTurn";
+import type { SkillCastHitOffsetAgent, SkillCastHitOffsetAgentRead } from "./skillCastHitOffset";
 import {
-  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillHitTimeNegativeRefusal, skillMagicTypeOfCastStyle,
-  type SkillCastSchedule, type SkillCastScheduleRead,
+  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillHitTimeNegativeRefusal,
+  skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastScheduleRead,
 } from "./skillCastSchedule";
 import { skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type SkillCastClockStop } from "./skillCastClockStop";
 import { magicStopWaitPoseBlendGapOf, magicStopWaitRequestClipsOf, type MagicStopWaitRequestClip } from "./skillCastMagicStopWaitRequest";
@@ -25,7 +28,7 @@ export interface SkillCastAnimationContext {
   readonly casterId: string;
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
-  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "handnessOfItem">;
+  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "hitOffsetAgentOfSkill" | "handnessOfItem">;
   readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
   readonly casterTurn: SkillCastCasterTurn;
   readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
@@ -43,13 +46,18 @@ export interface SkillCastAnimationInspection {
   readonly token: string | null;
   readonly selection: SkillAnimationSelection | null;
   readonly schedule: SkillCastScheduleInspection | null;
+  readonly castSpeedRate: number | null;
 }
 
 export type SkillCastStageNotice =
   | { readonly event: SkillCastEvent; readonly transition: SkillCastStageTransition }
   | { readonly event: SkillCastEvent; readonly stagesUnavailable: string };
 
-type SkillCastInit = { readonly status: "ready"; readonly magicType: number } | { readonly status: "refused"; readonly reason: string };
+type SkillCastInit =
+  | { readonly status: "ready"; readonly magicType: number; readonly castSpeedRate: number | null; readonly hitOffsetAgent: SkillCastHitOffsetAgent }
+  | { readonly status: "refused"; readonly reason: string };
+
+type ReadySkillCastInit = Extract<SkillCastInit, { status: "ready" }>;
 
 type SkillCastSelectionRead = { readonly token: string | null; readonly selection: SkillAnimationSelection; readonly init: SkillCastInit;
   readonly magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[] };
@@ -81,6 +89,7 @@ export interface SkillCastAnimationWiring {
   clockStep(frameSeconds: number): number;
   clockStopReached(): boolean;
   followSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">): () => void;
+  setServedCastSpeedRate(served: unknown): void;
   stopNativeAction(): void;
   release(): void;
 }
@@ -89,13 +98,15 @@ function failureText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
-function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead): SkillCastInit {
+function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead, hitOffsetAgent: SkillCastHitOffsetAgentRead, castSpeedRate: number | null): SkillCastInit {
   if (event.hitTimeMilliseconds < 0) return { status: "refused", reason: skillHitTimeNegativeRefusal };
   if (castStyle.status === "unresolved") return { status: "refused", reason: castStyle.reason };
-  const magicType = skillMagicTypeOfCastStyle(castStyle.magicType);
+  if (hitOffsetAgent.status === "unresolved") return { status: "refused", reason: hitOffsetAgent.reason };
+  const magicType = skillMagicTypeOfCastStyle(castStyle.magicType, hitOffsetAgent.agent);
   if (magicType.status === "refused") return magicType;
-  const targetRefusal = skillCastInitRefusal(magicType.magicType, event.targetId !== undefined);
-  return targetRefusal === null ? { status: "ready", magicType: magicType.magicType } : { status: "refused", reason: targetRefusal };
+  const refusal = skillCastInitRefusal(magicType.magicType, event.targetId !== undefined, castSpeedRate);
+  return refusal === null ? { status: "ready", magicType: magicType.magicType, castSpeedRate, hitOffsetAgent: hitOffsetAgent.agent }
+    : { status: "refused", reason: refusal };
 }
 
 function playRequestOfSlice(schedule: SkillCastSchedule, sliceIndex: number): ActorClipPlayRequest {
@@ -111,30 +122,32 @@ function listedSlice(slice: SkillAnimationSlice, listing: ActorClipListing): Ski
 
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
   let casts = 0, played = 0, selectionGeneration = 0, released = false, active: ActiveSkillCast | null = null, clockStop: SkillCastClockStop | null = null;
-  let loadingSelection: SkillCastEvent | null = null;
+  let loadingSelection: SkillCastEvent | null = null, castSpeedRate: number | null = null;
   const stageListeners = new Set<(notice: SkillCastStageNotice) => void>();
   const announce = (notice: SkillCastStageNotice) => { for (const listener of [...stageListeners]) listener(notice); };
   const announceStages = (event: SkillCastEvent, transitions: readonly SkillCastStageTransition[]) => {
     for (const transition of transitions) announce({ event, transition });
   };
-  let latest: Omit<SkillCastAnimationInspection, "casts" | "played" | "schedule"> = { skill: null, token: null, selection: null };
+  let latest: Omit<SkillCastAnimationInspection, "casts" | "played" | "schedule" | "castSpeedRate"> = { skill: null, token: null, selection: null };
   let latestSchedule: SkillCastScheduleInspection | null = null;
   const casterFamilies = animationFamilyClipsOrUnavailableReason(memoizedAnimationFamilyClipsOrFailure(context.casterPackage), "skill-anim");
-  const selectionOf = async (event: SkillCastEvent): Promise<SkillCastSelectionRead> => {
-    const [castStyle, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
-      context.tables.animationTokenOfSkill(event.skillId, event.level), resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem, "player")]);
-    const init = castInitOf(event, castStyle);
+  const selectionOf = async (event: SkillCastEvent, castSpeedRateAtCast: number | null): Promise<SkillCastSelectionRead> => {
+    const [castStyle, hitOffsetAgent, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
+      context.tables.hitOffsetAgentOfSkill(event.skillId, event.level), context.tables.animationTokenOfSkill(event.skillId, event.level),
+      resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem, "player")]);
+    const init = castInitOf(event, castStyle, hitOffsetAgent, castSpeedRateAtCast);
     if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, init, magicStopWaitRequestClips: [] };
     const loadedFamilies = casterFamilies();
     if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies }, init, magicStopWaitRequestClips: [] };
     return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies), init,
       magicStopWaitRequestClips: weaponType.status === "resolved" ? magicStopWaitRequestClipsOf(weaponType.weaponType, loadedFamilies) : [] };
   };
-  const scheduleOf = (event: SkillCastEvent, selection: SelectedSkillAnimation, magicType: number): SkillCastScheduleRead => {
+  const scheduleOf = (event: SkillCastEvent, selection: SelectedSkillAnimation, init: ReadySkillCastInit): SkillCastScheduleRead => {
     const listing = context.clips.actorClipListing(event.casterId);
     if (listing === null) return { status: "gap", reason: "skill-anim-caster-clips-unlisted" };
     const slices = overrideLastSkillAnimationSlice(selection.slices, context.casterLastSliceOverride).map(slice => listedSlice(slice, listing));
-    return scheduleSkillCast({ slices, flexibleSlice: selection.flexibleSlice }, event.hitTimeMilliseconds / 1000, magicType);
+    return scheduleSkillCast({ slices, flexibleSlice: selection.flexibleSlice }, { hitTimeSeconds: event.hitTimeMilliseconds / 1000, magicType: init.magicType,
+      castSpeedRate: init.castSpeedRate, hitOffsetAgent: init.hitOffsetAgent });
   };
   const playSlice = (event: SkillCastEvent, schedule: SkillCastSchedule, sliceIndex: number): string | null => {
     const clip = schedule.slices[sliceIndex]!.clip;
@@ -142,16 +155,17 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const refusal = context.clips.play(event.casterId, clip, playRequestOfSlice(schedule, sliceIndex));
     return refusal === null ? null : `skill-anim-play-refused:${refusal}`;
   };
-  const play = (event: SkillCastEvent, selection: SelectedSkillAnimation, magicType: number,
+  const play = (event: SkillCastEvent, selection: SelectedSkillAnimation, init: ReadySkillCastInit,
     magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[]): SkillCastPlayOutcome => {
-    const read = scheduleOf(event, selection, magicType);
+    const { magicType } = init, read = scheduleOf(event, selection, init);
     if (read.status === "gap") { latestSchedule = read; return { status: "unscheduled", reason: read.reason }; }
     const refusal = playSlice(event, read.schedule, 0);
     if (refusal !== null) return { status: "refused", reason: refusal };
     played += 1;
     const runner = startSkillCastStages(read.schedule, event.targetId !== undefined, magicType);
     const turnAim = skillCastTurnAimOf(magicType, event.targetId);
-    const gaps = [...skillCastScheduleGaps, ...skillCastNativeActionStopGaps, ...turnAim.gap === null ? [] : [turnAim.gap]];
+    const gaps = [...skillCastScheduleGaps, ...skillEffectDispatchPathGaps, ...init.castSpeedRate === null ? [skillCastSpeedRateUnservedGap] : [],
+      ...skillCastNativeActionStopGaps, ...turnAim.gap === null ? [] : [turnAim.gap]];
     active = { cast: played, event, schedule: read.schedule, runner, magicStopWaitRequestClips, scheduleGaps: gaps,
       playingClip: read.schedule.slices[0]!.clip };
     context.casterTurn.start(turnAim.targetEntityId);
@@ -188,17 +202,18 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   };
   const outcomeOf = (event: SkillCastEvent, { selection, init, magicStopWaitRequestClips }: SkillCastSelectionRead): SkillCastPlayOutcome => {
     if (init.status === "refused") return refuseInit(init.reason);
-    return selection.status === "selected" ? play(event, selection, init.magicType, magicStopWaitRequestClips) : { status: "unscheduled", reason: selection.reason };
+    return selection.status === "selected" ? play(event, selection, init, magicStopWaitRequestClips) : { status: "unscheduled", reason: selection.reason };
   };
   const present = (event: SkillCastEvent) => {
     casts += 1;
     const generation = ++selectionGeneration, skill = `${event.skillId}:${event.level}`, castIsStale = () => released || generation !== selectionGeneration;
+    const castSpeedRateAtCast = castSpeedRate;
     stopActiveCast("superseded");
     active = null;
     loadingSelection = event;
     latest = { skill, token: null, selection: null };
     latestSchedule = null;
-    void selectionOf(event).then(read => {
+    void selectionOf(event, castSpeedRateAtCast).then(read => {
       if (castIsStale()) return;
       loadingSelection = null;
       const outcome = outcomeOf(event, read);
@@ -213,7 +228,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     });
   };
   return {
-    inspection: () => ({ casts, played, ...latest, schedule: latestSchedule }),
+    inspection: () => ({ casts, played, ...latest, schedule: latestSchedule, castSpeedRate }),
     subscribeStages(listener) { stageListeners.add(listener); return () => { stageListeners.delete(listener); }; },
     update(elapsedSeconds) {
       if (released || active === null) return;
@@ -239,6 +254,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     followSkillCasts: adapter => adapter.subscribe(event => {
       if (!released && event.type === "skill-cast" && event.casterId === context.casterId) present(event);
     }),
+    setServedCastSpeedRate(served) { castSpeedRate = requireServedPawnSpeedRate("castSpeedRate", served); },
     stopNativeAction() {
       if (released) return;
       stopActiveCast("native-action-stop");
