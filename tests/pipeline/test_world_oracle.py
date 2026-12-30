@@ -332,13 +332,13 @@ class CommittedWorldOracleTests(unittest.TestCase):
                           sum(chunk['bsp']['nodeCount'] for chunk in tile['chunks'] if chunk['bsp'] is not None)), (4183, 3994))
         self.assertEqual([chunk['chunkId'] for chunk in tile['chunks'] if chunk['bsp'] is None], ['chunk-2-3', 'chunk-3-3'])
         self.assertEqual((self.oracle['sky']['manifestSha256'][:8], len(self.oracle['sky']['files']), self.oracle['environment']['manifestSha256'][:8]),
-                         ('640baef0', 93, '40416299'))
+                         ('640baef0', 93, '3cb3d153'))
         self.assertEqual((self.oracle['movers']['manifestSha256'][:8], len(self.oracle['movers']['moverIds']), self.oracle['movers']['modelIds']),
-                         ('dac72908', 8, ['interlude:l2fortress_02_s.Fort02_indoor', 'interlude:l2fortress_02_s.fort02_wall_door']))
+                         ('3dbc07b0', 8, ['interlude:l2fortress_02_s.Fort02_indoor', 'interlude:l2fortress_02_s.fort02_wall_door']))
         self.assertEqual([(record['kind'], record['manifestSha256'][:8], record['manifestBytes'], record['pinnedFileCount'], record['pinnedFileBytes'])
                           for record in self.oracle['worldAudio']],
-                         [('native-map-ambience', '7610eb3b', 553992, 106, 21664812), ('native-map-music', 'fdf8f738', 23022, 18, 19414492),
-                          ('native-tile-placement-audio', '84a72587', 105816, 15, 244646)])
+                         [('native-map-ambience', 'a9040a3d', 545194, 106, 21664812), ('native-map-music', 'fdf8f738', 23022, 18, 19414492),
+                          ('native-tile-placement-audio', '21b1a81e', 157556, 15, 244646)])
 
     def test_the_committed_oracle_holds_no_long_encoded_run_outside_hash_fields(self):
         for field_name, value in string_fields(self.oracle):

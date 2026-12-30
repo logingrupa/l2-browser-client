@@ -1,16 +1,16 @@
 {
-  "catalogSha256": "2b10040c85badbab9ad0dbc805e9150075282d617da4f1f44e5a85014d20dce9",
+  "catalogSha256": "293b597ad9743c0ac25ef81b3c1f8318f1382e3b409d6b00d51b17df99f672e4",
   "environment": {
     "files": [
       {
-        "bytes": 3984,
+        "bytes": 4098,
         "path": "conversion-manifest.json",
-        "sha256": "9a6724b9ab28189a99773c3df293720c35c0ec35a64a82bb81c2b735622d3982"
+        "sha256": "d78444fd071daa56ebbe3fbe279ca3c5f49f1f1f40abc4b9467ae5fdc8d31b62"
       },
       {
         "bytes": 1691,
         "path": "manifest.json",
-        "sha256": "40416299fc42bee3dbfffa5c6497c9dd751eea44619c17bf0cdadbf9679ac4af"
+        "sha256": "3cb3d1537dbc3264305f682419bb5414fea5605d4b747b68b2ff7beb84651e47"
       },
       {
         "bytes": 696423,
@@ -18,10 +18,10 @@
         "sha256": "d6b16fa120e80142963240d3335d66cdbd21fac780fd6e67bb18f1ec745351a4"
       }
     ],
-    "manifestSha256": "40416299fc42bee3dbfffa5c6497c9dd751eea44619c17bf0cdadbf9679ac4af"
+    "manifestSha256": "3cb3d1537dbc3264305f682419bb5414fea5605d4b747b68b2ff7beb84651e47"
   },
   "movers": {
-    "manifestSha256": "dac729085da21907cbd141012f51c77a858b5b9732665eda6ea92766ea17163f",
+    "manifestSha256": "3dbc07b0f79a93d117b4676fb7ecf3a2a384cca2c3bd2d7cda5b7258459a12dd",
     "modelIds": [
       "interlude:l2fortress_02_s.Fort02_indoor",
       "interlude:l2fortress_02_s.fort02_wall_door"
@@ -657,8 +657,8 @@
   "worldAudio": [
     {
       "kind": "native-map-ambience",
-      "manifestBytes": 553992,
-      "manifestSha256": "7610eb3b51dbe3f1923264a2666d59dc3627512cf0f5126841102de69efe69c8",
+      "manifestBytes": 545194,
+      "manifestSha256": "a9040a3d06367939ac9835acd892f183d08b3b919b68c37866c58e68a88674fe",
       "pinnedFileBytes": 21664812,
       "pinnedFileCount": 106
     },
@@ -671,8 +671,8 @@
     },
     {
       "kind": "native-tile-placement-audio",
-      "manifestBytes": 105816,
-      "manifestSha256": "84a725873383efd13938de5707417c7bfe84b68bfc70af5925db8f95b509bde1",
+      "manifestBytes": 157556,
+      "manifestSha256": "21b1a81eab36ecd3865357b08bffc97f96cd228b90ec382fc8fded3825299ae9",
       "pinnedFileBytes": 244646,
       "pinnedFileCount": 15
     }

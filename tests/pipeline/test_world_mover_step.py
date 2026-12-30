@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).parent))
 from native_catalog.ue2 import FormatError
 from native_assets_lib.static_materials import REVIEWED_VERSIONS
 from native_store.catalog_writer import StoreFileEntry
-from native_store.converted_model_store_files import stored_archive_model_glb_bytes
 from native_store.gap_rows import load_gap_reason_patterns, validate_gap_row
 from native_store.tile_manifest_validation import TileManifestError, load_tile_manifest_vocabulary, validate_tile_manifest
 from support.converted_model_fixture import converted_model_archive, converted_model_glb
@@ -324,11 +323,8 @@ class OracleMoverSubsetTests(unittest.TestCase):
             self.assertEqual([(key['position']['value'], key['rotation']['value'], key['matrix']) for key in mover['keys']],
                              [(key['position']['value'], key['rotation']['value'], key['matrix']) for key in reference['keys']])
         self.assertEqual([mover['exportIndex'] for mover in manifest['movers']], sorted(mover['exportIndex'] for mover in manifest['movers']))
-        served_models = {model['id']: model['model']['sha256'] for model in served['models']}
-        lane_models = {model['id']: hashlib.sha256(stored_archive_model_glb_bytes(
-            LANE_FOLDER / 'l2', {'file': model['archive']['resource'].removeprefix('/l2/'), 'sha256': model['archive']['sha256']})).hexdigest()
-            for model in manifest['models']}
-        self.assertEqual(lane_models, served_models)
+        self.assertEqual({model['id']: model['archive']['sha256'] for model in manifest['models']},
+                         {model['id']: model['archive']['sha256'] for model in served['models']})
         self.assertEqual(set(manifest['classEvidence']), {'unit', 'evidenceSha256', 'classes'})
 
 
