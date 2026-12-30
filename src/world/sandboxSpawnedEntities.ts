@@ -1,3 +1,4 @@
+import { sourcedNpcAttackSpeedRate } from "./acisNpcAttackSpeedRates";
 import { leftHandEquipmentSlot, rightHandEquipmentSlot } from "./handEquipmentSlots";
 import { commandRejectedEvent, isLineageIdentifier } from "./sandboxCommands";
 import type { WorldPosition } from "./sourceFrame";
@@ -36,6 +37,11 @@ function npcHandEquipment(command: SpawnNpcCommand): { readonly equipment?: Read
   return handItems.length === 0 ? {} : { equipment: Object.freeze(Object.fromEntries(handItems)) };
 }
 
+function npcServedAttackSpeedRate(npcId: number): { readonly attackSpeedRate?: number } {
+  const sourced = sourcedNpcAttackSpeedRate(npcId);
+  return sourced === null ? {} : { attackSpeedRate: sourced.attackSpeedRate };
+}
+
 export function createSpawnedNpcEntity(command: SpawnNpcCommand, spawnSequence: number, position: WorldPosition, servedName: string | null): WorldEntity {
   return Object.freeze({
     id: `npc-${command.npcId}-${spawnSequence}`,
@@ -49,6 +55,7 @@ export function createSpawnedNpcEntity(command: SpawnNpcCommand, spawnSequence: 
     animation: "idle",
     ...npcHandEquipment(command),
     ...spawnedLocomotion(command),
+    ...npcServedAttackSpeedRate(command.npcId),
   });
 }
 
