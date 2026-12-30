@@ -2,7 +2,7 @@ import type { NativeActorClock } from "../assets/native/NativeActor";
 import { createClipCueCursor } from "../audio/clipCueCursor";
 import type { SkillCastAttackShot, SkillCastSchedule } from "./skillCastSchedule";
 
-export type SkillCastStopReason = "superseded" | "native-action-stop";
+export type SkillCastStopReason = "superseded" | "native-action-stop" | "magic-cancel";
 
 export type SkillCastStageTransition =
   | { readonly kind: "init"; readonly atSeconds: number; readonly shotTimeSeconds: number; readonly magicType: number }
@@ -10,7 +10,8 @@ export type SkillCastStageTransition =
   | { readonly kind: "shot"; readonly atSeconds: number; readonly clipSeconds: number; readonly notifyClipSeconds: number; readonly pending: 1 | 2 }
   | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "slice-end"; readonly effectEntries: "released-to-lifespan-or-auto-destroy" }
   | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "superseded"; readonly effectEntries: "superseding-cast-magic-stop-unported" }
-  | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "native-action-stop"; readonly effectEntries: "destroyed-by-magic-stop" };
+  | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "native-action-stop"; readonly effectEntries: "destroyed-by-magic-stop" }
+  | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "magic-cancel"; readonly effectEntries: "destroyed-by-magic-cancel" };
 
 export interface SkillCastStageRunner {
   readonly transitions: readonly SkillCastStageTransition[];
@@ -23,6 +24,7 @@ export interface SkillCastStageRunner {
 
 function stoppedTransitionOf(reason: SkillCastStopReason, atSeconds: number): SkillCastStageTransition {
   if (reason === "superseded") return { kind: "ended", atSeconds, reason, effectEntries: "superseding-cast-magic-stop-unported" };
+  if (reason === "magic-cancel") return { kind: "ended", atSeconds, reason, effectEntries: "destroyed-by-magic-cancel" };
   return { kind: "ended", atSeconds, reason, effectEntries: "destroyed-by-magic-stop" };
 }
 

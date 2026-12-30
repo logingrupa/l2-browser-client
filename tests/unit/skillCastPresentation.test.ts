@@ -145,6 +145,21 @@ describe("skill cast presentation", () => {
     expect(presentation.effectsInspection().liveActors).toBe(0);
   });
 
+  it("destroys the referenced EffectActor at a magic cancel through the +0x55c loop at 0x10512a17 (rea-deliveries/20261230-cast-stop-rw6 q5, cases.json Power Strike cancel at 700 ms destroyedInStop)", async () => {
+    const { presentation, lastCast } = presentedSkill(7, 2, [casterStage(actorObject)]);
+    const cast = castOf(7, 2);
+    await presentation.present(cast);
+    presentation.observeStage({ event: cast, transition: initTransition });
+    await flushLoads();
+    const gapsBeforeCancel = lastCast().gaps;
+    presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .7, reason: "magic-cancel", effectEntries: "destroyed-by-magic-cancel" } });
+    expect(lastCast()).toMatchObject({ status: "placed", actors: [{ actorObject, status: "destroyed", end: "magic-cancel" }], effectActorReferences: [] });
+    expect(lastCast().gaps).toEqual(gapsBeforeCancel);
+    expect(lastCast().gaps.some(gap => gap.startsWith("skill-effect-magic-cancel-unwired"))).toBe(false);
+    presentation.advance(1 / 60);
+    expect(presentation.effectsInspection().liveActors).toBe(0);
+  });
+
   it("lists a bone-attached LocateEffect actor as not drawn under its unported attach method and spawns nothing at the init stage", async () => {
     const { presentation, lastCast, playbackRootsInScene } = presentedSkill(17, 1, [casterStage(actorObject, attachOnRightHand)]);
     const cast = castOf(17, 1, "npc-1");
