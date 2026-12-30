@@ -18,12 +18,12 @@ export interface PawnMovementAnimationRates {
   readonly poseTransition: PawnAnimationRate;
 }
 
-interface RateFactor {
+export interface PawnAnimationRateFactor {
   readonly input: string;
   readonly value: number | null;
 }
 
-function productOfServedFactors(factors: readonly RateFactor[]): PawnAnimationRate {
+function productOfServedFactors(factors: readonly PawnAnimationRateFactor[]): PawnAnimationRate {
   const missingInputs = factors.flatMap(factor => factor.value === null ? [factor.input] : []);
   const servedValues = factors.flatMap(factor => factor.value === null ? [] : [factor.value]);
   if (missingInputs.length > 0) return { status: "unserved", missingInputs };
@@ -35,15 +35,17 @@ interface AuthoredMovementAnimationRates {
   readonly walk: number | null;
 }
 
-function getterRateFactor(input: string, authoredRate: number | null): RateFactor {
+function getterRateFactor(input: string, authoredRate: number | null): PawnAnimationRateFactor {
   return { input, value: authoredRate === null ? null : animationRateReadByGetter(authoredRate) };
 }
 
-export function pawnMovementAnimationRates(moveMultiplier: number | null, authored: AuthoredMovementAnimationRates): PawnMovementAnimationRates {
-  const movement: RateFactor = { input: moveMultiplierUnservedGap.name, value: moveMultiplier };
+export function pawnMovementAnimationRates(moveMultiplier: number | null, authored: AuthoredMovementAnimationRates,
+  npcSpeed: PawnAnimationRateFactor | null): PawnMovementAnimationRates {
+  const movement: PawnAnimationRateFactor = { input: moveMultiplierUnservedGap.name, value: moveMultiplier };
+  const npcSpeedFactors = npcSpeed === null ? [] : [npcSpeed];
   return {
-    run: productOfServedFactors([getterRateFactor(runAnimRateUnservedGap.name, authored.run), movement]),
-    walk: productOfServedFactors([getterRateFactor(walkAnimRateUnservedGap.name, authored.walk), movement]),
+    run: productOfServedFactors([getterRateFactor(runAnimRateUnservedGap.name, authored.run), ...npcSpeedFactors, movement]),
+    walk: productOfServedFactors([getterRateFactor(walkAnimRateUnservedGap.name, authored.walk), ...npcSpeedFactors, movement]),
     wait: productOfServedFactors([movement]),
     turn: productOfServedFactors([movement]),
     poseTransition: productOfServedFactors([movement]),

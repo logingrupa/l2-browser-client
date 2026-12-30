@@ -2,27 +2,36 @@ import {
   createPawnLocomotionAnimation, type PawnAnimationFamiliesOrFailure, type PawnLocomotionAnimation, type PawnLocomotionAnimationInspection,
 } from "../animation/pawnLocomotionAnimation";
 import { requireServedPawnSpeedRate } from "../animation/servedPawnSpeedRate";
-import { npcMoveWhileDeadUntracedGap, spawnedPawnHandlerStopsUnportedGap } from "../animation/pawnWaitTypeNamedGaps";
+import { npcDeadTeleportFallUnportedGap, spawnedPawnHandlerStopsUnportedGap } from "../animation/pawnWaitTypeNamedGaps";
 import {
-  charInfoRunByteUntracedGap, npcAnimationFamiliesUnservedNamedGap, spawnedPawnMoveRecordUnservedGap, type PawnLocomotionNamedGap,
+  characterSpawnMoveTypeUnservedGap, npcAnimationFamiliesUnservedNamedGap, npcAttackProcessUnportedGap, npcSpawnMoveTypeUnservedGap,
+  spawnedPawnMoveRecordUnservedGap, type PawnLocomotionNamedGap,
 } from "../animation/pawnLocomotionNamedGaps";
-import type { SpawnedPawnAnimationInputs } from "../assets/native/NativeCharacterVisual";
+import type { PawnMovementInputs, SpawnedPawnAnimationInputs } from "../assets/native/NativeCharacterVisual";
+import type { NpcSpeedOfNpc, NpcSpeedRead } from "../assets/native/npcgrpNpcSpeed";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
-import type { WorldEvent } from "../world/worldTypes";
+import type { LocomotionMode, WorldEvent } from "../world/worldTypes";
 import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimType, type EquippedWeaponAnimTypeFollower } from "./equippedWeaponAnimTypeFollower";
 import { followPawnLocomotionServerInputs, type PawnHandlerStops } from "./pawnLocomotionServerInputs";
+import { failureText } from "./settledTasks";
 
-export const spawnedPawnWeaponTypeFailedReason = "spawned-pawn-weapon-type-failed";
+const spawnedPawnWeaponTypeFailedReason = "spawned-pawn-weapon-type-failed";
+const spawnedNpcSpeedFailedReason = "spawned-npc-speed-failed";
+const spawnedNpcIdAbsentReason = "spawned-npc-id-absent";
 
 export type SpawnedPawnKind = "character" | "npc";
+
+export type SpawnedPawnNpcSpeed = NpcSpeedRead | { readonly status: "unread" } | { readonly status: "player-pawn" };
 
 export interface SpawnedPawnLocomotionInspection {
   readonly entityId: string;
   readonly pawn: SpawnedPawnKind;
   readonly weaponType: WeaponAnimTypeRead | null;
+  readonly gait: LocomotionMode | null;
+  readonly npcSpeed: SpawnedPawnNpcSpeed;
   readonly locomotion: PawnLocomotionAnimationInspection | null;
   readonly namedGaps: readonly PawnLocomotionNamedGap[];
 }
@@ -36,6 +45,7 @@ export interface SpawnedPawnLocomotionOptions {
   readonly adapter: Pick<GameWorldAdapter, "subscribe">;
   readonly initialSpawns: readonly SpawnEvent[];
   readonly handnessOfItem: WeaponHandnessOfItem;
+  readonly npcSpeedOfNpc: NpcSpeedOfNpc;
   readonly runStartOf: (entityId: string) => PawnRunStart;
 }
 
@@ -48,6 +58,8 @@ interface SpawnedPawn {
   readonly weaponType: EquippedWeaponAnimTypeFollower;
   readonly releases: readonly (() => void)[];
   readonly waitPoseInputsBeforeModelLoad: WaitPoseInputBeforeModelLoad[];
+  gait: LocomotionMode | null;
+  npcSpeed: SpawnedPawnNpcSpeed;
   combatStance: boolean;
   moveMultiplier: number | null;
   families: PawnAnimationFamiliesOrFailure | null;
@@ -57,20 +69,26 @@ interface SpawnedPawn {
 const spawnedPawnHandlerStopsUnported: PawnHandlerStops = { stopMove() {}, stopNativeAction() {} };
 
 function pawnKindNamedGaps(spawned: SpawnedPawn): readonly PawnLocomotionNamedGap[] {
-  if (spawned.pawn === "character") return [charInfoRunByteUntracedGap];
+  if (spawned.pawn === "character") return spawned.gait === null ? [characterSpawnMoveTypeUnservedGap] : [];
   const familiesUnserved = spawned.families !== null && typeof spawned.families() === "string";
-  return [...(familiesUnserved ? [npcAnimationFamiliesUnservedNamedGap] : []), npcMoveWhileDeadUntracedGap];
+  return [...(familiesUnserved ? [npcAnimationFamiliesUnservedNamedGap] : []), ...(spawned.gait === null ? [npcSpawnMoveTypeUnservedGap] : []),
+    npcAttackProcessUnportedGap, npcDeadTeleportFallUnportedGap];
 }
 
 function inspectSpawnedPawn(entityId: string, spawned: SpawnedPawn): SpawnedPawnLocomotionInspection {
   const locomotion = spawned.locomotion?.inspection() ?? null;
-  return { entityId, pawn: spawned.pawn, weaponType: spawned.weaponType.current(), locomotion,
+  return { entityId, pawn: spawned.pawn, weaponType: spawned.weaponType.current(), gait: spawned.gait, npcSpeed: spawned.npcSpeed, locomotion,
     namedGaps: [...(locomotion?.namedGaps ?? []), ...pawnKindNamedGaps(spawned), spawnedPawnMoveRecordUnservedGap, spawnedPawnHandlerStopsUnportedGap] };
 }
 
 function applyOrKeepUntilModelLoad(spawned: SpawnedPawn, input: WaitPoseInputBeforeModelLoad): void {
   if (spawned.locomotion) input(spawned.locomotion);
   else spawned.waitPoseInputsBeforeModelLoad.push(input);
+}
+
+function npcSpeedOfServedRead(spawned: SpawnedPawn): NpcSpeedRead | null {
+  const { npcSpeed } = spawned;
+  return npcSpeed.status === "unread" || npcSpeed.status === "player-pawn" ? null : npcSpeed;
 }
 
 export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions): SpawnedPawnLocomotion {
@@ -80,14 +98,22 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     spawnedPawns.delete(entityId);
     for (const releaseInput of spawned?.releases ?? []) releaseInput();
   };
+  const readNpcSpeed = (entityId: string, spawned: SpawnedPawn, npcId: number | undefined) => {
+    if (npcId === undefined) { spawned.npcSpeed = { status: "unserved", reason: spawnedNpcIdAbsentReason }; return; }
+    const settle = (read: NpcSpeedRead) => { if (spawnedPawns.get(entityId) === spawned) spawned.npcSpeed = read; };
+    void options.npcSpeedOfNpc(npcId).then(settle,
+      (error: unknown) => settle({ status: "unserved", reason: `${spawnedNpcSpeedFailedReason}: ${failureText(error, "the npcgrp row could not be read")}` }));
+  };
   const followSpawnedPawn = (spawnEvent: SpawnEvent, pawn: SpawnedPawnKind): SpawnedPawn => {
-    const entityId = spawnEvent.entity.id;
-    const weaponType = createEquippedWeaponAnimTypeFollower(options.handnessOfItem, spawnedPawnWeaponTypeFailedReason);
+    const { entity } = spawnEvent;
+    const weaponType = createEquippedWeaponAnimTypeFollower(options.handnessOfItem, spawnedPawnWeaponTypeFailedReason, pawn === "npc" ? "npc" : "player");
     const releases: (() => void)[] = [];
-    const spawned: SpawnedPawn = { pawn, weaponType, releases, waitPoseInputsBeforeModelLoad: [], combatStance: false, moveMultiplier: null,
-      families: null, locomotion: null };
-    releases.push(followEntityEquippedWeaponAnimType(options.adapter, [spawnEvent], entityId, weaponType));
-    releases.push(followPawnLocomotionServerInputs(options.adapter, [spawnEvent], entityId, {
+    const spawned: SpawnedPawn = { pawn, weaponType, releases, waitPoseInputsBeforeModelLoad: [], gait: entity.locomotion ?? null,
+      npcSpeed: pawn === "npc" ? { status: "unread" } : { status: "player-pawn" }, combatStance: false, moveMultiplier: null, families: null,
+      locomotion: null };
+    if (pawn === "npc") readNpcSpeed(entity.id, spawned, entity.npcId);
+    releases.push(followEntityEquippedWeaponAnimType(options.adapter, [spawnEvent], entity.id, weaponType));
+    releases.push(followPawnLocomotionServerInputs(options.adapter, [spawnEvent], entity.id, {
       setCombatStance(active) { spawned.combatStance = active; spawned.locomotion?.setCombatStance(active); },
       setServedMoveMultiplier(served) {
         spawned.moveMultiplier = requireServedPawnSpeedRate("moveMultiplier", served);
@@ -110,23 +136,29 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     if (entity.kind === "local-player") return;
     spawnedPawns.set(entity.id, followSpawnedPawn(spawnEvent, entity.kind === "remote-player" ? "character" : "npc"));
   };
+  const changeMoveType = (entityId: string, mode: LocomotionMode) => {
+    const spawned = spawnedPawns.get(entityId);
+    if (spawned) spawned.gait = mode;
+  };
   const unsubscribe = options.adapter.subscribe(event => {
     if (event.type === "spawn") spawn(event);
     else if (event.type === "despawn") release(event.entityId);
+    else if (event.type === "change-move-type") changeMoveType(event.entityId, event.mode);
   });
   for (const initialSpawn of options.initialSpawns) spawn(initialSpawn);
   return {
-    locomotionOfPawn(entityId, families, animationRates) {
+    locomotionOfPawn(entityId, families, animationRates): PawnMovementInputs {
       const spawned = spawnedPawns.get(entityId);
       if (spawned === undefined) throw new Error(`${entityId} did not spawn through the adapter, so it has no locomotion inputs.`);
       const locomotion = createPawnLocomotionAnimation({ families, weaponType: () => spawned.weaponType.current(),
-        runStart: () => options.runStartOf(entityId), animationRates });
+        runStart: () => options.runStartOf(entityId), animationRates,
+        ...(spawned.pawn === "npc" ? { npcPawn: { npcSpeed: () => npcSpeedOfServedRead(spawned) } } : {}) });
       for (const input of spawned.waitPoseInputsBeforeModelLoad.splice(0)) input(locomotion);
       locomotion.setCombatStance(spawned.combatStance);
       locomotion.setServedMoveMultiplier(spawned.moveMultiplier);
       spawned.families = families;
       spawned.locomotion = locomotion;
-      return locomotion;
+      return { locomotion, gait: () => spawned.gait, firstAttack: spawned.pawn === "npc" ? isLoadedClip => locomotion.selectFirstAttack(isLoadedClip) : null };
     },
     inspection: () => [...spawnedPawns].map(([entityId, spawned]) => inspectSpawnedPawn(entityId, spawned)),
     dispose() {

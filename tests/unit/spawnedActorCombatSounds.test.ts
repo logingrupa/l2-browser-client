@@ -302,7 +302,7 @@ describe("player combat sounds on a supplied attack", () => {
     expect(records({ status: "resolved", weaponType: 1 })).toEqual([["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"]]);
     expect(records({ status: "resolved", weaponType: liveCaptures.bowWeaponType.weaponType }, { "body-part:14": liveCaptures.bowWeaponType.bowItemId }))
       .toEqual([["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"]]);
-    expect(records({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${servedHandnessOneItemId}` }))
+    expect(records({ status: "unresolved", reason: "weapongrp-not-in-catalog" }))
       .toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
     expect(records(undefined)).toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
   });

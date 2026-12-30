@@ -191,11 +191,11 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     weaponTypeRead = resolved(0);
     visual.animation.setState("run");
     visual.animation.update(0);
-    weaponTypeRead = { status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" };
+    weaponTypeRead = { status: "unresolved", reason: "weapongrp-not-in-catalog" };
     const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
     visual.animation.setState("attack");
     for (let tick = 0; tick < 4; tick += 1) visual.animation.update(.1);
-    expect(meleeAttack.inspection().action).toEqual({ process: "untraced", reason: "skill-anim-hand-slot-undecoded:8" });
+    expect(meleeAttack.inspection().action).toEqual({ process: "untraced", reason: "weapongrp-not-in-catalog" });
     expect(locomotion.inspection()).toMatchObject({ standingWait: null, elapsedMoveSeconds: 0 });
     expect(channelZeroPlays).not.toHaveBeenCalled();
     weaponTypeRead = resolved(0);
@@ -359,13 +359,13 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.setState("idle");
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
-    weaponTypeRead = { status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" };
+    weaponTypeRead = { status: "unresolved", reason: "weapongrp-not-in-catalog" };
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
     visual.animation.setState("run");
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: runFrameAfterHalfSecondTweenedInAtTenthOfSecond });
-    expect(locomotion.inspection().run).toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
+    expect(locomotion.inspection().run).toEqual({ status: "gap", reason: "weapongrp-not-in-catalog" });
   });
 
   it("drives another pawn through its own spawned pawn owner and leaves the local player's owner alone", async () => {

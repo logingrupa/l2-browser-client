@@ -4,6 +4,7 @@ import { animationFamiliesFile, memoizedAnimationFamilyClipsOrFailure } from "..
 import type { NativeAnimationRates } from "../../../src/assets/native/nativeProfileAnimationRates";
 import type { AssetPackage } from "../../../src/assets/package/readAssetPackage";
 import { npcRunsFromFirstTick } from "../../../src/scene/world/movement/core/pawnRunStart";
+import type { LocomotionMode } from "../../../src/world/worldTypes";
 import { nativeVisualClips } from "../../fixtures/nativeVisualFixture";
 import { animationFamiliesDocument } from "./nativeAnimationFamiliesFixture";
 
@@ -30,6 +31,8 @@ export function bareHandedLocalPlayerLocomotion(asset: AssetPackage): PawnLocomo
   return bareHandedPawnLocomotion(memoizedAnimationFamilyClipsOrFailure(asset), undefined);
 }
 
+const bareHandedSpawnGait: LocomotionMode = "run";
+
 export interface BareHandedSpawnedPawns {
   readonly inputs: SpawnedPawnAnimationInputs;
   locomotionOf(entityId: string): PawnLocomotionAnimation;
@@ -42,7 +45,7 @@ export function bareHandedSpawnedPawns(): BareHandedSpawnedPawns {
       locomotionOfPawn(entityId, families, animationRates) {
         const locomotion = bareHandedPawnLocomotion(families, animationRates);
         locomotions.set(entityId, locomotion);
-        return locomotion;
+        return { locomotion, gait: () => bareHandedSpawnGait, firstAttack: null };
       },
     },
     locomotionOf(entityId) {

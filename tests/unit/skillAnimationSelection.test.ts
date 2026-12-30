@@ -71,8 +71,8 @@ describe("skill animation selection", () => {
   });
 
   it("passes an unresolved weapon type through and names a weapon type outside the served enum", () => {
-    expect(selectSkillAnimation(servedPowerStrikeToken, { status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" }, families))
-      .toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
+    expect(selectSkillAnimation(servedPowerStrikeToken, { status: "unresolved", reason: "weapongrp-not-in-catalog" }, families))
+      .toEqual({ status: "gap", reason: "weapongrp-not-in-catalog" });
     expect(selectSkillAnimation(servedPowerStrikeToken, { status: "resolved", weaponType: 8 }, families))
       .toEqual({ status: "gap", reason: "skill-anim-weapon-type-unknown:8" });
   });

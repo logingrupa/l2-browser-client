@@ -112,7 +112,7 @@ async function spawnCharacter(page: Page, chargrpIndex: number): Promise<Spawned
   const entityIdPrefix = `character-${chargrpIndex}-`;
   const spawnedOfIndex = async () => (await entities(page)).filter(entity => entity.id.startsWith(entityIdPrefix));
   expect(await spawnedOfIndex()).toEqual([]);
-  await page.evaluate(index => window.__nativeSlice!.dispatch({ type: "spawn-character", characterTemplateIndex: index }), chargrpIndex);
+  await page.evaluate(index => window.__nativeSlice!.dispatch({ type: "spawn-character", characterTemplateIndex: index, locomotion: "run" }), chargrpIndex);
   await expect.poll(async () => {
     const [character] = await spawnedOfIndex();
     return character === undefined ? null : character.modelId !== null || character.missingAssetDiagnostic !== null;
@@ -313,7 +313,7 @@ test.describe("chargrp characters on the integration store", () => {
         expect(await spawnedCharacterLastPlayed(page, character.id, "walk")).toEqual({ key: "WalkAnimName[1]", clip: `Walk_1HS_${templateSection}` });
         await page.screenshot({ path: resolve(locomotionEvidenceDirectory, `remote-run-1hs-${device}.png`) });
         expect(await page.evaluate(id => (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id)?.namedGaps
-          .map(gap => gap.name), character.id)).toEqual(expect.arrayContaining(["pawn-charinfo-run-byte-untraced", "pawn-run-start-walk-sequence-check-unported"]));
+          .map(gap => gap.name), character.id)).toEqual(expect.arrayContaining(["pawn-run-start-walk-sequence-check-unported"]));
       });
     }
   });

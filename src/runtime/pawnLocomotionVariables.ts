@@ -13,14 +13,14 @@ import { pawnWaitPoseVariables } from "./pawnWaitPoseVariables";
 const walkClipText = ({ lastPlayed, walk }: PawnLocomotionAnimationInspection) => lastPlayedLocomotionClipText(lastPlayed.walk, walk);
 const runClipText = ({ lastPlayed, run }: PawnLocomotionAnimationInspection) => lastPlayedLocomotionClipText(lastPlayed.run, run);
 
-function pawnClipRatesText({ rates }: PawnLocomotionAnimationInspection): string {
+export function pawnClipRatesText({ rates }: PawnLocomotionAnimationInspection): string {
   return `run ${pawnAnimationRateText(rates.run)}; walk ${pawnAnimationRateText(rates.walk)}; wait ${pawnAnimationRateText(rates.wait)}; `
     + `turn ${pawnAnimationRateText(rates.turn)}; sit and stand ${pawnAnimationRateText(sitAndStandAnimationRate)}; `
     + `death ${pawnAnimationRateText(deathAnimationRate)}; fake death, fake death end and Rebirth ${pawnAnimationRateText(rates.poseTransition)}; `
     + `PlayWaiting ${pawnAnimationRateText(playWaitingRate)}, then wait`;
 }
 
-const pawnClipRateSource = "UpdateMovementAnimation 0x10624cc0 (rea-in/20261204-run-wait-rw1 q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229; "
+export const pawnClipRateSource = "UpdateMovementAnimation 0x10624cc0 (rea-in/20261204-run-wait-rw1 q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229; "
   + `${runWalkRateAnswers} q4.json 55c00668): run = RunAnimRate[w] (+0x1180, 1 when 0) × moveMultiplier and walk = WalkAnimRate[w] (+0x1160, 1 when 0) `
   + "× moveMultiplier, both with tween 0.1; wait = moveMultiplier with tween 0.2; turn = moveMultiplier with tween 0.1. RunAnimRate and WalkAnimRate "
   + "come from the served profile animationRates; moveMultiplier is pawn +0x6b4, copied from the server's UserInfo User +0x1c4; a missing input plays the source rate. "

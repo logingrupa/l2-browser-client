@@ -70,7 +70,7 @@ describe("native melee attack action process", () => {
 
   it("keeps the WT_BOW, unresolved weapon type and playable throw clip actions untraced on every tick", () => {
     for (const [onAttack, reason] of [[{ status: "gap", reason: "melee-attack-bow-action-unported" }, "melee-attack-bow-action-unported"],
-      [{ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" }, "skill-anim-hand-slot-undecoded:8"],
+      [{ status: "gap", reason: "weapongrp-not-in-catalog" }, "weapongrp-not-in-catalog"],
       [{ status: "throw", choice: { status: "play", process: "ThrowAttackProcess", appRandDraw: null, key: "Atk01AnimName[6]", clip: "Atk01_Throw",
         nextState: "attack-state-4" } }, "throw-attack-playable-clip-code-only"]] as const) {
       const state = meleeAttackActionAfterOnAttack(onAttack);

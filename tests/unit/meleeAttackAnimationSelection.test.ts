@@ -57,8 +57,8 @@ describe("melee attack animation selection", () => {
   it("names an unread, unresolved or unknown weapon type and unreadable families instead of drawing", () => {
     const appRand = drawing([]);
     expect(readMeleeAttackOnAttack(null, families)).toEqual({ status: "gap", reason: "melee-attack-weapon-type-unread" });
-    expect(readMeleeAttackOnAttack({ status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8,9" }, families))
-      .toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8,9" });
+    expect(readMeleeAttackOnAttack({ status: "unresolved", reason: "weapongrp-not-in-catalog" }, families))
+      .toEqual({ status: "gap", reason: "weapongrp-not-in-catalog" });
     expect(readMeleeAttackOnAttack({ status: "resolved", weaponType: 8 }, families)).toEqual({ status: "gap", reason: "melee-attack-weapon-type-unknown:8" });
     expect(readMeleeAttackOnAttack(weaponType("WT_1HS"), "melee-attack-families-unavailable:no file"))
       .toEqual({ status: "gap", reason: "melee-attack-families-unavailable:no file" });
@@ -98,8 +98,8 @@ describe("melee attack animation selection", () => {
   it("names an unread or unresolved weapon type in state 1 after the draw has taken its appRand() value", () => {
     const appRand = drawing([2, 1]);
     expect(drawSwordAttackAnimation(families, appRand, () => null)).toEqual({ status: "gap", reason: "melee-attack-weapon-type-unread" });
-    expect(drawSwordAttackAnimation(families, appRand, () => ({ status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" })))
-      .toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
+    expect(drawSwordAttackAnimation(families, appRand, () => ({ status: "unresolved", reason: "weapongrp-not-in-catalog" })))
+      .toEqual({ status: "gap", reason: "weapongrp-not-in-catalog" });
     expect(appRand).toHaveBeenCalledTimes(2);
   });
 

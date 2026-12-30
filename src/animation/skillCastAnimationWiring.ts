@@ -129,7 +129,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   const casterFamilies = memoizedAnimationFamilyClipsOrReason(context.casterPackage, "skill-anim-families-unavailable");
   const selectionOf = async (event: SkillCastEvent): Promise<SkillCastSelectionRead> => {
     const [castStyle, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
-      context.tables.animationTokenOfSkill(event.skillId, event.level), resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem)]);
+      context.tables.animationTokenOfSkill(event.skillId, event.level), resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem, "player")]);
     const init = castInitOf(event, castStyle);
     if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, init, magicStopWaitRequestClips: [] };
     const loadedFamilies = casterFamilies();
