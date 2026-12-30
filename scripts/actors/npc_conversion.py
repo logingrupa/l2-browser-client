@@ -11,14 +11,19 @@ from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERT
                                  label_npc_sound_identities, npc_effect_binding_record, npc_model_request, npc_profile_recipe, npc_sound_references,
                                  package_stem, serialized_animation_reference)
 from actors.actor_store_files import file_output_record
+from actors.animation_clip_name_matching import archive_animation_clip_names
+from actors.npc_family_clip_resolution import CLIP_NAMES_FILE_NAME, clip_names_file_bytes
 from actors.npc_animation_families import class_localization_input_paths
 from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,
                                       profile_record_npc_ids)
 from actors.path_free_messages import path_free_reason
+from actors.sealed_unit_outputs import sealed_output_bytes
 from data.lane_unit_outcomes import StepGapRowReplacements
+from actors.npc_profile_model_clip_pins import recipe_with_model_clip_names
 from native_actor_profiles import MAXIMUM_NPC_PROFILE_BUNDLES, migrate_npc_profiles, npc_profile_tool_pins
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
+from native_assets_lib.sha256_identity import sha256_hex_digest
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_catalog.tables import decode_table
 from native_store.canonical_json import canonical_json_bytes
@@ -134,6 +139,7 @@ class NpcConversionRun:
             if reason is None:
                 result = self.converter.convert({**request, 'animation': animation_reference},
                                                  bound_tables_by_name={NPCGRP_TABLE_LAYOUT.name: self.npcgrp})
+                clip_names = archive_animation_clip_names(result['file'])
         except TRANSIENT_FAILURES as error:
             return self.unit_outcome(self.model_ledger, unit_key, FAILED_STATUS, self.path_free_reason(error), False)
         except ReferenceClientLockError:
@@ -146,7 +152,9 @@ class NpcConversionRun:
             return self.unit_outcome(self.model_ledger, unit_key, GAP_STATUS, reason, False)
         archive_copy = step_directory / MODEL_ARCHIVE_FILE_NAME
         link_or_copy_file(result['file'], archive_copy)
-        outputs = [file_output_record(self.model_ledger.lane_folder, archive_copy)]
+        clip_names_path = step_directory / CLIP_NAMES_FILE_NAME
+        clip_names_path.write_bytes(clip_names_file_bytes(clip_names))
+        outputs = [file_output_record(self.model_ledger.lane_folder, path) for path in (archive_copy, clip_names_path)]
         self.seal(npc_key, self.model_ledger, unit_key, fingerprint, inputs, config, outputs, None)
         return self.unit_outcome(self.model_ledger, unit_key, PASS_STATUS, None, result['cacheHit'], outputs)
 
@@ -182,7 +190,10 @@ class NpcConversionRun:
                 'reason': unresolved[0]['gapReason'], 'sourceIdentity': identity,
                 'evidence': evidence.relative_to(self.profile_ledger.lane_folder).as_posix()}
 
-    def profile_gap_reason_and_identity(self, npc_id, row, model_unit_key, bundle_root):
+    def sealed_model_clip_names_file(self, model_unit_key):
+        return sealed_output_bytes(self.model_ledger, self.model_ledger.sealed_receipt(model_unit_key), CLIP_NAMES_FILE_NAME)
+
+    def profile_gap_reason_and_identity(self, npc_id, row, model_unit_key, bundle_root, clip_names_file):
         name_rows = [name_row for name_row in self.npcname['data']['npc'] if name_row['id'] == npc_id]
         if len(name_rows) > 1:
             raise ConvertActorsError(f'npcname holds {len(name_rows)} rows for npc {npc_id}')
@@ -190,10 +201,11 @@ class NpcConversionRun:
             return NPC_NAME_ROW_MISSING_REASON, decoded_table_identity(self.npcname)
         if not name_rows[0]['name']:
             return NPC_NAME_EMPTY_REASON, decoded_table_identity(self.npcname)
-        recipe = npc_profile_recipe(npc_id, name_rows[0], row, model_unit_key, self.name_table)
+        clip_names_files = {model_unit_key: clip_names_file}
+        recipe = recipe_with_model_clip_names(npc_profile_recipe(npc_id, name_rows[0], row, model_unit_key, self.name_table), clip_names_files)
         class_identity = {**decoded_table_identity(self.npcgrp), 'object': row['class_name']}
         try:
-            migrate_npc_profiles(self.client_access.root, recipe, bundle_root)
+            migrate_npc_profiles(self.client_access.root, recipe, bundle_root, clip_names_files)
         except ReferenceClientLockError:
             raise
         except ValueError as error:
@@ -206,7 +218,9 @@ class NpcConversionRun:
     def convert_profile(self, npc_id, npc_key, row, model_unit_key, mesh_package_path):
         inputs = locked_input_records(sorted({self.npcgrp['source'], self.npcname['source'], mesh_package_path,
                                               *class_localization_input_paths(self.client_access, [row['class_name']])}))
-        config = {'npcId': npc_id, 'modelCatalogId': model_unit_key, 'nameTable': self.name_table, 'profileToolPins': self.profile_tool_pins()}
+        clip_names_file = self.sealed_model_clip_names_file(model_unit_key)
+        config = {'npcId': npc_id, 'modelCatalogId': model_unit_key, 'modelClipNamesSha256': sha256_hex_digest(clip_names_file), 'nameTable': self.name_table,
+                  'profileToolPins': self.profile_tool_pins()}
         fingerprint = self.profile_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
         if self.profile_ledger.is_sealed(npc_key, fingerprint):
             return self.sealed_outcome(npc_key, self.profile_ledger, npc_key)
@@ -214,7 +228,7 @@ class NpcConversionRun:
         bundle_root = step_directory / PROFILE_BUNDLE_FOLDER
         try:
             sound_identities = label_npc_sound_identities(row, self.sound_package_exports(row))
-            reason, source_identity = self.profile_gap_reason_and_identity(npc_id, row, model_unit_key, bundle_root)
+            reason, source_identity = self.profile_gap_reason_and_identity(npc_id, row, model_unit_key, bundle_root, clip_names_file)
         except TRANSIENT_FAILURES as error:
             return self.unit_outcome(self.profile_ledger, npc_key, FAILED_STATUS, self.path_free_reason(error), False)
         identity_path = step_directory / IDENTITY_RECORD_NAME

@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from test_dry_run_client_name_load import write_sealed_receipt
-from test_npc_batch import NpcBatchFixture, directory_snapshot
+from support.npc_batch_fixture import NpcBatchFixture, directory_snapshot
 
 from actors import convert_actors
 from actors.actor_unit_inventory import NPC_MODEL_UNIT_KIND, conversion_unit_key

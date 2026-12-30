@@ -8,7 +8,7 @@ from native_assets import archive_bytes
 MODEL_FILE_NAME = 'model.glb'
 
 
-def converted_model_glb(slot_flags):
+def converted_model_glb(slot_flags, animation_names=()):
     positions = struct.pack('<9f', 0.0, 0.0, 0.0, 0.01, 0.0, 0.0, 0.0, 0.02, 0.0)
     indices = struct.pack('<3H', 0, 1, 2) + b'\0\0'
     document = {'asset': {'version': '2.0'}, 'buffers': [{'byteLength': len(positions) + len(indices)}],
@@ -17,6 +17,8 @@ def converted_model_glb(slot_flags):
                 'materials': [{'extras': {'nativeSectionIndex': slot, 'nativeSlotProperties': {'EnableCollision': flag}}} for slot, flag in enumerate(slot_flags)],
                 'meshes': [{'primitives': [{'attributes': {'POSITION': 0}, 'indices': 1, 'material': slot} for slot in range(len(slot_flags))]}],
                 'nodes': [{'mesh': 0, 'name': 'Fixture'}], 'scenes': [{'nodes': [0]}]}
+    if animation_names:
+        document['animations'] = [{'name': name, 'channels': [], 'samplers': []} for name in animation_names]
     text = json.dumps(document).encode('ascii')
     text += b' ' * (-len(text) % 4)
     binary = positions + indices

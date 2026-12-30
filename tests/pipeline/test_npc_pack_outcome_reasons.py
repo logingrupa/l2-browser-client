@@ -9,12 +9,12 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors import npc_batch
 from actors.npc_requests import EVERY_PROFILE_ACTOR_DEFAULT_UNRESOLVED_REASON, MEMBER_MODEL_UNITS_ARE_GAPS_REASON
-from test_npc_batch import NpcBatchFixture, migrate_excluding
+from support.npc_batch_fixture import NpcBatchFixture, migrate_excluding
 
 EVERY_FIXTURE_NPC_ID = frozenset({11, 12, 20, 30})
 
 
-def refuse_every_pack(client_root, recipe, bundle_root):
+def refuse_every_pack(client_root, recipe, bundle_root, clip_names_files_by_model_catalog_id):
     raise ValueError('Synthetic pack refusal')
 
 

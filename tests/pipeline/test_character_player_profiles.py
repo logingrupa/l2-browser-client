@@ -9,8 +9,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from actors.character_player_profiles import (CLIP_NAME_CASE_RULE, CharacterPlayerProfileError, actor_scale, bound_family_clip,
-                                              character_player_profile, clip_binding_reason, family_clip_binding)
+from actors.animation_clip_name_matching import CLIP_NAME_CASE_RULE
+from actors.character_player_profiles import (CharacterPlayerProfileError, actor_scale, character_player_profile, clip_binding_reason,
+                                              family_clip_binding)
 from actors.character_requests import ACTOR_CLASS_DEFAULT_BONE_FIELDS, character_profile_fields
 from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, profile_shape, stored_player_profiles,
                                             write_player_profile_pack)
@@ -44,22 +45,6 @@ def generated_profile(row_index, clip_names=CLIP_NAMES, fields=None):
                                     model_record(row_index))
 
 
-class BoundFamilyClipTests(unittest.TestCase):
-    def test_an_exact_name_binds_as_exact_and_a_unique_ascii_case_variant_binds_as_case_only(self):
-        self.assertEqual(bound_family_clip('run_Hand_SyntheticFighter', CLIP_NAMES), ('exact', 'run_Hand_SyntheticFighter', ['run_Hand_SyntheticFighter']))
-        self.assertEqual(bound_family_clip('wait_Hand_SyntheticFighter', CLIP_NAMES),
-                         ('case-only', 'Wait_Hand_SyntheticFighter', ['Wait_Hand_SyntheticFighter']))
-
-    def test_two_case_variants_are_ambiguous_none_is_missing_and_a_none_name_has_no_family_value(self):
-        self.assertEqual(bound_family_clip('run', ['Run', 'RUN'])[0:2], ('ambiguous', None))
-        self.assertEqual(bound_family_clip('walk_Hand_SyntheticFighter', CLIP_NAMES), ('missing-clip', None, []))
-        self.assertEqual(bound_family_clip(None, CLIP_NAMES), ('no-family-value', None, []))
-
-    def test_only_ascii_letters_fold(self):
-        self.assertEqual(bound_family_clip('straße', ['STRASSE'])[0], 'unsupported-syntax')
-        self.assertEqual(bound_family_clip('Run', ['runİ'])[0], 'missing-clip')
-
-
 class FamilyClipBindingTests(unittest.TestCase):
     def test_required_clips_bind_and_each_player_alias_gets_one_evidence_row(self):
         binding = family_clip_binding(profile_fields()['animationFamilies'], CLIP_NAMES, 'character-model:0')
@@ -75,6 +60,10 @@ class FamilyClipBindingTests(unittest.TestCase):
         self.assertIn('is FName None', rows['damageFly']['reason'])
         self.assertEqual(rows['social2']['key'], 'PcSocialAnimName[2]')
         self.assertIsNone(clip_binding_reason(binding))
+
+    def test_a_model_without_clips_is_refused_for_a_player_binding(self):
+        with self.assertRaisesRegex(CharacterPlayerProfileError, 'character-model:0 has no animation clip names'):
+            family_clip_binding(profile_fields()['animationFamilies'], [], 'character-model:0')
 
     def test_a_missing_or_ambiguous_required_clip_names_the_first_missing_field(self):
         missing = family_clip_binding(profile_fields()['animationFamilies'], CLIP_NAMES[:1] + CLIP_NAMES[2:], 'character-model:0')
