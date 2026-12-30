@@ -27,6 +27,7 @@ import {
 import { createPawnWaitTypeAnimation, type PawnPlayOnceRequest, type PawnWaitTypeAnimation, type PawnWaitTypeInspection } from "./pawnWaitTypeAnimation";
 
 const stationaryTurnHeadingUnitsPerMillisecond = 1;
+const magicStopWaitTweenSeconds = 0;
 const millisecondsPerSecond = 1000;
 
 const pawnLocomotionSelectionSource = "UpdateMovementAnimation 0x10624cc0 runs each TickSpecial before NActionProcess. Ordinary stationary ground: "
@@ -42,7 +43,9 @@ const pawnLocomotionSelectionSource = "UpdateMovementAnimation 0x10624cc0 runs e
   + "path (0x10624d26 to 0x10625144) plays nothing but still resets elapsed move time and saves the yaw (0x106256a9) "
   + `(rea-in/20261204-run-wait-rw1 q1.json 0bbdaec3, q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229, manifest 812a0cb7). ${pawnPlayAnimNoneNameSource} `
   + `Confirmed ${liveOfflineViewerCaptures} rw1-q1 5a41f521: with a sword, AutoAttackStart switched channel 0 from Wait_1HS_MFighter to `
-  + "AtkWait_1HS_MFighter on the next pawn tick and AutoAttackStop switched it back on the next tick. " + pawnRunStartSource;
+  + "AtkWait_1HS_MFighter on the next pawn tick and AutoAttackStop switched it back on the next tick. " + pawnRunStartSource
+  + " MagicStop 0x10512160 and MagicCancel 0x10512760 play PlayAnim(0, GetCurWaitAnimName(), +0x6b4, 0, 1, 0) at once over a CastShort, CastMid, "
+  + "CastLong, CastEnd or MagicShot clip and clear +0x70c bit 0 (rea-deliveries/20261230-cast-stop-rw6 q1, cases.json Ice Bolt cancel at 1500 ms, caller 0x105128a7).";
 
 export interface PawnChannelZero {
   readonly clip: string | null;
@@ -89,6 +92,7 @@ export interface PawnLocomotionLastPlayed {
   readonly turn: PawnLocomotionPlayedSelection | null;
   readonly waitTypeTransition: PawnLocomotionPlayedSelection | null;
   readonly playWaiting: PawnLocomotionPlayedSelection | null;
+  readonly magicStopWait: PawnLocomotionPlayedSelection | null;
 }
 
 type PawnLocomotionSelectionFamily = keyof PawnLocomotionLastPlayed;
@@ -101,6 +105,7 @@ export interface PawnLocomotionAnimationInspection {
   readonly turn: PawnLocomotionAnimationChoice | null;
   readonly waitTypeTransition: PawnLocomotionAnimationChoice | null;
   readonly playWaiting: PawnLocomotionAnimationChoice | null;
+  readonly magicStopWait: PawnLocomotionAnimationChoice | null;
   readonly waitPose: PawnWaitTypeInspection;
   readonly combatStance: boolean;
   readonly curWeaponType: number | null;
@@ -118,6 +123,7 @@ export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "ch
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
   tickMoving(tick: PawnMovingTick): PawnChannelRequest;
   tickKeepingActionClip(tick: PawnActionClipTick): PawnChannelRequest;
+  playMagicStopWait(channel: PawnChannelZero): PawnChannelRequest;
   noteNonLocomotionClipTookChannelZero(): void;
   die(): void;
   setCombatStance(active: boolean): void;
@@ -194,10 +200,11 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   let run: PawnLocomotionAnimationChoice | null = null, walk: PawnLocomotionAnimationChoice | null = null;
   let standingWait: PawnLocomotionAnimationChoice | null = null, turn: PawnLocomotionAnimationChoice | null = null;
   let waitTypeTransition: PawnLocomotionAnimationChoice | null = null, playWaiting: PawnLocomotionAnimationChoice | null = null;
+  let magicStopWait: PawnLocomotionAnimationChoice | null = null;
   let combatStance = false, moveMultiplier: number | null = null, elapsedMoveSeconds = 0, savedYawRadians: number | null = null;
   let channelZeroHoldsConstructionClip = true;
   const lastPlayed: Record<PawnLocomotionSelectionFamily, PawnLocomotionPlayedSelection | null> = { run: null, walk: null, standingWait: null, turn: null,
-    waitTypeTransition: null, playWaiting: null };
+    waitTypeTransition: null, playWaiting: null, magicStopWait: null };
   const noteChannelZeroSelection = (family: PawnLocomotionSelectionFamily, choice: PawnLocomotionAnimationChoice): PawnLocomotionAnimationChoice => {
     if (choice.status === "play") lastPlayed[family] = { key: choice.key, clip: choice.clip };
     if (choice.status === "play" || (choice.status === "keep-current" && choice.cause === "channel-sequence-already-playing")) {
@@ -284,6 +291,12 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
       elapsedMoveSeconds = tick.moving ? Math.fround(elapsedMoveSeconds + tick.deltaSeconds) : 0; savedYawRadians = tick.yawRadians;
       return takeWaitTypeTransition(tick.channel) ?? keepChannel;
     },
+    playMagicStopWait(channel) {
+      waitPose.clearUpdateMovementAnimGate();
+      magicStopWait = noteChannelZeroSelection("magicStopWait", refuseUnlistedLocomotionClip(selectCurrentWaitAnimation(options.weaponType(), waitFamilies(),
+        waitPose.currentWaitInputs(combatStance)), channel.isLoadedClip, standingWaitAnimationReasonPrefix));
+      return magicStopWait.status === "play" ? { kind: "play", clip: magicStopWait.clip, pacing: pacingAtRate(rates().wait, magicStopWaitTweenSeconds) } : keepChannel;
+    },
     noteNonLocomotionClipTookChannelZero() { channelZeroHoldsConstructionClip = false; waitPose.clearUpdateMovementAnimGate(); },
     changeWaitType: change => waitPose.changeWaitType(change),
     die() { combatStance = false; waitPose.die(); },
@@ -300,7 +313,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     inspection: () => {
       const runStart = options.runStart(), currentRateFactors = rateFactors(), currentRates = pawnMovementAnimationRatesOfFactors(currentRateFactors);
       const waitPoseInspection = waitPose.inspection();
-      return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, waitPose: waitPoseInspection, combatStance, curWeaponType: servedWeaponType(),
+      return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, magicStopWait, waitPose: waitPoseInspection, combatStance, curWeaponType: servedWeaponType(),
         moveMultiplier, elapsedMoveSeconds, runStart, rates: currentRates, rateFactors: currentRateFactors,
         namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
           ...(channelZeroHoldsConstructionClip ? [constructionClipUntracedGap] : []),

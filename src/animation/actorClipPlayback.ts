@@ -23,8 +23,11 @@ export interface ActorClipPlayRequest extends ActorClipPacing {
 
 export const sourcePacedClipPlay: ActorClipPlayRequest = { rate: 1, tweenSeconds: 0, loop: false };
 
+export type ClipPreviewHandBack = "next-movement-update" | "magic-stop-wait";
+
 export interface ActorClipPlayer {
   play(clipName: string, request: ActorClipPlayRequest): void;
+  endPreview(handBack: ClipPreviewHandBack): void;
   readonly previewing: string | null;
   readonly previewClock: NativeActorClock | null;
   readonly listing: ActorClipListing;

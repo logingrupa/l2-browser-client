@@ -9,19 +9,22 @@ import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
-import { withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
+import type { PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
+import { withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners, bareHandedLocalPlayerLocomotion } from "./support/nativeVisualPawnLocomotionFixture";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
 const pacedAttack = { rate: 2, tweenSeconds: .5, loop: false };
+const loopedCastClip = { rate: 1, tweenSeconds: 0, loop: true };
 
 describe("paced native clip preview handed back to the pawn locomotion owner", () => {
-  let engine: NullEngine, scene: Scene, visual: CharacterVisual;
+  let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation;
   const hub = createNativeClipPreviewHub();
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture());
-    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset) }]]),
+    locomotion = bareHandedLocalPlayerLocomotion(asset);
+    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion) }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, hub)(scene, initial);
     await visual.ready;
   });
@@ -57,5 +60,29 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttack)).toBeNull();
     visual.animation.update(1.5); visual.animation.update(.1);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run);
+  });
+
+  it("keeps a magic-canceled cast clip on channel 0 until the next pawn tick plays the standing wait on next-movement-update", () => {
+    expect(hub.play(initial.id, nativeVisualClips.attack, loopedCastClip)).toBeNull();
+    visual.animation.update(.1);
+    hub.endClipPreview(initial.id, "next-movement-update");
+    expect(hub.previewing(initial.id)).toBeNull();
+    expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.attack);
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+    expect(locomotion.inspection().lastPlayed).toMatchObject({ standingWait: { clip: nativeVisualClips.idle }, magicStopWait: null });
+  });
+
+  it("plays the current wait at once from the pawn owner on magic-stop-wait and hands nothing back once the preview ended", () => {
+    hub.endClipPreview(initial.id, "magic-stop-wait");
+    expect(locomotion.inspection().lastPlayed.magicStopWait).toBeNull();
+    expect(hub.play(initial.id, nativeVisualClips.attack, loopedCastClip)).toBeNull();
+    visual.animation.update(.1);
+    hub.endClipPreview(initial.id, "magic-stop-wait");
+    expect(hub.previewing(initial.id)).toBeNull();
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: 0 });
+    expect(locomotion.inspection().lastPlayed.magicStopWait).toEqual({ key: "WaitAnimName[0]", clip: nativeVisualClips.idle });
+    visual.animation.update(.1);
+    expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
   });
 });

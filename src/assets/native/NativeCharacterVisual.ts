@@ -10,11 +10,13 @@ import { NativeActor, type NativeActorClock, type NativeBoneAnchor } from "./Nat
 import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/nativeActionCuePreview";
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
 import { parseActorClipEvents } from "./actorClipEvents";
-import { listActorClips, sourcePacedClipPlay, type ActorClipListing, type ActorClipPacing, type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
+import {
+  listActorClips, sourcePacedClipPlay, type ActorClipListing, type ActorClipPacing, type ActorClipPlayRequest, type ClipPreviewHandBack,
+} from "../../animation/actorClipPlayback";
 import { attackShotCountOfClip } from "./nativeClipNotifies";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 import { clipPacingOfAttackPlayAnim } from "../../animation/meleeAttackPlayRate";
-import type { PawnAnimationFamiliesOrFailure, PawnChannelRequest, PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
+import type { PawnAnimationFamiliesOrFailure, PawnChannelRequest, PawnChannelZero, PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
 import { memoizedAnimationFamilyClipsOrFailure, type NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
 import type { NativeAnimationRates } from "./nativeProfileAnimationRates";
 import type { ArmorProfile, EquippedItemCharacter, PawnWeaponAttachInputs } from "./nativeEquippedItemPresentation";
@@ -50,7 +52,7 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 
 export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess">;
 
-export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
+export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicStopWait"
   | "noteNonLocomotionClipTookChannelZero" | "isDead" | "takePendingStopMove">;
 
 export interface PawnAnimationOwners {
@@ -145,10 +147,12 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private movementStateOfRequestedState(): PawnMovementState {
     return this.requested === "attack" ? "idle" : this.movementStateOf(this.requested);
   }
+  private channelZero(): PawnChannelZero {
+    const clock = this.actor.clock();
+    return { clip: clock.clip, rate: this.actor.playRate, elapsedSeconds: clock.elapsedSeconds, completed: clock.completed, isLoadedClip: this.isLoadedClip };
+  }
   private tickPawnMovement(deltaSeconds: number): void {
-    const { locomotion: animation, yawRadians, gait } = this.pawnMovement, shown = this.showing, clock = this.actor.clock();
-    const channel = { clip: clock.clip, rate: this.actor.playRate, elapsedSeconds: clock.elapsedSeconds, completed: clock.completed,
-      isLoadedClip: this.isLoadedClip };
+    const { locomotion: animation, yawRadians, gait } = this.pawnMovement, shown = this.showing, channel = this.channelZero();
     if (!isPawnMovementState(shown)) {
       this.applyPawnChannelRequest(animation.tickKeepingActionClip({ deltaSeconds, yawRadians: yawRadians(), moving: this.requested === "run", channel }),
         this.movementStateOfRequestedState());
@@ -184,6 +188,12 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.startChannelZeroClip(clip, request.loop ? "loop" : "once", request);
     this.previewClip = clip; this.completedPreviewClock = null; this.showing = "clipPreview";
     this.startCuesOnCurrentClip();
+  }
+  endClipPreview(handBack: ClipPreviewHandBack): void {
+    if (this.previewClip === null) return;
+    const displayed = this.movementStateOfRequestedState();
+    this.keepShowingCurrentSequence(displayed);
+    if (handBack === "magic-stop-wait") this.applyPawnChannelRequest(this.pawnMovement.locomotion.playMagicStopWait(this.channelZero()), displayed);
   }
   private finishClipPreview(completed: NativeActorClock): void {
     this.show(stateToResumeWithoutReplayingAttack(this.requested));
@@ -320,6 +330,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
             if (disposed || driver !== previewDriver) throw new Error("The native model was replaced.");
             previewDriver.playClipKeepingRequestedState(clip, request);
           },
+          endPreview: handBack => { if (!disposed && driver === previewDriver) previewDriver.endClipPreview(handBack); },
           get previewing() { return driver === previewDriver ? previewDriver.previewing : null; },
           get previewClock() { return driver === previewDriver ? previewDriver.previewClock : null; },
           listing,
