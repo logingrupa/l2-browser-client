@@ -118,7 +118,7 @@ class CombatAudioFixture(unittest.TestCase):
         self.write('recipes/combat.json', json_bytes(self.recipe))
 
     def run_bundle(self, **kwargs):
-        return subject.run(self.root, self.root / 'recipes/combat.json', self.output, **kwargs)
+        return subject.write_prepared_bundle(*subject.prepare(self.root, self.root / 'recipes/combat.json'), self.output, **kwargs)
 
     def manifest(self):
         self.run_bundle(); return json.loads((self.output / 'manifest.json').read_bytes())
@@ -264,10 +264,10 @@ class LaneStoreCombatAudioPinTests(CombatAudioFixture):
     def setUp(self):
         super().setUp()
         self.store_root = lane_store_root(self.root, 'actors')
-        _, payloads, _ = subject.prepare(self.root, self.root / 'recipes/combat.json')
+        manifest, payloads, inputs = subject.prepare(self.root, self.root / 'recipes/combat.json')
         manifest_sha256 = sha256_hex_digest(payloads['manifest.json'])
         self.bundle_folder = self.store_root / 'combat-audio' / manifest_sha256
-        subject.run(self.root, self.root / 'recipes/combat.json', self.bundle_folder)
+        subject.write_prepared_bundle(manifest, payloads, inputs, self.bundle_folder)
         record = {'id': 'actor-sounds:npc:21622', 'manifest': f'/l2/combat-audio/{manifest_sha256}/manifest.json',
                   'manifestBytes': len(payloads['manifest.json']), 'manifestSha256': manifest_sha256}
         _, before = read_store_catalog(self.store_root)

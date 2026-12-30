@@ -32,6 +32,7 @@ class HostPathSoundRun(ActorSoundConversionRun):
         self.converter = HostPathRefusingConverter(Path(client_root), Path(converter_output))
         self.store_root = lane_store_root(project_root, 'actors')
         self.lane_folder = self.store_root.parent
+        self.bundle_ledger = SimpleNamespace(converter_sources_sha256='a' * 64)
 
 
 class ActorSoundRefusalReasonTests(unittest.TestCase):

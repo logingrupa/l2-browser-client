@@ -25,6 +25,7 @@ from native_assets import UMODEL, Converter
 from native_catalog.unreal_class_sources import SourcePackages
 from native_catalog.tables import decode_table
 from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
+from native_store.kept_machine_schedule import KeptMachineSchedule
 from native_store.lane_coverage_refresh import lane_coverage_refreshed_at_exit
 from native_store.share_identical_lane_files import share_identical_files_of_batch_lane
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root, require_converter_output
@@ -33,6 +34,7 @@ from native_store.worker_count_argument import worker_count_argument
 from reference_client_guard import require_reference_client
 
 CONVERTER_WORK_FOLDER = 'converter'
+MACHINE_SCHEDULE = KeptMachineSchedule(REPOSITORY_ROOT.drive)
 NPC_BATCH_NAME = 'npcs'
 SKILL_BATCH_NAME = 'skills'
 ACTOR_SOUNDS_BATCH_NAME = 'actor-sounds'
@@ -54,7 +56,7 @@ def require_actors_lane_store_output(project_root, output):
 
 
 def lane_batch_preflight():
-    require_batch_preflight(REPOSITORY_ROOT, LANE_NAME, BATCH_MINIMUM_FREE_BYTES)
+    require_batch_preflight(REPOSITORY_ROOT, LANE_NAME, BATCH_MINIMUM_FREE_BYTES, run_command=MACHINE_SCHEDULE)
 
 
 def printed_outcome(outcome):

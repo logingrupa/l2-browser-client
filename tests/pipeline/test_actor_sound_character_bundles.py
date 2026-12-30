@@ -31,7 +31,7 @@ VOICE_FIELDS = ('voice_snd_hand', 'voice_snd_1hs', 'voice_snd_2hs', 'voice_snd_d
                 'voice_snd_fist')
 VOICE_ITEM_KEYS = ('cnth', 'cnt1', 'cnt2', 'cntd', 'cntp', 'cntb', 'cntu', 'cntf')
 GROUPS_WITH_MEMBERS = (0, 1, 2, 3, 4, 7)
-FROZEN_BUILDER_LF_SHA256 = {'native_assets_lib/combat_audio_bundle.py': '98b325adea8da9613d1937111ed61bd7a332a94a59d082c578db0162f07efc93'}
+FROZEN_BUILDER_LF_SHA256 = {'native_assets_lib/combat_audio_bundle.py': 'b21c2ee605859077ceb12efb96ce1a5bd22d4f16116714370c380c8406b2a6a5'}
 
 
 def chargrp_row(body_mesh, voiced_fields=tuple(VOICE_FIELDS[group] for group in GROUPS_WITH_MEMBERS)):
