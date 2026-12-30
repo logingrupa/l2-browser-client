@@ -166,11 +166,9 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   expect(initial.nativeNpcProfile).toMatchObject({ id: "npc:21622", npcId: 21622, name: "Greater Musveren",
     actorClass: "LineageMonster.field_stalker_20_bi", drawScale: 1.2, drawScale3D: [1, 1, 1],
     collisionRadius: 18, collisionHeight: 36, sourceUnitsPerMetre: 100 });
-  expect(initial.nativeTerrain).toBe("source-section-loaded");
   expect(initial.world?.terrainTriangles).toBeGreaterThan(0);
   expect(initial.world?.placementCount).toBeGreaterThan(0);
   expect(initial.world?.nativeLocationMatch).toBe("unverified");
-  expect(initial.worldFailure).toBeNull();
   expectTerrainLayersDrawnFromServedListing(await readStartTileTerrainLayers(page), readServedStartTileTerrainMaterials());
   expect(initial.world?.materialFailure).toBeNull();
   expect(initial).not.toHaveProperty("fog");
@@ -319,11 +317,10 @@ test("missing native catalog entries keep the world concealed and offer a retry"
     await page.getByRole("button", { name: "Reload and retry" }).click();
     await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
     await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount);
-    const recovered = await readSnapshotFields(page, ["entities", "nativeTerrain", "worldFailure"]);
+    const recovered = await readSnapshotFields(page, ["entities", "world"]);
     expect(recovered.entities).toHaveLength(2);
     expect(recovered.entities.every(item => item.hasNativeModel)).toBe(true);
-    expect(recovered.nativeTerrain).toBe("source-section-loaded");
-    expect(recovered.worldFailure).toBeNull();
+    expect(recovered.world?.terrainTriangles).toBeGreaterThan(0);
   }
   expect(errors).toEqual([]);
 });

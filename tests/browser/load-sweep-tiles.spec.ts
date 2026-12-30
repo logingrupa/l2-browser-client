@@ -41,13 +41,9 @@ async function checkTileLoadKey(page: Page, servedTileManifests: ServedTileManif
     const routeState = await settledNativeRouteState(keyPage);
     if (pageErrors.length > 0) return { status: "failed", reason: `${key} page error: ${firstMessageLine(pageErrors[0])}`, assetManifestSchemaVersion: null };
     if (routeState !== "ready") return { status: "failed", reason: `${key} ${routeState}`, assetManifestSchemaVersion: null };
-    const snapshot = await keyPage.evaluate(() => {
-      const nativeSnapshot = window.__nativeSlice?.snapshot();
-      return { worldFailure: nativeSnapshot?.worldFailure ?? null, manifestSha256: nativeSnapshot?.world?.manifestSha256 ?? null };
-    });
-    if (snapshot.worldFailure !== null) return { status: "failed", reason: `${key} world failure: ${snapshot.worldFailure}`, assetManifestSchemaVersion: null };
-    if (snapshot.manifestSha256 !== expectedManifestSha256) {
-      return { status: "failed", reason: `${key} loaded manifest ${snapshot.manifestSha256 ?? "none"}, served tiles record ${expectedManifestSha256}`,
+    const manifestSha256 = await keyPage.evaluate(() => window.__nativeSlice?.snapshot().world?.manifestSha256 ?? null);
+    if (manifestSha256 !== expectedManifestSha256) {
+      return { status: "failed", reason: `${key} loaded manifest ${manifestSha256 ?? "none"}, served tiles record ${expectedManifestSha256}`,
         assetManifestSchemaVersion: null };
     }
     return { status: "pass", reason: null, assetManifestSchemaVersion: null };

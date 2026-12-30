@@ -55,7 +55,7 @@ function attachGroup(timeOfDay: WorldTimeOfDay, overrides: Partial<TimeOfDayGrou
   sheets.push(sheet);
   const dispatched: WorldCommand[] = [];
   const context: TimeOfDayGroupContext = { timeOfDay, adapter: { dispatch: vi.fn((command: WorldCommand) => { dispatched.push(command); }) },
-    skyEnvironmentColours: null, skyAbsentReason: "sky-not-staged", tileLighting: () => ({ gap: "world-section-absent" }), ...overrides };
+    skyEnvironmentColours: null, skyAbsentReason: "sky-not-staged", tileLighting: () => ({ gap: "tile-lighting-absent" }), ...overrides };
   attachTimeOfDayGroup(section, context);
   const panel = section.element as unknown as FakeElement;
   const byTestId = (testId: string) => panel.querySelector(`[data-testid="${testId}"]`);
@@ -230,7 +230,7 @@ describe("time of day developer sheet group", () => {
     const { byTestId, context } = attachGroup(timeOfDay);
     const variables = hourlyLightingVariables(context.tileLighting);
     expect(byTestId("time-of-day-hourly-lighting")!.querySelector("output")!.textContent).toBe(`0 ported values · ${variables.length} named gaps`);
-    for (const entry of variables) expect({ value: entry.value(), status: entry.status }).toEqual({ value: "world-section-absent", status: "unverified" });
+    for (const entry of variables) expect({ value: entry.value(), status: entry.status }).toEqual({ value: "tile-lighting-absent", status: "unverified" });
   });
 
   it("reads the game time and the environment type pair in the readout", () => {

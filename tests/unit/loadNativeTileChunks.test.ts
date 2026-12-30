@@ -22,6 +22,7 @@ import { collisionTileArrays, wallTreeArrays } from "../fixtures/movement/moveme
 import { noStaticPlacementIds } from "../../src/scene/world/nativeTileStaticPlacements";
 import { inspectNativeGroundContact } from "../../src/scene/world/nativeGroundContact";
 import { groundContactOnMesh } from "../support/groundContactOnMesh";
+import { stubNativeSliceWorldSection } from "../support/nativeSliceWorldSectionStub";
 import { staticMeshVertexStreamsUnstagedReason } from "../../src/scene/world/nativeTileChunkManifest";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", () => ({ LoadAssetContainerAsync: vi.fn() }));
@@ -221,9 +222,8 @@ describe("native tile chunk loading", () => {
     const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
       async (_scene, _camera, signal) => ({ section: await loadNativeTileChunks(_scene, signal, fixtureTileId), release: () => {},
         loadCollisionCells: () => Promise.resolve(null), staticPlacementIdOf: noStaticPlacementIds }),
-      new AbortController().signal, { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
-    expect(world.worldFailure).toBeUndefined();
-    expect(world.movers).toBe(world.section!.tileMovers);
+      new AbortController().signal, { worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
+    expect(world.movers).toBe(world.section.tileMovers);
     expect(world.movers!.targets.map(target => target.source.id)).toEqual([`interlude:${fixtureTileId}.Mover3`, `interlude:${fixtureTileId}.Mover7`]);
     const tile = decodeJsonDocument(store.responses.get(store.tilePath)!);
     expect(world.movers!.manifestSha256).toBe((tile.resources as Document[]).find(resource => resource.kind === "movers")!.manifestSha256);
@@ -234,13 +234,11 @@ describe("native tile chunk loading", () => {
   it("hands the selected tile visibility binding to the shared sky as its FakeBackdrop view trigger", async () => {
     serve(tileStore({ tileMovers: true }));
     const tileVisibility = { frame: () => null };
-    const section = { tileMovers: null, spawnCandidate: Vector3.Zero(), inspection: () => ({ materialFailure: null }), dispose: () => {}, tileVisibility };
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
     const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
-      async () => ({ section: section as unknown as NativeSection, release: () => {}, loadCollisionCells: () => Promise.resolve(null),
+      async () => ({ section: stubNativeSliceWorldSection({ tileVisibility }), release: () => {}, loadCollisionCells: () => Promise.resolve(null),
         staticPlacementIdOf: noStaticPlacementIds }), new AbortController().signal,
-      { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
-    expect(world.worldFailure).toBeUndefined();
+      { worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(vi.mocked(createNativeSkyPresentation).mock.calls.at(-1)![4]).toBe(tileVisibility);
     world.release();
   });

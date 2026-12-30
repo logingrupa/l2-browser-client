@@ -36,7 +36,6 @@ export interface NativeSliceAudio {
 export interface NativeSliceAudioInputs {
   assets: ReadonlyMap<string, AssetPackage>;
   activeProfiles: readonly NativeActionCueProfile[];
-  hasWorldSection: boolean;
   signal: AbortSignal;
   validateLifetime: () => void;
   isRuntimeStopped: () => boolean;
@@ -70,8 +69,8 @@ export async function loadNativeSliceAudio(loads: NativeSliceAudioLoads, inputs:
     activeProfiles: inputs.activeProfiles, includeHumanSpecialAttackCues: true,
   });
   inputs.addRelease(() => actionCues.dispose());
-  const worldAudio: NativeSliceWorldAudioState = { ambience: null, music: null, footstepPlacementSounds: null, failure: null, loading: inputs.hasWorldSection, onChange: null };
-  if (inputs.hasWorldSection) watchWorldAudio(loads.worldAudio, mixer, worldAudio, inputs);
+  const worldAudio: NativeSliceWorldAudioState = { ambience: null, music: null, footstepPlacementSounds: null, failure: null, loading: true, onChange: null };
+  watchWorldAudio(loads.worldAudio, mixer, worldAudio, inputs);
   inputs.validateLifetime();
   return { mixer, actionCues, worldAudio, listenerFollowsLocalPawn: () => worldAudio.ambience !== null || worldAudio.music !== null };
 }

@@ -9,12 +9,10 @@ import { DIAGNOSTIC_CONSTANTS } from "../materials/ue2/model/constants/diagnosti
 import { confirmedInterludeConstantRow } from "../shared/referenceConstant";
 import { sourceDistanceToWorld } from "../world/sourceFrame";
 
-export type CameraPerspectiveSource = "presentation" | "native-perspective";
-
 export interface CameraPerspective {
   readonly minZ: number;
   readonly maxZ: number;
-  readonly source: CameraPerspectiveSource;
+  readonly source: "native-perspective";
 }
 
 export interface WorldEnvironmentOptions {
@@ -23,7 +21,6 @@ export interface WorldEnvironmentOptions {
   readonly scene: { readonly clearColor: Color4 };
   readonly timeOfDay: WorldTimeOfDay;
   readonly viewFog: SceneViewFog | null;
-  readonly nativeSectionLoaded: boolean;
 }
 
 export interface WorldEnvironmentInspection {
@@ -94,11 +91,11 @@ function deliverEnvironmentEvent(timeOfDay: WorldTimeOfDay, event: WorldEvent): 
 }
 
 export function wireWorldEnvironment(options: WorldEnvironmentOptions): WorldEnvironment {
-  const { adapter, camera, scene, timeOfDay, viewFog, nativeSectionLoaded } = options;
+  const { adapter, camera, scene, timeOfDay, viewFog } = options;
   let appliedEventCount = 0, ignoredEventCount = 0, rejectedEventCount = 0;
   let lastIgnoredEvent: string | null = null, lastRejectedEvent: string | null = null, clearColour = sceneViewFogAbsentClear;
-  const perspective: CameraPerspective = nativeSectionLoaded ? nativeCameraPerspective() : { minZ: camera.minZ, maxZ: camera.maxZ, source: "presentation" };
-  if (nativeSectionLoaded) { camera.minZ = perspective.minZ; camera.maxZ = perspective.maxZ; }
+  const perspective = nativeCameraPerspective();
+  camera.minZ = perspective.minZ; camera.maxZ = perspective.maxZ;
   const unsubscribe = adapter.subscribe(event => {
     const delivery = deliverEnvironmentEvent(timeOfDay, event);
     if (delivery === null) return;

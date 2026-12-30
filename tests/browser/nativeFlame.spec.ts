@@ -55,7 +55,7 @@ async function ready(page: Page) {
     return "settled";
   }, { timeout: 60_000 }).toBe("settled");
   const { initial, residencyFlames } = settled!;
-  expect(initial.worldFailure).toBeNull(); expect(initial.flameFailure).toBeNull();
+  expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", nativeParity: "unverified",
     placementCounts: { declared: residencyFlames.declaredCount, eligible: residencyFlames.residentCount, active: residencyFlames.residentCount,
       skipped: 0, released: 0 } });

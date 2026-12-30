@@ -15,7 +15,6 @@ import { provideSceneLevelClock, sceneLevelClockFor } from "../scene/world/scene
 import { createSceneSkinnedActorLighting, provideSceneSkinnedActorLighting } from "../scene/world/lighting/sceneSkinnedActorLighting";
 import { fogReferencePawnFor } from "../scene/world/fogReferencePawn";
 import type { WorldEntry } from "../world/worldTypes";
-import { noStaticPlacementIds } from "../scene/world/nativeTileStaticPlacements";
 import type { NativeSliceWorldSource, NativeSliceWorldSourceResult } from "./nativeSliceWorldSource";
 import type { NativeSliceSettings } from "./createNativeSliceRuntime";
 import { failureText } from "./settledTasks";
@@ -24,7 +23,6 @@ export type NativeFlameReplayClock = ReturnType<typeof createNativeFlameReplayCl
 
 const millisecondsPerSecond = 1000;
 const readPerformanceSeconds = () => performance.now() / millisecondsPerSecond;
-const noWorldSectionCollisionCells = () => Promise.reject(new Error("No native world section is loaded, so no tile collision is resident."));
 
 export class NativeSliceFlames {
   presentation: NativeFlamePresentation | undefined;
@@ -66,10 +64,9 @@ export class NativeSliceFlames {
 }
 
 export interface NativeSliceWorld {
-  section: NativeSection | null;
+  section: NativeSection;
   movers: NativeMovers | null;
   origin: Vector3;
-  worldFailure: string | undefined;
   flames: NativeSliceFlames;
   timeOfDay: WorldTimeOfDay;
   viewFog: SceneViewFog | null;
@@ -81,40 +78,31 @@ export interface NativeSliceWorld {
 }
 
 export interface NativeSliceWorldOptions {
-  requireWorld: boolean;
   worldEntry: WorldEntry;
   onProgress?: (progress: SceneStartupProgress) => void;
   validateLifetime: () => void;
 }
 
 async function prepareFlames(scene: Scene, section: NativeSection, settings: NativeSliceSettings, flames: NativeSliceFlames,
-  signal: AbortSignal, options: NativeSliceWorldOptions): Promise<void> {
-  try {
-    flames.clock = createNativeFlameReplayClock({ textureSeconds: settings.flameTextureSeconds ?? 0,
-      fadeSeconds: settings.flameFadeSeconds ?? 0, textureRate: settings.flameTextureRate ?? 1, fadeRate: settings.flameFadeRate ?? 1 });
-    flames.presentation = await createNativeFlamePresentation(scene, section, signal);
-    options.validateLifetime();
-    const prepared = flames.presentation.inspect();
-    if (prepared.status === "failed" || prepared.status === "aborted") throw new Error(prepared.failure ?? "Native flame preview failed to prepare.");
-    if (prepared.status === "not-present") {
-      flames.loadedSectionListsNoFlamePlacements = true;
-      section.tileFlames?.releaseToStaticMeshMaterials();
-      flames.dispose();
-      flames.clock = undefined;
-    } else if (prepared.status === "gap") {
-      flames.gap = prepared.gap;
-      section.tileFlames?.releaseToStaticMeshMaterials();
-      flames.dispose();
-      flames.clock = undefined;
-    } else {
-      flames.update(flames.clock.advance(0, false));
-    }
-  } catch (error) {
+  signal: AbortSignal, validateLifetime: () => void): Promise<void> {
+  flames.clock = createNativeFlameReplayClock({ textureSeconds: settings.flameTextureSeconds ?? 0,
+    fadeSeconds: settings.flameFadeSeconds ?? 0, textureRate: settings.flameTextureRate ?? 1, fadeRate: settings.flameFadeRate ?? 1 });
+  flames.presentation = await createNativeFlamePresentation(scene, section, signal);
+  validateLifetime();
+  const prepared = flames.presentation.inspect();
+  if (prepared.status === "failed" || prepared.status === "aborted") throw new Error(prepared.failure ?? "Native flame preview failed to prepare.");
+  if (prepared.status === "not-present") {
+    flames.loadedSectionListsNoFlamePlacements = true;
     section.tileFlames?.releaseToStaticMeshMaterials();
     flames.dispose();
-    options.validateLifetime();
-    if (options.requireWorld) throw error;
-    flames.failure = failureText(error, "Native flame preview could not be verified.");
+    flames.clock = undefined;
+  } else if (prepared.status === "gap") {
+    flames.gap = prepared.gap;
+    section.tileFlames?.releaseToStaticMeshMaterials();
+    flames.dispose();
+    flames.clock = undefined;
+  } else {
+    flames.update(flames.clock.advance(0, false));
   }
 }
 
@@ -130,11 +118,27 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
   releases.push(() => {
     signal.removeEventListener("abort", abortFlamesBeforeWorld); scene.onDisposeObservable.remove(worldDisposeObserver); abortFlamesBeforeWorld();
   });
-  let section: NativeSection | null = null, movers: NativeMovers | null = null;
-  let origin = settings.origin, worldFailure: string | undefined;
-  let releaseWorldSource: (() => void) | undefined;
-  let loadCollisionCells: NativeSliceWorldSourceResult["loadCollisionCells"] = noWorldSectionCollisionCells;
-  let staticPlacementIdOf: NativeSliceWorldSourceResult["staticPlacementIdOf"] = noStaticPlacementIds;
+  const sourceWorldSection = async () => {
+    options.onProgress?.({ stage: "assets", detail: "Preparing native terrain and scenery…" });
+    const sourced = await worldSource(scene, camera, worldLifetime.signal);
+    releases.push(sourced.release);
+    const section = sourced.section;
+    if (!section) throw new Error("The native world section is unavailable. Reload to try again.");
+    releases.push(() => section.dispose());
+    options.validateLifetime();
+    const materialFailure = section.inspection().materialFailure;
+    if (materialFailure) throw new Error(`Native terrain materials failed: ${materialFailure}`);
+    if (!section.spawnCandidate) throw new Error("The staged native section has no source-derived surface candidate.");
+    const origin = section.spawnCandidate.add(settings.origin);
+    if (settings.flamePreviewEnabled !== false) {
+      flames.setReleaseToStaticMesh(() => section.tileFlames?.releaseToStaticMeshMaterials());
+      releases.push(() => flames.dispose());
+      await prepareFlames(scene, section, settings, flames, flameLifetime.signal, options.validateLifetime);
+    } else {
+      section.tileFlames?.releaseToStaticMeshMaterials();
+    }
+    return { section, origin, loadCollisionCells: sourced.loadCollisionCells, staticPlacementIdOf: sourced.staticPlacementIdOf };
+  };
   try {
     const timeOfDay = await loadWorldTimeOfDay(scene, worldLifetime.signal, readPerformanceSeconds);
     if (timeOfDay.status === "running") releases.push(() => timeOfDay.dispose());
@@ -148,58 +152,26 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
     const viewFog = timeOfDay.status === "running" ? createSceneViewFog(scene, timeOfDay, fogReferencePawnFor(scene)) : null;
     if (viewFog !== null) releases.push(provideSceneViewFog(scene, viewFog));
     options.validateLifetime();
-    try {
-      options.onProgress?.({ stage: "assets", detail: "Preparing native terrain and scenery…" });
-      const sourced = await worldSource(scene, camera, worldLifetime.signal);
-      releaseWorldSource = sourced.release;
-      releases.push(() => releaseWorldSource?.());
-      section = sourced.section;
-      if (!section && options.requireWorld) throw new Error("The native world section is unavailable. Reload to try again.");
-      if (section) {
-        releases.push(() => section?.dispose());
-        loadCollisionCells = sourced.loadCollisionCells;
-        staticPlacementIdOf = sourced.staticPlacementIdOf;
-        options.validateLifetime();
-        movers = section.tileMovers ?? null;
-        if (options.requireWorld && section.inspection().materialFailure) throw new Error(`Native terrain materials failed: ${section.inspection().materialFailure}`);
-        if (!section.spawnCandidate) throw new Error("The staged native section has no source-derived surface candidate.");
-        origin = section.spawnCandidate.add(settings.origin);
-        if (settings.flamePreviewEnabled !== false) {
-          flames.setReleaseToStaticMesh(() => section?.tileFlames?.releaseToStaticMeshMaterials());
-          releases.push(() => flames.dispose());
-          await prepareFlames(scene, section, settings, flames, flameLifetime.signal, options);
-        } else {
-          section.tileFlames?.releaseToStaticMeshMaterials();
-        }
-      }
-    } catch (error) {
+    const { section, origin, loadCollisionCells, staticPlacementIdOf } = await sourceWorldSection().catch((error: unknown) => {
       flameLifetime.abort();
-      flames.dispose();
-      movers = null;
-      section?.dispose(); section = null; origin = settings.origin; loadCollisionCells = noWorldSectionCollisionCells;
-      staticPlacementIdOf = noStaticPlacementIds;
-      releaseWorldSource?.(); releaseWorldSource = undefined;
       options.validateLifetime();
-      if (options.requireWorld) throw error;
-      worldFailure = failureText(error, "Native world could not be verified.");
-    }
+      throw error;
+    });
     options.validateLifetime();
     let sky: NativeSkyPresentation | null = null, skyFailure: string | null = null;
-    if (section) {
-      try {
-        options.onProgress?.({ stage: "assets", detail: "Preparing original sky geometry and textures…" });
-        const skyMaterialUniforms = section.skyMaterialUniforms ?? null;
-        sky = await createNativeSkyPresentation(scene, worldLifetime.signal, skyMaterialUniforms,
-          timeOfDay.status === "running" && viewFog !== null && skyMaterialUniforms !== null
-            ? { tableColours: () => timeOfDay.skyEnvironmentColours(), retainedFogInfos: () => viewFog.environment().retainedFogInfos } : null,
-          section.tileVisibility ?? null);
-        if (sky) releases.push(() => sky?.dispose());
-      } catch (error) {
-        options.validateLifetime();
-        skyFailure = failureText(error, "Original sky preview failed.");
-      }
+    try {
+      options.onProgress?.({ stage: "assets", detail: "Preparing original sky geometry and textures…" });
+      const skyMaterialUniforms = section.skyMaterialUniforms ?? null;
+      sky = await createNativeSkyPresentation(scene, worldLifetime.signal, skyMaterialUniforms,
+        timeOfDay.status === "running" && viewFog !== null && skyMaterialUniforms !== null
+          ? { tableColours: () => timeOfDay.skyEnvironmentColours(), retainedFogInfos: () => viewFog.environment().retainedFogInfos } : null,
+        section.tileVisibility ?? null);
+      if (sky) releases.push(() => sky?.dispose());
+    } catch (error) {
+      options.validateLifetime();
+      skyFailure = failureText(error, "Original sky preview failed.");
     }
-    return { section, movers, origin, worldFailure, flames, timeOfDay, viewFog, sky, skyFailure, loadCollisionCells, staticPlacementIdOf, release };
+    return { section, movers: section.tileMovers ?? null, origin, flames, timeOfDay, viewFog, sky, skyFailure, loadCollisionCells, staticPlacementIdOf, release };
   } catch (error) {
     release();
     throw error;

@@ -10,10 +10,10 @@ describe("native slice runtime startup", () => {
   const { stops, startRuntime, mockSourceSectionWithRealTerrain, presentationFixture } = harness;
 
   it("keeps the required world playable when optional effect metadata fails", async () => {
-    mockSourceSectionWithRealTerrain(); runtimeBoundaryMocks.effectBundle.mockRejectedValueOnce(new Error("Effect manifest hash differs"));
-    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal, { requireWorld: true }));
+    runtimeBoundaryMocks.effectBundle.mockRejectedValueOnce(new Error("Effect manifest hash differs"));
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     expect(window.__nativeSlice!.snapshot()).toMatchObject({ effectComponents: null,
-      effectComponentFailure: "Effect manifest hash differs", worldFailure: null, nativeTerrain: "source-section-loaded" });
+      effectComponentFailure: "Effect manifest hash differs", world: { manifestSha256: "a".repeat(64) } });
     expect(runtimeBoundaryMocks.registries[0]!.dispose).not.toHaveBeenCalled();
   });
 
@@ -32,15 +32,15 @@ describe("native slice runtime startup", () => {
     const before = harness.scene.onBeforeRenderObservable.observers.length;
     const stop = await startRuntime(baseRuntimeSettings, new AbortController().signal); stops.push(stop);
     const ui = runtimeBoundaryMocks.uis[0]!, registry = runtimeBoundaryMocks.registries[0]!;
-    expect(ui.adapter.getInitialState()[0]).toMatchObject({ position: { x: 2, y: 3, z: 4 } });
+    expect(ui.adapter.getInitialState()[0]).toMatchObject({ position: { x: 212, y: -27, z: 794 } });
     expect(ui.adapter.getInitialState()[0]).not.toHaveProperty("equipment");
-    ui.adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
+    ui.adapter.dispatch({ type: "move-local", position: { x: 215, y: -27, z: 794 } });
     harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene);
-    expect(ui.adapter.getInitialState()[0]!.position.x).toBe(2);
+    expect(ui.adapter.getInitialState()[0]!.position.x).toBe(212);
     expect(registry.update).toHaveBeenLastCalledWith(.1);
     ui.adapter.dispatch({ type: "set-paused", isPaused: true }); harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene);
     expect(registry.update).toHaveBeenCalledTimes(3); expect(registry.update).toHaveBeenLastCalledWith(0);
-    expect(ui.adapter.getInitialState()[0]!.position.x).toBe(2); expect(ui.update).toHaveBeenCalledTimes(2);
+    expect(ui.adapter.getInitialState()[0]!.position.x).toBe(212); expect(ui.update).toHaveBeenCalledTimes(2);
     expect(window.__nativeSlice?.snapshot()).toMatchObject({ nativeAttackReference: "unverified", phase2Networking: false });
     stop(); stop();
     expect(runtimeBoundaryMocks.detachCamera).toHaveBeenCalledTimes(1); expect(runtimeBoundaryMocks.detachTargeting).toHaveBeenCalledTimes(1);
@@ -72,18 +72,16 @@ describe("native slice runtime startup", () => {
 
   it("rejects a native assembly failure and releases the unpublished world, UI and adapter", async () => {
     const source = mockSourceSectionWithRealTerrain(); runtimeBoundaryMocks.assembly.mockRejectedValueOnce(new Error("Native equipment failed"));
-    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal, { requireWorld: true }))
-      .rejects.toThrow("Native equipment failed");
+    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("Native equipment failed");
     expect(runtimeBoundaryMocks.registries[0]!.dispose).toHaveBeenCalledOnce(); expect(runtimeBoundaryMocks.uis[0]!.dispose).toHaveBeenCalledOnce();
     expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()).toEqual([]); expect(source.ground.isDisposed()).toBe(true);
     expect(source.authored.isEnabled()).toBe(true); expect(runtimeBoundaryMocks.camera).not.toHaveBeenCalled();
     expect(runtimeBoundaryMocks.targeting).not.toHaveBeenCalled(); expect(window.__nativeSlice).toBeUndefined();
   });
 
-  it.each([true, false])("rejects native catalog errors with requireWorld=%s instead of creating dummy entities", async requireWorld => {
+  it("rejects native catalog errors instead of creating dummy entities", async () => {
     runtimeBoundaryMocks.load.mockRejectedValueOnce(new Error("Native catalog download failed"));
-    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal, { requireWorld }))
-      .rejects.toThrow("Native catalog download failed");
+    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("Native catalog download failed");
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]); expect(runtimeBoundaryMocks.section).not.toHaveBeenCalled();
     expect(harness.scene.meshes).toHaveLength(0); expect(window.__nativeSlice).toBeUndefined();
   });
@@ -94,22 +92,23 @@ describe("native slice runtime startup", () => {
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]); expect(runtimeBoundaryMocks.section).not.toHaveBeenCalled();
   });
 
-  it.each(["missing", "failed"] as const)("rejects a %s world on the required browser route", async failure => {
-    if (failure === "failed") runtimeBoundaryMocks.section.mockRejectedValueOnce(new Error("World source hash differs"));
-    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal, { requireWorld: true }))
-      .rejects.toThrow(failure === "missing" ? "native world section is unavailable" : "World source hash differs");
+  it.each(["missing", "failed"] as const)("rejects a %s world instead of starting an actor-only slice", async failure => {
+    if (failure === "missing") runtimeBoundaryMocks.section.mockResolvedValueOnce(null);
+    else runtimeBoundaryMocks.section.mockRejectedValueOnce(new Error("World source hash differs"));
+    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal))
+      .rejects.toThrow(failure === "missing" ? "The native world section is unavailable. Reload to try again." : "World source hash differs");
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]); expect(window.__nativeSlice).toBeUndefined();
   });
 
   it("rejects missing native terrain materials instead of revealing neutral ground", async () => {
     const source = mockSourceSectionWithRealTerrain("Terrain layer texture failed");
-    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal, { requireWorld: true }))
+    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal))
       .rejects.toThrow("Native terrain materials failed: Terrain layer texture failed");
     expect(source.ground.isDisposed()).toBe(true); expect(source.authored.isEnabled()).toBe(true);
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]);
   });
 
-  it.each(["prepare", "failed-state", "initial-update"] as const)("rejects flame %s failures on the required browser route", async failure => {
+  it.each(["prepare", "failed-state", "initial-update"] as const)("rejects flame %s failures at startup and releases the world", async failure => {
     const source = mockSourceSectionWithRealTerrain();
     if (failure === "prepare") runtimeBoundaryMocks.flames.mockRejectedValueOnce(new Error("Flame preparation failed"));
     else {
@@ -117,8 +116,7 @@ describe("native slice runtime startup", () => {
       if (failure === "failed-state") { inspection.status = "failed"; inspection.failure = "Flame preparation failed"; }
       else owner.update.mockImplementationOnce(() => { throw new Error("Flame preparation failed"); });
     }
-    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal, { requireWorld: true }))
-      .rejects.toThrow("Flame preparation failed");
+    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("Flame preparation failed");
     expect(source.ground.isDisposed()).toBe(true); expect(source.authored.isEnabled()).toBe(true);
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]); expect(window.__nativeSlice).toBeUndefined();
   });
@@ -140,7 +138,7 @@ describe("native slice runtime startup", () => {
     expect(codeBuiltMesh.isEnabled()).toBe(true);
     expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()[0]!.position).toEqual({ x: 212, y: -27, z: 794 });
     expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()).toHaveLength(1);
-    expect(window.__nativeSlice?.snapshot()).toMatchObject({ nativeTerrain: "source-section-loaded", world: {
+    expect(window.__nativeSlice?.snapshot()).toMatchObject({ world: {
       sourceSpawn: [21200, 79400, -2700], nativeLocationMatch: "unverified", collisionVerified: false,
     } });
     expect(runtimeBoundaryMocks.targeting.mock.calls[0]?.[3]).toBeDefined();
@@ -163,7 +161,6 @@ describe("native slice runtime startup", () => {
   });
 
   it("names the unserved footstep sources and the flame source gap in the sandbox and diagnostics when the loaded section lists no flame placements", async () => {
-    mockSourceSectionWithRealTerrain();
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     const snapshot = window.__nativeSlice!.snapshot();
     expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "pawn-attachment-bone-unresolved",
@@ -172,22 +169,11 @@ describe("native slice runtime startup", () => {
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-world-source-gaps")).toBe(true);
   });
 
-  it.each(["no-world", "preview-off", "presented", "failed"] as const)("keeps the section-flames gap out when the flame cause is %s", async flameCase => {
-    if (flameCase !== "no-world") mockSourceSectionWithRealTerrain();
+  it.each(["preview-off", "presented"] as const)("keeps the section-flames gap out when the flame cause is %s", async flameCase => {
     if (flameCase === "presented") presentationFixture();
-    if (flameCase === "failed") runtimeBoundaryMocks.flames.mockRejectedValueOnce(new Error("Flame preparation failed"));
     stops.push(await startRuntime({ ...baseRuntimeSettings, flamePreviewEnabled: flameCase !== "preview-off" }, new AbortController().signal));
     const snapshot = window.__nativeSlice!.snapshot();
     expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(false, null));
-    expect(snapshot.flameFailure).toBe(flameCase === "failed" ? "Flame preparation failed" : null);
-  });
-
-  it("retains the authored inspection area when the staged world is rejected", async () => {
-    const authored = MeshBuilder.CreateBox("Authored inspection floor", {}, harness.scene);
-    runtimeBoundaryMocks.section.mockRejectedValueOnce(new Error("World source hash differs"));
-    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
-    expect(authored.isEnabled()).toBe(true);
-    expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()[0]!.position).toEqual({ x: 2, y: 3, z: 4 });
-    expect(window.__nativeSlice?.snapshot()).toMatchObject({ nativeTerrain: "not-loaded-in-actor-scene", world: null });
+    expect(snapshot.flameFailure).toBeNull();
   });
 });

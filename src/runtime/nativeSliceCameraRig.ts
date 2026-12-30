@@ -46,18 +46,16 @@ export function createNativeSliceCameraRig(inputs: NativeSliceCameraRigInputs): 
     effectCamera?.release();
     followFighter = true;
     camera.setTarget((inputs.localPlayerPosition() ?? origin).add(followTargetOffsetFromLocalPlayer), false, false, true);
-    if (section) camera.radius = authoredCamera.radius;
+    camera.radius = authoredCamera.radius;
   };
   const frameWorld = () => {
-    if (!section) return;
     effectCamera?.release();
     followFighter = false;
     camera.setTarget(section.minimum.add(section.maximum).scale(.5), false, false, true);
     camera.radius = Math.max(12, section.maximum.subtract(section.minimum).length() * .85);
   };
-  const declaredFlamePlacementIds = (): readonly string[] => section?.tileFlames?.declaredPlacementIds()
-    ?? section?.manifest.placements.filter(isNativeFlamePlacement).map(placement => placement.id)
-    ?? [];
+  const declaredFlamePlacementIds = (): readonly string[] => section.tileFlames?.declaredPlacementIds()
+    ?? section.manifest.placements.filter(isNativeFlamePlacement).map(placement => placement.id);
   const visibleFlamePlacementIds = (): readonly string[] => scene.transformNodes
     .map(node => node.metadata?.nativePlacement)
     .filter(isFlamePlacementMetadata)
@@ -79,14 +77,12 @@ export function createNativeSliceCameraRig(inputs: NativeSliceCameraRigInputs): 
     followFighter = false;
     applyNativeSliceCameraPose(camera, pose);
   };
-  if (section) {
-    camera.upperRadiusLimit = Math.max(60, section.maximum.subtract(section.minimum).length() * 2);
-    follow();
-    inputs.addRelease(() => {
-      camera.setTarget(authoredCamera.target, false, false, true); camera.radius = authoredCamera.radius;
-      camera.minZ = authoredCamera.minZ; camera.maxZ = authoredCamera.maxZ; camera.upperRadiusLimit = authoredCamera.upperRadiusLimit;
-    });
-  }
+  camera.upperRadiusLimit = Math.max(60, section.maximum.subtract(section.minimum).length() * 2);
+  follow();
+  inputs.addRelease(() => {
+    camera.setTarget(authoredCamera.target, false, false, true); camera.radius = authoredCamera.radius;
+    camera.minZ = authoredCamera.minZ; camera.maxZ = authoredCamera.maxZ; camera.upperRadiusLimit = authoredCamera.upperRadiusLimit;
+  });
   return {
     follow, frameWorld, frameFlame, setCameraPose, flamePlacementIds: declaredFlamePlacementIds(), visibleFlamePlacementIds,
     isFollowingFighter: () => followFighter,
@@ -103,7 +99,7 @@ export function createNativeSliceCameraRig(inputs: NativeSliceCameraRigInputs): 
     updateEffectCamera: () => effectCamera?.update(),
     updateFollowCamera() {
       const localPlayerPosition = inputs.localPlayerPosition();
-      if (!section || !followFighter || !localPlayerPosition) return;
+      if (!followFighter || !localPlayerPosition) return;
       camera.setTarget(localPlayerPosition.add(followTargetOffsetFromLocalPlayer), false, false, true);
       inputs.constrainFollowCamera();
     },

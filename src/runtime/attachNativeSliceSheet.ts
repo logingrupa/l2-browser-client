@@ -253,10 +253,10 @@ function attachAssetInspector(section: DevSection, context: NativeSliceSheetCont
 }
 
 export function attachNativeSliceSheet(context: NativeSliceSheetContext): NativeSliceSheet {
-  const { ui, adapter, registry, playerProfile, locomotionClips, pawnLocomotion, world: { section, flames } } = context;
+  const { ui, adapter, registry, playerProfile, locomotionClips, pawnLocomotion, world: { flames } } = context;
   for (const name of ["spawn", "teleport"]) ui.root.querySelector(`[data-action="${name}"]`)?.remove();
   const label = ui.root.querySelector(".world-location > span");
-  if (label) label.textContent = section ? "Debug match unverified" : "Native rigs · synthetic behavior";
+  if (label) label.textContent = "Debug match unverified";
   const sheet = ui.sheet;
   const sections = {
     audio: sheet.section("audio", { title: "Audio", icon: "audio", order: 10 }),

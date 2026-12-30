@@ -86,7 +86,6 @@ function requiredMaterialOverrideSource(materialSource: string | undefined): str
 }
 
 export interface NativeSliceRuntimeOptions {
-  requireWorld?: boolean;
   onProgress?: (progress: SceneStartupProgress) => void;
   worldSource?: NativeSliceWorldSource;
 }
@@ -140,12 +139,11 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const playerCapsuleFromSourceCollision = () => ({ radius: playerProfile.collisionRadius / playerProfile.sourceUnitsPerMetre,
       height: 2 * playerProfile.collisionHeight / playerProfile.sourceUnitsPerMetre });
     const world = await loadNativeSliceWorld(scene, camera, settings, options.worldSource ?? catalogNativeSliceWorldSource, signal, {
-      requireWorld: options.requireWorld ?? false, worldEntry, ...(options.onProgress ? { onProgress: options.onProgress } : {}),
-      validateLifetime });
+      worldEntry, ...(options.onProgress ? { onProgress: options.onProgress } : {}), validateLifetime });
     boundaryReleases.push(world.release);
-    const { section, movers, origin, worldFailure, flames } = world;
+    const { section, movers, origin, flames } = world;
     const nativeAudio = await loadNativeSliceAudio(audioLoads, { assets, activeProfiles: [playerProfile],
-      hasWorldSection: Boolean(section), signal, validateLifetime, isRuntimeStopped: () => disposed || signal.aborted || scene.isDisposed, addRelease });
+      signal, validateLifetime, isRuntimeStopped: () => disposed || signal.aborted || scene.isDisposed, addRelease });
     const { mixer: audio, actionCues, listenerFollowsLocalPawn } = nativeAudio;
     const chargrpWalkAnimFrameOfRow = await loadChargrpWalkAnimFrames(fetchServedNativeTable, signal);
     const appRand = sessionSeededNativeAppRand(drawNativeSessionSeed());
@@ -175,7 +173,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => movementLifetime.abort());
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: committedMovementRules, localPlayerId, collisionWorld,
       loadCollisionCells: world.loadCollisionCells, staticPlacementIdOf: world.staticPlacementIdOf,
-      loadedBounds: section ? { get minimum() { return section.minimum; }, get maximum() { return section.maximum; } } : null,
+      loadedBounds: { get minimum() { return section.minimum; }, get maximum() { return section.maximum; } },
       runStartOf: pawnRunStarts.runStartOf,
       signal: movementLifetime.signal });
     boundaryReleases.push(() => movement.release());
@@ -243,16 +241,13 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       roughness: settings.materialRoughness ?? 1,
     } : undefined);
     boundaryReleases.push(() => materialOverrides.dispose());
-    if (worldFailure) ui.showStatus(`${worldFailure} Actor inspection area retained.`);
-    else if (!section) ui.showStatus("No native world section staged. Actor inspection area retained.");
-    else if (flames.failure) ui.showStatus(`${flames.failure} World and saved materials retained.`);
-    else ui.clearStatus();
+    ui.clearStatus();
     boundaryReleases.push(ui.watchSound(() => audio.locked, () => audio.unlock()));
     boundaryReleases.push(attachWorldCamera(scene, canvas));
     boundaryReleases.push(attachTargeting(scene, registry, adapter, (origin, direction) => movement.destinationAlongRay(origin, direction), doors?.targeting));
     const cameraRig = createNativeSliceCameraRig({ scene, camera, world, localPlayerPosition: () => registry.localPlayerPosition,
       constrainFollowCamera: () => movement.constrainFollowCamera(), addRelease });
-    const environment = wireWorldEnvironment({ adapter, camera, scene, timeOfDay: world.timeOfDay, viewFog: world.viewFog, nativeSectionLoaded: section !== null });
+    const environment = wireWorldEnvironment({ adapter, camera, scene, timeOfDay: world.timeOfDay, viewFog: world.viewFog });
     boundaryReleases.push(() => environment.release());
     cameraRig.attachEffectInspectionCamera(effects);
     const displayGamma = attachDisplayGammaPostProcess(camera, displayGammaAttachedByQuery(window.location?.search ?? ""));

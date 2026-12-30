@@ -67,18 +67,18 @@ describe("native slice world source", () => {
 
   it("uses the catalog source when the runtime is given no world source", async () => {
     boundaries.tile.mockResolvedValueOnce(null);
-    await expect(createNativeSliceRuntime(scene, camera, settings, new AbortController().signal, { requireWorld: true }))
+    await expect(createNativeSliceRuntime(scene, camera, settings, new AbortController().signal))
       .rejects.toThrow("The native world section is unavailable");
     expect(boundaries.tile).toHaveBeenCalledOnce();
     expect(boundaries.tile.mock.calls[0]![0]).toBe(scene);
     expect(boundaries.tile.mock.calls[0]![2]).toBe(sandboxStartTileId);
   });
 
-  it("calls a supplied source with the passed camera and reports a missing section on the required route", async () => {
+  it("calls a supplied source with the passed camera and rejects a missing section", async () => {
     const release = vi.fn();
     const suppliedSource = vi.fn<NativeSliceWorldSource>(async () => ({ section: null, release, loadCollisionCells: () => Promise.resolve(null),
       staticPlacementIdOf: noStaticPlacementIds }));
-    await expect(createNativeSliceRuntime(scene, camera, settings, new AbortController().signal, { requireWorld: true, worldSource: suppliedSource }))
+    await expect(createNativeSliceRuntime(scene, camera, settings, new AbortController().signal, { worldSource: suppliedSource }))
       .rejects.toThrow("The native world section is unavailable");
     expect(suppliedSource).toHaveBeenCalledOnce();
     const [sourceScene, sourceCamera, sourceSignal] = suppliedSource.mock.calls[0]!;

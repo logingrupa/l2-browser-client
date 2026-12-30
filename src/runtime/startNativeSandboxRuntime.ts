@@ -31,7 +31,6 @@ export function startNativeSandboxRuntime(scene: Scene, camera: ArcRotateCamera,
     stopRuntime = undefined;
   });
   const ready = createNativeSliceRuntime(scene, camera, nativeSliceSettingsFromConfiguration(configuration), lifetime.signal, {
-    requireWorld: true,
     worldSource: catalogNativeSliceWorldSource,
     onProgress: progress => reportSceneStartup(scene, progress),
   }).then(stop => {

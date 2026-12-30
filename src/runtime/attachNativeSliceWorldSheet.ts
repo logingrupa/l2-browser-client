@@ -23,21 +23,17 @@ export interface NativeSliceWorldSheet {
   showFlameFailure(): void;
 }
 
-function readTileLighting(worldSection: NativeSection | null): TileLightingReading {
-  return worldSection?.inspection().lighting ?? { gap: worldSection ? "tile-lighting-absent" : "world-section-absent" };
+function readTileLighting(worldSection: NativeSection): TileLightingReading {
+  return worldSection.inspection().lighting ?? { gap: "tile-lighting-absent" };
 }
 
 function attachCameraGroup(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): void {
-  const { world: { section: nativeSection, worldFailure }, cameraControls } = context;
+  const { world: { section: nativeSection }, cameraControls } = context;
   const cameraGroup = section.group("camera", "Camera & terrain");
   const cameraVariables = (): VariableInfo[] => [
     { name: "camera.follow", value: () => String(cameraControls.isFollowingFighter()), values: "true | false", source: "Follow fighter / Frame world", status: "presentation" },
     ...terrainLayerVariables(() => readTileLighting(nativeSection)),
   ];
-  if (!nativeSection) {
-    cameraGroup.note(worldFailure ? `${worldFailure} Actor inspection area retained.` : "No native world section staged. Actor inspection area retained.", { tone: "warning" });
-    return;
-  }
   tools.button(cameraGroup, "Frame world", cameraControls.frameWorld, { hint: "Frames the whole staged 20_20 section.", variables: cameraVariables });
   tools.button(cameraGroup, "Follow fighter", cameraControls.follow, { hint: "Returns the orbit camera to the fighter.", variables: cameraVariables });
   const tileVisibility = nativeSection.tileVisibility;

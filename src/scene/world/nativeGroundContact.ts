@@ -57,14 +57,14 @@ interface SourceInspection {
   status: "metadata-linked" | "unresolved" | "ambiguous";
   kind: "placement" | "bsp" | "primary-terrain" | null;
   reason: string | null;
-  sectionManifestSha256: string | null;
+  sectionManifestSha256: string;
   rootUniqueId: number | null;
   marker: Plain;
   manifestRecord: Plain;
   model: Plain;
 }
-function sourceInspection(scene: Scene, mesh: AbstractMesh, nodes: readonly Node[], cyclic: boolean, section: NativeSection | null): SourceInspection {
-  const result: SourceInspection = { status: "unresolved", kind: null, reason: "source-marker-missing", sectionManifestSha256: section?.manifestSha256 ?? null,
+function sourceInspection(scene: Scene, mesh: AbstractMesh, nodes: readonly Node[], cyclic: boolean, section: NativeSection): SourceInspection {
+  const result: SourceInspection = { status: "unresolved", kind: null, reason: "source-marker-missing", sectionManifestSha256: section.manifestSha256,
     rootUniqueId: null, marker: null, manifestRecord: null, model: null };
   const markers = nodes.flatMap(node => ["nativePlacement", "nativeBsp"].filter(key => owns(node.metadata, key))
     .map(key => ({ node, key, value: node.metadata[key] as unknown })));
@@ -74,7 +74,6 @@ function sourceInspection(scene: Scene, mesh: AbstractMesh, nodes: readonly Node
     result.kind = selected.key === "nativePlacement" ? "placement" : "bsp";
     result.rootUniqueId = selected.node.uniqueId; result.marker = plain(selected.value);
     if (!object(selected.value) || typeof selected.value.id !== "string") return { ...result, reason: "invalid-source-marker" };
-    if (!section) return { ...result, reason: "section-missing" };
     const marker = selected.value, manifest = section.manifest;
     if (result.kind === "placement") {
       const roots = scene.getNodes().filter(node => !node.isDisposed() && object(node.metadata?.nativePlacement) && node.metadata.nativePlacement.id === marker.id);
@@ -100,7 +99,6 @@ function sourceInspection(scene: Scene, mesh: AbstractMesh, nodes: readonly Node
     result.kind = "primary-terrain"; result.rootUniqueId = mesh.uniqueId;
     const extras = extrasOf(mesh.metadata);
     result.marker = { worldTerrain: true, nativeObject: plain(extras?.nativeObject), nativeSectorObjects: plain(extras?.nativeSectorObjects) };
-    if (!section) return { ...result, reason: "section-missing" };
     if (!section.terrainMeshes.includes(mesh)) return { ...result, reason: "terrain-outside-current-section" };
     if (!extras || typeof extras.nativeObject !== "string" || !extras.nativeObject) return { ...result, reason: "terrain-source-object-missing" };
     result.manifestRecord = plain(section.manifest.terrain);
@@ -109,7 +107,7 @@ function sourceInspection(scene: Scene, mesh: AbstractMesh, nodes: readonly Node
   return result;
 }
 
-function meshInspection(scene: Scene, sample: WorldSupportSample, section: NativeSection | null) {
+function meshInspection(scene: Scene, sample: WorldSupportSample, section: NativeSection) {
   const matches = scene.meshes.filter(mesh => mesh.uniqueId === sample.meshUniqueId);
   let resolution: "resolved" | "scene-disposed" | "missing-or-disposed" | "ambiguous-unique-id" | "captured-id-differs" = "resolved";
   const mesh = matches.length === 1 ? matches[0]! : null;
@@ -148,7 +146,7 @@ function materialInspection(mesh: AbstractMesh | null, sample: WorldSupportSampl
     renderPassId: mesh?.getScene().getEngine().currentRenderPassId ?? null, candidates };
 }
 
-export function inspectNativeGroundContact(scene: Scene, contact: WorldGroundContact | null, section: NativeSection | null) {
+export function inspectNativeGroundContact(scene: Scene, contact: WorldGroundContact | null, section: NativeSection) {
   const meshReferences: ReturnType<typeof meshInspection>["inspection"][] = [];
   const triangleReferences: { meshReference: number; indexOffset: number; triangleIndex: number; material: ReturnType<typeof materialInspection> }[] = [];
   const samples: { sampleIndex: number; meshReference: number; triangleReference: number }[] = [];

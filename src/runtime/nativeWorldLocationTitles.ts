@@ -6,16 +6,9 @@ export interface NativeWorldLocationTitles {
   readonly description: string;
 }
 
-const assetSliceTitles: NativeWorldLocationTitles = {
-  heading: "Native asset slice",
-  sheetTitle: "Native asset slice",
-  description: "Native rigs with synthetic behavior; no native world section is staged.",
-};
-
 const sectionDescription = "Source-derived location; native debug location and terrain materials remain unverified.";
 
-export function nativeWorldLocationTitles(section: Pick<NativeSection, "manifest"> | null): NativeWorldLocationTitles {
-  if (section === null) return assetSliceTitles;
+export function nativeWorldLocationTitles(section: Pick<NativeSection, "manifest">): NativeWorldLocationTitles {
   const { tileId } = section.manifest;
   return { heading: `${tileId} · native world tile`, sheetTitle: `${tileId} native world tile`, description: sectionDescription };
 }
