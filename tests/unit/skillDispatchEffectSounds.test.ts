@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import type { SkillCastEvent } from "../../src/effects/skillCastPresentation";
 import { servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey } from "./support/servedPowerStrikeSkillSoundRowFixture";
+import { stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
 import {
   flushLoads, handWorldPosition, initActorObject, presentedPowerStrike, releasePresentedPowerStrikes,
 } from "./support/powerStrikeDispatchPresentationHarness";
@@ -54,6 +55,7 @@ describe("skill cast dispatch effect sounds", () => {
     stage(nativeActionStopped);
     soundStage(nativeActionStopped);
     expect(actorOf(initActorObject)).toMatchObject({ status: "destroyed", end: "magic-stop" });
+    expect(presentation.initEffectActorFollower(powerStrikeCast)()).toEqual({ status: "gone", end: "magic-stop" });
     expect(lastCast().effectActorReferences).toEqual([]);
     expect(lastCast().gaps).not.toContain("native-action-stop-effect-actor-cleanup-untraced");
     advanceFrames(1);
@@ -71,6 +73,16 @@ describe("skill cast dispatch effect sounds", () => {
     sounds.update();
     expect(actorOf(initActorObject).status).toBe("destroyed");
     expect(voices.map(voice => [voice.key, voice.active()])).toEqual([[servedPowerStrikeCastSoundKey, true]]);
+  });
+
+  it("keeps the stage 1 voice when s_u002_a ends only because its port-side playback failed to load, and names that end", async () => {
+    stubbedPowerStrikeBundles.failingActor = initActorObject;
+    const { sounds, voices, actorOf } = await powerStrikeWithSounds();
+    sounds.update();
+    expect(actorOf(initActorObject)).toMatchObject({ status: "destroyed", end: "playback-failed" });
+    expect(voices.map(voice => [voice.key, voice.active()])).toEqual([[servedPowerStrikeCastSoundKey, true]]);
+    expect(sounds.inspection().lastCast?.gaps).toContain(
+      "skill-sound-voice-kept-after-port-side-actor-end:no-ClearL2Game-StopSound-0x1052fb5c-equivalent:playback-failed");
   });
 
   it("skips the stage 1 sound when s_u002_a does not spawn on a caster without a right hand bone, and plays stage 2 on the caster", async () => {

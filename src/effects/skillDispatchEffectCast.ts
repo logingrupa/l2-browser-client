@@ -124,7 +124,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
   let effectActorReferences: SkillDispatchEffectActor[] = [], placements: readonly SkillDispatchActorPlacement[] | null = null;
   let locatePlacements: readonly LocateEffectPlacement[] = [];
   let loadPlayback: SkillDispatchPlaybackLoader | null = null, appliedStages = 0, released: SkillDispatchEffectCastRelease | null = null;
-  let initSpawnFailure: string | null = null;
+  let initSpawnFailure: string | null = null, initSoundActor: SkillDispatchEffectActor | null = null;
   const addGap = (gap: string) => { if (!gaps.includes(gap)) gaps.push(gap); };
   const pawnSnapshot = (entityId: string | null): PawnSnapshot => entityId === null ? null : sources.pawnCylinder(entityId);
   const locatePawnOf = (entityId: string | null, snapshot: PawnSnapshot): LocateEffectPawn | null =>
@@ -138,10 +138,11 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     spawned.push(actor);
     sources.adopt(actor);
     if (effectActorEnrollment === true) effectActorReferences.push(actor);
-    if (!actor.alive) return;
+    if (!actor.alive) return actor;
     const load = loadPlayback!(actor.actorObject, actor.signal);
     if (load.status === "prepared") actor.attachPlayback(load.playback);
     else actor.awaitPlayback(load.playback);
+    return actor;
   };
   const spawnLocate = (stage: LocateEffectPlacement["stage"], moment: { caster: PawnSnapshot; target: PawnSnapshot; castingLifeSeconds: number | null;
     elapsedSeconds: number }) => {
@@ -152,7 +153,6 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       else spawn(read.spawn, true);
     }
   };
-  const spawnedInitActors = () => spawned.filter(actor => actor.stage === "init");
   const spawnInit = (stage: Extract<FiredStage, { kind: "init" }>) => {
     spawnLocate("init", { ...stage, castingLifeSeconds: locateEffectCastingLifeSeconds(stage.shotTimeSeconds, stage.magicType) });
     for (const { actorObject, placement } of placedInit()) {
@@ -160,16 +160,19 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       const bone = sources.rightHandBone(identity.casterId);
       if (bone === null) { unplaced.push({ actorObject, stage: "init", reason: rightHandBoneUnavailableReason }); continue; }
       const shotTimeSeconds = Math.fround(stage.shotTimeSeconds);
-      spawn({ actorObject, stage: "init", spawnLocation: stage.caster.location, spawnRotation: null,
+      const actor = spawn({ actorObject, stage: "init", spawnLocation: stage.caster.location, spawnRotation: null,
         attachment: { ...bone, fixture: placement.attachFixture }, placedPose: sourcePlacementPose(stage.caster.location, unrotated),
         lifeSpan: { initialSeconds: shotTimeSeconds, remainingSeconds: stage.lifeSpanSeconds, destroyThresholdSeconds: placement.lifeSpanDestroyThresholdSeconds,
           ticks: stage.lifeSpanTicks },
         adjustLife: { rule: "dispatch-adjust-life-gate", gate: placement.adjustLifeGate, lifeSeconds: Math.fround(shotTimeSeconds + placement.particleLifetimeOffsetSeconds),
           inputs: { actorIsPawn: castersArePawns, spawnSecondActorArgumentNonNull: null, casterMagicAniStatus: null } },
         elapsedSeconds: stage.elapsedSeconds, gaps: initActorGaps(placement) }, placement.effectActorEnrollment);
+      initSoundActor ??= actor;
     }
-    if (spawnedInitActors().length > 0) return;
-    const unplacedInit = unplaced.filter(entry => entry.stage === "init").map(entry => `${entry.actorObject}:${entry.reason}`);
+    if (initSoundActor !== null) return;
+    const dispatchActorObjects = new Set((placements ?? []).map(placed => placed.actorObject));
+    const unplacedInit = unplaced.filter(entry => entry.stage === "init" && dispatchActorObjects.has(entry.actorObject))
+      .map(entry => `${entry.actorObject}:${entry.reason}`);
     initSpawnFailure = unplacedInit.length > 0 ? unplacedInit.join(",") : initEffectActorNotPlacedReason;
   };
   const spawnShot = (stage: Extract<FiredStage, { kind: "shot" }>) => {
@@ -253,8 +256,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       effectActorReferences = [];
     },
     initEffectActorLocation() {
-      const initActors = spawnedInitActors();
-      if (initActors.length > 0) return (initActors.find(actor => actor.alive) ?? initActors[0]!).location();
+      if (initSoundActor !== null) return initSoundActor.location();
       if (initSpawnFailure !== null) return failedSkillEffectActorSpawn(initSpawnFailure);
       return released === null ? pendingSkillEffectActorSpawn : failedSkillEffectActorSpawn(`skill-effect-cast-${released}`);
     },

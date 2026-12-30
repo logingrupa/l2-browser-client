@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
-import { loadingSelectionDroppedAtNativeActionStopGap, skillCastNativeActionStopGaps } from "../../src/animation/skillCastNativeActionStopGaps";
+import { loadingSelectionDroppedAtNativeActionStopGap, magicStopWaitPoseBlendUnmeasuredGap, skillCastNativeActionStopGaps } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { skillSoundStageCallOf } from "../../src/audio/skillSoundStageRoutes";
 import { createLocalPlayerAnimation } from "../../src/runtime/localPlayerAnimation";
@@ -97,7 +97,6 @@ describe("skill cast native action stop", () => {
     const { wiring } = await runningPowerStrike();
     expect(skillCastNativeActionStopGaps).toEqual(["skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
       "skill-cast-native-action-stop-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-NActionStop",
-      "skill-cast-native-action-stop-wait-pose-blend-unmeasured:MagicStop-wait-tween-0-before-Death-or-Sit:RW-6.2",
       "skill-cast-native-action-stop-attached-actors-unmodelled:+0x370",
       "skill-cast-native-action-stop-magic-stop-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0",
       "skill-cast-native-action-stop-waiting-equip-change-unported:NPrimeActionEnd-OnEquipItem-0x104baa40",
@@ -107,6 +106,14 @@ describe("skill cast native action stop", () => {
     expect(scheduledGaps).toEqual(expect.arrayContaining([...skillCastNativeActionStopGaps]));
     for (const retired of ["action-5-wait-clip-undecided", "native-action-stop-effect-actor-cleanup-untraced", "voice-kept-undecided",
       "projectile-after-caster-death-undecided"]) expect(scheduledGaps.some(gap => gap.includes(retired))).toBe(false);
+  });
+
+  it("names no wait pose blend when the stop lands on Power Strike's SpAtk01, which MagicStop requests no wait for (RW-6 q2)", async () => {
+    const { wiring } = await runningPowerStrike();
+    wiring.stopNativeAction();
+    const schedule = wiring.inspection().schedule, scheduledGaps = schedule?.status === "scheduled" ? schedule.gaps : [];
+    expect(scheduledGaps).toContain(skillCastNativeActionStopGaps[0]);
+    expect(scheduledGaps.some(gap => gap.startsWith(magicStopWaitPoseBlendUnmeasuredGap))).toBe(false);
   });
 
   it("starts no sound on the stop itself, so a caster stage 1 voice plays on and an init effect actor voice ends only with its actor (RW-6 q5)", async () => {
@@ -124,7 +131,7 @@ describe("skill cast native action stop", () => {
     legacyRoute.stage(nativeActionStopped);
     legacyRoute.sounds.update();
     expect(legacyRoute.voices.map(voice => voice.active())).toEqual([true]);
-    legacyRoute.state.initEffectActor = { status: "gone" };
+    legacyRoute.state.initEffectActor = { status: "gone", end: "magic-stop" };
     legacyRoute.sounds.update();
     expect(legacyRoute.voices.map(voice => voice.active())).toEqual([false]);
     expect(legacyRoute.sounds.inspection().lastCast?.firedStages).toEqual([1]);

@@ -18,6 +18,7 @@ import {
   type SkillCastSchedule, type SkillCastScheduleRead,
 } from "./skillCastSchedule";
 import { skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type SkillCastClockStop } from "./skillCastClockStop";
+import { magicStopWaitPoseBlendGapOf, magicStopWaitRequestClipsOf, type MagicStopWaitRequestClip } from "./skillCastMagicStopWaitRequest";
 import { loadingSelectionDroppedAtNativeActionStopGap, skillCastNativeActionStopGaps } from "./skillCastNativeActionStopGaps";
 import { startSkillCastStages, type SkillCastStageRunner, type SkillCastStageTransition, type SkillCastStopReason } from "./skillCastStageRunner";
 
@@ -51,7 +52,8 @@ export type SkillCastStageNotice =
 
 type SkillCastInit = { readonly status: "ready"; readonly magicType: number } | { readonly status: "refused"; readonly reason: string };
 
-type SkillCastSelectionRead = { readonly token: string | null; readonly selection: SkillAnimationSelection; readonly init: SkillCastInit };
+type SkillCastSelectionRead = { readonly token: string | null; readonly selection: SkillAnimationSelection; readonly init: SkillCastInit;
+  readonly magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[] };
 
 type SkillCastPlayOutcome =
   | { readonly status: "started" }
@@ -67,6 +69,9 @@ interface ActiveSkillCast {
   readonly schedule: SkillCastSchedule;
   readonly postWait: SkillAnimationPostWait;
   readonly runner: SkillCastStageRunner;
+  readonly magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[];
+  readonly scheduleGaps: string[];
+  playingClip: string | null;
 }
 
 export interface SkillCastAnimationWiring {
@@ -126,10 +131,11 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const [castStyle, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
       context.tables.animationTokenOfSkill(event.skillId, event.level), resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem)]);
     const init = castInitOf(event, castStyle);
-    if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, init };
+    if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, init, magicStopWaitRequestClips: [] };
     const loadedFamilies = casterFamilies();
-    if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies }, init };
-    return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies), init };
+    if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies }, init, magicStopWaitRequestClips: [] };
+    return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies), init,
+      magicStopWaitRequestClips: weaponType.status === "resolved" ? magicStopWaitRequestClipsOf(weaponType.weaponType, loadedFamilies) : [] };
   };
   const scheduleOf = (event: SkillCastEvent, selection: SelectedSkillAnimation, magicType: number): SkillCastScheduleRead => {
     const listing = context.clips.actorClipListing(event.casterId);
@@ -143,17 +149,19 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const refusal = context.clips.play(event.casterId, clip, playRequestOfSlice(schedule, sliceIndex, postWait));
     return refusal === null ? null : `skill-anim-play-refused:${refusal}`;
   };
-  const play = (event: SkillCastEvent, selection: SelectedSkillAnimation, magicType: number): SkillCastPlayOutcome => {
+  const play = (event: SkillCastEvent, selection: SelectedSkillAnimation, magicType: number,
+    magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[]): SkillCastPlayOutcome => {
     const read = scheduleOf(event, selection, magicType);
     if (read.status === "gap") { latestSchedule = read; return { status: "unscheduled", reason: read.reason }; }
     const refusal = playSlice(event, read.schedule, 0, selection.postWait);
     if (refusal !== null) return { status: "refused", reason: refusal };
     played += 1;
     const runner = startSkillCastStages(read.schedule, event.targetId !== undefined, magicType);
-    active = { cast: played, event, schedule: read.schedule, postWait: selection.postWait, runner };
     const turnAim = skillCastTurnAimOf(magicType, event.targetId);
-    context.casterTurn.start(turnAim.targetEntityId);
     const gaps = [...skillCastScheduleGaps, ...skillCastNativeActionStopGaps, ...turnAim.gap === null ? [] : [turnAim.gap]];
+    active = { cast: played, event, schedule: read.schedule, postWait: selection.postWait, runner, magicStopWaitRequestClips, scheduleGaps: gaps,
+      playingClip: read.schedule.slices[0]!.clip };
+    context.casterTurn.start(turnAim.targetEntityId);
     latestSchedule = { ...read.schedule, status: "scheduled", transitions: runner.transitions, get castSeconds() { return runner.castSeconds; }, gaps };
     announceStages(event, runner.transitions);
     return { status: "started" };
@@ -168,6 +176,8 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const cast = active, stopped = cast.runner.stop(reason);
     if (stopped === null) return;
     if (reason === "superseded") finishLoopedSliceStillPlaying(cast);
+    const waitPoseBlendGap = reason === "native-action-stop" ? magicStopWaitPoseBlendGapOf(cast.playingClip, cast.magicStopWaitRequestClips) : null;
+    if (waitPoseBlendGap !== null) cast.scheduleGaps.push(waitPoseBlendGap);
     context.casterTurn.end();
     announce({ event: cast.event, transition: stopped });
   };
@@ -183,9 +193,9 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     latestSchedule = { status: "gap", reason };
     return { status: "init-refused", reason };
   };
-  const outcomeOf = (event: SkillCastEvent, { selection, init }: SkillCastSelectionRead): SkillCastPlayOutcome => {
+  const outcomeOf = (event: SkillCastEvent, { selection, init, magicStopWaitRequestClips }: SkillCastSelectionRead): SkillCastPlayOutcome => {
     if (init.status === "refused") return refuseInit(init.reason);
-    return selection.status === "selected" ? play(event, selection, init.magicType) : { status: "unscheduled", reason: selection.reason };
+    return selection.status === "selected" ? play(event, selection, init.magicType, magicStopWaitRequestClips) : { status: "unscheduled", reason: selection.reason };
   };
   const present = (event: SkillCastEvent) => {
     casts += 1;
@@ -217,8 +227,10 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
       const cast = active, { event, schedule, postWait, runner } = cast, endedBeforeFrame = runner.ended;
       const fresh = runner.observe(endedBeforeFrame ? null : context.clips.previewClock(context.casterId), elapsedSeconds);
       for (const transition of fresh) {
-        const refusal = transition.kind === "slice" ? playSlice(event, schedule, transition.slice, postWait) : null;
-        if (refusal !== null) latest = { ...latest, selection: { status: "gap", reason: refusal } };
+        if (transition.kind !== "slice") continue;
+        const refusal = playSlice(event, schedule, transition.slice, postWait);
+        if (refusal === null) cast.playingClip = transition.clip;
+        else latest = { ...latest, selection: { status: "gap", reason: refusal } };
       }
       announceStages(event, fresh);
       if (!endedBeforeFrame && runner.ended) { finishLoopedSliceStillPlaying(cast); context.casterTurn.end(); }
