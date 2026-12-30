@@ -68,12 +68,16 @@ export function readServedStartTileTerrainMaterials(startTile: ServedStartTile =
   return { layers: listing.layers, quadLayerBits: listing.quadLayerBits };
 }
 
-export function readServedSandboxTargetModel(catalog: ServedCatalog = readServedCatalog()): ServedModelRecord {
+export function readServedSandboxTargetProfile(catalog: ServedCatalog = readServedCatalog()): NativeNpcProfile {
   const profile = (catalog.npcProfiles ?? [])
     .flatMap(pack => readServedJson<{ readonly profiles: readonly NativeNpcProfile[] }>(pack.manifest).profiles)
     .find(row => row.npcId === sandboxGreaterMusverenNpcId);
   if (profile === undefined) throw new Error(`The served catalog lists no npc:${sandboxGreaterMusverenNpcId} profile for the sandbox target.`);
-  const join = joinNpcProfileToModel(profile, readModelSourceObjects(catalog.models));
+  return profile;
+}
+
+export function readServedSandboxTargetModel(catalog: ServedCatalog = readServedCatalog()): ServedModelRecord {
+  const join = joinNpcProfileToModel(readServedSandboxTargetProfile(catalog), readModelSourceObjects(catalog.models));
   if (join.status === "missing") throw new Error(`npc:${sandboxGreaterMusverenNpcId} joins no served model: ${join.reason}`);
   return catalog.models.find(entry => entry.id === join.modelCatalogId)!;
 }

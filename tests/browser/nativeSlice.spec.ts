@@ -4,11 +4,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { bindPoseActiveClip } from "../../src/animation/bindPoseActiveClip";
 import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
-import { readAssetPackage } from "../../src/assets/package/readAssetPackage";
+import { readAssetPackage, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
-import { readServedSandboxTargetModel, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
+import { bindPoseVerticalBoundsAtUnitActorScale } from "./support/servedBindPoseVerticalBounds";
+import { readServedSandboxTargetModel, readServedSandboxTargetProfile, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
 import { expectTerrainLayersDrawnFromServedListing, readStartTileTerrainLayers } from "./support/startTileTerrainLayers";
 import { servedStarterUpperBodyMaterial as starterMaterial } from "./support/servedStarterMaterial";
 
@@ -67,14 +68,16 @@ async function sandboxState() {
   const { idle, run, attack } = playerProfile.clips;
   const clips = { idle, run, attack };
   const models = objects(catalog.models);
-  const rig = async (id: string): Promise<SourceRig> => {
+  const servedModelAsset = async (id: string): Promise<AssetPackage> => {
     const matching = models.filter(model => model.id === id); expect(matching).toHaveLength(1);
     const entry = matching[0]!;
     const { archive: archivePath, archiveSha256 } = entry;
     if (typeof archiveSha256 !== "string" || typeof archivePath !== "string" || archivePath !== `/l2/${archiveSha256}/asset.l2asset`) throw new Error(`Unexpected staged archive path for ${id}.`);
     const archive = await readFile(resolve("public", archivePath.slice(1)));
     expect(hash(archive)).toBe(archiveSha256);
-    const asset = await readAssetPackage(new Uint8Array(archive));
+    return readAssetPackage(new Uint8Array(archive));
+  };
+  const rig = (id: string, asset: AssetPackage): SourceRig => {
     const glb = asset.files.get(asset.manifest.model?.file ?? "");
     if (glb === undefined) throw new Error(`The served archive of ${id} holds no model file.`);
     const bytes = Buffer.from(glb), modelSha256 = hash(bytes);
@@ -95,11 +98,17 @@ async function sandboxState() {
     const clips = objects(gltf.animations).map(clip => { if (typeof clip.name !== "string") throw new Error("Source clip name is missing."); return clip.name; });
     return { modelSha256, skeletonBones, skinMeshes, clips };
   };
-  const [fighter, musveren] = await Promise.all([rig(playerProfile.catalogId), rig(readServedSandboxTargetModel().id)]);
+  const musverenModelId = readServedSandboxTargetModel().id;
+  const [fighterAsset, musverenAsset] = await Promise.all([servedModelAsset(playerProfile.catalogId), servedModelAsset(musverenModelId)]);
+  const fighter = rig(playerProfile.catalogId, fighterAsset), musveren = rig(musverenModelId, musverenAsset);
   expect(fighter.skeletonBones).toEqual([70, 70, 70, 70, 1, 1, 1]); expect(fighter.skinMeshes).toBe(7);
   expect(musveren.skeletonBones).toEqual([49]); expect(musveren.skinMeshes).toBe(2);
   for (const clip of [clips.idle, clips.run, clips.attack]) expect(fighter.clips).toContain(clip);
-  return { settings, clips, camera, fighter, musveren, playerProfile };
+  const musverenProfile = readServedSandboxTargetProfile();
+  const musverenSourceUpDrawScale3D = musverenProfile.drawScale3D[2];
+  const musverenBindPoseVerticalBounds = bindPoseVerticalBoundsAtUnitActorScale(musverenAsset);
+  const musverenActorScaleY = musverenProfile.drawScale * musverenSourceUpDrawScale3D;
+  return { settings, clips, camera, fighter, musveren, musverenBindPoseVerticalBounds, musverenActorScaleY, playerProfile };
 }
 type SandboxState = Awaited<ReturnType<typeof sandboxState>>;
 function assertRigs(snapshot: RigFields, sandbox: SandboxState, hasTarget = true) {
@@ -191,10 +200,8 @@ test("native packages retain rigs, hold the served NPC bind pose under npc-anima
     expect(rootAboveRayHit).toBeDefined();
     expect(actor.position.y - collisionSurfaceY!).toBeCloseTo((collisionHeightByEntityId.get(actor.id)! + rootAboveRayHit) / 100, 4);
     if (actor.id === targetId) {
-      const musverenDrawScale = 1.2;
-      const musverenIdleBoundsAtUnitActorScale = { minimumY: -.11751600205898288, maximumY: .2797630667686462 };
-      expect(actor.bounds.minimum[1]).toBeCloseTo(musverenIdleBoundsAtUnitActorScale.minimumY * musverenDrawScale, 5);
-      expect(actor.bounds.maximum[1]).toBeCloseTo(musverenIdleBoundsAtUnitActorScale.maximumY * musverenDrawScale, 5);
+      expect(actor.bounds.minimum[1]).toBeCloseTo(sandbox.musverenBindPoseVerticalBounds.minimumY * sandbox.musverenActorScaleY, 5);
+      expect(actor.bounds.maximum[1]).toBeCloseTo(sandbox.musverenBindPoseVerticalBounds.maximumY * sandbox.musverenActorScaleY, 5);
     }
   }
   await page.getByRole("button", { name: "Run", exact: true }).click();
