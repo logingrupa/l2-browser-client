@@ -9,7 +9,6 @@ import type { CharacterVisual, CharacterVisualFactory } from "../../src/assets/C
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { EntityRegistry } from "../../src/entities/EntityRegistry";
-import { nativeNpcStateClips } from "../../src/runtime/nativeNpcStateClips";
 import { createMissingAssetMarkerVisual, sandboxNpcVisualFactory, type SandboxAppearanceOfNpc } from "../../src/runtime/sandboxNpcVisual";
 import { createSpawnedNpcEntity } from "../../src/world/sandboxSpawnedEntities";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
@@ -125,7 +124,7 @@ describe("sandbox NPC presentation through the catalog index", () => {
   it("shows the reason on the label and in the snapshot when a converted NPC model fails to load on spawn", async () => {
     const loadFailure = "Converted NPC model source differs from its profile mesh.";
     const nativeFactory = nativeCharacterFactory(new Map([["native-musveren", {
-      asset: () => Promise.reject(new Error(loadFailure)), clips: nativeNpcStateClips }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms);
+      asset: () => Promise.reject(new Error(loadFailure)), clips: {} }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms);
     const { registry, spawnNpc, labelOf } = registryWithSandboxFactory((visualScene, entity, onAssetStatus) =>
       entity.npcId === undefined ? nativeFactoryDouble()(visualScene, entity, onAssetStatus) : nativeFactory(visualScene, entity, onAssetStatus));
     spawnNpc(21622, 1);

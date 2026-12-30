@@ -19,7 +19,7 @@ const bowHandnessOfItem: WeaponHandnessOfItem = itemId => Promise.resolve(itemId
   ? { status: "listed", record: { tag: 0, handness: servedBowHandness, addBone: 0 } } : { status: "unlisted" });
 
 async function resolvedBowWeaponType() {
-  const read = await resolveEquippedWeaponAnimType({ "body-part:14": pinned.bowItemId }, bowHandnessOfItem);
+  const read = await resolveEquippedWeaponAnimType({ "body-part:14": pinned.bowItemId }, bowHandnessOfItem, "player");
   expect(read).toEqual({ status: "resolved", weaponType: pinned.weaponType });
   return read;
 }

@@ -13,7 +13,7 @@ import { pawnRules } from "../fixtures/movement/pawnWorldFixtures";
 import { wireSpawnedPawnLocomotion, type SpawnedPawnLocomotion } from "../../src/runtime/spawnedPawnLocomotion";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture, runFrameAfterHalfSecondTweenedInAtTenthOfSecond } from "../fixtures/nativeVisualFixture";
-import { fakeSpawnedPawnAdapter, settleWeaponTypeReads, spawnedPawnInspection as characterInspection } from "./support/spawnedPawnLocomotionHarness";
+import { fakeSpawnedPawnAdapter, npcSpeedOfNoNpc, settleWeaponTypeReads, spawnedPawnInspection as characterInspection } from "./support/spawnedPawnLocomotionHarness";
 import { syntheticSectionAnimationRates } from "../fixtures/servedAnimationRatesFixture";
 import type { NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
@@ -37,7 +37,7 @@ const unsettledHandness: WeaponHandnessOfItem = () => new Promise(() => undefine
 const swordInRightHand: WorldEntity["equipment"] = { "body-part:7": servedHandnessOneItemId };
 const spawnedCharacter = (id: string, equipment?: WorldEntity["equipment"]): WorldEntity => ({ id, kind: "remote-player", displayName: id,
   appearanceId: "fixture", characterTemplateIndex: 0, health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0,
-  animation: "idle", ...(equipment ? { equipment } : {}) });
+  animation: "idle", locomotion: "run", ...(equipment ? { equipment } : {}) });
 const servedChargrpRowZeroWalkAnimFrame: ChargrpWalkAnimFrameOfRow = chargrpIndex => chargrpIndex === 0
   ? { status: "served", walkAnimFrame: 12 } : { status: "unserved", reason: `chargrp-row-${chargrpIndex}-not-served` };
 
@@ -47,7 +47,7 @@ describe("spawned character UpdateMovementAnimation through the local player's l
   const visuals: CharacterVisual[] = [];
   const wire = (handnessOfItem: WeaponHandnessOfItem = handnessOneWeapon) => {
     runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: servedChargrpRowZeroWalkAnimFrame, rules: pawnRules });
-    spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem, runStartOf: runStarts.runStartOf });
+    spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem, npcSpeedOfNpc: npcSpeedOfNoNpc, runStartOf: runStarts.runStartOf });
   };
   const createVisual = async (entity: WorldEntity, animationRates?: NativeAnimationRates) => {
     const visual = nativeCharacterFactory(new Map([["fixture", { asset: characterPackage, clips: nativeVisualClips,
@@ -190,8 +190,32 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     const inspection = characterInspection(spawned, character.id);
     expect(inspection.weaponType).toBeNull();
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-weapon-type-unread", "pawn-construction-clip-untraced",
-      "pawn-charinfo-run-byte-untraced", "spawned-pawn-move-record-unserved"]));
-    expect(inspection.namedGaps.map(gap => gap.name)).not.toContain("pawn-locomotion-spawned-pawns-unported");
+      "spawned-pawn-move-record-unserved"]));
+    for (const retired of ["pawn-locomotion-spawned-pawns-unported", "pawn-charinfo-run-byte-untraced", "pawn-npc-speed-unserved"]) {
+      expect(inspection.namedGaps.map(gap => gap.name)).not.toContain(retired);
+    }
+    expect(inspection.npcSpeed).toEqual({ status: "player-pawn" });
+  });
+
+  it("takes its gait from the spawn and change-move-type only, and keeps the clip under character-spawn-move-type-unserved without one", async () => {
+    wire();
+    const walker = { ...spawnedCharacter("character-0-1"), locomotion: "walk" as const };
+    const { locomotion: _absent, ...unserved } = spawnedCharacter("character-0-2");
+    adapter.spawn(walker); adapter.spawn(unserved);
+    await settleWeaponTypeReads();
+    const walkerVisual = await createVisual(walker), unservedVisual = await createVisual(unserved);
+    for (const visual of [walkerVisual, unservedVisual]) { visual.animation.update(0); visual.animation.setState("run"); visual.animation.update(.1); }
+    expect(walkerVisual.animation.playback).toMatchObject({ activeClip: "Walk_Hand_MFighter", looping: true });
+    expect(unservedVisual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter" });
+    expect(characterInspection(spawned, unserved.id)).toMatchObject({ gait: null, locomotion: { lastPlayed: { run: null, walk: null } } });
+    expect(characterInspection(spawned, unserved.id).namedGaps.map(gap => gap.name)).toContain("character-spawn-move-type-unserved");
+    adapter.emit({ type: "update", entity: { ...walker, locomotion: "run" } });
+    walkerVisual.setEntity({ ...walker, locomotion: "run" }); walkerVisual.animation.update(.1);
+    expect([characterInspection(spawned, walker.id).gait, walkerVisual.animation.playback?.activeClip]).toEqual(["walk", "Walk_Hand_MFighter"]);
+    adapter.emit({ type: "change-move-type", entityId: unserved.id, mode: "walk" });
+    unservedVisual.animation.update(.1);
+    expect(unservedVisual.animation.playback).toMatchObject({ activeClip: "Walk_Hand_MFighter", looping: true });
+    expect(characterInspection(spawned, unserved.id).namedGaps.map(gap => gap.name)).not.toContain("character-spawn-move-type-unserved");
   });
 
   it("refuses a locomotion owner for a pawn that did not spawn through the adapter, and drops a despawned pawn", async () => {

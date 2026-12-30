@@ -1,10 +1,11 @@
 import type { NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
 import { authoredAnimationRateOfWeaponType, type NativeAnimationRates } from "../assets/native/nativeProfileAnimationRates";
 import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
+import type { NpcSpeedRead } from "../assets/native/npcgrpNpcSpeed";
 import {
-  refuseUnlistedLocomotionClip, runAnimationReasonPrefix, selectableRunClips, selectableWalkClips, selectCurrentWaitAnimation, selectRunAnimation,
-  selectTurnAnimation, selectWalkAnimation, standingWaitAnimationReasonPrefix, turnAnimationReasonPrefix, walkAnimationReasonPrefix,
-  type PawnLocomotionAnimationChoice,
+  attackAnimationReasonPrefix, refuseUnlistedLocomotionClip, runAnimationReasonPrefix, selectableRunClips, selectableWalkClips, selectCurrentWaitAnimation,
+  selectFirstAttackAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation, standingWaitAnimationReasonPrefix, turnAnimationReasonPrefix,
+  walkAnimationReasonPrefix, type PawnLocomotionAnimationChoice,
 } from "../assets/native/pawnLocomotionAnimationSelection";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import { pawnRunPhaseAt, pawnRunStartSource, type PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
@@ -14,12 +15,13 @@ import type { LocomotionMode } from "../world/worldTypes";
 import type { ActorClipPacing } from "./actorClipPlayback";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import {
-  actionClipGateUntracedGap, constructionClipUntracedGap, locomotionFamiliesUnavailableGap, moveMultiplierUnservedGap, pawnLocomotionStandingGaps,
-  pawnWeaponTypeUnreadGap, runAnimRateUnservedGap, runWalkRateAnswers, walkAnimRateUnservedGap, type PawnLocomotionNamedGap,
+  actionClipGateUntracedGap, constructionClipUntracedGap, locomotionFamiliesUnavailableGap, moveMultiplierUnservedGap, npcSpeedUnreadInput,
+  npcSpeedUnservedGap, pawnLocomotionStandingGaps, pawnWeaponTypeUnreadGap, runAnimRateUnservedGap, runWalkRateAnswers, walkAnimRateUnservedGap,
+  type PawnLocomotionNamedGap,
 } from "./pawnLocomotionNamedGaps";
 import {
   ordinaryGroundWaitTweenSeconds, pacingAtRate, pawnMovementAnimationRates, pawnStateChangeTweenSeconds, playWaitingTweenSeconds,
-  type PawnAnimationRate, type PawnMovementAnimationRates,
+  type PawnAnimationRate, type PawnAnimationRateFactor, type PawnMovementAnimationRates,
 } from "./pawnMovementAnimationRates";
 import { createPawnWaitTypeAnimation, type PawnPlayOnceRequest, type PawnWaitTypeAnimation, type PawnWaitTypeInspection } from "./pawnWaitTypeAnimation";
 
@@ -56,7 +58,7 @@ export interface PawnMovementTick {
 }
 
 export interface PawnMovingTick extends PawnMovementTick {
-  readonly gait: LocomotionMode;
+  readonly gait: LocomotionMode | null;
 }
 
 export interface PawnActionClipTick {
@@ -98,6 +100,7 @@ export interface PawnLocomotionAnimationInspection {
   readonly turn: PawnLocomotionAnimationChoice | null;
   readonly waitTypeTransition: PawnLocomotionAnimationChoice | null;
   readonly playWaiting: PawnLocomotionAnimationChoice | null;
+  readonly attack: PawnLocomotionAnimationChoice | null;
   readonly waitPose: PawnWaitTypeInspection;
   readonly combatStance: boolean;
   readonly moveMultiplier: number | null;
@@ -118,16 +121,22 @@ export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "ch
   setServedMoveMultiplier(moveMultiplier: unknown): void;
   selectableRunClips(profileRunClip: string): readonly string[];
   selectableWalkClips(profileWalkClip: string): readonly string[];
+  selectFirstAttack(isLoadedClip: (clip: string) => boolean): PawnLocomotionAnimationChoice;
   inspection(): PawnLocomotionAnimationInspection;
 }
 
 export type PawnAnimationFamiliesOrFailure = () => NativeAnimationFamilyClips | string;
+
+export interface NpcPawnInputs {
+  npcSpeed(): NpcSpeedRead | null;
+}
 
 export interface PawnLocomotionAnimationOptions {
   readonly families: PawnAnimationFamiliesOrFailure;
   readonly weaponType: () => WeaponAnimTypeRead | null;
   readonly runStart: () => PawnRunStart;
   readonly animationRates: NativeAnimationRates | undefined;
+  readonly npcPawn?: NpcPawnInputs;
 }
 
 const keepChannel: PawnChannelRequest = { kind: "keep" };
@@ -156,6 +165,14 @@ function channelAfterPlayWaiting(channel: PawnChannelZero, waiting: PawnLoopPlay
   return waiting === null ? channel : { ...channel, clip: waiting.clip, rate: waiting.pacing.rate, elapsedSeconds: 0, completed: false };
 }
 
+function npcSpeedRateFactor(npcPawn: NpcPawnInputs | undefined): PawnAnimationRateFactor | null {
+  if (npcPawn === undefined) return null;
+  const read = npcPawn.npcSpeed();
+  if (read === null) return { input: npcSpeedUnreadInput, value: null };
+  if (read.status === "unserved") return { input: npcSpeedUnservedGap.name, value: null };
+  return read.status === "factor" ? { input: npcSpeedUnservedGap.name, value: read.npcSpeed } : null;
+}
+
 function headingUnitsPerMillisecond(yawChangeRadians: number, deltaSeconds: number): number {
   const headingUnits = worldYawChangeToSourceHeadingUnits(yawChangeRadians);
   return deltaSeconds === 0 ? headingUnits : headingUnits / (millisecondsPerSecond * deltaSeconds);
@@ -168,11 +185,13 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   };
   const runFamilies = familiesOrReasonFor(runAnimationReasonPrefix), walkFamilies = familiesOrReasonFor(walkAnimationReasonPrefix);
   const waitFamilies = familiesOrReasonFor(standingWaitAnimationReasonPrefix), turnFamilies = familiesOrReasonFor(turnAnimationReasonPrefix);
+  const attackFamilies = familiesOrReasonFor(attackAnimationReasonPrefix);
   const familiesUnavailableGaps = (): PawnLocomotionNamedGap[] => [runFamilies(), walkFamilies(), waitFamilies(), turnFamilies()]
     .flatMap(families => typeof families === "string" ? [locomotionFamiliesUnavailableGap(families)] : []);
   let run: PawnLocomotionAnimationChoice | null = null, walk: PawnLocomotionAnimationChoice | null = null;
   let standingWait: PawnLocomotionAnimationChoice | null = null, turn: PawnLocomotionAnimationChoice | null = null;
   let waitTypeTransition: PawnLocomotionAnimationChoice | null = null, playWaiting: PawnLocomotionAnimationChoice | null = null;
+  let attack: PawnLocomotionAnimationChoice | null = null;
   let combatStance = false, moveMultiplier: number | null = null, elapsedMoveSeconds = 0, savedYawRadians: number | null = null;
   let channelZeroHoldsConstructionClip = true;
   const lastPlayed: Record<PawnLocomotionSelectionFamily, PawnLocomotionPlayedSelection | null> = { run: null, walk: null, standingWait: null, turn: null,
@@ -190,10 +209,10 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   };
   const rates = () => pawnMovementAnimationRates(moveMultiplier, {
     run: authoredAnimationRateOfWeaponType(options.animationRates, "RunAnimRate", servedWeaponType()),
-    walk: authoredAnimationRateOfWeaponType(options.animationRates, "WalkAnimRate", servedWeaponType()) });
+    walk: authoredAnimationRateOfWeaponType(options.animationRates, "WalkAnimRate", servedWeaponType()) }, npcSpeedRateFactor(options.npcPawn));
   const waitPose = createPawnWaitTypeAnimation({ weaponType: options.weaponType, families: waitFamilies,
     poseTransitionRate: () => rates().poseTransition });
-  const rateGaps = (current: PawnMovementAnimationRates): PawnLocomotionNamedGap[] => [runAnimRateUnservedGap, walkAnimRateUnservedGap]
+  const rateGaps = (current: PawnMovementAnimationRates): PawnLocomotionNamedGap[] => [runAnimRateUnservedGap, walkAnimRateUnservedGap, npcSpeedUnservedGap]
     .filter(gap => [current.run, current.walk].some(rate => rate.status === "unserved" && rate.missingInputs.includes(gap.name)));
   const isTurningInPlace = (tick: PawnMovementTick) => savedYawRadians !== null
     && Math.abs(headingUnitsPerMillisecond(tick.yawRadians - savedYawRadians, tick.deltaSeconds)) > stationaryTurnHeadingUnitsPerMillisecond;
@@ -208,6 +227,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     return requestLoopWhenDifferent(standingWait, tick, rates().wait, ordinaryGroundWaitTweenSeconds, elapsedMoveSeconds !== 0);
   };
   const tickMovingChannel = (tick: PawnMovingTick): PawnChannelRequest => {
+    if (tick.gait === null) return keepChannel;
     const runPhase = tick.gait === "walk" ? "walking" : pawnRunPhaseAt(options.runStart(), elapsedMoveSeconds);
     if (runPhase === "unserved") return keepChannel;
     if (runPhase === "walking") {
@@ -232,7 +252,8 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     waitTypeTransition = noteChannelZeroSelection("waitTypeTransition", transition.choice);
     return transition.request;
   };
-  const holdsSameAnim = (channel: PawnChannelZero) => !channel.completed && waitPose.liesOnDeathWaitPastFirstFrame(channel.clip, channel.elapsedSeconds);
+  const holdsSameAnim = (channel: PawnChannelZero) => options.npcPawn === undefined && !channel.completed
+    && waitPose.liesOnDeathWaitPastFirstFrame(channel.clip, channel.elapsedSeconds);
   const tickChannelZero = <Tick extends PawnMovementTick>(tick: Tick, moving: boolean,
     updateMovement: (tick: Tick) => PawnChannelRequest): PawnChannelRequest => {
     const waiting = tick.channel.completed ? runAnimEndOnChannelZero(tick.channel) : null;
@@ -270,9 +291,13 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     setServedMoveMultiplier(served) { moveMultiplier = requireServedPawnSpeedRate("moveMultiplier", served); },
     selectableRunClips: profileRunClip => selectableRunClips(profileRunClip, runFamilies()),
     selectableWalkClips: profileWalkClip => selectableWalkClips(profileWalkClip, walkFamilies()),
+    selectFirstAttack(isLoadedClip) {
+      attack = refuseUnlistedLocomotionClip(selectFirstAttackAnimation(options.weaponType(), attackFamilies()), isLoadedClip, attackAnimationReasonPrefix);
+      return attack;
+    },
     inspection: () => {
       const runStart = options.runStart(), currentRates = rates(), waitPoseInspection = waitPose.inspection();
-      return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, waitPose: waitPoseInspection, combatStance,
+      return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, attack, waitPose: waitPoseInspection, combatStance,
         moveMultiplier, elapsedMoveSeconds, runStart, rates: currentRates,
         namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
           ...(channelZeroHoldsConstructionClip ? [constructionClipUntracedGap] : []),

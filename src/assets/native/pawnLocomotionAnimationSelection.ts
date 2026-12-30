@@ -9,10 +9,12 @@ const waitAnimationField = "WaitAnimName";
 const combatWaitAnimationField = "AtkWaitAnimName";
 const sitWaitAnimationField = "SitWaitAnimName";
 const deathWaitAnimationField = "DeathWaitAnimName";
+const firstAttackAnimationField = "Atk01AnimName";
 export const runAnimationReasonPrefix = "run-anim";
 export const walkAnimationReasonPrefix = "walk-anim";
 export const turnAnimationReasonPrefix = "turn-anim";
 export const standingWaitAnimationReasonPrefix = "wait-anim";
+export const attackAnimationReasonPrefix = "attack-anim";
 
 export const sittingWaitType = 0, standingWaitType = 1, fakeDeathWaitType = 2;
 export type PawnControllerWaitType = typeof sittingWaitType | typeof standingWaitType | typeof fakeDeathWaitType;
@@ -79,6 +81,11 @@ export function selectTurnAnimation(weaponType: WeaponAnimTypeRead | null, famil
   currentClip: string | null): PawnLocomotionAnimationChoice {
   return keepChannelSequenceWhenSame(selectWeaponTypeSequence(weaponType, families, turnAnimationReasonPrefix, (current, read) =>
     pawnPlayAnimSequenceOfKey(read, `${turnAnimationField}[${current}]`, turnAnimationReasonPrefix)), currentClip);
+}
+
+export function selectFirstAttackAnimation(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string): PawnLocomotionAnimationChoice {
+  return selectWeaponTypeSequence(weaponType, families, attackAnimationReasonPrefix, (current, read) =>
+    pawnPlayAnimSequenceOfKey(read, `${firstAttackAnimationField}[${current}]`, attackAnimationReasonPrefix));
 }
 
 function currentWaitAnimationField({ combatStance, waitType, dead }: PawnCurrentWaitInputs): string {

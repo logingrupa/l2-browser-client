@@ -6,6 +6,7 @@ import {
 } from "../assets/native/nativeCatalogIndex";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
+import { weaponTypePawnOfEntityKind } from "../assets/native/nativeWeaponAnimType";
 import type { NativeCombatAudioBundle } from "../audio/loadNativeCombatAudio";
 import { nativePawnSoundLedger } from "../audio/nativePawnSounds";
 import {
@@ -193,7 +194,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
   const followAttackVoiceGroup = (sounds: EntityActorSounds, entity: WorldEntity) => {
     const characterTemplateIndex = entity.characterTemplateIndex;
     if (characterTemplateIndex === undefined) return;
-    sounds.weaponTypeFollower ??= createEquippedWeaponAnimTypeFollower(options.handnessOfItem, attackVoiceGroupFailedReason,
+    sounds.weaponTypeFollower ??= createEquippedWeaponAnimTypeFollower(options.handnessOfItem, attackVoiceGroupFailedReason, weaponTypePawnOfEntityKind(entity.kind),
       weaponType => applyWeaponType(sounds, characterTemplateIndex, weaponType));
     if (sounds.weaponTypeFollower.follow(entity.equipment)) notify();
   };

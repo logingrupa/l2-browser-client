@@ -39,6 +39,7 @@ import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable"
 import { loadChargrpWalkAnimFrames } from "../assets/native/chargrpWalkAnimFrames";
 import { followPawnRunStarts } from "./pawnRunStarts";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
+import { createNpcgrpNpcSpeedOfNpc } from "../assets/native/npcgrpNpcSpeed";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
 import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
@@ -169,6 +170,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       rules: committedMovementRules });
     boundaryReleases.push(() => pawnRunStarts.release());
     const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem,
+      npcSpeedOfNpc: createNpcgrpNpcSpeedOfNpc(fetchServedNativeTable, signal),
       runStartOf: pawnRunStarts.runStartOf });
     boundaryReleases.push(() => spawnedPawnLocomotion.dispose());
     const movementLifetime = new AbortController();

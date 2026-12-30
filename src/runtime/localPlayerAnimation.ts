@@ -46,7 +46,7 @@ export interface LocalPlayerAnimation {
 
 export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): LocalPlayerAnimation {
   const { fighter, playerProfile, configuredPlayer } = inputs;
-  const weaponAnimType = createEquippedWeaponAnimTypeFollower(inputs.handnessOfItem, meleeAttackWeaponTypeFailedReason);
+  const weaponAnimType = createEquippedWeaponAnimTypeFollower(inputs.handnessOfItem, meleeAttackWeaponTypeFailedReason, "player");
   const locomotion = createPawnLocomotionAnimation({ families: memoizedAnimationFamilyClipsOrFailure(fighter), weaponType: () => weaponAnimType.current(),
     runStart: () => inputs.runStartOf(localPlayerId), animationRates: playerProfile.animationRates });
   const footstepDefinitions = nativeFootstepDefinitionsOf(fighter, {

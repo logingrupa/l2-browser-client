@@ -1,4 +1,4 @@
-import { equippedHandSlotItemsKey, resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
+import { equippedHandSlotItemsKey, resolveEquippedWeaponAnimType, type WeaponTypePawn } from "../assets/native/nativeWeaponAnimType";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
@@ -11,7 +11,7 @@ export interface EquippedWeaponAnimTypeFollower {
   stop(): void;
 }
 
-export function createEquippedWeaponAnimTypeFollower(handnessOfItem: WeaponHandnessOfItem, failureReasonPrefix: string,
+export function createEquippedWeaponAnimTypeFollower(handnessOfItem: WeaponHandnessOfItem, failureReasonPrefix: string, pawn: WeaponTypePawn,
   onRead: (read: WeaponAnimTypeRead) => void = () => undefined): EquippedWeaponAnimTypeFollower {
   let requestedHandSlotItems: string | null = null, read: WeaponAnimTypeRead | null = null, stopped = false;
   return {
@@ -23,7 +23,7 @@ export function createEquippedWeaponAnimTypeFollower(handnessOfItem: WeaponHandn
         if (stopped || requestedHandSlotItems !== handSlotItems) return;
         read = settled; onRead(settled);
       };
-      void resolveEquippedWeaponAnimType(equipment, handnessOfItem).then(settle,
+      void resolveEquippedWeaponAnimType(equipment, handnessOfItem, pawn).then(settle,
         (error: unknown) => settle({ status: "unresolved", reason: `${failureReasonPrefix}: ${failureText(error, "the weapon type could not be read")}` }));
       return true;
     },

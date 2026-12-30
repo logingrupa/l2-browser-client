@@ -12,7 +12,6 @@ import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterRunAndWaitReferences,
   servedMFighterHandWaitPoseReferences, servedMFighterWeaponTypes,
 } from "./support/nativeAnimationFamiliesFixture";
-import { liveOfflineViewerCaptures } from "../../src/shared/liveOfflineViewerCaptures";
 import {
   npcRunsFromFirstTick, pawnRunStartOfWalkAnimFrame, unservedPawnRunStart, type PawnRunStart,
 } from "../../src/scene/world/movement/core/pawnRunStart";
@@ -72,8 +71,8 @@ describe("run, walk, turn and current wait selection by CurWeaponType", () => {
     expect(selectRunAnimation(null, families, null)).toEqual({ status: "gap", reason: "run-anim-weapon-type-unread" });
     expect(selectCurrentWaitAnimation(null, families, standingOutOfCombat)).toEqual({ status: "gap", reason: "wait-anim-weapon-type-unread" });
     expect(selectWalkAnimation(null, families, null)).toEqual({ status: "gap", reason: "walk-anim-weapon-type-unread" });
-    expect(selectRunAnimation({ status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" }, families, null))
-      .toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
+    expect(selectRunAnimation({ status: "unresolved", reason: "weapongrp-not-in-catalog" }, families, null))
+      .toEqual({ status: "gap", reason: "weapongrp-not-in-catalog" });
     expect(selectRunAnimation({ status: "resolved", weaponType: 8 }, families, null)).toEqual({ status: "gap", reason: "run-anim-weapon-type-unknown:8" });
     expect(selectCurrentWaitAnimation(weaponType("WT_2HS"), "wait-anim-families-unavailable:no file", standingOutOfCombat))
       .toEqual({ status: "gap", reason: "wait-anim-families-unavailable:no file" });
@@ -239,10 +238,10 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
   });
 
   it("keeps the current clip on an unresolved weapon type without naming it unread", () => {
-    const unresolved = locomotionWith({ status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" });
+    const unresolved = locomotionWith({ status: "unresolved", reason: "weapongrp-not-in-catalog" });
     expect(unresolved.tickStationary(tick("Run_1HS_MFighter"))).toEqual({ kind: "keep" });
     expect(unresolved.tickMoving({ ...tick("Wait_1HS_MFighter"), gait: "run" })).toEqual({ kind: "keep" });
-    expect(unresolved.inspection().run).toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
+    expect(unresolved.inspection().run).toEqual({ status: "gap", reason: "weapongrp-not-in-catalog" });
     expect(unresolved.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-weapon-type-unread");
   });
 
@@ -327,10 +326,10 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
   it("retires the traced gaps and keeps the input gaps by name", () => {
     expect(locomotionWith().inspection().namedGaps.map(gap => gap.name)).toEqual(["pawn-construction-clip-untraced",
       "move-multiplier-unserved", "pawn-run-anim-rate-unserved",
-      "pawn-walk-anim-rate-unserved", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-npc-scale-unported", "pawn-run-rate-environment-speed-ratio-unported",
+      "pawn-walk-anim-rate-unserved", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-environment-speed-ratio-unported",
       "pawn-run-start-walk-sequence-check-unported", "pawn-wait-override-unported", "pawn-rider-animations-unported",
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
-      "pawn-locomotion-handness-above-one-undecoded", "pawn-sit-stand-anim-rate-unserved", "pawn-sit-death-anim-npc-unported",
+      "pawn-weapon-type-own-player-mode-unported", "pawn-sit-stand-anim-rate-unserved", "pawn-sit-death-anim-npc-unported",
       "pawn-update-movement-anim-type-two-unported", "pawn-wait-pose-weapon-variants-uncaptured",
       "pawn-die-abnormal-appendix-and-wyvern-unported", "local-player-stop-move-extras-unported", "pawn-nactionstop-skill-cast-unported",
       "remote-pawn-wait-type-location-snap-unported", "pawn-moving-without-move-record", "pawn-same-anim-exceptions-unported",
@@ -353,9 +352,10 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
       "whose ThrowAttackProcess path is read from code only", "the three ticks that run states 1, 4 and 6, the first being the update after the attack event",
       "a None sword name holds it through the first update only"]) expect(gate).toContain(pin);
     for (const retired of ["tick 8153", "tick 8154", "records neither", "What sets +0x70c"]) expect(gate).not.toContain(retired);
-    const handnessGap = inspection.namedGaps.find(gap => gap.name === "pawn-locomotion-handness-above-one-undecoded")?.detail;
-    expect(handnessGap).toContain(`bow 13 at +0xd0 did ${liveOfflineViewerCaptures} (${liveCaptureCitation(liveCaptures.bowWeaponType)}) through CharInfo`);
-    expect(handnessGap).toContain(`${liveCaptures.shieldAloneWeaponType.openPath} path was not run live`);
+    const ownPlayerModeGap = inspection.namedGaps.find(gap => gap.name === "pawn-weapon-type-own-player-mode-unported")?.detail;
+    for (const pin of ["User +0x94 = 1, inventory ids", "rea-deliveries/20261230-npc-locomotion-rw4 (manifest 29b39aa9", "q3.json eeaaceef", "read in code only"]) {
+      expect(ownPlayerModeGap).toContain(pin);
+    }
   });
 
   it("keeps the current clip for the FMagic package that serves no animation families and names the families gaps", () => {

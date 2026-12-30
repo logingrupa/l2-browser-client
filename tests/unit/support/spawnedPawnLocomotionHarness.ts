@@ -1,3 +1,4 @@
+import type { NpcSpeedOfNpc } from "../../../src/assets/native/npcgrpNpcSpeed";
 import type { SpawnedPawnLocomotion, SpawnedPawnLocomotionInspection } from "../../../src/runtime/spawnedPawnLocomotion";
 import type { WorldEntity, WorldEvent } from "../../../src/world/worldTypes";
 
@@ -9,6 +10,8 @@ export function fakeSpawnedPawnAdapter() {
     spawn(entity: WorldEntity) { this.emit({ type: "spawn", entity, collision: null }); },
   };
 }
+
+export const npcSpeedOfNoNpc: NpcSpeedOfNpc = npcId => Promise.reject(new Error(`npc ${npcId} has no npcgrp row in a character-only fixture`));
 
 export const settleWeaponTypeReads = () => new Promise(resolve => setTimeout(resolve, 0));
 

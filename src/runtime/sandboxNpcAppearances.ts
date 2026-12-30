@@ -6,7 +6,6 @@ import { npcAnimationFamiliesUnservedGap } from "../assets/native/nativeNpcAnima
 import type { NativeNpcCatalogRecord } from "../assets/native/nativeCatalogIndex";
 import type { NativeCatalog } from "../assets/native/readNativeCatalog";
 import type { SandboxAppearanceOfNpc } from "./sandboxNpcVisual";
-import { nativeNpcStateClips } from "./nativeNpcStateClips";
 
 export interface SandboxNpcAppearanceSources {
   readonly catalog: NativeCatalog;
@@ -20,8 +19,9 @@ function hasUnappliedActorPivot(npcProfile: NativeNpcProfile): boolean {
 
 export function nativeNpcCharacterProfile(npcProfile: NativeNpcProfile, asset: NativeCharacterProfile["asset"]): NativeCharacterProfile {
   const [scaleX, scaleY, scaleZ] = npcProfile.drawScale3D;
-  return { asset, clips: nativeNpcStateClips, profileServedAnimationFamilies: npcProfile.animationFamilyClips ?? npcAnimationFamiliesUnservedGap,
-    actorScale: new Vector3(scaleX, scaleZ, scaleY).scale(npcProfile.drawScale) };
+  return { asset, clips: {}, profileServedAnimationFamilies: npcProfile.animationFamilyClips ?? npcAnimationFamiliesUnservedGap,
+    actorScale: new Vector3(scaleX, scaleZ, scaleY).scale(npcProfile.drawScale),
+    ...(npcProfile.animationRates === undefined ? {} : { animationRates: npcProfile.animationRates }) };
 }
 
 export function convertedNpcAppearanceId(record: NativeNpcCatalogRecord): string {
