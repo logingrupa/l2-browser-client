@@ -19,7 +19,7 @@ describe("GameWorldAdapter contract", () => {
   it("enumerates the full sandbox command set and the spawn-character and play-clip shapes", () => {
     expectTypeOf<WorldCommand["type"]>().toEqualTypeOf<
       | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc"
-      | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "set-health" | "attack" | "set-auto-attack" | "spawn-character" | "play-clip"
+      | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "cancel-skill-cast" | "set-health" | "attack" | "set-auto-attack" | "spawn-character" | "play-clip"
       | "report-position" | "cannot-move" | "teleport-local" | "set-server-time" | "set-environment-ssq-info" | "set-environment-red-sky"
       | "set-wait-type" | "die" | "revive" | "set-move-type"
     >();
@@ -50,7 +50,7 @@ describe("GameWorldAdapter contract", () => {
 
   it("enumerates the full event set", () => {
     expectTypeOf<WorldEvent["type"]>().toEqualTypeOf<
-      | "spawn" | "update" | "despawn" | "skill-cast" | "attack" | "auto-attack-start" | "auto-attack-stop"
+      | "spawn" | "update" | "despawn" | "skill-cast" | "skill-cast-canceled" | "attack" | "auto-attack-start" | "auto-attack-stop"
       | "command-rejected" | "server-time" | "environment-ssq-info" | "environment-red-sky" | "move" | "stop" | "correct" | "teleport"
       | "change-wait-type" | "die" | "revive" | "change-move-type"
     >();
@@ -66,6 +66,12 @@ describe("GameWorldAdapter contract", () => {
       .toEqualTypeOf<{ readonly type: "set-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "die" }>>().toEqualTypeOf<{ readonly type: "die"; readonly entityId: string }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "revive" }>>().toEqualTypeOf<{ readonly type: "revive"; readonly entityId: string }>();
+  });
+
+  it("carries MagicSkillCanceld with the caster only and its sandbox command with no field", () => {
+    expectTypeOf<Extract<WorldEvent, { readonly type: "skill-cast-canceled" }>>()
+      .toEqualTypeOf<{ readonly type: "skill-cast-canceled"; readonly casterId: string }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "cancel-skill-cast" }>>().toEqualTypeOf<{ readonly type: "cancel-skill-cast" }>();
   });
 
   it("carries the attack record with attacker, target, flags byte and soulshot only", () => {
