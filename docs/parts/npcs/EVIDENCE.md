@@ -38,7 +38,7 @@ node scripts/check-machine-schedule.mjs && python -B scripts/actors/convert_acto
 NATIVE_STORE_ROOT=actors DEV_PORT=5175 pnpm test:e2e tests/browser/sandbox-npc-gremlin.spec.ts
 ```
 
-A second run rewrites no lane-store byte. The `--npc` profile fingerprint includes `npc_profile_tool_pins`, so a change to `native_actor_profiles.py`, its pins, UELib or PowerShell reseals the profile (76182eb, `test_npc_conversion_run.py`). A `--npc` rerun replaces its `npc-model` and `npcProfiles` records (3055973); `--output` may name only the actors lane store, else it is refused before the client is read (6cbebe6).
+A second run rewrites no lane-store byte. The `--npc` profile fingerprint includes `npc_profile_tool_pins`, so a change to `native_actor_profiles.py`, its pins, UELib or PowerShell reseals the profile (76182eb, `test_npc_conversion_run.py`). A `--npc` rerun replaces its `npc-model` and `npcProfiles` records (3055973); `--output` may name only the actors lane store (6cbebe6).
 
 ### NPC profile to model join and profile bounds (plan 02-33)
 
