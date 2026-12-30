@@ -5,7 +5,7 @@ import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import type { NativeNpcProfile } from "../../src/assets/native/loadNativeNpcProfiles";
 import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
-import { animationFamilyKeyAbsentReason, npcAnimationFamiliesUnservedGap } from "../../src/assets/native/nativeNpcAnimationFamilies";
+import { animationFamilyKeyAbsentReason, npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import type { NpcSpeedOfNpc } from "../../src/assets/native/npcgrpNpcSpeed";
 import type { WeaponHandnessOfItem } from "../../src/assets/native/weapongrpHandness";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
@@ -151,13 +151,14 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     const visual = await createVisual(walker);
     visual.animation.update(.1);
     expect(visual.animation.playback?.activeClip).toBe("");
-    expect(spawnedPawnInspection(spawned, walker.id)).toMatchObject({ gait: "walk",
+    expect(spawnedPawnInspection(spawned, walker.id)).toMatchObject({ gait: "walk", gaitSource: "spawn-move-type",
       locomotion: { walk: { status: "gap", reason: `walk-anim-clip-unresolved:WalkAnimName[0]:${animationFamilyKeyAbsentReason}` } } });
     expect(() => visual.setEntity({ ...walker, locomotion: "run" })).not.toThrow();
     adapter.emit({ type: "update", entity: { ...walker, locomotion: "run" } }); visual.animation.update(.1);
     expect([spawnedPawnInspection(spawned, walker.id).gait, visual.animation.playback?.activeClip]).toEqual(["walk", ""]);
     adapter.emit({ type: "change-move-type", entityId: walker.id, mode: "run" }); visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true });
+    expect(spawnedPawnInspection(spawned, walker.id)).toMatchObject({ gait: "run", gaitSource: "change-move-type" });
     adapter.emit({ type: "change-move-type", entityId: walker.id, mode: "walk" }); visual.animation.update(.1);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run);
   });
@@ -168,7 +169,7 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     const visual = await createVisual(unservedGait);
     visual.animation.update(0); visual.animation.setState("run"); visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
-    expect(spawnedPawnInspection(spawned, unservedGait.id)).toMatchObject({ gait: null, locomotion: { lastPlayed: { run: null, walk: null } } });
+    expect(spawnedPawnInspection(spawned, unservedGait.id)).toMatchObject({ gait: null, gaitSource: null, locomotion: { lastPlayed: { run: null, walk: null } } });
     expect(gapNamesOf(unservedGait.id)).toContain("npc-spawn-move-type-unserved");
   });
 

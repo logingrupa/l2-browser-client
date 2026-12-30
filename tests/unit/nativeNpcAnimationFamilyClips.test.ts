@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadNativeNpcProfiles } from "../../src/assets/native/loadNativeNpcProfiles";
-import { animationFamilyKeyAbsentReason, characterAnimationFamilyWeaponTypes } from "../../src/assets/native/nativeNpcAnimationFamilies";
+import { characterAnimationFamilyWeaponTypes } from "../../src/assets/native/nativeNpcAnimationFamilies";
+import { animationFamilyKeyAbsentReason } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import { npcProfileManifest } from "../support/nativeCatalogIndexFixtures";
 
 type JsonRecord = Record<string, unknown>;

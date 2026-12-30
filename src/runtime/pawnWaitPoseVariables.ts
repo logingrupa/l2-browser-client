@@ -58,11 +58,15 @@ export function waitClipVariable(variablePrefix: string, read: () => PawnWaitPos
     source: waitClipSource, status: "native" };
 }
 
+export function deadFlagVariable(variablePrefix: string, read: () => PawnWaitPoseRead): VariableInfo {
+  return { name: `${variablePrefix}.dead`, value: readText(read, ({ waitPose }) => String(waitPose.dead)), values: "true | false",
+    source: deadFlagSource, status: "native" };
+}
+
 export function pawnWaitPoseVariables(variablePrefix: string, read: () => PawnWaitPoseRead): VariableInfo[] {
   return [
     waitTypeVariable(variablePrefix, read),
-    { name: `${variablePrefix}.dead`, value: readText(read, ({ waitPose }) => String(waitPose.dead)), values: "true | false",
-      source: deadFlagSource, status: "native" },
+    deadFlagVariable(variablePrefix, read),
     { name: `${variablePrefix}.updateMovementAnimGate`, value: readText(read, ({ waitPose }) => updateMovementAnimGateTexts[waitPose.updateMovementAnimType]),
       values: "0 (clear) | 1 (set by a play-once clip)", source: updateMovementAnimGateSource, status: "native" },
     waitClipVariable(variablePrefix, read),

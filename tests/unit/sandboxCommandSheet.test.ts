@@ -26,10 +26,11 @@ beforeEach(() => { dom = installMiniDom(); });
 afterEach(() => { for (const sheet of openSheets.splice(0)) sheet.dispose(); dom.restore(); });
 
 describe("sandbox section picker groups", () => {
-  it("holds the seven picker groups, the skill cast and actor sounds groups and none of the superseded by-ID groups", () => {
+  it("holds the nine picker groups, the skill cast and actor sounds groups and none of the superseded by-ID groups", () => {
     const { panel } = attachWithFakes();
     const groupIds = panel.querySelectorAll(".dev-group").map(group => group.dataset.group);
-    expect(groupIds).toEqual(["tile", "spawn", "equip", "cast", "attack", "wait-pose", "window", "clips", "skill-cast", "actor-sounds"]);
+    expect(groupIds).toEqual(["tile", "spawn", "equip", "cast", "attack", "wait-pose", "npc-locomotion", "window", "clips", "skill-cast",
+      "actor-sounds"]);
     for (const supersededGroupId of ["spawn-npc", "equip-item", "cast-skill", "open-window"]) expect(groupIds).not.toContain(supersededGroupId);
   });
 
@@ -39,7 +40,7 @@ describe("sandbox section picker groups", () => {
       actorClipEntityIds: () => [], actorClipListing: () => null, previewing: () => null },
       catalogIndex: fakeCatalogIndex, readNameIndex: async () => ({ status: "not-in-catalog" as const, key: "table:none", reason: "none" }),
       selectedEntityId: () => null, currentTileId: () => sandboxStartTileId, prepareSkillEffects: () => undefined, signal: new AbortController().signal,
-      waitPoseActors: { entityIds: () => [], variables: () => [] } };
+      waitPoseActors: { entityIds: () => [], variables: () => [] }, spawnedNpcs: { entityIds: () => [], variables: () => [] } };
     expect(() => attachSandboxCommandSheet({ section, pickerContext, indexFailure: null, skillCastPresentations: { subscribe: () => () => {} },
       actorSounds: { entries: () => [], subscribe: () => () => {} } }))
       .toThrow("The sandbox pickers are already attached to this section.");
@@ -77,7 +78,7 @@ describe("sandbox pickers dispatch through the runtime host", () => {
     await submit("sandbox-spawn-npc", { npcId: "21622" });
     expect(note("sandbox-spawn-note")[0]!.textContent).toBe("npc:21622 converted");
     await submit("sandbox-spawn-npc", { npcId: "12345" });
-    expect(dispatched).toEqual([{ type: "spawn-npc", npcId: 21622 }, { type: "spawn-npc", npcId: 12345 }]);
+    expect(dispatched).toEqual([{ type: "spawn-npc", npcId: 21622, locomotion: "run" }, { type: "spawn-npc", npcId: 12345, locomotion: "run" }]);
     expect(note("sandbox-spawn-note")).toHaveLength(1);
     expect(note("sandbox-spawn-note")[0]!.textContent).toBe("npc:12345 not in catalog");
     expect(note("sandbox-spawn-note")[0]!.dataset.tone).toBe("warning");

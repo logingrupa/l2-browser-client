@@ -3,7 +3,7 @@ import { createNativeClipPreviewHub, type NativeClipPreviewHub } from "../../../
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../../src/assets/native/nativeCatalogIndex";
 import { DevSheet } from "../../../src/ui/devSheet/DevSheet";
 import type { DevGroup } from "../../../src/ui/devSheet/devSheetParts";
-import type { SandboxActionOutcome, SandboxPickerContext, SandboxWaitPoseActors } from "../../../src/ui/devSheet/sandboxPickerHost";
+import type { SandboxActionOutcome, SandboxPickerContext, SandboxSpawnedNpcs, SandboxWaitPoseActors } from "../../../src/ui/devSheet/sandboxPickerHost";
 import { sandboxPickerSections, type SandboxPickerFactory } from "../../../src/ui/devSheet/sandboxPickerRegistry";
 import { sandboxStartTileId } from "../../../src/scene/world/selectedNativeTile";
 import type { NativeTableNameEntry, NativeTableNameIndexRead } from "../../../src/ui/nativeTables/readNativeTableNameIndex";
@@ -46,9 +46,11 @@ export interface MountOptions {
   readonly signal?: AbortSignal;
   readonly clipHub?: NativeClipPreviewHub;
   readonly waitPoseActors?: SandboxWaitPoseActors;
+  readonly spawnedNpcs?: SandboxSpawnedNpcs;
 }
 
 const noWaitPoseActors: SandboxWaitPoseActors = { entityIds: () => [], variables: () => [] };
+const noSpawnedNpcs: SandboxSpawnedNpcs = { entityIds: () => [], variables: () => [] };
 
 function fakePickerContext(options: MountOptions, fakeHost: FakeHost, nameIndexReads: string[]): SandboxPickerContext {
   const clipHub = options.clipHub ?? createNativeClipPreviewHub();
@@ -76,6 +78,7 @@ function fakePickerContext(options: MountOptions, fakeHost: FakeHost, nameIndexR
     prepareSkillEffects: (skillId, level) => { fakeHost.preparedSkills.push(`${skillId}:${level}`); },
     signal: options.signal ?? new AbortController().signal,
     waitPoseActors: options.waitPoseActors ?? noWaitPoseActors,
+    spawnedNpcs: options.spawnedNpcs ?? noSpawnedNpcs,
   };
 }
 

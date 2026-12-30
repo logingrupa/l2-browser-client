@@ -4,13 +4,11 @@ import {
   parseNativeAnimationRateArrays, parseNativeAnimationRateReaders, requireAnimationRateAbsentValueReadAsOne, servedAnimationRateArrayNames,
   unreadAnimationRateRowReasons, type NativeAnimationRateReader, type NativeAnimationRates,
 } from "./nativeProfileAnimationRates";
+import { animationFamilyKeyAbsentReason } from "./npcAnimationFamilyGapNames";
 
 export const characterAnimationFamilyRecipePath = "recipes/actors/character-animation-families.json";
 export const characterAnimationFamilyWeaponTypes = ["WT_HAND", "WT_1HS", "WT_2HS", "WT_DUAL", "WT_POLE", "WT_BOW", "WT_THROW", "WT_DUALFIST"] as const;
 export const maximumServedAnimationFamilies = 64;
-export const npcAnimationFamiliesUnservedGap = "npc-animation-families-unserved";
-
-export const animationFamilyKeyAbsentReason = "animation-family-key-absent";
 export const animationFamilySectionMissingReason = "animation-family-section-missing";
 export const animationFamilyLocalizationAbsentReason = "animation-family-localization-absent";
 const animationFamilySectionRefusedReasonPrefix = "animation-family-section-refused:";

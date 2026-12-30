@@ -1,13 +1,12 @@
-import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
 import { runLocalPlayerWaitPoseSequence, waitPoseSettleTimeout } from "./support/localPlayerWaitPose";
-import {
-  openNativeWorld, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, skipUnlessSharedOrIntegrationStore,
-} from "./support/sandboxCastPicker";
+import { sandboxWorldReadyTimeout, skipUnlessSharedOrIntegrationStore } from "./support/sandboxCastPicker";
+import { despawnEntity, despawnServedGreaterMusveren, framePawn, withNativeWorldPage } from "./support/spawnedPawnPage";
 
 interface CharacterCensusRow {
   readonly chargrpIndex: number;
@@ -59,7 +58,6 @@ const capturedSword = { slot: "body-part:7", itemId: 7826 } as const;
 const modelLoadTimeout = 120_000;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const hairPartsRecipePath = resolve("recipes/actors/character-hair-parts.json");
-const framingRadiusPerBoundsHeight = 2.5;
 const obliqueViewRadians = Math.PI / 4;
 const sideViewRadians = Math.PI / 2;
 const rigidBackHairKeys = [0, 10];
@@ -140,45 +138,6 @@ async function expectSpawnedCharacterPlayed(page: Page, entityId: string, family
 
 const templateSectionOfClip = (clip: string) => clip.slice(clip.lastIndexOf("_") + 1);
 
-async function despawnEntity(page: Page, entityId: string): Promise<void> {
-  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "despawn", entityId: id }), entityId);
-  await expect.poll(async () => (await entities(page)).some(entity => entity.id === entityId)).toBe(false);
-}
-
-async function despawnServedGreaterMusveren(page: Page): Promise<void> {
-  await despawnEntity(page, await servedGreaterMusverenEntityId(page));
-}
-
-async function withPage<T>(browser: Browser, options: BrowserContextOptions, use: (page: Page) => Promise<T>): Promise<T> {
-  const context = await browser.newContext(options);
-  const page = await context.newPage();
-  try {
-    const pageErrors = await openNativeWorld(page);
-    const result = await use(page);
-    expect(pageErrors).toEqual([]);
-    return result;
-  } finally {
-    await context.close();
-  }
-}
-
-async function frameCharacter(page: Page, character: SpawnedCharacter, alphaFromFrontRadians: number): Promise<void> {
-  const forward = character.forwardDirection;
-  if (forward === null) throw new Error(`${character.id} has no forward direction`);
-  const { minimum, maximum } = character.bounds;
-  const target = [0, 1, 2].map(axis => [character.position.x, character.position.y, character.position.z][axis]! + (minimum[axis]! + maximum[axis]!) / 2);
-  const alpha = Math.atan2(forward[2]!, forward[0]!) + alphaFromFrontRadians;
-  const radius = (maximum[1]! - minimum[1]!) * framingRadiusPerBoundsHeight;
-  await page.evaluate(({ target, alpha, radius }) => {
-    const slice = window.__nativeSlice!;
-    const limits = slice.snapshot().camera;
-    if (!limits) throw new Error("The native slice snapshot has no camera.");
-    const beta = Math.min(Math.PI / 2, limits.upperBetaLimit ?? Math.PI / 2);
-    const clampedRadius = Math.min(Math.max(radius, limits.lowerRadiusLimit ?? radius), limits.upperRadiusLimit ?? radius);
-    slice.setCameraPose!({ target, alpha, beta, radius: clampedRadius });
-  }, { target, alpha, radius });
-}
-
 test.describe("chargrp characters on the integration store", () => {
   test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=integration");
   test.skip(!existsSync(resolve(storeRoot, "catalog.json")), "the integration union has no catalog; rebuild the union first");
@@ -189,7 +148,7 @@ test.describe("chargrp characters on the integration store", () => {
     if (baseURL === undefined) throw new Error("the Playwright project has no baseURL");
     const profiles = servedCharacterProfiles();
     const meshSuffixes = hairHalfMeshSuffixes();
-    await withPage(browser, { viewport: desktopViewport }, async page => {
+    await withNativeWorldPage(browser, { viewport: desktopViewport }, async page => {
       const catalogSha256 = await servedLaneCatalogSha256(baseURL);
       for (const row of characterRows()) {
         const character = await spawnCharacter(page, row.chargrpIndex);
@@ -217,24 +176,24 @@ test.describe("chargrp characters on the integration store", () => {
     if (first === undefined) throw new Error("no census character has a written profile");
     const clips = servedCharacterProfiles().get(first.chargrpIndex)!.clips;
     mkdirSync(evidenceDirectory, { recursive: true });
-    await withPage(browser, { viewport: desktopViewport }, async page => {
+    await withNativeWorldPage(browser, { viewport: desktopViewport }, async page => {
       await despawnServedGreaterMusveren(page);
       const character = await spawnCharacter(page, first.chargrpIndex);
       await expectActiveClip(page, character.id, clips.idle!);
-      await frameCharacter(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
+      await framePawn(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
       await page.screenshot({ path: resolve(evidenceDirectory, `03-37-character-${first.chargrpIndex}-idle-desktop.png`) });
-      await frameCharacter(page, await spawnedCharacter(page, character.id), 0);
+      await framePawn(page, await spawnedCharacter(page, character.id), 0);
       await page.screenshot({ path: resolve(evidenceDirectory, `03-37-character-${first.chargrpIndex}-facing-desktop.png`) });
       await page.evaluate(entityId => window.__nativeSlice!.dispatch({ type: "set-animation", animation: "run", entityId }), character.id);
       await expect.poll(async () => (await spawnedCharacter(page, character.id)).animation).toBe("run");
       await expectActiveClip(page, character.id, clips.run!);
       await page.screenshot({ path: resolve(evidenceDirectory, `03-37-character-${first.chargrpIndex}-run-desktop.png`) });
     });
-    await withPage(browser, landscapePhone, async page => {
+    await withNativeWorldPage(browser, landscapePhone, async page => {
       await despawnServedGreaterMusveren(page);
       const character = await spawnCharacter(page, first.chargrpIndex);
       await expectActiveClip(page, character.id, clips.idle!);
-      await frameCharacter(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
+      await framePawn(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
       await page.screenshot({ path: resolve(evidenceDirectory, `03-37-character-${first.chargrpIndex}-idle-phone.png`) });
     });
   });
@@ -247,7 +206,7 @@ test.describe("chargrp characters on the integration store", () => {
     expect(row.hair.halves.map(half => half.status)).toEqual(["resolved", "resolved"]);
     mkdirSync(evidenceDirectory, { recursive: true });
     for (const [device, options] of [["desktop", { viewport: desktopViewport }], ["phone", landscapePhone]] as const) {
-      await withPage(browser, options, async page => {
+      await withNativeWorldPage(browser, options, async page => {
         await despawnServedGreaterMusveren(page);
         const character = await spawnCharacter(page, 0);
         await expectActiveClip(page, character.id, servedCharacterProfiles().get(0)!.clips.idle!);
@@ -255,7 +214,7 @@ test.describe("chargrp characters on the integration store", () => {
         const diagnosticRoots = await page.evaluate(() => (window.__nativeSlice!.snapshot().diagnosticMaterials ?? []).map(record => record.root));
         expect(diagnosticRoots.filter(root => hairMaterials.some(material => material.toLowerCase() === root.toLowerCase()))).toEqual([]);
         for (const [view, alphaFromFront] of [["front", 0], ["side", sideViewRadians]] as const) {
-          await frameCharacter(page, await spawnedCharacter(page, character.id), alphaFromFront);
+          await framePawn(page, await spawnedCharacter(page, character.id), alphaFromFront);
           await page.screenshot({ path: resolve(evidenceDirectory, `03-39-character-0-hair-${view}-${device}.png`) });
         }
       });
@@ -276,14 +235,14 @@ test.describe("chargrp characters on the integration store", () => {
     const profiles = servedCharacterProfiles();
     mkdirSync(evidenceDirectory, { recursive: true });
     for (const [device, options] of [["desktop", { viewport: desktopViewport }], ["phone", landscapePhone]] as const) {
-      await withPage(browser, options, async page => {
+      await withNativeWorldPage(browser, options, async page => {
         await despawnServedGreaterMusveren(page);
         for (const key of keys) {
           const row = rows.get(key)!;
           const character = await spawnCharacter(page, key);
           await expectActiveClip(page, character.id, profiles.get(key)!.clips.idle!);
           expectCensusHairParts(row, await spawnedCharacter(page, character.id), hairHalfMeshSuffixes());
-          await frameCharacter(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
+          await framePawn(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
           await page.screenshot({ path: resolve(evidenceDirectory, `rm14-character-${key}-wait-${device}.png`) });
           await despawnEntity(page, character.id);
         }
@@ -298,14 +257,14 @@ test.describe("chargrp characters on the integration store", () => {
     const templateSection = templateSectionOfClip(servedCharacterProfiles().get(first.chargrpIndex)!.clips.idle!);
     mkdirSync(locomotionEvidenceDirectory, { recursive: true });
     for (const [device, options] of [["1440x900", { viewport: desktopViewport }], ["932x430", landscapePhone]] as const) {
-      await withPage(browser, options, async page => {
+      await withNativeWorldPage(browser, options, async page => {
         await despawnServedGreaterMusveren(page);
         const character = await spawnCharacter(page, first.chargrpIndex);
         await page.evaluate(({ entityId, sword }) => window.__nativeSlice!.dispatch({ type: "equip-item", entityId, ...sword }),
           { entityId: character.id, sword: capturedSword });
         const waitClip = await expectSpawnedCharacterPlayed(page, character.id, "standingWait", "WaitAnimName[1]");
         expect(waitClip).toBe(`Wait_1HS_${templateSection}`);
-        await frameCharacter(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
+        await framePawn(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
         await page.screenshot({ path: resolve(locomotionEvidenceDirectory, `remote-wait-1hs-${device}.png`) });
         await page.evaluate(entityId => window.__nativeSlice!.dispatch({ type: "set-animation", animation: "run", entityId }), character.id);
         const runClip = await expectSpawnedCharacterPlayed(page, character.id, "run", "RunAnimName[1]");
@@ -320,7 +279,7 @@ test.describe("chargrp characters on the integration store", () => {
 
   test("the portrait phone has no horizontal scroll with a character spawned", async ({ browser }) => {
     test.setTimeout(sandboxWorldReadyTimeout + modelLoadTimeout);
-    await withPage(browser, portraitPhone, async page => {
+    await withNativeWorldPage(browser, portraitPhone, async page => {
       await spawnCharacter(page, characterRows()[0]!.chargrpIndex);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
@@ -334,7 +293,7 @@ test.describe("local player wait poses through the wait pose control on the serv
     + "and revives on the served DeathStand clip or names its gap, on desktop and the landscape phone, with no portrait scroll", async ({ browser }) => {
     test.setTimeout((sandboxWorldReadyTimeout + waitPoseSettleTimeout * 8) * 2);
     for (const [device, options] of [["1440x900", { viewport: desktopViewport }], ["932x430", landscapePhone]] as const) {
-      await withPage(browser, options, async page => {
+      await withNativeWorldPage(browser, options, async page => {
         await runLocalPlayerWaitPoseSequence(page, device);
         if (options === landscapePhone) await expectNoHorizontalScrollOnPortraitPhone(page);
       });

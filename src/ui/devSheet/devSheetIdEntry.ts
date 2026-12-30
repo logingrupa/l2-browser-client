@@ -60,6 +60,11 @@ export function createDevIdEntry(options: DevIdEntryOptions, infoButton: HTMLEle
   if (options.testId) message.dataset.testid = `${options.testId}-message`;
   form.append(actions, message);
   const setMessage = (text: string | null) => { message.textContent = text ?? ""; message.hidden = text === null; };
+  const setFieldValue = (name: string, value: number) => {
+    const entry = inputs.find(({ field }) => field.name === name);
+    if (entry === undefined) throw new Error(`${options.label} has no ${name} field.`);
+    entry.input.value = String(value);
+  };
   form.addEventListener("submit", event => {
     event.preventDefault();
     const values: Record<string, number> = {};
@@ -71,5 +76,5 @@ export function createDevIdEntry(options: DevIdEntryOptions, infoButton: HTMLEle
     setMessage(null);
     options.onSubmit(Object.freeze(values));
   });
-  return { element: form, setMessage };
+  return { element: form, setMessage, setFieldValue };
 }

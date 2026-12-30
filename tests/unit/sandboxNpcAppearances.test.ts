@@ -3,7 +3,7 @@ import type { NativeCharacterProfile } from "../../src/assets/native/NativeChara
 import type { NativeNpcProfile } from "../../src/assets/native/loadNativeNpcProfiles";
 import type { NativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
-import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/nativeNpcAnimationFamilies";
+import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { sandboxNpcAppearances, type SandboxNpcAppearanceSources } from "../../src/runtime/sandboxNpcAppearances";
 import { resolveSandboxNpcPresentation } from "../../src/runtime/sandboxNpcVisual";

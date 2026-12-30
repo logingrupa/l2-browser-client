@@ -3,9 +3,10 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadNativeNpcProfiles } from "../../src/assets/native/loadNativeNpcProfiles";
 import {
-  animationFamilyKeyAbsentReason, animationFamilyLocalizationAbsentReason, animationFamilySectionMissingReason, characterAnimationFamilyRecipePath,
-  characterAnimationFamilyWeaponTypes, maximumServedAnimationFamilies, npcAnimationFamiliesUnservedGap,
+  animationFamilyLocalizationAbsentReason, animationFamilySectionMissingReason, characterAnimationFamilyRecipePath, characterAnimationFamilyWeaponTypes,
+  maximumServedAnimationFamilies,
 } from "../../src/assets/native/nativeNpcAnimationFamilies";
+import { animationFamilyKeyAbsentReason, npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import { npcProfileManifest } from "../support/nativeCatalogIndexFixtures";
 
 type JsonRecord = Record<string, unknown>;

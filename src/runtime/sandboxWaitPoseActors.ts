@@ -14,7 +14,7 @@ export function createSandboxWaitPoseActors(localPlayer: SandboxLocalPlayerWaitP
   const readWaitPose = (entityId: string) => (): PawnWaitPoseRead => entityId === localPlayer.entityId ? localPlayer.locomotion.inspection()
     : readSpawnedPawnWaitPose(spawnedPawnLocomotion, entityId);
   return {
-    entityIds: () => [localPlayer.entityId, ...spawnedPawnLocomotion.inspection().flatMap(spawned => spawned.pawn === "character" ? [spawned.entityId] : [])],
+    entityIds: () => [localPlayer.entityId, ...spawnedPawnLocomotion.inspection().map(spawned => spawned.entityId)],
     variables: (entityId, variablePrefix) => pawnWaitPoseVariables(variablePrefix, readWaitPose(entityId)),
   };
 }

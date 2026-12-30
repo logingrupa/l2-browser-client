@@ -26,11 +26,14 @@ export type SpawnedPawnKind = "character" | "npc";
 
 export type SpawnedPawnNpcSpeed = NpcSpeedRead | { readonly status: "unread" } | { readonly status: "player-pawn" };
 
+export type SpawnedPawnGaitSource = "spawn-move-type" | "change-move-type";
+
 export interface SpawnedPawnLocomotionInspection {
   readonly entityId: string;
   readonly pawn: SpawnedPawnKind;
   readonly weaponType: WeaponAnimTypeRead | null;
   readonly gait: LocomotionMode | null;
+  readonly gaitSource: SpawnedPawnGaitSource | null;
   readonly npcSpeed: SpawnedPawnNpcSpeed;
   readonly locomotion: PawnLocomotionAnimationInspection | null;
   readonly namedGaps: readonly PawnLocomotionNamedGap[];
@@ -59,6 +62,7 @@ interface SpawnedPawn {
   readonly releases: readonly (() => void)[];
   readonly waitPoseInputsBeforeModelLoad: WaitPoseInputBeforeModelLoad[];
   gait: LocomotionMode | null;
+  gaitSource: SpawnedPawnGaitSource | null;
   npcSpeed: SpawnedPawnNpcSpeed;
   combatStance: boolean;
   moveMultiplier: number | null;
@@ -77,7 +81,8 @@ function pawnKindNamedGaps(spawned: SpawnedPawn): readonly PawnLocomotionNamedGa
 
 function inspectSpawnedPawn(entityId: string, spawned: SpawnedPawn): SpawnedPawnLocomotionInspection {
   const locomotion = spawned.locomotion?.inspection() ?? null;
-  return { entityId, pawn: spawned.pawn, weaponType: spawned.weaponType.current(), gait: spawned.gait, npcSpeed: spawned.npcSpeed, locomotion,
+  return { entityId, pawn: spawned.pawn, weaponType: spawned.weaponType.current(), gait: spawned.gait, gaitSource: spawned.gaitSource,
+    npcSpeed: spawned.npcSpeed, locomotion,
     namedGaps: [...(locomotion?.namedGaps ?? []), ...pawnKindNamedGaps(spawned), spawnedPawnMoveRecordUnservedGap, spawnedPawnHandlerStopsUnportedGap] };
 }
 
@@ -109,8 +114,8 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     const weaponType = createEquippedWeaponAnimTypeFollower(options.handnessOfItem, spawnedPawnWeaponTypeFailedReason, pawn === "npc" ? "npc" : "player");
     const releases: (() => void)[] = [];
     const spawned: SpawnedPawn = { pawn, weaponType, releases, waitPoseInputsBeforeModelLoad: [], gait: entity.locomotion ?? null,
-      npcSpeed: pawn === "npc" ? { status: "unread" } : { status: "player-pawn" }, combatStance: false, moveMultiplier: null, families: null,
-      locomotion: null };
+      gaitSource: entity.locomotion === undefined ? null : "spawn-move-type", npcSpeed: pawn === "npc" ? { status: "unread" } : { status: "player-pawn" },
+      combatStance: false, moveMultiplier: null, families: null, locomotion: null };
     if (pawn === "npc") readNpcSpeed(entity.id, spawned, entity.npcId);
     releases.push(followEntityEquippedWeaponAnimType(options.adapter, [spawnEvent], entity.id, weaponType));
     releases.push(followPawnLocomotionServerInputs(options.adapter, [spawnEvent], entity.id, {
@@ -138,7 +143,9 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
   };
   const changeMoveType = (entityId: string, mode: LocomotionMode) => {
     const spawned = spawnedPawns.get(entityId);
-    if (spawned) spawned.gait = mode;
+    if (!spawned) return;
+    spawned.gait = mode;
+    spawned.gaitSource = "change-move-type";
   };
   const unsubscribe = options.adapter.subscribe(event => {
     if (event.type === "spawn") spawn(event);

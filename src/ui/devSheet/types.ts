@@ -115,6 +115,7 @@ export interface DevCombobox<Value> {
 export interface DevIdEntry {
   readonly element: HTMLElement;
   setMessage(text: string | null): void;
+  setFieldValue(name: string, value: number): void;
 }
 
 export interface DevNoteOptions {
