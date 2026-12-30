@@ -4,7 +4,7 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { createNativeSliceRuntime, type NativeSliceSettings } from "./createNativeSliceRuntime";
 import type { NativeSandboxConfiguration } from "./nativeSandboxConfiguration";
 import { catalogNativeSliceWorldSource } from "./nativeSliceWorldSource";
-import { registerSceneStartup, reportSceneStartup, requireSceneStartup } from "../scene/prepareSceneForReveal";
+import { registerSceneStartup, reportSceneStartup } from "../scene/prepareSceneForReveal";
 
 function nativeSliceSettingsFromConfiguration(configuration: NativeSandboxConfiguration): NativeSliceSettings {
   return {
@@ -23,7 +23,6 @@ function nativeSliceSettingsFromConfiguration(configuration: NativeSandboxConfig
 }
 
 export function startNativeSandboxRuntime(scene: Scene, camera: ArcRotateCamera, configuration: NativeSandboxConfiguration): void {
-  requireSceneStartup(scene, "native-world");
   const lifetime = new AbortController();
   let stopRuntime: (() => void) | undefined;
   scene.onDisposeObservable.addOnce(() => {

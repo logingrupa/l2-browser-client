@@ -1,16 +1,10 @@
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { Scene } from "@babylonjs/core/scene";
-import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
-import { assetPackageLimits, readAssetPackage, sha256 } from "../../assets/package/readAssetPackage";
 import type { NativeSection } from "./nativeWorldGeometry";
-import {
-  isNativeFlameIdentity, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh,
-} from "./nativeFlameGraphContract";
-import { prepareNativeFlameGraph } from "./nativeMaterialGraph";
+import { nativeFlameModelId, nativeFlameSlotRoots } from "./nativeFlameGraphContract";
 import {
   createNativeFlameMaterials, evaluateNativeFlameFade, selectNativeFlameFrame, type NativeFlameMaterialBinding, type NativeFlameMaterialInspection,
   type NativeFlameMaterials, type NativeFlameReplayTime,
@@ -71,7 +65,6 @@ interface PlacementRecord {
   billboard: NativeFlameBillboards | null;
 }
 
-const authoredSectionFlamePlacementIds = [1922, 1923, 1924, 1925, 1926, 1927, 1928, 1930, 1932, 1934, 1936, 1938].map(index => `interlude:20_20.StaticMeshActor${index}`);
 const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 function requireValue(value: unknown, message: string): asserts value { if (!value) throw new Error(`Native flame presentation: ${message}`); }
 
@@ -81,57 +74,25 @@ function exactPlacement(value: unknown, expected: FlamePlacementIdentity): boole
     && Array.isArray(value.materialOverrides) && value.materialOverrides.length === 0;
 }
 
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (object(value)) return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
-  return JSON.stringify(value) ?? "undefined";
-}
-
-function surface(material: PBRMaterial): string {
-  const value: unknown = material.serialize(); requireValue(object(value), "material cannot be serialized.");
-  const data = { ...value };
-  for (const key of ["id", "uniqueId", "name", "metadata", "tags", "state"]) delete data[key];
-  if (data.maxSimultaneousLights === 8) data.maxSimultaneousLights = 4;
-  return canonical(data);
-}
-
-function diagnosticSurface(scene: Scene): string {
-  const baseline = new PBRMaterial("Native flame diagnostic validation", scene);
-  try {
-    baseline.albedoColor = new Color3(1, 0, 1); baseline.metallic = 0; baseline.roughness = 1;
-    baseline.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE; baseline.enableSpecularAntiAliasing = true;
-    return surface(baseline);
-  } finally { baseline.dispose(false, false); }
-}
-
-function slotOf(mesh: AbstractMesh, requirePreservedGraphExtras: boolean): 0 | 1 | null {
+function slotOf(mesh: AbstractMesh): 0 | 1 | null {
   const extras: unknown = mesh.material?.metadata?.gltf?.extras;
   if (!object(extras)) return null;
   const slot = extras.nativeSectionIndex;
   if (slot !== 0 && slot !== 1 || extras.nativeSourceReference !== nativeFlameSlotRoots[slot]) return null;
-  if (requirePreservedGraphExtras) {
-    if (extras.nativeMaterialGraph !== "native-materials/graph.json" || extras.nativeRuntimeStatus !== "unsupported-diagnostic"
-      || extras.nativeMaterialRoot !== nativeFlameSlotRoots[slot]) return null;
-  }
   const properties = extras.nativeSlotProperties;
   if (!object(properties) || !object(properties.Material) || properties.Material.object !== nativeFlameSlotRoots[slot]) return null;
   return slot;
 }
 
-function buildPlacementRecord(
-  source: FlamePlacementIdentity, root: TransformNode, expectedDiagnosticSurface: string | null,
-): PlacementRecord {
+function buildPlacementRecord(source: FlamePlacementIdentity, root: TransformNode): PlacementRecord {
   const entry: PlacementRecord = { source, root, parent: root.parent, bindings: [], removers: [], owned: [], status: "pending", reason: null, billboard: null };
   const meshes = root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0);
   let reason: string | null = meshes.length === 2 ? null : "placement-render-mesh-count-changed";
   for (const mesh of meshes) {
-    const slot = slotOf(mesh, expectedDiagnosticSurface !== null), material = mesh.material;
+    const slot = slotOf(mesh), material = mesh.material;
     if (slot === null) { reason ??= "native-material-slot-provenance-missing"; continue; }
     if (entry.bindings.some(binding => binding.slot === slot)) { reason ??= "native-material-slot-duplicated"; continue; }
     if (!(material instanceof PBRMaterial) || material.getClassName() !== "PBRMaterial") { reason ??= "authored-material-edits-retained"; continue; }
-    if (expectedDiagnosticSurface !== null && (material.getActiveTextures().length || surface(material) !== expectedDiagnosticSurface)) {
-      reason ??= "authored-material-edits-retained"; continue;
-    }
     entry.bindings.push({ mesh, slot, expectedMaterial: material });
   }
   if (reason || entry.bindings.length !== 2) { entry.status = "skipped"; entry.reason = reason ?? "native-material-slot-missing"; }
@@ -203,11 +164,10 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     dispose();
     section.tileFlames?.releaseToStaticMeshMaterials();
   };
-  const activateEntries = (entries: readonly PlacementRecord[], expectedDiagnosticSurface: string | null, containBillboardGap: boolean) => {
+  const activateEntries = (entries: readonly PlacementRecord[]) => {
     for (const entry of entries) {
       entry.owned = entry.bindings.map(binding => binding.mesh.material);
       const invalidMaterial = entry.bindings.some(binding => !(binding.expectedMaterial instanceof PBRMaterial)
-        || (expectedDiagnosticSurface !== null && surface(binding.expectedMaterial) !== expectedDiagnosticSurface)
         || binding.mesh.material === binding.expectedMaterial);
       if (invalidMaterial) {
         releasePlacement(entry, "authored-material-changed-during-preparation"); continue;
@@ -215,7 +175,6 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
       try {
         entry.billboard = createNativeFlameBillboards(scene, [{ placementId: entry.source.id, root: entry.root, sourceMesh: entry.source.sourceMesh, sourceMatrix: entry.source.matrix }], lifetime.signal);
       } catch (error) {
-        if (!containBillboardGap) throw error;
         materials?.removeBindings(entry.bindings.map(binding => binding.mesh));
         entry.status = "skipped";
         entry.reason = `tile-flame-billboard-unsupported: ${error instanceof Error ? error.message : String(error)}`;
@@ -255,8 +214,7 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     alive();
     if (section.tileFlames) {
       const tileFlames = section.tileFlames;
-      const candidateTileIds = new Set<string>();
-      if (section.manifest.kind === "native-tile-runtime") candidateTileIds.add(section.manifest.tileId);
+      const candidateTileIds = new Set<string>([section.manifest.tileId]);
       for (const chunk of tileFlames.residentChunks()) candidateTileIds.add(chunk.tileId);
       const tileSourceResults = [...candidateTileIds].map(candidateTileId => tileFlames.tileSource(candidateTileId));
       const initialTileSource = tileSourceResults.find(entry => entry.kind === "source") ?? null;
@@ -290,56 +248,17 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
         if (!exactPlacement(instance.root.metadata?.nativePlacement, instance.source)) {
           return skippedRecord(instance.source, instance.root, "placement-source-metadata-differs");
         }
-        return buildPlacementRecord(instance.source, instance.root, null);
+        return buildPlacementRecord(instance.source, instance.root);
       });
       tileStreaming = createTileFlameStreamingController({
         tileFlames, initialTileId: initialTileSource.tileId, activeArchiveSha256: archiveSha256, slotProgramIds,
         materials, records, lifetimeSignal: lifetime.signal, isDisposed: () => disposed, alive, wait, fail,
-        buildChunkRecords, activateChunkEntries: entries => activateEntries(entries, null, true), detachEntryObservers,
+        buildChunkRecords, activateChunkEntries: activateEntries, detachEntryObservers,
       });
       await tileStreaming.start();
       requireValue(materials.inspect().errors.length === 0, "material ownership changed during preparation; original assignments retained.");
       status = "ready";
-      return result;
     }
-
-    if (section.manifest.kind === "native-tile-runtime") return result;
-    const models = section.manifest.models.filter(model => isNativeFlameIdentity(model.id, model.sourceObject));
-    if (!models.length) return result;
-    requireValue(models.length === 1 && models[0]!.id === nativeFlameModelId && models[0]!.sourceObject === nativeFlameSourceMesh, "model identity is missing or duplicated.");
-    requireValue(scene.useRightHandedSystem, "requires an attached right-handed native section.");
-    const model = models[0]!, archive = model.archive;
-    requireValue(/^[a-f0-9]{64}$/.test(section.manifestSha256) && /^[a-f0-9]{64}$/.test(archive.sha256) && archive.file === `${archive.sha256}/asset.l2asset`
-      && Number.isSafeInteger(archive.bytes) && archive.bytes > 0 && archive.bytes <= assetPackageLimits.archiveBytes && model.model.file === `${archive.sha256}/model.glb`, "archive identity/path is invalid.");
-    archiveSha256 = archive.sha256;
-    const sources = section.manifest.placements.filter(source => source.modelId === nativeFlameModelId);
-    requireValue(sources.length === 12 && new Set(sources.map(source => source.id)).size === 12 && sources.every(source => authoredSectionFlamePlacementIds.includes(source.id) && source.sourceMesh === nativeFlameSourceMesh && source.materialOverrides.length === 0), "expected the twelve declared flame placements.");
-    const response = await wait(() => fetch(nativeResourceUrl(`/l2/maps/${section.manifestSha256}/map-section-models/${archive.file}`), { signal: lifetime.signal }));
-    requireValue(response.ok, `archive returned HTTP ${response.status}.`);
-    const bytes = new Uint8Array(await wait(() => response.arrayBuffer()));
-    requireValue(bytes.length === archive.bytes && await wait(() => sha256(bytes)) === archive.sha256, "archive hash/length differs.");
-    const asset = await wait(() => readAssetPackage(bytes));
-    const geometry = asset.manifest.files.find(file => file.path === "model.glb");
-    requireValue(geometry?.sha256 === model.model.sha256 && geometry.bytes === model.model.bytes, "archive model differs from the loaded section.");
-    const plan = await wait(() => prepareNativeFlameGraph(asset));
-    graphSha256 = plan.graph.sha256; slotGraphSha256s = plan.slotGraphSha256s;
-    validateTime = time => { selectNativeFlameFrame(time.textureSeconds, plan.animation); evaluateNativeFlameFade(time.fadeSeconds, plan.fade); };
-    const expected = diagnosticSurface(scene), candidates = scene.getNodes().filter(node => {
-      const value: unknown = node.metadata?.nativePlacement; return object(value) && (value.modelId === nativeFlameModelId || sources.some(source => source.id === value.id));
-    });
-    requireValue(candidates.length === sources.length, "placement roots are missing or duplicated.");
-    for (const source of sources) {
-      const matches = candidates.filter(node => node.metadata?.nativePlacement?.id === source.id), root = matches[0];
-      requireValue(matches.length === 1 && root instanceof TransformNode && root.getClassName() === "TransformNode" && exactPlacement(root.metadata?.nativePlacement, source), `placement source differs: ${source.id}.`);
-      records.push(buildPlacementRecord(source, root, expected));
-    }
-    const accepted = records.filter(entry => entry.status === "pending");
-    if (!accepted.length) { status = "ready"; return result; }
-    materials = await createNativeFlameMaterials(scene, plan, accepted.flatMap(entry => entry.bindings), lifetime.signal);
-    alive();
-    requireValue(materials.inspect().errors.length === 0, "material ownership changed during preparation; original assignments retained.");
-    activateEntries(accepted, expected, false);
-    alive(); status = "ready";
   } catch (error) { fail(error); }
   return result;
 }

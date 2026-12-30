@@ -1,5 +1,5 @@
 import { baseRuntimeSettings, runtimeBoundaryMocks, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
-import { registerPackageInspectionWorldCase, sourceSectionTestWorld } from "../support/nativeSliceRuntimeWorldCases";
+import { registerPackageInspectionWorldCase } from "../support/nativeSliceRuntimeWorldCases";
 import { describe, expect, it, vi } from "vitest";
 import type { Scene } from "@babylonjs/core/scene";
 import type { AssetImportOptions } from "../../src/ui/AssetImportPanel";
@@ -10,7 +10,7 @@ describe("native slice runtime package inspector suspension", () => {
   const harness = useNativeSliceRuntimeHarness();
   const { stops, startRuntime } = harness;
 
-  registerPackageInspectionWorldCase(harness, sourceSectionTestWorld(harness));
+  registerPackageInspectionWorldCase(harness);
 
   it.each([false, true])("retains explicit pause=%s and audio settings through repeated inspector notifications", async paused => {
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));

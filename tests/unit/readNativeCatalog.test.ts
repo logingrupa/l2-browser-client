@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { NATIVE_STORE_LANE_CATALOG_SHA256_HEADER } from "../../src/assets/native/nativeStoreLaneCatalogHeader";
-import { forgetSharedNativeCatalogRead, NativeStoreNotStagedError, readNativeCatalog } from "../../src/assets/native/readNativeCatalog";
+import { NativeStoreNotStagedError, readNativeCatalog } from "../../src/assets/native/readNativeCatalog";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
 
 const goldenCatalogPath = "tests/fixtures/golden/l2/catalog.json";
@@ -24,17 +24,6 @@ describe("native catalog reader", () => {
     expect(fetchResource.mock.calls[0]![0]).toBe("/l2/catalog.json");
     expect(first.tiles).toEqual([{ tile: "20_20" }]);
     expect(first.effectComponents).toEqual([]);
-  });
-
-  it("reads again for the same fetchResource after its shared read is forgotten, as an Editor Play restart does", async () => {
-    const fetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [] }));
-    const signal = new AbortController().signal;
-    const first = await readNativeCatalog(signal, fetchResource);
-    expect(await readNativeCatalog(signal, fetchResource)).toBe(first);
-    forgetSharedNativeCatalogRead(fetchResource);
-    const second = await readNativeCatalog(signal, fetchResource);
-    expect(second).not.toBe(first);
-    expect(fetchResource).toHaveBeenCalledTimes(2);
   });
 
   it("reads again for a different fetchResource", async () => {

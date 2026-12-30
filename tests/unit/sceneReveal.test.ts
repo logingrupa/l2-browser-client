@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
-import { prepareSceneForReveal, registerSceneStartup, requireSceneStartup } from "../../src/scene/prepareSceneForReveal";
+import { prepareSceneForReveal, registerSceneStartup } from "../../src/scene/prepareSceneForReveal";
 
 const settle = async () => { for (let index = 0; index < 8; index++) await Promise.resolve(); };
 describe("complete scene reveal boundary", () => {
@@ -19,11 +19,10 @@ describe("complete scene reveal boundary", () => {
     return { start, stop, frame() { engine.beginFrame(); scene.render(); engine.endFrame(); } };
   }
 
-  it("starts Editor scripts on a concealed frame, waits for runtime and materials, and completes a fully ready frame", async () => {
+  it("draws a concealed frame, waits for the runtime registered during it and for materials, and completes a fully ready frame", async () => {
     const rendering = host();
     let finish!: () => void, revealed = false;
     const runtime = new Promise<void>(resolve => { finish = resolve; });
-    requireSceneStartup(scene, "native-world");
     scene.onBeforeRenderObservable.addOnce(() => registerSceneStartup(scene, "native-world", runtime));
     const originalIsReady = scene.isReady.bind(scene);
     let materialsReady = true;
@@ -42,7 +41,7 @@ describe("complete scene reveal boundary", () => {
     rendering.frame();
     expect(await ready).toBe(scene.getFrameId());
     expect(revealed).toBe(true); expect(reports).toEqual(["assets", "graphics", "enter"]);
-    expect(rendering.stop).toHaveBeenCalledTimes(1); // final render loop remains live
+    expect(rendering.stop).toHaveBeenCalledTimes(1);
     expect(engine.onContextLostObservable.hasObservers()).toBe(false);
   });
 
@@ -56,13 +55,6 @@ describe("complete scene reveal boundary", () => {
     scene.onAfterRenderObservable.addOnce(() => { materialsReady = true; });
     rendering.frame(); await settle(); expect(revealed).toBe(false);
     rendering.frame(); await ready; expect(revealed).toBe(true);
-  });
-
-  it("rejects a missing required script instead of entering a world with no runtime", async () => {
-    requireSceneStartup(scene, "native-world");
-    const rendering = host(), ready = prepareSceneForReveal(scene, rendering.start);
-    const failure = expect(ready).rejects.toThrow("required native-world scene script did not start");
-    rendering.frame(); await failure; expect(scene.isDisposed).toBe(true);
   });
 
   it("propagates native assembly errors and stops the hidden render loop", async () => {
@@ -90,7 +82,7 @@ describe("complete scene reveal boundary", () => {
     await failure;
     expect(scene.isDisposed).toBe(true);
     expect(engine.onContextLostObservable.hasObservers()).toBe(false);
-    await vi.runOnlyPendingTimersAsync(); // Babylon defers removal of inactive observers.
+    await vi.runOnlyPendingTimersAsync();
     expect(vi.getTimerCount()).toBe(0);
   });
 

@@ -22,6 +22,7 @@ const runtimeBoundaryMocks = vi.hoisted(() => ({
   sheetGroups: new Map<string, { variables?: () => VariableInfo[] }>(),
   sheetButtons: new Map<string, () => void>(),
   sheetReadouts: new Map<string, { value: () => string; variables?: () => VariableInfo[] }>(),
+  worldInterfaceRootElements: new Map<string, { textContent: string }>(),
 }));
 vi.mock("../../src/assets/native/loadNativeCatalog", () => ({ loadNativeActorCatalog: runtimeBoundaryMocks.load }));
 vi.mock("../../src/effects/nativeEffectComponents", async importOriginal => ({
@@ -50,7 +51,11 @@ vi.mock("../../src/assets/native/NativeCharacterVisual", () => ({ nativeCharacte
 vi.mock("../../src/ui/WorldInterface", () => ({ WorldInterface: class {
   readonly labels = {}; readonly dispose = vi.fn(); readonly update = vi.fn(); readonly showStatus = vi.fn();
   readonly clearStatus = vi.fn(); readonly watchSound = vi.fn(() => () => {}); readonly bindGait = vi.fn(() => () => {});
-  readonly root = { querySelector: () => ({ append() {}, remove() {}, after() {}, setAttribute() {}, addEventListener() {}, textContent: "" }) };
+  readonly root = { querySelector: (selector: string) => {
+    const element = { append() {}, remove() {}, after() {}, setAttribute() {}, addEventListener() {}, textContent: "" };
+    runtimeBoundaryMocks.worldInterfaceRootElements.set(selector, element);
+    return element;
+  } };
   readonly sheet = (() => {
     const plainDomNode = () => Object.assign(new EventTarget(), { dataset: {}, children: [], disabled: false, hidden: false, textContent: "",
       append() {}, remove() {}, after() {}, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] });
@@ -124,7 +129,7 @@ function createFlameOwner(inspection: FlameInspectionFixture, order: string[]) {
 
 function resetRuntimeBoundaryMocks() {
   const mocks = runtimeBoundaryMocks;
-  mocks.uis.length = 0; mocks.registries.length = 0; mocks.sheetGroups.clear(); mocks.sheetButtons.clear(); mocks.sheetReadouts.clear();
+  mocks.uis.length = 0; mocks.registries.length = 0; mocks.sheetGroups.clear(); mocks.sheetButtons.clear(); mocks.sheetReadouts.clear(); mocks.worldInterfaceRootElements.clear();
   mocks.load.mockReset(); mocks.section.mockReset(); mocks.flames.mockReset(); mocks.camera.mockReset(); mocks.targeting.mockReset();
   mocks.assembly.mockReset().mockResolvedValue(undefined);
   mocks.effectBundle.mockReset().mockResolvedValue(null);
@@ -173,7 +178,7 @@ export function useNativeSliceRuntimeHarness(): NativeSliceRuntimeHarness {
       lifetime = signal;
       ground = MeshBuilder.CreateGround("Source terrain", { width: 20, height: 20 }, scene); ground.position.set(210, -30, 790);
       subscribeGroundDisposalBeforeRuntimeLikeRealSection(signal);
-      return { manifest: { terrain: { sha256: "a".repeat(64) }, unsupportedRuntimeMaterials: [] }, terrainMeshes: [ground], spawnCandidate: new Vector3(210, -30, 790),
+      return { manifest: { terrain: { sha256: "a".repeat(64) }, placements: [] }, terrainMeshes: [ground], spawnCandidate: new Vector3(210, -30, 790),
         minimum: new Vector3(200, -30, 780), maximum: new Vector3(220, -30, 800), manifestSha256: "a".repeat(64), dispose: disposeGround,
         inspection: () => ({ modelCount: 1, placementCount: 1, terrainTriangles: 2, collisionVerified: false,
           ...materialFailure ? { materialFailure } : {} }) };

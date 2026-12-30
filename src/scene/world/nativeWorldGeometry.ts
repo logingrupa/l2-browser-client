@@ -6,7 +6,6 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
 import { decodeUtf8Json } from "../../assets/native/decodeUtf8Json";
-import type { NativeSectionManifest } from "./nativeSectionManifest";
 import type { UnsupportedRuntimeMaterial } from "./nativeTileSectionViewFields";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import type { StreamedResidencyInspection, StreamedTileInspection } from "./streamNativeTileChunks";
@@ -23,7 +22,7 @@ import type { StaticPlacementIdOfExport } from "./nativeTileStaticPlacements";
 import type { NativeMaterialUniforms } from "../../materials/ue2/babylon/material";
 
 export interface NativeSection {
-  readonly manifest: NativeSectionManifest | NativeTileSectionView;
+  readonly manifest: NativeTileSectionView;
   readonly manifestSha256: string;
   readonly terrainMeshes: readonly AbstractMesh[];
   readonly supportMeshes?: readonly AbstractMesh[];
@@ -70,10 +69,7 @@ export function nativeMeshBounds(meshes: readonly AbstractMesh[]) {
   if (![...minimum.asArray(), ...maximum.asArray()].every(Number.isFinite)) throw new Error("Native section has no finite geometry bounds.");
   return { minimum, maximum };
 }
-type NativeSectionWindow =
-  | { readonly basis: "hand-chosen-presentation-window"; readonly status: "unresolved" }
-  | { readonly basis: "terrain-info-chunk-plan"; readonly status: "source-derived" };
-export const handChosenPresentationWindow: NativeSectionWindow = Object.freeze({ basis: "hand-chosen-presentation-window", status: "unresolved" });
+type NativeSectionWindow = { readonly basis: "terrain-info-chunk-plan"; readonly status: "source-derived" };
 const terrainInfoChunkPlanWindow: NativeSectionWindow = Object.freeze({ basis: "terrain-info-chunk-plan", status: "source-derived" });
 
 interface NativeTileSceneInspectionInput {

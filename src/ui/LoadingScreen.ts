@@ -1,4 +1,4 @@
-import type { SceneStartupProgress } from "../scene/guardSceneStartup";
+import type { SceneStartupProgress } from "../scene/sceneStartupProgress";
 
 const phases = ["world", "assets", "graphics", "enter"] as const;
 const phaseCopy = {
@@ -8,8 +8,6 @@ const phaseCopy = {
   enter: { title: "Entering the world", pun: "Your knight out is about to begin." },
 };
 
-/** The bar describes its current step, not an invented overall ETA. Only stage
- * changes enter the live region; rapidly changing counts stay available to read. */
 class LoadingScreen {
   private stage: SceneStartupProgress["stage"] | undefined;
   private failed = false;
@@ -45,7 +43,6 @@ class LoadingScreen {
     bar.setAttribute("aria-label", measurable ? measurement.label : copy.title);
     bar.dataset.indeterminate = String(!measurable);
     if (measurable) {
-      // Flooring avoids displaying 100% until this measured step actually ends.
       const percentage = Math.floor(measurement.completed / measurement.total * 100);
       bar.setAttribute("aria-valuenow", String(percentage));
       bar.setAttribute("aria-valuetext", `${percentage}% — ${measurement.label.toLowerCase()}`);
@@ -91,7 +88,6 @@ export function getLoadingScreen(): LoadingScreen | undefined {
 export function showLoadingError(error: unknown): void {
   const loading = getLoadingScreen();
   if (loading) { loading.error(error); return; }
-  // Retain an actionable error even if the host page omitted the loading panel.
   const fallback = document.createElement("section");
   fallback.className = "loading-message";
   const message = document.createElement("p");

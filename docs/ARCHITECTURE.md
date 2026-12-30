@@ -1,16 +1,15 @@
 # Architecture
 
-How the browser runtime builds scenes, reads converted assets and takes gameplay state. Decisions and work order: [PROJECT.md](../.planning/PROJECT.md) and [ROADMAP.md](../.planning/ROADMAP.md). The Babylon.js Editor is an optional viewer ([EDITOR_VIEWER.md](EDITOR_VIEWER.md)).
+How the browser runtime builds scenes, reads converted assets and takes gameplay state. Decisions and work order: [PROJECT.md](../.planning/PROJECT.md) and [ROADMAP.md](../.planning/ROADMAP.md). The Babylon.js Editor viewer is retired (DEC-OWN-14).
 
 ## Now
 
 - `src/scene/loadEnvironment.ts` serves only the native sandbox (DEC-OWN-11). Its scene is built in code from `presentationConfiguration.ts`, labelled "presentation, formerly Editor-authored, not L2".
   - `/`: `startNativeSandboxRuntime` runs `createNativeSliceRuntime` with `NativeSliceAdapter`; `catalogNativeSliceWorldSource` loads tile `20_20` (or `?map=XX_YY`) through `loadNativeTileChunks`. `?character=<id>` picks a staged player profile.
-  - `?authored=1`: the optional Editor export `public/scene/native-world.babylon`, only through a dynamic import of `authoredNativeWorld.ts`.
 - `pnpm dev` and `pnpm build` run no Editor step. `tests/unit/defaultEntryImportGraph.test.ts` fails if `src/main.ts` statically reaches Editor code.
 - WebGPU only; engine setup in [RENDERING.md](RENDERING.md).
 - The `/l2/` store is read only through `readNativeCatalog` (`/l2/catalog.json`); `buildNativeCatalogIndex` keys it by L2 ID. Contract: [OUTPUT_CONTRACT.md](OUTPUT_CONTRACT.md).
-- `prepareSceneForReveal` hides canvas and HUD until every runtime declared with `requireSceneStartup` resolves and a frame draws with ready materials. Failure, abort, context loss or the 180 s default deadline shows an error, never a stand-in.
+- `prepareSceneForReveal` hides canvas and HUD until every runtime registered with `registerSceneStartup` resolves and a frame draws with ready materials. Failure, abort, context loss or the 180 s default deadline shows an error, never a stand-in.
 - `PositionInterpolator` converges at rate 12/s, snaps on `shouldSnap` or a gap over 8 m, and never writes back to the adapter.
 - Developer controls: `src/ui/devSheet/`. The `WorldInterface` HUD is a procedural stand-in (DEC-OWN-10).
 

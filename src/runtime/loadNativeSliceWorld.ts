@@ -7,7 +7,7 @@ import { createNativeFlamePresentation, type NativeFlamePresentation } from "../
 import { nativeFlameBrowserToNative } from "../scene/world/nativeFlameBillboards";
 import { createNativeFlameReplayClock } from "../scene/world/nativeFlameReplayClock";
 import type { NativeFlameReplayTime } from "../scene/world/nativeFlameMaterials";
-import type { SceneStartupProgress } from "../scene/guardSceneStartup";
+import type { SceneStartupProgress } from "../scene/sceneStartupProgress";
 import { createNativeSkyPresentation, type NativeSkyPresentation } from "../scene/world/nativeSkyPresentation";
 import { loadWorldTimeOfDay, provideWorldTimeOfDay, enterWorldTimeOfDay, type WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
 import { createSceneViewFog, provideSceneViewFog, type SceneViewFog } from "../scene/world/sceneViewFog";

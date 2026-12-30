@@ -256,8 +256,7 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
   const { ui, adapter, registry, playerProfile, locomotionClips, pawnLocomotion, world: { section, flames } } = context;
   for (const name of ["spawn", "teleport"]) ui.root.querySelector(`[data-action="${name}"]`)?.remove();
   const label = ui.root.querySelector(".world-location > span");
-  const pendingEffects = section?.manifest.unsupportedRuntimeMaterials?.reduce((total, gap) => total + gap.placementIds.length, 0) ?? 0;
-  if (label) label.textContent = section ? `Debug match unverified${pendingEffects ? flames.presentation ? " · flame preview" : ` · ${pendingEffects} effects pending` : ""}` : "Native rigs · synthetic behavior";
+  if (label) label.textContent = section ? "Debug match unverified" : "Native rigs · synthetic behavior";
   const sheet = ui.sheet;
   const sections = {
     audio: sheet.section("audio", { title: "Audio", icon: "audio", order: 10 }),
@@ -272,7 +271,7 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
   context.addRelease(() => events.abort());
   const tools = createNativeSliceSheetTools(sheet, registry, events.signal, context.addRelease);
   attachNativeSliceDebugSection(sections.debug, { scene: context.scene, camera: context.camera, registry: () => registry, playerProfile,
-    playerChoices: context.playerChoices, events: events.signal });
+    playerChoices: context.playerChoices });
   attachAssetInspector(sections.debug, context);
   const gaitVariables = (): VariableInfo[] => [
     { name: "movement.gait", value: () => adapter.locomotionMode, values: locomotionClips.walkClip ? "walk | run" : "run", source: "set-locomotion command → source walk/run clip", status: "native" },
@@ -292,7 +291,6 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
       flames.fail(error);
       ui.showStatus(`${flames.failure} World and saved materials retained.`);
       worldSheet.showFlameFailure();
-      if (label) label.textContent = `Debug match unverified · ${pendingEffects} effects pending`;
     },
   };
 }

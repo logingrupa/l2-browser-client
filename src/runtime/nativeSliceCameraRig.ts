@@ -56,7 +56,7 @@ export function createNativeSliceCameraRig(inputs: NativeSliceCameraRigInputs): 
     camera.radius = Math.max(12, section.maximum.subtract(section.minimum).length() * .85);
   };
   const declaredFlamePlacementIds = (): readonly string[] => section?.tileFlames?.declaredPlacementIds()
-    ?? section?.manifest.placements?.filter(isNativeFlamePlacement).map(placement => placement.id)
+    ?? section?.manifest.placements.filter(isNativeFlamePlacement).map(placement => placement.id)
     ?? [];
   const visibleFlamePlacementIds = (): readonly string[] => scene.transformNodes
     .map(node => node.metadata?.nativePlacement)

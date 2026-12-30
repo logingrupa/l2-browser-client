@@ -32,6 +32,6 @@ export const nativeSandboxConfiguration: NativeSandboxConfiguration = {
   source: {
     savedScriptValues: "assets/native-parity.scene/config.json metadata.scripts[0].values",
     unsavedCodeDefaults: "src/scripts/nativeParity.ts field initializers at commit 89205db (flame replay fields)",
-    playerProfileIdChoice: "sandbox developer choice: code default nativeSandboxConfiguration.playerProfileId or the Editor script value; the named profile loads from catalog.playerProfiles",
+    playerProfileIdChoice: "sandbox developer choice: code default nativeSandboxConfiguration.playerProfileId; the named profile loads from catalog.playerProfiles",
   },
 };

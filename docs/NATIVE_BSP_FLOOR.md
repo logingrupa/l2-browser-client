@@ -10,7 +10,7 @@ Some visible geometry lives in the level BSP, not in static meshes. Two pieces c
 - Converters: `scripts/world/bsp_step.py` (visual BSP per chunk) and `scripts/world/collision_step.py` (native-tile-collision). The 20_20 extract and derive scripts were retired by plan 02-30.
 - Legacy 20_20 section chain: the runtime loads BSP with the section from the `.l2asset` catalog, at most 4 resources, listed in `src/scene/world/nativeBspResources.ts`.
 - The slab and the building's collision-enabled sections join local navigation. Capsule: MFighter radius 9, half-height 23 native units; the cylinder comes from server or profile data. Step height and walkable slope come from the MOVE-01 port (`movement.maxStepHeight` and `movement.minFloorZ` in `recipes/world/movement-native-rules.json`); until then the 0.3 m step and 45 degree slope are browser policy.
-- Tests: `tests/pipeline/test_world_bsp_step.py` (the frozen 20_20 tile BSP draws the Brush397 and Brush610 nodes of the reference client exactly when the poly flag rule does), `test_world_collision_step.py`, `tests/unit/nativeBspSupport.test.ts`. Real-client cases skip without the conversion client.
+- Tests: `tests/pipeline/test_world_bsp_step.py` (the frozen 20_20 tile BSP draws the Brush397 and Brush610 nodes of the reference client exactly when the poly flag rule does) and `test_world_collision_step.py`. Real-client cases skip without the conversion client.
 
 ## Open
 

@@ -55,7 +55,7 @@ function extrasOf(metadata: unknown): Record<string, unknown> | null {
 
 interface SourceInspection {
   status: "metadata-linked" | "unresolved" | "ambiguous";
-  kind: "placement" | "bsp" | "terrain-patch" | "primary-terrain" | null;
+  kind: "placement" | "bsp" | "primary-terrain" | null;
   reason: string | null;
   sectionManifestSha256: string | null;
   rootUniqueId: number | null;
@@ -66,12 +66,12 @@ interface SourceInspection {
 function sourceInspection(scene: Scene, mesh: AbstractMesh, nodes: readonly Node[], cyclic: boolean, section: NativeSection | null): SourceInspection {
   const result: SourceInspection = { status: "unresolved", kind: null, reason: "source-marker-missing", sectionManifestSha256: section?.manifestSha256 ?? null,
     rootUniqueId: null, marker: null, manifestRecord: null, model: null };
-  const markers = nodes.flatMap(node => ["nativePlacement", "nativeBsp", "nativeTerrainPatch"].filter(key => owns(node.metadata, key))
+  const markers = nodes.flatMap(node => ["nativePlacement", "nativeBsp"].filter(key => owns(node.metadata, key))
     .map(key => ({ node, key, value: node.metadata[key] as unknown })));
   if (cyclic || markers.length > 1) return { ...result, status: "ambiguous", reason: cyclic ? "cyclic-ancestry" : "multiple-source-markers" };
   const selected = markers[0];
   if (selected) {
-    result.kind = selected.key === "nativePlacement" ? "placement" : selected.key === "nativeBsp" ? "bsp" : "terrain-patch";
+    result.kind = selected.key === "nativePlacement" ? "placement" : "bsp";
     result.rootUniqueId = selected.node.uniqueId; result.marker = plain(selected.value);
     if (!object(selected.value) || typeof selected.value.id !== "string") return { ...result, reason: "invalid-source-marker" };
     if (!section) return { ...result, reason: "section-missing" };
@@ -89,12 +89,10 @@ function sourceInspection(scene: Scene, mesh: AbstractMesh, nodes: readonly Node
       if (models.length !== 1) return { ...result, status: models.length > 1 ? "ambiguous" : "unresolved", reason: "placement-model-match-not-unique" };
       result.model = plain(models[0]);
     } else {
-      const records = result.kind === "bsp" ? manifest.bsp ?? [] : manifest.terrainPatches ?? [];
-      const matches = records.filter(record => record.id === marker.id);
+      const matches = manifest.bsp.filter(record => record.id === marker.id);
       if (matches.length !== 1) return { ...result, status: matches.length > 1 ? "ambiguous" : "unresolved", reason: "resource-manifest-match-not-unique" };
       result.manifestRecord = plain(matches[0]);
       if (!same(marker, matches[0])) return { ...result, reason: "source-resource-record-differs" };
-      if (result.kind === "terrain-patch" && !section.terrainMeshes.includes(mesh)) return { ...result, reason: "patch-outside-current-section-terrain" };
     }
     return { ...result, status: "metadata-linked", reason: null };
   }

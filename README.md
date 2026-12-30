@@ -11,7 +11,6 @@ Node.js 22.12.0 or later, pnpm 10.32.1, a WebGPU browser. Conversion also needs 
 - `pnpm install`, then `pnpm dev` (http://127.0.0.1:5173, or `DEV_PORT` from `.env`).
 - `pnpm typecheck`, `pnpm test:unit` (Vitest), `pnpm test:e2e` (Playwright, starts its own `pnpm dev`), `pnpm test` (both), `pnpm test:pipeline` (Python pipeline tests). `pnpm test:setup` installs Chromium once.
 - `pnpm build` writes `dist/`, `pnpm serve` previews it.
-- Optional Editor viewer: `pnpm generate:editor`, `pnpm test:editor`.
 - Lane converters: `pnpm convert:tables`, `convert:world`, `convert:actors`, `convert:ui`, each with `--client <reference client>` and its single-unit selector (for example `pnpm convert:world --client E:/Lineage2-client --map 20_21 --step raw`). pnpm 10 forwards a `--` to the script, so leave it out. They write only to `artifacts/lane-store/<lane>/l2`; restaging the shared store is a Needs Human merge.
 - Native store writers (`assets:*`) run only in the main checkout.
 
@@ -19,7 +18,7 @@ Headless e2e uses SwiftShader, so its FPS is not a measurement. Phone screenshot
 
 ## Routes
 
-`/` is the native 20_20 sandbox from `public/l2/`. Add `?character=<id>` for a staged player profile or `?authored=1` for the optional Editor export. How each route loads and fails: [ARCHITECTURE](docs/ARCHITECTURE.md).
+`/` is the native 20_20 sandbox from `public/l2/`. Add `?character=<id>` for a staged player profile. How each route loads and fails: [ARCHITECTURE](docs/ARCHITECTURE.md).
 
 ## Docs
 
@@ -43,7 +42,6 @@ Headless e2e uses SwiftShader, so its FPS is not a measurement. Phone screenshot
 - [NATIVE_AUDIO](docs/NATIVE_AUDIO.md): audio.
 - [NATIVE_PARITY](docs/NATIVE_PARITY.md): parity thresholds.
 - [VERIFICATION](docs/VERIFICATION.md): test and capture results.
-- [EDITOR_VIEWER](docs/EDITOR_VIEWER.md): optional Editor viewer.
 - [PRIVATE_PREVIEW](docs/PRIVATE_PREVIEW.md): private preview.
 - [SOURCE_REUSE](docs/SOURCE_REUSE.md): provenance.
 - [LINEAGE2ELBERA_REUSE_AUDIT](docs/LINEAGE2ELBERA_REUSE_AUDIT.md): Elbera reuse.

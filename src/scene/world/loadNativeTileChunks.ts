@@ -2,7 +2,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { nativeMeshBounds, type NativeSection } from "./nativeWorldGeometry";
-import type { NativeTileBspRecord, NativeTileSectionViewFields, NativeTileSectionViewModel } from "./nativeTileSectionViewFields";
+import type { NativeTileBspRecord, NativeTileSectionViewModel, NativeTileSectionViewResource } from "./nativeTileSectionViewFields";
 import { attachNativeTileSystems, createTileChunkFailureLog, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "./attachNativeTileSystems";
 import type { NativeBspNodeRange, NativeBspSection } from "./nativeBspResources";
 import { collisionCellContextFor } from "./movement/collisionCellContext";
@@ -50,9 +50,10 @@ export interface NativeTileBspChunk {
   readonly meshes: readonly AbstractMesh[];
 }
 
-export interface NativeTileSectionView extends NativeTileSectionViewFields {
+export interface NativeTileSectionView {
   readonly kind: "native-tile-runtime";
   readonly tileId: string;
+  readonly terrain: NativeTileSectionViewResource;
   readonly models: readonly NativeTileSectionViewModel[];
   readonly placements: readonly NativeTileChunkPlacement[];
   readonly bsp: readonly NativeTileBspRecord[];

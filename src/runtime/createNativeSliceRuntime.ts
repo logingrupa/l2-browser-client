@@ -17,7 +17,7 @@ import { attachWorldCamera } from "../camera/WorldCamera";
 import { createNativeDoorInteractions } from "../scene/world/nativeDoorInteractions";
 import { getWorldCanvas } from "../scene/getWorldCanvas";
 import { createNativeMaterialOverrides } from "../assets/native/nativeMaterialOverrides";
-import type { SceneStartupProgress } from "../scene/guardSceneStartup";
+import type { SceneStartupProgress } from "../scene/sceneStartupProgress";
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "./nativeSliceWorldSource";
 import { loadNativeSliceWorld } from "./loadNativeSliceWorld";
 import { beginNativeSliceAudioLoads, loadNativeSliceAudio } from "./loadNativeSliceAudio";

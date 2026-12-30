@@ -131,7 +131,7 @@ describe("native slice runtime startup", () => {
     runtimeBoundaryMocks.section.mockImplementationOnce(async () => {
       ground = MeshBuilder.CreateGround("Source terrain", { width: 20, height: 20 }, harness.scene);
       ground.position.set(210, -30, 790);
-      return { manifest: { terrain: { sha256: "a".repeat(64) }, unsupportedRuntimeMaterials: [] }, terrainMeshes: [ground], spawnCandidate: new Vector3(210, -30, 790),
+      return { manifest: { terrain: { sha256: "a".repeat(64) }, placements: [] }, terrainMeshes: [ground], spawnCandidate: new Vector3(210, -30, 790),
         minimum: new Vector3(200, -30, 780), maximum: new Vector3(220, -30, 800),
         manifestSha256: "a".repeat(64), dispose,
         inspection: () => ({ modelCount: 1, placementCount: 1, terrainTriangles: 2, collisionVerified: false }) };

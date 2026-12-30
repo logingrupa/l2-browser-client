@@ -1,68 +1,72 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { resolveConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import defaultVitestConfiguration from "../../vitest.config";
-import editorVitestConfiguration from "../../vitest.editor.config";
-import editorRuntimeVitestConfiguration from "../../vitest.editor-runtime.config";
 
 const projectDirectory = fileURLToPath(new URL("../../", import.meta.url));
 const readProjectFile = (relativePath: string): string => readFileSync(`${projectDirectory}${relativePath}`, "utf8");
 const packageScripts = (JSON.parse(readProjectFile("package.json")) as { scripts: Record<string, string> }).scripts;
+const retiredEditorViewerPaths = [
+  "project.bjseditor", "src/editor", "src/scripts", "src/scripts.ts", "src/scene/authoredNativeWorld.ts", "src/scene/authoredWorldSelection.ts",
+  "src/scene/world/loadAuthoredNativeSection.ts", "src/scene/guardSceneStartup.ts", "tests/editor", "vitest.editor.config.ts", "vitest.editor-runtime.config.ts",
+  "scripts/native_editor_import.mjs", "scripts/native_editor_scene.mjs", "scripts/preserve-native-editor-uv2.mjs", "scripts/preserve-native-editor-fog.mjs",
+  "scripts/share-native-terrain-export-materials.mjs", "scripts/validate-editor-materials.mjs", "scripts/ensure-webgpu-project.mjs", "docs/EDITOR_VIEWER.md",
+];
+const retiredEditorViewerScripts = ["generate:editor", "assets:editor", "renderer:ensure", "test:editor", "test:editor-runtime"];
 const editorBuildSteps = [
   "babylonjs-editor-cli", "ensure-webgpu-project", "validate-editor-materials", "preserve-native-editor-uv2",
-  "preserve-native-editor-fog", "share-native-terrain-export-materials", "generate:editor",
+  "preserve-native-editor-fog", "share-native-terrain-export-materials", "generate:editor", "test:editor",
 ];
-const optionalEditorScripts = ["generate:editor", "assets:editor"];
 const editorReferenceMarkers = ["babylonjs-editor-tools", "babylonjs-editor-cli", "l2-editor-webgpu-compat", "src/scripts\"", "src/editor/", "authoredNativeWorld"];
 const editorGuardTestFiles = ["tests/unit/editorIndependence.test.ts", "tests/unit/defaultEntryImportGraph.test.ts"];
-const defaultSuiteTestDirectories = ["tests/unit/", "tests/support/"];
-const editorTestDirectory = "tests/editor/";
-const runtimeSourceOrHarnessModuleSpecifierPattern = /["'`]\.\.\/(?:\.\.\/src|support)\//;
+const scannedSourceDirectories = ["src/", "tests/unit/", "tests/support/", "tests/browser/", "tests/startup/"];
+const typeScriptSourcePattern = /\.(?:ts|mts)$/;
 
-describe("Editor independence of the default build and process", () => {
+function projectFilesUnder(directory: string): string[] {
+  return readdirSync(`${projectDirectory}${directory}`, { recursive: true, encoding: "utf8" })
+    .map(pathInsideDirectory => `${directory}${pathInsideDirectory.replaceAll("\\", "/")}`);
+}
+
+describe("retired Babylon.js Editor viewer", () => {
   it.each(["dev", "build"])("runs %s with the WebGPU compiler staging and no Editor step", scriptName => {
     const command = packageScripts[scriptName] ?? "";
     expect(command).toContain("stage-webgpu-compilers");
     expect(editorBuildSteps.filter(step => command.includes(step))).toEqual([]);
   });
 
-  it("keeps the Editor steps available as optional scripts beside the Editor project", () => {
-    expect(packageScripts["generate:editor"]).toContain("babylonjs-editor-cli pack");
-    expect(packageScripts["assets:editor"]).toBeDefined();
-    expect(existsSync(`${projectDirectory}project.bjseditor`)).toBe(true);
+  it("leaves no Editor viewer route, scene producer, Editor project, Editor test suite or viewer doc in the repository", () => {
+    expect(retiredEditorViewerPaths.filter(projectPath => existsSync(`${projectDirectory}${projectPath}`))).toEqual([]);
   });
 
-  it.each([".planning/lanes.json", "STATUS.md"])("keeps %s free of the optional Editor scripts", processFile => {
+  it("leaves no Editor viewer package script and no script that runs an Editor step", () => {
+    expect(retiredEditorViewerScripts.filter(scriptName => scriptName in packageScripts)).toEqual([]);
+    const scriptsRunningEditorSteps = Object.entries(packageScripts)
+      .filter(([, command]) => editorBuildSteps.some(step => command.includes(step)))
+      .map(([scriptName]) => scriptName);
+    expect(scriptsRunningEditorSteps).toEqual([]);
+  });
+
+  it.each([".planning/lanes.json", "STATUS.md", "AGENTS.md", "README.md"])("keeps %s free of the retired Editor scripts", processFile => {
     const contents = readProjectFile(processFile);
-    expect(optionalEditorScripts.filter(scriptName => contents.includes(scriptName))).toEqual([]);
+    expect(retiredEditorViewerScripts.filter(scriptName => contents.includes(scriptName))).toEqual([]);
   });
 
-  it("runs the Editor-path tests only under test:editor", () => {
-    expect(packageScripts["test:editor"]).toBe("vitest run --config vitest.editor.config.ts");
+  it("starts the dev server without the Editor project runner ready announcement", async () => {
+    const config = await resolveConfig({ configFile: "vite.config.ts", logLevel: "silent" }, "serve", "development");
+    expect(config.plugins.map(plugin => plugin.name)).not.toContain("editor-run-ready");
+  });
+
+  it("runs only the unit tests under the default Vitest configuration", () => {
     expect(defaultVitestConfiguration.test?.include).toEqual(["tests/unit/**/*.test.ts"]);
-    expect(editorVitestConfiguration.test?.include).toEqual(["tests/editor/**/*.test.ts"]);
   });
 
-  it("runs exactly the Editor-path tests that import runtime source or the runtime harness under the editor runtime gate", () => {
-    const runtimeFacingEditorTestFiles = readdirSync(`${projectDirectory}${editorTestDirectory}`)
-      .filter(fileName => fileName.endsWith(".test.ts"))
-      .map(fileName => `${editorTestDirectory}${fileName}`)
-      .filter(projectPath => runtimeSourceOrHarnessModuleSpecifierPattern.test(readProjectFile(projectPath)))
-      .sort();
-    expect(editorRuntimeVitestConfiguration.test?.include).toEqual(runtimeFacingEditorTestFiles);
-  });
-
-  it("keeps every default unit test and the shared test support it imports free of Editor packages and Editor-generated scripts", () => {
-    const defaultSuiteFiles = defaultSuiteTestDirectories.flatMap(testDirectory =>
-      readdirSync(`${projectDirectory}${testDirectory}`, { recursive: true, encoding: "utf8" })
-        .map(pathInsideDirectory => `${testDirectory}${pathInsideDirectory.replaceAll("\\", "/")}`));
-    expect(defaultSuiteFiles).toContain("tests/support/nativeSliceRuntimeHarness.ts");
-    const defaultSuiteFilesReferencingEditor = defaultSuiteFiles
-      .filter(projectPath => projectPath.endsWith(".ts") && !editorGuardTestFiles.includes(projectPath))
-      .filter(projectPath => {
-        const contents = readProjectFile(projectPath);
-        return editorReferenceMarkers.some(marker => contents.includes(marker));
-      });
-    expect(defaultSuiteFilesReferencingEditor).toEqual([]);
+  it("keeps the runtime source and every test and its shared support free of Editor packages, Editor-generated scripts and the authored world", () => {
+    const scannedFiles = scannedSourceDirectories.flatMap(projectFilesUnder);
+    expect(scannedFiles).toContain("tests/support/nativeSliceRuntimeHarness.ts");
+    const filesReferencingEditor = scannedFiles
+      .filter(projectPath => typeScriptSourcePattern.test(projectPath) && !editorGuardTestFiles.includes(projectPath))
+      .filter(projectPath => editorReferenceMarkers.some(marker => readProjectFile(projectPath).includes(marker)));
+    expect(filesReferencingEditor).toEqual([]);
   });
 });

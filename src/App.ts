@@ -19,8 +19,7 @@ export class App {
     const host = await EngineHost.create(canvas);
     if (this.isDisposed) { host.dispose(); return; }
     this.host = host;
-    this.scene = await loadEnvironment(this.host.engine, (message, progress) => this.host?.setLoadingStatus(message, progress));
-    if (this.isDisposed) { this.scene.dispose(); return; }
+    this.scene = loadEnvironment(this.host.engine);
     const frame = await prepareSceneForReveal(this.scene, onError => this.host!.run(this.scene!, error => {
       if (!this.isReady) { onError(error); return; }
       this.dispose();

@@ -16,9 +16,6 @@ const sectionDescription = "Source-derived location; native debug location and t
 
 export function nativeWorldLocationTitles(section: Pick<NativeSection, "manifest"> | null): NativeWorldLocationTitles {
   if (section === null) return assetSliceTitles;
-  if (section.manifest.kind === "native-tile-runtime") {
-    const { tileId } = section.manifest;
-    return { heading: `${tileId} · native world tile`, sheetTitle: `${tileId} native world tile`, description: sectionDescription };
-  }
-  return { heading: "Authored native world section", sheetTitle: "Authored native world section", description: sectionDescription };
+  const { tileId } = section.manifest;
+  return { heading: `${tileId} · native world tile`, sheetTitle: `${tileId} native world tile`, description: sectionDescription };
 }

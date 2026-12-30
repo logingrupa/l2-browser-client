@@ -5,13 +5,10 @@ import { listTypeScriptModules, readSourceModuleTexts, readSourceTextImports } f
 const lazyInspectorEntryModule = "src/scene/openBabylonInspector.ts";
 const vendorPackagesWithoutSemantics = ["@recast-navigation", "@babylonjs/materials", "@babylonjs/node-particle-editor"];
 const vendorSemanticsIdentifierPattern = /\b(ParticleSystem|GPUParticleSystem|SolidParticleSystem|moveWithCollisions|checkCollisions)\b/g;
-const recastPackages = ["@recast-navigation/core", "@recast-navigation/generators"];
-const pinnedRecastVersion = "0.43.0";
 const probeModulePath = "src/scene/vendorBoundaryProbe.ts";
 
 interface PackageManifest {
   readonly dependencies: Readonly<Record<string, string>>;
-  readonly devDependencies: Readonly<Record<string, string>>;
 }
 
 function isVendorPackageWithoutSemantics(specifier: string): boolean {
@@ -91,10 +88,5 @@ describe("recast navigation dependency section", () => {
   it("is not a runtime dependency", () => {
     const runtimeRecastPackages = Object.keys(readPackageManifest().dependencies).filter(packageName => packageName.startsWith("@recast-navigation/"));
     expect(runtimeRecastPackages).toEqual([]);
-  });
-
-  it("stays pinned as a development dependency for the Editor navmesh plugin test", () => {
-    const { devDependencies } = readPackageManifest();
-    expect(recastPackages.map(packageName => devDependencies[packageName])).toEqual([pinnedRecastVersion, pinnedRecastVersion]);
   });
 });

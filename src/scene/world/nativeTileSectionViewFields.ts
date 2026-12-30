@@ -1,4 +1,3 @@
-import type { NativeTerrainPatch } from "./nativeTerrainPatch";
 import type { NativeTileChunkModel } from "./nativeTileChunkManifest";
 
 export interface NativeTileSectionViewResource { file: string; sha256: string; bytes: number; }
@@ -9,9 +8,4 @@ export interface NativeTileBspRecord {
 export interface UnsupportedRuntimeMaterial {
   modelId: string; sourceObject: string; runtimeStatus: string; graphManifest: string;
   runtimeGaps: string[]; placementIds: string[];
-}
-export interface NativeTileSectionViewFields {
-  terrain: NativeTileSectionViewResource;
-  unsupportedRuntimeMaterials?: UnsupportedRuntimeMaterial[];
-  terrainPatches?: NativeTerrainPatch[];
 }

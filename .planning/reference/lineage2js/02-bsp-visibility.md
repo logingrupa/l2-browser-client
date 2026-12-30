@@ -254,13 +254,13 @@ On native-world-slice (22de53a):
 - Reader: `scripts/vendor/lineage2elbera_bsp/__init__.py`, in-repo world-owned converter code (MIT, Elbera 12c9656, pinned in `SOURCE.json`). `_read_model` decodes every node field listed under data inputs plus flags, iCollisionBound, a 16-byte reserved span, i_section and i_vert_offset. It also decodes surfs, verts, zones, Model.Bounds (6 floats and a valid byte), leaf hulls, leaves, lights and RootOutside, but not the render-section and lightmap tail.
 - Checks: `validate_graph` rejects cycles, range-checks iFront, iBack and iPlane, and counts nodes reachable from 0. `validate_model` checks iSurf, the vertex pool, iLeaf and iZone, not iRenderBound. `level_model_binding` admits file 123 with licensee >= 23, and 20_20 is 123/28.
 - Extractors: `scripts/native_bsp_floor.py` (Brush397 of 20_20) and `scripts/native_bsp_building.py` (Brush610 command hall), staged by `scripts/derive-native-map-bsp.py` (integration).
-- Runtime: `src/scene/world/nativeBspResources.ts` whitelists 4 resources, Brush397 and three Brush610 parts. `src/scene/world/loadNativeSection.ts:96-113` validates them and `:309-320` loads them. `src/scene/world/nativeBspSupport.ts` adds walking support.
+- Runtime: the section route loaded these 4 resources (Brush397 and three Brush610 parts) through a whitelist and gave them walking support; it is retired (DEC-OWN-14), and tile BSP loads through `src/scene/world/loadNativeTileChunks.ts`.
 - Visibility is Babylon per-mesh frustum culling only. Nothing models zones, PVS, portals, memberships or translucent order, and nothing uses `setRenderingOrder`, `alphaIndex`, `updateIndices` or occlusion queries.
 - `src/entities/attachTargeting.ts` uses the default `scene.pick` for door hover, door activation and click-to-walk on `worldSupportsWalking` meshes.
 - `scripts/native_catalog/effects.py:264` `read_class_defaults` (data-ui) returns authored values only, through a pinned UELib binary.
 - Navigation is `src/world/meshNavigation.ts` here and imports Babylon. On plan/autonomous-roadmap (56bf9f7) it is `src/scene/navigation/meshNavigation.ts`, with `tests/unit/importBoundaries.test.ts`.
 - `scripts/world/` exists on neither ref. 02-30 plans `level_model.py`, `bsp_chunk_geometry.py` and `bsp_step.py`, and 02-16 plans `loadNativeTileChunks.ts`, `nativeTileManifest.ts` and `nativeTileChunkManifest.ts`.
-- Existing tests: `tests/pipeline/test_native_bsp_floor.py`, `test_native_map_bsp.py`, `test_native_bsp_building.py` and `tests/unit/nativeBspSupport.test.ts`.
+- Existing tests: `tests/pipeline/test_native_bsp_floor.py`, `test_native_map_bsp.py` and `test_native_bsp_building.py`.
 
 ## Design
 
