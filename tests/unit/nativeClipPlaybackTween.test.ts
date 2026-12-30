@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { Animation } from "@babylonjs/core/Animations/animation";
+import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { createNativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
+
+const drawBlendSource = "rea-deliveries/20261230-cast-timing-rw7 draw-blend.jsonl sha256 99f2a514e20d2122dd0195144827903d7621747b5dc4d46b9df06d9f9a32b19d";
+const typeOneSliceTweenSeconds = 0.20000000298023224;
+const typeOneSliceDraws = [
+  { ms: 3, activeTime51c: 0.0036474999506026506, tweenWeight60: 0 },
+  { ms: 8, activeTime51c: 0.01152849942445755, tweenWeight60: 0.039405014365911484 },
+  { ms: 12, activeTime51c: 0.015043199062347412, tweenWeight60: 0.056978486478328705 },
+  { ms: 22, activeTime51c: 0.026020098477602005, tweenWeight60: 0.111862912774086 },
+  { ms: 48, activeTime51c: 0.05147769674658775, tweenWeight60: 0.2391507774591446 },
+];
+const weightDigits = 6;
+
+function expectComponentsClose(actual: readonly number[], expected: readonly number[]): void {
+  expect(actual).toHaveLength(expected.length);
+  actual.forEach((component, index) => expect(component).toBeCloseTo(expected[index]!, 12));
+}
+
+interface BoneTarget { position: Vector3; rotationQuaternion: Quaternion }
+
+function withClip(body: (group: AnimationGroup, bone: BoneTarget, frameZero: { position: Vector3; rotation: Quaternion }) => void): void {
+  const engine = new NullEngine(), scene = new Scene(engine), group = new AnimationGroup("SpAtk01_1HS_MFighter", scene);
+  const frameZero = { position: new Vector3(1, 2, 3), rotation: Quaternion.RotationAxis(Vector3.Up(), 1.2) };
+  const bone: BoneTarget = { position: new Vector3(-1, 0, .5), rotationQuaternion: Quaternion.RotationAxis(new Vector3(1, 0, 0), -.4) };
+  const position = new Animation("position", "position", 30, Animation.ANIMATIONTYPE_VECTOR3);
+  position.setKeys([{ frame: 0, value: frameZero.position }, { frame: 46, value: new Vector3(4, 4, 4) }]);
+  const rotation = new Animation("rotation", "rotationQuaternion", 30, Animation.ANIMATIONTYPE_QUATERNION);
+  rotation.setKeys([{ frame: 0, value: frameZero.rotation }, { frame: 46, value: Quaternion.Identity() }]);
+  group.addTargetedAnimation(position, bone);
+  group.addTargetedAnimation(rotation, bone);
+  try { body(group, bone, frameZero); } finally { scene.dispose(); engine.dispose(); }
+}
+
+describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, () => {
+  it("draws the last pose at weight 0, then blends to frame 0 with the linear weight of the type 1, one slice draws, slerp on rotation and lerp on position", () => withClip((group, bone, frameZero) => {
+    const drawnPosition = bone.position.clone(), drawnRotation = bone.rotationQuaternion.clone();
+    const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
+    playback.play();
+    expect(playback.tweenWeight).toBe(0);
+    expectComponentsClose(bone.position.asArray(), drawnPosition.asArray());
+    expectComponentsClose(bone.rotationQuaternion.asArray(), drawnRotation.asArray());
+    let previousActiveTime = typeOneSliceDraws[0]!.activeTime51c;
+    for (const draw of typeOneSliceDraws.slice(1)) {
+      expect(playback.advanceTween(draw.activeTime51c - previousActiveTime)).toBe(0);
+      previousActiveTime = draw.activeTime51c;
+      expect(playback.tweenWeight).toBeCloseTo(draw.tweenWeight60, weightDigits);
+      expectComponentsClose(bone.rotationQuaternion.asArray(), Quaternion.Slerp(drawnRotation, frameZero.rotation, playback.tweenWeight).normalize().asArray());
+      expectComponentsClose(bone.position.asArray(), Vector3.Lerp(drawnPosition, frameZero.position, playback.tweenWeight).asArray());
+      expect(playback.elapsedSeconds).toBe(0);
+    }
+  }));
+
+  it("hands the time past the tween back to run the clip, which starts at frame 0 once the tween ends", () => withClip((group, bone, frameZero) => {
+    const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
+    playback.play();
+    const leftSeconds = playback.advanceTween(typeOneSliceTweenSeconds + .1);
+    expect(leftSeconds).toBeCloseTo(.1, 12);
+    expect(playback.tweenWeight).toBe(1);
+    expect(bone.position.asArray()).toEqual(frameZero.position.asArray());
+    playback.advance(leftSeconds);
+    expect(playback.elapsedSeconds).toBeCloseTo(.1, 12);
+    expect(playback.advanceTween(.05)).toBe(.05);
+  }));
+
+  it("cuts to frame 0 without a blend at tween 0, the tween of every later slice (q5, q10)", () => withClip((group, bone, frameZero) => {
+    const playback = createNativeClipPlayback(group, 47 / 30, "loop", 0);
+    playback.play();
+    expect(playback.tweenWeight).toBe(1);
+    expect(bone.position.asArray()).toEqual(frameZero.position.asArray());
+    expect(bone.rotationQuaternion.asArray()).toEqual(frameZero.rotation.asArray());
+  }));
+
+  it("spends no tween while paused and refuses a negative tween", () => withClip(group => {
+    const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
+    expect(playback.advanceTween(.1)).toBe(.1);
+    expect(playback.tweenWeight).toBe(0);
+    expect(() => createNativeClipPlayback(group, 47 / 30, "once", -1)).toThrow("tween");
+  }));
+});
