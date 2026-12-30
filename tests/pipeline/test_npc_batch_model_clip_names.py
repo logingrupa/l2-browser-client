@@ -12,7 +12,7 @@ sys.path.insert(0, str(REPOSITORY_ROOT / 'tests' / 'pipeline'))
 from actors.actor_unit_inventory import NPC_MODEL_UNIT_KIND, conversion_unit_key
 from actors.sealed_unit_outputs import SealedUnitOutputError
 from native_store.store_paths import lane_work_root
-from test_npc_batch import NpcBatchFixture
+from support.npc_batch_fixture import NpcBatchFixture
 
 
 class NpcBatchModelClipNamesTests(NpcBatchFixture):

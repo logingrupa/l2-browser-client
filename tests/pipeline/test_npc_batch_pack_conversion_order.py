@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors import npc_batch, npc_batch_planning
 from actors.actor_unit_inventory import NPC_MODEL_UNIT_KIND, conversion_unit_key
-from test_npc_batch import NpcBatchFixture, synthetic_npcgrp_row, synthetic_selection, synthetic_unit
+from support.npc_batch_fixture import NpcBatchFixture, synthetic_npcgrp_row, synthetic_selection, synthetic_unit
 from test_npc_profile_pack_membership import class_name_with_hash_prefix
 
 PROFILES_PER_TEST_PACK = 2

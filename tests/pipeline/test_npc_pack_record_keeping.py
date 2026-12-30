@@ -17,7 +17,7 @@ from actors.npc_store_records import profile_record_npc_ids
 from native_catalog.unreal_class_sources import DecodedSourceHashMismatchError
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import SEAL_RECORD_NAME
-from test_npc_batch import NpcBatchFixture, fake_migrate_npc_profiles, synthetic_npcgrp_row, synthetic_selection, synthetic_unit
+from support.npc_batch_fixture import NpcBatchFixture, fake_migrate_npc_profiles, synthetic_npcgrp_row, synthetic_selection, synthetic_unit
 from test_npc_profile_pack_membership import class_name_with_hash_prefix
 
 FIRST_PACK_NPC_IDS = [11, 12, 20, 30]

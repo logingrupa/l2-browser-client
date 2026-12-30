@@ -18,7 +18,7 @@ from native_store.verified_file_writes import CatalogWriteError
 from native_store.gap_rows import gap_reason_list_versions
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_paths import lane_gap_rows_path, lane_store_root, lane_work_root
-from test_npc_batch import (MESH_PACKAGE_PATH, OTHER_MESH_PACKAGE_PATH, FakeConverter, NpcBatchFixture, synthetic_model_record,
+from support.npc_batch_fixture import (MESH_PACKAGE_PATH, OTHER_MESH_PACKAGE_PATH, FakeConverter, NpcBatchFixture, synthetic_model_record,
                             synthetic_unit)
 
 REFUSED_MESH_OBJECT = 'alpha_m00'
