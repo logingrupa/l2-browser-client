@@ -7,7 +7,11 @@ import { desktopViewport, landscapePhone } from "./browserViewports";
 import type { NativeSkillEffectHarnessState } from "./harness/nativeSkillEffectHarness";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
 import { checkHarnessLoadKey } from "./support/loadCheckRecords";
-import { castFromPicker, openSandboxTab, sandboxWorldReadyTimeout, type SandboxSkillChoice } from "./support/sandboxCastPicker";
+import { equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
+import {
+  castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, skipUnlessSharedOrIntegrationStore, withContext,
+  type SandboxSkillChoice,
+} from "./support/sandboxCastPicker";
 
 const laneName = "actors";
 const laneCatalogPath = resolve("artifacts/lane-store", laneName, "l2/catalog.json");
@@ -27,6 +31,11 @@ const powerStrikeSkill = "3:1";
 const powerStrikeKey = "skill:3:1";
 const powerStrikeActors = [{ actorObject: "lineageeffect.s_u002_a", dispatchStages: ["init"] }, { actorObject: "lineageeffect.p_u004_a", dispatchStages: ["shot"] }];
 type DoneState = Extract<NativeSkillEffectHarnessState, { state: "done" }>;
+const servedOneSliceTypeOneSkill = { skillId: 5015, level: 1 };
+const typeOneTableHitOffsetSeconds = Math.fround(.15);
+const tweenSecondsInPlayRateDivisor = .2;
+const castSpeedRateUnservedGap = "skill-cast-speed-rate-unserved";
+const retiredOneSliceHitOffsetGap = "skill-cast-hit-offset-one-slice-unverified";
 
 
 async function openSkill(page: Page, skill: string): Promise<DoneState> {
@@ -224,5 +233,46 @@ test.describe("sandbox cast picker on the actors lane store", () => {
     } finally {
       await context.close();
     }
+  });
+});
+
+async function scheduledOneSliceTypeOneCast(page: Page) {
+  return page.evaluate(() => new Promise<{ hitTimeMilliseconds: number; castSpeedRate: number | null; schedule: unknown }>(resolve => {
+    const readEachFrame = () => {
+      const skillCast = window.__nativeSlice!.snapshot().skillCast, schedule = skillCast?.animation.schedule;
+      if (skillCast?.lastCast?.skillId !== 5015 || schedule === null || schedule === undefined) { requestAnimationFrame(readEachFrame); return; }
+      resolve({ hitTimeMilliseconds: skillCast.lastCast.hitTimeMilliseconds, castSpeedRate: skillCast.animation.castSpeedRate, schedule });
+    };
+    readEachFrame();
+  }));
+}
+
+test.describe("one slice skill cast pacing from the shared native store", () => {
+  skipUnlessSharedOrIntegrationStore("skill 5015 level 1 and the SpAtk01_1HS_MFighter clip");
+
+  test("paces the served one slice MagicType 1 cast 5015:1 by RW-7 q4, its AttackShot on hit - 0.15 at tween 0.2, and names B only when the caster has none, at 1440 x 900", async ({ browser }) => {
+    test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 2);
+    await withContext(browser, { viewport: desktopViewport }, async page => {
+      const pageErrors = await openSandboxTab(page);
+      await equipServedHandnessOneWeapon(page);
+      const targetId = await servedGreaterMusverenEntityId(page);
+      await page.evaluate(command => window.__nativeSlice!.dispatch(command), { type: "cast-skill", ...servedOneSliceTypeOneSkill, targetId } as const);
+      const cast = await scheduledOneSliceTypeOneCast(page);
+      const schedule = cast.schedule as { status: string; reason?: string; hitOffsetSeconds: number; playRate: number; tweenSeconds: number; gaps: string[];
+        slices: { clip: string | null; attackShots: { clipSeconds: number }[] }[] };
+      if (schedule.status !== "scheduled") throw new Error(`The served 5015:1 cast was not scheduled: ${schedule.reason ?? "no reason"}`);
+      const attackShotClipSeconds = schedule.slices[0]!.attackShots.at(-1)!.clipSeconds, hitTimeSeconds = Math.fround(cast.hitTimeMilliseconds / 1000);
+      expect(schedule.slices.map(slice => slice.clip)).toEqual(["SpAtk01_1HS_MFighter"]);
+      expect(schedule.hitOffsetSeconds).toBe(typeOneTableHitOffsetSeconds);
+      expect(schedule.tweenSeconds).toBe(Math.fround(.2));
+      expect(schedule.playRate).toBeCloseTo(attackShotClipSeconds / (hitTimeSeconds - typeOneTableHitOffsetSeconds - tweenSecondsInPlayRateDivisor), 6);
+      expect(schedule.playRate).not.toBeCloseTo(attackShotClipSeconds / (hitTimeSeconds - tweenSecondsInPlayRateDivisor), 3);
+      expect(schedule.gaps).not.toContain(retiredOneSliceHitOffsetGap);
+      if (cast.castSpeedRate === null) expect(schedule.gaps).toContain(castSpeedRateUnservedGap);
+      else expect(schedule.gaps).not.toContain(castSpeedRateUnservedGap);
+      mkdirSync(evidenceDirectory, { recursive: true });
+      await page.screenshot({ path: resolve(evidenceDirectory, "sandbox-cast-5015-1-one-slice-pacing-1440x900.png") });
+      expect(pageErrors).toEqual([]);
+    });
   });
 });
