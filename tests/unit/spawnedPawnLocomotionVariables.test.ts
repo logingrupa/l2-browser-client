@@ -75,6 +75,9 @@ describe("spawned pawn locomotion on the developer sheet", () => {
       + `walk WalkAnimRate[w] +0x1160 1 × npc_speed +0x58 ${traderNpcSpeed} × moveMultiplier +0x6b4 1; wait moveMultiplier +0x6b4 1; turn moveMultiplier +0x6b4 1`);
     expect(valueOf("npc-30001-1.clipRates")).toMatch(new RegExp(`^run ${traderNpcSpeed}; walk ${traderNpcSpeed}; wait 1; `));
     expect(valueOf("npc-30001-1.npcSpeed")).toBe(`served ${traderNpcSpeed}`);
+    const withoutNpcId: SpawnedPawnLocomotionInspection = { ...trader, entityId: "npc-unknown-2", npcSpeed: { status: "npc-id-absent" } };
+    expect(spawnedPawnVariables({ inspection: () => [withoutNpcId] }, withoutNpcId.entityId, "npc").find(variable => variable.name === "npc-unknown-2.npcSpeed")
+      ?.value()).toBe("no npcId spawned");
     expect(spawnedPawnVariables({ inspection: () => [] }, trader.entityId, "npc").every(variable => variable.value() === "despawned")).toBe(true);
   });
 

@@ -133,7 +133,7 @@ describe("local player melee attack on the native character", () => {
     onAttackSteps.push(swordStateOneStep, swordStateOneStep);
     tickSteps.push(actionStoppedStep, untracedStep, swordStateThreeStep(nativeVisualClips.run));
     visual.animation.setState("attack");
-    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false, followedBy: null })).toBeNull();
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
     visual.animation.update(.1);
     expect(ticksSeen()).toEqual([{ clip: nativeVisualClips.attack, replacedSinceAttackEvent: true }]);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: false });

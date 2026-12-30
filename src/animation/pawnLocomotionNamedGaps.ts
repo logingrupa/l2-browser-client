@@ -92,6 +92,11 @@ export const npcSpeedUnservedGap: PawnLocomotionNamedGap = { name: "pawn-npc-spe
   + `${npcLocomotionAnswers} q4.json d05dedde). This NPC's npc_speed read found no served npcgrp table (the npcSpeed row names why), so its run and `
   + "walk clips play without it." };
 
+export const npcSpeedNpcIdAbsentGap: PawnLocomotionNamedGap = { name: "pawn-npc-speed-npc-id-absent", detail: "GetRunAnimRate 0x1061fe20 and "
+  + "GetWalkAnimRate 0x1061fd60 key the npcgrp npc_speed row by NpcClassID +0x69c, the NpcInfo id minus 1,000,000 "
+  + `(${npcLocomotionAnswers} q4.json d05dedde). This NPC spawned without an npcId, so no npcgrp row is read and its run and walk clips play at `
+  + "their source rate." };
+
 export const npcSpeedUnreadInput = "pawn-npc-speed-unread";
 
 export const npcAttackProcessUnportedGap: PawnLocomotionNamedGap = { name: "npc-attack-process-unported", detail: "set-animation attack plays "

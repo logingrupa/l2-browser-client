@@ -13,7 +13,7 @@ import { bareHandedLocalPlayerLocomotion, withNativeVisualHandFamilies } from ".
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
-const pacedAttackFollowedByLoopedWait = { rate: 2, tweenSeconds: .5, loop: false, followedBy: { clip: nativeVisualClips.idle, rate: 1, tweenSeconds: .25 } };
+const pacedAttack = { rate: 2, tweenSeconds: .5, loop: false };
 
 describe("paced native clip preview handed back to the pawn locomotion owner", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual;
@@ -27,8 +27,8 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
   });
   afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
 
-  it("holds the first frame for the tween, plays at the rate, then lets the next pawn tick play the served wait instead of the follower", () => {
-    expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttackFollowedByLoopedWait)).toBeNull();
+  it("holds the first frame for the tween, plays at the rate, then lets the next pawn tick play the served wait", () => {
+    expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttack)).toBeNull();
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0, playing: true });
     visual.animation.update(.25);
@@ -40,22 +40,21 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: 0 });
   });
 
-  it("keeps a looped preview clip playing past its duration as the preview, without starting its follower", () => {
-    expect(hub.play(initial.id, nativeVisualClips.attack, { ...pacedAttackFollowedByLoopedWait, tweenSeconds: 0, loop: true })).toBeNull();
+  it("keeps a looped preview clip playing past its duration as the preview", () => {
+    expect(hub.play(initial.id, nativeVisualClips.attack, { ...pacedAttack, tweenSeconds: 0, loop: true })).toBeNull();
     visual.animation.update(1.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: true, playing: true });
     expect(hub.previewing(initial.id)).toBe(nativeVisualClips.attack);
     expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: 3, completed: false });
   });
 
-  it("resumes the requested run through the pawn owner instead of the follower and refuses an unlisted follower", () => {
-    expect(hub.play(initial.id, nativeVisualClips.attack, { ...pacedAttackFollowedByLoopedWait, followedBy: { clip: "Native_Missing", rate: 1, tweenSeconds: 0 } }))
-      .toBe("Native_Missing is not a clip of this package.");
-    expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttackFollowedByLoopedWait)).toBeNull();
+  it("resumes the requested run through the pawn owner and refuses an unlisted clip", () => {
+    expect(hub.play(initial.id, "Native_Missing", pacedAttack)).toBe("Native_Missing is not a clip of this package.");
+    expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttack)).toBeNull();
     visual.animation.setState("run"); visual.animation.update(.1);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run);
     expect(hub.previewClock(initial.id)).toBeNull();
-    expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttackFollowedByLoopedWait)).toBeNull();
+    expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttack)).toBeNull();
     visual.animation.update(1.5); visual.animation.update(.1);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run);
   });

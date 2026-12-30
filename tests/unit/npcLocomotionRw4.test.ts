@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { createPawnLocomotionAnimation, type NpcPawnInputs, type PawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
+import {
+  createPawnLocomotionAnimation, type NpcPawnInputs, type NpcSpeedInput, type PawnLocomotionAnimation, type PawnMovementTick,
+} from "../../src/animation/pawnLocomotionAnimation";
 import { ordinaryGroundWaitTweenSeconds, pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import type { NpcSpeedRead } from "../../src/assets/native/npcgrpNpcSpeed";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
+import { foldAsciiCase } from "../../src/shared/foldAsciiCase";
 import {
-  autoAttackClipsRw4, gremlinNpcId, gremlinSlotsRw4, npcFamiliesKeyAbsentRw4, npcSpeedRw4, traderNpcId, traderPlayRatesRw4, traderSlotsRw4,
+  autoAttackClipsRw4, gremlinMeshClipNames, gremlinNpcId, gremlinSlotsRw4, npcFamiliesKeyAbsentRw4, npcSpeedRw4, rw2NpcLiveMovementClips, traderNpcId,
+  traderPlayRatesRw4, traderSlotsRw4, type NpcFamilySlotNames,
 } from "../fixtures/npcLocomotionRw4Fixture";
-import { everyRateRowAbsentAnimationRates, syntheticNpcFamilyClips } from "./support/syntheticNpcAnimationFamilies";
+import {
+  everyRateRowAbsentAnimationRates, noneSlotName, syntheticNpcFamilyClips, type ExportedClipNameOfReference,
+} from "./support/syntheticNpcAnimationFamilies";
 
 const traderFamilies = syntheticNpcFamilyClips(traderSlotsRw4, npcFamiliesKeyAbsentRw4);
 const gremlinFamilies = syntheticNpcFamilyClips(gremlinSlotsRw4, npcFamiliesKeyAbsentRw4);
@@ -21,7 +27,7 @@ interface NpcLocomotionHarness {
   setWeaponType(weaponType: number): void;
 }
 
-function npcLocomotion(families: NativeAnimationFamilyClips, npcSpeed: NpcSpeedRead | null, npcPawn = true): NpcLocomotionHarness {
+function npcLocomotion(families: NativeAnimationFamilyClips, npcSpeed: NpcSpeedInput, npcPawn = true): NpcLocomotionHarness {
   let weaponType: WeaponAnimTypeRead = { status: "resolved", weaponType: 0 };
   const npcPawnInputs: NpcPawnInputs = { npcSpeed: () => npcSpeed };
   const locomotion = createPawnLocomotionAnimation({ families: () => families, weaponType: () => weaponType, runStart: () => npcRunsFromFirstTick,
@@ -38,6 +44,44 @@ function tickOn(clip: string | null, overrides: Partial<PawnMovementTick> & { re
 }
 
 const loop = (clip: string, rate: number, tweenSeconds: number) => ({ kind: "play", clip, pacing: { rate, tweenSeconds } });
+
+function servedShapeFamiliesWithUppercaseReferences(liveSlots: NpcFamilySlotNames, exportedClipNames: readonly string[]): NativeAnimationFamilyClips {
+  const references = Object.fromEntries(Object.entries(liveSlots).map(([family, names]) => [family, names.map(name => name === noneSlotName ? name
+    : name.toUpperCase())]));
+  const exportedClipOf: ExportedClipNameOfReference = reference => {
+    const exported = exportedClipNames.find(name => foldAsciiCase(name) === foldAsciiCase(reference));
+    if (exported === undefined) throw new Error(`${reference} matches no exported clip`);
+    return exported;
+  };
+  return syntheticNpcFamilyClips(references, npcFamiliesKeyAbsentRw4, exportedClipOf);
+}
+
+const servedShapeFamiliesOfNpc = {
+  [gremlinNpcId]: servedShapeFamiliesWithUppercaseReferences(gremlinSlotsRw4, gremlinMeshClipNames.clips),
+  [traderNpcId]: servedShapeFamiliesWithUppercaseReferences(traderSlotsRw4, [...new Set(Object.values(traderSlotsRw4).flat())]
+    .filter(name => name !== noneSlotName)),
+};
+
+describe("served-shape NPC families against the live rw2-npc run and walk arrays (rw2-npc.jsonl ba8c14ef rows 3 and 9)", () => {
+  it.each([gremlinNpcId, traderNpcId] as const)("binds %s case-only and plays the live run and walk name of every weapon type, keeping the clip on None", npcId => {
+    const live = rw2NpcLiveMovementClips[npcId];
+    for (const [gait, liveNames, family] of [["run", live.run, "RunAnimName"], ["walk", live.walk, "WalkAnimName"]] as const) {
+      liveNames.forEach((liveName, weaponType) => {
+        const npc = npcLocomotion(servedShapeFamiliesOfNpc[npcId], servedNpcSpeedOf(npcId));
+        npc.setWeaponType(weaponType);
+        npc.locomotion.tickMoving({ ...tickOn(null), gait });
+        const key = `${family}[${weaponType}]`;
+        expect(npc.locomotion.inspection()[gait]).toEqual(liveName === noneSlotName ? { status: "keep-current", key, cause: "none-name" }
+          : { status: "play", key, clip: liveName });
+      });
+    }
+  });
+
+  it("binds the gremlin's RUN reference to its exported run clip and the trader's slot 2 to Run_1HS", () => {
+    expect(servedShapeFamiliesOfNpc[gremlinNpcId].clipOfKey("RunAnimName[0]")).toEqual({ status: "bound", clip: "run" });
+    expect(servedShapeFamiliesOfNpc[traderNpcId].clipOfKey("RunAnimName[2]")).toEqual({ status: "bound", clip: "Run_1HS" });
+  });
+});
 
 describe("NPC UpdateMovementAnimation after a weapon type resend, RW-4 q1 (q1.json dd3e7e79, live 30001 and 20001)", () => {
   it("re-selects the trader's wait on the next tick at tween 0.2 and its run while running at tween 0.1 and rate npc_speed", () => {
@@ -98,14 +142,19 @@ describe("NPC run and walk rates, npc_speed on run and walk only (RW-4 q4 d05ded
     expect(namedGaps.map(gap => gap.name)).not.toContain("pawn-npc-speed-unserved");
   });
 
-  it("names pawn-npc-speed-unserved only for an unserved npcgrp table and plays the source rate", () => {
+  it("names pawn-npc-speed-unserved only for an unserved npcgrp table, a missing npcId by its own gap, and plays the source rate", () => {
     const { rates, namedGaps } = npcLocomotion(traderFamilies, { status: "unserved", reason: "npcgrp-not-in-catalog" }).locomotion.inspection();
     expect(rates.run).toEqual({ status: "unserved", missingInputs: ["pawn-npc-speed-unserved"] });
     expect(rates.wait).toEqual({ status: "served", rate: 1 });
     expect(namedGaps.map(gap => gap.name)).toContain("pawn-npc-speed-unserved");
-    const unread = npcLocomotion(traderFamilies, null).locomotion.inspection();
+    const unread = npcLocomotion(traderFamilies, { status: "unread" }).locomotion.inspection();
     expect(unread.rates.run).toEqual({ status: "unserved", missingInputs: ["pawn-npc-speed-unread"] });
     expect(unread.namedGaps.map(gap => gap.name)).not.toContain("pawn-npc-speed-unserved");
+    const withoutNpcId = npcLocomotion(traderFamilies, { status: "npc-id-absent" }).locomotion.inspection();
+    expect([withoutNpcId.rates.run, withoutNpcId.rates.walk]).toEqual([{ status: "unserved", missingInputs: ["pawn-npc-speed-npc-id-absent"] },
+      { status: "unserved", missingInputs: ["pawn-npc-speed-npc-id-absent"] }]);
+    expect(withoutNpcId.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-npc-speed-npc-id-absent"]));
+    expect(withoutNpcId.namedGaps.map(gap => gap.name)).not.toContain("pawn-npc-speed-unserved");
   });
 
   it("stays source-paced under move-multiplier-unserved with npc_speed served, and a player pawn carries no npc_speed factor", () => {

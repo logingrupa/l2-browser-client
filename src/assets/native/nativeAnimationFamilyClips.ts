@@ -6,7 +6,7 @@ import { boundAliasStatuses } from "./nativeAnimationAliases";
 export const animationFamiliesFile = "animation-families.json";
 const familyReferenceStatuses: ReadonlySet<string> = new Set(["exact", "case-only", "missing", "ambiguous", "unsupported-syntax"]);
 const boundReferenceStatuses: ReadonlySet<string> = new Set(boundAliasStatuses);
-const familyKeyPattern = /^[A-Za-z_][A-Za-z_0-9]*(?:\[(?:0|[1-9][0-9]{0,3})\])?$/;
+const familyKeyPattern = /^([A-Za-z_][A-Za-z_0-9]*)(?:\[(?:0|[1-9][0-9]{0,3})\])?$/;
 const weaponTypeNamePattern = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const mostFamilyReferences = 4096;
 
@@ -28,6 +28,12 @@ export interface NativeAnimationFamilyClipsDocument {
 }
 
 type InvalidFamilyClips = (problem: string) => Error;
+
+export function familyOfAnimationFamilyKey(key: string): string {
+  const family = familyKeyPattern.exec(key)?.[1];
+  if (family === undefined) throw new Error(`${key} is not an animation family key.`);
+  return family;
+}
 
 function readWeaponTypeNames(value: unknown, invalid: InvalidFamilyClips): ReadonlyMap<number, string> {
   if (!isPlainRecord(value)) throw invalid("weaponTypes must map names to indices");

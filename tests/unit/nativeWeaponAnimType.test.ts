@@ -5,6 +5,7 @@ import {
 } from "../../src/assets/native/nativeWeaponAnimType";
 import { createWeapongrpHandnessOfItem, weapongrpTableId, type WeaponHandnessRead } from "../../src/assets/native/weapongrpHandness";
 import type { WorldEntity } from "../../src/world/worldTypes";
+import { emptyNpcHandItemId, npcHandItemPresets } from "../../src/ui/devSheet/npcHandItemPresets";
 import { liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const manifest = "/l2/tables/6ee1dfa6c396b1f8bc969eeb48c8342028b7f551dbf8bb5ef106669937d50613/weapongrp.json";
@@ -126,6 +127,13 @@ describe("equipped weapon animation type, GetItemClassID 0x10482100 then GetAnim
       expect([left, await rw4WeaponType(equipment, pawn)]).toEqual([left, weaponType]);
     }
   });
+
+  it.each(npcHandItemPresets)("resolves rw2-npc row $rw2NpcRow, $caseName, to its live CurWeaponType $liveWeaponType in NPC mode (RW-2 q3 weaponTypeByHands)",
+    async preset => {
+      const equipment = { ...(preset.rightHandItemId === emptyNpcHandItemId ? {} : { "body-part:7": preset.rightHandItemId }),
+        ...(preset.leftHandItemId === emptyNpcHandItemId ? {} : { "body-part:8": preset.leftHandItemId }) };
+      expect(await rw4WeaponType(equipment, "npc")).toBe(preset.liveWeaponType);
+    });
 
   it("lets a non-weapon fill its field and block the fallbacks, as the RW-4 q3 cases (q3.json eeaaceef)", async () => {
     expect(await rw4WeaponType({ "body-part:7": rw4Items.bow, "body-part:8": rw4Items.arrow }, "npc")).toBe(0);

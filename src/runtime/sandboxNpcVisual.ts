@@ -1,7 +1,7 @@
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
-import { CharacterAnimator, type CharacterAnimationDriver } from "../animation/CharacterAnimator";
+import { CharacterAnimator, motionlessCharacterAnimationDriver } from "../animation/CharacterAnimator";
 import type { CharacterBounds, CharacterVisual, CharacterVisualFactory } from "../assets/CharacterVisual";
 import { describeNativeCatalogLookup, npcCatalogKey, type NativeCatalogIndex, type NativeNpcCatalogRecord } from "../assets/native/nativeCatalogIndex";
 import type { WorldEntity } from "../world/worldTypes";
@@ -19,8 +19,6 @@ const missingAssetMarkerPresentationBounds: CharacterBounds = Object.freeze({
   labelHeight: 2.25, selectionRadius: .825,
 });
 
-const motionlessAnimationDriver: CharacterAnimationDriver = { setState() {}, update() {}, dispose() {} };
-
 export function resolveSandboxNpcPresentation(index: NativeCatalogIndex, npcId: number, appearanceOfNpc: SandboxAppearanceOfNpc): SandboxNpcPresentation {
   const lookup = index.lookup(npcCatalogKey(npcId));
   if (lookup.status !== "converted") return { missingAssetDiagnostic: describeNativeCatalogLookup(lookup) };
@@ -32,7 +30,7 @@ export function resolveSandboxNpcPresentation(index: NativeCatalogIndex, npcId: 
 
 export function createMissingAssetMarkerVisual(scene: Scene, entity: WorldEntity, missingAssetDiagnostic: string): CharacterVisual {
   const root = new TransformNode(`entity:${entity.id}`, scene);
-  const animation = new CharacterAnimator(motionlessAnimationDriver);
+  const animation = new CharacterAnimator(motionlessCharacterAnimationDriver);
   animation.setState(entity.animation);
   return {
     root, animation, hasNativeModel: false, bounds: missingAssetMarkerPresentationBounds, modelId: null, missingAssetDiagnostic,

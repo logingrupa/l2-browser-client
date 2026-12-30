@@ -117,6 +117,12 @@ function settingsDetail(settings: CombatPlaySoundSettings): string {
   return `${settings.source}: Vol ${settings.volume}, Radius ${settings.radiusUnits}`;
 }
 
+function attackItemWeaponDetail(weaponType: WeaponAnimTypeRead | null, handSlotItemIds: readonly number[]): string {
+  if (weaponType === null) return `attack-item-weapon-type-unread:${handSlotItemIds.join(",")}`;
+  if (weaponType.status === "unresolved") return `attack-item-weapon-type-unresolved:${handSlotItemIds.join(",")}:${weaponType.reason}`;
+  return "equipped-item-bundles-not-built:weapongrp/attackItem";
+}
+
 export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSoundsOptions): SpawnedActorCombatSounds {
   const { mixer, pawnSounds, appRand } = options;
   const pendingByAttacker = new Map<string, PendingAttack>(), soundingPawnIds = new Set<string>(), recent: SpawnedActorCombatSoundRecord[] = [];
@@ -167,9 +173,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     const pawnId = attacker.entity.id;
     const handSlotItemIds = sortedEquippedHandSlotItemIds(attacker.entity.equipment);
     if (handSlotItemIds.length > 0) {
-      const detail = attacker.weaponType?.status === "resolved" ? "equipped-item-bundles-not-built:weapongrp/attackItem"
-        : `attack-item-hand-slot-undecoded:${handSlotItemIds.join(",")}`;
-      remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail }); return;
+      remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: attackItemWeaponDetail(attacker.weaponType, handSlotItemIds) }); return;
     }
     const bundle = loadedBundleOrReason(attacker.sounds, `actor-sounds-key-absent:${pawnId}`);
     if ("reason" in bundle) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: bundle.reason }); return; }

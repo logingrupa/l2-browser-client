@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { CharacterAnimator, type CharacterAnimationDriver } from "../../src/animation/CharacterAnimator";
 import type { AnimationState } from "../../src/world/worldTypes";
 
-function recordingDriver() {
+function recordingDriver(keptState: (state: AnimationState) => AnimationState = state => state) {
   const calls: { setState: [AnimationState, boolean | undefined][]; update: number[]; disposed: number } = { setState: [], update: [], disposed: 0 };
   const driver: CharacterAnimationDriver = {
-    setState(state, retrigger) { calls.setState.push([state, retrigger]); },
+    setState(state, retrigger) { calls.setState.push([state, retrigger]); return keptState(state); },
     update(seconds) { calls.update.push(seconds); },
     dispose() { calls.disposed += 1; },
   };
@@ -20,6 +20,20 @@ describe("character animator", () => {
     animator.setState("run", true);
     expect(calls.setState).toEqual([["run", false], ["run", true]]);
     expect(animator.state).toBe("run");
+  });
+
+  it("keeps the state the driver kept, so a request the driver dropped reaches it again without a retrigger", () => {
+    let dropsRun = true;
+    const { driver, calls } = recordingDriver(state => dropsRun && state === "run" ? "idle" : state), animator = new CharacterAnimator(driver);
+    animator.setState("run");
+    expect(animator.state).toBe("idle");
+    dropsRun = false;
+    animator.setState("run");
+    expect(calls.setState).toEqual([["run", false], ["run", false]]);
+    expect(animator.state).toBe("run");
+    const replacement = recordingDriver(() => "idle");
+    animator.replaceDriver(replacement.driver);
+    expect(animator.state).toBe("idle");
   });
 
   it("rejects elapsed times that are not finite and non-negative", () => {

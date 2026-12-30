@@ -55,12 +55,19 @@ export interface PawnWaitTypeInspection {
   readonly source: string;
 }
 
+export interface PawnWaitPose {
+  readonly waitType: PawnControllerWaitType;
+  readonly dead: boolean;
+}
+
 export interface PawnWaitTypeAnimation {
   changeWaitType(change: PawnWaitType): OnChangeWaitTypeOutcome;
   die(): void;
   revive(): void;
   acceptMove(): void;
   isDead(): boolean;
+  currentWaitPose(): PawnWaitPose;
+  restoreWaitPose(pose: PawnWaitPose): void;
   currentWaitInputs(combatStance: boolean): PawnCurrentWaitInputs;
   skipsStandingMovementUpdate(): boolean;
   liesOnDeathWaitPastFirstFrame(clip: string | null, elapsedSeconds: number): boolean;
@@ -134,6 +141,8 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
     revive() { dead = false; queueTransition("revive", "DeathStandAnimName", options.poseTransitionRate()); },
     acceptMove() { waitType = standingWaitType; },
     isDead: () => dead,
+    currentWaitPose: () => ({ waitType, dead }),
+    restoreWaitPose(pose) { waitType = pose.waitType; dead = pose.dead; },
     currentWaitInputs: combatStance => ({ combatStance, waitType, dead }),
     skipsStandingMovementUpdate: () => updateMovementAnimType !== clearedUpdateMovementAnimType,
     liesOnDeathWaitPastFirstFrame(clip, elapsedSeconds) {

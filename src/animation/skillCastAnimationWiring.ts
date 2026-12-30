@@ -4,17 +4,16 @@ import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnim
 import type { ServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import type { SkillMagicTypeRead } from "../assets/native/skillgrpCastColumns";
 import {
-  overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationLastSliceOverride, type SkillAnimationPostWait, type SkillAnimationSelection,
-  type SkillAnimationSlice,
+  overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationLastSliceOverride, type SkillAnimationSelection, type SkillAnimationSlice,
 } from "../assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
-import { keepSequenceAfterClip, type ActorClip, type ActorClipFollower, type ActorClipListing, type ActorClipPlayRequest } from "./actorClipPlayback";
+import type { ActorClip, ActorClipListing, ActorClipPlayRequest } from "./actorClipPlayback";
 import { skillCastTurnAimOf, type SkillCastCasterTurn } from "./skillCastCasterTurn";
 import {
-  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, skillHitTimeNegativeRefusal, skillMagicTypeOfCastStyle,
+  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillHitTimeNegativeRefusal, skillMagicTypeOfCastStyle,
   type SkillCastSchedule, type SkillCastScheduleRead,
 } from "./skillCastSchedule";
 import { skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type SkillCastClockStop } from "./skillCastClockStop";
@@ -65,7 +64,6 @@ interface ActiveSkillCast {
   readonly cast: number;
   readonly event: SkillCastEvent;
   readonly schedule: SkillCastSchedule;
-  readonly postWait: SkillAnimationPostWait;
   readonly runner: SkillCastStageRunner;
 }
 
@@ -93,14 +91,9 @@ function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead): Skill
   return targetRefusal === null ? { status: "ready", magicType: magicType.magicType } : { status: "refused", reason: targetRefusal };
 }
 
-function postWaitFollowerOf(postWait: SkillAnimationPostWait): ActorClipFollower {
-  if (postWait.status === "keep-current") return keepSequenceAfterClip;
-  return postWait.status === "selected" ? { clip: postWait.clip, rate: 1, tweenSeconds: skillClipTweenSeconds } : null;
-}
-
-function playRequestOfSlice(schedule: SkillCastSchedule, sliceIndex: number, postWait: SkillAnimationPostWait): ActorClipPlayRequest {
-  const slice = schedule.slices[sliceIndex]!, lastSlice = sliceIndex === schedule.slices.length - 1;
-  return { rate: schedule.playRate, tweenSeconds: slice.tweenSeconds, loop: slice.loop, followedBy: lastSlice ? postWaitFollowerOf(postWait) : null };
+function playRequestOfSlice(schedule: SkillCastSchedule, sliceIndex: number): ActorClipPlayRequest {
+  const slice = schedule.slices[sliceIndex]!;
+  return { rate: schedule.playRate, tweenSeconds: slice.tweenSeconds, loop: slice.loop };
 }
 
 function listedSlice(slice: SkillAnimationSlice, listing: ActorClipListing): SkillAnimationSlice<ActorClip> {
@@ -134,20 +127,20 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const slices = overrideLastSkillAnimationSlice(selection.slices, context.casterLastSliceOverride).map(slice => listedSlice(slice, listing));
     return scheduleSkillCast({ slices, flexibleSlice: selection.flexibleSlice }, event.hitTimeMilliseconds / 1000, magicType);
   };
-  const playSlice = (event: SkillCastEvent, schedule: SkillCastSchedule, sliceIndex: number, postWait: SkillAnimationPostWait): string | null => {
+  const playSlice = (event: SkillCastEvent, schedule: SkillCastSchedule, sliceIndex: number): string | null => {
     const clip = schedule.slices[sliceIndex]!.clip;
     if (clip === null) return null;
-    const refusal = context.clips.play(event.casterId, clip, playRequestOfSlice(schedule, sliceIndex, postWait));
+    const refusal = context.clips.play(event.casterId, clip, playRequestOfSlice(schedule, sliceIndex));
     return refusal === null ? null : `skill-anim-play-refused:${refusal}`;
   };
   const play = (event: SkillCastEvent, selection: SelectedSkillAnimation, magicType: number): SkillCastPlayOutcome => {
     const read = scheduleOf(event, selection, magicType);
     if (read.status === "gap") { latestSchedule = read; return { status: "unscheduled", reason: read.reason }; }
-    const refusal = playSlice(event, read.schedule, 0, selection.postWait);
+    const refusal = playSlice(event, read.schedule, 0);
     if (refusal !== null) return { status: "refused", reason: refusal };
     played += 1;
     const runner = startSkillCastStages(read.schedule, event.targetId !== undefined, magicType);
-    active = { cast: played, event, schedule: read.schedule, postWait: selection.postWait, runner };
+    active = { cast: played, event, schedule: read.schedule, runner };
     const turnAim = skillCastTurnAimOf(magicType, event.targetId);
     context.casterTurn.start(turnAim.targetEntityId);
     const gaps = turnAim.gap === null ? skillCastScheduleGaps : [...skillCastScheduleGaps, turnAim.gap];
@@ -155,10 +148,10 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     announceStages(event, runner.transitions);
     return { status: "started" };
   };
-  const finishLoopedSliceStillPlaying = ({ event, schedule, postWait }: ActiveSkillCast) => {
+  const finishLoopedSliceStillPlaying = ({ event, schedule }: ActiveSkillCast) => {
     const playingClip = context.clips.previewClock(event.casterId)?.clip ?? null;
     if (playingClip === null || !schedule.slices.some(slice => slice.loop && slice.clip === playingClip)) return;
-    context.clips.play(event.casterId, playingClip, { rate: schedule.playRate, tweenSeconds: 0, loop: false, followedBy: postWaitFollowerOf(postWait) });
+    context.clips.play(event.casterId, playingClip, { rate: schedule.playRate, tweenSeconds: 0, loop: false });
   };
   const refuseInit = (reason: string): SkillCastPlayOutcome => {
     latestSchedule = { status: "gap", reason };
@@ -194,10 +187,10 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     subscribeStages(listener) { stageListeners.add(listener); return () => { stageListeners.delete(listener); }; },
     update(elapsedSeconds) {
       if (released || active === null) return;
-      const cast = active, { event, schedule, postWait, runner } = cast, endedBeforeFrame = runner.ended;
+      const cast = active, { event, schedule, runner } = cast, endedBeforeFrame = runner.ended;
       const fresh = runner.observe(endedBeforeFrame ? null : context.clips.previewClock(context.casterId), elapsedSeconds);
       for (const transition of fresh) {
-        const refusal = transition.kind === "slice" ? playSlice(event, schedule, transition.slice, postWait) : null;
+        const refusal = transition.kind === "slice" ? playSlice(event, schedule, transition.slice) : null;
         if (refusal !== null) latest = { ...latest, selection: { status: "gap", reason: refusal } };
       }
       announceStages(event, fresh);

@@ -38,8 +38,8 @@ describe("WT_BOW from bow 13 in the both-hands field through every CurWeaponType
     expect(readMeleeAttackOnAttack(await resolvedBowWeaponType(), families)).toEqual({ status: "gap", reason: "melee-attack-bow-action-unported" });
   });
 
-  it("selects SpAtk01_Bow_MFighter for the S token with the Wait_Bow_MFighter post-wait", async () => {
+  it("selects SpAtk01_Bow_MFighter for the S token", async () => {
     expect(selectSkillAnimation(servedPowerStrikeToken, await resolvedBowWeaponType(), families)).toMatchObject({ status: "selected", weaponTypeName: "WT_BOW",
-      slices: [{ key: "SpAtk01AnimName[5]", status: "bound", clip: "SpAtk01_Bow_MFighter" }], postWait: { status: "selected", key: "WaitAnimName[5]", clip: "Wait_Bow_MFighter" } });
+      slices: [{ key: "SpAtk01AnimName[5]", status: "bound", clip: "SpAtk01_Bow_MFighter" }] });
   });
 });

@@ -3,6 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
+import { createNativeClipPreviewHub, type NativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { NativeNpcProfile } from "../../src/assets/native/loadNativeNpcProfiles";
 import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { animationFamilyKeyAbsentReason, npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
@@ -47,12 +48,12 @@ const spawnedNpc = (id: string, fields: Partial<WorldEntity> = {}): WorldEntity 
 
 describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion owner", () => {
   let engine: NullEngine, scene: Scene, npcPackage: AssetPackage, adapter: ReturnType<typeof fakeSpawnedPawnAdapter>;
-  let runStarts: PawnRunStarts, spawned: SpawnedPawnLocomotion;
+  let runStarts: PawnRunStarts, spawned: SpawnedPawnLocomotion, clipPreview: NativeClipPreviewHub;
   const visuals: CharacterVisual[] = [];
   const createVisual = async (entity: WorldEntity, animationFamilyClips: NativeAnimationFamilyClips | null = syntheticNpcFamilyClips(servedSlots, keyAbsentFamilies)) => {
     const npcProfile = { ...musverenProfile, drawScale: 1, animationRates: everyRateRowAbsentAnimationRates, ...(animationFamilyClips ? { animationFamilyClips } : {}) } as unknown as NativeNpcProfile;
     const visual = nativeCharacterFactory(new Map([["npc", nativeNpcCharacterProfile(npcProfile, npcPackage)]]), itemlessEquippedItemSource,
-      unlistedActorMaterialPrograms, undefined, undefined, undefined, spawned)(scene, entity);
+      unlistedActorMaterialPrograms, undefined, undefined, clipPreview, spawned)(scene, entity);
     visuals.push(visual);
     await visual.ready;
     return visual;
@@ -61,6 +62,7 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
   const gapNamesOf = (entityId: string) => spawnedPawnInspection(spawned, entityId).namedGaps.map(gap => gap.name);
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); adapter = fakeSpawnedPawnAdapter();
+    clipPreview = createNativeClipPreviewHub();
     npcPackage = await nativeVisualFixture({ additionalClipNames: syntheticNpcFamilyClipNames(servedSlots).filter(name => !Object.values(nativeVisualClips)
       .includes(name as never)) });
     runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: () => ({ status: "unserved", reason: "npc-has-no-chargrp-row" }), rules: pawnRules });
@@ -145,6 +147,54 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     expect(gapNamesOf(npc.id)).not.toContain("npc-move-while-dead-untraced");
   });
 
+  it("keeps no run sent while dead, so after its revive a clip preview hands back to Wait and a later run plays Run (RW-4 q2)", async () => {
+    const npc = spawnedNpc("npc-21622-1");
+    await spawn(npc);
+    const visual = await createVisual(npc);
+    visual.animation.update(0);
+    adapter.emit({ type: "die", entityId: npc.id });
+    visual.animation.update(0);
+    visual.animation.setState("run");
+    expect(visual.animation.state).toBe("idle");
+    adapter.emit({ type: "revive", entityId: npc.id });
+    visual.animation.update(0);
+    expect(clipPreview.play(npc.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
+    visual.animation.update(3); visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+    visual.animation.setState("run"); visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true });
+  });
+
+  it("keeps running over Death when it dies set to run, since no handler stop reaches a spawned pawn, and lies on DeathWait once stopped", async () => {
+    const npc = spawnedNpc("npc-21622-1");
+    await spawn(npc);
+    const visual = await createVisual(npc);
+    visual.animation.update(0); visual.animation.setState("run"); visual.animation.update(.1);
+    adapter.emit({ type: "die", entityId: npc.id });
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false });
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true });
+    expect(spawnedPawnInspection(spawned, npc.id).namedGaps.find(gap => gap.name === "spawned-pawn-handler-stops-unported")?.detail)
+      .toMatch("A spawned pawn set to run that dies keeps its run");
+    visual.animation.setState("idle"); visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: synthetic.deathWait, looping: true });
+  });
+
+  it("keeps its dead flag across a rebuilt visual, so the new model lies on DeathWait without replaying Death", async () => {
+    const npc = spawnedNpc("npc-21622-1");
+    await spawn(npc);
+    const firstVisual = await createVisual(npc);
+    firstVisual.animation.update(0);
+    adapter.emit({ type: "die", entityId: npc.id });
+    firstVisual.animation.update(0); firstVisual.animation.update(2 + pawnStateChangeTweenSeconds);
+    firstVisual.dispose();
+    const rebuiltVisual = await createVisual(npc);
+    rebuiltVisual.animation.update(0);
+    expect(rebuiltVisual.animation.playback).toMatchObject({ activeClip: synthetic.deathWait, looping: true });
+    expect(spawnedPawnInspection(spawned, npc.id).locomotion?.waitPose).toMatchObject({ dead: true, waitType: 1 });
+  });
+
   it("takes its gait from the spawn and change-move-type only, never from an update, and never throws without a served Walk[w]", async () => {
     const walker = spawnedNpc("npc-21622-1", { animation: "run", locomotion: "walk" });
     await spawn(walker);
@@ -220,5 +270,14 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     expect(spawnedPawnInspection(spawned, unreadable.id).npcSpeed).toEqual({ status: "unserved", reason: "spawned-npc-speed-failed: npcgrp manifest failed its sha256" });
     expect(spawnedPawnInspection(spawned, unreadable.id).locomotion?.rates.run).toEqual({ status: "unserved", missingInputs: ["pawn-npc-speed-unserved"] });
     expect(gapNamesOf(unreadable.id)).toContain("pawn-npc-speed-unserved");
+  });
+
+  it("names an NPC spawned without an npcId by its own npc_speed gap, not as an unserved npcgrp table", async () => {
+    const { npcId: _absent, ...withoutNpcId } = spawnedNpc("npc-unknown-1", { moveMultiplier: 1 });
+    await spawn(withoutNpcId); await createVisual(withoutNpcId);
+    expect(spawnedPawnInspection(spawned, withoutNpcId.id).npcSpeed).toEqual({ status: "npc-id-absent" });
+    expect(spawnedPawnInspection(spawned, withoutNpcId.id).locomotion?.rates.run).toEqual({ status: "unserved", missingInputs: ["pawn-npc-speed-npc-id-absent"] });
+    expect(gapNamesOf(withoutNpcId.id)).toContain("pawn-npc-speed-npc-id-absent");
+    expect(gapNamesOf(withoutNpcId.id)).not.toContain("pawn-npc-speed-unserved");
   });
 });

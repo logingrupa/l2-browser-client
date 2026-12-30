@@ -281,17 +281,17 @@ describe("player combat sounds on a supplied attack", () => {
     expect(combat.inspection().recent.find(record => record.role === "attackItem")?.detail).toBe("chargrp.attack_sound[4/4] is an unadmitted original slot");
   });
 
-  it("lists the attackItem of an attacker with an undecoded hand slot item and the undecoded defense armor slot of a target in a chest item", () => {
+  it("lists the attackItem of an attacker whose hand slot item has an unread weapon type and the undecoded defense armor slot of a target in a chest item", () => {
     const scene = combatScene({ draws: [0, 0, 0, 0], fighter: { equipment: { "body-part:7": 2369 } },
       target: baseEntity("character-0-2", { characterTemplateIndex: 0, equipment: { "body-part:10": 1101 } }) });
     scene.attack(0);
     scene.advanceTo(.5);
     expect(scene.records().map(([role, outcome, detail]) => [role, outcome, outcome === "played" ? "" : detail])).toEqual([
-      ["attackVoice", "played", ""], ["attackItem", "listed", "attack-item-hand-slot-undecoded:2369"],
+      ["attackVoice", "played", ""], ["attackItem", "listed", "attack-item-weapon-type-unread:2369"],
       ["defense", "listed", "defense-armor-slot-undecoded:1101"], ["damage", "played", ""]]);
   });
 
-  it("lists the unbuilt weapongrp attackItem bundle of an attacker whose hand items decode to a weapon type, WT_BOW included, and the hand slot ids while they do not", () => {
+  it("lists the unbuilt weapongrp attackItem bundle of an attacker whose hand items decode to a weapon type, WT_BOW included, and the hand slot ids with the reason while the weapon type is unread or unresolved", () => {
     const records = (fighterWeaponType: WeaponAnimTypeRead | undefined, equipment: NonNullable<WorldEntity["equipment"]> = { "body-part:7": servedHandnessOneItemId }) => {
       const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment },
         ...(fighterWeaponType ? { fighterWeaponType } : {}) });
@@ -303,8 +303,8 @@ describe("player combat sounds on a supplied attack", () => {
     expect(records({ status: "resolved", weaponType: liveCaptures.bowWeaponType.weaponType }, { "body-part:14": liveCaptures.bowWeaponType.bowItemId }))
       .toEqual([["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"]]);
     expect(records({ status: "unresolved", reason: "weapongrp-not-in-catalog" }))
-      .toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
-    expect(records(undefined)).toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
+      .toEqual([["attackItem", "listed", `attack-item-weapon-type-unresolved:${servedHandnessOneItemId}:weapongrp-not-in-catalog`]]);
+    expect(records(undefined)).toEqual([["attackItem", "listed", `attack-item-weapon-type-unread:${servedHandnessOneItemId}`]]);
   });
 
   it("plays the chargrp fist attackItem of a bare-handed attacker wearing a body-part armor, because only hand slots 7, 8 and 14 hold a weapon", () => {

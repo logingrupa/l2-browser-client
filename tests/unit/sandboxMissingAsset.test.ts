@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { CharacterAnimator } from "../../src/animation/CharacterAnimator";
+import { CharacterAnimator, motionlessCharacterAnimationDriver } from "../../src/animation/CharacterAnimator";
 import type { CharacterVisual, CharacterVisualFactory } from "../../src/assets/CharacterVisual";
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
@@ -43,7 +43,7 @@ describe("sandbox NPC presentation through the catalog index", () => {
     return vi.fn<CharacterVisualFactory>((visualScene, entity) => {
       const root = new TransformNode(`entity:${entity.id}`, visualScene);
       MeshBuilder.CreateBox(`${entity.id}-body`, {}, visualScene).parent = root;
-      const animation = new CharacterAnimator({ setState() {}, update() {}, dispose() {} });
+      const animation = new CharacterAnimator(motionlessCharacterAnimationDriver);
       const visual: CharacterVisual = { root, animation, hasNativeModel: true, modelId: entity.appearanceId ?? null,
         bounds: { minimum: Vector3.Zero(), maximum: Vector3.One(), labelHeight: 1, selectionRadius: .5 },
         ready: Promise.resolve(), forwardDirection: null, missingAssetDiagnostic: null,
