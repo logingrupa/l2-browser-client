@@ -15,7 +15,7 @@ import { sandboxCasterContext } from "./support/skillCastCasterFixture";
 const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
 const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
 
-function wireWithAdapter(presentationAvailable = true) {
+function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWiring: (emit: (event: WorldEvent) => void) => void = () => undefined) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   const present = vi.fn(() => Promise.resolve({} as SkillCastInspection));
   const observeStage = vi.fn(), advance = vi.fn(), prepare = vi.fn(), listener = vi.fn(() => null);
@@ -24,10 +24,12 @@ function wireWithAdapter(presentationAvailable = true) {
   const stopOwner = vi.fn();
   const effectDispatchPath = vi.fn((): SkillEffectDispatchPath => ({ status: "legacy", evidence: "fixture legacy SkillEffectInit route" }));
   const adapter = { subscribe: (listener: (event: WorldEvent) => void) => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } };
-  const animation = wireSkillCastAnimation({ adapter,
+  const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
+  const animation = wireSkillCastAnimation({
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext() });
+  betweenAnimationAndCastWiring(emit);
   const wiring = wireSkillCast({ adapter, casterId: "local-player", animation,
     presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => pendingSkillEffectActorSpawn, effectDispatchPath,
       effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }),
@@ -37,8 +39,7 @@ function wireWithAdapter(presentationAvailable = true) {
       loadRowBundle, mixer: { register: () => undefined, release: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
       casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0 },
   });
-  return { wiring, animation, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner, effectDispatchPath,
-    emit: (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); } };
+  return { wiring, animation, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner, effectDispatchPath, emit };
 }
 
 describe("skill cast wiring", () => {
@@ -51,15 +52,27 @@ describe("skill cast wiring", () => {
     expect(loadRowBundle).toHaveBeenCalledWith(servedPowerStrikeRowEntityKey);
   });
 
-  it("releases the presentation and sound subscriptions and leaves the animation wiring to the owner that built it", async () => {
+  it("starts the animation, presentation and sound skill cast subscriptions together, so a cast sent before the cast wiring reaches none of them", async () => {
+    const { wiring, listeners, present, animationTokenOfSkill, loadRowBundle, emit } = wireWithAdapter(true, emitBeforeCastWiring => {
+      emitBeforeCastWiring(powerStrikeCast);
+    });
+    await Promise.resolve();
+    expect([present.mock.calls.length, animationTokenOfSkill.mock.calls.length, loadRowBundle.mock.calls.length, wiring.animation.inspection().casts])
+      .toEqual([0, 0, 0, 0]);
+    expect(listeners).toHaveLength(3);
+    emit(powerStrikeCast);
+    expect([present.mock.calls.length, animationTokenOfSkill.mock.calls.length, loadRowBundle.mock.calls.length, wiring.animation.inspection().casts])
+      .toEqual([1, 1, 1, 1]);
+  });
+
+  it("releases the presentation, animation and sound subscriptions it started and leaves the animation release to the owner that built it", async () => {
     const { wiring, animation, listeners, present, animationTokenOfSkill, loadRowBundle, stopOwner, emit } = wireWithAdapter();
     const outcomes = vi.fn();
     wiring.presentations.subscribe(outcomes);
     wiring.release();
-    expect(listeners).toHaveLength(1);
-    animation.release();
     expect(listeners).toHaveLength(0);
     emit(powerStrikeCast);
+    animation.release();
     await Promise.resolve();
     expect(present).not.toHaveBeenCalled();
     expect(animationTokenOfSkill).not.toHaveBeenCalled();

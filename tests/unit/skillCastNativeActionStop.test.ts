@@ -3,8 +3,16 @@ import type { SkillCastStageNotice } from "../../src/animation/skillCastAnimatio
 import { loadingSelectionDroppedAtNativeActionStopGap, skillCastNativeActionStopGaps } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { skillSoundStageCallOf } from "../../src/audio/skillSoundStageRoutes";
+import { createLocalPlayerAnimation } from "../../src/runtime/localPlayerAnimation";
 import { followPawnLocomotionServerInputs, type ServerInputWaitTypeOutcome } from "../../src/runtime/pawnLocomotionServerInputs";
+import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { PawnWaitType, WorldEvent } from "../../src/world/worldTypes";
+import { nativeVisualClips } from "../fixtures/nativeVisualFixture";
+import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
+import {
+  animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
+  servedMFighterRunAndWaitReferences,
+} from "./support/nativeAnimationFamiliesFixture";
 import { servedPowerStrikeCastSoundKey } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { servedAttackShot167Record } from "./support/servedSpecialAttackClipFixture";
 import { deferredToken, localPlayerId, powerStrikeCast, servedTables, settle, wireWith } from "./support/skillCastAnimationWiringHarness";
@@ -72,7 +80,7 @@ describe("skill cast native action stop", () => {
     expect(calls).toEqual(["start:native-musveren", "end"]);
   });
 
-  it("drops a selection still loading at the stop under the named gap, keeping the inspected cast count", async () => {
+  it("drops a selection still loading at the stop under the named gap that says the init stage is suppressed, keeping the inspected cast count", async () => {
     const token = deferredToken();
     const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "S", { tables: { ...servedTables(), animationTokenOfSkill: () => token.promise } });
     const notices: SkillCastStageNotice[] = [];
@@ -89,7 +97,7 @@ describe("skill cast native action stop", () => {
   it("names the stop callers, the dropped loading selection and the RW-6 parts it does not port on every scheduled cast", async () => {
     const { wiring } = await runningPowerStrike();
     expect(skillCastNativeActionStopGaps).toEqual(["skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
-      "skill-cast-native-action-stop-loading-selection-dropped:InitSkillProcess-before-NActionStop",
+      "skill-cast-native-action-stop-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-NActionStop",
       "skill-cast-native-action-stop-action-5-wait-clip-undecided:RW-6.2", "native-action-stop-effect-actor-cleanup-untraced",
       "skill-cast-native-action-stop-voice-kept-undecided:RW-6.5", "skill-cast-native-action-stop-projectile-after-caster-death-undecided:RW-6.6"]);
     expect(wiring.inspection().schedule).toMatchObject({ gaps: expect.arrayContaining([...skillCastNativeActionStopGaps]) });
@@ -142,5 +150,33 @@ describe("skill cast native action stop from the local player's server inputs", 
     emit({ type: "change-wait-type", entityId: localPlayerId, waitType: "stand", position: sourcePosition });
     expect(calls).toEqual(["changeWaitType"]);
     expect(endReasons()).toEqual([]);
+  });
+});
+
+describe("skill cast native action stop from the local player animation's server inputs", () => {
+  function followedLocalPlayer() {
+    const fighter = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
+      ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences]));
+    const localPlayer = createLocalPlayerAnimation({ fighter, playerProfile: servedCharacterZeroPlayerProfile,
+      configuredPlayer: { asset: fighter, clips: nativeVisualClips }, handnessOfItem: () => Promise.resolve({ status: "unlisted" }), actionCueCoverage: [],
+      appRand: () => 0, runStartOf: () => npcRunsFromFirstTick });
+    const calls: string[] = [], listeners: ((event: WorldEvent) => void)[] = [];
+    vi.spyOn(localPlayer.meleeAttack, "stopNativeAction").mockImplementation(() => { calls.push("melee"); });
+    const release = localPlayer.followServerInputs({ subscribe: listener => { listeners.push(listener); return () => undefined; } }, [],
+      () => { calls.push("stopMove"); }, { stopNativeAction: () => { calls.push("cast"); } });
+    const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
+    return { calls, emit, release };
+  }
+
+  it("stops the melee action, then the skill cast, on a handled wait type change and on die, and stops neither on the same wait type", () => {
+    const { calls, emit, release } = followedLocalPlayer();
+    const sit: WorldEvent = { type: "change-wait-type", entityId: localPlayerId, waitType: "sit", position: sourcePosition };
+    emit(sit);
+    expect(calls).toEqual(["stopMove", "melee", "cast"]);
+    emit(sit);
+    expect(calls).toEqual(["stopMove", "melee", "cast"]);
+    emit({ type: "die", entityId: localPlayerId });
+    expect(calls).toEqual(["stopMove", "melee", "cast", "stopMove", "melee", "cast"]);
+    release();
   });
 });

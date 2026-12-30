@@ -1,5 +1,5 @@
 import type { ActorClipClock } from "./actorClipPlayback";
-import type { nativeActionStopEffectActorCleanupUntracedGap } from "./skillCastNativeActionStopGaps";
+import { nativeActionStopEffectActorCleanupUntracedGap } from "./skillCastNativeActionStopGaps";
 import type { SkillCastAttackShot, SkillCastSchedule } from "./skillCastSchedule";
 
 export type SkillCastStopReason = "superseded" | "native-action-stop";
@@ -25,7 +25,7 @@ export interface SkillCastStageRunner {
 
 function stoppedTransitionOf(reason: SkillCastStopReason, atSeconds: number): SkillCastStageTransition {
   if (reason === "superseded") return { kind: "ended", atSeconds, reason, effectEntries: "superseding-cast-receive-path-untraced" };
-  return { kind: "ended", atSeconds, reason, effectEntries: "native-action-stop-effect-actor-cleanup-untraced" };
+  return { kind: "ended", atSeconds, reason, effectEntries: nativeActionStopEffectActorCleanupUntracedGap };
 }
 
 export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boolean, magicType: number): SkillCastStageRunner {

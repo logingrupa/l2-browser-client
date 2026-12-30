@@ -76,6 +76,7 @@ export function presentSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">, 
 export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring {
   const { presentation, presentationFailure, animation } = context;
   const presentations = presentSkillCasts(context.adapter, presentation, presentationFailure);
+  const unfollowAnimationCasts = animation.followSkillCasts(context.adapter);
   const unsubscribeEffectStages = presentation === null ? () => undefined : animation.subscribeStages(notice => presentation.observeStage(notice));
   const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, stageTransitions: animation,
     initEffectActorFollower: event => {
@@ -93,6 +94,6 @@ export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring 
       : { ...presentation.effectsInspection(), preloadTriggerGaps: [skillEffectPreloadTriggerSandboxPickerGap] },
     prepareSkill(skillId, level) { presentation?.prepare(skillId, level); },
     update(elapsedSeconds) { animation.update(elapsedSeconds); presentation?.advance(elapsedSeconds); sound.update(); },
-    release() { sound.release(); unsubscribeEffectStages(); presentations.release(); },
+    release() { sound.release(); unsubscribeEffectStages(); unfollowAnimationCasts(); presentations.release(); },
   };
 }

@@ -295,13 +295,16 @@ describe("skill cast animation wiring", () => {
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, selection: null, schedule: null });
   });
 
-  it("stops listening on release", async () => {
-    const { wiring, play, emit, listeners } = wireWith({ "body-part:7": 7826 });
+  it("ignores skill casts after release and leaves the adapter subscription to the caller that followed the casts", async () => {
+    const { wiring, play, emit, listeners, unfollowSkillCasts } = wireWith({ "body-part:7": 7826 });
     wiring.release();
     emit(powerStrikeCast);
     await settle();
-    expect(listeners).toHaveLength(0);
     expect(play).not.toHaveBeenCalled();
+    expect(wiring.inspection().casts).toBe(0);
+    expect(listeners).toHaveLength(1);
+    unfollowSkillCasts();
+    expect(listeners).toHaveLength(0);
   });
 });
 

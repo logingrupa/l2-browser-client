@@ -33,11 +33,12 @@ const endedPowerStrikeSchedule = { status: "scheduled", transitions: [{ kind: "i
 const rw6FixtureStopCastSeconds = .5;
 const clipReplacedEffectGap = "skill-cast-clip-replaced-stop-or-cancel-unmapped";
 const nativeActionStopHandlers = [
-  ["die", { type: "die", entityId: "local-player" }],
-  ["sit", { type: "set-wait-type", entityId: "local-player", waitType: "sit" }],
+  ["die", { type: "die", entityId: "local-player" }, { transitionFamily: "DeathAnimName", followingWaitKey: "DeathWaitAnimName[0]" }],
+  ["sit", { type: "set-wait-type", entityId: "local-player", waitType: "sit" }, { transitionFamily: "SitAnimName", followingWaitKey: "SitWaitAnimName[0]" }],
 ] as const;
 
 type NativeActionStopCommand = (typeof nativeActionStopHandlers)[number][1];
+type NativeActionStopHandlerClips = (typeof nativeActionStopHandlers)[number][2];
 
 async function latestCombatSoundSequence(page: Page): Promise<number> {
   return page.evaluate(() => {
@@ -131,8 +132,21 @@ async function nativeActionStopOutcome(page: Page) {
       firedSoundStages: skillCast.sound.lastCast?.firedStages ?? [], effectGaps: dispatchCast?.gaps ?? [],
       shotEffectActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "shot").length,
       lastTrigger: snapshot.pawnLocomotion?.waitPose.lastTrigger ?? null,
+      waitTypeTransition: snapshot.pawnLocomotion?.lastPlayed.waitTypeTransition ?? null, playWaiting: snapshot.pawnLocomotion?.lastPlayed.playWaiting ?? null,
+      waitPoseGapNames: snapshot.pawnLocomotion?.waitPose.namedGaps.map(gap => gap.name) ?? [],
       activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null };
   });
+}
+
+function expectHandlerClipOrItsGapOnChannelZero(outcome: Awaited<ReturnType<typeof nativeActionStopOutcome>>,
+  { transitionFamily, followingWaitKey }: NativeActionStopHandlerClips) {
+  if (outcome.waitTypeTransition === null) {
+    expect(outcome.waitPoseGapNames).toContain(`wait-anim-clip-unresolved:${transitionFamily}`);
+    return;
+  }
+  expect(outcome.waitTypeTransition.key).toBe(`${transitionFamily}[0]`);
+  const followingWaitClip = outcome.playWaiting?.key === followingWaitKey ? outcome.playWaiting.clip : null;
+  expect([outcome.waitTypeTransition.clip, followingWaitClip]).toContain(outcome.activeClip);
 }
 
 test.describe("Power Strike cast in the sandbox from the shared native store", () => {
@@ -208,8 +222,8 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
     });
   }
 
-  for (const [handler, stopCommand] of nativeActionStopHandlers) {
-    test(`ends a Power Strike held at 0.5 s on ${handler} through NActionStop: no stage 2 sound, no shot effect, no clip-replaced gap, the ${handler} clip on channel 0 at 1440 x 900`, async ({ browser }) => {
+  for (const [handler, stopCommand, handlerClips] of nativeActionStopHandlers) {
+    test(`ends a Power Strike held at 0.5 s on ${handler} through NActionStop: no stage 2 sound, no shot effect, no clip-replaced gap, the ${handler} transition clip, its wait or its named gap on channel 0 at 1440 x 900`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, { viewport: desktopViewport }, async page => {
         const pageErrors = await openSandboxTab(page);
@@ -224,8 +238,8 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         const outcome = await nativeActionStopOutcome(page);
         expect(outcome.effectGaps).not.toContain(clipReplacedEffectGap);
         expect(outcome.firedSoundStages).not.toContain(2);
-        expect(outcome.activeClip).not.toBeNull();
         expect(outcome.activeClip).not.toBe(servedOneHandedSkillClip);
+        expectHandlerClipOrItsGapOnChannelZero(outcome, handlerClips);
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-native-action-stop-${handler}-1440x900.png`) });
         expect(pageErrors).toEqual([]);
       });

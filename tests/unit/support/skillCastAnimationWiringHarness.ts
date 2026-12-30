@@ -35,7 +35,6 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
   const play = vi.fn((_entityId: string, _clip: string, _request?: ActorClipPlayRequest): string | null => null);
   let clock: ActorClipClock | null = null;
   const wiring = wireSkillCastAnimation({
-    adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
     casterId: localPlayerId,
     casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()),
     casterEquipment: () => equipment,
@@ -44,6 +43,7 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
     ...sandboxCasterContext(),
     ...patch,
   });
+  const unfollowSkillCasts = wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } });
   const stages = () => {
     const schedule = wiring.inspection().schedule;
     return schedule?.status === "scheduled" ? schedule.transitions : [];
@@ -58,5 +58,5 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
     if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
     wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
   };
-  return { wiring, play, emit, listeners, stages, showClip, playClipFrame, passLastAniDues };
+  return { wiring, play, emit, listeners, unfollowSkillCasts, stages, showClip, playClipFrame, passLastAniDues };
 }

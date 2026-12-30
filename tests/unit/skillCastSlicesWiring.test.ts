@@ -31,7 +31,6 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     return null;
   });
   const context: SkillCastAnimationContext = {
-    adapter: { subscribe: listener => { listeners.push(listener); return () => undefined; } },
     casterId: localPlayerId,
     casterPackage: packageWithAnimationFamilies({ ...animationFamiliesDocument(servedMMagicCastReferences), section: "MMagic", weaponTypes: servedMMagicWeaponTypes }),
     casterEquipment: () => undefined,
@@ -41,6 +40,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     ...sandboxCasterContext(),
   };
   const wiring = wireSkillCastAnimation(context);
+  wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
   const runFor = (seconds: number) => {
     for (let elapsed = 0; elapsed < seconds; elapsed += frameSeconds) {

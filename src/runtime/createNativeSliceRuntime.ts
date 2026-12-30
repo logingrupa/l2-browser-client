@@ -182,7 +182,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => movement.release());
     const clipPreview = createNativeClipPreviewHub();
     let registry: EntityRegistry;
-    const skillCastAnimation = wireSkillCastAnimation({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
+    const skillCastAnimation = wireSkillCastAnimation({ casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
       casterEquipment: () => registry.entity(localPlayerId)?.equipment, casterTurn: movement.skillCastTurn(localPlayerId),
       casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear });
     boundaryReleases.push(() => skillCastAnimation.release());

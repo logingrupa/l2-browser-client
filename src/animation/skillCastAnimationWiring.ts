@@ -22,7 +22,6 @@ import { loadingSelectionDroppedAtNativeActionStopGap, skillCastNativeActionStop
 import { startSkillCastStages, type SkillCastStageRunner, type SkillCastStageTransition, type SkillCastStopReason } from "./skillCastStageRunner";
 
 export interface SkillCastAnimationContext {
-  readonly adapter: Pick<GameWorldAdapter, "subscribe">;
   readonly casterId: string;
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
@@ -78,6 +77,7 @@ export interface SkillCastAnimationWiring {
   releaseClock(): void;
   clockStep(frameSeconds: number): number;
   clockStopReached(): boolean;
+  followSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">): () => void;
   stopNativeAction(): void;
   release(): void;
 }
@@ -209,9 +209,6 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
       announce({ event, stagesUnavailable: reason });
     });
   };
-  const unsubscribe = context.adapter.subscribe(event => {
-    if (!released && event.type === "skill-cast" && event.casterId === context.casterId) present(event);
-  });
   return {
     inspection: () => ({ casts, played, ...latest, schedule: latestSchedule }),
     subscribeStages(listener) { stageListeners.add(listener); return () => { stageListeners.delete(listener); }; },
@@ -234,6 +231,9 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     releaseClock() { clockStop = null; },
     clockStep: frameSeconds => skillCastClockStep(clockStop, active, frameSeconds),
     clockStopReached: () => clockStop !== null && skillCastClockStopReached(clockStop, active),
+    followSkillCasts: adapter => adapter.subscribe(event => {
+      if (!released && event.type === "skill-cast" && event.casterId === context.casterId) present(event);
+    }),
     stopNativeAction() {
       if (released) return;
       stopActiveCast("native-action-stop");
@@ -241,7 +241,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     },
     release() {
       if (released) return;
-      released = true; clockStop = null; unsubscribe(); stageListeners.clear();
+      released = true; clockStop = null; stageListeners.clear();
       if (active !== null && !active.runner.ended) context.casterTurn.end();
     },
   };

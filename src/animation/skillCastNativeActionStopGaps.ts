@@ -1,5 +1,5 @@
 export const nativeActionStopEffectActorCleanupUntracedGap = "native-action-stop-effect-actor-cleanup-untraced";
-export const loadingSelectionDroppedAtNativeActionStopGap = "skill-cast-native-action-stop-loading-selection-dropped:InitSkillProcess-before-NActionStop";
+export const loadingSelectionDroppedAtNativeActionStopGap = "skill-cast-native-action-stop-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-NActionStop";
 
 export const skillCastNativeActionStopGaps = [
   "skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
