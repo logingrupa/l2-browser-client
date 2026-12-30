@@ -2,7 +2,7 @@ import type { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { createWebGPUEngine } from "./createWebGPUEngine";
 import type { Scene } from "@babylonjs/core/scene";
 import { isSceneSuspended } from "./renderSuspension";
-import type { SceneStartupProgress } from "../scene/guardSceneStartup";
+import type { SceneStartupProgress } from "../scene/sceneStartupProgress";
 import { getLoadingScreen } from "../ui/LoadingScreen";
 
 export class EngineHost {
@@ -18,8 +18,6 @@ export class EngineHost {
       loadingUIText: "Entering the world…",
       loadingUIBackgroundColor: "#202522",
       displayLoadingUI: () => loadingScreen?.show(),
-      // The file loader can hide its UI before material compilation finishes.
-      // App removes this panel only after the complete startup succeeds.
       hideLoadingUI: () => undefined,
     };
     this.engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));

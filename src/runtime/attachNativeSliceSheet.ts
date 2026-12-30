@@ -272,7 +272,7 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
   context.addRelease(() => events.abort());
   const tools = createNativeSliceSheetTools(sheet, registry, events.signal, context.addRelease);
   attachNativeSliceDebugSection(sections.debug, { scene: context.scene, camera: context.camera, registry: () => registry, playerProfile,
-    playerChoices: context.playerChoices, events: events.signal });
+    playerChoices: context.playerChoices });
   attachAssetInspector(sections.debug, context);
   const gaitVariables = (): VariableInfo[] => [
     { name: "movement.gait", value: () => adapter.locomotionMode, values: locomotionClips.walkClip ? "walk | run" : "run", source: "set-locomotion command → source walk/run clip", status: "native" },

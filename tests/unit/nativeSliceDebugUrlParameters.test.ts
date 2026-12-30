@@ -6,54 +6,33 @@ import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogF
 import type { EntityRegistry } from "../../src/entities/EntityRegistry";
 import type { DevSection } from "../../src/ui/devSheet/DevSheet";
 
-interface RecordedButton { label: string; testId: string; disabled: boolean; element: EventTarget }
-
 function debugSectionAt(href: string) {
-  const assign = vi.fn();
-  vi.stubGlobal("location", { href, search: new URL(href).search, assign });
-  const readoutTestIds: string[] = [], buttons: RecordedButton[] = [];
+  vi.stubGlobal("location", { href, search: new URL(href).search, assign: vi.fn() });
+  const readoutTestIds: string[] = [], buttonTestIds: string[] = [];
   const group = {
     readout(options: { testId: string }) { readoutTestIds.push(options.testId); },
-    button(options: { label: string; testId: string; disabled: boolean }) {
-      const element = new EventTarget();
-      buttons.push({ ...options, element });
-      return element;
-    },
+    button(options: { testId: string }) { buttonTestIds.push(options.testId); return new EventTarget(); },
   };
   const section = { group: () => group } as unknown as DevSection;
-  const events = new AbortController();
   attachNativeSliceDebugSection(section, {
     scene: {} as Scene, camera: {} as ArcRotateCamera, registry: () => ({}) as EntityRegistry,
     playerProfile: servedCharacterZeroPlayerProfile, playerChoices: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]),
-    events: events.signal,
   });
-  const button = (testId: string) => buttons.find(candidate => candidate.testId === testId)!;
-  return { assign, readoutTestIds, button };
+  return { readoutTestIds, buttonTestIds };
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("native debug URL parameters", () => {
-  it("offers authored and character readouts and no world parameter", () => {
+  it("offers the character readout and no authored or world parameter", () => {
     const { readoutTestIds } = debugSectionAt("http://127.0.0.1:5173/");
-    expect(readoutTestIds).toContain("native-debug-url-authored");
     expect(readoutTestIds).toContain("native-debug-url-character");
+    expect(readoutTestIds).not.toContain("native-debug-url-authored");
     expect(readoutTestIds).not.toContain("native-debug-url-world");
   });
 
-  it("opens the authored world on the native route while keeping the selected character", () => {
-    const { assign, button } = debugSectionAt("http://127.0.0.1:5173/?character=human-female-fighter");
-    expect(button("native-debug-open-source").disabled).toBe(true);
-    expect(button("native-debug-open-authored").disabled).toBe(false);
-    button("native-debug-open-authored").element.dispatchEvent(new Event("click"));
-    expect(assign).toHaveBeenCalledExactlyOnceWith("http://127.0.0.1:5173/?character=human-female-fighter&authored=1");
-  });
-
-  it("returns to the source world by dropping only authored and never writes a world parameter", () => {
-    const { assign, button } = debugSectionAt("http://127.0.0.1:5173/?authored=1");
-    expect(button("native-debug-open-authored").disabled).toBe(true);
-    button("native-debug-open-source").element.dispatchEvent(new Event("click"));
-    expect(assign).toHaveBeenCalledExactlyOnceWith("http://127.0.0.1:5173/");
-    expect(new URL(String(assign.mock.calls[0]![0])).searchParams.has("world")).toBe(false);
+  it("offers no world reload buttons", () => {
+    const { buttonTestIds } = debugSectionAt("http://127.0.0.1:5173/?character=human-female-fighter");
+    expect(buttonTestIds).toEqual([]);
   });
 });

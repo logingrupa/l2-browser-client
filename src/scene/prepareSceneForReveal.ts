@@ -1,7 +1,7 @@
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
-import type { SceneStartupProgress } from "./guardSceneStartup";
+import type { SceneStartupProgress } from "./sceneStartupProgress";
 
 type Progress = (progress: SceneStartupProgress) => void;
 interface Startup { required: Set<string>; tasks: Map<string, Promise<void>>; report?: Progress }
@@ -12,20 +12,13 @@ function startup(scene: Scene): Startup {
   return value;
 }
 
-/** The app declares required runtimes before the Editor attaches its scripts. */
 export function requireSceneStartup(scene: Scene, name: string): void { startup(scene).required.add(name); }
-export function isSceneStartupRequired(scene: Scene, name: string): boolean { return startup(scene).required.has(name); }
 export function reportSceneStartup(scene: Scene, progress: SceneStartupProgress): void { startup(scene).report?.(progress); }
 export function registerSceneStartup(scene: Scene, name: string, ready: Promise<void>): void {
   startup(scene).tasks.set(name, ready);
-  // A script may fail before the first render returns control to the app.
   void ready.catch(() => undefined);
 }
 
-/** Editor onStart runs on the first render, not when loadScene resolves. Render
- * concealed to activate scripts, await their actual asynchronous work, then
- * require a frame whose materials were ready both before and after drawing.
- * The host retains canvas dimensions and conceals the HUD until this resolves. */
 export async function prepareSceneForReveal(
   scene: Scene,
   startRendering: (onError: (error: unknown) => void) => () => void,
@@ -75,8 +68,6 @@ export async function prepareSceneForReveal(
     options.onProgress?.({ stage: "assets", detail: "Starting the world’s asset loaders…" });
     stopRendering = startRendering(fail);
     await Promise.race([firstFrame, failed]);
-    // Network and native assembly need no visible render loop. Avoid spending
-    // every frame drawing the large partial world while downloads are pending.
     stopRendering();
     for (const name of state.required) {
       if (!state.tasks.has(name)) throw new Error(`The required ${name} scene script did not start. Reload to try again.`);
@@ -84,8 +75,6 @@ export async function prepareSceneForReveal(
     await Promise.race([Promise.all(state.tasks.values()), failed]);
     if (failure) throw failure;
     options.onProgress?.({ stage: "graphics", detail: "Preparing terrain, character materials and the first complete frame…" });
-    // Register after runtime updates, so authored material overrides and camera
-    // setup have run before deciding whether this frame can be the first shown.
     beforeFrame = scene.onBeforeRenderObservable.add(() => { readyBeforeFrame = inspect(); });
     afterFrame = scene.onAfterRenderObservable.add(() => {
       if (readyBeforeFrame && inspect()) frameRendered(scene.getFrameId());

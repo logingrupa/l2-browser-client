@@ -38,10 +38,10 @@ describe("native slice runtime player profiles", () => {
     expect(runtimeBoundaryMocks.uis[0]!.adapter.speedProfile).toMatchObject({ isSourced: true, walkSourceUnitsPerSecond: 80, runSourceUnitsPerSecond: 115 });
   });
 
-  it.each(["query", "authored"])("uses the selected served female fighter through %s without male clip substitution", async selection => {
+  it.each(["query", "settings"])("uses the selected served female fighter through %s without male clip substitution", async selection => {
     await selectServedProfile(servedCharacterOnePlayerProfile, servedCharacterOneModel);
-    Object.assign(window, { location: { search: selection === "query" ? "?authored=1&character=character-1" : "" } });
-    stops.push(await startRuntime({ ...baseRuntimeSettings, playerProfileId: selection === "authored" ? servedCharacterOnePlayerProfile.id : servedCharacterZeroPlayerProfile.id },
+    Object.assign(window, { location: { search: selection === "query" ? "?character=character-1" : "" } });
+    stops.push(await startRuntime({ ...baseRuntimeSettings, playerProfileId: selection === "settings" ? servedCharacterOnePlayerProfile.id : servedCharacterZeroPlayerProfile.id },
       new AbortController().signal));
     expect(runtimeBoundaryMocks.load.mock.calls[0]![1]).toBe(servedCharacterOnePlayerProfile.id);
     const profiles = runtimeBoundaryMocks.factory.mock.calls[0]![0], actor = profiles.get("native-player:character-1");

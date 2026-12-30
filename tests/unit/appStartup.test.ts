@@ -42,7 +42,7 @@ describe("application asynchronous graphics startup", () => {
     const graphics = deferred<ReturnType<typeof makeHost>>(), frame = deferred<number>(), preparing = deferred<void>();
     const host = makeHost(), scene = { dispose: vi.fn() };
     boundary.create.mockReturnValue(graphics.promise);
-    boundary.load.mockResolvedValue(scene);
+    boundary.load.mockReturnValue(scene);
     boundary.reveal.mockImplementation(() => { preparing.resolve(); return frame.promise; });
 
     const startup = app.init();
@@ -51,7 +51,7 @@ describe("application asynchronous graphics startup", () => {
     expect(body.dataset.worldState).toBe("loading");
     graphics.resolve(host);
     await preparing.promise;
-    expect(boundary.load).toHaveBeenCalledExactlyOnceWith(host.engine, expect.any(Function));
+    expect(boundary.load).toHaveBeenCalledExactlyOnceWith(host.engine);
     expect(loading.remove).not.toHaveBeenCalled();
     expect(interfaceRoot.removeAttribute).not.toHaveBeenCalled();
     expect(canvas.dataset.readyFrame).toBeUndefined();
@@ -104,7 +104,7 @@ describe("application asynchronous graphics startup", () => {
   it("releases initialized graphics after a scene load failure without revealing a partial world", async () => {
     const host = makeHost(), failure = new Error("World download failed");
     boundary.create.mockResolvedValue(host);
-    boundary.load.mockRejectedValue(failure);
+    boundary.load.mockImplementation(() => { throw failure; });
     await expect(app.init()).rejects.toBe(failure);
     app.dispose(); app.dispose();
     expect(host.dispose).toHaveBeenCalledOnce();
@@ -126,7 +126,7 @@ describe("Babylon Inspector query flag", () => {
     vi.stubGlobal("document", { body, getElementById: (id: string) => id === "canvas" ? canvas : null });
     vi.stubGlobal("window", { location });
     boundary.create.mockResolvedValue(makeHost());
-    boundary.load.mockResolvedValue(scene);
+    boundary.load.mockReturnValue(scene);
     boundary.reveal.mockResolvedValue(3);
     app = new App();
   });

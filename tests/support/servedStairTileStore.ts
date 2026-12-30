@@ -1,25 +1,14 @@
 import { vi } from "vitest";
-import {
-  collisionChunkFixtureArrays, collisionTileFixtureArrays, flatCollisionTerrainArrays, replaceFixtureArray, storedCollisionResource,
-} from "./nativeTileCollisionFixture";
+import { collisionTileFixtureArrays, flatCollisionTerrainArrays, storedCollisionResource } from "./nativeTileCollisionFixture";
 import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "./nativeTileFixtureStore";
 import type { TypedPayloadFixtureArray } from "./typedPayloadFixture";
 
 type Document = Record<string, unknown>;
 
-export type ServedChunkCollision = "absent" | "without-terrain" | "with-terrain" | "flat-terrain-on-sector-rule";
+export type ServedChunkCollision = "absent" | "flat-terrain-on-sector-rule";
 
-const terrainArrayNames = ["TERR.location", "TERR.terrainScale", "TERR.heightmapSize", "TERR.vertexRectangle", "TERR.heights", "TERR.quadVisibility", "TERR.edgeTurn",
-  "TERR.lastColumnEdgeTurn", "TERR.lastRowEdgeTurn"];
 const stairArchiveSha256 = "a".repeat(64);
 const firstStairExportIndex = 920, firstStairActorNumber = 1908;
-
-const collisionArraysWithoutTerrain = () =>
-  terrainArrayNames.reduce((arrays, name) => replaceFixtureArray(arrays, name, []), collisionChunkFixtureArrays());
-
-const chunkCollisionArrays: Readonly<Record<Exclude<ServedChunkCollision, "absent">, () => TypedPayloadFixtureArray[]>> = {
-  "without-terrain": collisionArraysWithoutTerrain, "with-terrain": collisionChunkFixtureArrays, "flat-terrain-on-sector-rule": flatCollisionTerrainArrays,
-};
 
 function stairModel(row: number): Document {
   const exportIndex = firstStairExportIndex + row, sourceActor = `${fixtureTileId}.StaticMeshActor${firstStairActorNumber + row}`;
@@ -33,7 +22,7 @@ export function servedStairPlacementIds(chunkCount: number): Map<number, string>
     [firstStairExportIndex + row, `interlude:${fixtureTileId}.StaticMeshActor${firstStairActorNumber + row}`] as const));
 }
 
-export function serveStairTileStore(chunkCollisions: readonly ServedChunkCollision[], { pinsTileCollision = true } = {}) {
+export function serveStairTileStore(chunkCollisions: readonly ServedChunkCollision[]) {
   const responses = new Map<string, Uint8Array<ArrayBuffer>>();
   const storeCollision = (folder: string, arrays: readonly TypedPayloadFixtureArray[]) => {
     const stored = storedCollisionResource(folder, arrays);
@@ -47,7 +36,7 @@ export function serveStairTileStore(chunkCollisions: readonly ServedChunkCollisi
     chunk.sectorRange = { firstColumn: 0, lastColumn: 0, firstRow: row * 4, lastRow: row * 4 };
     chunk.models = [stairModel(row)];
     if (collision !== "absent") {
-      const stored = storeCollision("native-tile-chunk-collision", chunkCollisionArrays[collision]());
+      const stored = storeCollision("native-tile-chunk-collision", flatCollisionTerrainArrays());
       chunk.collision = { resource: stored.resource, sha256: stored.sha256 };
       chunk.gaps = (chunk.gaps as Document[]).filter(gap => gap.step !== "collision");
     }
@@ -58,10 +47,8 @@ export function serveStairTileStore(chunkCollisions: readonly ServedChunkCollisi
   const tileCollision = storeCollision("native-tile-collision", collisionTileFixtureArrays());
   const tile = decodeJsonDocument(fixture.tile.bytes);
   tile.chunks = chunkRecords;
-  if (pinsTileCollision) {
-    tile.resources = [{ kind: "native-tile-collision", manifest: tileCollision.resource, manifestSha256: tileCollision.sha256, manifestBytes: tileCollision.bytes }];
-    tile.gaps = (tile.gaps as Document[]).filter(gap => gap.step !== "collision");
-  }
+  tile.resources = [{ kind: "native-tile-collision", manifest: tileCollision.resource, manifestSha256: tileCollision.sha256, manifestBytes: tileCollision.bytes }];
+  tile.gaps = (tile.gaps as Document[]).filter(gap => gap.step !== "collision");
   const tileBytes = jsonBytes(tile), tileSha256 = sha256Hex(tileBytes), tilePath = `/l2/tiles/${tileSha256}/tile.json`;
   responses.set(tilePath, tileBytes);
   responses.set("/l2/catalog.json", jsonBytes({ schemaVersion: 1, models: [],

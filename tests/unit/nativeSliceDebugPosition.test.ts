@@ -19,7 +19,6 @@ function debugReadoutsFor(localPlayerPosition: { x: number; y: number; z: number
   attachNativeSliceDebugSection({ group: () => group } as unknown as DevSection, {
     scene: {} as Scene, camera: {} as ArcRotateCamera, registry: () => ({ localPlayerPosition }) as unknown as EntityRegistry,
     playerProfile: servedCharacterZeroPlayerProfile, playerChoices: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]),
-    events: new AbortController().signal,
   });
   return readouts;
 }

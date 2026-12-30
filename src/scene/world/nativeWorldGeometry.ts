@@ -70,10 +70,7 @@ export function nativeMeshBounds(meshes: readonly AbstractMesh[]) {
   if (![...minimum.asArray(), ...maximum.asArray()].every(Number.isFinite)) throw new Error("Native section has no finite geometry bounds.");
   return { minimum, maximum };
 }
-type NativeSectionWindow =
-  | { readonly basis: "hand-chosen-presentation-window"; readonly status: "unresolved" }
-  | { readonly basis: "terrain-info-chunk-plan"; readonly status: "source-derived" };
-export const handChosenPresentationWindow: NativeSectionWindow = Object.freeze({ basis: "hand-chosen-presentation-window", status: "unresolved" });
+type NativeSectionWindow = { readonly basis: "terrain-info-chunk-plan"; readonly status: "source-derived" };
 const terrainInfoChunkPlanWindow: NativeSectionWindow = Object.freeze({ basis: "terrain-info-chunk-plan", status: "source-derived" });
 
 interface NativeTileSceneInspectionInput {

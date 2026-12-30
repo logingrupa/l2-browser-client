@@ -22,6 +22,5 @@ How a done claim is proved and where the evidence lives. No part has passed the 
 ## Pointers
 
 - Terrain GPU check: `pnpm exec playwright test --config playwright.terrain.config.ts`. Output and `REPORT.md` (44/44 GPU cases on the GTX 1060): `artifacts/native-parity/research/terrain-uv-reference-20261106/`.
-- Optional Editor-path tests that gate nothing: [EDITOR_VIEWER.md](EDITOR_VIEWER.md).
 - Local, ignored evidence: `artifacts/native-parity/`, `artifacts/native-client-audit/`, `artifacts/private-preview/` ([PRIVATE_PREVIEW.md](PRIVATE_PREVIEW.md)); failure traces in `test-results/`.
 - World rebuild and collision gaps: [NATIVE_WORLD.md](NATIVE_WORLD.md).

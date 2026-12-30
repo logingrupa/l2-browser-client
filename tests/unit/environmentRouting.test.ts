@@ -3,7 +3,6 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { createNativeSliceRuntime } from "../../src/runtime/createNativeSliceRuntime";
 import { loadEnvironment } from "../../src/scene/loadEnvironment";
-import { isSceneStartupRequired } from "../../src/scene/prepareSceneForReveal";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
 import { catalogNativeSliceWorldSource } from "../../src/runtime/nativeSliceWorldSource";
 
@@ -28,7 +27,7 @@ describe("environment routing", () => {
   it("builds the scene in code from the saved values and starts the runtime through the readiness barrier", async () => {
     const stopRuntime = vi.fn();
     boundary.startRuntime.mockResolvedValue(stopRuntime);
-    const scene = await loadEnvironment(engine);
+    const scene = loadEnvironment(engine);
     const camera = scene.activeCamera;
     expect(camera).toBeInstanceOf(ArcRotateCamera);
     expect(camera?.name).toBe("World camera");
@@ -38,7 +37,6 @@ describe("environment routing", () => {
     expect([scene.fogEnabled, scene.fogMode]).toEqual([false, 0]);
     expect(scene.useRightHandedSystem).toBe(true);
     expect(document.title).toBe("Native asset slice · L2 Browser Client");
-    expect(isSceneStartupRequired(scene, "native-world")).toBe(true);
     expect(boundary.startRuntime).toHaveBeenCalledTimes(1);
     const [runtimeScene, runtimeCamera, settings, signal, options] = boundary.startRuntime.mock.calls[0]!;
     expect(runtimeScene).toBe(scene);
@@ -59,7 +57,7 @@ describe("environment routing", () => {
   it("stops a runtime that finishes starting after the scene was disposed", async () => {
     let finishStartup!: (stop: () => void) => void;
     boundary.startRuntime.mockReturnValue(new Promise(resolve => { finishStartup = resolve; }));
-    const scene = await loadEnvironment(engine);
+    const scene = loadEnvironment(engine);
     scene.dispose();
     const lateStop = vi.fn();
     finishStartup(lateStop);
@@ -67,13 +65,12 @@ describe("environment routing", () => {
     expect(lateStop).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["?authored=0", "?character=human-female-fighter", "?world=interlude", "?world=courtyard"])("opens the code-built native sandbox for search %j", async search => {
+  it.each(["?character=human-female-fighter", "?world=interlude", "?world=courtyard"])("opens the code-built native sandbox for search %j", search => {
     window.location.search = search;
     boundary.startRuntime.mockResolvedValue(vi.fn());
-    const scene = await loadEnvironment(engine);
+    const scene = loadEnvironment(engine);
     expect(scene.activeCamera?.name).toBe("World camera");
     expect((scene.activeCamera as ArcRotateCamera).alpha).toBe(nativeSandboxPresentation.camera.alpha);
-    expect(isSceneStartupRequired(scene, "native-world")).toBe(true);
     expect(boundary.startRuntime).toHaveBeenCalledTimes(1);
     scene.dispose();
   });

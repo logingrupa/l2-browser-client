@@ -11,7 +11,7 @@ function longestCompletionGapMilliseconds(completions: readonly number[]): numbe
   return ordered.slice(1).reduce((longest, completion, index) => Math.max(longest, completion - ordered[index]!), 0);
 }
 
-test(`dev cold start of the ${nativeSandboxRoute.name} route requests no Editor tools`, async ({ page }, testInfo) => {
+test(`dev cold start of the ${nativeSandboxRoute.name} route reaches ready within the budget with no failed request`, async ({ page }, testInfo) => {
   test.setTimeout(readyBudgetMilliseconds + 60_000);
   const requestedAt = new Map<Request, number>();
   const completedRequests: Promise<CompletedRequest>[] = [];
@@ -28,7 +28,6 @@ test(`dev cold start of the ${nativeSandboxRoute.name} route requests no Editor 
   const readyAtMilliseconds = await page.locator('body[data-world-state="ready"]').waitFor({ timeout: readyBudgetMilliseconds })
     .then(() => Date.now(), () => null);
   const completed = await Promise.all(completedRequests);
-  const requestedUrls = [...requestedAt.keys()].map(request => request.url());
   const scripts = completed.filter(request => request.resourceType === "script");
   const firstRuntimeModuleRequest = [...requestedAt.entries()]
     .filter(([request]) => new URL(request.url()).pathname.startsWith("/src/runtime/"))
@@ -44,7 +43,6 @@ test(`dev cold start of the ${nativeSandboxRoute.name} route requests no Editor 
     longestCompletionGapMilliseconds: longestCompletionGapMilliseconds(completed.map(request => request.completedAtMilliseconds)),
     millisecondsToReady: readyAtMilliseconds === null ? null : readyAtMilliseconds - navigationStartedAtMilliseconds,
     readyBudgetMilliseconds,
-    editorToolsRequestCount: requestedUrls.filter(url => url.includes("babylonjs-editor-tools")).length,
     failedRequests,
   };
   const measurementPath = testInfo.outputPath(`dev-startup-${nativeSandboxRoute.name}.json`);
@@ -52,5 +50,4 @@ test(`dev cold start of the ${nativeSandboxRoute.name} route requests no Editor 
   await testInfo.attach(`dev-startup-${nativeSandboxRoute.name}`, { path: measurementPath, contentType: "application/json" });
   expect(measurement.millisecondsToReady, "the world reached data-world-state=ready within the budget").not.toBeNull();
   expect(measurement.failedRequests).toEqual([]);
-  expect(measurement.editorToolsRequestCount).toBe(0);
 });
