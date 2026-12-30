@@ -82,13 +82,13 @@ def unresolved_effect_agent(reference):
 
 class SkillEffectAgents:
     def __init__(self, packages, class_scripts, work_root, agent_class_objects):
-        self.packages, self.class_scripts, self.work_root = packages, class_scripts, work_root
+        self.packages = packages
         self.flying_time_by_class = {class_object: class_flying_time(class_object, work_root, class_scripts)
                                      for class_object in agent_class_objects}
 
     def class_flying_time(self, class_object):
         if class_object not in self.flying_time_by_class:
-            self.flying_time_by_class[class_object] = class_flying_time(class_object, self.work_root, self.class_scripts)
+            raise SkillAgentFlyingTimeError(f'{class_object} was not read before the skill workers started')
         return self.flying_time_by_class[class_object]
 
     def effect_agent(self, reference):

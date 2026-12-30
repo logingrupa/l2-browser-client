@@ -61,14 +61,14 @@ class SkillAgentFlyingTimeTests(unittest.TestCase):
         self.class_scripts = CountingClassScripts(SYNTHETIC_CLASS_SCRIPTS)
         self.work_root = scratch_work_root(self, 'skill-agent-flying-time-')
 
-    def effect_agents(self, agents_by_reference, agent_class_objects=()):
+    def effect_agents(self, agents_by_reference, agent_class_objects):
         return SkillEffectAgents(SyntheticSkillAgentPackages(agents_by_reference), self.class_scripts, self.work_root, agent_class_objects)
 
     def flying_time_of(self, agent):
-        return self.effect_agents({AGENT_REFERENCE: agent}).effect_agent(AGENT_REFERENCE)['flyingTime']
+        return self.effect_agents({AGENT_REFERENCE: agent}, (agent.class_object,)).effect_agent(AGENT_REFERENCE)['flyingTime']
 
     def test_an_authored_float_tag_serves_its_seconds_without_reading_the_class(self):
-        agents = self.effect_agents({AGENT_REFERENCE: tagged_agent(AGENT_REFERENCE, float_tag('FlyingTime', 0.25))})
+        agents = self.effect_agents({AGENT_REFERENCE: tagged_agent(AGENT_REFERENCE, float_tag('FlyingTime', 0.25))}, ())
         self.assertEqual(agents.effect_agent(AGENT_REFERENCE),
                          expected_effect_agent(AGENT_REFERENCE, EXACT_QUALIFIED_RESOLUTION, {'status': 'authored', 'seconds': 0.25}))
         self.assertEqual(self.class_scripts.decompiled_classes, [])
@@ -129,9 +129,15 @@ class SkillAgentFlyingTimeTests(unittest.TestCase):
         self.assertEqual(dict(self.class_scripts.identity_reads), reads_after_setup)
         self.assertEqual(self.class_scripts.decompiled_classes, [SYNTHETIC_AGENT_CLASS_OBJECT, DECLARED_BASE_CLASS])
 
+    def test_an_agent_class_not_read_when_the_agents_are_set_up_is_refused_without_reading_it(self):
+        agents = self.effect_agents({AGENT_REFERENCE: untagged_agent(AGENT_REFERENCE, SYNTHETIC_AGENT_CLASS_OBJECT)}, ())
+        with self.assertRaisesRegex(SkillAgentFlyingTimeError, f'^{SYNTHETIC_AGENT_CLASS_OBJECT} was not read before the skill workers started$'):
+            agents.effect_agent(AGENT_REFERENCE)
+        self.assertEqual(self.class_scripts.decompiled_classes, [])
+
     def test_a_leaf_only_resolution_is_not_exact_qualified_and_a_refused_resolution_is_unresolved(self):
         leaf_agent = SyntheticSkillAgent(exported_object_name(AGENT_REFERENCE), (float_tag('FlyingTime', 0.25),), resolution=LEAF_REFERENCE_RESOLUTION)
-        agents = self.effect_agents({AGENT_REFERENCE: leaf_agent})
+        agents = self.effect_agents({AGENT_REFERENCE: leaf_agent}, ())
         self.assertEqual(agents.effect_agent(AGENT_REFERENCE), expected_effect_agent(
             AGENT_REFERENCE, LEAF_REFERENCE_RESOLUTION, {'status': 'absent', 'reason': f'skill-effect-agent-not-exact-qualified:{AGENT_REFERENCE}'}))
         self.assertEqual(agents.effect_agent(SECOND_AGENT_REFERENCE), expected_effect_agent(

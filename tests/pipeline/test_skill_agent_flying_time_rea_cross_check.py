@@ -10,8 +10,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from actors.skill_agent_flying_time import (AUTHORED_FLYING_TIME_STATUS, EXACT_QUALIFIED_RESOLUTION, SKILL_AGENT_CLASS_NAME,
-                                            SKILL_AGENT_CLASS_OBJECT, SkillEffectAgents)
+from actors.skill_agent_flying_time import (AUTHORED_FLYING_TIME_STATUS, EXACT_QUALIFIED_RESOLUTION, FLYING_TIME_UE_ZERO_REASON_PREFIX,
+                                            SKILL_AGENT_CLASS_NAME, SKILL_AGENT_CLASS_OBJECT, SkillEffectAgents)
 from native_assets_lib.class_defaults import ReferenceClientClassScripts
 from native_catalog.unreal_class_sources import UELIB
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
@@ -51,7 +51,8 @@ class SkillAgentFlyingTimeReaCrossCheckTests(unittest.TestCase):
         self.assertEqual(len(authored), REA_AUTHORED_AGENT_COUNT)
         self.assertEqual(authored_agent_flying_times_sha256(authored), REA_AUTHORED_AGENT_FLYING_TIMES_SHA256)
         unauthored = [agent['flyingTime'] for name, agent in served.items() if name not in authored]
-        self.assertEqual(unauthored, [agents.class_flying_time(SKILL_AGENT_CLASS_OBJECT)] * len(unauthored))
+        self.assertEqual(unauthored, [{'status': 'absent', 'reason': FLYING_TIME_UE_ZERO_REASON_PREFIX + SKILL_AGENT_CLASS_OBJECT}]
+                         * (REA_SKILL_AGENT_COUNT - REA_AUTHORED_AGENT_COUNT))
 
 
 if __name__ == '__main__':
