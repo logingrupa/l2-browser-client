@@ -3,14 +3,14 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world/nativeFlameGraphContract";
 import { baseRuntimeSettings, runtimeBoundaryMocks, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
-import { registerFlamePresentationWorldCases, sourceSectionTestWorld } from "../support/nativeSliceRuntimeWorldCases";
+import { registerFlamePresentationWorldCases } from "../support/nativeSliceRuntimeWorldCases";
 import { describe, expect, it, vi } from "vitest";
 
 describe("native slice runtime flame presentation", () => {
   const harness = useNativeSliceRuntimeHarness();
   const { stops, startRuntime, mockSourceSectionWithRealTerrain, presentationFixture } = harness;
 
-  registerFlamePresentationWorldCases(harness, sourceSectionTestWorld(harness));
+  registerFlamePresentationWorldCases(harness);
 
   it("keeps a valid world and the previous replay time after rejected seeks", async () => {
     mockSourceSectionWithRealTerrain(); const { owner } = presentationFixture();
@@ -37,6 +37,16 @@ describe("native slice runtime flame presentation", () => {
     expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeFlames: null, flameFailure: "Shader update failed", worldFailure: null, nativeTerrain: "source-section-loaded" });
     expect(elements.find(element => element.id === "native-flame-status")).toMatchObject({ hidden: false, textContent: "Shader update failed World and saved materials retained." });
     const calls = owner.update.mock.calls.length; harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene); expect(owner.update).toHaveBeenCalledTimes(calls);
+  });
+
+  it("keeps the world location label on the unverified debug match after a flame failure", async () => {
+    mockSourceSectionWithRealTerrain(); const { owner, inspection } = presentationFixture();
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    const label = runtimeBoundaryMocks.worldInterfaceRootElements.get(".world-location > span")!;
+    expect(label.textContent).toBe("Debug match unverified");
+    owner.update.mockImplementationOnce(() => { inspection.status = "failed"; inspection.failure = "Shader update failed"; });
+    expect(() => window.__nativeSlice!.setFlameReplay!({ textureSeconds: 12, fadeSeconds: 30 })).toThrow("Shader update failed");
+    expect(label.textContent).toBe("Debug match unverified");
   });
 
   it("releases a not-present presentation and omits its replay diagnostics", async () => {
@@ -67,7 +77,7 @@ describe("native slice runtime flame presentation", () => {
     const flameMesh = MeshBuilder.CreateBox("flame-box", { size: 1 }, harness.scene);
     flameMesh.parent = flameRoot;
     runtimeBoundaryMocks.section.mockResolvedValueOnce({
-      manifest: { kind: "native-tile-runtime", tileId: "20_20", terrain: { sha256: "a".repeat(64) }, unsupportedRuntimeMaterials: [], models: [], placements: [] },
+      manifest: { kind: "native-tile-runtime", tileId: "20_20", terrain: { sha256: "a".repeat(64) }, models: [], placements: [] },
       terrainMeshes: [ground], spawnCandidate: new Vector3(190, -43, 798),
       minimum: new Vector3(180, -45, 790), maximum: new Vector3(200, -40, 810),
       manifestSha256: "a".repeat(64),

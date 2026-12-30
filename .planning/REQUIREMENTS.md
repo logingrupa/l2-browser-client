@@ -132,7 +132,7 @@ Source intel: `.planning/intel/requirements.md`, `constraints.md`, `decisions.md
 ## Superseded
 
 - REQ-work-order-v2-depth-first (human slice and 20_20 first): rejected by DEC-OWN-1; its open items are POL-03, POL-02 and ACT-01.
-- EDIT-01 (per-tile Babylon.js Editor scenes with an Editor 5.5.3 round trip) and PRODUCT.md "Static environment stays editable in Babylon.js Editor": superseded by DEC-OWN-8; optional viewer work is VIEW-01.
+- EDIT-01 (per-tile Babylon.js Editor scenes with an Editor 5.5.3 round trip) and PRODUCT.md "Static environment stays editable in Babylon.js Editor": superseded by DEC-OWN-8; optional viewer work is VIEW-01. Retired by DEC-OWN-14.
 - REQ-phase1-foundation: delivered (commit `3b16f1c3`); REQ-phase1-scope-boundary: history, partly superseded by PORT_SCOPE.
 - REQ-work-order-v1-breadth-first: realised as the phase order in ROADMAP.md, not a separate requirement.
 

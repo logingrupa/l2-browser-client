@@ -4,15 +4,14 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { SceneStartupProgress } from "./sceneStartupProgress";
 
 type Progress = (progress: SceneStartupProgress) => void;
-interface Startup { required: Set<string>; tasks: Map<string, Promise<void>>; report?: Progress }
+interface Startup { tasks: Map<string, Promise<void>>; report?: Progress }
 const startups = new WeakMap<Scene, Startup>();
 function startup(scene: Scene): Startup {
   let value = startups.get(scene);
-  if (!value) { value = { required: new Set(), tasks: new Map() }; startups.set(scene, value); }
+  if (!value) { value = { tasks: new Map() }; startups.set(scene, value); }
   return value;
 }
 
-export function requireSceneStartup(scene: Scene, name: string): void { startup(scene).required.add(name); }
 export function reportSceneStartup(scene: Scene, progress: SceneStartupProgress): void { startup(scene).report?.(progress); }
 export function registerSceneStartup(scene: Scene, name: string, ready: Promise<void>): void {
   startup(scene).tasks.set(name, ready);
@@ -69,9 +68,6 @@ export async function prepareSceneForReveal(
     stopRendering = startRendering(fail);
     await Promise.race([firstFrame, failed]);
     stopRendering();
-    for (const name of state.required) {
-      if (!state.tasks.has(name)) throw new Error(`The required ${name} scene script did not start. Reload to try again.`);
-    }
     await Promise.race([Promise.all(state.tasks.values()), failed]);
     if (failure) throw failure;
     options.onProgress?.({ stage: "graphics", detail: "Preparing terrain, character materials and the first complete frame…" });

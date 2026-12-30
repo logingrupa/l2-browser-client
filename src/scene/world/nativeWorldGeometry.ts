@@ -6,7 +6,6 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
 import { decodeUtf8Json } from "../../assets/native/decodeUtf8Json";
-import type { NativeSectionManifest } from "./nativeSectionManifest";
 import type { UnsupportedRuntimeMaterial } from "./nativeTileSectionViewFields";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import type { StreamedResidencyInspection, StreamedTileInspection } from "./streamNativeTileChunks";
@@ -23,7 +22,7 @@ import type { StaticPlacementIdOfExport } from "./nativeTileStaticPlacements";
 import type { NativeMaterialUniforms } from "../../materials/ue2/babylon/material";
 
 export interface NativeSection {
-  readonly manifest: NativeSectionManifest | NativeTileSectionView;
+  readonly manifest: NativeTileSectionView;
   readonly manifestSha256: string;
   readonly terrainMeshes: readonly AbstractMesh[];
   readonly supportMeshes?: readonly AbstractMesh[];

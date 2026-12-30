@@ -14,12 +14,6 @@ describe("native world location titles", () => {
     }
   });
 
-  it("titles the authored section manifest, which names no tile, as authored", () => {
-    const titles = nativeWorldLocationTitles(loadedSection({ kind: "native-map-section-runtime" }));
-    expect([titles.heading, titles.sheetTitle]).toEqual(["Authored native world section", "Authored native world section"]);
-    expect(titles.heading).not.toMatch(/\d{2}_\d{2}/);
-  });
-
   it("titles the asset slice when no world section loaded", () => {
     expect(nativeWorldLocationTitles(null)).toMatchObject({ heading: "Native asset slice", sheetTitle: "Native asset slice" });
   });

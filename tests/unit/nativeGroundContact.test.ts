@@ -9,12 +9,18 @@ import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { inspectNativeGroundContact } from "../../src/scene/world/nativeGroundContact";
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
-import type { NativeSectionManifest } from "../../src/scene/world/nativeSectionManifest";
+import type { NativeTileSectionView } from "../../src/scene/world/loadNativeTileChunks";
+import type { NativeTileChunkPlacement } from "../../src/scene/world/nativeTileChunkManifest";
+import type { NativeTileBspRecord, NativeTileSectionViewModel } from "../../src/scene/world/nativeTileSectionViewFields";
 import type { WorldGroundContact } from "../../src/world/WorldNavigation";
 
 const scenes: Scene[] = [];
 afterEach(() => { vi.restoreAllMocks(); for (const scene of scenes.splice(0)) { const engine = scene.getEngine(); scene.dispose(); engine.dispose(); } });
-const resource = (file: string) => ({ file, sha256: "a".repeat(64), bytes: 100 });
+interface InspectedTileView extends Pick<NativeTileSectionView, "kind" | "tileId" | "terrain"> {
+  models: Pick<NativeTileSectionViewModel, "id" | "archive" | "archiveSha256">[];
+  placements: Pick<NativeTileChunkPlacement, "id" | "modelId" | "sourceMesh" | "matrix">[];
+  bsp: NativeTileBspRecord[];
+}
 function fixture() {
   const scene = new Scene(new NullEngine()); scenes.push(scene);
   const mesh = new Mesh("support", scene);
@@ -22,8 +28,8 @@ function fixture() {
   mesh.setIndices([0, 2, 1, 1, 2, 3]);
   const material = new StandardMaterial("authored stone", scene); mesh.material = material;
   material.metadata = { gltf: { extras: { nativeSourceReference: "Source.Stone", nativeSectionIndex: 0 } } };
-  const manifest: NativeSectionManifest = { schemaVersion: 1, kind: "native-map-section-runtime", resourceRoots: { terrain: "../map-section", models: "../map-section-models" },
-    terrain: { ...resource("terrain.glb"), materialStatus: "source" }, models: [], placements: [], support: "section-products-ready-for-runtime-validation", errors: [], gaps: [] };
+  const manifest: InspectedTileView = { kind: "native-tile-runtime", tileId: "20_20", terrain: { file: "terrain.glb", sha256: "a".repeat(64), bytes: 100 },
+    models: [], placements: [], bsp: [] };
   const terrainMeshes: Mesh[] = [];
   const section = { manifest, manifestSha256: "b".repeat(64), terrainMeshes, minimum: Vector3.Zero(), maximum: Vector3.One(), spawnCandidate: null } as unknown as NativeSection;
   return { scene, mesh, material, manifest, section, terrainMeshes };
@@ -33,10 +39,10 @@ function contact(mesh: Mesh, offsets = Array(9).fill(0) as number[]): WorldGroun
     samples: offsets.map((indexOffset, i) => ({ meshId: mesh.id, meshUniqueId: mesh.uniqueId, meshName: mesh.name, indexOffset, triangleIndex: indexOffset / 3,
       position: { x: i / 100, y: 0, z: .2 } })) };
 }
-function addPlacement(scene: Scene, manifest: NativeSectionManifest, id: string) {
+function addPlacement(scene: Scene, manifest: InspectedTileView, id: string) {
   const modelId = "interlude:Source.Building";
-  if (!manifest.models.length) manifest.models.push({ id: modelId, sourceObject: "Source.Building", model: resource("building/model.glb"), archive: resource("building/asset.l2asset") });
-  const placement = { id, modelId, sourceMesh: "Source.Building", matrix: [...Matrix.Translation(1, 2, 3).asArray()], materialOverrides: [] };
+  if (!manifest.models.length) manifest.models.push({ id: modelId, archive: "building/asset.l2asset", archiveSha256: "a".repeat(64) });
+  const placement = { id, modelId, sourceMesh: "Source.Building", matrix: [...Matrix.Translation(1, 2, 3).asArray()] };
   manifest.placements.push(placement);
   const root = new TransformNode(id, scene); root.metadata = { nativePlacement: structuredClone(placement) };
   return root;
@@ -150,27 +156,22 @@ describe("accepted native-world support inspection", () => {
 
   it("joins exact BSP resource records but does not qualify local indices as native polygons", () => {
     const { scene, mesh, section, manifest } = fixture();
-    const bsp = { id: "source-bsp", sourceModel: "20_20.Model798", sourceBrush: "20_20.Brush7", sourceMapSha256: "c".repeat(64),
-      model: resource("bsp-floor.glb"), source: resource("bsp-floor.json"), supportPlacementIds: ["building"] };
-    manifest.bsp = [bsp]; mesh.metadata = { nativeBsp: structuredClone(bsp) };
+    const bsp = { id: "20_20/chunk-0-0", tileId: "20_20", chunkId: "chunk-0-0", resource: "bsp/chunk-0-0.glb", sha256: "c".repeat(64) };
+    manifest.bsp.push(bsp); mesh.metadata = { nativeBsp: structuredClone(bsp) };
     const result = inspectNativeGroundContact(scene, contact(mesh), section);
     expect(firstSource(result)).toMatchObject({ status: "metadata-linked", kind: "bsp", manifestRecord: bsp }); expect(result.nativeTopologyVerified).toBe(false);
-    mesh.metadata.nativeBsp.sourceMapSha256 = "d".repeat(64);
+    mesh.metadata.nativeBsp.sha256 = "d".repeat(64);
     expect(firstSource(inspectNativeGroundContact(scene, contact(mesh), section)).reason).toBe("source-resource-record-differs");
   });
 
-  it("keeps primary terrain and an exact patch linked to their separate resources", () => {
+  it("links primary terrain to the tile terrain resource only while it is the current tile terrain", () => {
     const { scene, mesh, section, manifest, terrainMeshes } = fixture(); terrainMeshes.push(mesh);
     mesh.metadata = { worldTerrain: true, gltf: { extras: { nativeObject: "20_20.TerrainInfo0", nativeSectorObjects: ["20_20.Sector0"] } } };
     const primary = inspectNativeGroundContact(scene, contact(mesh), section);
     expect(firstSource(primary)).toMatchObject({ status: "metadata-linked", kind: "primary-terrain", manifestRecord: manifest.terrain });
-    const patch = { id: "patch", sourceTerrain: "20_20.TerrainInfo0", sourceSector: "20_20.TerrainInfo0.TerrainSector247", sourceMapSha256: "c".repeat(64),
-      gridBounds: [112, 240, 128, 255] as [number, number, number, number], model: resource("terrain247.glb"), source: resource("terrain247.json") };
-    manifest.terrainPatches = [patch]; mesh.metadata.nativeTerrainPatch = structuredClone(patch);
-    expect(firstSource(inspectNativeGroundContact(scene, contact(mesh), section))).toMatchObject({ status: "metadata-linked", kind: "terrain-patch", manifestRecord: patch });
     terrainMeshes.length = 0;
-    expect(firstSource(inspectNativeGroundContact(scene, contact(mesh), section)).reason).toBe("patch-outside-current-section-terrain");
-    delete mesh.metadata.nativeTerrainPatch; terrainMeshes.push(mesh); delete mesh.metadata.gltf.extras.nativeObject;
+    expect(firstSource(inspectNativeGroundContact(scene, contact(mesh), section)).reason).toBe("terrain-outside-current-section");
+    terrainMeshes.push(mesh); delete mesh.metadata.gltf.extras.nativeObject;
     expect(firstSource(inspectNativeGroundContact(scene, contact(mesh), section)).reason).toBe("terrain-source-object-missing");
   });
 
