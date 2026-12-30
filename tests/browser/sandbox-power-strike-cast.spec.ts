@@ -34,8 +34,8 @@ const clipReplacedEffectGap = "skill-cast-clip-replaced-stop-or-cancel-unmapped"
 const retiredEffectActorCleanupGap = "native-action-stop-effect-actor-cleanup-untraced";
 const initEnrollmentWordsUnpublishedGap = "skill-effect-effect-actor-enrollment-words-unpublished:init";
 const nativeActionStopHandlers = [
-  ["die", { type: "die", entityId: "local-player" }, { transitionFamily: "DeathAnimName", followingWaitKey: "DeathWaitAnimName[0]" }],
-  ["sit", { type: "set-wait-type", entityId: "local-player", waitType: "sit" }, { transitionFamily: "SitAnimName", followingWaitKey: "SitWaitAnimName[0]" }],
+  ["die", { type: "die", entityId: "local-player" }, { transitionFamily: "DeathAnimName", followingWaitFamily: "DeathWaitAnimName" }],
+  ["sit", { type: "set-wait-type", entityId: "local-player", waitType: "sit" }, { transitionFamily: "SitAnimName", followingWaitFamily: "SitWaitAnimName" }],
 ] as const;
 
 type NativeActionStopCommand = (typeof nativeActionStopHandlers)[number][1];
@@ -134,7 +134,7 @@ async function nativeActionStopOutcome(page: Page) {
       shotEffectActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "shot").length,
       initEffectActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "init").map(actor => ({ status: actor.status, end: actor.end, gaps: actor.gaps })),
       effectActorReferences: dispatchCast?.effectActorReferences ?? [],
-      lastTrigger: snapshot.pawnLocomotion?.waitPose.lastTrigger ?? null,
+      lastTrigger: snapshot.pawnLocomotion?.waitPose.lastTrigger ?? null, curWeaponType: snapshot.pawnLocomotion?.curWeaponType ?? null,
       waitTypeTransition: snapshot.pawnLocomotion?.lastPlayed.waitTypeTransition ?? null, playWaiting: snapshot.pawnLocomotion?.lastPlayed.playWaiting ?? null,
       waitPoseGapNames: snapshot.pawnLocomotion?.waitPose.namedGaps.map(gap => gap.name) ?? [],
       activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null };
@@ -151,13 +151,14 @@ function expectInitEffectActorsDestroyedByMagicStop(outcome: Awaited<ReturnType<
 }
 
 function expectHandlerClipOrItsGapOnChannelZero(outcome: Awaited<ReturnType<typeof nativeActionStopOutcome>>,
-  { transitionFamily, followingWaitKey }: NativeActionStopHandlerClips) {
+  { transitionFamily, followingWaitFamily }: NativeActionStopHandlerClips) {
   if (outcome.waitTypeTransition === null) {
     expect(outcome.waitPoseGapNames).toContain(`wait-anim-clip-unresolved:${transitionFamily}`);
     return;
   }
-  expect(outcome.waitTypeTransition.key).toBe(`${transitionFamily}[0]`);
-  const followingWaitClip = outcome.playWaiting?.key === followingWaitKey ? outcome.playWaiting.clip : null;
+  expect(outcome.curWeaponType).not.toBeNull();
+  expect(outcome.waitTypeTransition.key).toBe(`${transitionFamily}[${outcome.curWeaponType}]`);
+  const followingWaitClip = outcome.playWaiting?.key === `${followingWaitFamily}[${outcome.curWeaponType}]` ? outcome.playWaiting.clip : null;
   expect([outcome.waitTypeTransition.clip, followingWaitClip]).toContain(outcome.activeClip);
 }
 

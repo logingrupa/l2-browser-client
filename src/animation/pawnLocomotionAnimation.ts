@@ -101,6 +101,7 @@ export interface PawnLocomotionAnimationInspection {
   readonly playWaiting: PawnLocomotionAnimationChoice | null;
   readonly waitPose: PawnWaitTypeInspection;
   readonly combatStance: boolean;
+  readonly curWeaponType: number | null;
   readonly moveMultiplier: number | null;
   readonly elapsedMoveSeconds: number;
   readonly runStart: PawnRunStart;
@@ -268,7 +269,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     selectableWalkClips: profileWalkClip => selectableWalkClips(profileWalkClip, walkFamilies()),
     inspection: () => {
       const runStart = options.runStart(), currentRates = rates(), waitPoseInspection = waitPose.inspection();
-      return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, waitPose: waitPoseInspection, combatStance,
+      return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, waitPose: waitPoseInspection, combatStance, curWeaponType: servedWeaponType(),
         moveMultiplier, elapsedMoveSeconds, runStart, rates: currentRates,
         namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
           ...(channelZeroHoldsConstructionClip ? [constructionClipProfileWaitIndexZeroGap] : []),
