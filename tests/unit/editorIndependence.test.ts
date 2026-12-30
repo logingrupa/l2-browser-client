@@ -3,23 +3,33 @@ import { fileURLToPath } from "node:url";
 import { resolveConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import defaultVitestConfiguration from "../../vitest.config";
+import { retiredEditorPackageNames } from "../support/retiredEditorPackages";
 
 const projectDirectory = fileURLToPath(new URL("../../", import.meta.url));
 const readProjectFile = (relativePath: string): string => readFileSync(`${projectDirectory}${relativePath}`, "utf8");
-const packageScripts = (JSON.parse(readProjectFile("package.json")) as { scripts: Record<string, string> }).scripts;
+const packageManifest = JSON.parse(readProjectFile("package.json")) as {
+  scripts: Record<string, string>;
+  dependencies: Record<string, string>;
+  devDependencies: Record<string, string>;
+};
+const packageScripts = packageManifest.scripts;
+const retiredToolingPackages = [...retiredEditorPackageNames, "@recast-navigation/core", "@recast-navigation/generators"];
 const retiredEditorViewerPaths = [
   "project.bjseditor", "src/editor", "src/scripts", "src/scripts.ts", "src/scene/authoredNativeWorld.ts", "src/scene/authoredWorldSelection.ts",
   "src/scene/world/loadAuthoredNativeSection.ts", "src/scene/guardSceneStartup.ts", "tests/editor", "vitest.editor.config.ts", "vitest.editor-runtime.config.ts",
   "scripts/native_editor_import.mjs", "scripts/native_editor_scene.mjs", "scripts/preserve-native-editor-uv2.mjs", "scripts/preserve-native-editor-fog.mjs",
   "scripts/share-native-terrain-export-materials.mjs", "scripts/validate-editor-materials.mjs", "scripts/ensure-webgpu-project.mjs", "docs/EDITOR_VIEWER.md",
+  "tools/editor-webgpu-compat",
 ];
 const retiredEditorViewerScripts = ["generate:editor", "assets:editor", "renderer:ensure", "test:editor", "test:editor-runtime"];
 const editorBuildSteps = [
   "babylonjs-editor-cli", "ensure-webgpu-project", "validate-editor-materials", "preserve-native-editor-uv2",
   "preserve-native-editor-fog", "share-native-terrain-export-materials", "generate:editor", "test:editor",
 ];
-const editorReferenceMarkers = ["babylonjs-editor-tools", "babylonjs-editor-cli", "l2-editor-webgpu-compat", "src/scripts\"", "src/editor/", "authoredNativeWorld"];
-const editorGuardTestFiles = ["tests/unit/editorIndependence.test.ts", "tests/unit/defaultEntryImportGraph.test.ts"];
+const editorReferenceMarkers = [...retiredEditorPackageNames, "src/scripts\"", "src/editor/", "authoredNativeWorld"];
+const editorGuardFiles = [
+  "tests/unit/editorIndependence.test.ts", "tests/unit/defaultEntryImportGraph.test.ts", "tests/support/retiredEditorPackages.ts",
+];
 const scannedSourceDirectories = ["src/", "tests/unit/", "tests/support/", "tests/browser/", "tests/startup/"];
 const typeScriptSourcePattern = /\.(?:ts|mts)$/;
 
@@ -35,7 +45,11 @@ describe("retired Babylon.js Editor viewer", () => {
     expect(editorBuildSteps.filter(step => command.includes(step))).toEqual([]);
   });
 
-  it("leaves no Editor viewer route, scene producer, Editor project, Editor test suite or viewer doc in the repository", () => {
+  it.each(["dependencies", "devDependencies"] as const)("lists no Editor package, Editor compat plugin or recast package in %s", dependencySection => {
+    expect(retiredToolingPackages.filter(packageName => packageName in packageManifest[dependencySection])).toEqual([]);
+  });
+
+  it("leaves no Editor viewer route, scene producer, Editor project, Editor compat plugin, Editor test suite or viewer doc in the repository", () => {
     expect(retiredEditorViewerPaths.filter(projectPath => existsSync(`${projectDirectory}${projectPath}`))).toEqual([]);
   });
 
@@ -65,7 +79,7 @@ describe("retired Babylon.js Editor viewer", () => {
     const scannedFiles = scannedSourceDirectories.flatMap(projectFilesUnder);
     expect(scannedFiles).toContain("tests/support/nativeSliceRuntimeHarness.ts");
     const filesReferencingEditor = scannedFiles
-      .filter(projectPath => typeScriptSourcePattern.test(projectPath) && !editorGuardTestFiles.includes(projectPath))
+      .filter(projectPath => typeScriptSourcePattern.test(projectPath) && !editorGuardFiles.includes(projectPath))
       .filter(projectPath => editorReferenceMarkers.some(marker => readProjectFile(projectPath).includes(marker)));
     expect(filesReferencingEditor).toEqual([]);
   });

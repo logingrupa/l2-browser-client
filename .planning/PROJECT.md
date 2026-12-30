@@ -46,7 +46,7 @@ Stage A breadth-first conversion of the whole client (Phases 1 to 3), stage B se
 
 ## Constraints
 
-- **Stack**: Node 22.12.0+, pnpm 10.32.1, Babylon.js 9.27.1, Editor tools/CLI 5.5.3 (optional viewer only, DEC-OWN-8; not in `pnpm dev` or `pnpm build`; viewer retired by DEC-OWN-14, the packages leave with the integration lockfile change), TypeScript 7.0.2, Vite 7.3.7, Vitest 5.1.0, Playwright 1.64.1. Strict TS, no `any`, pnpm only. Code rules: `AGENTS.md`.
+- **Stack**: Node 22.12.0+, pnpm 10.32.1, Babylon.js 9.27.1 (no Editor tools, CLI or compat plugin since DEC-OWN-14; no recast), TypeScript 7.0.2, Vite 7.3.7, Vitest 5.1.0, Playwright 1.64.1. Strict TS, no `any`, pnpm only. Code rules: `AGENTS.md`.
 - **Adapter boundary**: `GameWorldAdapter` is the only way gameplay state enters the client; its five methods (`getInitialState`, `subscribe`, `dispatch`, `advance`, `dispose`) stay frozen; no Babylon types below it.
 - **Output contract**: `.l2asset` packages plus runtime catalog (128 MiB archive, 96 MiB payload, 256 entries). `recipes/native-inputs.lock.json` is input-only. Units and handedness are recorded per route in `asset.json`.
 - **Conversion**: independent per-system scripts; UModel build1590 pinned (SHA-256 `13502e5a...364a0`); no normalization, ground fitting or weight changes; unbound materials become visible magenta diagnostics; no procedural stand-ins on the native route.
