@@ -208,7 +208,7 @@ describe("skill cast animation wiring", () => {
     showClip(servedAttackShot167Record.timeSeconds + .1);
     expect(firstCastTransitions.map(transition => transition.kind)).toEqual(["init", "ended"]);
     expect(endedNotices).toEqual([{ event: powerStrikeCast, transition: { kind: "ended", atSeconds: .5, reason: "superseded",
-      effectEntries: "superseding-cast-receive-path-untraced" } }]);
+      effectEntries: "superseding-cast-magic-stop-unported" } }]);
     expect(wiring.inspection().skill).toBe("3:2");
     expect(stages().map(transition => transition.kind)).toEqual(["init", "shot"]);
   });

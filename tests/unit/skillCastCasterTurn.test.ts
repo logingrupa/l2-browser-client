@@ -7,6 +7,7 @@ import { sourceHeadingToWorldYaw, sourcePositionToWorld, type SourcePosition } f
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { boxVolumeWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, syntheticPawnRadius } from "../fixtures/movement/pawnWorldFixtures";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
+import { powerStrikeCast, settle, wireWith } from "./support/skillCastAnimationWiringHarness";
 
 const sixtyHertzFrameSeconds = 1 / 60;
 const casterId = "local-player", targetId = "native-musveren";
@@ -50,6 +51,22 @@ describe("skill cast caster turn", () => {
     presenter.startSkillCastTurn(casterId, targetId);
     advanceFrames(3);
     presenter.endSkillCastTurn(casterId);
+    presenter.applyEvent({ type: "move", entityId: casterId, origin: casterFeet, destination: { x: 0, y: -400, z: 3 }, moveType: 0,
+      speeds: { walk: 80, run: 115, nonAttackSpeedRate: 1 }, collision });
+    advanceFrames(1);
+    expect(headings.at(-1)).toBe(16383 - localYawStepAtSixtyHertz);
+  });
+
+  it("restores the normal yaw rate at a native action stop through the caster turn owner, as MagicStop SetRotationRate(+0x538) does (RW-6 q9)", async () => {
+    const { presenter, headings, advanceFrames } = casterFacingPlusXWithTarget();
+    const { wiring, emit, playClipFrame } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn: {
+      start: turnTargetId => presenter.startSkillCastTurn(casterId, turnTargetId), end: () => presenter.endSkillCastTurn(casterId) } });
+    emit(powerStrikeCast);
+    await settle();
+    playClipFrame(.3, .5);
+    advanceFrames(3);
+    expect(headings.at(-1)).toBe(16383);
+    wiring.stopNativeAction();
     presenter.applyEvent({ type: "move", entityId: casterId, origin: casterFeet, destination: { x: 0, y: -400, z: 3 }, moveType: 0,
       speeds: { walk: 80, run: 115, nonAttackSpeedRate: 1 }, collision });
     advanceFrames(1);

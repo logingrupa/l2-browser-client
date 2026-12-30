@@ -22,7 +22,7 @@ export function failedSkillEffectActorSpawn(reason: string): SkillEffectActorLoc
 }
 const goneSkillEffectActorLocation: SkillEffectActorLocation = { status: "gone" };
 
-type SkillEffectActorEnd = "life-span" | "auto-destroy" | "presentation-released" | "playback-failed";
+type SkillEffectActorEnd = "life-span" | "auto-destroy" | "magic-stop" | "presentation-released" | "playback-failed";
 
 interface SkillEffectAttachment {
   readonly boneName: string;

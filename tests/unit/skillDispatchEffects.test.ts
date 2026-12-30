@@ -1,115 +1,30 @@
-import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { Scene } from "@babylonjs/core/scene";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
-import type { NativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
-import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
-import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
-import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
-import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
 import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
-import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
-import { initTransition, powerStrikeCast, settle, shotTransition, untargetedPowerStrikeCast, wireSounds } from "./support/skillSoundStagesHarness";
-import { servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey } from "./support/servedPowerStrikeSkillSoundRowFixture";
+import { stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
+import {
+  enrolledPowerStrikeManifest, flushLoads, handWorldPosition, initActorObject, pc5InitCallWords, presentedPowerStrike, releasePresentedPowerStrikes, servedMusverenCollisionRadius,
+  servedPowerStrikeManifest, shotActorObject, sixtyHertzFrameSeconds, skillEffectActorRootOf, withDispatchObservations, withInitPlacement,
+} from "./support/powerStrikeDispatchPresentationHarness";
+import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast } from "./support/skillSoundStagesHarness";
 
-const servedManifestSha256 = "909dd1150cd5caa109723f86f9f7ebe054d5b55795f6b22b27a47dbb02cfc6dd";
-const servedManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedManifestSha256}/manifest.json`, "utf8")));
-const servedNpcProfilesPath = "public/l2/npc-profiles/5bb30f9f869b39e0421de07939798bebec094758228db9784ab2c18da3b4096f/manifest.json";
-const servedMusverenCollisionRadius = (JSON.parse(readFileSync(servedNpcProfilesPath, "utf8")) as { profiles: { id: string; collisionRadius: number }[] })
-  .profiles.find(profile => profile.id === "npc:21622")!.collisionRadius;
-const initActorObject = "lineageeffect.s_u002_a", shotActorObject = "lineageeffect.p_u004_a";
-const sixtyHertzFrameSeconds = 1 / 60;
-const bundles = vi.hoisted(() => ({ manifest: null as EffectManifest | null, failingActor: null as string | null }));
 const normalCastEndReleasesReferences = "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy";
 const finalizeDropsReferenceCleanup = "drop-reference-init-ends-by-own-lifespan";
 const slicesEnded: SkillCastStageTransition = { kind: "ended", atSeconds: 1.7, reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" };
 
 vi.mock("../../src/effects/nativeEffectComponents", async importOriginal => {
-  const original = await importOriginal<typeof import("../../src/effects/nativeEffectComponents")>();
-  return { ...original, loadCastSkillEffectBundle: async (): Promise<EffectBundle> => ({ manifest: bundles.manifest!, manifestSha256: servedManifestSha256,
-    readResource: async () => { throw new Error("the stub components read no resources"); } }) };
+  const [original, stubs] = await Promise.all([importOriginal<typeof import("../../src/effects/nativeEffectComponents")>(),
+    import("./support/powerStrikeDispatchEffectStubs")]);
+  return { ...original, loadCastSkillEffectBundle: stubs.loadStubbedPowerStrikeEffectBundle };
 });
 
-vi.mock("../../src/effects/loadEffectComponent", () => ({
-  loadEffectComponent: async (scene: Scene, _bundle: EffectBundle, component: EffectComponent): Promise<LoadedEffectComponent> => {
-    if (component.actor === bundles.failingActor) throw new Error(`the stub component ${component.object} failed to load`);
-    const root = new TransformNode(`stub component ${component.object}`, scene);
-    return { root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"], materials: [],
-      render: () => 0, compileMaterials: async () => undefined, inspection: () => ({}), dispose: () => root.dispose() };
-  },
+vi.mock("../../src/effects/loadEffectComponent", async () => ({
+  loadEffectComponent: (await import("./support/powerStrikeDispatchEffectStubs")).loadStubbedEffectComponent,
 }));
 
-const releases: (() => void)[] = [];
-afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundles.manifest = null; bundles.failingActor = null; });
-
-type DispatchObservations = Record<"init" | "shot", { placement: Record<string, unknown> }>;
-
-function withObservationsOf(base: EffectManifest, edit: (observations: DispatchObservations) => void): EffectManifest {
-  const manifest = structuredClone(base);
-  edit((manifest.sourceDispatch as { reviewedObservations: DispatchObservations }).reviewedObservations);
-  return manifest;
-}
-
-const pc5InitCallWords = { word13: 0, word14: 1 };
-const enrolledManifest = withObservationsOf(servedManifest, observations => { observations.init.placement.effectActorEnrollmentWords = pc5InitCallWords; });
-
-function withDispatchObservations(edit: (observations: DispatchObservations) => void): EffectManifest {
-  return withObservationsOf(enrolledManifest, edit);
-}
-
-function withInitPlacement(edit: (placement: Record<string, unknown>) => void): EffectManifest {
-  return withDispatchObservations(observations => { edit(observations.init.placement); });
-}
-
-const catalogIndex: NativeCatalogIndex = {
-  lookup: key => key === "skill:3:1" ? { status: "converted", key, namedGaps: [], record: { skillId: 3, level: 1,
-    effectComponentId: "interlude:skill:3:level:1:raw-source-dispatch" } } : { status: "not-in-catalog", key, reason: "not in catalog" },
-  keys: () => ["skill:3:1"],
-};
-
-function presentedPowerStrike(manifest: EffectManifest = enrolledManifest) {
-  bundles.manifest = structuredClone(manifest);
-  const engine = new NullEngine(), scene = new Scene(engine);
-  releases.push(() => { scene.dispose(); engine.dispose(); });
-  const rig = new TransformNode("caster rig", scene), hand = new TransformNode("Weapon_R_Bone anchor", scene);
-  rig.scaling.setAll(2);
-  hand.parent = rig;
-  hand.position.set(.5, 1, 0);
-  const cylinders = new Map<string, MovementSourceCylinder>([
-    ["local-player", { location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 9, yawUnits: 0 }],
-    ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius, yawUnits: 0 }],
-  ]);
-  const runtimeRelease = new AbortController();
-  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal,
-    castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:3:level:1:raw-source-dispatch", manifestSha256: servedManifestSha256,
-      manifest: `/l2/effects/${servedManifestSha256}/manifest.json` }]),
-    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }),
-      rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed() } } : null } });
-  releases.push(() => presentation.dispose());
-  const stage = (transition: SkillCastStageTransition, event: SkillCastEvent = powerStrikeCast) => presentation.observeStage({ event, transition });
-  const advanceFrames = (frames: number) => { for (let frame = 0; frame < frames; frame += 1) presentation.advance(sixtyHertzFrameSeconds); };
-  const actorRoot = (actorObject: string) => scene.transformNodes.find(node => skillEffectActorRootOf(node) === actorObject && !node.isDisposed()) ?? null;
-  const lastCast = () => presentation.effectsInspection().lastCast!;
-  const actorOf = (actorObject: string) => lastCast().actors.find(actor => actor.actorObject === actorObject)!;
-  return { scene, rig, hand, presentation, runtimeRelease, stage, advanceFrames, actorRoot, lastCast, actorOf };
-}
-
-function skillEffectActorRootOf(node: TransformNode): string | null {
-  const actorObject: unknown = node.metadata?.skillEffectActorObject;
-  return typeof actorObject === "string" ? actorObject : null;
-}
-
-function flushLoads(): Promise<void> {
-  return new Promise(resolve => { setTimeout(resolve, 0); });
-}
-
-function handWorldPosition(hand: TransformNode): Vector3 {
-  return hand.computeWorldMatrix(true).getTranslation();
-}
+afterEach(releasePresentedPowerStrikes);
 
 describe("skill cast dispatch effects", () => {
   it("lists s_u002_a and p_u004_a as dispatch-stage placements instead of skill-effect-placement-unresolved", async () => {
@@ -123,7 +38,7 @@ describe("skill cast dispatch effects", () => {
 
   it("lists the unported emitter features of the s_u002_a and p_u004_a dispatch actors as Power Strike feature gaps, none for the served records", async () => {
     expect((await presentedPowerStrike().presentation.present(powerStrikeCast)).featureGaps).toEqual([]);
-    const withUnportedFeatures = structuredClone(enrolledManifest);
+    const withUnportedFeatures = structuredClone(enrolledPowerStrikeManifest);
     const componentOf = (object: string) => withUnportedFeatures.components.find(component => component.object === object)!;
     const initMesh = componentOf(`${initActorObject}.MeshEmitter2`), shotMesh = componentOf(`${shotActorObject}.MeshEmitter15`);
     initMesh.properties.UseCollision = initMesh.effectiveProperties.UseCollision = true;
@@ -198,7 +113,7 @@ describe("skill cast dispatch effects", () => {
     nonZeroWord13.stage(initTransition);
     expect(nonZeroWord13.lastCast().effectActorReferences).toEqual([]);
     expect(nonZeroWord13.actorOf(initActorObject).gaps.filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"))).toEqual([]);
-    const unpublished = presentedPowerStrike(servedManifest);
+    const unpublished = presentedPowerStrike(servedPowerStrikeManifest);
     await unpublished.presentation.present(powerStrikeCast);
     unpublished.stage(initTransition);
     expect(unpublished.lastCast().effectActorReferences).toEqual([]);
@@ -248,7 +163,7 @@ describe("skill cast dispatch effects", () => {
   });
 
   it("releases the references of a superseded cast by Clear without destroying its emitters, which then end by their own LifeSpan", async () => {
-    const twoInitActors = structuredClone(enrolledManifest);
+    const twoInitActors = structuredClone(enrolledPowerStrikeManifest);
     twoInitActors.actors.find(actor => actor.object === shotActorObject)!.dispatchStages = ["init"];
     const { scene, presentation, stage, advanceFrames, lastCast } = presentedPowerStrike(twoInitActors);
     await presentation.present(powerStrikeCast);
@@ -260,7 +175,7 @@ describe("skill cast dispatch effects", () => {
     await presentation.present({ ...powerStrikeCast });
     expect(destroyed).toEqual([]);
     expect(presentation.effectsInspection().liveActors).toBe(2);
-    expect(lastCast().gaps).toContain("skill-effect-superseding-cast-receive-path-untraced:MagicStop-or-MagicCancel-before-SetMagicInfo");
+    expect(lastCast().gaps).toContain("skill-effect-superseding-cast-magic-stop-unported:OnReceiveMagicSkillUse-0x1049c848-NActionStop-MagicStop-0x10512160");
     advanceFrames(64);
     expect(destroyed).not.toContain(initActorObject);
     advanceFrames(1);
@@ -281,7 +196,7 @@ describe("skill cast dispatch effects", () => {
   });
 
   it("stops counting an actor whose playback failed as live before the next frame", async () => {
-    bundles.failingActor = initActorObject;
+    stubbedPowerStrikeBundles.failingActor = initActorObject;
     const { presentation, stage, actorOf } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
     stage(initTransition);
@@ -406,56 +321,5 @@ describe("skill cast dispatch effects", () => {
     runtimeRelease.abort();
     expect(preparedRoots.every(node => node.isDisposed())).toBe(true);
     expect(presentation.effectsInspection().preparedActorPlaybacks).toEqual([]);
-  });
-
-  it("starts the stage 1 sound at the caster Location, follows the init actor and keeps its last position once the actor is gone", async () => {
-    const { presentation, hand, stage, advanceFrames } = presentedPowerStrike();
-    const { sounds, voices, cast, stage: soundStage } = wireSounds({ initEffectActorFollower: event => presentation.initEffectActorFollower(event) });
-    cast();
-    await presentation.present(powerStrikeCast);
-    stage(initTransition);
-    await flushLoads();
-    soundStage(initTransition);
-    const [castVoice] = voices;
-    expect(castVoice!.options.position).toEqual([1, 2, 3]);
-    sounds.update();
-    expect(castVoice!.positions.at(-1)).toEqual(handWorldPosition(hand).asArray());
-    advanceFrames(65);
-    const lastFollowed = handWorldPosition(hand).asArray();
-    hand.position.set(4, 4, 4);
-    sounds.update();
-    expect(castVoice!.positions.at(-1)).toEqual(lastFollowed);
-  });
-
-  it("skips the stage 1 sound when s_u002_a does not spawn on a caster without a right hand bone, and plays stage 2 on the caster", async () => {
-    const { presentation, stage } = presentedPowerStrike();
-    const handlessCast: SkillCastEvent = { ...powerStrikeCast, casterId: "native-musveren", targetId: "local-player" };
-    const { sounds, voices, cast, stage: soundStage } = wireSounds({ casterId: handlessCast.casterId,
-      initEffectActorFollower: event => presentation.initEffectActorFollower(event) });
-    cast(handlessCast);
-    await presentation.present(handlessCast);
-    await settle();
-    stage(initTransition, handlessCast);
-    soundStage(initTransition, handlessCast);
-    soundStage(shotTransition, handlessCast);
-    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeShotSoundKey]);
-    expect(sounds.inspection().lastCast?.gaps).toEqual([
-      `skill-sound-stage-skipped:init-effect-actor-not-spawned:stage-1:${initActorObject}:skill-effect-anchor-unavailable:caster.RightHandBone`]);
-  });
-
-  it("holds the stage 1 sound until the placements are ready and s_u002_a spawns, and names an absent presentation as a failed spawn", async () => {
-    const { presentation, stage } = presentedPowerStrike();
-    const { voices, cast, stage: soundStage, sounds } = wireSounds({ initEffectActorFollower: event => presentation.initEffectActorFollower(event) });
-    cast();
-    const presented = presentation.present(powerStrikeCast);
-    stage(initTransition);
-    soundStage(initTransition);
-    expect(presentation.initEffectActorFollower(powerStrikeCast)()).toEqual({ status: "spawn-pending" });
-    await presented;
-    await settle();
-    sounds.update();
-    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
-    expect(presentation.initEffectActorFollower({ ...powerStrikeCast, level: 2 })())
-      .toEqual({ status: "spawn-failed", reason: "skill-effect-init-actor-presentation-absent" });
   });
 });

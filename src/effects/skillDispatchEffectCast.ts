@@ -1,4 +1,3 @@
-import { nativeActionStopEffectActorCleanupUntracedGap } from "../animation/skillCastNativeActionStopGaps";
 import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
@@ -73,13 +72,14 @@ type FiredStage =
     readonly magicType: number; lifeSpanSeconds: number; lifeSpanTicks: number; elapsedSeconds: number }
   | { readonly kind: "shot"; readonly pending: number; readonly caster: PawnSnapshot; readonly target: PawnSnapshot; elapsedSeconds: number }
   | { readonly kind: "normal-end" }
+  | { readonly kind: "magic-stop" }
   | { readonly kind: "unmapped-end"; readonly gap: string };
 
 type EndedTransition = Extract<SkillCastStageTransition, { kind: "ended" }>;
 
 const magicCancelUnwiredGap = "skill-effect-magic-cancel-unwired:no-world-event";
 const clipReplacedStopOrCancelUnmappedGap = "skill-cast-clip-replaced-stop-or-cancel-unmapped";
-const supersedingCastReceivePathGap = "skill-effect-superseding-cast-receive-path-untraced:MagicStop-or-MagicCancel-before-SetMagicInfo";
+const supersedingCastMagicStopUnportedGap = "skill-effect-superseding-cast-magic-stop-unported:OnReceiveMagicSkillUse-0x1049c848-NActionStop-MagicStop-0x10512160";
 const finalizeClearPending = 2;
 const finalizeCleanupSupersededGap = `skill-effect-finalize-cleanup-superseded-unapplied:${supersededFinalizeDestroyCleanup}`;
 const normalCastEndCleanupUnpublishedGap = "skill-effect-normal-cast-end-cleanup-unpublished";
@@ -115,7 +115,7 @@ function shotActorGaps(placement: SkillShotDispatchPlacement): string[] {
 function endedStageOf(transition: EndedTransition): FiredStage | null {
   if (transition.reason === "slice-end") return { kind: "normal-end" };
   if (transition.reason === "clip-replaced") return { kind: "unmapped-end", gap: clipReplacedStopOrCancelUnmappedGap };
-  if (transition.reason === "native-action-stop") return { kind: "unmapped-end", gap: nativeActionStopEffectActorCleanupUntracedGap };
+  if (transition.reason === "native-action-stop") return { kind: "magic-stop" };
   return null;
 }
 
@@ -195,10 +195,15 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     if (cleanups.includes(null)) { addGap(normalCastEndCleanupUnpublishedGap); return; }
     if (cleanups.every(cleanup => cleanup === normalCastEndReleasesReferences)) effectActorReferences = [];
   };
+  const destroyEffectActorsAtMagicStop = () => {
+    for (const actor of effectActorReferences) actor.destroy("magic-stop");
+    effectActorReferences = [];
+  };
   const apply = (stage: FiredStage) => {
     if (stage.kind === "init") spawnInit(stage);
     else if (stage.kind === "shot") spawnShot(stage);
     else if (stage.kind === "normal-end") releaseReferencesAtNormalEnd();
+    else if (stage.kind === "magic-stop") destroyEffectActorsAtMagicStop();
     else addGap(stage.gap);
   };
   const applyFiredStages = () => {
@@ -255,6 +260,6 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     },
     inspection: () => ({ cast: identity.cast, skill: identity.skill, status: released ?? (placements === null ? "loading" : "placed"),
       actors: spawned.map(actor => actor.inspection()), unplaced: [...unplaced], effectActorReferences: effectActorReferences.map(actor => actor.actorObject),
-      gaps: [magicCancelUnwiredGap, supersedingCastReceivePathGap, ...gaps] }),
+      gaps: [magicCancelUnwiredGap, supersedingCastMagicStopUnportedGap, ...gaps] }),
   };
 }

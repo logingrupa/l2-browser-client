@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { nativeActionStopEffectActorCleanupUntracedGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castPowerStrikeAt, equipServedHandnessOneWeapon, powerStrikeAt } from "./support/powerStrikeDispatchCast";
 import {
@@ -32,6 +31,8 @@ const endedPowerStrikeSchedule = { status: "scheduled", transitions: [{ kind: "i
   { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] };
 const rw6FixtureStopCastSeconds = .5;
 const clipReplacedEffectGap = "skill-cast-clip-replaced-stop-or-cancel-unmapped";
+const retiredEffectActorCleanupGap = "native-action-stop-effect-actor-cleanup-untraced";
+const initEnrollmentWordsUnpublishedGap = "skill-effect-effect-actor-enrollment-words-unpublished:init";
 const nativeActionStopHandlers = [
   ["die", { type: "die", entityId: "local-player" }, { transitionFamily: "DeathAnimName", followingWaitKey: "DeathWaitAnimName[0]" }],
   ["sit", { type: "set-wait-type", entityId: "local-player", waitType: "sit" }, { transitionFamily: "SitAnimName", followingWaitKey: "SitWaitAnimName[0]" }],
@@ -131,11 +132,22 @@ async function nativeActionStopOutcome(page: Page) {
     return { transitions: schedule?.status === "scheduled" ? schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind) : [],
       firedSoundStages: skillCast.sound.lastCast?.firedStages ?? [], effectGaps: dispatchCast?.gaps ?? [],
       shotEffectActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "shot").length,
+      initEffectActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "init").map(actor => ({ status: actor.status, end: actor.end, gaps: actor.gaps })),
+      effectActorReferences: dispatchCast?.effectActorReferences ?? [],
       lastTrigger: snapshot.pawnLocomotion?.waitPose.lastTrigger ?? null,
       waitTypeTransition: snapshot.pawnLocomotion?.lastPlayed.waitTypeTransition ?? null, playWaiting: snapshot.pawnLocomotion?.lastPlayed.playWaiting ?? null,
       waitPoseGapNames: snapshot.pawnLocomotion?.waitPose.namedGaps.map(gap => gap.name) ?? [],
       activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null };
   });
+}
+
+function expectInitEffectActorsDestroyedByMagicStop(outcome: Awaited<ReturnType<typeof nativeActionStopOutcome>>) {
+  expect(outcome.initEffectActors.length).toBeGreaterThan(0);
+  expect(outcome.effectActorReferences).toEqual([]);
+  for (const initActor of outcome.initEffectActors) {
+    if (initActor.gaps.includes(initEnrollmentWordsUnpublishedGap)) expect(initActor.end).not.toBe("magic-stop");
+    else expect(initActor).toMatchObject({ status: "destroyed", end: "magic-stop" });
+  }
 }
 
 function expectHandlerClipOrItsGapOnChannelZero(outcome: Awaited<ReturnType<typeof nativeActionStopOutcome>>,
@@ -223,20 +235,21 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
   }
 
   for (const [handler, stopCommand, handlerClips] of nativeActionStopHandlers) {
-    test(`ends a Power Strike held at 0.5 s on ${handler} through NActionStop: no stage 2 sound, no shot effect, no clip-replaced gap, the ${handler} transition clip, its wait or its named gap on channel 0 at 1440 x 900`, async ({ browser }) => {
+    test(`ends a Power Strike held at 0.5 s on ${handler} through NActionStop: init effect actors destroyed, no stage 2 sound, no shot effect, no clip-replaced gap, the ${handler} transition clip, its wait or its named gap on channel 0 at 1440 x 900`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, { viewport: desktopViewport }, async page => {
         const pageErrors = await openSandboxTab(page);
         await equipServedHandnessOneWeapon(page);
         const stopped = await stopPowerStrikeHeldAtCastSeconds(page, await servedGreaterMusverenEntityId(page), stopCommand);
         expect(stopped.transitions).toMatchObject([{ kind: "init" }, { kind: "ended", atSeconds: rw6FixtureStopCastSeconds, reason: "native-action-stop",
-          effectEntries: nativeActionStopEffectActorCleanupUntracedGap }]);
+          effectEntries: "destroyed-by-magic-stop" }]);
         await castPastLastSliceEnd(page, stopped.lastSliceEndSeconds);
         await expect.poll(() => nativeActionStopOutcome(page), { timeout: sandboxCastNoteTimeout })
-          .toMatchObject({ transitions: ["init", "native-action-stop"], shotEffectActors: 0, lastTrigger: handler,
-            effectGaps: expect.arrayContaining([nativeActionStopEffectActorCleanupUntracedGap]) });
+          .toMatchObject({ transitions: ["init", "native-action-stop"], shotEffectActors: 0, lastTrigger: handler });
         const outcome = await nativeActionStopOutcome(page);
         expect(outcome.effectGaps).not.toContain(clipReplacedEffectGap);
+        expect(outcome.effectGaps).not.toContain(retiredEffectActorCleanupGap);
+        expectInitEffectActorsDestroyedByMagicStop(outcome);
         expect(outcome.firedSoundStages).not.toContain(2);
         expect(outcome.activeClip).not.toBe(servedOneHandedSkillClip);
         expectHandlerClipOrItsGapOnChannelZero(outcome, handlerClips);

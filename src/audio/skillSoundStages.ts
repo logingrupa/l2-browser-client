@@ -20,11 +20,13 @@ import type { WorldAudioMixer, WorldAudioVector, WorldAudioVoice } from "./World
 
 export const skillSoundStageGaps = ["explosion-stage-caller-untraced", ...skillEffectDispatchPathGaps,
   "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
-  "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] as const;
+  "skill-sound-race-voice-flagged-caster-default-untraced:+0x698", "skill-sound-stop-spell-sound-unported:MagicSkillCanceld-0x49-unmodelled:0x104eec60",
+  "skill-sound-caster-gone-voice-kept-untraced:ClearL2Game-StopSound-0x1052fb5c-traced-for-effect-actors-only"] as const;
 const skillSoundListenerUnavailableGap = "skill-sound-listener-unavailable";
 const skillSoundRaceVoiceCasterMeshClassUnresolvedGap = "skill-sound-race-voice-caster-mesh-class-unresolved";
 const skillSoundRaceVoiceMeshTypeFallbackUnportedGap = "skill-sound-race-voice-mesh-type-fallback-unported:GetMeshType-5";
 const initEffectActorNotSpawnedSkip = "skill-sound-stage-skipped:init-effect-actor-not-spawned";
+const initEffectActorDestroyedSkip = "skill-sound-stage-skipped:init-effect-actor-destroyed";
 
 type SkillSoundCastStatus = "loading" | "ready" | "gap" | "released";
 
@@ -150,6 +152,7 @@ interface CastSound {
 interface FollowedVoice {
   readonly voice: WorldAudioVoice;
   readonly follow: () => SkillEffectActorLocation;
+  readonly stopsWithFollowedActor: boolean;
   gain: NativePlaySoundGain;
   lastLocation: WorldAudioVector | null;
   detached: boolean;
@@ -253,7 +256,8 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       ...(distanceUnits === null || fired.startLocation === null ? {} : { position: fired.startLocation }) });
     if (voice) {
       played += 1;
-      followedVoices.add({ voice, follow: fired.follow, gain, lastLocation: fired.startLocation, detached: false });
+      followedVoices.add({ voice, follow: fired.follow, stopsWithFollowedActor: fired.nativeActor === "init-effect-actor", gain, lastLocation: fired.startLocation,
+        detached: false });
     } else dropped += 1;
     return { gain, voiceId: voice?.id ?? null };
   };
@@ -270,8 +274,8 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       return { status: "unresolved", reason: `skill-sound-race-voice-served-mesh-class-differs:${raceVoice.selection}:${raceVoice.meshClass}` };
     }
     if (raceVoice.status === "unplayable") return { status: "unresolved", reason: raceVoice.reason };
-    const { gain, voiceId } = startFollowedVoice(raceVoice.key, raceVoice.volumeByte, raceVoice.radiusUnits, { ...fired, follow: followCaster }, listener,
-      offsetSeconds);
+    const casterFired: FiredStage = { ...fired, nativeActor: "caster", follow: followCaster };
+    const { gain, voiceId } = startFollowedVoice(raceVoice.key, raceVoice.volumeByte, raceVoice.radiusUnits, casterFired, listener, offsetSeconds);
     return { status: "played", meshType, meshClass, selection: raceVoice.selection, reference: raceVoice.reference,
       object: raceVoice.object, gain, voiceId };
   };
@@ -294,6 +298,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
     const spawn = fired.follow();
     if (spawn.status === "spawn-pending") { cast.awaitingInitEffectActor.push(fired); return; }
     if (spawn.status === "spawn-failed") { cast.gaps.push(`${initEffectActorNotSpawnedSkip}:stage-${fired.stage}:${spawn.reason}`); return; }
+    if (spawn.status === "gone") { cast.gaps.push(`${initEffectActorDestroyedSkip}:stage-${fired.stage}`); return; }
     play(cast, fired);
   };
 
@@ -359,6 +364,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       for (const followed of [...followedVoices]) {
         if (!followed.voice.active()) { followedVoices.delete(followed); continue; }
         const followedActor = followed.follow();
+        if (followedActor.status === "gone" && followed.stopsWithFollowedActor) { followed.voice.stop(); followedVoices.delete(followed); continue; }
         if (followedActor.status === "gone") followed.detached = true;
         if (!followed.detached && followedActor.status === "following") followed.lastLocation = vectorOf(followedActor.location);
         const distanceUnits = distanceUnitsBetween(followed.lastLocation, listener);
