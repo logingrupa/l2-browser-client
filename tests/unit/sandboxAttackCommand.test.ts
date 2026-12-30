@@ -120,6 +120,18 @@ describe("attack on NativeSliceAdapter", () => {
     adapter.dispose();
   });
 
+  it("treats an explicit local-player attacker as the local attack: it stops the local move facing the target", () => {
+    const { adapter, events, gremlin } = createAdapterWithSpawnedGremlin(movingLocalPlayer);
+    adapter.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 5 } });
+    events.length = 0;
+    adapter.dispatch({ type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 0, soulshot: false });
+    expect(events.map(event => event.type)).toEqual(["stop", "update", "attack"]);
+    expect(events[0]).toMatchObject({ type: "stop", entityId: "local-player" });
+    adapter.dispatch({ type: "set-animation", animation: "idle" });
+    expect(events.filter(event => event.type === "stop")).toHaveLength(1);
+    adapter.dispose();
+  });
+
   it("refuses an unknown attacker, an NPC attacking itself, a dead NPC attacker and an NPC attack on a dead target by bDead", () => {
     const { adapter, events, gremlin } = createAdapterWithSpawnedGremlin();
     const rejectionReasons = () => events.flatMap(event => event.type === "command-rejected" ? [event.reason] : []);

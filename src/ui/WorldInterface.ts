@@ -155,8 +155,13 @@ export class WorldInterface {
   attackSelectedTarget(): void {
     const targetId = this.getRegistry().selectedEntityId;
     if (targetId === null) { this.showStatus(noSelectedTargetText, { transient: true }); return; }
-    this.adapter.dispatch(unflaggedAttackCommand(targetId));
-    this.showStatus("Attack demonstration", { transient: true });
+    const rejectionReasons: string[] = [];
+    const unsubscribe = this.adapter.subscribe(event => {
+      if (event.type === "command-rejected" && event.commandType === "attack") rejectionReasons.push(event.reason);
+    });
+    try { this.adapter.dispatch(unflaggedAttackCommand(targetId)); } finally { unsubscribe(); }
+    const rejectionReason = rejectionReasons[0];
+    this.showStatus(rejectionReason === undefined ? "Attack demonstration" : `Attack refused: ${rejectionReason}`, { transient: true });
   }
 
   showStatus(message: string, options: StatusOptions = {}): void {

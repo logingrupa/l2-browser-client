@@ -1,7 +1,8 @@
 import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
+import { acisAttackSpeedDerivation } from "./acisAttackSpeedRates";
 import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip, isCastableSkillCommand,
-  isLineageIdentifier, isSettableAnimationState, lifeStateEvent, reportedPositionRejectionReason, resolveAttackParticipants,
+  isLineageIdentifier, isLocalPlayerAttack, isSettableAnimationState, lifeStateEvent, reportedPositionRejectionReason, resolveAttackParticipants,
   setAnimationNotIdleOrRunReason, skillCastEvent, unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
 import { createSpawnedCharacterEntity, createSpawnedNpcEntity, moveTypeChange, spawnAppearanceRejectionReason } from "./sandboxSpawnedEntities";
 import { skillHitTimeReadFailedReason, skillHitTimeSourceAbsent, type SkillHitTimeOfCast } from "./sandboxSkillHitTime";
@@ -70,7 +71,7 @@ export interface UnresolvedNativeSliceSpeedProfile {
 export type NativeSliceSpeedProfile = SourcedNativeSliceSpeedProfile | UnresolvedNativeSliceSpeedProfile;
 export type NativeSliceAdapterWithSourcedSpeed = NativeSliceAdapter & { readonly speedProfile: SourcedNativeSliceSpeedProfile };
 export const ACIS_HUMAN_FIGHTER_SPEED = Object.freeze({ walkUnitsPerSecond: 80, runUnitsPerSecond: 115, swimUnitsPerSecond: 50,
-  attackSpeedRate: Math.fround(1.21), moveMultiplier: Math.fround(1.1),
+  attackSpeedRate: acisAttackSpeedDerivation(300, 30).attackSpeedRate, moveMultiplier: Math.fround(1.1),
   source: "aCis server data, not client data (humanFighter.xml line 6, sha256 6f7ef9f6b5cb8e5e…, class 0, both sexes: walkSpd 80, runSpd 115, swimSpd 50 UU/s, " +
     "dex 30 on line 5; UserInfo.java lines 141-153, sha256 199507324bd130da…, writes swimSpd as both the swim run and the swim walk speed and then " +
     "the doubles getMovementSpeedMultiplier and getAttackSpeedMultiplier; CreatureStatus.java lines 784-801, sha256 0dd90961f1822528…: moveSpeed / " +
@@ -311,7 +312,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     if ("rejectionReason" in resolution) { this.emit(commandRejectedEvent(command.type, resolution.rejectionReason)); return; }
     const { attacker, target } = resolution;
     const facing = yawFacingTarget(attacker, target);
-    if (attacker.id === "local-player") this.stopLocalPawnFacing(attacker, facing);
+    if (isLocalPlayerAttack(command)) this.stopLocalPawnFacing(attacker, facing);
     const { actionPreview: _preview, ...ordinary } = attacker;
     this.update({ ...ordinary, animation: "attack", orientationRadians: facing, actionTargetId: target.id,
       animationSequence: (attacker.animationSequence ?? 0) + 1 });

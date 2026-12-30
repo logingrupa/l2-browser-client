@@ -1,4 +1,4 @@
-import { sourcedNpcAttackSpeedRate } from "./acisNpcAttackSpeedRates";
+import { sourcedNpcAttackSpeedRate } from "./acisAttackSpeedRates";
 import { leftHandEquipmentSlot, rightHandEquipmentSlot } from "./handEquipmentSlots";
 import { commandRejectedEvent, isLineageIdentifier } from "./sandboxCommands";
 import type { WorldPosition } from "./sourceFrame";

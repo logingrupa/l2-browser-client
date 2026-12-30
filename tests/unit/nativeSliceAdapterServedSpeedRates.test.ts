@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACIS_HUMAN_FIGHTER_SPEED, itemStatSpeedUnmodelledGap, NativeSliceAdapter, nativeSliceSpeedProfile } from "../../src/world/NativeSliceAdapter";
-import { sourcedNpcAttackSpeedRate } from "../../src/world/acisNpcAttackSpeedRates";
+import { acisAttackSpeedDerivation, sourcedNpcAttackSpeedRate } from "../../src/world/acisAttackSpeedRates";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { committedMoveTypes } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
@@ -115,6 +115,14 @@ describe("served NPC attack speed rate from the cited aCis npc rows", () => {
       expect(sourced.source).toContain("AbstractNpcInfo.java lines 157-158, sha256 0006ee164764a00c");
       expect(sourced.source).toContain("(float)(1.1 × 272 / 247.42) = 1.2092797756195068");
     }
+  });
+
+  it("derives each rate from the row's atkSpd and dex, so other inputs give their own rate and source", () => {
+    expect(acisAttackSpeedDerivation(247.42, 30)).toEqual({ dexterityBonus: 1.1, physicalAttackSpeed: 272, attackSpeedRate: 1.2092797756195068 });
+    expect(acisAttackSpeedDerivation(300, 30)).toEqual({ dexterityBonus: 1.1, physicalAttackSpeed: 330, attackSpeedRate: Math.fround(1.21) });
+    expect(ACIS_HUMAN_FIGHTER_SPEED.attackSpeedRate).toBe(acisAttackSpeedDerivation(300, 30).attackSpeedRate);
+    expect(acisAttackSpeedDerivation(300, 19)).toEqual({ dexterityBonus: 1, physicalAttackSpeed: 300, attackSpeedRate: Math.fround(1.1) });
+    expect(sourcedNpcAttackSpeedRate(20001)!.source).toContain("DEX_BONUS[30] = 1.1, pAtkSpd (int)(247.42 × 1.1) = 272");
   });
 
   it("serves the rate on a spawned cited NPC and keeps it on the NPC's attack update", () => {

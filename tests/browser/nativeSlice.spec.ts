@@ -7,6 +7,7 @@ import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnim
 import { readAssetPackage, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
+import { attackTargetDeadReason } from "../../src/world/sandboxCommands";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { bindPoseVerticalBoundsAtUnitActorScale } from "./support/servedBindPoseVerticalBounds";
 import { readServedSandboxTargetModel, readServedSandboxTargetProfile, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
@@ -232,11 +233,13 @@ test("native packages retain rigs, hold the served NPC bind pose under npc-anima
   await page.getByTestId("dev-sheet-toggle").click();
   await page.screenshot({ path: resolve(evidence, "native-death.png") });
   const targetLabel = page.locator(`.entity-label[data-entity-id="${targetId}"]`);
+  await expect(targetLabel).toBeInViewport();
   await targetLabel.click();
   await expect(targetLabel).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("dev-sheet-toggle").click();
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   expect(await page.evaluate(() => window.__nativeSlice!.snapshot().attackRecords)).toEqual([]);
+  await expect(page.getByTestId("world-status")).toHaveText(`Attack refused: ${attackTargetDeadReason}`);
   expect((await entity(page, targetId)).pose).toEqual(dead.pose);
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "revive", entityId: id }), targetId);
   await expect.poll(async () => (await entity(page, targetId)).playback?.activeClip).toBe(bindPoseActiveClip);
@@ -252,6 +255,7 @@ test("native packages retain rigs, hold the served NPC bind pose under npc-anima
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   expect((await entity(page)).playback).toMatchObject({ activeClip: sandbox.clips.attack, frame: 0, looping: false });
+  await page.evaluate(() => window.__nativeSlice!.dispatch({ type: "set-auto-attack", active: false }));
   await page.getByRole("button", { name: "Idle", exact: true }).click();
   await page.getByTestId("dev-sheet-toggle").click();
   await mkdir(evidence, { recursive: true });

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntityRegistry } from "../../src/entities/EntityRegistry";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
+import { attackTargetDeadReason } from "../../src/world/sandboxCommands";
+import type { WorldEvent } from "../../src/world/worldTypes";
 import { WorldInterface } from "../../src/ui/WorldInterface";
 import { fakeMedia, installMiniDom, memoryStorage, throwingStorage, type FakeElement, type MiniDom } from "./support/miniDom";
 
@@ -13,11 +15,14 @@ function create(storage: Parameters<typeof memoryStorage>[0] | "throwing" = {}) 
   app.append(canvas); dom.document.body.append(app);
   canvas.rect = { left: 0, top: 0, width: 1280, height: 800 };
   const dispatch = vi.fn();
+  const listeners = new Set<(event: WorldEvent) => void>();
+  const subscribe = (listener: (event: WorldEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+  const emit = (event: WorldEvent) => { for (const listener of listeners) listener(event); };
   registry = { localPlayer: null, selectedEntity: null, selectedEntityId: null, count: 3, localPlayerPosition: null };
-  const ui = new WorldInterface({ dispatch } as unknown as GameWorldAdapter, () => registry as unknown as EntityRegistry, canvas as unknown as HTMLCanvasElement,
+  const ui = new WorldInterface({ dispatch, subscribe } as unknown as GameWorldAdapter, () => registry as unknown as EntityRegistry, canvas as unknown as HTMLCanvasElement,
     { location: "20_20 · native world section", coordinateUnit: "m" }, { storage: storage === "throwing" ? throwingStorage() : memoryStorage(storage) });
   interfaces.push(ui);
-  return { ui, canvas, app, dispatch, root: ui.root as unknown as FakeElement };
+  return { ui, canvas, app, dispatch, emit, listeners, root: ui.root as unknown as FakeElement };
 }
 
 beforeEach(() => { dom = installMiniDom(); });
@@ -125,6 +130,19 @@ describe("WorldInterface HUD and developer sheet", () => {
     expect(dispatch.mock.calls).toEqual([[{ type: "attack", targetId: "npc-20001-1", flags: 0, soulshot: false }],
       [{ type: "attack", targetId: "npc-20001-1", flags: 0, soulshot: false }]]);
     expect(status.textContent).toBe("Attack demonstration");
+  });
+
+  it("names the adapter's attack refusal instead of claiming an attack, ignoring other commands' refusals", () => {
+    const { ui, root, dispatch, emit, listeners } = create();
+    const status = root.querySelector('[data-testid="world-status"]')!;
+    registry.selectedEntityId = "npc-20001-1";
+    dispatch.mockImplementationOnce(() => emit({ type: "command-rejected", commandType: "attack", reason: attackTargetDeadReason }));
+    ui.attackSelectedTarget();
+    expect(status.textContent).toBe(`Attack refused: ${attackTargetDeadReason}`);
+    dispatch.mockImplementationOnce(() => emit({ type: "command-rejected", commandType: "cast-skill", reason: "cast-skill-unknown" }));
+    ui.attackSelectedTarget();
+    expect(status.textContent).toBe("Attack demonstration");
+    expect(listeners.size).toBe(0);
   });
 
   it("clears transient action statuses after a few seconds or once the player moves", () => {

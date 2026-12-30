@@ -84,6 +84,12 @@ const spawnedNpc = (page: Page, entityId: string) => page.evaluate(id => {
   return entity as unknown as SpawnedNpc;
 }, entityId);
 
+const localPlayer = (page: Page) => page.evaluate(() => {
+  const entity = window.__nativeSlice!.snapshot().entities.find(candidate => candidate.id === "local-player");
+  if (entity === undefined) throw new Error("local-player is not in the snapshot");
+  return { position: entity.position, animationSequence: entity.animationSequence };
+});
+
 const npcLocomotionRow = (page: Page, entityId: string) => page.evaluate(id =>
   (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id) ?? null, entityId);
 
@@ -132,6 +138,33 @@ async function screenshotNpc(page: Page, entityId: string, name: string): Promis
   await page.getByTestId("dev-sheet-toggle").click();
 }
 
+async function selectLocalPlayer(page: Page): Promise<void> {
+  await page.getByTestId("dev-sheet-toggle").click();
+  const localPlayerLabel = page.locator('.entity-label[data-entity-id="local-player"]');
+  await expect(localPlayerLabel).toBeInViewport();
+  await localPlayerLabel.click();
+  await expect(localPlayerLabel).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("dev-sheet-toggle").click();
+}
+
+async function attackLocalPlayerWhileItMoves(page: Page, entityId: string): Promise<void> {
+  await selectLocalPlayer(page);
+  const localPlayerBefore = await localPlayer(page);
+  const destination = { x: localPlayerBefore.position.x + .35, y: localPlayerBefore.position.y, z: localPlayerBefore.position.z + .15 };
+  const attackRecordCount = await page.evaluate(() => (window.__nativeSlice!.snapshot().attackRecords ?? []).length);
+  await page.evaluate(position => {
+    window.__nativeSlice!.dispatch({ type: "move-local", position });
+    document.querySelector<HTMLButtonElement>('[data-testid="sandbox-npc-locomotion-attack-submit"]')!.click();
+  }, destination);
+  await expect(page.getByTestId("sandbox-npc-locomotion-note"))
+    .toHaveText(`attack sent from ${entityId} to local-player with flags 0, soulshot off`);
+  expect((await page.evaluate(() => window.__nativeSlice!.snapshot().attackRecords ?? [])).slice(attackRecordCount))
+    .toEqual([{ type: "attack", attackerId: entityId, targetId: "local-player", flags: 0, soulshot: false }]);
+  expect((await localPlayer(page)).animationSequence).toBe(localPlayerBefore.animationSequence);
+  await expect.poll(async () => (await localPlayer(page)).position.x, { timeout: 20_000 })
+    .toBeGreaterThan(localPlayerBefore.position.x + .3);
+}
+
 async function runNpcLocomotionSequence(page: Page, profile: ServedNpcProfile, weaponType: number, screenshotSuffix: string | null): Promise<void> {
   const entityId = await spawnNpcFromPicker(page, profile.npcId, weaponType === 0 ? 0 : capturedSwordItemId);
   await expect.poll(async () => (await npcLocomotionRow(page, entityId))?.weaponType, { timeout: modelLoadTimeout })
@@ -158,6 +191,7 @@ async function runNpcLocomotionSequence(page: Page, profile: ServedNpcProfile, w
   if (screenshotSuffix !== null) await screenshotNpc(page, entityId, `npc-death-wait-${screenshotSuffix}.png`);
   await pressNpcLocomotion(page, "revive", entityId);
   await expectKey("DeathStandAnimName", "waitTypeTransition", "waitTypeTransition");
+  await attackLocalPlayerWhileItMoves(page, entityId);
   await despawnEntity(page, entityId);
 }
 
@@ -166,7 +200,7 @@ test.describe("spawned NPC locomotion through the picker on the integration stor
   test.skip(!existsSync(resolve(storeRoot, "catalog.json")), "the integration union has no catalog; rebuild the union first");
 
   for (const [device, options] of [["1440x900", { viewport: desktopViewport }], ["932x430", landscapePhone]] as const) {
-    test(`a served NPC waits, walks, runs, dies to DeathWait and revives on its served family keys for CurWeaponType 0 and 1 at ${device}`, async ({ browser }) => {
+    test(`a served NPC waits, walks, runs, dies to DeathWait, revives and attacks the moving local player on its served family keys for CurWeaponType 0 and 1 at ${device}`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + modelLoadTimeout * 20);
       const profile = chosenNpcProfile();
       test.skip(profile === null, "no served NPC profile with a model carries animationFamilyClips; the plan 87 npc-profile-pack reseal serves them");
