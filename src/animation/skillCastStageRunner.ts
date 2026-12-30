@@ -1,12 +1,18 @@
 import type { ActorClipClock } from "./actorClipPlayback";
+import { nativeActionStopEffectActorCleanupUntracedGap } from "./skillCastNativeActionStopGaps";
 import type { SkillCastAttackShot, SkillCastSchedule } from "./skillCastSchedule";
+
+export type SkillCastStopReason = "superseded" | "native-action-stop";
 
 export type SkillCastStageTransition =
   | { readonly kind: "init"; readonly atSeconds: number; readonly shotTimeSeconds: number; readonly magicType: number }
   | { readonly kind: "slice"; readonly atSeconds: number; readonly slice: number; readonly clip: string }
   | { readonly kind: "shot"; readonly atSeconds: number; readonly clipSeconds: number; readonly notifyClipSeconds: number; readonly pending: 1 | 2 }
   | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "slice-end"; readonly effectEntries: "released-to-lifespan-or-auto-destroy" }
-  | { readonly kind: "ended"; readonly atSeconds: null; readonly reason: "clip-replaced"; readonly effectEntries: "stop-or-cancel-unmapped" };
+  | { readonly kind: "ended"; readonly atSeconds: null; readonly reason: "clip-replaced"; readonly effectEntries: "stop-or-cancel-unmapped" }
+  | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "superseded"; readonly effectEntries: "superseding-cast-receive-path-untraced" }
+  | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "native-action-stop";
+    readonly effectEntries: typeof nativeActionStopEffectActorCleanupUntracedGap };
 
 export interface SkillCastStageRunner {
   readonly transitions: readonly SkillCastStageTransition[];
@@ -14,6 +20,12 @@ export interface SkillCastStageRunner {
   readonly castSeconds: number;
   readonly castSecondsUntilNextShot: number;
   observe(clock: ActorClipClock | null, elapsedSeconds: number): readonly SkillCastStageTransition[];
+  stop(reason: SkillCastStopReason): SkillCastStageTransition | null;
+}
+
+function stoppedTransitionOf(reason: SkillCastStopReason, atSeconds: number): SkillCastStageTransition {
+  if (reason === "superseded") return { kind: "ended", atSeconds, reason, effectEntries: "superseding-cast-receive-path-untraced" };
+  return { kind: "ended", atSeconds, reason, effectEntries: nativeActionStopEffectActorCleanupUntracedGap };
 }
 
 export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boolean, magicType: number): SkillCastStageRunner {
@@ -64,6 +76,12 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
         if (clip !== null) record(fresh, { kind: "slice", atSeconds: castSeconds, slice: activeSlice, clip });
       }
       return fresh;
+    },
+    stop(reason) {
+      if (ended) return null;
+      const stopped = stoppedTransitionOf(reason, castSeconds);
+      record([], stopped);
+      return stopped;
     },
   };
 }

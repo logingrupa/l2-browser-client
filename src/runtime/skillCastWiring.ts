@@ -1,4 +1,4 @@
-import { wireSkillCastAnimation, type SkillCastAnimationContext, type SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
+import type { SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
 import { skillCatalogKey, type NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
 import { readSkillSoundRowCatalog } from "../audio/skillSoundRowSelection";
 import { wireSkillSoundStages, type SkillSoundStages, type SkillSoundStagesContext } from "../audio/skillSoundStages";
@@ -27,7 +27,10 @@ export const skillEffectPreloadTriggerSandboxPickerGap = "skill-effect-preload-t
 
 export type SkillCastEffectsOutcome = SkillCastEffectsInspection & { readonly preloadTriggerGaps: readonly string[] } | { readonly unavailable: string };
 
-export interface SkillCastWiringContext extends SkillCastAnimationContext {
+export interface SkillCastWiringContext {
+  readonly adapter: Pick<GameWorldAdapter, "subscribe">;
+  readonly casterId: string;
+  readonly animation: SkillCastAnimationWiring;
   readonly presentation: Pick<SkillCastPresentation, "prepare" | "present" | "observeStage" | "initEffectActorFollower" | "effectDispatchPath" | "effectsInspection"
     | "advance"> | null;
   readonly presentationFailure: string | null;
@@ -71,9 +74,9 @@ export function presentSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">, 
 }
 
 export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring {
-  const { presentation, presentationFailure } = context;
+  const { presentation, presentationFailure, animation } = context;
   const presentations = presentSkillCasts(context.adapter, presentation, presentationFailure);
-  const animation = wireSkillCastAnimation(context);
+  const unfollowAnimationCasts = animation.followSkillCasts(context.adapter);
   const unsubscribeEffectStages = presentation === null ? () => undefined : animation.subscribeStages(notice => presentation.observeStage(notice));
   const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, stageTransitions: animation,
     initEffectActorFollower: event => {
@@ -91,6 +94,6 @@ export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring 
       : { ...presentation.effectsInspection(), preloadTriggerGaps: [skillEffectPreloadTriggerSandboxPickerGap] },
     prepareSkill(skillId, level) { presentation?.prepare(skillId, level); },
     update(elapsedSeconds) { animation.update(elapsedSeconds); presentation?.advance(elapsedSeconds); sound.update(); },
-    release() { sound.release(); unsubscribeEffectStages(); animation.release(); presentations.release(); },
+    release() { sound.release(); unsubscribeEffectStages(); unfollowAnimationCasts(); presentations.release(); },
   };
 }

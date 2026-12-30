@@ -40,6 +40,7 @@ import { loadChargrpWalkAnimFrames } from "../assets/native/chargrpWalkAnimFrame
 import { followPawnRunStarts } from "./pawnRunStarts";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
+import { wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
 import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
@@ -179,11 +180,16 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       runStartOf: pawnRunStarts.runStartOf,
       signal: movementLifetime.signal });
     boundaryReleases.push(() => movement.release());
-    boundaryReleases.push(localPlayerAnimation.followServerInputs(adapter, adapter.initialSpawnEvents(), () => movement.stopMove(localPlayerId)));
-    const { localPawn, footsteps, localSurfaceContact, localFootstepGround } = wireLocalPawnFootsteps({ scene, playerProfile, movement, collisionWorld,
-      nativeAudio, footstepDefinitions, mixer: audio, appRand, registry: () => registry, addRelease });
     const clipPreview = createNativeClipPreviewHub();
     let registry: EntityRegistry;
+    const skillCastAnimation = wireSkillCastAnimation({ casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
+      casterEquipment: () => registry.entity(localPlayerId)?.equipment, casterTurn: movement.skillCastTurn(localPlayerId),
+      casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear });
+    boundaryReleases.push(() => skillCastAnimation.release());
+    boundaryReleases.push(localPlayerAnimation.followServerInputs(adapter, adapter.initialSpawnEvents(), () => movement.stopMove(localPlayerId),
+      skillCastAnimation));
+    const { localPawn, footsteps, localSurfaceContact, localFootstepGround } = wireLocalPawnFootsteps({ scene, playerProfile, movement, collisionWorld,
+      nativeAudio, footstepDefinitions, mixer: audio, appRand, registry: () => registry, addRelease });
     const ui = new WorldInterface(adapter, () => registry, canvas, { location: nativeWorldLocationTitles(section).heading, coordinateUnit: "m" });
     boundaryReleases.push(() => ui.dispose());
     registry = new EntityRegistry(scene, adapter, ui.labels, message => ui.showStatus(message), {
@@ -230,11 +236,10 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       pawnSkeletalOwner: entityId => entityId === localPlayerId ? localPlayerSkeletalOwner : unboundNativePawnSkeletalOwner,
       specialAttackClip: specialAttackPreview.clip, signal, validateLifetime, addRelease });
     const { skillCast } = effects;
-    const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
-      casterEquipment: () => registry.entity(localPlayerId)?.equipment, presentation: skillCast, presentationFailure: effects.skillCastFailure,
+    const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, animation: skillCastAnimation, presentation: skillCast,
+      presentationFailure: effects.skillCastFailure,
       sound: { ...servedSkillSoundRows(catalogIndex, signal), mixer: audio, casterLocation: localPawn.location, casterMeshClass: rightHandBoneAnchor.sourceClass,
-        listener: localPawnListener, nowSeconds: () => performance.now() / 1000 },
-      casterTurn: movement.skillCastTurn(localPlayerId), casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear });
+        listener: localPawnListener, nowSeconds: () => performance.now() / 1000 } });
     boundaryReleases.push(() => skillCasts.release());
     const materialOverrides = createNativeMaterialOverrides(scene, settings.materialOverrideEnabled ? {
       entityId: settings.materialEntityId ?? "local-player",

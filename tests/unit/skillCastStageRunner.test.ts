@@ -161,6 +161,19 @@ describe("skill cast stage runner of one slice", () => {
     expect(cutShort.observe(null, frameSeconds)).toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);
     expect(cutShort.ended).toBe(true);
   });
+
+  it("ends a running cast once at its cast seconds on a stop, then fires no shot and admits no second stop", () => {
+    const schedule = scheduledPowerStrike(), runner = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
+    runner.observe({ clip: "SpAtk01_1HS_MFighter", elapsedSeconds: .1, completed: false }, .5);
+    expect(runner.stop("native-action-stop")).toEqual({ kind: "ended", atSeconds: .5, reason: "native-action-stop",
+      effectEntries: "native-action-stop-effect-actor-cleanup-untraced" });
+    expect(runner.stop("superseded")).toBeNull();
+    expect(runner.castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
+    expect(runner.observe({ clip: "SpAtk01_1HS_MFighter", elapsedSeconds: servedAttackShot167Record.timeSeconds, completed: false }, 1)).toEqual([]);
+    expect(kindsOf(runner.transitions)).toEqual(["init", "ended"]);
+    const superseded = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
+    expect(superseded.stop("superseded")).toEqual({ kind: "ended", atSeconds: 0, reason: "superseded", effectEntries: "superseding-cast-receive-path-untraced" });
+  });
 });
 
 describe("skill cast stage runner of the f token slices", () => {

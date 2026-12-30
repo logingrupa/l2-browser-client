@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { servedPowerStrikeCastSoundKey, servedPowerStrikeRowBundle, servedPowerStrikeShotSoundKey } from "./support/servedPowerStrikeSkillSoundRowFixture";
+import { deferredRowBundleOutcome, initTransition, powerStrikeCast, powerStrikeGain, settle, shotTransition, wireSounds } from "./support/skillSoundStagesHarness";
+
+describe("skill sound stages", () => {
+  it("names the reason the cast did not start and plays nothing when the cast stages are announced as unavailable", async () => {
+    const { sounds, voices, cast, stageListeners } = wireSounds();
+    cast();
+    await settle();
+    for (const listener of [...stageListeners]) listener({ event: powerStrikeCast, stagesUnavailable: "skill-anim-family-value-none:SpAtk01AnimName[0]" });
+    for (const listener of [...stageListeners]) listener({ event: powerStrikeCast, transition: initTransition });
+    expect(voices).toEqual([]);
+    expect(sounds.inspection().lastCast).toMatchObject({ status: "gap", firedStages: [],
+      gaps: ["skill-sound-cast-not-started:skill-anim-family-value-none:SpAtk01AnimName[0]"] });
+    cast();
+    expect(sounds.inspection()).toMatchObject({ casts: 2, superseded: 0 });
+  });
+
+  it("drops a superseded cast, ignores its later stages and casts by another actor", async () => {
+    const outcome = deferredRowBundleOutcome();
+    const { sounds, voices, cast, stage } = wireSounds({ loadRowBundle: () => outcome.promise });
+    cast();
+    const secondCastEvent = { ...powerStrikeCast, level: 2 };
+    cast(secondCastEvent);
+    cast({ ...powerStrikeCast, casterId: "native-musveren" });
+    outcome.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null });
+    await settle();
+    stage(initTransition);
+    stage(shotTransition);
+    expect(voices).toEqual([]);
+    stage(initTransition, secondCastEvent);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
+    expect(sounds.inspection()).toMatchObject({ casts: 2, superseded: 1, lastCast: { cast: 2, skill: "3:2", status: "ready", firedStages: [1] } });
+  });
+
+  it("follows the caster with each voice, then keeps the last position and the last linear term once the caster is gone", async () => {
+    const { sounds, voices, state, cast, stage } = wireSounds();
+    cast();
+    await settle();
+    stage(shotTransition);
+    state.caster = { x: 2, y: 2, z: 3 };
+    sounds.update();
+    state.caster = null;
+    state.listener = [1, 2, 13];
+    sounds.update();
+    const [shotVoice] = voices;
+    const detachedDistanceUnits = Math.hypot(100, 1000), lastLinear = (2000 - 100) / 2000;
+    expect(shotVoice!.positions).toEqual([[2, 2, 3], [2, 2, 3]]);
+    expect(shotVoice!.gains[0]).toBeCloseTo(powerStrikeGain * lastLinear * (40 / (40 + .5 * 60)), 7);
+    expect(shotVoice!.gains[1]).toBeCloseTo(powerStrikeGain * lastLinear * (40 / (40 + .5 * (detachedDistanceUnits - 40))), 7);
+    state.caster = { x: 9, y: 2, z: 3 };
+    sounds.update();
+    expect(shotVoice!.positions.at(-1)).toEqual([2, 2, 3]);
+    shotVoice!.live = false;
+    sounds.update();
+    expect(shotVoice!.positions).toHaveLength(3);
+  });
+
+  it("stops its voices and plays nothing after release, also for a bundle still loading", async () => {
+    const outcome = deferredRowBundleOutcome();
+    const { sounds, voices, mixer, cast, stage, castListeners, stageListeners } = wireSounds({ loadRowBundle: () => outcome.promise });
+    cast();
+    stage(initTransition);
+    sounds.release();
+    outcome.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null });
+    await settle();
+    stage(shotTransition);
+    expect(voices).toEqual([]);
+    expect(mixer.register).not.toHaveBeenCalled();
+    expect(mixer.release).not.toHaveBeenCalled();
+    expect(mixer.stopOwner).toHaveBeenCalledWith("skill-sound-stages:local-player");
+    expect(castListeners).toHaveLength(0);
+    expect(stageListeners).toHaveLength(0);
+    expect(sounds.inspection().lastCast?.status).toBe("released");
+  });
+
+  it("registers and decodes the row sounds once across casts", async () => {
+    const { mixer, loadRowBundle, cast } = wireSounds();
+    cast();
+    cast({ ...powerStrikeCast, level: 2 });
+    await settle();
+    expect(loadRowBundle).toHaveBeenCalledOnce();
+    expect(mixer.register.mock.calls.map(call => call[0])).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
+    expect(mixer.prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases each row sound it registered once when released", async () => {
+    const { sounds, mixer, cast } = wireSounds();
+    cast();
+    await settle();
+    expect(mixer.release).not.toHaveBeenCalled();
+    sounds.release();
+    sounds.release();
+    expect(mixer.release.mock.calls.map(call => call[0])).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
+  });
+});

@@ -1,71 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ActorClipClock, ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
-import {
-  wireSkillCastAnimation, type SkillCastAnimationContext, type SkillCastScheduleInspection, type SkillCastStageNotice,
-} from "../../src/animation/skillCastAnimationWiring";
-import type { SkillAnimationTokenRead, SkillMagicTypeRead } from "../../src/assets/native/skillgrpCastColumns";
-import type { WeaponHandnessRead } from "../../src/assets/native/weapongrpHandness";
+import type { SkillCastScheduleInspection, SkillCastStageNotice, SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
+import type { SkillMagicTypeRead } from "../../src/assets/native/skillgrpCastColumns";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
-import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterPackageId } from "./support/nativeAnimationFamiliesFixture";
-import { servedAttackShot167Record, servedPowerStrikeMagicType, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
+import { servedMFighterPackageId } from "./support/nativeAnimationFamiliesFixture";
+import { servedAttackShot167Record, servedPowerStrikeMagicType } from "./support/servedSpecialAttackClipFixture";
 import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
-import { recordedCasterTurn, sandboxCasterContext } from "./support/skillCastCasterFixture";
+import { recordedCasterTurn } from "./support/skillCastCasterFixture";
+import {
+  casterListing, deferredToken, localPlayerId, powerStrikeCast, servedTables, settle, untargetedPowerStrikeCast, wireWith,
+} from "./support/skillCastAnimationWiringHarness";
 
-const localPlayerId = "local-player";
-const servedItem7826Handness: WeaponHandnessRead = { status: "listed", record: { tag: 0, handness: 1, addBone: 0 } };
-const untargetedPowerStrikeCast: WorldEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
-const powerStrikeCast: WorldEvent = { ...untargetedPowerStrikeCast, targetId: "native-musveren" };
-const casterListing: ActorClipListing = { clips: [servedSpecialAttackClip(), { name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] };
 const liveCapturePlayAnimRate = 1.0492424965;
-const frameSeconds = 1 / 60;
-
-async function settle() {
-  for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
-}
-
-function deferredToken() {
-  let resolve: (read: SkillAnimationTokenRead) => void = () => undefined;
-  const promise = new Promise<SkillAnimationTokenRead>(settleToken => { resolve = settleToken; });
-  return { promise, resolve };
-}
-
-function servedTables(magicType: SkillMagicTypeRead = { status: "resolved", magicType: servedPowerStrikeMagicType }): SkillCastAnimationContext["tables"] {
-  return { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve(magicType),
-    handnessOfItem: () => Promise.resolve(servedItem7826Handness) };
-}
-
-function wireWith(equipment: WorldEntity["equipment"], token = "S", patch: Partial<SkillCastAnimationContext> = {}) {
-  const listeners: ((event: WorldEvent) => void)[] = [];
-  const play = vi.fn((_entityId: string, _clip: string, _request?: ActorClipPlayRequest): string | null => null);
-  let clock: ActorClipClock | null = null;
-  const wiring = wireSkillCastAnimation({
-    adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
-    casterId: localPlayerId,
-    casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()),
-    casterEquipment: () => equipment,
-    tables: { ...servedTables(), animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }) },
-    clips: { play, actorClipListing: () => casterListing, previewClock: () => clock },
-    ...sandboxCasterContext(),
-    ...patch,
-  });
-  const stages = () => {
-    const schedule = wiring.inspection().schedule;
-    return schedule?.status === "scheduled" ? schedule.transitions : [];
-  };
-  const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
-  const playClipFrame = (elapsedSeconds: number, castStepSeconds: number) => {
-    clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed: false }; wiring.update(castStepSeconds);
-  };
-  const showClip = (elapsedSeconds: number, completed = false) => { clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed }; wiring.update(0); };
-  const passLastAniDues = () => {
-    const schedule = wiring.inspection().schedule;
-    if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
-    wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
-  };
-  return { wiring, play, emit, listeners, stages, showClip, playClipFrame, passLastAniDues };
-}
 
 describe("skill cast animation wiring", () => {
   it("plays SpAtk01_1HS_MFighter at MagicSpeed after the 0.2 s first-slice tween, followed by the looped wait_1HS_MFighter at tween 0.2", async () => {
@@ -246,18 +193,22 @@ describe("skill cast animation wiring", () => {
     expect(notices).toEqual([{ event: powerStrikeCast, stagesUnavailable: reason }]);
   });
 
-  it("drops the running cast on a new cast so only the latest cast fires its shot once", async () => {
-    const { wiring, emit, stages, showClip } = wireWith({ "body-part:7": 7826 });
+  it("ends the running cast as superseded on a new cast so only the latest cast fires its shot once", async () => {
+    const { wiring, emit, stages, showClip, playClipFrame } = wireWith({ "body-part:7": 7826 });
+    const endedNotices: SkillCastStageNotice[] = [];
+    wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedNotices.push(notice); });
     emit(powerStrikeCast);
     await settle();
-    showClip(.5);
+    playClipFrame(.3, .5);
     const firstCastTransitions = stages();
     emit({ ...powerStrikeCast, level: 2 } as WorldEvent);
     await settle();
     showClip(0);
     showClip(servedAttackShot167Record.timeSeconds);
     showClip(servedAttackShot167Record.timeSeconds + .1);
-    expect(firstCastTransitions.map(transition => transition.kind)).toEqual(["init"]);
+    expect(firstCastTransitions.map(transition => transition.kind)).toEqual(["init", "ended"]);
+    expect(endedNotices).toEqual([{ event: powerStrikeCast, transition: { kind: "ended", atSeconds: .5, reason: "superseded",
+      effectEntries: "superseding-cast-receive-path-untraced" } }]);
     expect(wiring.inspection().skill).toBe("3:2");
     expect(stages().map(transition => transition.kind)).toEqual(["init", "shot"]);
   });
@@ -344,13 +295,16 @@ describe("skill cast animation wiring", () => {
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, selection: null, schedule: null });
   });
 
-  it("stops listening on release", async () => {
-    const { wiring, play, emit, listeners } = wireWith({ "body-part:7": 7826 });
+  it("ignores skill casts after release and leaves the adapter subscription to the caller that followed the casts", async () => {
+    const { wiring, play, emit, listeners, unfollowSkillCasts } = wireWith({ "body-part:7": 7826 });
     wiring.release();
     emit(powerStrikeCast);
     await settle();
-    expect(listeners).toHaveLength(0);
     expect(play).not.toHaveBeenCalled();
+    expect(wiring.inspection().casts).toBe(0);
+    expect(listeners).toHaveLength(1);
+    unfollowSkillCasts();
+    expect(listeners).toHaveLength(0);
   });
 });
 
