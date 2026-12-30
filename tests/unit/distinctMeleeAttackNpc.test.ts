@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { boundAliasStatuses } from "../../src/assets/native/nativeAnimationAliases";
-import {
-  pickNpcWithDistinctMeleeAttackClips, type MeleeAttackPickProfile, type ServedMeleeClipReference,
-} from "../browser/support/distinctMeleeAttackNpc";
+import { pickNpcWithDistinctMeleeAttackClips, type MeleeAttackPickProfile } from "../browser/support/distinctMeleeAttackNpc";
+import type { ServedClipReference } from "../browser/support/servedNpcFamilyKeys";
 
 const boundStatuses: ReadonlySet<string> = new Set(boundAliasStatuses);
-const bound = (key: string, name: string): ServedMeleeClipReference => ({ key, status: "exact", matchingExportedClips: [{ name }] });
-const servedProfile = (npcId: number, references: readonly ServedMeleeClipReference[]): MeleeAttackPickProfile =>
+const bound = (key: string, name: string): ServedClipReference => ({ key, status: "exact", matchingExportedClips: [{ name }] });
+const servedProfile = (npcId: number, references: readonly ServedClipReference[]): MeleeAttackPickProfile =>
   ({ npcId, animationFamilyClips: { clipResolution: { references } } });
 const swordSlots = (weaponType: number, clips: readonly [string, string, string]) =>
   clips.map((clip, slot) => bound(`Atk0${slot + 1}AnimName[${weaponType}]`, clip));

@@ -1,20 +1,21 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { bindPoseActiveClip } from "../../src/animation/bindPoseActiveClip";
-import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import { readAssetPackage, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
 import { attackTargetDeadReason } from "../../src/world/sandboxCommands";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { bindPoseVerticalBoundsAtUnitActorScale } from "./support/servedBindPoseVerticalBounds";
-import { readServedSandboxTargetModel, readServedSandboxTargetProfile, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
+import { expectNpcDeathOnServedFamilies, expectNpcReviveOnServedFamilies } from "./support/servedNpcFamilyKeyExpectations";
+import { servesAnimationFamilyClips } from "./support/servedNpcFamilyKeys";
+import { fetchServedSandboxTargetProfile, readServedSandboxTargetModel, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
 import { expectTerrainLayersDrawnFromServedListing, readStartTileTerrainLayers } from "./support/startTileTerrainLayers";
 import { servedStarterUpperBodyMaterial as starterMaterial } from "./support/servedStarterMaterial";
 
 const evidence = resolve(process.env.NATIVE_SLICE_EVIDENCE ?? "artifacts/native-parity/browser");
+const sandboxTargetClipTimeout = 35_000;
 type NativeSliceSnapshot = ReturnType<NonNullable<Window["__nativeSlice"]>["snapshot"]>;
 const readFullSnapshot = (page: Page) => page.evaluate(() => {
   if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
@@ -59,7 +60,7 @@ async function servedDefaultPlayerProfile(catalog: Record<string, unknown>): Pro
   }
   throw new Error(`The served player profile ${nativeSandboxConfiguration.playerProfileId} is missing.`);
 }
-async function sandboxState() {
+async function sandboxState(request: APIRequestContext) {
   const { materialOverrideEnabled, materialEntityId, materialTint, materialRoughness } = nativeSandboxConfiguration;
   const settings = { materialOverrideEnabled, materialEntityId, materialTint: [...materialTint], materialRoughness };
   const { alpha, beta, radius } = nativeSandboxPresentation.camera;
@@ -105,11 +106,11 @@ async function sandboxState() {
   expect(fighter.skeletonBones).toEqual([70, 70, 70, 70, 1, 1, 1]); expect(fighter.skinMeshes).toBe(7);
   expect(musveren.skeletonBones).toEqual([49]); expect(musveren.skinMeshes).toBe(2);
   for (const clip of [clips.idle, clips.run, clips.attack]) expect(fighter.clips).toContain(clip);
-  const musverenProfile = readServedSandboxTargetProfile();
+  const musverenProfile = await fetchServedSandboxTargetProfile(request);
   const musverenSourceUpDrawScale3D = musverenProfile.drawScale3D[2];
   const musverenBindPoseVerticalBounds = bindPoseVerticalBoundsAtUnitActorScale(musverenAsset);
   const musverenActorScaleY = musverenProfile.drawScale * musverenSourceUpDrawScale3D;
-  return { settings, clips, camera, fighter, musveren, musverenBindPoseVerticalBounds, musverenActorScaleY, playerProfile };
+  return { settings, clips, camera, fighter, musveren, musverenProfile, musverenBindPoseVerticalBounds, musverenActorScaleY, playerProfile };
 }
 type SandboxState = Awaited<ReturnType<typeof sandboxState>>;
 function assertRigs(snapshot: RigFields, sandbox: SandboxState, hasTarget = true) {
@@ -165,11 +166,11 @@ async function ready(page: Page, sandbox: SandboxState) {
   await assertMaterialOverrideDisabled(page);
 }
 
-test("native packages retain rigs, hold the served NPC bind pose under npc-animation-families-unserved on die and HP, move and clean up", async ({ page }) => {
+test("native packages retain rigs, play the served NPC death and revive clips or hold its bind pose under npc-animation-families-unserved on die and HP, move and clean up", async ({ page }) => {
   test.skip(!nativeSandboxStaged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(240_000);
   const errors = errorsFor(page);
-  const sandbox = await sandboxState();
+  const sandbox = await sandboxState(page.request);
   await page.setViewportSize({ width: 1440, height: 900 });
   await ready(page, sandbox);
   const initial = await readFullSnapshot(page), targetId = sandboxTargetEntityId(initial);
@@ -224,10 +225,8 @@ test("native packages retain rigs, hold the served NPC bind pose under npc-anima
   assertRigs(await readRigFields(page), sandbox);
   await page.getByTestId("dev-tab-combat").click();
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "die", entityId: id }), targetId);
+  await expectNpcDeathOnServedFamilies(page, targetId, sandbox.musverenProfile, sandboxTargetClipTimeout);
   const dead = await entity(page, targetId);
-  expect(dead.playback?.activeClip).toBe(bindPoseActiveClip);
-  expect(await page.evaluate(id => (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id)?.namedGaps
-    .map(gap => gap.name), targetId)).toContain(npcAnimationFamiliesUnservedGap);
   expect(dead.position).toEqual(settledEntities.find(actor => actor.id === targetId)!.position);
   await mkdir(evidence, { recursive: true });
   await page.getByTestId("dev-sheet-toggle").click();
@@ -240,9 +239,11 @@ test("native packages retain rigs, hold the served NPC bind pose under npc-anima
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   expect(await page.evaluate(() => window.__nativeSlice!.snapshot().attackRecords)).toEqual([]);
   await expect(page.getByTestId("world-status")).toHaveText(`Attack refused: ${attackTargetDeadReason}`);
-  expect((await entity(page, targetId)).pose).toEqual(dead.pose);
+  const deadAfterRefusedAttack = await entity(page, targetId);
+  expect(deadAfterRefusedAttack.playback?.activeClip).toBe(dead.playback?.activeClip);
+  if (!servesAnimationFamilyClips(sandbox.musverenProfile)) expect(deadAfterRefusedAttack.pose).toEqual(dead.pose);
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "revive", entityId: id }), targetId);
-  await expect.poll(async () => (await entity(page, targetId)).playback?.activeClip).toBe(bindPoseActiveClip);
+  await expectNpcReviveOnServedFamilies(page, targetId, sandbox.musverenProfile, sandboxTargetClipTimeout);
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   expect(await page.evaluate(() => window.__nativeSlice!.snapshot().attackRecords))
     .toEqual([{ type: "attack", attackerId: "local-player", targetId, flags: 0, soulshot: false }]);
@@ -292,7 +293,7 @@ test("native actors remain usable on a landscape phone", async ({ browser }) => 
   const context = await browser.newContext({ viewport: { width: 932, height: 430 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const page = await context.newPage(), errors = errorsFor(page);
   try {
-    const sandbox = await sandboxState();
+    const sandbox = await sandboxState(page.request);
     await ready(page, sandbox);
     const initial = await readFullSnapshot(page);
     await page.getByRole("button", { name: "Run", exact: true }).tap();

@@ -1,27 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { boundAliasStatuses } from "../../src/assets/native/nativeAnimationAliases";
 import { remotePawnWeaponAttachUnwiredReason } from "../../src/assets/native/remotePawnWeaponAttachGap";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { pickNpcWithDistinctMeleeAttackClips, type DistinctMeleeAttackNpc } from "./support/distinctMeleeAttackNpc";
 import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 import { sandboxWorldReadyTimeout, showSandboxTab } from "./support/sandboxCastPicker";
+import { expectKeySelection, npcLocomotionRow, type DecidedSelection, type ObservedSelection } from "./support/servedNpcFamilyKeyExpectations";
+import { boundReferenceStatuses, expectedSelectionOfKey, familyKey, servesAnimationFamilyClips, type ServedNpcProfile } from "./support/servedNpcFamilyKeys";
 import { despawnEntity, despawnServedGreaterMusveren, framePawn, withNativeWorldPage, type FramedPawn } from "./support/spawnedPawnPage";
-
-interface ServedClipReference {
-  readonly key: string;
-  readonly status: string;
-  readonly matchingExportedClips: readonly { readonly name: string }[];
-}
-
-interface ServedNpcProfile {
-  readonly npcId: number;
-  readonly modelCatalogId?: string;
-  readonly animationFamilies?: { readonly gaps: readonly { readonly family: string; readonly reason: string }[] };
-  readonly animationFamilyClips?: { readonly clipResolution: { readonly references: readonly ServedClipReference[] } };
-  readonly animationRates?: { readonly arrays: Readonly<Record<string, { readonly values: readonly (number | null)[] }>> };
-}
 
 interface ServedCatalog {
   readonly models: readonly { readonly id: string }[];
@@ -33,13 +20,6 @@ interface SpawnedNpc extends FramedPawn {
   readonly missingAssetDiagnostic: string | null;
 }
 
-type ObservedSelection = "standingWait" | "walk" | "run" | "waitTypeTransition" | "playWaiting";
-
-type ExpectedKeySelection =
-  | { readonly kind: "play"; readonly clip: string }
-  | { readonly kind: "gap"; readonly reasonSuffix: string }
-  | { readonly kind: "keep-current" };
-
 const laneName = "integration";
 const storeRoot = resolve("artifacts/lane-store", laneName, "l2");
 const locomotionEvidenceDirectory = resolve("artifacts/locomotion-evidence");
@@ -49,8 +29,6 @@ const modelLoadTimeout = 120_000;
 const obliqueViewRadians = Math.PI / 4;
 const assertedWeaponTypes = [0, 1] as const;
 const assertedFamilies = ["WaitAnimName", "WalkAnimName", "RunAnimName", "DeathAnimName", "DeathWaitAnimName", "DeathStandAnimName"] as const;
-const boundReferenceStatuses: ReadonlySet<string> = new Set(boundAliasStatuses);
-const played = (family: string, weaponType: number) => `${family}[${weaponType}]`;
 const meleePlayRateScale = Math.fround(1.1);
 const meleeTweenSecondsTimesRate = Math.fround(0.1);
 
@@ -59,23 +37,12 @@ function servedNpcProfiles(): readonly ServedNpcProfile[] {
   const modelIds = new Set(catalog.models.map(model => model.id));
   return (catalog.npcProfiles ?? [])
     .flatMap(pack => (JSON.parse(readFileSync(resolve(storeRoot, pack.manifest.slice("/l2/".length)), "utf8")) as { profiles: ServedNpcProfile[] }).profiles)
-    .filter(profile => profile.animationFamilyClips !== undefined && profile.modelCatalogId !== undefined && modelIds.has(profile.modelCatalogId))
+    .filter(profile => servesAnimationFamilyClips(profile) && profile.modelCatalogId !== undefined && modelIds.has(profile.modelCatalogId))
     .sort((first, second) => first.npcId - second.npcId);
 }
 
-function expectedSelectionOfKey(profile: ServedNpcProfile, key: string): ExpectedKeySelection {
-  const reference = profile.animationFamilyClips!.clipResolution.references.find(candidate => candidate.key === key);
-  if (reference !== undefined) {
-    return boundReferenceStatuses.has(reference.status) ? { kind: "play", clip: reference.matchingExportedClips[0]!.name }
-      : { kind: "gap", reasonSuffix: `${key}:${reference.status}` };
-  }
-  const family = key.slice(0, key.indexOf("["));
-  const familyGap = profile.animationFamilies?.gaps.find(gap => gap.family === family);
-  return familyGap === undefined ? { kind: "keep-current" } : { kind: "gap", reasonSuffix: `${key}:${familyGap.reason}` };
-}
-
 const everyAssertedKeyBound = (profile: ServedNpcProfile) => assertedWeaponTypes.every(weaponType => assertedFamilies
-  .every(family => expectedSelectionOfKey(profile, played(family, weaponType)).kind === "play"));
+  .every(family => expectedSelectionOfKey(profile, familyKey(family, weaponType)).kind === "play"));
 
 function chosenNpcProfile(): ServedNpcProfile | null {
   const profiles = servedNpcProfiles();
@@ -93,28 +60,6 @@ const localPlayer = (page: Page) => page.evaluate(() => {
   if (entity === undefined) throw new Error("local-player is not in the snapshot");
   return { position: entity.position, animationSequence: entity.animationSequence };
 });
-
-const npcLocomotionRow = (page: Page, entityId: string) => page.evaluate(id =>
-  (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id) ?? null, entityId);
-
-async function expectKeySelection(page: Page, entityId: string, profile: ServedNpcProfile, key: string,
-  playedSelection: ObservedSelection, decidedSelection: Exclude<ObservedSelection, "playWaiting">): Promise<void> {
-  const expected = expectedSelectionOfKey(profile, key);
-  if (expected.kind === "play") {
-    await expect.poll(async () => (await npcLocomotionRow(page, entityId))?.locomotion?.lastPlayed[playedSelection] ?? null, { timeout: modelLoadTimeout })
-      .toEqual({ key, clip: expected.clip });
-    return;
-  }
-  const decision = async () => (await npcLocomotionRow(page, entityId))?.locomotion?.[decidedSelection] ?? null;
-  if (expected.kind === "keep-current") {
-    await expect.poll(decision, { timeout: modelLoadTimeout }).toEqual({ status: "keep-current", key, cause: "none-name" });
-    return;
-  }
-  await expect.poll(async () => {
-    const choice = await decision();
-    return choice?.status === "gap" && choice.reason.endsWith(expected.reasonSuffix);
-  }, { timeout: modelLoadTimeout }).toBe(true);
-}
 
 async function spawnNpcFromPicker(page: Page, npcId: number, rightHandItemId: number): Promise<string> {
   await page.getByTestId("sandbox-spawn-npc-move-type-option-walk").click();
@@ -143,6 +88,9 @@ async function screenshotNpc(page: Page, entityId: string, name: string): Promis
 }
 
 async function selectLocalPlayer(page: Page): Promise<void> {
+  await page.getByTestId("dev-tab-world").click();
+  await page.getByRole("button", { name: "Follow fighter", exact: true }).click();
+  await page.getByTestId("dev-tab-sandbox").click();
   await page.getByTestId("dev-sheet-toggle").click();
   const localPlayerLabel = page.locator('.entity-label[data-entity-id="local-player"]');
   await expect(localPlayerLabel).toBeInViewport();
@@ -215,8 +163,8 @@ async function runNpcLocomotionSequence(page: Page, profile: ServedNpcProfile, w
     await expect.poll(async () => (await spawnedNpc(page, entityId)).missingAssetDiagnostic ?? "", { timeout: modelLoadTimeout })
       .toContain(`item:${capturedSwordItemId} gap: ${remotePawnWeaponAttachUnwiredReason}`);
   }
-  const expectKey = (family: string, playedSelection: ObservedSelection, decidedSelection: Exclude<ObservedSelection, "playWaiting">) =>
-    expectKeySelection(page, entityId, profile, played(family, weaponType), playedSelection, decidedSelection);
+  const expectKey = (family: string, playedSelection: ObservedSelection, decidedSelection: DecidedSelection) =>
+    expectKeySelection(page, entityId, profile, familyKey(family, weaponType), playedSelection, decidedSelection, modelLoadTimeout);
   await expectKey("WaitAnimName", "standingWait", "standingWait");
   if (screenshotSuffix !== null) await screenshotNpc(page, entityId, `npc-wait-${screenshotSuffix}.png`);
   await pressNpcLocomotion(page, "run-in-place", entityId);

@@ -1,13 +1,6 @@
-export interface ServedMeleeClipReference {
-  readonly key: string;
-  readonly status: string;
-  readonly matchingExportedClips: readonly { readonly name: string }[];
-}
+import type { ServedNpcProfile } from "./servedNpcFamilyKeys";
 
-export interface MeleeAttackPickProfile {
-  readonly npcId: number;
-  readonly animationFamilyClips?: { readonly clipResolution: { readonly references: readonly ServedMeleeClipReference[] } };
-}
+export type MeleeAttackPickProfile = Pick<ServedNpcProfile, "npcId" | "animationFamilyClips">;
 
 export interface DistinctMeleeAttackNpc<Profile extends MeleeAttackPickProfile> {
   readonly profile: Profile;
