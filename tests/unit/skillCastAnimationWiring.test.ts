@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SkillCastScheduleInspection, SkillCastStageNotice, SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
-import type { SkillMagicTypeRead } from "../../src/assets/native/skillgrpCastColumns";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { servedMFighterPackageId } from "./support/nativeAnimationFamiliesFixture";
-import { servedAttackShot167Record, servedPowerStrikeMagicType } from "./support/servedSpecialAttackClipFixture";
+import { servedAttackShot167Record, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
+import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { skillCastSpeedRateUnservedGap } from "../../src/animation/skillCastSchedule";
 import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import { recordedCasterTurn } from "./support/skillCastCasterFixture";
@@ -13,6 +14,7 @@ import {
 } from "./support/skillCastAnimationWiringHarness";
 
 const liveCapturePlayAnimRate = 1.0492424965;
+const servedType14HitTimeMilliseconds = 10_000;
 
 describe("skill cast animation wiring", () => {
   it("plays SpAtk01_1HS_MFighter at MagicSpeed after the 0.2 s first-slice tween", async () => {
@@ -29,7 +31,7 @@ describe("skill cast animation wiring", () => {
       schedule: { status: "scheduled", channel: 0, slices: [{ clip: "SpAtk01_1HS_MFighter", loop: false }], transitions: [{ kind: "init", atSeconds: 0 }] } });
     expect(wiring.inspection().selection).not.toHaveProperty("playbackRateGap");
     expect(stages().map(transition => transition.kind)).toEqual(["init"]);
-    expect(wiring.inspection().schedule).toMatchObject({ gaps: expect.arrayContaining(["skill-cast-magic-timer-assumed-nonzero:Q8-live-capture"]) });
+    expect(wiring.inspection().schedule).toMatchObject({ gaps: expect.arrayContaining([skillCastSpeedRateUnservedGap]) });
   });
 
   it("still selects SpAtk01_1HS_MFighter when a head armor is worn beside the handness 1 weapon", async () => {
@@ -71,34 +73,15 @@ describe("skill cast animation wiring", () => {
     expect(play.mock.calls.length).toBe(playsAtEnd);
   });
 
-  const initRefusalCases: readonly (readonly [string, WorldEvent, SkillMagicTypeRead, string])[] = [
-    ["an untargeted Power Strike", untargetedPowerStrikeCast, { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-init-refused:target-null"],
-    ["a targeted cast_style 0 cast, whose row+0x44 receive route is not ported", powerStrikeCast, { status: "resolved", magicType: 0 },
-      "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
-    ["a cast whose MagicSkillUse hit time is negative", { ...powerStrikeCast, hitTimeMilliseconds: -1 } as WorldEvent,
-      { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-packet-refused:MagicSkillUse-hit-time-negative"],
-    ["a skill whose MagicType is unresolved", powerStrikeCast, { status: "unresolved", reason: "skill-magic-type-unresolved:3:1" }, "skill-magic-type-unresolved:3:1"],
-  ];
-  it.each(initRefusalCases)("starts no clip and no stage for %s and records the refusal", async (_label, cast, magicType, reason) => {
-    const { wiring, play, emit, showClip } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables(magicType) });
-    const notices: SkillCastStageNotice[] = [];
-    wiring.subscribeStages(notice => { notices.push(notice); });
-    emit(cast);
-    await settle();
-    showClip(servedAttackShot167Record.timeSeconds);
-    expect(play).not.toHaveBeenCalled();
-    expect(notices).toEqual([{ event: cast, stagesUnavailable: reason }]);
-    expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, schedule: { status: "gap", reason } });
-  });
-
-  it("plays a MagicType 13 cast at PlayAnim rate 1.0 and keeps MagicSpeed in the schedule", async () => {
+  it("plays a MagicType 13 cast at PlayAnim rate 1.0 and keeps the MagicSpeed of its table hit offset 0.15 in the schedule", async () => {
     const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables({ status: "resolved", magicType: fixedRateMagicType }) });
     emit(powerStrikeCast);
     await settle();
     expect(play.mock.calls[0]![2]).toMatchObject({ rate: 1 });
     expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", playRate: 1 });
     const schedule = wiring.inspection().schedule;
-    expect(schedule?.status === "scheduled" && Math.fround(schedule.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
+    expect(schedule?.status === "scheduled" && schedule.magicSpeed).toBe(scheduledSkillCastOrThrow({ slices: [{ key: "SpAtk01AnimName[1]", status: "bound",
+      clip: servedSpecialAttackClip() }], flexibleSlice: null }, powerStrikeCast.type === "skill-cast" ? powerStrikeCast.hitTimeMilliseconds / 1000 : 0, 1).magicSpeed);
   });
 
   it("starts an untargeted MagicType 11 cast, which InitSkillProcess admits without a target", async () => {
@@ -160,10 +143,10 @@ describe("skill cast animation wiring", () => {
     expect(calls).toEqual(["start:null", "end", "start:native-musveren", "end"]);
   });
 
-  it.each([12, 14])("names the unsupplied +0x574 aim of MagicType %s and turns toward no target", async magicType => {
+  it.each([[12, 1080], [14, servedType14HitTimeMilliseconds]])("names the unsupplied +0x574 aim of MagicType %s and turns toward no target", async (magicType, hitTimeMilliseconds) => {
     const { calls, casterTurn } = recordedCasterTurn();
     const { wiring, emit } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn, tables: servedTables({ status: "resolved", magicType }) });
-    emit(powerStrikeCast);
+    emit({ ...powerStrikeCast, hitTimeMilliseconds } as WorldEvent);
     await settle();
     expect(calls).toEqual(["start:null"]);
     const schedule = wiring.inspection().schedule;

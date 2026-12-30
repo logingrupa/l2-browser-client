@@ -8,6 +8,8 @@ import {
   servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedIceBoltToken, servedMMagicCastClips, servedMMagicCastReferences, servedMMagicWeaponTypes,
 } from "./support/servedIceBoltClipsFixture";
 import { sandboxCasterContext } from "./support/skillCastCasterFixture";
+import { rw7CastTimingCases } from "./support/rw7CastTimingCases";
+import { skillCastAgentFlyingTimeUnservedGap } from "../../src/animation/skillCastHitOffset";
 
 const localPlayerId = "local-player";
 const iceBoltSkillId = 1184;
@@ -35,7 +37,8 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     casterPackage: packageWithAnimationFamilies({ ...animationFamiliesDocument(servedMMagicCastReferences), section: "MMagic", weaponTypes: servedMMagicWeaponTypes }),
     casterEquipment: () => undefined,
     tables: { animationTokenOfSkill: skillId => Promise.resolve({ status: "resolved", token: skillId === iceBoltSkillId ? servedIceBoltToken : "D" }),
-      magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: servedIceBoltMagicType }), handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
+      magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: servedIceBoltMagicType }),
+      effectAgentOfSkill: () => Promise.resolve({ status: "resolved", effectAgent: "skill.el.1184" }), handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
     clips: { play, actorClipListing: () => listing, previewClock: () => clock },
     ...sandboxCasterContext(),
   };
@@ -67,6 +70,16 @@ describe("skill cast wiring of the f token slices", () => {
     expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind))
       .toEqual(["init", "slice", "slice", "shot", "ended"]);
     expect(wiring.inspection()).toMatchObject({ played: 1, skill: "1184:1", token: "f", selection: { status: "selected", flexibleSlice: 1 } });
+  });
+
+  it("plays every slice at the served B with tween 0.2 / B and names the unserved FlyingTime of the skill.el.1184 agent (q2, q9)", async () => {
+    const { wiring, emit, plays } = wireIceBolt(), castSpeedRateOfRow1177CastSpeed2 = 2;
+    wiring.setServedCastSpeedRate(castSpeedRateOfRow1177CastSpeed2);
+    emit(iceBoltCast);
+    await settle();
+    expect(plays()[0]).toMatchObject({ clip: "CastMid_MMagic", rate: castSpeedRateOfRow1177CastSpeed2, tweenSeconds: rw7CastTimingCases["row 1177, hit 4000, cast speed 2.0"].tweenSeconds });
+    expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", castSpeedRate: castSpeedRateOfRow1177CastSpeed2, hitOffsetSeconds: Math.fround(.15),
+      gaps: expect.arrayContaining([`${skillCastAgentFlyingTimeUnservedGap}:skill.el.1184`]) });
   });
 
   it("zeroes only the slice whose clip the caster listing lacks and never plays it", async () => {

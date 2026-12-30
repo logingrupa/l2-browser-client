@@ -64,8 +64,10 @@ describe("served cast speed rate B (RW-7 q1)", () => {
     expect(served.wiring.inspection().castSpeedRate).toBeNull();
   });
 
-  it("refuses a served cast speed rate that is not a finite positive number", () => {
+  it("refuses a served cast speed rate that is not a finite non-negative number and keeps B = 0, which casting speed 0 gives (q1, q3)", () => {
     const { wiring } = wireWith(swordInRightHand);
-    for (const value of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, "1"]) expect(() => wiring.setServedCastSpeedRate(value)).toThrow(RangeError);
+    for (const value of [-1, Number.NaN, Number.POSITIVE_INFINITY, "1"]) expect(() => wiring.setServedCastSpeedRate(value)).toThrow(RangeError);
+    wiring.setServedCastSpeedRate(0);
+    expect(wiring.inspection().castSpeedRate).toBe(0);
   });
 });

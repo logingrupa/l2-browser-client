@@ -6,7 +6,7 @@ import type { WeaponHandnessRead } from "../../../src/assets/native/weapongrpHan
 import type { WorldEntity, WorldEvent } from "../../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./nativeAnimationFamiliesFixture";
 import { servedPowerStrikeMagicType, servedSpecialAttackClip } from "./servedSpecialAttackClipFixture";
-import { sandboxCasterContext } from "./skillCastCasterFixture";
+import { sandboxCasterContext, servedSkillWithoutEffectAgent } from "./skillCastCasterFixture";
 
 export const localPlayerId = "local-player";
 const servedItem7826Handness: WeaponHandnessRead = { status: "listed", record: { tag: 0, handness: 1, addBone: 0 } };
@@ -27,6 +27,7 @@ export function deferredToken() {
 
 export function servedTables(magicType: SkillMagicTypeRead = { status: "resolved", magicType: servedPowerStrikeMagicType }): SkillCastAnimationContext["tables"] {
   return { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve(magicType),
+    effectAgentOfSkill: servedSkillWithoutEffectAgent,
     handnessOfItem: () => Promise.resolve(servedItem7826Handness) };
 }
 

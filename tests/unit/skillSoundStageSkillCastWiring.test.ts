@@ -11,7 +11,7 @@ import {
 } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { servedAttackShot167Record, servedPowerStrikeMagicType, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
 import { frameSeconds } from "./support/skillCastAnimationWiringHarness";
-import { sandboxCasterContext } from "./support/skillCastCasterFixture";
+import { sandboxCasterContext, servedSkillWithoutEffectAgent } from "./support/skillCastCasterFixture";
 import {
   fakeMixer, legacyDispatchPath, localPlayerId, powerStrikeCast, reviewedFighterMeshClass, settle, spawnedInitEffectActorAtCaster, untargetedPowerStrikeCast,
 } from "./support/skillSoundStagesHarness";
@@ -27,7 +27,7 @@ describe("skill sound stages", () => {
     const animation = wireSkillCastAnimation({
       casterId: localPlayerId, casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => ({ "body-part:7": 7826 }),
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
-        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
+        effectAgentOfSkill: servedSkillWithoutEffectAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
       clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext() });
     const wiring = wireSkillCast({ adapter, casterId: localPlayerId, animation,
       presentation: { prepare: vi.fn(), present: vi.fn(() => new Promise<never>(() => undefined)), observeStage: vi.fn(), advance: vi.fn(),
