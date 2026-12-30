@@ -8,12 +8,12 @@ import {
   castWaitsOnUnservedFlyingTime, expectUnservedFlyingTimeGapOfFirstCast, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout,
   servedGreaterMusverenEntityId, servedHitOffsetAgentOfSkill, withContext,
 } from "./support/sandboxCastPicker";
+import { expectedIceBoltTimingAtServedCastSpeed } from "./support/servedIceBoltCastTiming";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const castingActorObject = "lineageeffect.el_ice_bolt_ca";
 const shotActorObject = "lineageeffect.el_ice_bolt_ta";
-const verifiedIceBoltShotTimeSeconds = 2.84660983;
 const verifiedCastingLifeShotTimeOffsetSeconds = 0.2;
 const f32Digits = 6;
 const f32RoundingSeconds = 0.5 * 10 ** -f32Digits;
@@ -73,12 +73,13 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           expect(castingFrame!.shotTransitionCastSeconds).toBeNull();
           expect(drawnActorFrame(castingFrame!, castingActorObject)?.pixelsDrawnByActor).toBeGreaterThan(0);
           expect(drawnActorFrame(castingFrame!, shotActorObject)).toBeNull();
+          const { shotTimeSeconds: expectedShotTimeSeconds } = await expectedIceBoltTimingAtServedCastSpeed(page, servedAgent);
           const shotPastNotifyCastSeconds = shotFrame!.shotPastNotifyCastSeconds!;
           const shotNotifyCastSeconds = shotFrame!.shotTransitionCastSeconds! - shotPastNotifyCastSeconds;
           expect(shotPastNotifyCastSeconds).toBeGreaterThanOrEqual(0);
           expect(shotPastNotifyCastSeconds).toBeLessThanOrEqual(frameSecondsCap);
-          expect(shotNotifyCastSeconds).toBeGreaterThanOrEqual(verifiedIceBoltShotTimeSeconds - f32RoundingSeconds);
-          expect(shotNotifyCastSeconds).toBeLessThanOrEqual(verifiedIceBoltShotTimeSeconds + frameSecondsCap);
+          expect(shotNotifyCastSeconds).toBeGreaterThanOrEqual(expectedShotTimeSeconds - f32RoundingSeconds);
+          expect(shotNotifyCastSeconds).toBeLessThanOrEqual(expectedShotTimeSeconds + frameSecondsCap);
           expect(drawnActorFrame(shotFrame!, shotActorObject)?.pixelsDrawnByActor).toBeGreaterThan(0);
           const castNote = page.getByTestId("sandbox-skill-cast-note");
           await expect(castNote).toHaveText(/^skill:1184:1 converted, local-player at /, { timeout: sandboxCastNoteTimeout });
@@ -91,7 +92,7 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           const shot = lastCast!.actors.find(actor => actor.actorObject === shotActorObject)!;
           expect(casting).toMatchObject({ stage: "init", failure: null, attachBone: null, lifeSpan: null, adjustLife: { status: "adjusted" } });
           expect(casting.adjustLife.status === "adjusted" ? casting.adjustLife.lifeSeconds : null)
-            .toBeCloseTo(verifiedIceBoltShotTimeSeconds + verifiedCastingLifeShotTimeOffsetSeconds, f32Digits);
+            .toBeCloseTo(expectedShotTimeSeconds + verifiedCastingLifeShotTimeOffsetSeconds, f32Digits);
           expect(casting.gaps).toEqual(expect.arrayContaining(castingActorGaps));
           expect(shot).toMatchObject({ stage: "shot", failure: null, attachBone: null });
           expect(shot.gaps).toEqual(expect.arrayContaining(shotActorGaps));

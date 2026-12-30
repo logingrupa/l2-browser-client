@@ -8,16 +8,13 @@ import {
   servedGreaterMusverenEntityId, servedHitOffsetAgentOfSkill, servedSkillSoundRowCarriesJoin, servedSkillSoundSelectionStagesNumeric,
   skipUnlessSharedOrIntegrationStore, withContext,
 } from "./support/sandboxCastPicker";
+import { expectedIceBoltTimingAtServedCastSpeed, servedSkillgrpIceBoltMagicType } from "./support/servedIceBoltCastTiming";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const servedBareHandedSliceClips = ["CastMid_MFighter", "CastEnd_MFighter", "MagicThrow_MFighter"];
 const servedBareHandedWaitClip = "Wait_Hand_MFighter";
-const servedSkillgrpIceBoltMagicType = 1;
 const verifiedIceBoltHitOffsetSeconds = Math.fround(0.15);
-const verifiedIceBoltAniDuesSeconds = [1.92994344, 2.34660983, 3.87994313];
-const verifiedIceBoltShotTimeSeconds = 2.84660983;
 const iceBoltTimingUnverifiedAtServedHitOffsetGap = "sandbox-ice-bolt-timing-unverified-at-served-hit-offset";
-const verifiedIceBoltRate = 1;
 const f32Digits = 6;
 const servedIceBoltSoundRowKey = "actor-sounds:skill-sound-row:331";
 const liveIceBoltMainMembers = [{ stage: 1, sound: "ice_bolt_cast" }, { stage: 2, sound: "ice_bolt_shot" }];
@@ -63,7 +60,7 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`schedules the bare-handed CastMid, looped CastEnd and MagicThrow slices of 1184:1 at the Greater Musveren and returns to the wait clip, or names the agent FlyingTime the store does not serve, at ${label}`, async ({ browser }) => {
+    test(`schedules the bare-handed CastMid, looped CastEnd and MagicThrow slices of 1184:1 at the Greater Musveren, paced as RW-8 q3 at B 1 or by the RW-7 q2 rule at the served B, and returns to the wait clip, or names the agent FlyingTime the store does not serve, at ${label}`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, contextOptions, async page => {
         const pageErrors = await openSandboxTab(page);
@@ -82,14 +79,19 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
         if (schedule?.status !== "scheduled") throw new Error(`Ice Bolt was not scheduled: ${schedule?.reason ?? "no schedule"}`);
         expect(schedule.slices.map(slice => [slice.clip, slice.loop])).toEqual([[servedBareHandedSliceClips[0], false], [servedBareHandedSliceClips[1], true],
           [servedBareHandedSliceClips[2], false]]);
-        expect(schedule).toMatchObject({ magicSpeed: verifiedIceBoltRate, flexibleSlice: 1, shotSlice: 2 });
+        expect(schedule).toMatchObject({ flexibleSlice: 1, shotSlice: 2 });
         const servedHitOffsetSeconds = hitOffsetSecondsOfServedAgent(servedAgent);
         expect(schedule.hitOffsetSeconds).toBeCloseTo(servedHitOffsetSeconds, f32Digits);
         if (servedHitOffsetSeconds !== verifiedIceBoltHitOffsetSeconds) {
           throw new Error(`${iceBoltTimingUnverifiedAtServedHitOffsetGap}:served ${servedHitOffsetSeconds} verified ${verifiedIceBoltHitOffsetSeconds}`);
         }
-        schedule.aniDuesSeconds.forEach((dueSeconds, index) => expect(dueSeconds).toBeCloseTo(verifiedIceBoltAniDuesSeconds[index]!, f32Digits));
-        expect(schedule.shotTimeSeconds).toBeCloseTo(verifiedIceBoltShotTimeSeconds, f32Digits);
+        const expectedTiming = await expectedIceBoltTimingAtServedCastSpeed(page, servedAgent);
+        expect(schedule.castSpeedRate).toBe(expectedTiming.castSpeedRate);
+        expect(schedule.magicSpeed).toBeCloseTo(expectedTiming.magicSpeed, f32Digits);
+        expect(schedule.tweenSeconds).toBeCloseTo(expectedTiming.tweenSeconds, f32Digits);
+        expect(schedule.aniDuesSeconds).toHaveLength(expectedTiming.aniDuesSeconds.length);
+        schedule.aniDuesSeconds.forEach((dueSeconds, index) => expect(dueSeconds).toBeCloseTo(expectedTiming.aniDuesSeconds[index]!, f32Digits));
+        expect(schedule.shotTimeSeconds).toBeCloseTo(expectedTiming.shotTimeSeconds, f32Digits);
         expect(await transitionsOnceEnded(page)).toEqual(["init", `slice:${servedBareHandedSliceClips[1]}`, `slice:${servedBareHandedSliceClips[2]}`, "shot:2",
           "ended:slice-end"]);
         await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip),

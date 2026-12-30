@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActorClip } from "../../src/animation/actorClipPlayback";
 import {
-  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap, skillClipTweenSeconds,
+  bindSkillAnimationSliceToListedClip, scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap, skillClipTweenSeconds,
   skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastSlicesInput,
 } from "../../src/animation/skillCastSchedule";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
@@ -208,5 +208,22 @@ describe("skill cast MagicType from the skillgrp cast_style", () => {
       `skill-cast-init-refused:cast-style-0:${skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap}`],
   ] as const)("refuses cast_style 0 with %s, as the type 0 packet handler starts no cast (RW-8 q2)", (_label, agent, reason) => {
     expect(skillMagicTypeOfCastStyle(0, agent)).toEqual({ status: "refused", reason });
+  });
+});
+
+describe("binding a selected skill animation slice to the caster's listed clips", () => {
+  const listedCastMid: ActorClip = { name: "CastMid_MFighter", durationSeconds: 1.8333333, events: [] };
+  const listing = { clips: [listedCastMid], eventsWithoutClip: [] };
+
+  it("binds a slice whose clip the caster lists to that listed clip", () => {
+    expect(bindSkillAnimationSliceToListedClip({ key: "CastMidAnimName[0]", status: "bound", clip: "CastMid_MFighter" }, listing))
+      .toEqual({ key: "CastMidAnimName[0]", status: "bound", clip: listedCastMid });
+  });
+
+  it("zeroes a slice whose clip the caster does not list and keeps a zeroed slice as it is", () => {
+    expect(bindSkillAnimationSliceToListedClip({ key: "CastEndAnimName[0]", status: "bound", clip: "CastEnd_MFighter" }, listing))
+      .toEqual({ key: "CastEndAnimName[0]", status: "zeroed", reason: "skill-anim-clip-unlisted:CastEnd_MFighter" });
+    const zeroed = { key: "MagicThrowAnimName[0]", status: "zeroed", reason: "skill-anim-slice-none" } as const;
+    expect(bindSkillAnimationSliceToListedClip(zeroed, listing)).toBe(zeroed);
   });
 });
