@@ -23,6 +23,7 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_index_keys import SKILL_EFFECT_COMPONENT_ID_PATTERN
 from native_store.gap_rows import gap_reason_list_versions
 from native_store.store_paths import lane_gap_rows_path
+from support.synthetic_skill_agents import expected_authored_effect_agent
 from test_skill_effect_root_outcomes import INPUT_RECORDS, SIMULATED_WITH_RIBBON, SyntheticSkillEffectRun, staged_component
 
 TWO_LEVEL_ROOT, ONE_LEVEL_ROOT, UNSEALED_ROOT = 'skill.wh.1011', 'skill.wh.1012', 'skill.wh.1014'
@@ -45,7 +46,8 @@ BINDING_ROWS = [visual_root_binding(1011, 1, TWO_LEVEL_ROOT), visual_root_bindin
 
 def effect_component_record(skill_id, level, visual_root, manifest_sha256):
     return {'id': f'interlude:skill:{skill_id}:level:{level}:native-description-action', 'bundleId': f'interlude:skill-root:{visual_root}',
-            'manifest': f'/l2/effects/{manifest_sha256}/manifest.json', 'manifestSha256': manifest_sha256}
+            'manifest': f'/l2/effects/{manifest_sha256}/manifest.json', 'manifestSha256': manifest_sha256,
+            'effectAgent': expected_authored_effect_agent(visual_root)}
 
 
 EXPECTED_EFFECT_COMPONENT_RECORDS = [effect_component_record(1011, 1, TWO_LEVEL_ROOT, TWO_LEVEL_ROOT_MANIFEST_SHA256),
@@ -89,7 +91,8 @@ class BatchSkillEffectRun(SyntheticSkillEffectRun):
         manifest_path.write_bytes(staged_manifest_bytes(visual_root))
         outcome_path = step_directory / ROOT_OUTCOME_RECORD_NAME
         outcome_path.write_bytes(canonical_json_bytes({'status': 'converted', 'reason': None, 'emitterClasses': ['Engine.SpriteEmitter'],
-                                                       'manifestSha256': manifest_sha256}))
+                                                       'manifestSha256': manifest_sha256,
+                                                       'effectAgent': self.effect_agents.effect_agent(visual_root)}))
         outputs = [file_output_record(self.ledger.lane_folder, path) for path in (outcome_path, manifest_path)]
         self.ledger.seal(unit_key, fingerprint, {'config': config, 'inputs': INPUT_RECORDS, 'outputs': outputs, 'gapRows': []})
 

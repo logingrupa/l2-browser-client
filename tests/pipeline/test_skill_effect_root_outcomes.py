@@ -7,11 +7,16 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX
+from actors.skill_agent_flying_time import SKILL_AGENT_CLASS_NAME, SkillEffectAgents
+from actors.skill_binding_table import skill_bindings_by_visual_root
 from actors.emitter_feature_coverage import EmitterFeatureCoverageError, read_emitter_feature_rules, unported_emitter_feature_reasons
 from actors.skill_bundle_step_names import SKILL_EFFECT_ROOT_STEP
 from actors.skill_effect_conversion import (ROOT_OUTCOME_RECORD_NAME, SKILL_EFFECT_ROOT_ALGORITHM_VERSION, STAGED_EFFECTS_FOLDER,
-                                            STAGED_MANIFEST_NAME, SkillEffectConversionRun, emitter_feature_gap_roots_by_reason)
+                                            STAGED_MANIFEST_NAME, SkillEffectConversionRun, convert_skill_batch_slice,
+                                            emitter_feature_gap_roots_by_reason, skill_root_bundle_id)
 from actors.actor_store_files import file_output_record
 from actors.skill_dispatch_class_conversion import SkillDispatchClassUnits
 from actors.skill_source_dispatch_unit import SkillSourceDispatchUnits
@@ -20,6 +25,11 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_writer import STORE_CATALOG_NAME, read_store_catalog
 from native_store.store_paths import lane_work_root
 from native_store.unit_ledger import UnitLedger
+from native_catalog.ue2 import FormatError
+from support.synthetic_skill_agents import (EXACT_QUALIFIED_RESOLUTION, LEAF_REFERENCE_RESOLUTION, SyntheticSkillAgent,
+                                            SyntheticSkillAgentPackages, authored_skill_agent, authored_skill_agent_packages,
+                                            expected_authored_effect_agent, expected_effect_agent, float_tag)
+from synthetic_class_scripts import SyntheticClassScripts
 
 VISUAL_ROOT = 'skill.wh.1011'
 STAGED_MANIFEST_SHA256 = 'e' * 64
@@ -30,6 +40,10 @@ SYNTHETIC_CLASS_DEFAULTS = json.loads((ROOT / 'tests' / 'fixtures' / 'particles'
 EMITTER_FEATURE_RULES = read_emitter_feature_rules(ROOT)
 BOUND_MESH = {'mesh': {'assetId': 'm'}, 'texture': None, 'primitiveMaterials': [{'textureResourceKey': 't'}]}
 NO_CANDIDATE_DOCUMENT = {'classes': [], 'bindings': [], 'animationNotify': {'classes': [], 'bindings': []}}
+SYNTHETIC_AGENT_REFERENCES = (VISUAL_ROOT, 'skill.wh.1012', 'skill.wh.1014')
+CONVERTED_AGENT_ROOT, GAP_AGENT_ROOT, LEAF_AGENT_ROOT, REFUSED_AGENT_ROOT = 'skill.syn.1', 'skill.syn.2', 'skill.syn.3', 'skill.syn.4'
+LEAF_AGENT_OBJECT = 'Skill.other.3'
+SKILL_TABLE_IDENTITY = {'path': 'system/skillgrp.dat', 'sha256': 'a' * 64}
 
 
 def synthetic_effective_properties(emitter_class, overrides):
@@ -48,7 +62,8 @@ def sprite_feature_reasons(overrides):
 
 
 class SyntheticSkillEffectRun(SkillEffectConversionRun):
-    def __init__(self, project_root, simulated_emitter_classes, candidate_document=NO_CANDIDATE_DOCUMENT, candidate_binding_rows=()):
+    def __init__(self, project_root, simulated_emitter_classes, candidate_document=NO_CANDIDATE_DOCUMENT, candidate_binding_rows=(),
+                 skill_agent_packages=None):
         self.project_root = Path(project_root)
         self.ledger = UnitLedger(lane_work_root(project_root, 'actors'), SKILL_EFFECT_ROOT_STEP, SKILL_EFFECT_ROOT_ALGORITHM_VERSION)
         self.store_root = self.project_root / 'artifacts' / 'lane-store' / 'actors' / 'l2'
@@ -60,6 +75,8 @@ class SyntheticSkillEffectRun(SkillEffectConversionRun):
         self.input_records = INPUT_RECORDS
         self.dispatch_classes = SkillDispatchClassUnits(self, candidate_document, list(candidate_binding_rows))
         self.source_dispatches = SkillSourceDispatchUnits(self, list(candidate_binding_rows))
+        self.packages = skill_agent_packages or authored_skill_agent_packages(SYNTHETIC_AGENT_REFERENCES)
+        self.effect_agents = SkillEffectAgents(self.packages, SyntheticClassScripts({}), self.ledger.work_root, ())
 
     def seal_converted_root(self, components):
         unit_key, _, config, fingerprint = self.root_work(VISUAL_ROOT)
@@ -70,7 +87,8 @@ class SyntheticSkillEffectRun(SkillEffectConversionRun):
         outcome_path = step_directory / ROOT_OUTCOME_RECORD_NAME
         outcome_path.write_bytes(canonical_json_bytes({'status': 'converted', 'reason': None,
                                                        'emitterClasses': sorted({component['class'] for component in components}),
-                                                       'manifestSha256': STAGED_MANIFEST_SHA256}))
+                                                       'manifestSha256': STAGED_MANIFEST_SHA256,
+                                                       'effectAgent': self.effect_agents.effect_agent(VISUAL_ROOT)}))
         outputs = [file_output_record(self.ledger.lane_folder, path) for path in (outcome_path, manifest_path)]
         self.ledger.seal(unit_key, fingerprint, {'config': config, 'inputs': INPUT_RECORDS, 'outputs': outputs, 'gapRows': []})
 
@@ -142,6 +160,84 @@ class ConvertedRootEmitterFeatureTests(unittest.TestCase):
         self.assertEqual([f"{gap['emitter']} {gap['reason']}" for gap in outcome['emitterFeatureGaps']], [
             'fx.a.SpriteEmitter0 emitter-feature-unported:WeatherEffect', 'fx.a.SpriteEmitter0 emitter-feature-unported:UseDirectionAs',
             'fx.a.MeshEmitter1 emitter-feature-unported:CoordinateSystem', 'fx.a.MeshEmitter1 emitter-feature-unported:UseMeshBlendMode'])
+
+
+def agent_binding_row(skill_id, level, visual_root, sound_row_ordinal):
+    return {'key': f'skill:{skill_id}:{level}', 'skillId': skill_id, 'level': level, 'status': 'visual-root', 'visualRoot': visual_root,
+            'soundRowOrdinal': sound_row_ordinal, 'soundReason': None, 'reason': None}
+
+
+AGENT_BINDING_ROWS = [agent_binding_row(21, 1, CONVERTED_AGENT_ROOT, 1), agent_binding_row(21, 2, CONVERTED_AGENT_ROOT, 2),
+                      agent_binding_row(22, 1, GAP_AGENT_ROOT, None), agent_binding_row(23, 1, LEAF_AGENT_ROOT, 1),
+                      agent_binding_row(24, 1, REFUSED_AGENT_ROOT, 1)]
+
+
+class AgentServingSkillEffectRun(SyntheticSkillEffectRun):
+    def __init__(self, project_root):
+        leaf_agent = SyntheticSkillAgent(LEAF_AGENT_OBJECT, (float_tag('FlyingTime', 0.25),), resolution=LEAF_REFERENCE_RESOLUTION)
+        packages = SyntheticSkillAgentPackages({CONVERTED_AGENT_ROOT: authored_skill_agent(CONVERTED_AGENT_ROOT),
+                                                GAP_AGENT_ROOT: authored_skill_agent(GAP_AGENT_ROOT), LEAF_AGENT_ROOT: leaf_agent})
+        super().__init__(project_root, SIMULATED_WITH_RIBBON, skill_agent_packages=packages)
+        self.bindings_by_root = skill_bindings_by_visual_root(AGENT_BINDING_ROWS)
+        self.tables = SimpleNamespace(binding_rows=AGENT_BINDING_ROWS, skill_table_identity=SKILL_TABLE_IDENTITY)
+
+    def migrated_bundle_outcome(self, recipe, closure_item, closure_of, step_directory):
+        try:
+            self.packages.resolve(closure_item, SKILL_AGENT_CLASS_NAME)
+        except FormatError as error:
+            return self.gap_outcome(CONVERTER_REFUSED_REASON_PREFIX + str(error))
+        manifest_path = step_directory / STAGED_EFFECTS_FOLDER / STAGED_MANIFEST_SHA256 / STAGED_MANIFEST_NAME
+        manifest_path.parent.mkdir(parents=True)
+        manifest_path.write_bytes(canonical_json_bytes({'components': [staged_component('fx.a.SpriteEmitter0', 'Engine.SpriteEmitter', {'assetId': 't'})]}))
+        return {'status': 'converted', 'reason': None, 'emitterClasses': ['Engine.SpriteEmitter'], 'manifestSha256': STAGED_MANIFEST_SHA256}
+
+    def sealed_effect_agent(self, visual_root):
+        return self.sealed_root_outcome(visual_root)['effectAgent']
+
+
+class SkillEffectAgentServingTests(unittest.TestCase):
+    def setUp(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        self.project_root = Path(temporary_directory.name).resolve() / 'project'
+        (self.project_root / 'artifacts').mkdir(parents=True)
+        self.run = AgentServingSkillEffectRun(self.project_root)
+        self.outcomes, _ = convert_skill_batch_slice(self.run, 10, lambda: None)
+        catalog, _ = read_store_catalog(self.run.store_root)
+        self.records_by_root = {}
+        for record in catalog['effectComponents']:
+            self.records_by_root.setdefault(record['bundleId'], []).append(record)
+
+    def test_every_record_of_a_converted_root_serves_the_agent_its_bundle_id_names(self):
+        records = self.records_by_root[skill_root_bundle_id(CONVERTED_AGENT_ROOT)]
+        self.assertEqual([record['id'] for record in records], ['interlude:skill:21:level:1:native-description-action',
+                                                                'interlude:skill:21:level:2:native-description-action'])
+        for record in records:
+            self.assertEqual(record['effectAgent'], expected_authored_effect_agent(CONVERTED_AGENT_ROOT))
+            self.assertEqual(record['effectAgent']['object'].lower(), record['bundleId'].removeprefix('interlude:skill-root:').lower())
+        self.assertEqual(self.run.sealed_effect_agent(CONVERTED_AGENT_ROOT), expected_authored_effect_agent(CONVERTED_AGENT_ROOT))
+
+    def test_a_root_without_an_exact_skillsound_row_still_seals_its_agent(self):
+        self.assertEqual({outcome['key']: outcome['status'] for outcome in self.outcomes}[f'skill-root:{GAP_AGENT_ROOT}'], 'gap')
+        self.assertEqual(self.run.sealed_effect_agent(GAP_AGENT_ROOT), expected_authored_effect_agent(GAP_AGENT_ROOT))
+        self.assertNotIn(skill_root_bundle_id(GAP_AGENT_ROOT), self.records_by_root)
+
+    def test_a_leaf_only_resolution_serves_not_exact_qualified_with_its_resolved_object(self):
+        [record] = self.records_by_root[skill_root_bundle_id(LEAF_AGENT_ROOT)]
+        self.assertEqual(record['effectAgent'], expected_effect_agent(
+            LEAF_AGENT_ROOT, LEAF_REFERENCE_RESOLUTION, {'status': 'absent', 'reason': f'skill-effect-agent-not-exact-qualified:{LEAF_AGENT_ROOT}'},
+            LEAF_AGENT_OBJECT))
+
+    def test_a_refused_resolution_seals_an_unresolved_agent_and_the_batch_converts_every_other_root(self):
+        self.assertEqual([(outcome['key'], outcome['status']) for outcome in self.outcomes],
+                         [(f'skill-root:{CONVERTED_AGENT_ROOT}', 'converted'), (f'skill-root:{GAP_AGENT_ROOT}', 'gap'),
+                          (f'skill-root:{LEAF_AGENT_ROOT}', 'converted'), (f'skill-root:{REFUSED_AGENT_ROOT}', 'gap')])
+        self.assertEqual(self.run.sealed_effect_agent(REFUSED_AGENT_ROOT), expected_effect_agent(
+            REFUSED_AGENT_ROOT, None, {'status': 'absent', 'reason': f'skill-effect-agent-unresolved:{REFUSED_AGENT_ROOT}'}))
+        self.assertEqual(self.run.sealed_root_outcome(REFUSED_AGENT_ROOT)['reason'],
+                         f'{CONVERTER_REFUSED_REASON_PREFIX}Native object missing/ambiguous: {REFUSED_AGENT_ROOT}')
+        self.assertEqual(self.run.sealed_effect_agent(LEAF_AGENT_ROOT)['resolution'], LEAF_REFERENCE_RESOLUTION)
+        self.assertEqual(self.run.sealed_effect_agent(CONVERTED_AGENT_ROOT)['resolution'], EXACT_QUALIFIED_RESOLUTION)
 
 
 class EmitterFeatureRuleTests(unittest.TestCase):
