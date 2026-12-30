@@ -82,11 +82,10 @@ describe("world environment wiring", () => {
     const scene = newScene(), timeOfDay = runningTimeOfDay(scene);
     const native = environmentOn(timeOfDay, createSceneViewFog(scene, timeOfDay, { position: () => null }));
     expect(native.camera).toEqual({ minZ: 0.1, maxZ: 655.36 });
-    expect(native.environment.inspection().perspective).toEqual({ minZ: 0.1, maxZ: 655.36, source: "native-perspective" });
+    expect(native.environment.inspection().perspective).toEqual({ minZ: 0.1, maxZ: 655.36 });
     const withoutViewFog = environmentOn(unstagedTimeOfDay);
     expect(withoutViewFog.camera).toEqual({ minZ: 0.1, maxZ: 655.36 });
-    expect(withoutViewFog.environment.inspection()).toMatchObject({ perspective: { source: "native-perspective" },
-      clearColour: { status: "unresolved", reason: viewClearSceneViewFogAbsentReason } });
+    expect(withoutViewFog.environment.inspection()).toMatchObject({ clearColour: { status: "unresolved", reason: viewClearSceneViewFogAbsentReason } });
     expect(withoutViewFog.scene.clearColor.asArray()).toEqual([0.25, 0.25, 0.25, 1]);
     expect(NATIVE_VIEW_PERSPECTIVE.farSourceUnits).toMatchObject({ value: 65536, status: "confirmed-interlude" });
     expect(NATIVE_VIEW_PERSPECTIVE.nearSourceUnits.provenance).toMatch(/^RM-41 .*rm41.json ff6f2d0a q3/);

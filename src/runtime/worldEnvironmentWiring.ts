@@ -12,7 +12,6 @@ import { sourceDistanceToWorld } from "../world/sourceFrame";
 export interface CameraPerspective {
   readonly minZ: number;
   readonly maxZ: number;
-  readonly source: "native-perspective";
 }
 
 export interface WorldEnvironmentOptions {
@@ -53,8 +52,7 @@ const sceneViewFogAbsentClear: ViewClearColour = { status: "unresolved", reason:
 const [unresolvedClearRed, unresolvedClearGreen, unresolvedClearBlue] = DIAGNOSTIC_CONSTANTS.magenta.runtimeDefault;
 
 function nativeCameraPerspective(): CameraPerspective {
-  return { minZ: sourceDistanceToWorld(NATIVE_VIEW_PERSPECTIVE.nearSourceUnits.value), maxZ: sourceDistanceToWorld(NATIVE_VIEW_PERSPECTIVE.farSourceUnits.value),
-    source: "native-perspective" };
+  return { minZ: sourceDistanceToWorld(NATIVE_VIEW_PERSPECTIVE.nearSourceUnits.value), maxZ: sourceDistanceToWorld(NATIVE_VIEW_PERSPECTIVE.farSourceUnits.value) };
 }
 
 function writeClearColour(clearColor: Color4, clearColour: ViewClearColour): void {
