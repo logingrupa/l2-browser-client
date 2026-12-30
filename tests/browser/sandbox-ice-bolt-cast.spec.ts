@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
+import { skillCastAgentFlyingTimeUnservedGap, skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import {
   castWaitsOnUnservedFlyingTime, expectUnservedFlyingTimeGapOfFirstCast, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout,
@@ -24,6 +24,40 @@ const liveIceBoltVoiceMembers = [{ stage: 1, role: "cast", sound: "M_HFighter_El
 const servedMFighterCasterMeshType = 0;
 const soundLeafOf = (reference: string) => reference.split(".").at(-1)!.toLowerCase();
 const iceBoltSkill = { skillId: 1184, level: 1 };
+const rw6IceBoltCancelCastSeconds = 1.503;
+const rw6IceBoltCancelledInitActor = "el_ice_bolt_ca";
+const rw6IceBoltStoppedStageOneSound = "ice_bolt_cast";
+const skillSoundOwner = "skill-sound-stages:local-player";
+
+async function holdIceBoltAtCastSeconds(page: Page, targetId: string, castSeconds: number) {
+  return page.evaluate(async ({ targetId, castSeconds }) => {
+    const nativeSlice = window.__nativeSlice!, { holdCastClock } = nativeSlice;
+    if (holdCastClock === undefined) throw new Error("The native slice exposes no cast clock hold.");
+    const cast = (nativeSlice.snapshot().skillCast?.animation.played ?? 0) + 1;
+    const held = holdCastClock({ stop: { cast, kind: "cast-seconds", castSeconds }, drawnActorObject: null });
+    nativeSlice.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId });
+    await held;
+  }, { targetId, castSeconds });
+}
+
+async function iceBoltCancelOutcome(page: Page) {
+  return page.evaluate(owner => {
+    const snapshot = window.__nativeSlice!.snapshot(), skillCast = snapshot.skillCast!, schedule = skillCast.animation.schedule;
+    const effects = skillCast.effects, dispatchCast = "lastCast" in effects ? effects.lastCast : null;
+    const sound = skillCast.sound.lastCast, stageOne = sound?.stages.find(stage => stage.stage === 1) ?? null;
+    return {
+      transitions: schedule?.status === "scheduled" ? schedule.transitions.map(transition => transition.kind === "slice" ? `slice:${transition.clip}`
+        : transition.kind === "ended" ? `ended:${transition.reason}` : transition.kind === "shot" ? `shot:${transition.pending}` : transition.kind) : [],
+      castSeconds: schedule?.status === "scheduled" ? schedule.castSeconds : null,
+      castEndDueSeconds: schedule?.status === "scheduled" ? schedule.aniDuesSeconds[0] ?? null : null,
+      activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null,
+      initActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "init").map(actor => ({ actorObject: actor.actorObject, status: actor.status, end: actor.end })),
+      soundStatus: sound?.status ?? null, stageOneMembers: stageOne?.members.map(member => ({ reference: member.reference, key: member.key, voiceId: member.voiceId })) ?? [],
+      raceVoice: stageOne?.raceVoice ?? null, lastDropReason: snapshot.nativeAudio?.lastDropReason ?? null,
+      skillSoundVoiceKeys: (snapshot.nativeAudio?.buses.effects.voices ?? []).filter(voice => voice.owner === owner).map(voice => voice.key),
+    };
+  }, skillSoundOwner);
+}
 
 function hitOffsetSecondsOfServedAgent(servedAgent: SkillCastHitOffsetAgent): number {
   const hitOffset = skillCastHitOffsetOf(servedSkillgrpIceBoltMagicType, servedAgent);
@@ -142,4 +176,44 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
       });
     });
   }
+
+  test("cancels Ice Bolt held in CastMid at 1.503 s through MagicCancel: the cast ends as magic-cancel with no CastEnd slice or shot, Wait_Hand_MFighter takes channel 0 before CastEnd's due, el_ice_bolt_ca ends as magic-cancel, ice_bolt_cast stops and the race voice plays on (rea-deliveries/20261230-cast-stop-rw6 cases.json Ice Bolt cancel at 1500 ms) at 1440 x 900", async ({ browser }) => {
+    test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
+    await withContext(browser, { viewport: desktopViewport }, async page => {
+      const pageErrors = await openSandboxTab(page);
+      const rowJoined = await servedSkillSoundRowCarriesJoin(page, servedIceBoltSoundRowKey);
+      const servedAgent = await servedHitOffsetAgentOfSkill(page, iceBoltSkill.skillId, iceBoltSkill.level);
+      if (castWaitsOnUnservedFlyingTime(servedAgent)) {
+        throw new Error(`${skillCastAgentFlyingTimeUnservedGap}: the store serves no Ice Bolt FlyingTime, so the cast cannot be held in CastMid to cancel it`);
+      }
+      await holdIceBoltAtCastSeconds(page, await servedGreaterMusverenEntityId(page), rw6IceBoltCancelCastSeconds);
+      const held = await iceBoltCancelOutcome(page);
+      expect(held.transitions).toEqual(["init"]);
+      expect(held.activeClip).toBe(servedBareHandedSliceClips[0]);
+      try {
+        await page.getByTestId("sandbox-cast-cancel").click();
+        await expect.poll(async () => (await iceBoltCancelOutcome(page)).transitions, { timeout: sandboxCastNoteTimeout }).toEqual(["init", "ended:magic-cancel"]);
+        const canceled = await iceBoltCancelOutcome(page);
+        expect(canceled.castEndDueSeconds).not.toBeNull();
+        expect(canceled.castSeconds!).toBeLessThan(canceled.castEndDueSeconds!);
+        expect(canceled.activeClip).toBe(servedBareHandedWaitClip);
+        const cancelledInitActors = canceled.initActors.filter(actor => actor.actorObject.includes(rw6IceBoltCancelledInitActor));
+        expect(cancelledInitActors.length).toBeGreaterThan(0);
+        for (const actor of cancelledInitActors) expect(actor).toMatchObject({ status: "destroyed", end: "magic-cancel" });
+        await page.screenshot({ path: resolve(evidenceDirectory, "sandbox-cast-1184-1-magic-cancel-1440x900.png") });
+        if (rowJoined) {
+          expect(held.soundStatus).toBe("ready");
+          const stoppedMember = held.stageOneMembers.find(member => soundLeafOf(member.reference) === rw6IceBoltStoppedStageOneSound);
+          if (stoppedMember === undefined || stoppedMember.voiceId === null) throw new Error(`ice_bolt_cast did not start: ${held.lastDropReason ?? "no member"}`);
+          expect(held.skillSoundVoiceKeys).toContain(stoppedMember.key);
+          expect(canceled.skillSoundVoiceKeys).not.toContain(stoppedMember.key);
+          if (held.raceVoice?.status === "played" && held.raceVoice.voiceId !== null && held.skillSoundVoiceKeys.includes(held.raceVoice.key)) {
+            expect(canceled.skillSoundVoiceKeys).toContain(held.raceVoice.key);
+          }
+        } else expect(canceled.soundStatus).toBe("gap");
+      } finally { await page.evaluate(() => window.__nativeSlice!.releaseCastClock?.()); }
+      await expect.poll(async () => (await iceBoltCancelOutcome(page)).transitions, { timeout: sandboxCastNoteTimeout }).toEqual(["init", "ended:magic-cancel"]);
+      expect(pageErrors).toEqual([]);
+    });
+  });
 });
