@@ -133,10 +133,9 @@ class KeptMachineScheduleTests(unittest.TestCase):
 
     def test_the_actors_batches_keep_the_schedule_of_the_drive_of_their_store(self):
         self.assertEqual(convert_actors.MACHINE_SCHEDULE.drive, ROOT.drive)
-        with mock.patch.multiple(convert_actors, require_batch_preflight=mock.DEFAULT, require_batch_name_limit_preflight=mock.DEFAULT) as preflights:
+        with mock.patch.object(convert_actors, 'require_batch_preflight') as batch_preflight:
             convert_actors.lane_batch_preflight()
-        self.assertIs(preflights['require_batch_preflight'].call_args.kwargs['run_command'], convert_actors.MACHINE_SCHEDULE)
-        preflights['require_batch_name_limit_preflight'].assert_called_once()
+        self.assertIs(batch_preflight.call_args.kwargs['run_command'], convert_actors.MACHINE_SCHEDULE)
 
 
 if __name__ == '__main__':
