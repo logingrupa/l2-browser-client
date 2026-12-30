@@ -10,9 +10,10 @@ import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { ChargrpWalkAnimFrameOfRow } from "../../src/assets/native/chargrpWalkAnimFrames";
 import { followPawnRunStarts, type PawnRunStarts } from "../../src/runtime/pawnRunStarts";
 import { pawnRules } from "../fixtures/movement/pawnWorldFixtures";
-import { wireSpawnedPawnLocomotion, type SpawnedPawnLocomotion, type SpawnedPawnLocomotionInspection } from "../../src/runtime/spawnedPawnLocomotion";
-import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import { wireSpawnedPawnLocomotion, type SpawnedPawnLocomotion } from "../../src/runtime/spawnedPawnLocomotion";
+import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture, runFrameAfterHalfSecondTweenedInAtTenthOfSecond } from "../fixtures/nativeVisualFixture";
+import { fakeSpawnedPawnAdapter, settleWeaponTypeReads, spawnedPawnInspection as characterInspection } from "./support/spawnedPawnLocomotionHarness";
 import { syntheticSectionAnimationRates } from "../fixtures/servedAnimationRatesFixture";
 import type { NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
@@ -37,28 +38,11 @@ const swordInRightHand: WorldEntity["equipment"] = { "body-part:7": servedHandne
 const spawnedCharacter = (id: string, equipment?: WorldEntity["equipment"]): WorldEntity => ({ id, kind: "remote-player", displayName: id,
   appearanceId: "fixture", characterTemplateIndex: 0, health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0,
   animation: "idle", ...(equipment ? { equipment } : {}) });
-const spawnedNpc: WorldEntity = { ...spawnedCharacter("npc-20101-1"), kind: "monster", npcId: 20101 };
 const servedChargrpRowZeroWalkAnimFrame: ChargrpWalkAnimFrameOfRow = chargrpIndex => chargrpIndex === 0
   ? { status: "served", walkAnimFrame: 12 } : { status: "unserved", reason: `chargrp-row-${chargrpIndex}-not-served` };
-const settleWeaponTypeReads = () => new Promise(resolve => setTimeout(resolve, 0));
-
-function fakeAdapter() {
-  const listeners = new Set<(event: WorldEvent) => void>();
-  return {
-    subscribe(listener: (event: WorldEvent) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    emit(event: WorldEvent) { for (const listener of [...listeners]) listener(event); },
-    spawn(entity: WorldEntity) { this.emit({ type: "spawn", entity, collision: null }); },
-  };
-}
-
-function characterInspection(spawned: SpawnedPawnLocomotion, entityId: string): Extract<SpawnedPawnLocomotionInspection, { pawn: "character" }> {
-  const inspection = spawned.inspection().find(row => row.entityId === entityId);
-  if (inspection?.pawn !== "character") throw new Error(`${entityId} has no spawned character inspection`);
-  return inspection;
-}
 
 describe("spawned character UpdateMovementAnimation through the local player's locomotion owner", () => {
-  let engine: NullEngine, scene: Scene, characterPackage: AssetPackage, adapter: ReturnType<typeof fakeAdapter>, spawned: SpawnedPawnLocomotion;
+  let engine: NullEngine, scene: Scene, characterPackage: AssetPackage, adapter: ReturnType<typeof fakeSpawnedPawnAdapter>, spawned: SpawnedPawnLocomotion;
   let runStarts: PawnRunStarts;
   const visuals: CharacterVisual[] = [];
   const wire = (handnessOfItem: WeaponHandnessOfItem = handnessOneWeapon) => {
@@ -74,7 +58,7 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     return visual;
   };
   beforeEach(async () => {
-    engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); adapter = fakeAdapter();
+    engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); adapter = fakeSpawnedPawnAdapter();
     const visualPackage = await nativeVisualFixture({ additionalClipNames: servedLocomotionClips });
     characterPackage = { manifest: visualPackage.manifest, files: new Map([...visualPackage.files, [animationFamiliesFile, servedFamiliesBytes]]) };
   });
@@ -196,33 +180,26 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     expect(() => adapter.emit({ type: "update", entity: { ...character, moveMultiplier: 0 } })).toThrow(RangeError);
   });
 
-  it("keeps pawn-weapon-type-unread and the construction clip while its equipment read has not settled", async () => {
+  it("holds the bind pose and keeps pawn-weapon-type-unread while its equipment read has not settled", async () => {
     wire(unsettledHandness);
     const character = spawnedCharacter("character-0-1", swordInRightHand);
     adapter.spawn(character);
     const visual = await createVisual(character);
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle });
+    expect(visual.animation.playback?.activeClip).toBe("");
     const inspection = characterInspection(spawned, character.id);
     expect(inspection.weaponType).toBeNull();
-    expect(inspection.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-weapon-type-unread",
+    expect(inspection.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-weapon-type-unread", "pawn-construction-clip-untraced",
       "pawn-charinfo-run-byte-untraced", "spawned-pawn-move-record-unserved"]));
     expect(inspection.namedGaps.map(gap => gap.name)).not.toContain("pawn-locomotion-spawned-pawns-unported");
   });
 
-  it("leaves a spawned NPC on its profile clips with pawn-locomotion-spawned-pawns-unported, and drops a despawned pawn", async () => {
+  it("refuses a locomotion owner for a pawn that did not spawn through the adapter, and drops a despawned pawn", async () => {
     wire();
-    adapter.spawn(spawnedNpc);
-    const visual = await createVisual(spawnedNpc);
-    visual.animation.setState("run");
-    visual.animation.update(.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run });
-    expect(spawned.inspection()).toEqual([{ entityId: spawnedNpc.id, pawn: "npc", namedGaps: [
-      expect.objectContaining({ name: "pawn-locomotion-spawned-pawns-unported" }), expect.objectContaining({ name: "spawned-pawn-move-record-unserved" }),
-      expect.objectContaining({ name: "spawned-pawn-handler-stops-unported" }), expect.objectContaining({ name: "npc-move-while-dead-untraced",
-        detail: expect.stringContaining("CheckSameAnim 0x1062a250 skips NPCs (bNpc)") })] }]);
-    expect(() => spawned.locomotionOfPawn(spawnedNpc.id, characterPackage, undefined)).toThrow(/did not spawn through the adapter as a character/);
-    adapter.emit({ type: "despawn", entityId: spawnedNpc.id });
+    const character = spawnedCharacter("character-0-1");
+    adapter.spawn(character);
+    expect(() => spawned.locomotionOfPawn("character-0-9", () => "unread", undefined)).toThrow(/character-0-9 did not spawn through the adapter/);
+    adapter.emit({ type: "despawn", entityId: character.id });
     expect(spawned.inspection()).toEqual([]);
   });
 
@@ -257,22 +234,5 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     adapter.emit({ type: "die", entityId: dying.id });
     expect(characterInspection(spawned, dying.id).locomotion).toMatchObject({ combatStance: false, waitPose: { dead: true } });
     expect(characterInspection(spawned, fighting.id).locomotion).toMatchObject({ combatStance: true, waitPose: { dead: false } });
-  });
-
-  it("shows a spawned NPC's profile death clip on its die and its requested clip on its revive, and not at HP 0", async () => {
-    wire();
-    adapter.spawn(spawnedNpc);
-    const visual = await createVisual(spawnedNpc);
-    adapter.emit({ type: "update", entity: { ...spawnedNpc, health: 0 } });
-    visual.setEntity({ ...spawnedNpc, health: 0 });
-    visual.animation.update(.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
-    adapter.emit({ type: "die", entityId: spawnedNpc.id });
-    visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false });
-    adapter.emit({ type: "revive", entityId: spawnedNpc.id });
-    visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
-    expect(() => spawned.deadFlagOfPawn("character-0-9")).toThrow(/did not spawn through the adapter as an NPC/);
   });
 });

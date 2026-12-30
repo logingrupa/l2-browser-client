@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { createPawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
@@ -19,7 +20,7 @@ const stationaryTick = (clip: string, completed = false): PawnMovementTick => ({
   channel: { clip, rate: 1, elapsedSeconds: 0, completed, isLoadedClip: () => true } });
 
 function variablesOf(pawnPackage: AssetPackage, weaponType: () => WeaponAnimTypeRead | null) {
-  const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage, weaponType, runStart: () => npcRunsFromFirstTick });
+  const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(pawnPackage), weaponType, runStart: () => npcRunsFromFirstTick });
   const rows = pawnLocomotionVariables(locomotion, locomotionClips);
   return { locomotion, value: (name: string) => rows.find(row => row.name === name)!.value(), rows };
 }
@@ -41,7 +42,7 @@ describe("pawn locomotion developer sheet variables", () => {
     expect(value("movement.runClip")).toBe("no selection yet");
     locomotion.tickMoving({ ...stationaryTick("Wait_Hand_MFighter"), gait: "run" });
     expect(value("movement.runClip")).toBe("current clip kept (run-anim-weapon-type-unread)");
-    expect(value("movement.namedGaps").split(", ").slice(0, 2)).toEqual(["pawn-weapon-type-unread", "pawn-construction-clip-profile-wait-index-zero"]);
+    expect(value("movement.namedGaps").split(", ").slice(0, 2)).toEqual(["pawn-weapon-type-unread", "pawn-construction-clip-untraced"]);
     read = { status: "resolved", weaponType: 0 };
     locomotion.tickMoving({ ...stationaryTick("Wait_Hand_MFighter"), gait: "run" });
     expect(value("movement.runClip")).toBe("Run_Hand_MFighter (RunAnimName[0])");

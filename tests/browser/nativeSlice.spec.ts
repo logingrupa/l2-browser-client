@@ -44,6 +44,8 @@ function objects(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) throw new Error("Expected a source object array.");
   return value.map(object);
 }
+const servedStoreNpcBindPoseClip = "";
+
 interface SourceRig { modelSha256: string; skeletonBones: number[]; skinMeshes: number; clips: string[] }
 interface ServedDefaultPlayerProfile { catalogId: string; name: string; collisionHeight: number; clips: { idle: string; run: string; attack: string } }
 async function servedDefaultPlayerProfile(catalog: Record<string, unknown>): Promise<ServedDefaultPlayerProfile> {
@@ -214,9 +216,8 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   assertRigs(await readRigFields(page), sandbox);
   await page.getByTestId("dev-tab-combat").click();
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "die", entityId: id }), targetId);
-  await expect.poll(async () => (await entity(page, targetId)).playback?.playing, { timeout: 35_000 }).toBe(false);
   const dead = await entity(page, targetId);
-  expect(dead.playback).toMatchObject({ activeClip: "death", looping: false, playing: false });
+  expect(dead.playback?.activeClip).toBe(servedStoreNpcBindPoseClip);
   expect(dead.position).toEqual(settledEntities.find(actor => actor.id === targetId)!.position);
   await mkdir(evidence, { recursive: true });
   await page.getByTestId("dev-sheet-toggle").click();
@@ -233,7 +234,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await page.getByRole("button", { name: "Idle", exact: true }).click();
   await page.getByTestId("dev-tab-combat").click();
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "revive", entityId: id }), targetId);
-  await expect.poll(async () => (await entity(page, targetId)).playback?.activeClip).toBe("Wait");
+  await expect.poll(async () => (await entity(page, targetId)).playback?.activeClip).toBe(servedStoreNpcBindPoseClip);
   await page.getByTestId("dev-sheet-toggle").click();
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "native-desktop.png") });

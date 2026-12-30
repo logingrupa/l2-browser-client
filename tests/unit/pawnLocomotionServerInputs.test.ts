@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import { followPawnLocomotionServerInputs, type ServerInputWaitTypeOutcome } from "../../src/runtime/pawnLocomotionServerInputs";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
@@ -92,7 +93,7 @@ describe("pawn locomotion server inputs of the local player", () => {
 
   it("sets the combat stance off on die through the wait type owner, and judges a repeated stand by WaitType", () => {
     const adapter = fakeAdapter(), calls: string[] = [];
-    const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedWaitPosePackage,
+    const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage),
       weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
     followPawnLocomotionServerInputs(adapter, [], localPlayer.id, locomotion, recordedHandlerStops(calls));
     adapter.emit({ type: "auto-attack-start", entityId: localPlayer.id });

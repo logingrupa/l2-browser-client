@@ -9,12 +9,12 @@ import { NativeActor, type NativeActorClock, type NativeBoneAnchor } from "./Nat
 import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/nativeActionCuePreview";
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
 import { parseActorClipEvents } from "./actorClipEvents";
-import { keepSequenceAfterClip, listActorClips, sourcePacedClipPlay, type ActorClipFollower, type ActorClipListing, type ActorClipPacing,
-  type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
+import { listActorClips, sourcePacedClipPlay, type ActorClipListing, type ActorClipPacing, type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
 import { attackShotCountOfClip } from "./nativeClipNotifies";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 import { clipPacingOfAttackPlayAnim } from "../../animation/meleeAttackPlayRate";
-import type { PawnChannelRequest, PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
+import type { PawnAnimationFamiliesOrFailure, PawnChannelRequest, PawnLocomotionAnimation } from "../../animation/pawnLocomotionAnimation";
+import { memoizedAnimationFamilyClipsOrFailure, type NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
 import type { NativeAnimationRates } from "./nativeProfileAnimationRates";
 import type { ArmorProfile, EquippedItemCharacter, PawnWeaponAttachInputs } from "./nativeEquippedItemPresentation";
 import { NativeEquippedBodyPartItems } from "./nativeEquippedBodyPartItems";
@@ -29,9 +29,15 @@ export type NativeCharacterAssetLoader = (signal: AbortSignal) => Promise<AssetP
 const [convertedActorForwardX, , convertedActorForwardZ] = convertedActorForwardAxis;
 const yawAligningConvertedActorForwardWithAdapterHeadingZero = -Math.atan2(convertedActorForwardX, convertedActorForwardZ);
 
+export interface NativeProfileActionClips {
+  readonly attack: string;
+  readonly specialAttack?: string;
+}
+
 export interface NativeCharacterProfile {
   readonly asset: AssetPackage | NativeCharacterAssetLoader;
-  readonly clips: Readonly<Record<AnimationState | "death", string> & { walk?: string; specialAttack?: string }>;
+  readonly clips: NativeProfileActionClips;
+  readonly profileServedAnimationFamilies?: NativeAnimationFamilyClips | string;
   readonly actorScale?: Vector3;
   readonly boneAnchors?: readonly { id: string; sourceObject: string; boneName: string }[];
   readonly boneAnchorProfile?: BoneAnchorProfile;
@@ -51,23 +57,18 @@ type LocalPlayerMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNa
 export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip"
   | "noteNonLocomotionClipTookChannelZero" | "isDead">;
 
-export type PawnDeadFlag = Pick<PawnLocomotionAnimation, "isDead">;
-
 export interface SpawnedPawnAnimationInputs {
-  locomotionOfPawn(entityId: string, pawnPackage: AssetPackage, animationRates: NativeAnimationRates | undefined): PawnLocomotionTicks;
-  deadFlagOfPawn(entityId: string): PawnDeadFlag;
+  locomotionOfPawn(entityId: string, families: PawnAnimationFamiliesOrFailure, animationRates: NativeAnimationRates | undefined): PawnLocomotionTicks;
 }
-
-const pawnWithoutDeathInput: PawnDeadFlag = { isDead: () => false };
 
 interface PawnMovementAnimation {
   readonly animation: PawnLocomotionTicks;
   readonly yawRadians: () => number;
 }
 
-type ShownState = AnimationState | "walk" | "death" | "specialAttack";
-type ChannelZeroShowing = ShownState | "attackWithoutClip" | "clipPreview" | "heldSequence";
 type PawnMovementState = "idle" | "run" | "walk";
+type ShownState = PawnMovementState | "attack" | "specialAttack";
+type ChannelZeroShowing = ShownState | "attackWithoutClip" | "clipPreview";
 
 const isPawnMovementState = (state: string): state is PawnMovementState => state === "idle" || state === "run" || state === "walk";
 
@@ -82,34 +83,34 @@ function stateToResumeWithoutReplayingAttack(state: AnimationState): AnimationSt
   return state === "attack" ? "idle" : state;
 }
 
+function animationFamiliesOfProfile(profile: NativeCharacterProfile, asset: AssetPackage): PawnAnimationFamiliesOrFailure {
+  const served = profile.profileServedAnimationFamilies;
+  return served === undefined ? memoizedAnimationFamilyClipsOrFailure(asset) : () => served;
+}
+
 class NativeActorDriver implements CharacterAnimationDriver {
   private requested: AnimationState = "idle";
   private locomotion: LocomotionMode = "run";
   private actionPreview: SourceActionPreview | undefined;
-  private showsProfileDeathClip = false;
   private showing: ChannelZeroShowing = "idle";
   private previewClip: string | null = null;
-  private previewFollower: ActorClipFollower = null;
   private completedPreviewClock: NativeActorClock | null = null;
   private channelZeroClipStarts = 0;
   private channelZeroClipStartsAtAttackEvent = 0;
-  constructor(private readonly actor: NativeActor, private readonly clips: NativeCharacterProfile["clips"], private readonly clipListing: ActorClipListing,
-    private readonly deadFlag: PawnDeadFlag, private readonly cuePlayers: readonly NativeActionCuePlayer[] = [],
-    private readonly meleeAttack?: LocalPlayerMeleeAttack, private readonly pawnMovement?: PawnMovementAnimation) { this.show("idle"); }
+  constructor(private readonly actor: NativeActor, private readonly clips: NativeProfileActionClips, private readonly clipListing: ActorClipListing,
+    private readonly pawnMovement: PawnMovementAnimation, private readonly cuePlayers: readonly NativeActionCuePlayer[],
+    private readonly meleeAttack: LocalPlayerMeleeAttack | undefined) {}
   private readonly isLoadedClip = (clip: string): boolean => this.actor.clips.some(loaded => loaded.name === clip);
-  private get dead(): boolean { return this.deadFlag.isDead(); }
-  private profileClipOf(displayed: ShownState): string {
-    const clip = this.clips[displayed];
-    if (!clip) throw new Error(displayed === "walk" ? "Native walking requires an explicit verified source clip." :
-      "Native special attack preview requires an explicit verified source clip.");
-    return clip;
+  private get dead(): boolean { return this.pawnMovement.animation.isDead(); }
+  private get specialAttackClip(): string {
+    if (!this.clips.specialAttack) throw new Error("Native special attack preview requires an explicit verified source clip.");
+    return this.clips.specialAttack;
   }
-  private show(state: AnimationState | "death") {
-    const displayed = state === "run" && this.locomotion === "walk" ? "walk" :
-      state === "attack" && this.actionPreview === "special-attack" ? "specialAttack" : state;
-    if (displayed === "attack" && this.meleeAttack) { this.showSelectedMeleeAttack(this.meleeAttack); return; }
-    if (this.pawnMovement && isPawnMovementState(displayed)) { this.showPawnMovement(displayed); return; }
-    this.startShowing(displayed, this.profileClipOf(displayed), state === "attack" || state === "death" ? "once" : "loop");
+  private show(state: AnimationState) {
+    if (state !== "attack") { this.keepShowingCurrentSequence(this.movementStateOf(state)); return; }
+    if (this.actionPreview === "special-attack") this.startShowing("specialAttack", this.specialAttackClip, "once");
+    else if (this.meleeAttack) this.showSelectedMeleeAttack(this.meleeAttack);
+    else this.startShowing("attack", this.clips.attack, "once");
   }
   private showSelectedMeleeAttack(meleeAttack: LocalPlayerMeleeAttack): void {
     const { clipToPlay } = meleeAttack.runOnAttack(this.isLoadedClip);
@@ -124,29 +125,28 @@ class NativeActorDriver implements CharacterAnimationDriver {
     if (clipToPlay !== null) this.startShowing("attack", clipToPlay.clip, "once", clipPacingOfAttackPlayAnim(clipToPlay.pacing));
     else if (this.showing === "attackWithoutClip" && action.process === "none") this.show("idle");
   }
-  private showPawnMovement(displayed: PawnMovementState): void {
-    if (this.actor.clock().clip === null) this.startShowing(displayed, this.profileClipOf(displayed), "loop");
-    else this.keepShowingCurrentSequence(displayed);
-  }
   private keepShowingCurrentSequence(displayed: PawnMovementState | "attackWithoutClip"): void {
-    this.previewClip = null; this.previewFollower = null; this.completedPreviewClock = null;
+    this.previewClip = null; this.completedPreviewClock = null;
     this.showing = displayed;
   }
-  private movementStateOfRequestedState(): PawnMovementState {
-    if (this.requested !== "run") return "idle";
+  private movementStateOf(state: Exclude<AnimationState, "attack">): PawnMovementState {
+    if (state !== "run") return "idle";
     return this.locomotion === "walk" ? "walk" : "run";
   }
-  private tickPawnMovement(pawnMovement: PawnMovementAnimation, deltaSeconds: number): void {
-    const shown = this.showing, yawRadians = pawnMovement.yawRadians(), clock = this.actor.clock();
+  private movementStateOfRequestedState(): PawnMovementState {
+    return this.requested === "attack" ? "idle" : this.movementStateOf(this.requested);
+  }
+  private tickPawnMovement(deltaSeconds: number): void {
+    const { animation, yawRadians } = this.pawnMovement, shown = this.showing, clock = this.actor.clock();
     const channel = { clip: clock.clip, rate: this.actor.playRate, elapsedSeconds: clock.elapsedSeconds, completed: clock.completed,
       isLoadedClip: this.isLoadedClip };
     if (!isPawnMovementState(shown)) {
-      this.applyPawnChannelRequest(pawnMovement.animation.tickKeepingActionClip({ deltaSeconds, yawRadians, moving: this.requested === "run", channel }),
+      this.applyPawnChannelRequest(animation.tickKeepingActionClip({ deltaSeconds, yawRadians: yawRadians(), moving: this.requested === "run", channel }),
         this.movementStateOfRequestedState());
       return;
     }
-    const tick = { deltaSeconds, yawRadians, channel };
-    const request = shown === "idle" ? pawnMovement.animation.tickStationary(tick) : pawnMovement.animation.tickMoving({ ...tick, gait: this.locomotion });
+    const tick = { deltaSeconds, yawRadians: yawRadians(), channel };
+    const request = shown === "idle" ? animation.tickStationary(tick) : animation.tickMoving({ ...tick, gait: this.locomotion });
     this.applyPawnChannelRequest(request, shown);
   }
   private applyPawnChannelRequest(request: PawnChannelRequest, displayed: PawnMovementState): void {
@@ -155,8 +155,8 @@ class NativeActorDriver implements CharacterAnimationDriver {
     else if (request.kind === "set-rate") this.actor.setPlayRate(request.rate);
   }
   private startShowing(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): void {
-    this.previewClip = null; this.previewFollower = null; this.completedPreviewClock = null;
-    if (!isPawnMovementState(displayed)) this.pawnMovement?.animation.noteNonLocomotionClipTookChannelZero();
+    this.previewClip = null; this.completedPreviewClock = null;
+    if (!isPawnMovementState(displayed)) this.pawnMovement.animation.noteNonLocomotionClipTookChannelZero();
     this.playOnChannelZero(displayed, clip, mode, pacing);
   }
   private playOnChannelZero(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
@@ -171,19 +171,13 @@ class NativeActorDriver implements CharacterAnimationDriver {
   get previewClock(): NativeActorClock | null { return this.previewClip !== null ? this.actor.clock() : this.completedPreviewClock; }
   playClipKeepingRequestedState(clip: string, request: ActorClipPlayRequest): void {
     if (this.dead) throw new Error("Revive the character to preview its clips.");
-    this.pawnMovement?.animation.noteNonLocomotionClipTookChannelZero();
+    this.pawnMovement.animation.noteNonLocomotionClipTookChannelZero();
     this.startChannelZeroClip(clip, request.loop ? "loop" : "once", request);
-    this.previewClip = clip; this.previewFollower = request.followedBy; this.completedPreviewClock = null; this.showing = "clipPreview";
+    this.previewClip = clip; this.completedPreviewClock = null; this.showing = "clipPreview";
     this.startCuesOnCurrentClip();
   }
   private finishClipPreview(completed: NativeActorClock): void {
-    const follower = this.previewFollower, resumed = stateToResumeWithoutReplayingAttack(this.requested);
-    if (follower === null || resumed !== "idle" || this.pawnMovement) this.show(resumed);
-    else {
-      this.previewClip = null; this.previewFollower = null;
-      if (follower === keepSequenceAfterClip) this.showing = "heldSequence";
-      else this.playOnChannelZero("idle", follower.clip, "loop", follower);
-    }
+    this.show(stateToResumeWithoutReplayingAttack(this.requested));
     this.completedPreviewClock = completed;
   }
   selectActionPreviewWithoutRestartingClip(action: SourceActionPreview | undefined): void {
@@ -194,7 +188,6 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   setLocomotion(mode: LocomotionMode): void {
     if (mode === this.locomotion) return;
-    if (mode === "walk" && !this.clips.walk) throw new Error("Native walking requires an explicit verified source clip.");
     this.locomotion = mode;
     if (!this.dead && this.requested === "run") this.show("run");
   }
@@ -202,24 +195,14 @@ class NativeActorDriver implements CharacterAnimationDriver {
     if (state === this.requested && !retrigger) return;
     this.requested = state;
     if (!this.dead) this.show(state);
-    else if (this.pawnMovement && isPawnMovementState(this.showing) && isPawnMovementState(state)) {
-      this.keepShowingCurrentSequence(this.movementStateOfRequestedState());
-    }
-  }
-  showProfileDeathClipWhenDeadFlagChanges(): void {
-    const dead = this.dead;
-    if (this.pawnMovement || this.showsProfileDeathClip === dead) return;
-    this.showsProfileDeathClip = dead;
-    if (!dead) this.requested = stateToResumeWithoutReplayingAttack(this.requested);
-    this.show(dead ? "death" : this.requested);
+    else if (isPawnMovementState(this.showing) && state !== "attack") this.keepShowingCurrentSequence(this.movementStateOf(state));
   }
   update(seconds: number): void {
-    this.showProfileDeathClipWhenDeadFlagChanges();
     const previous = this.actor.clock();
     this.actor.update(seconds);
     const advanced = this.actor.clock();
     for (const cues of this.cuePlayers) cues.advance(previous, advanced);
-    if (this.pawnMovement) this.tickPawnMovement(this.pawnMovement, seconds);
+    this.tickPawnMovement(seconds);
     if (this.meleeAttack) this.tickMeleeAttackAction(this.meleeAttack);
     const current = this.actor.clock();
     if (current.completed) this.handBackCompletedChannelZeroClip(current);
@@ -304,29 +287,29 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       placement.scaling.copyFrom(profile.actorScale ?? Vector3.OneReadOnly);
       placement.rotation.y = yawAligningConvertedActorForwardWithAdapterHeadingZero;
       loaded.root.parent = placement;
-      for (const name of Object.values(profile.clips)) if (!loaded.clips.some(clip => clip.name === name)) throw new Error(`Native profile clip ${name} is missing.`);
+      const localPlayer = initial.kind === "local-player";
+      const meleeAttack = localPlayer ? profile.localPlayerMeleeAttack : undefined;
+      const profilePlayedClips = [...(meleeAttack ? [] : [profile.clips.attack]), ...(profile.clips.specialAttack ? [profile.clips.specialAttack] : [])];
+      for (const name of profilePlayedClips) if (!loaded.clips.some(clip => clip.name === name)) throw new Error(`Native profile clip ${name} is missing.`);
+      const pawnLocomotion = localPlayer ? profile.localPlayerLocomotion
+        : spawnedPawns?.locomotionOfPawn(initial.id, animationFamiliesOfProfile(profile, asset), profile.animationRates);
+      if (!pawnLocomotion) throw new Error(`${initial.displayName}: no pawn locomotion owner drives its native model.`);
       const cuePlayers = [actionCuePreview?.bindActor(initial.id, asset), footstepPreview?.bindActor(initial.id, asset)]
         .filter((player): player is NativeActionCuePlayer => player !== undefined);
-      const localPlayer = initial.kind === "local-player";
-      const pawnLocomotion = localPlayer ? profile.localPlayerLocomotion
-        : initial.kind === "remote-player" ? spawnedPawns?.locomotionOfPawn(initial.id, asset, profile.animationRates) : undefined;
-      const deadFlag = pawnLocomotion ?? spawnedPawns?.deadFlagOfPawn(initial.id) ?? pawnWithoutDeathInput;
       const listing = listActorClips(loaded.clips, parseActorClipEvents(asset.manifest.animationEvents));
-      const candidateDriver = new NativeActorDriver(loaded, profile.clips, listing, deadFlag, cuePlayers,
-        localPlayer ? profile.localPlayerMeleeAttack : undefined,
-        pawnLocomotion ? { animation: pawnLocomotion, yawRadians: () => root.rotation.y } : undefined);
+      const candidateDriver = new NativeActorDriver(loaded, profile.clips, listing, { animation: pawnLocomotion, yawRadians: () => root.rotation.y },
+        cuePlayers, meleeAttack);
       unpublishedDriverOwningCleanup = candidateDriver;
-      const idleReferenceBounds = loaded.measureBounds(), idleReferenceSize = idleReferenceBounds.max.subtract(idleReferenceBounds.min);
-      if (![...idleReferenceBounds.min.asArray(), ...idleReferenceBounds.max.asArray()].every(Number.isFinite) || idleReferenceSize.y <= 0) {
+      const bindPoseBounds = loaded.measureBounds(), bindPoseSize = bindPoseBounds.max.subtract(bindPoseBounds.min);
+      if (![...bindPoseBounds.min.asArray(), ...bindPoseBounds.max.asArray()].every(Number.isFinite) || bindPoseSize.y <= 0) {
         throw new Error("Native model has no finite visible bounds.");
       }
-      bounds = { minimum: idleReferenceBounds.min, maximum: idleReferenceBounds.max,
-        labelHeight: idleReferenceBounds.max.y + Math.max(.06, idleReferenceSize.y * .12),
-        selectionRadius: Math.max(idleReferenceSize.x, idleReferenceSize.z) / 2 + .04 };
+      bounds = { minimum: bindPoseBounds.min, maximum: bindPoseBounds.max,
+        labelHeight: bindPoseBounds.max.y + Math.max(.06, bindPoseSize.y * .12),
+        selectionRadius: Math.max(bindPoseSize.x, bindPoseSize.z) / 2 + .04 };
       candidateDriver.setLocomotion(current.locomotion ?? "run");
       candidateDriver.selectActionPreviewWithoutRestartingClip(current.actionPreview);
       candidateDriver.setState(current.animation);
-      candidateDriver.showProfileDeathClipWhenDeadFlagChanges();
       driver = candidateDriver; animation.replaceDriver(driver); unpublishedDriverOwningCleanup = undefined;
       if (clipPreview) {
         const previewDriver = candidateDriver;

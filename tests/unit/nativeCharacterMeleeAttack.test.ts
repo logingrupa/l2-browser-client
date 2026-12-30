@@ -14,6 +14,8 @@ import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { ordinaryGroundWaitTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
@@ -34,10 +36,13 @@ describe("local player melee attack on the native character", () => {
   const cueAdvances = vi.fn((_previous: NativeActorClock, _current: NativeActorClock) => undefined);
   const cuePlayer: NativeActionCuePlayer = { start: cueStarts, advance: cueAdvances, dispose() {} };
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub) => {
-    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture(), clips: nativeVisualClips,
+    const asset = withNativeVisualHandFamilies(await nativeVisualFixture());
+    visual = nativeCharacterFactory(new Map([["fixture", { asset, clips: nativeVisualClips, localPlayerLocomotion: bareHandedLocalPlayerLocomotion(asset),
       localPlayerMeleeAttack: { runOnAttack, tickNativeActionProcess } }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
-    { bindActor: () => cuePlayer }, clipPreview)(scene, entity);
+    { bindActor: () => cuePlayer }, clipPreview, bareHandedSpawnedPawns().inputs)(scene, entity);
     await visual.ready;
+    visual.animation.update(0); visual.animation.update(ordinaryGroundWaitTweenSeconds);
+    for (const spy of [runOnAttack, tickNativeActionProcess, cueStarts, cueAdvances]) spy.mockClear();
   };
   const ticksSeen = () => tickNativeActionProcess.mock.calls.map(([tick]) => ({ clip: tick.clip, replacedSinceAttackEvent: tick.replacedSinceAttackEvent }));
   beforeEach(() => {
@@ -47,7 +52,7 @@ describe("local player melee attack on the native character", () => {
   });
   afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
 
-  it("keeps channel 0 at the attack event and starts the drawn clip on the first update after its advance, at the clip's start frame, then returns to idle", async () => {
+  it("keeps channel 0 at the attack event and starts the drawn clip on the first update after its advance, at the clip's start frame, then returns to the served wait on the next pawn tick", async () => {
     await create(localPlayer);
     visual.animation.update(.5);
     onAttackSteps.push(swordStateOneStep, swordStateOneStep);
@@ -58,7 +63,7 @@ describe("local player melee attack on the native character", () => {
     visual.animation.update(.1);
     expect(ticksSeen().at(-1)).toEqual({ clip: nativeVisualClips.idle, replacedSinceAttackEvent: false });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0, looping: false });
-    visual.animation.update(10);
+    visual.animation.update(10); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     visual.animation.setState("attack", true);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });

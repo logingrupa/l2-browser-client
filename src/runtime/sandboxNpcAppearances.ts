@@ -2,6 +2,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { NativeCharacterProfile } from "../assets/native/NativeCharacterVisual";
 import { loadConvertedNpcModel } from "../assets/native/loadConvertedNpcModel";
 import type { NativeNpcProfile } from "../assets/native/loadNativeNpcProfiles";
+import { npcAnimationFamiliesUnservedGap } from "../assets/native/nativeNpcAnimationFamilies";
 import type { NativeNpcCatalogRecord } from "../assets/native/nativeCatalogIndex";
 import type { NativeCatalog } from "../assets/native/readNativeCatalog";
 import type { SandboxAppearanceOfNpc } from "./sandboxNpcVisual";
@@ -19,7 +20,8 @@ function hasUnappliedActorPivot(npcProfile: NativeNpcProfile): boolean {
 
 export function nativeNpcCharacterProfile(npcProfile: NativeNpcProfile, asset: NativeCharacterProfile["asset"]): NativeCharacterProfile {
   const [scaleX, scaleY, scaleZ] = npcProfile.drawScale3D;
-  return { asset, clips: nativeNpcStateClips, actorScale: new Vector3(scaleX, scaleZ, scaleY).scale(npcProfile.drawScale) };
+  return { asset, clips: nativeNpcStateClips, profileServedAnimationFamilies: npcProfile.animationFamilyClips ?? npcAnimationFamiliesUnservedGap,
+    actorScale: new Vector3(scaleX, scaleZ, scaleY).scale(npcProfile.drawScale) };
 }
 
 export function convertedNpcAppearanceId(record: NativeNpcCatalogRecord): string {

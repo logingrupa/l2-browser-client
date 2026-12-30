@@ -1,0 +1,54 @@
+import { createPawnLocomotionAnimation, type PawnAnimationFamiliesOrFailure, type PawnLocomotionAnimation } from "../../../src/animation/pawnLocomotionAnimation";
+import type { SpawnedPawnAnimationInputs } from "../../../src/assets/native/NativeCharacterVisual";
+import { animationFamiliesFile, memoizedAnimationFamilyClipsOrFailure } from "../../../src/assets/native/nativeAnimationFamilyClips";
+import type { NativeAnimationRates } from "../../../src/assets/native/nativeProfileAnimationRates";
+import type { AssetPackage } from "../../../src/assets/package/readAssetPackage";
+import { npcRunsFromFirstTick } from "../../../src/scene/world/movement/core/pawnRunStart";
+import { nativeVisualClips } from "../../fixtures/nativeVisualFixture";
+import { animationFamiliesDocument } from "./nativeAnimationFamiliesFixture";
+
+const exactHandReference = (key: string, line: number, name: string) =>
+  ({ key, line, reference: name, selectionPath: "base-class-direct-getter", status: "exact", matchingExportedClips: [{ name }] });
+
+export const nativeVisualHandFamilyReferences = [
+  exactHandReference("WaitAnimName[0]", 1, nativeVisualClips.idle),
+  exactHandReference("RunAnimName[0]", 2, nativeVisualClips.run),
+  exactHandReference("DeathAnimName[0]", 3, nativeVisualClips.death),
+];
+
+export function withNativeVisualHandFamilies(asset: AssetPackage, references: readonly unknown[] = nativeVisualHandFamilyReferences): AssetPackage {
+  return { manifest: asset.manifest, files: new Map([...asset.files,
+    [animationFamiliesFile, new TextEncoder().encode(JSON.stringify(animationFamiliesDocument(references)))]]) };
+}
+
+function bareHandedPawnLocomotion(families: PawnAnimationFamiliesOrFailure, animationRates: NativeAnimationRates | undefined): PawnLocomotionAnimation {
+  return createPawnLocomotionAnimation({ families, weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick,
+    animationRates });
+}
+
+export function bareHandedLocalPlayerLocomotion(asset: AssetPackage): PawnLocomotionAnimation {
+  return bareHandedPawnLocomotion(memoizedAnimationFamilyClipsOrFailure(asset), undefined);
+}
+
+export interface BareHandedSpawnedPawns {
+  readonly inputs: SpawnedPawnAnimationInputs;
+  locomotionOf(entityId: string): PawnLocomotionAnimation;
+}
+
+export function bareHandedSpawnedPawns(): BareHandedSpawnedPawns {
+  const locomotions = new Map<string, PawnLocomotionAnimation>();
+  return {
+    inputs: {
+      locomotionOfPawn(entityId, families, animationRates) {
+        const locomotion = bareHandedPawnLocomotion(families, animationRates);
+        locomotions.set(entityId, locomotion);
+        return locomotion;
+      },
+    },
+    locomotionOf(entityId) {
+      const locomotion = locomotions.get(entityId);
+      if (locomotion === undefined) throw new Error(`${entityId} has no bare-handed pawn locomotion yet.`);
+      return locomotion;
+    },
+  };
+}

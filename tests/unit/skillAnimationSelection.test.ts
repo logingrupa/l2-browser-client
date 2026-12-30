@@ -21,8 +21,7 @@ describe("skill animation selection", () => {
   it("selects SpAtk01AnimName[CurWeaponType] for the S token, so WT_1HS plays SpAtk01_1HS_MFighter followed by the served wait_1HS_MFighter", () => {
     expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_1HS"), families)).toEqual({
       status: "selected", slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip: "SpAtk01_1HS_MFighter" }], flexibleSlice: null, weaponTypeName: "WT_1HS",
-      postWait: { status: "selected", clip: "Wait_1HS_MFighter", key: "WaitAnimName[1]", gaps: [
-        "skill-anim-post-wait-only-without-movement-tick:pawn-locomotion-spawned-pawns-unported"] } });
+      postWait: { status: "selected", clip: "Wait_1HS_MFighter", key: "WaitAnimName[1]" } });
   });
 
   it("keeps the current sequence after the skill clip when the wait family value is None, and still selects the skill clip", () => {
@@ -55,7 +54,7 @@ describe("skill animation selection", () => {
     expect(selectSkillAnimation(servedIceBoltToken, weaponType("WT_HAND"), mmagicFamilies)).toEqual({ status: "selected", weaponTypeName: "WT_HAND",
       slices: [{ key: "CastMidAnimName[0]", status: "bound", clip: "CastMid_MMagic" }, { key: "CastEndAnimName[0]", status: "bound", clip: "CastEnd_MMagic" },
         { key: "MagicThrowAnimName[0]", status: "bound", clip: "MagicThrow_MMagic" }], flexibleSlice: 1,
-      postWait: { status: "selected", clip: "Wait_Hand_MMagic", key: "WaitAnimName[0]", gaps: expect.any(Array) as unknown } });
+      postWait: { status: "selected", clip: "Wait_Hand_MMagic", key: "WaitAnimName[0]" } });
     for (const weaponTypeName of ["WT_HAND", "WT_1HS"] as const) {
       expect(selectSkillAnimation(servedIceBoltToken, weaponType(weaponTypeName), mfighterCastFamilies)).toMatchObject({ status: "selected",
         slices: [{ clip: "CastMid_MFighter" }, { clip: "CastEnd_MFighter" }, { clip: "MagicThrow_MFighter" }], flexibleSlice: 1 });

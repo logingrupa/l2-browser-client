@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import type { SpawnedPawnLocomotionInspection } from "../../src/runtime/spawnedPawnLocomotion";
 import { createSandboxWaitPoseActors } from "../../src/runtime/sandboxWaitPoseActors";
@@ -16,7 +17,7 @@ const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocu
   ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences]));
 
 function standingLocomotion(): PawnLocomotionAnimation {
-  return createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedWaitPosePackage,
+  return createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage),
     weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
 }
 
@@ -38,7 +39,7 @@ function choosePlayer(picker: MountedPicker, entityId: string): void {
 const valueOf = (picker: MountedPicker, testId: string, name: string) => picker.variables(testId).find(variable => variable.name === name)?.value();
 
 const remotePlayerLoading: SpawnedPawnLocomotionInspection = { entityId: "character-0-1", pawn: "character", weaponType: null, locomotion: null, namedGaps: [] };
-const spawnedNpc: SpawnedPawnLocomotionInspection = { entityId: "npc-20101-2", pawn: "npc", namedGaps: [] };
+const spawnedNpc: SpawnedPawnLocomotionInspection = { entityId: "npc-20101-2", pawn: "npc", weaponType: null, locomotion: null, namedGaps: [] };
 
 describe("wait pose picker", () => {
   it("dispatches set-wait-type, die and revive for the local player from its six buttons", () => {

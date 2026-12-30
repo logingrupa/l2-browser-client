@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
@@ -31,7 +32,7 @@ describe("wait pose transitions on the local player's native character", () => {
   let cueStarts: (string | null)[];
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); cueStarts = []; clipPreview = createNativeClipPreviewHub();
-    locomotion = createPawnLocomotionAnimation({ animationRates: undefined, pawnPackage: servedWaitPosePackage,
+    locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage),
       weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
     const cueRecorder = { bindActor: () => ({ start: (clock: NativeActorClock) => { cueStarts.push(clock.clip); }, advance() {}, dispose() {} }) };
     visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedClips }),
@@ -71,7 +72,7 @@ describe("wait pose transitions on the local player's native character", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.revive.clip, frame: 0, looping: false });
     visual.animation.update(secondsPastTweenedFixtureClip);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.reviveWait.clip, frame: 0, looping: true });
-    expect(cueStarts).toEqual(["Native_Wait", "Wait_Hand_MFighter", waitPoseRw2.die.clip, waitPoseRw2.deathWait.clip, waitPoseRw2.revive.clip,
+    expect(cueStarts).toEqual(["Wait_Hand_MFighter", waitPoseRw2.die.clip, waitPoseRw2.deathWait.clip, waitPoseRw2.revive.clip,
       waitPoseRw2.reviveWait.clip]);
   });
 
@@ -100,11 +101,11 @@ describe("wait pose transitions on the local player's native character", () => {
   });
 
   it("retires the construction clip gap when the death clip is the first clip that takes channel 0", () => {
-    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("pawn-construction-clip-profile-wait-index-zero");
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("pawn-construction-clip-untraced");
     locomotion.die();
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.die.clip, looping: false });
-    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-profile-wait-index-zero");
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain("pawn-construction-clip-untraced");
   });
 
   it("ends an attack clip and a previewed clip through AnimEnd, so the sitting pawn's PlayWaiting returns to SitWait", () => {

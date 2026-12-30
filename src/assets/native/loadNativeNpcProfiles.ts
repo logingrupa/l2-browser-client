@@ -4,6 +4,8 @@ import {
   npcAnimationFamiliesUnservedGap, parseNativeAnimationFamilyRecipeIdentity, parseNativeNpcAnimationFamilies, parseNativeNpcAnimationRates,
   servedClassLocalizationFooterDecisions, type NativeNpcAnimationFamilies, type NativeServedClassLocalizations,
 } from "./nativeNpcAnimationFamilies";
+import { parseNativeNpcAnimationFamilyClips } from "./nativeNpcAnimationFamilyClips";
+import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
 import { isZeroPrePivot, parseExactNativePrePivotZeroSource, type NativePrePivotZeroSource } from "./nativePrePivotZeroSource";
 import { profileAnimationRatesUnservedGap, type NativeAnimationRates } from "./nativeProfileAnimationRates";
 
@@ -23,6 +25,7 @@ export interface NativeNpcProfile {
   readonly canJump?: boolean;
   readonly modelCatalogId?: string;
   readonly animationFamilies?: NativeNpcAnimationFamilies;
+  readonly animationFamilyClips?: NativeAnimationFamilyClips;
   readonly animationRates?: NativeAnimationRates;
   readonly unsupportedFields: readonly { field: string; reason: string }[];
 }
@@ -64,18 +67,24 @@ function servedClassLocalizations(manifest: Record<string, unknown>): NativeServ
     footerDecisionOfSource: servedClassLocalizationFooterDecisions(manifest.sourceFiles) };
 }
 interface NativeNpcClassAnimation {
-  readonly served: { readonly animationFamilies?: NativeNpcAnimationFamilies; readonly animationRates?: NativeAnimationRates };
+  readonly served: { readonly animationFamilies?: NativeNpcAnimationFamilies; readonly animationFamilyClips?: NativeAnimationFamilyClips;
+    readonly animationRates?: NativeAnimationRates };
   readonly rateGapReason: string | null;
 }
 function classAnimation(row: Record<string, unknown>, actorClass: string, localizations: NativeServedClassLocalizations | null): NativeNpcClassAnimation {
   if ((row.animationFamilies === undefined) !== (localizations === null) || (row.animationRates === undefined) !== (localizations === null)) {
     throw new Error(`Native NPC profile ${actorClass} animation families and rates disagree with the manifest animation family recipe.`);
   }
-  if (localizations === null) return { served: {}, rateGapReason: profileAnimationRatesUnservedGap };
+  if (localizations === null) {
+    if (row.animationFamilyClips !== undefined) throw new Error(`Native NPC profile ${actorClass} binds animation family clips without served animation families.`);
+    return { served: {}, rateGapReason: profileAnimationRatesUnservedGap };
+  }
   const animationFamilies = parseNativeNpcAnimationFamilies(row.animationFamilies, actorClass, localizations);
+  const familyClips = row.animationFamilyClips === undefined ? {}
+    : { animationFamilyClips: parseNativeNpcAnimationFamilyClips(row.animationFamilyClips, actorClass, animationFamilies) };
   const rates = parseNativeNpcAnimationRates(row.animationRates, actorClass, animationFamilies);
-  return rates.status === "served" ? { served: { animationFamilies, animationRates: rates.animationRates }, rateGapReason: null }
-    : { served: { animationFamilies }, rateGapReason: rates.reason };
+  return rates.status === "served" ? { served: { animationFamilies, ...familyClips, animationRates: rates.animationRates }, rateGapReason: null }
+    : { served: { animationFamilies, ...familyClips }, rateGapReason: rates.reason };
 }
 function optionalPrePivotSource(value: unknown, prePivot: readonly [number, number, number] | undefined): { readonly prePivotSource?: NativePrePivotZeroSource } {
   if (value === undefined) return {};
