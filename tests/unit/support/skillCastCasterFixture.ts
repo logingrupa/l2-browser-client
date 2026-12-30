@@ -3,7 +3,7 @@ import type { SkillCastHitOffsetAgentRead } from "../../../src/animation/skillCa
 import type { SkillCastAnimationContext } from "../../../src/animation/skillCastAnimationWiring";
 import { localPlayerLastSliceOverrideFlagClear } from "../../../src/assets/native/skillAnimationSelection";
 
-export function servedSkillWithoutEffectAgent(): Promise<SkillCastHitOffsetAgentRead> {
+export function servedSkillWithoutHitOffsetAgent(): Promise<SkillCastHitOffsetAgentRead> {
   return Promise.resolve({ status: "resolved", agent: { status: "no-agent" } });
 }
 

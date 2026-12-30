@@ -3,7 +3,10 @@ import {
   scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillCastSpeedRateZeroRefusal, type SkillCastSchedule,
 } from "../../src/animation/skillCastSchedule";
 import { skillCastAgentFlyingTimeUnservedGap, skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
-import { rw7CastTimingCases, rw7CastTimingCasesSource, type Rw7CastTimingCase, type Rw7CastTimingCaseRow } from "./support/rw7CastTimingCases";
+import {
+  rw7CastTimingCases, rw7CastTimingCasesSource, rw7Q9PseudocodeZeroOffsetAgentMagicType, rw7Q9PseudocodeZeroOffsetSeconds, type Rw7CastTimingCase,
+  type Rw7CastTimingCaseRow,
+} from "./support/rw7CastTimingCases";
 import { servedMFighterSlicesOf } from "./support/servedMFighterCastClipsFixture";
 
 const f32Digits = 6;
@@ -65,15 +68,15 @@ describe(`skill cast schedule of the RW-7 cases (${rw7CastTimingCasesSource})`, 
     expectCaseTiming(scheduleOfCase(rw7CastTimingCases[rowName]), rw7CastTimingCases[rowName]);
   });
 
-  it.each(["type 3, one slice", "swap in one slice"] satisfies Rw7CastTimingCaseRow[])(
-    "gives MagicType 3 off 0 from an agent FlyingTime 0 below 0.15, the off of case row %s (q9)", rowName => {
-      const row = rw7CastTimingCases[rowName], agentWithoutFlyingTime: SkillCastHitOffsetAgent = { status: "flying-time", flyingTimeSeconds: 0 };
-      expect(skillCastHitOffsetOf(row.magicType, agentWithoutFlyingTime)).toEqual({ status: "resolved", hitOffsetSeconds: row.hitOffsetSeconds });
-    });
+  it("gives MagicType 3 off 0 from an agent FlyingTime 0 below 0.15, as the q9 pseudocode reads the agent branch", () => {
+    const agentWithoutFlyingTime: SkillCastHitOffsetAgent = { status: "flying-time", flyingTimeSeconds: 0 };
+    expect(skillCastHitOffsetOf(rw7Q9PseudocodeZeroOffsetAgentMagicType, agentWithoutFlyingTime))
+      .toEqual({ status: "resolved", hitOffsetSeconds: rw7Q9PseudocodeZeroOffsetSeconds });
+  });
 
   it("keeps an agent FlyingTime of at least 0.15 on MagicType 3, as the q9 pseudocode reads the agent before the type, case row row 345, type 7 with agent 0.4", () => {
-    const { agent } = rw7CastTimingCases["row 345, type 7 with agent 0.4"], zeroTableMagicType = rw7CastTimingCases["type 3, one slice"].magicType;
-    expect(skillCastHitOffsetOf(zeroTableMagicType, { status: "flying-time", flyingTimeSeconds: agent.flyingTimeSeconds }))
+    const { agent } = rw7CastTimingCases["row 345, type 7 with agent 0.4"];
+    expect(skillCastHitOffsetOf(rw7Q9PseudocodeZeroOffsetAgentMagicType, { status: "flying-time", flyingTimeSeconds: agent.flyingTimeSeconds }))
       .toEqual({ status: "resolved", hitOffsetSeconds: agent.flyingTimeSeconds });
   });
 

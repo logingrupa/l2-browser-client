@@ -43,3 +43,6 @@ export const rw7CastTimingCases = {
 export type Rw7CastTimingCaseRow = keyof typeof rw7CastTimingCases;
 
 export const castSpeedRateOfCaseRow1177CastSpeed1 = rw7CastTimingCases["row 1177, hit 4000, cast speed 1.0"].castSpeedRate;
+
+export const rw7Q9PseudocodeZeroOffsetAgentMagicType = 3;
+export const rw7Q9PseudocodeZeroOffsetSeconds = 0;

@@ -14,7 +14,7 @@ interface SkillgrpCastColumnsOfSkill {
   readonly hitTimeMilliseconds: number;
   readonly animationToken: string;
   readonly magicType: number;
-  readonly effectAgent: string | null;
+  readonly description: string | null;
 }
 
 export type SkillAnimationTokenRead =
@@ -29,17 +29,17 @@ export type SkillMagicTypeRead =
 
 type SkillMagicTypeOfSkill = (skillId: number, level: number) => Promise<SkillMagicTypeRead>;
 
-export type SkillEffectAgentRead =
-  | { readonly status: "resolved"; readonly effectAgent: string | null }
+export type SkillDescriptionRead =
+  | { readonly status: "resolved"; readonly description: string | null }
   | { readonly status: "unresolved"; readonly reason: string };
 
-export type SkillEffectAgentOfSkill = (skillId: number, level: number) => Promise<SkillEffectAgentRead>;
+export type SkillDescriptionOfSkill = (skillId: number, level: number) => Promise<SkillDescriptionRead>;
 
 export interface SkillgrpCastColumns {
   readonly hitTimeOfCast: SkillHitTimeOfCast;
   readonly animationTokenOfSkill: SkillAnimationTokenOfSkill;
   readonly magicTypeOfSkill: SkillMagicTypeOfSkill;
-  readonly effectAgentOfSkill: SkillEffectAgentOfSkill;
+  readonly descriptionOfSkill: SkillDescriptionOfSkill;
 }
 
 type SkillgrpCastColumnsLoad = Promise<ReadonlyMap<string, SkillgrpCastColumnsOfSkill> | string>;
@@ -66,7 +66,7 @@ function readMagicType(row: Record<string, unknown>, rowProblem: ServedNativeTab
   return castStyle;
 }
 
-function readEffectAgent(row: Record<string, unknown>, rowProblem: ServedNativeTableRowProblem): string | null {
+function readDescription(row: Record<string, unknown>, rowProblem: ServedNativeTableRowProblem): string | null {
   const description = row.description;
   if (typeof description !== "string") throw rowProblem("has no description string");
   return description === "" ? null : description;
@@ -78,7 +78,7 @@ function castColumnsOfRows(rows: readonly unknown[], manifest: string): Readonly
     const rowProblem = servedNativeTableRowProblem(manifest, sourceOrder);
     if (!isPlainRecord(row) || !isLineageIdentifierValue(row.skill_id) || !isLineageIdentifierValue(row.skill_level)) throw rowProblem("has no skill_id and skill_level");
     const castColumns = { hitTimeMilliseconds: readHitTimeMilliseconds(row, rowProblem), animationToken: readAnimationToken(row, rowProblem),
-      magicType: readMagicType(row, rowProblem), effectAgent: readEffectAgent(row, rowProblem) };
+      magicType: readMagicType(row, rowProblem), description: readDescription(row, rowProblem) };
     const key = skillgrpSkillKey(row.skill_id, row.skill_level);
     if (columns.has(key)) throw rowProblem(`repeats skill ${key}`);
     columns.set(key, castColumns);
@@ -119,10 +119,10 @@ export function createSkillgrpCastColumns(readTable: ServedNativeTableReader, si
       if (typeof read === "string") return { status: "unresolved", reason: read };
       return read === null ? { status: "unresolved", reason: `skill-magic-type-unresolved:${skillId}:${level}` } : { status: "resolved", magicType: read.magicType };
     },
-    async effectAgentOfSkill(skillId, level) {
+    async descriptionOfSkill(skillId, level) {
       const read = await columnsOfSkill(skillId, level);
       if (typeof read === "string") return { status: "unresolved", reason: read };
-      return read === null ? { status: "unresolved", reason: `skill-description-unresolved:${skillId}:${level}` } : { status: "resolved", effectAgent: read.effectAgent };
+      return read === null ? { status: "unresolved", reason: `skill-description-unresolved:${skillId}:${level}` } : { status: "resolved", description: read.description };
     },
   };
 }

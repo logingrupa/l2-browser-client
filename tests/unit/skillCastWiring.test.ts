@@ -10,7 +10,7 @@ import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import { catalogWith, serveFiles } from "../support/nativeCatalogIndexFixtures";
 import { powerStrikeRowJoin, servedPowerStrikeRowBundleKey, servedPowerStrikeRowEntityKey, skillSoundRowCatalogIndex } from "./support/servedPowerStrikeSkillSoundRowFixture";
-import { sandboxCasterContext, servedSkillWithoutEffectAgent } from "./support/skillCastCasterFixture";
+import { sandboxCasterContext, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
 
 const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
 const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
@@ -28,7 +28,7 @@ function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWi
   const animation = wireSkillCastAnimation({
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }),
-      hitOffsetAgentOfSkill: servedSkillWithoutEffectAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
+      hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext() });
   betweenAnimationAndCastWiring(emit);
   const wiring = wireSkillCast({ adapter, casterId: "local-player", animation,

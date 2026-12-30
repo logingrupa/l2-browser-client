@@ -59,7 +59,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     casterEquipment: () => undefined,
     tables: { animationTokenOfSkill: skillId => Promise.resolve({ status: "resolved", token: skillId === iceBoltSkillId ? servedIceBoltToken : "D" }),
       magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: servedIceBoltMagicType }),
-      hitOffsetAgentOfSkill: servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "resolved", effectAgent: caster.description }),
+      hitOffsetAgentOfSkill: servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "resolved", description: caster.description }),
         readCastSkillIndex(caster.effectComponentRecords)),
       handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
     clips: { play, actorClipListing: () => listing, previewClock: () => clock },

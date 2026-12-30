@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import {
   castWaitsOnUnservedFlyingTime, expectUnservedFlyingTimeGapOfFirstCast, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout,
@@ -11,8 +12,11 @@ import {
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const servedBareHandedSliceClips = ["CastMid_MFighter", "CastEnd_MFighter", "MagicThrow_MFighter"];
 const servedBareHandedWaitClip = "Wait_Hand_MFighter";
+const servedSkillgrpIceBoltMagicType = 1;
+const verifiedIceBoltHitOffsetSeconds = Math.fround(0.15);
 const verifiedIceBoltAniDuesSeconds = [1.92994344, 2.34660983, 3.87994313];
 const verifiedIceBoltShotTimeSeconds = 2.84660983;
+const iceBoltTimingUnverifiedAtServedHitOffsetGap = "sandbox-ice-bolt-timing-unverified-at-served-hit-offset";
 const verifiedIceBoltRate = 1;
 const f32Digits = 6;
 const servedIceBoltSoundRowKey = "actor-sounds:skill-sound-row:331";
@@ -23,6 +27,12 @@ const liveIceBoltVoiceMembers = [{ stage: 1, role: "cast", sound: "M_HFighter_El
 const servedMFighterCasterMeshType = 0;
 const soundLeafOf = (reference: string) => reference.split(".").at(-1)!.toLowerCase();
 const iceBoltSkill = { skillId: 1184, level: 1 };
+
+function hitOffsetSecondsOfServedAgent(servedAgent: SkillCastHitOffsetAgent): number {
+  const hitOffset = skillCastHitOffsetOf(servedSkillgrpIceBoltMagicType, servedAgent);
+  if (hitOffset.status !== "resolved") throw new Error(hitOffset.reason);
+  return hitOffset.hitOffsetSeconds;
+}
 
 async function iceBoltScheduleOfFirstCast(page: Page) {
   await expect.poll(() => page.evaluate(() => {
@@ -73,6 +83,11 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
         expect(schedule.slices.map(slice => [slice.clip, slice.loop])).toEqual([[servedBareHandedSliceClips[0], false], [servedBareHandedSliceClips[1], true],
           [servedBareHandedSliceClips[2], false]]);
         expect(schedule).toMatchObject({ magicSpeed: verifiedIceBoltRate, flexibleSlice: 1, shotSlice: 2 });
+        const servedHitOffsetSeconds = hitOffsetSecondsOfServedAgent(servedAgent);
+        expect(schedule.hitOffsetSeconds).toBeCloseTo(servedHitOffsetSeconds, f32Digits);
+        if (servedHitOffsetSeconds !== verifiedIceBoltHitOffsetSeconds) {
+          throw new Error(`${iceBoltTimingUnverifiedAtServedHitOffsetGap}:served ${servedHitOffsetSeconds} verified ${verifiedIceBoltHitOffsetSeconds}`);
+        }
         schedule.aniDuesSeconds.forEach((dueSeconds, index) => expect(dueSeconds).toBeCloseTo(verifiedIceBoltAniDuesSeconds[index]!, f32Digits));
         expect(schedule.shotTimeSeconds).toBeCloseTo(verifiedIceBoltShotTimeSeconds, f32Digits);
         expect(await transitionsOnceEnded(page)).toEqual(["init", `slice:${servedBareHandedSliceClips[1]}`, `slice:${servedBareHandedSliceClips[2]}`, "shot:2",

@@ -51,7 +51,7 @@ export async function servedHitOffsetAgentOfSkill(page: Page, skillId: number, l
   return record === null ? null : readServedSkillEffectAgent(record)?.hitOffsetAgent ?? null;
 }
 
-export function castWaitsOnUnservedFlyingTime(agent: SkillCastHitOffsetAgent | null): boolean {
+export function castWaitsOnUnservedFlyingTime(agent: SkillCastHitOffsetAgent | null): agent is Extract<SkillCastHitOffsetAgent, { status: "unserved" }> | null {
   return agent === null || agent.status === "unserved";
 }
 
