@@ -62,8 +62,9 @@ class SkillAgentFlyingTimeTests(unittest.TestCase):
         self.class_scripts = CountingClassScripts(SYNTHETIC_CLASS_SCRIPTS)
         self.work_root = scratch_work_root(self, 'skill-agent-flying-time-')
 
-    def effect_agents(self, agents, agent_class_objects):
-        return SkillEffectAgents(SyntheticSkillAgentPackages(agents), self.class_scripts, self.work_root, agent_class_objects)
+    def effect_agents(self, agents, agent_class_objects, names_without_exports=()):
+        return SkillEffectAgents(SyntheticSkillAgentPackages(agents, names_without_exports), self.class_scripts, self.work_root,
+                                 agent_class_objects)
 
     def flying_time_of(self, agent):
         return self.effect_agents([agent], (agent.class_object,)).effect_agent(AGENT_REFERENCE)['flyingTime']
@@ -140,34 +141,37 @@ class SkillAgentFlyingTimeTests(unittest.TestCase):
         self.assertEqual(self.effect_agents([other_group_agent], ()).effect_agent(AGENT_REFERENCE), expected_effect_agent(
             AGENT_REFERENCE, LEAF_REFERENCE_RESOLUTION, {'status': 'authored', 'seconds': 0.25}, OTHER_GROUP_AGENT_OBJECT))
 
-    def test_a_reference_no_export_matches_by_full_name_or_last_name_part_is_absent_from_skill_usk(self):
+    def test_a_reference_whose_last_name_part_is_missing_from_the_package_name_table_is_absent_from_skill_usk(self):
         agents = self.effect_agents([tagged_agent(AGENT_REFERENCE, float_tag('FlyingTime', 0.25))], ())
         self.assertEqual(agents.effect_agent(SECOND_AGENT_REFERENCE), expected_effect_agent(
             SECOND_AGENT_REFERENCE, None, {'status': 'absent', 'reason': f'skill-effect-agent-absent-from-skill-usk:{SECOND_AGENT_REFERENCE}'}))
 
-    def test_two_exports_sharing_the_last_name_part_are_refused_even_beside_an_exact_match(self):
+    def test_a_last_name_part_the_name_table_holds_in_any_case_without_an_export_re_raises_the_resolver_refusal(self):
+        agents = self.effect_agents([], (), ('Flame',))
+        with self.assertRaisesRegex(FormatError, '^Native object missing/ambiguous: skill.syn.FLAME$'):
+            agents.effect_agent('skill.syn.FLAME')
+
+    def test_two_exports_sharing_the_last_name_part_re_raise_the_resolver_refusal_and_an_exact_match_beside_them_resolves(self):
         agents = self.effect_agents([tagged_agent(AGENT_REFERENCE, float_tag('FlyingTime', 0.25)),
                                      SyntheticSkillAgent(OTHER_GROUP_AGENT_OBJECT, (float_tag('FlyingTime', 0.5),))], ())
-        with self.assertRaisesRegex(SkillAgentFlyingTimeError, f'^{AGENT_REFERENCE} names 2 exports of Synthetic.usk by its last name part: '
-                                                               f'Skill.syn.1, {OTHER_GROUP_AGENT_OBJECT}$'):
-            agents.effect_agent(AGENT_REFERENCE)
-        with self.assertRaisesRegex(SkillAgentFlyingTimeError, 'names 2 exports'):
+        with self.assertRaisesRegex(FormatError, '^Native object missing/ambiguous: skill.third.1$'):
             agents.effect_agent('skill.third.1')
+        self.assertEqual(agents.effect_agent(AGENT_REFERENCE),
+                         expected_effect_agent(AGENT_REFERENCE, EXACT_QUALIFIED_RESOLUTION, {'status': 'authored', 'seconds': 0.25}))
 
-    def test_a_matching_export_of_another_class_is_an_unresolved_agent(self):
+    def test_a_matching_export_of_another_class_re_raises_the_resolver_refusal(self):
         other_class_export = SyntheticSkillAgent(exported_object_name(AGENT_REFERENCE), (float_tag('FlyingTime', 0.25),), class_name='Texture')
-        self.assertEqual(self.effect_agents([other_class_export], ()).effect_agent(AGENT_REFERENCE), expected_effect_agent(
-            AGENT_REFERENCE, None, {'status': 'absent', 'reason': f'skill-effect-agent-unresolved:{AGENT_REFERENCE}'}))
+        with self.assertRaisesRegex(FormatError, f'^Native object class mismatch: {AGENT_REFERENCE}: Texture, expected SkillVisualEffect$'):
+            self.effect_agents([other_class_export], ()).effect_agent(AGENT_REFERENCE)
 
     def test_a_reference_to_a_package_the_client_lacks_is_refused(self):
         with self.assertRaisesRegex(FormatError, '^Native package missing/ambiguous: other$'):
             self.effect_agents([], ()).effect_agent('other.syn.1')
 
     def test_the_served_reasons_and_statuses_are_pinned(self):
-        self.assertEqual((skill_agent_flying_time.AGENT_UNRESOLVED_REASON_PREFIX, skill_agent_flying_time.AGENT_ABSENT_FROM_SKILL_USK_REASON_PREFIX,
-                          skill_agent_flying_time.FLYING_TIME_UNDECLARED_REASON_PREFIX,
+        self.assertEqual((skill_agent_flying_time.AGENT_ABSENT_FROM_SKILL_USK_REASON_PREFIX, skill_agent_flying_time.FLYING_TIME_UNDECLARED_REASON_PREFIX,
                           skill_agent_flying_time.FLYING_TIME_DECLARED_TYPE_REASON_PREFIX, skill_agent_flying_time.FLYING_TIME_UE_ZERO_REASON_PREFIX),
-                         ('skill-effect-agent-unresolved:', 'skill-effect-agent-absent-from-skill-usk:', 'skill-effect-agent-flying-time-undeclared:',
+                         ('skill-effect-agent-absent-from-skill-usk:', 'skill-effect-agent-flying-time-undeclared:',
                           'skill-effect-agent-flying-time-declared-type:', 'skill-effect-agent-flying-time-ue-zero:'))
         self.assertEqual((skill_agent_flying_time.AUTHORED_FLYING_TIME_STATUS, skill_agent_flying_time.CLASS_DEFAULT_FLYING_TIME_STATUS,
                           skill_agent_flying_time.ABSENT_FLYING_TIME_STATUS), ('authored', 'class-default', 'absent'))

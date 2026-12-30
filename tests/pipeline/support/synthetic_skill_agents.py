@@ -43,12 +43,13 @@ class SyntheticSkillAgent:
 
 
 class SyntheticSkillAgentPackage:
-    def __init__(self, agents):
+    def __init__(self, agents, names_without_exports):
         self.filename = SYNTHETIC_SKILL_PACKAGE_PATH.rsplit('/', 1)[-1]
         self.source_hash = SYNTHETIC_SKILL_PACKAGE_SHA256
         self.exports = [{'object': agent.object_name, 'name': agent.object_name.rsplit('.', 1)[-1], 'className': agent.class_name,
                          'classObject': agent.class_object, 'exportIndex': export_index, 'offset': 0, 'size': 0}
                         for export_index, agent in enumerate(agents)]
+        self.names = [item['name'] for item in self.exports] + list(names_without_exports)
         self.tags_by_export_index = {export_index: agent.tags for export_index, agent in enumerate(agents)}
 
     def properties(self, item):
@@ -56,9 +57,9 @@ class SyntheticSkillAgentPackage:
 
 
 class SyntheticSkillAgentPackages(SourcePackages):
-    def __init__(self, agents):
+    def __init__(self, agents, names_without_exports=()):
         self.client = SYNTHETIC_CLIENT_ROOT
-        self.package = SyntheticSkillAgentPackage(tuple(agents))
+        self.package = SyntheticSkillAgentPackage(tuple(agents), names_without_exports)
 
     def get(self, name):
         if name.lower() != SYNTHETIC_SKILL_PACKAGE_NAME:
