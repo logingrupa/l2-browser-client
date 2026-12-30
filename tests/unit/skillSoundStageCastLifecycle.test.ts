@@ -56,6 +56,52 @@ describe("skill sound stages", () => {
     expect(shotVoice!.positions).toHaveLength(3);
   });
 
+  it("stops a stage 1 voice on the init effect actor once that actor is destroyed, and keeps a caster voice playing (RW-6 q5, ClearL2Game 0x1052fb5c)", async () => {
+    const { sounds, voices, state, cast, stage } = wireSounds();
+    cast();
+    await settle();
+    stage(initTransition);
+    stage(shotTransition);
+    const [castVoice, shotVoice] = voices;
+    sounds.update();
+    state.initEffectActor = { status: "gone", end: "life-span" };
+    sounds.update();
+    expect([castVoice!.key, castVoice!.active()]).toEqual([servedPowerStrikeCastSoundKey, false]);
+    expect([shotVoice!.key, shotVoice!.active()]).toEqual([servedPowerStrikeShotSoundKey, true]);
+    const castVoicePositions = castVoice!.positions.length;
+    sounds.update();
+    expect(castVoice!.positions).toHaveLength(castVoicePositions);
+  });
+
+  it("keeps a stage 1 voice detached at its last position and names the port-side end when its init effect actor's playback failed to load", async () => {
+    const { sounds, voices, state, cast, stage } = wireSounds();
+    cast();
+    await settle();
+    stage(initTransition);
+    sounds.update();
+    const [castVoice] = voices, lastPosition = castVoice!.positions.at(-1);
+    state.initEffectActor = { status: "gone", end: "playback-failed" };
+    state.caster = { x: 9, y: 9, z: 9 };
+    sounds.update();
+    sounds.update();
+    expect(castVoice!.active()).toBe(true);
+    expect(castVoice!.positions.at(-1)).toEqual(lastPosition);
+    expect(sounds.inspection().lastCast?.gaps).toEqual([
+      "skill-sound-voice-kept-after-port-side-actor-end:no-ClearL2Game-StopSound-0x1052fb5c-equivalent:playback-failed"]);
+  });
+
+  it("skips a stage 1 voice whose init effect actor was destroyed before the row bundle was ready", async () => {
+    const outcome = deferredRowBundleOutcome();
+    const { sounds, voices, state, cast, stage } = wireSounds({ loadRowBundle: () => outcome.promise });
+    cast();
+    stage(initTransition);
+    state.initEffectActor = { status: "gone", end: "magic-stop" };
+    outcome.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null });
+    await settle();
+    expect(voices).toEqual([]);
+    expect(sounds.inspection().lastCast?.gaps).toEqual(["skill-sound-stage-skipped:init-effect-actor-destroyed:stage-1:magic-stop"]);
+  });
+
   it("stops its voices and plays nothing after release, also for a bundle still loading", async () => {
     const outcome = deferredRowBundleOutcome();
     const { sounds, voices, mixer, cast, stage, castListeners, stageListeners } = wireSounds({ loadRowBundle: () => outcome.promise });

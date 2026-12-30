@@ -166,13 +166,13 @@ describe("skill cast stage runner of one slice", () => {
     const schedule = scheduledPowerStrike(), runner = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
     runner.observe({ clip: "SpAtk01_1HS_MFighter", elapsedSeconds: .1, completed: false }, .5);
     expect(runner.stop("native-action-stop")).toEqual({ kind: "ended", atSeconds: .5, reason: "native-action-stop",
-      effectEntries: "native-action-stop-effect-actor-cleanup-untraced" });
+      effectEntries: "destroyed-by-magic-stop" });
     expect(runner.stop("superseded")).toBeNull();
     expect(runner.castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
     expect(runner.observe({ clip: "SpAtk01_1HS_MFighter", elapsedSeconds: servedAttackShot167Record.timeSeconds, completed: false }, 1)).toEqual([]);
     expect(kindsOf(runner.transitions)).toEqual(["init", "ended"]);
     const superseded = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
-    expect(superseded.stop("superseded")).toEqual({ kind: "ended", atSeconds: 0, reason: "superseded", effectEntries: "superseding-cast-receive-path-untraced" });
+    expect(superseded.stop("superseded")).toEqual({ kind: "ended", atSeconds: 0, reason: "superseded", effectEntries: "superseding-cast-magic-stop-unported" });
   });
 });
 

@@ -115,6 +115,15 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     expect(lastCast().effectActorReferences).toEqual([castingActorObject]);
   });
 
+  it("never offers the live LocateEffect el_ice_bolt_ca as the init actor a stage 1 sound follows, since SkillEffectInit 0x104fa6ad passes only the dispatch actor", async () => {
+    const { presentation, stage, actorOf } = presentedIceBolt(fighterCaster);
+    await presentation.present(iceBoltCast);
+    stage(initTransition);
+    await flushLoads();
+    expect(actorOf(castingActorObject)).toMatchObject({ stage: "init", status: "playing" });
+    expect(presentation.initEffectActorFollower(iceBoltCast)()).toEqual({ status: "spawn-failed", reason: "skill-effect-init-actor-not-placed" });
+  });
+
   it("spawns el_ice_bolt_ta on the event target at zero offset at the shot, enrolls both and drops the references at the pending 2 Finalize", async () => {
     const pendingOne = presentedIceBolt(fighterCaster);
     await pendingOne.presentation.present(iceBoltCast);

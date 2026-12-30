@@ -1,4 +1,5 @@
 import { runWalkRateAnswers, type PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
+import { nativeActionStopRw6Answers } from "./skillCastNativeActionStopGaps";
 
 export const waitPoseAnswers = `${runWalkRateAnswers} q2.json ebae235e, pose-sequence.json 1b0bf2a4, rw2-pose.jsonl de646388`;
 
@@ -36,11 +37,13 @@ const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "lo
   + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
 
 const nActionStopSkillCastUnportedGap: PawnLocomotionNamedGap = { name: "pawn-nactionstop-skill-cast-unported", detail: "OnChangeWaitType, past "
-  + "its same wait type check, and OnDie call NActionStop 0x10630720. The port ends the local player's skill cast there (native-action-stop: no "
-  + "later slice, AttackShot, stage 2 sound or shot effect, and the handler clip keeps channel 0); the undecoded parts wait for RW-6.1 to RW-6.9: "
-  + "the action 5 call 0x103035b2 (0x10512160, 0x10512760 or MagicCancel 0x10512d70), a wait clip or +0x394 write on an action 5 stop, the "
-  + "stores Clear(1) resets, whether any stop path stops a voice, a projectile or MagicSkillLaunched after the caster died, action 6 and what "
-  + `NPrimeActionEnd and the +0x74c vector restore (${sitDeathRw3Answers} q2.json e3d9cae9).` };
+  + "its same wait type check, and OnDie call NActionStop 0x10630720, whose action 5 call 0x103035b2 jumps to MagicStop 0x10512160. The port ends "
+  + "the local player's skill cast there (native-action-stop: no later slice, AttackShot, stage 2 sound or shot effect; the EffectActor list is "
+  + "destroyed, which cuts the voices it owns; the caster turn end restores the yaw rate; the handler clip keeps channel 0). Not ported: the "
+  + "+0x370 actors, pawn lights of type 2, the SpelledNEffect lists, User +0x1e0, a waiting equip change applied by NPrimeActionEnd, and the "
+  + "tween 0 wait request MagicStop makes only on a CastShort, CastMid, CastLong, CastEnd or MagicShot clip, which Death or Sit replaces in the "
+  + "same call (wait pose blend not measured; none on MagicThrow or SpAtk) "
+  + `(${sitDeathRw3Answers} q2.json e3d9cae9; ${nativeActionStopRw6Answers} q1, q2, q5, q9).` };
 
 export const spawnedPawnHandlerStopsUnportedGap: PawnLocomotionNamedGap = { name: "spawned-pawn-handler-stops-unported", detail: "OnChangeWaitType, "
   + "past its same wait type check, and OnDie stop every pawn's movement through controller +0x320 (AController::StopMove 0x1056cdd0) and its "

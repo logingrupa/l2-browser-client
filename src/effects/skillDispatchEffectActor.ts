@@ -9,9 +9,11 @@ import type { EmitterActorPlayback } from "./particles/render/emitterActorPlayba
 import type { SkillAdjustLifeGate, SkillDispatchAttachFixture, SkillDispatchStage } from "./skillDispatchPlacements";
 import { boneOrthoPose, placeActorRoot, type SkillEffectActorPose } from "./skillEffectActorPoses";
 
+export type SkillEffectActorEnd = "life-span" | "auto-destroy" | "magic-stop" | "presentation-released" | "playback-failed";
+
 export type SkillEffectActorLocation =
   | { readonly status: "following"; readonly location: WorldPosition }
-  | { readonly status: "gone" }
+  | { readonly status: "gone"; readonly end: SkillEffectActorEnd }
   | { readonly status: "spawn-pending" }
   | { readonly status: "spawn-failed"; readonly reason: string };
 
@@ -20,9 +22,8 @@ export const pendingSkillEffectActorSpawn: SkillEffectActorLocation = { status: 
 export function failedSkillEffectActorSpawn(reason: string): SkillEffectActorLocation {
   return { status: "spawn-failed", reason };
 }
-const goneSkillEffectActorLocation: SkillEffectActorLocation = { status: "gone" };
 
-type SkillEffectActorEnd = "life-span" | "auto-destroy" | "presentation-released" | "playback-failed";
+export const nativeSkillEffectActorEnds: ReadonlySet<SkillEffectActorEnd> = new Set(["life-span", "auto-destroy", "magic-stop", "presentation-released"]);
 
 interface SkillEffectAttachment {
   readonly boneName: string;
@@ -190,7 +191,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
     stage: spawn.stage,
     get alive() { return alive; },
     signal: lifetime.signal,
-    location: () => alive ? { status: "following", location: { x: pose.position.x, y: pose.position.y, z: pose.position.z } } : goneSkillEffectActorLocation,
+    location: () => end === null ? { status: "following", location: { x: pose.position.x, y: pose.position.y, z: pose.position.z } } : { status: "gone", end },
     attachPlayback(loaded) {
       if (!alive) { loaded.dispose(); return; }
       playback = loaded;

@@ -25,6 +25,16 @@ function variablesOf(pawnPackage: AssetPackage, weaponType: () => WeaponAnimType
 }
 
 describe("pawn locomotion developer sheet variables", () => {
+  it("inspects the CurWeaponType the owner reads, and null until it resolves", () => {
+    let read: WeaponAnimTypeRead | null = null;
+    const { locomotion } = variablesOf(servedFamiliesPackage, () => read);
+    expect(locomotion.inspection().curWeaponType).toBeNull();
+    read = { status: "unresolved", reason: "weapongrp-not-in-catalog" };
+    expect(locomotion.inspection().curWeaponType).toBeNull();
+    read = { status: "resolved", weaponType: 1 };
+    expect(locomotion.inspection().curWeaponType).toBe(1);
+  });
+
   it("shows the kept current clip and the open gaps before the first CurWeaponType read, then the selected families clips", () => {
     let read: WeaponAnimTypeRead | null = null;
     const { locomotion, value, rows } = variablesOf(servedFamiliesPackage, () => read);

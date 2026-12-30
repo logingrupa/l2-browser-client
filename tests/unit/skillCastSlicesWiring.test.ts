@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipClock, ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
+import { magicStopWaitPoseBlendUnmeasuredGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import {
@@ -120,5 +121,22 @@ describe("skill cast wiring of the f token slices", () => {
     expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
       .toEqual(["init", "slice", "slice", "clip-replaced"]);
     expect(wiring.inspection().selection).toEqual({ status: "gap", reason: "skill-anim-play-refused:The native model was replaced." });
+  });
+
+  it("names the MagicStop wait pose blend with its clip slot only when the stop lands on CastMid or CastEnd, and none on MagicThrow (RW-6 q2)", async () => {
+    const waitPoseBlendGapsAtStopOn = async (stoppedClip: string) => {
+      const { wiring, emit, runFor, plays } = wireIceBolt();
+      emit(iceBoltCast);
+      await settle();
+      for (let frame = 0; plays().at(-1)?.clip !== stoppedClip && frame < 600; frame += 1) runFor(frameSeconds);
+      runFor(frameSeconds);
+      wiring.stopNativeAction();
+      const schedule = wiring.inspection().schedule;
+      expect(schedule?.status === "scheduled" && schedule.transitions.at(-1)).toMatchObject({ kind: "ended", reason: "native-action-stop" });
+      return (schedule?.status === "scheduled" ? schedule.gaps : []).filter(gap => gap.startsWith(magicStopWaitPoseBlendUnmeasuredGap));
+    };
+    expect(await waitPoseBlendGapsAtStopOn("CastMid_MMagic")).toEqual([`${magicStopWaitPoseBlendUnmeasuredGap}:CastMidAnimName+0xeec`]);
+    expect(await waitPoseBlendGapsAtStopOn("CastEnd_MMagic")).toEqual([`${magicStopWaitPoseBlendUnmeasuredGap}:CastEndAnimName+0xf2c`]);
+    expect(await waitPoseBlendGapsAtStopOn("MagicThrow_MMagic")).toEqual([]);
   });
 });

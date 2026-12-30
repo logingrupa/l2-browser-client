@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
-import { loadingSelectionDroppedAtNativeActionStopGap, skillCastNativeActionStopGaps } from "../../src/animation/skillCastNativeActionStopGaps";
+import { loadingSelectionDroppedAtNativeActionStopGap, magicStopWaitPoseBlendUnmeasuredGap, skillCastNativeActionStopGaps } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { skillSoundStageCallOf } from "../../src/audio/skillSoundStageRoutes";
 import { createLocalPlayerAnimation } from "../../src/runtime/localPlayerAnimation";
@@ -17,10 +17,9 @@ import { servedPowerStrikeCastSoundKey } from "./support/servedPowerStrikeSkillS
 import { servedAttackShot167Record } from "./support/servedSpecialAttackClipFixture";
 import { deferredToken, localPlayerId, powerStrikeCast, servedTables, settle, wireWith } from "./support/skillCastAnimationWiringHarness";
 import { recordedCasterTurn } from "./support/skillCastCasterFixture";
-import { initTransition, wireSounds } from "./support/skillSoundStagesHarness";
+import { agentDispatchPath, initTransition, wireSounds } from "./support/skillSoundStagesHarness";
 
-const nativeActionStopped: SkillCastStageTransition = { kind: "ended", atSeconds: .5, reason: "native-action-stop",
-  effectEntries: "native-action-stop-effect-actor-cleanup-untraced" };
+const nativeActionStopped: SkillCastStageTransition = { kind: "ended", atSeconds: .5, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" };
 const clipTakingChannelZero = "Wait_1HS_MFighter";
 const sourcePosition = { x: 0, y: 0, z: 0 };
 
@@ -44,7 +43,7 @@ function shotTransitionsOf(stages: () => readonly SkillCastStageTransition[]) {
 }
 
 describe("skill cast native action stop", () => {
-  it("ends the running cast at once with one native-action-stop notice and one caster turn end, plays no clip, and fires no later shot", async () => {
+  it("ends the running cast at once with one native-action-stop notice and one caster turn end that restores the yaw rate, plays no clip, and fires no later shot", async () => {
     const { wiring, play, stages, showClip, passLastAniDues, notices, turnCalls } = await runningPowerStrike();
     const playsBeforeStop = play.mock.calls.length;
     wiring.stopNativeAction();
@@ -94,23 +93,48 @@ describe("skill cast native action stop", () => {
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, schedule: { status: "gap", reason: loadingSelectionDroppedAtNativeActionStopGap } });
   });
 
-  it("names the stop callers, the dropped loading selection and the RW-6 parts it does not port on every scheduled cast", async () => {
+  it("names the stop callers, the dropped loading selection and the RW-6 parts it does not port on every scheduled cast, and retires the settled RW-6 gaps", async () => {
     const { wiring } = await runningPowerStrike();
     expect(skillCastNativeActionStopGaps).toEqual(["skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
       "skill-cast-native-action-stop-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-NActionStop",
-      "skill-cast-native-action-stop-action-5-wait-clip-undecided:RW-6.2", "native-action-stop-effect-actor-cleanup-untraced",
-      "skill-cast-native-action-stop-voice-kept-undecided:RW-6.5", "skill-cast-native-action-stop-projectile-after-caster-death-undecided:RW-6.6"]);
-    expect(wiring.inspection().schedule).toMatchObject({ gaps: expect.arrayContaining([...skillCastNativeActionStopGaps]) });
+      "skill-cast-native-action-stop-attached-actors-unmodelled:+0x370",
+      "skill-cast-native-action-stop-magic-stop-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0",
+      "skill-cast-native-action-stop-waiting-equip-change-unported:NPrimeActionEnd-OnEquipItem-0x104baa40",
+      "skill-cast-native-action-stop-skill-input-wait-unmodelled:NACT_SKILLINPUTWAIT-6-returns-at-once",
+      "skill-cast-magic-skill-launched-unmodelled:dead-caster-returns-0-at-0x104925b0-and-0x1049c410"]);
+    const schedule = wiring.inspection().schedule, scheduledGaps = schedule?.status === "scheduled" ? schedule.gaps : [];
+    expect(scheduledGaps).toEqual(expect.arrayContaining([...skillCastNativeActionStopGaps]));
+    for (const retired of ["action-5-wait-clip-undecided", "native-action-stop-effect-actor-cleanup-untraced", "voice-kept-undecided",
+      "projectile-after-caster-death-undecided"]) expect(scheduledGaps.some(gap => gap.includes(retired))).toBe(false);
   });
 
-  it("keeps a started stage 1 voice playing past the stop and plays no stage 2, since no stage sound follows an ended transition", async () => {
-    const { sounds, voices, cast, stage } = wireSounds();
-    cast();
+  it("names no wait pose blend when the stop lands on Power Strike's SpAtk01, which MagicStop requests no wait for (RW-6 q2)", async () => {
+    const { wiring } = await runningPowerStrike();
+    wiring.stopNativeAction();
+    const schedule = wiring.inspection().schedule, scheduledGaps = schedule?.status === "scheduled" ? schedule.gaps : [];
+    expect(scheduledGaps).toContain(skillCastNativeActionStopGaps[0]);
+    expect(scheduledGaps.some(gap => gap.startsWith(magicStopWaitPoseBlendUnmeasuredGap))).toBe(false);
+  });
+
+  it("starts no sound on the stop itself, so a caster stage 1 voice plays on and an init effect actor voice ends only with its actor (RW-6 q5)", async () => {
+    const agentRoute = wireSounds({ effectDispatchPath: () => agentDispatchPath });
+    agentRoute.cast();
     await settle();
-    stage(initTransition);
-    stage(nativeActionStopped);
-    expect(voices.map(voice => [voice.key, voice.active()])).toEqual([[servedPowerStrikeCastSoundKey, true]]);
-    expect(sounds.inspection().lastCast?.firedStages).toEqual([1]);
+    agentRoute.stage(initTransition);
+    agentRoute.stage(nativeActionStopped);
+    agentRoute.sounds.update();
+    expect(agentRoute.voices.map(voice => [voice.key, voice.active()])).toEqual([[servedPowerStrikeCastSoundKey, true]]);
+    const legacyRoute = wireSounds();
+    legacyRoute.cast();
+    await settle();
+    legacyRoute.stage(initTransition);
+    legacyRoute.stage(nativeActionStopped);
+    legacyRoute.sounds.update();
+    expect(legacyRoute.voices.map(voice => voice.active())).toEqual([true]);
+    legacyRoute.state.initEffectActor = { status: "gone", end: "magic-stop" };
+    legacyRoute.sounds.update();
+    expect(legacyRoute.voices.map(voice => voice.active())).toEqual([false]);
+    expect(legacyRoute.sounds.inspection().lastCast?.firedStages).toEqual([1]);
     expect([skillSoundStageCallOf("legacy", nativeActionStopped, 3), skillSoundStageCallOf("agent", nativeActionStopped, 1184)]).toEqual([null, null]);
   });
 });

@@ -129,19 +129,20 @@ describe("skill cast presentation", () => {
     expect(lastCast().effectActorReferences).toEqual([actorObject]);
   });
 
-  it("keeps the spawned actor and its reference at a native action stop under the untraced cleanup gap, and leaves a superseded end to the next cast", async () => {
+  it("destroys the referenced EffectActor at a native action stop as MagicStop 0x10512384 does, and leaves a superseded end to the next cast", async () => {
     const { presentation, lastCast } = presentedSkill(7, 2, [casterStage(actorObject)]);
     const cast = castOf(7, 2);
     await presentation.present(cast);
     presentation.observeStage({ event: cast, transition: initTransition });
     await flushLoads();
-    presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .5, reason: "superseded", effectEntries: "superseding-cast-receive-path-untraced" } });
+    presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .5, reason: "superseded", effectEntries: "superseding-cast-magic-stop-unported" } });
     const gapsBeforeStop = lastCast().gaps;
-    presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .5, reason: "native-action-stop",
-      effectEntries: "native-action-stop-effect-actor-cleanup-untraced" } });
-    expect(lastCast()).toMatchObject({ status: "placed", actors: [{ actorObject, status: "playing" }], effectActorReferences: [actorObject] });
-    expect(lastCast().gaps).toEqual([...gapsBeforeStop, "native-action-stop-effect-actor-cleanup-untraced"]);
-    expect(lastCast().gaps).not.toContain("skill-cast-clip-replaced-stop-or-cancel-unmapped");
+    expect(lastCast()).toMatchObject({ actors: [{ actorObject, status: "playing" }], effectActorReferences: [actorObject] });
+    presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .5, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" } });
+    expect(lastCast()).toMatchObject({ status: "placed", actors: [{ actorObject, status: "destroyed", end: "magic-stop" }], effectActorReferences: [] });
+    expect(lastCast().gaps).toEqual(gapsBeforeStop);
+    presentation.advance(1 / 60);
+    expect(presentation.effectsInspection().liveActors).toBe(0);
   });
 
   it("lists a bone-attached LocateEffect actor as not drawn under its unported attach method and spawns nothing at the init stage", async () => {
