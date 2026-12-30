@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { bindPoseActiveClip } from "../../src/animation/bindPoseActiveClip";
+import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import { readAssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
@@ -44,8 +46,6 @@ function objects(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) throw new Error("Expected a source object array.");
   return value.map(object);
 }
-const servedStoreNpcBindPoseClip = "";
-
 interface SourceRig { modelSha256: string; skeletonBones: number[]; skinMeshes: number; clips: string[] }
 interface ServedDefaultPlayerProfile { catalogId: string; name: string; collisionHeight: number; clips: { idle: string; run: string; attack: string } }
 async function servedDefaultPlayerProfile(catalog: Record<string, unknown>): Promise<ServedDefaultPlayerProfile> {
@@ -155,7 +155,7 @@ async function ready(page: Page, sandbox: SandboxState) {
   await assertMaterialOverrideDisabled(page);
 }
 
-test("native packages retain rigs, hold death, move and clean up", async ({ page }) => {
+test("native packages retain rigs, hold the served NPC bind pose under npc-animation-families-unserved on die and HP, move and clean up", async ({ page }) => {
   test.skip(!nativeSandboxStaged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(240_000);
   const errors = errorsFor(page);
@@ -219,7 +219,9 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await page.getByTestId("dev-tab-combat").click();
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "die", entityId: id }), targetId);
   const dead = await entity(page, targetId);
-  expect(dead.playback?.activeClip).toBe(servedStoreNpcBindPoseClip);
+  expect(dead.playback?.activeClip).toBe(bindPoseActiveClip);
+  expect(await page.evaluate(id => (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id)?.namedGaps
+    .map(gap => gap.name), targetId)).toContain(npcAnimationFamiliesUnservedGap);
   expect(dead.position).toEqual(settledEntities.find(actor => actor.id === targetId)!.position);
   await mkdir(evidence, { recursive: true });
   await page.getByTestId("dev-sheet-toggle").click();
@@ -236,7 +238,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await page.getByRole("button", { name: "Idle", exact: true }).click();
   await page.getByTestId("dev-tab-combat").click();
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "revive", entityId: id }), targetId);
-  await expect.poll(async () => (await entity(page, targetId)).playback?.activeClip).toBe(servedStoreNpcBindPoseClip);
+  await expect.poll(async () => (await entity(page, targetId)).playback?.activeClip).toBe(bindPoseActiveClip);
   await page.getByTestId("dev-sheet-toggle").click();
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "native-desktop.png") });

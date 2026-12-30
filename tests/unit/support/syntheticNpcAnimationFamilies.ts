@@ -1,5 +1,6 @@
 import type { NativeAnimationFamilyClips } from "../../../src/assets/native/nativeAnimationFamilyClips";
-import { animationFamilyKeyAbsentReason, type NativeNpcAnimationFamilies } from "../../../src/assets/native/nativeNpcAnimationFamilies";
+import type { NativeNpcAnimationFamilies } from "../../../src/assets/native/nativeNpcAnimationFamilies";
+import { animationFamilyKeyAbsentReason } from "../../../src/assets/native/npcAnimationFamilyGapNames";
 import { parseNativeNpcAnimationFamilyClips } from "../../../src/assets/native/nativeNpcAnimationFamilyClips";
 import { parseNativeAnimationRates, servedAnimationRateArrayNames, type NativeAnimationRates } from "../../../src/assets/native/nativeProfileAnimationRates";
 import { servedMFighterWeaponTypes } from "./nativeAnimationFamiliesFixture";

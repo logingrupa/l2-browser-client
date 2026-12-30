@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadNativeActorCatalog } from "../../src/assets/native/loadNativeCatalog";
 import { loadNativeNpcProfiles, maximumNpcProfileBundles, maximumProfilesPerBundle } from "../../src/assets/native/loadNativeNpcProfiles";
-import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/nativeNpcAnimationFamilies";
+import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import { profileAnimationRatesUnservedGap } from "../../src/assets/native/nativeProfileAnimationRates";
 import { pawnCanJumpClassDefaultUnservedGap, tileSeamNamedGaps } from "../../src/scene/world/movement/core/terrainWindowPlacement";
 import { fixturePlayerProfile, modelArchiveFixture, serveStoreFiles } from "../support/nativeActorCatalogFixtures";

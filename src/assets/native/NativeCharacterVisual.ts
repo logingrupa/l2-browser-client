@@ -3,6 +3,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { WorldEntity, AnimationState, LocomotionMode, SourceActionPreview } from "../../world/worldTypes";
 import { CharacterAnimator, type CharacterAnimationDriver, type CharacterPlayback } from "../../animation/CharacterAnimator";
+import { bindPoseActiveClip } from "../../animation/bindPoseActiveClip";
 import type { CharacterBounds, CharacterVisual, CharacterVisualFactory } from "../CharacterVisual";
 import type { AssetPackage } from "../package/readAssetPackage";
 import { NativeActor, type NativeActorClock, type NativeBoneAnchor } from "./NativeActor";
@@ -231,7 +232,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   get playback(): CharacterPlayback {
     const state = this.actor.snapshot();
-    return { activeClip: state.clip ?? "", frame: state.timeSeconds * 60, looping: state.mode === "loop", playing: state.playing };
+    return { activeClip: state.clip ?? bindPoseActiveClip, frame: state.timeSeconds * 60, looping: state.mode === "loop", playing: state.playing };
   }
   dispose(): void { for (const cues of this.cuePlayers) cues.dispose(); this.actor.pause(); }
 }

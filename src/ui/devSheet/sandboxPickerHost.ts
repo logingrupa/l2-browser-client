@@ -20,6 +20,11 @@ export interface SandboxWaitPoseActors {
   variables(entityId: string, variablePrefix: string): VariableInfo[];
 }
 
+export interface SandboxSpawnedNpcs {
+  entityIds(): readonly string[];
+  variables(entityId: string): VariableInfo[];
+}
+
 export interface SandboxPickerContext {
   readonly host: SandboxPickerHost;
   readonly catalogIndex: NativeCatalogIndex;
@@ -28,5 +33,6 @@ export interface SandboxPickerContext {
   currentTileId(): string;
   prepareSkillEffects(skillId: number, level: number): void;
   readonly waitPoseActors: SandboxWaitPoseActors;
+  readonly spawnedNpcs: SandboxSpawnedNpcs;
   readonly signal: AbortSignal;
 }

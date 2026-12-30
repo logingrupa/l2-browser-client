@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { bindPoseActiveClip } from "../../src/animation/bindPoseActiveClip";
+import { npcAnimationFamiliesUnservedGap } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import { nativeWindowBoundMaximumAttribute, nativeWindowBoundValueAttribute } from "../../src/ui/nativeWindows/nativeWindowBoundValueAttributes";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { nativeSandboxStaged, nativeSandboxStagingRequirement, sandboxStartRoute } from "./nativeSandboxRoute";
@@ -15,7 +17,6 @@ const targetHealthControlName = "barHP";
 const suppliedTargetHealth = 37;
 const worldReadyTimeout = 240_000;
 const modelLoadTimeout = 90_000;
-const servedStoreNpcBindPoseClip = "";
 
 type MeshPress = (page: Page, x: number, y: number) => Promise<void>;
 
@@ -29,6 +30,9 @@ const sandboxSnapshot = (page: Page) => page.evaluate(() => {
 });
 
 const presentedEntity = async (page: Page, entityId: string) => (await sandboxSnapshot(page)).entities.find(entity => entity.id === entityId) ?? null;
+
+const spawnedPawnGapNames = (page: Page, entityId: string) => page.evaluate(id => (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? [])
+  .find(row => row.entityId === id)?.namedGaps.map(gap => gap.name) ?? [], entityId);
 
 function collectPageErrors(page: Page): string[] {
   const pageErrors: string[] = [];
@@ -85,9 +89,11 @@ async function runCombatLoop(page: Page, pressMesh: MeshPress, screenshotName: s
   await page.getByTestId("sandbox-target-health-health").fill("0");
   await page.getByTestId("sandbox-target-health-submit").click();
   await expect(targetHealthBar).toHaveAttribute(nativeWindowBoundValueAttribute, "0");
-  expect((await presentedEntity(page, gremlinEntityId))?.playback?.activeClip).toBe(servedStoreNpcBindPoseClip);
+  expect((await presentedEntity(page, gremlinEntityId))?.playback?.activeClip).toBe(bindPoseActiveClip);
+  expect(await spawnedPawnGapNames(page, gremlinEntityId)).toContain(npcAnimationFamiliesUnservedGap);
   await page.evaluate(entityId => window.__nativeSlice!.dispatch({ type: "die", entityId }), gremlinEntityId);
-  await expect.poll(async () => (await presentedEntity(page, gremlinEntityId))?.playback?.activeClip ?? null).toBe(servedStoreNpcBindPoseClip);
+  await expect.poll(async () => (await presentedEntity(page, gremlinEntityId))?.playback?.activeClip ?? null).toBe(bindPoseActiveClip);
+  expect(await spawnedPawnGapNames(page, gremlinEntityId)).toContain(npcAnimationFamiliesUnservedGap);
   await page.getByTestId("dev-sheet-toggle").click();
   mkdirSync(evidenceDirectory, { recursive: true });
   await page.screenshot({ path: resolve(evidenceDirectory, screenshotName) });

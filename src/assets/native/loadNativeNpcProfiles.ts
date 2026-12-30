@@ -1,9 +1,10 @@
 import { pawnCanJumpClassDefaultUnservedGap } from "../../scene/world/movement/core/terrainWindowPlacement";
 import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
 import {
-  npcAnimationFamiliesUnservedGap, parseNativeAnimationFamilyRecipeIdentity, parseNativeNpcAnimationFamilies, parseNativeNpcAnimationRates,
+  parseNativeAnimationFamilyRecipeIdentity, parseNativeNpcAnimationFamilies, parseNativeNpcAnimationRates,
   servedClassLocalizationFooterDecisions, type NativeNpcAnimationFamilies, type NativeServedClassLocalizations,
 } from "./nativeNpcAnimationFamilies";
+import { npcAnimationFamiliesUnservedGap } from "./npcAnimationFamilyGapNames";
 import { parseNativeNpcAnimationFamilyClips } from "./nativeNpcAnimationFamilyClips";
 import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
 import { isZeroPrePivot, parseExactNativePrePivotZeroSource, type NativePrePivotZeroSource } from "./nativePrePivotZeroSource";

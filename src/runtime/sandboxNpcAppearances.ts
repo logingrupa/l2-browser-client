@@ -2,7 +2,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { NativeCharacterProfile } from "../assets/native/NativeCharacterVisual";
 import { loadConvertedNpcModel } from "../assets/native/loadConvertedNpcModel";
 import type { NativeNpcProfile } from "../assets/native/loadNativeNpcProfiles";
-import { npcAnimationFamiliesUnservedGap } from "../assets/native/nativeNpcAnimationFamilies";
+import { npcAnimationFamiliesUnservedGap } from "../assets/native/npcAnimationFamilyGapNames";
 import type { NativeNpcCatalogRecord } from "../assets/native/nativeCatalogIndex";
 import type { NativeCatalog } from "../assets/native/readNativeCatalog";
 import type { SandboxAppearanceOfNpc } from "./sandboxNpcVisual";

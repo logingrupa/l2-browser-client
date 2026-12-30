@@ -1,5 +1,5 @@
 import { moveMultiplierUnservedGapName } from "../scene/world/movement/core/pawnVelocity";
-import { npcAnimationFamiliesUnservedGap } from "../assets/native/nativeNpcAnimationFamilies";
+import { npcAnimationFamiliesUnservedGap } from "../assets/native/npcAnimationFamilyGapNames";
 import { throwAttackEndAnswers } from "./meleeAttackAction";
 
 export interface PawnLocomotionNamedGap {

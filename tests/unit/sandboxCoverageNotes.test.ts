@@ -49,7 +49,7 @@ describe("spawn picker coverage notes", () => {
   ])("still dispatches npc %s and notes its lookup", async (npcId, expectedText, expectedTone) => {
     const { dispatched, submit, note } = attachWithLaneLookups();
     await submit("sandbox-spawn-npc", { npcId });
-    expect(dispatched).toEqual([{ type: "spawn-npc", npcId: Number(npcId) }]);
+    expect(dispatched).toEqual([{ type: "spawn-npc", npcId: Number(npcId), locomotion: "run" }]);
     expect(note("sandbox-spawn-note")).toHaveLength(1);
     expect(note("sandbox-spawn-note")[0]!.textContent).toBe(expectedText);
     expect(note("sandbox-spawn-note")[0]!.dataset.tone).toBe(expectedTone);
