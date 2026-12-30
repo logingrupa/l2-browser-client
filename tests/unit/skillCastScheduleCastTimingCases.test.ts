@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { scheduleSkillCast, skillCastInitRefusal, skillCastSpeedRateZeroRefusal, type SkillCastSchedule } from "../../src/animation/skillCastSchedule";
-import type { SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
+import {
+  scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillCastSpeedRateZeroRefusal, type SkillCastSchedule,
+} from "../../src/animation/skillCastSchedule";
+import { skillCastAgentFlyingTimeUnservedGap, type SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
 import { rw7CastTimingCases, rw7CastTimingCasesSource, type Rw7CastTimingCase, type Rw7CastTimingCaseRow } from "./support/rw7CastTimingCases";
 import { servedMFighterSlicesOf } from "./support/servedMFighterCastClipsFixture";
 
 const f32Digits = 6;
 
 function hitOffsetAgentOf(row: Rw7CastTimingCase): SkillCastHitOffsetAgent {
-  return row.agentFlyingTimeSeconds === null ? { status: "no-agent" } : { status: "agent", flyingTimeSeconds: row.agentFlyingTimeSeconds };
+  return row.agentName === null ? { status: "no-agent" } : { status: "agent", agent: row.agentName };
 }
 
 function scheduleOfCase(row: Rw7CastTimingCase, castSpeedRate: number | null = row.castSpeedRate): SkillCastSchedule {
@@ -41,7 +43,7 @@ describe(`skill cast schedule of the RW-7 cases (${rw7CastTimingCasesSource})`, 
   });
 
   it.each([
-    "row 1177, hit 4000, cast speed 1.0", "row 1177, hit 4000, cast speed 2.0", "row 3167, type 2 with agent 0", "row 1403, type 11", "swap in slice 0 of 3",
+    "row 1177, hit 4000, cast speed 1.0", "row 1177, hit 4000, cast speed 2.0", "swap in slice 0 of 3",
   ] satisfies Rw7CastTimingCaseRow[])("plays every slice at rate B with tween 0.2 / B, the loop slice taking the rest and the first due shortened, case row %s (q2)", rowName => {
     const row = rw7CastTimingCases[rowName], schedule = scheduleOfCase(row);
     expectCaseTiming(schedule, row);
@@ -58,12 +60,11 @@ describe(`skill cast schedule of the RW-7 cases (${rw7CastTimingCasesSource})`, 
   });
 
   it.each([
-    ["row 345, type 7 with agent 0.4", Math.fround(.4)], ["row 5073, type 2 with agent", Math.fround(.4)], ["row 3167, type 2 with agent 0", Math.fround(.15)],
-    ["row 1403, type 11", Math.fround(.15)],
-  ] satisfies [Rw7CastTimingCaseRow, number][])("takes the hit offset from the agent FlyingTime before the MagicType table, case row %s (q9)", (rowName, hitOffsetSeconds) => {
-    const row = rw7CastTimingCases[rowName], schedule = scheduleOfCase(row);
-    expect(schedule.hitOffsetSeconds).toBe(hitOffsetSeconds);
-    expectCaseTiming(schedule, row);
+    "row 345, type 7 with agent 0.4", "row 5073, type 2 with agent", "row 3167, type 2 with agent 0", "row 1403, type 11",
+  ] satisfies Rw7CastTimingCaseRow[])("names the unserved agent FlyingTime instead of reading the MagicType table, case row %s (q9)", rowName => {
+    const row = rw7CastTimingCases[rowName];
+    expect(scheduleSkillCast(servedMFighterSlicesOf(row.slices, row.loopSlice), { hitTimeSeconds: row.hitTimeSeconds, magicType: row.magicType,
+      castSpeedRate: row.castSpeedRate, hitOffsetAgent: hitOffsetAgentOf(row) })).toEqual({ status: "gap", reason: `${skillCastAgentFlyingTimeUnservedGap}:${row.agentName}` });
   });
 
   it("does not shorten the first due when slice 0 is the loop slice, so the shot lands on hit - off as in case row npc 16013, skill 5197 (q2, q8)", () => {
@@ -76,23 +77,24 @@ describe(`skill cast schedule of the RW-7 cases (${rw7CastTimingCasesSource})`, 
       && Math.fround(read.schedule.tweenSeconds + read.schedule.slices[0]!.durationSeconds));
   });
 
-  it("reads a FlyingTime below 0.15 as 0 for MagicType 3 with an agent (q9 pseudocode)", () => {
-    const row = rw7CastTimingCases["type 3, one slice"];
+  it("names the unserved B instead of scheduling a loop slice cast, case row row 1177, hit 4000, cast speed 1.0 (q2)", () => {
+    const row = rw7CastTimingCases["row 1177, hit 4000, cast speed 1.0"];
+    expect(scheduleSkillCast(servedMFighterSlicesOf(row.slices, row.loopSlice), { hitTimeSeconds: row.hitTimeSeconds, magicType: row.magicType,
+      castSpeedRate: null, hitOffsetAgent: hitOffsetAgentOf(row) })).toEqual({ status: "gap", reason: skillCastSpeedRateUnservedGap });
+  });
+
+  it("schedules a cast without a loop slice the same without a served B, case row type 1, one slice (q2)", () => {
+    const row = rw7CastTimingCases["type 1, one slice"];
+    expect(scheduleOfCase(row, null)).toEqual({ ...scheduleOfCase(row), castSpeedRate: null });
+  });
+
+  it("plays a MagicType 13 loop slice cast at rate 1 with unscaled lengths and no acceleration, without B, and names the code-only branch (q2)", () => {
+    const row = rw7CastTimingCases["row 1177, hit 1500, cast speed 1.0"], fixedRateMagicType = 13;
     const read = scheduleSkillCast(servedMFighterSlicesOf(row.slices, row.loopSlice),
-      { hitTimeSeconds: row.hitTimeSeconds, magicType: 3, castSpeedRate: 1, hitOffsetAgent: { status: "agent", flyingTimeSeconds: 0 } });
-    expect(read.status === "scheduled" && read.schedule.hitOffsetSeconds).toBe(0);
-  });
-
-  it("falls back to the MagicType table while the agent FlyingTime is unserved", () => {
-    const row = rw7CastTimingCases["row 1177, hit 4000, cast speed 1.0"];
-    const read = scheduleSkillCast(servedMFighterSlicesOf(row.slices, row.loopSlice), { hitTimeSeconds: row.hitTimeSeconds, magicType: row.magicType,
-      castSpeedRate: 1, hitOffsetAgent: { status: "agent-flying-time-unserved", agent: "skill.el.1177" } });
-    expect(read.status === "scheduled" && read.schedule).toEqual(scheduleOfCase(row));
-  });
-
-  it("schedules a loop slice cast without a served B at the B of casting speed 333, case row row 1177, hit 4000, cast speed 1.0 (q1)", () => {
-    const row = rw7CastTimingCases["row 1177, hit 4000, cast speed 1.0"];
-    expect(scheduleOfCase(row, null)).toEqual(scheduleOfCase(row));
+      { hitTimeSeconds: row.hitTimeSeconds, magicType: fixedRateMagicType, castSpeedRate: null, hitOffsetAgent: { status: "no-agent" } });
+    expect(read).toMatchObject({ status: "scheduled", schedule: { magicSpeed: 1, playRate: 1, tweenSeconds: Math.fround(.2) } });
+    expect(read.status === "scheduled" && read.schedule.slices[row.loopSlice!]!.durationSeconds).toBeLessThan(0);
+    expect(skillCastScheduleGaps).toContain("skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths");
   });
 
   it("keeps the negative loop slice and rate B when hit - off - 0.2 / B is not above 0.0001 (q2 pseudocode)", () => {

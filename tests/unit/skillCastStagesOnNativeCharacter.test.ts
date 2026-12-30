@@ -18,6 +18,7 @@ import { bareHandedMeleeAttack, withNativeVisualHandFamilies } from "./support/n
 import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
+import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCases";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle", equipment: { "body-part:7": 7826 } };
@@ -58,6 +59,7 @@ describe("skill cast stages driven by a native character", () => {
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
         effectAgentOfSkill: servedSkillWithoutEffectAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) }, clips: hub, ...sandboxCasterContext() });
+    wiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);
     wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   });
   afterEach(() => {

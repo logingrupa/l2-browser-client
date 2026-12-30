@@ -38,8 +38,9 @@ export function createClipCueCursor<Cue extends ClipTimedCue>(cuesOfClip: (clip:
     passedCues(clock) {
       const clip = clock?.clip ?? null;
       if (!clock || clip === null || !Number.isFinite(clock.elapsedSeconds) || !(clock.durationSeconds > 0)) { generation = null; return []; }
-      const current: ClipGeneration = continuesGeneration(generation, clip, clock) ? generation
-        : { clip, mode: clock.mode, durationSeconds: clock.durationSeconds, cursorSeconds: Number.NEGATIVE_INFINITY };
+      const continuedGeneration = continuesGeneration(generation, clip, clock) ? generation : null;
+      const current: ClipGeneration = continuedGeneration
+        ?? { clip, mode: clock.mode, durationSeconds: clock.durationSeconds, cursorSeconds: Number.NEGATIVE_INFINITY };
       generation = current;
       const endSeconds = clock.mode === "once" ? Math.min(clock.elapsedSeconds, clock.durationSeconds) : clock.elapsedSeconds;
       const passed: { cue: Cue; offsetSeconds: number; occurrenceSeconds: number }[] = [];
@@ -49,7 +50,7 @@ export function createClipCueCursor<Cue extends ClipTimedCue>(cuesOfClip: (clip:
         passed.push({ cue, offsetSeconds: endSeconds - occurrenceSeconds, occurrenceSeconds });
       }
       current.cursorSeconds = endSeconds;
-      if (!clock.playing) return [];
+      if (!clock.playing && !(continuedGeneration !== null && clock.completed)) return [];
       return passed.sort((first, second) => first.occurrenceSeconds - second.occurrenceSeconds).map(({ cue, offsetSeconds }) => ({ cue, offsetSeconds }));
     },
     reset() { generation = null; },

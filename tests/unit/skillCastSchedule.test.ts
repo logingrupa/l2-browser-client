@@ -5,12 +5,13 @@ import {
   type SkillCastSlicesInput,
 } from "../../src/animation/skillCastSchedule";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCases";
 
 const castWithoutAgent = { status: "no-agent" } as const;
 const tweenSecondsInPlayRateDivisor = 0.2;
 
 function scheduleWithoutAgent(input: SkillCastSlicesInput, hitTimeSeconds: number, magicType: number) {
-  return scheduleSkillCast(input, { hitTimeSeconds, magicType, castSpeedRate: null, hitOffsetAgent: castWithoutAgent });
+  return scheduleSkillCast(input, { hitTimeSeconds, magicType, castSpeedRate: castSpeedRateOfCaseRow1177CastSpeed1, hitOffsetAgent: castWithoutAgent });
 }
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import {
@@ -74,7 +75,8 @@ describe("skill cast schedule of one slice", () => {
 
   it("names the gaps it does not port", () => {
     expect(skillCastScheduleGaps).toEqual(["skill-cast-cast-style-0-route-unported:row+0x44",
-      "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0", "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
+      "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0", "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
+      "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
       "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat"]);
   });
 
@@ -103,7 +105,7 @@ describe("skill cast schedule of one slice", () => {
 
 describe("skill cast schedule of the f token slices", () => {
   it("pins the verified Q9 Ice Bolt fixture dues, shot and rate for hit time 3.1 from the served MMagic clips", () => {
-    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType);
+    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType, castSpeedRateOfCaseRow1177CastSpeed1);
     schedule.aniDuesSeconds.forEach((dueSeconds, index) => expect(dueSeconds).toBeCloseTo(verifiedIceBoltAniDuesSeconds[index]!, f32Digits));
     expect(schedule.aniDuesSeconds).toEqual([1.9299434423446655, 2.3466098308563232, 3.8799431324005127]);
     expect(schedule.shotTimeSeconds).toBeCloseTo(verifiedIceBoltShotTimeSeconds, f32Digits);
@@ -114,7 +116,7 @@ describe("skill cast schedule of the f token slices", () => {
   });
 
   it("gives the flexible CastEnd slice H - (S + 0.2) / B, with S the CastMid seconds plus the MagicThrow seconds up to its AttackShot", () => {
-    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType);
+    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, servedIceBoltMagicType, castSpeedRateOfCaseRow1177CastSpeed1);
     const [castMid, castEnd, magicThrow] = servedMMagicCastClips(), shotOffsetSeconds = Math.fround(Math.fround(0.32608696818351746) * Math.fround(magicThrow!.durationSeconds));
     const hitWindowSeconds = Math.fround(servedIceBoltHitTimeSeconds) - Math.fround(.15);
     const shotWindowSeconds = Math.fround(Math.fround(castMid!.durationSeconds) + shotOffsetSeconds);
@@ -126,14 +128,14 @@ describe("skill cast schedule of the f token slices", () => {
   it.each([
     [1, Math.fround(.15)], [2, Math.fround(.4)], [5, Math.fround(.4)], [8, Math.fround(.4)], [10, Math.fround(.4)], [14, 2], [11, Math.fround(.15)],
   ] as const)("gives MagicType %s the verified hitOffset %s and shortens AniDues[0] by 1 - 0.15 / H", (magicType, hitOffset) => {
-    const hitTimeSeconds = 6, schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), hitTimeSeconds, magicType), hitWindowSeconds = Math.fround(hitTimeSeconds) - hitOffset;
+    const hitTimeSeconds = 6, schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), hitTimeSeconds, magicType, castSpeedRateOfCaseRow1177CastSpeed1), hitWindowSeconds = Math.fround(hitTimeSeconds) - hitOffset;
     const unshortenedDueSeconds = Math.fround(schedule.tweenSeconds + Math.fround(servedMMagicCastClips()[0]!.durationSeconds));
     expect(schedule.hitOffsetSeconds).toBe(hitOffset);
     expect(schedule.aniDuesSeconds[0]).toBe(Math.fround(unshortenedDueSeconds - unshortenedDueSeconds / hitWindowSeconds * Math.fround(.15)));
   });
 
   it.each([3, 12])("gives MagicType %s without an Agent the verified hitOffset 0, so H is the whole window and AniDues[0] is not shortened", magicType => {
-    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, magicType);
+    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, magicType, castSpeedRateOfCaseRow1177CastSpeed1);
     const [castMid, , magicThrow] = servedMMagicCastClips(), shotOffsetSeconds = Math.fround(Math.fround(0.32608696818351746) * Math.fround(magicThrow!.durationSeconds));
     const shotWindowSeconds = Math.fround(Math.fround(castMid!.durationSeconds) + shotOffsetSeconds);
     expect(schedule.hitOffsetSeconds).toBe(0);
@@ -142,7 +144,7 @@ describe("skill cast schedule of the f token slices", () => {
   });
 
   it("zeroes only a slice whose clip is missing, so the flexible slice absorbs its time and the shot still lands at the verified rule", () => {
-    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(0), servedIceBoltHitTimeSeconds, servedIceBoltMagicType);
+    const schedule = scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(0), servedIceBoltHitTimeSeconds, servedIceBoltMagicType, castSpeedRateOfCaseRow1177CastSpeed1);
     const [, , magicThrow] = servedMMagicCastClips(), shotOffsetSeconds = Math.fround(Math.fround(0.32608696818351746) * Math.fround(magicThrow!.durationSeconds));
     const hitWindowSeconds = Math.fround(servedIceBoltHitTimeSeconds) - Math.fround(.15);
     const flexibleSeconds = Math.fround(hitWindowSeconds - (shotOffsetSeconds + tweenSecondsInPlayRateDivisor) / verifiedIceBoltRate);

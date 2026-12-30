@@ -1,7 +1,7 @@
 import { attackShotNotifiesInSourceOrder, attackShotNotifiesInTimeOrder } from "../assets/native/nativeClipNotifies";
 import { reasonWhenEverySliceIsZeroed, type SkillAnimationSlice } from "../assets/native/skillAnimationSelection";
 import type { ActorClip } from "./actorClipPlayback";
-import { firstSliceDueShorteningSeconds, shortensFirstSliceDue, skillCastHitOffsetSeconds, type SkillCastHitOffsetAgent } from "./skillCastHitOffset";
+import { firstSliceDueShorteningSeconds, shortensFirstSliceDue, skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "./skillCastHitOffset";
 
 export const skillClipTweenSeconds = Math.fround(0.2);
 export const skillCastStyleZeroRouteUnportedGap = "skill-cast-cast-style-0-route-unported:row+0x44";
@@ -11,6 +11,7 @@ export const skillCastSpeedRateZeroRefusal = "skill-cast-init-refused:cast-speed
 export const skillCastScheduleGaps = [
   skillCastStyleZeroRouteUnportedGap,
   "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0",
+  "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
   "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
   "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
 ] as const;
@@ -19,7 +20,6 @@ const untargetedCastMagicType = 11;
 const fixedRateMagicType = 13;
 const fixedPlayRate = 1;
 const castStyleWithoutMagicInfo = 0;
-const castSpeedRateOfBaseCastingSpeed333 = 1;
 const tweenSecondsInPlayRateDivisor = 0.2;
 const shortestAcceleratedWindowSeconds = 0.0001;
 const slicesThatShortenTheFirstDue = 2;
@@ -55,7 +55,7 @@ export interface SkillCastSchedule {
   readonly channel: 0;
   readonly hitTimeSeconds: number;
   readonly hitOffsetSeconds: number;
-  readonly castSpeedRate: number;
+  readonly castSpeedRate: number | null;
   readonly tweenSeconds: number;
   readonly magicSpeed: number;
   readonly playRate: number;
@@ -79,6 +79,11 @@ interface ShotOfSlices {
   readonly slice: number;
   readonly offsetSeconds: number;
   readonly lastShotName: string;
+}
+
+interface LoopSlicePacingRule {
+  readonly loopRate: number;
+  readonly acceleratesNegativeLoopSlice: boolean;
 }
 
 interface SlicePacing {
@@ -143,10 +148,15 @@ function pacingWithoutLoopSlice(shotWindowSeconds: number, hitWindowSeconds: num
     loopSliceSeconds: 0 };
 }
 
-function pacingWithLoopSlice(shotWindowSeconds: number, hitWindowSeconds: number, loopRate: number): SlicePacing {
+function loopSlicePacingRuleOf(magicType: number, castSpeedRate: number | null): LoopSlicePacingRule | null {
+  if (magicType === fixedRateMagicType) return { loopRate: fixedPlayRate, acceleratesNegativeLoopSlice: false };
+  return castSpeedRate === null ? null : { loopRate: castSpeedRate, acceleratesNegativeLoopSlice: true };
+}
+
+function pacingWithLoopSlice(shotWindowSeconds: number, hitWindowSeconds: number, { loopRate, acceleratesNegativeLoopSlice }: LoopSlicePacingRule): SlicePacing {
   const tweenSeconds = Math.fround(tweenSecondsInPlayRateDivisor / loopRate);
   const loopSliceSeconds = Math.fround(hitWindowSeconds - (shotWindowSeconds + tweenSecondsInPlayRateDivisor) / loopRate);
-  if (!(loopSliceSeconds < 0)) return { magicSpeed: loopRate, tweenSeconds, loopSliceSeconds };
+  if (!acceleratesNegativeLoopSlice || !(loopSliceSeconds < 0)) return { magicSpeed: loopRate, tweenSeconds, loopSliceSeconds };
   const acceleratedWindowSeconds = hitWindowSeconds - tweenSecondsInPlayRateDivisor / loopRate;
   if (!(Math.fround(acceleratedWindowSeconds) > shortestAcceleratedWindowSeconds)) return { magicSpeed: loopRate, tweenSeconds, loopSliceSeconds };
   return { magicSpeed: Math.fround(shotWindowSeconds / acceleratedWindowSeconds), tweenSeconds, loopSliceSeconds: 0 };
@@ -157,16 +167,19 @@ function shortensFirstDueOfSlices(sliceCount: number, flexibleSlice: number | nu
 }
 
 export function scheduleSkillCast(input: SkillCastSlicesInput, timing: SkillCastTiming): SkillCastScheduleRead {
-  const { hitTimeSeconds, magicType } = timing, flexibleSlice = input.flexibleSlice;
-  const castSpeedRate = timing.castSpeedRate ?? castSpeedRateOfBaseCastingSpeed333;
-  const hitOffsetSeconds = skillCastHitOffsetSeconds(magicType, timing.hitOffsetAgent);
+  const { hitTimeSeconds, magicType, castSpeedRate } = timing, flexibleSlice = input.flexibleSlice;
+  const hitOffset = skillCastHitOffsetOf(magicType, timing.hitOffsetAgent);
+  if (hitOffset.status === "gap") return scheduleGap(hitOffset.reason);
+  const loopSlicePacingRule = flexibleSlice === null ? null : loopSlicePacingRuleOf(magicType, castSpeedRate);
+  if (flexibleSlice !== null && loopSlicePacingRule === null) return scheduleGap(skillCastSpeedRateUnservedGap);
+  const { hitOffsetSeconds } = hitOffset;
   const slices = input.slices.map(playableSlice), everySliceZeroed = reasonWhenEverySliceIsZeroed(slices);
   if (everySliceZeroed !== null) return scheduleGap(everySliceZeroed);
   const scan = scanSlicesFromLast(slices, flexibleSlice);
   if (typeof scan === "string") return scheduleGap(scan);
   const { durations } = scan, hitWindowSeconds = Math.fround(hitTimeSeconds) - hitOffsetSeconds;
-  const pacing = flexibleSlice === null ? pacingWithoutLoopSlice(scan.shotWindowSeconds, hitWindowSeconds, hitTimeSeconds)
-    : pacingWithLoopSlice(scan.shotWindowSeconds, hitWindowSeconds, magicType === fixedRateMagicType ? fixedPlayRate : castSpeedRate);
+  const pacing = loopSlicePacingRule === null ? pacingWithoutLoopSlice(scan.shotWindowSeconds, hitWindowSeconds, hitTimeSeconds)
+    : pacingWithLoopSlice(scan.shotWindowSeconds, hitWindowSeconds, loopSlicePacingRule);
   if (typeof pacing === "string") return scheduleGap(pacing);
   if (flexibleSlice !== null) durations[flexibleSlice] = pacing.loopSliceSeconds;
   const { magicSpeed, tweenSeconds } = pacing, shortensFirstDue = shortensFirstDueOfSlices(slices.length, flexibleSlice, hitOffsetSeconds);

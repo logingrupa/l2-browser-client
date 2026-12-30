@@ -7,13 +7,14 @@ import {
   overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationLastSliceOverride, type SkillAnimationSelection, type SkillAnimationSlice,
 } from "../assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
+import { skillEffectDispatchPathGaps } from "../effects/castSkillIndex";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
 import type { ActorClip, ActorClipListing, ActorClipPlayRequest } from "./actorClipPlayback";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import { skillCastTurnAimOf, type SkillCastCasterTurn } from "./skillCastCasterTurn";
-import { skillCastHitOffsetGapOf, type SkillCastHitOffsetAgent } from "./skillCastHitOffset";
+import type { SkillCastHitOffsetAgent } from "./skillCastHitOffset";
 import {
   scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillHitTimeNegativeRefusal,
   skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastScheduleRead,
@@ -98,7 +99,7 @@ function failureText(failure: unknown): string {
 }
 
 function hitOffsetAgentOf(effectAgent: string | null): SkillCastHitOffsetAgent {
-  return effectAgent === null ? { status: "no-agent" } : { status: "agent-flying-time-unserved", agent: effectAgent };
+  return effectAgent === null ? { status: "no-agent" } : { status: "agent", agent: effectAgent };
 }
 
 function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead, effectAgent: SkillEffectAgentRead, castSpeedRate: number | null): SkillCastInit {
@@ -160,14 +161,14 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   };
   const play = (event: SkillCastEvent, selection: SelectedSkillAnimation, init: ReadySkillCastInit,
     magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[]): SkillCastPlayOutcome => {
-    const { magicType } = init, read = scheduleOf(event, selection, init), hitOffsetGap = skillCastHitOffsetGapOf(init.hitOffsetAgent);
+    const { magicType } = init, read = scheduleOf(event, selection, init);
     if (read.status === "gap") { latestSchedule = read; return { status: "unscheduled", reason: read.reason }; }
     const refusal = playSlice(event, read.schedule, 0);
     if (refusal !== null) return { status: "refused", reason: refusal };
     played += 1;
     const runner = startSkillCastStages(read.schedule, event.targetId !== undefined, magicType);
     const turnAim = skillCastTurnAimOf(magicType, event.targetId);
-    const gaps = [...skillCastScheduleGaps, ...init.castSpeedRate === null ? [skillCastSpeedRateUnservedGap] : [], ...hitOffsetGap === null ? [] : [hitOffsetGap],
+    const gaps = [...skillCastScheduleGaps, ...skillEffectDispatchPathGaps, ...init.castSpeedRate === null ? [skillCastSpeedRateUnservedGap] : [],
       ...skillCastNativeActionStopGaps, ...turnAim.gap === null ? [] : [turnAim.gap]];
     active = { cast: played, event, schedule: read.schedule, runner, magicStopWaitRequestClips, scheduleGaps: gaps,
       playingClip: read.schedule.slices[0]!.clip };

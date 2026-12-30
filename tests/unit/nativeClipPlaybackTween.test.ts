@@ -15,11 +15,12 @@ const typeOneSliceDraws = [
   { ms: 22, activeTime51c: 0.026020098477602005, tweenWeight60: 0.111862912774086 },
   { ms: 48, activeTime51c: 0.05147769674658775, tweenWeight60: 0.2391507774591446 },
 ];
-const weightDigits = 6;
+const exactDigits = 12;
+const measuredWeightDigits = 6;
 
 function expectComponentsClose(actual: readonly number[], expected: readonly number[]): void {
   expect(actual).toHaveLength(expected.length);
-  actual.forEach((component, index) => expect(component).toBeCloseTo(expected[index]!, 12));
+  actual.forEach((component, index) => expect(component).toBeCloseTo(expected[index]!, exactDigits));
 }
 
 interface BoneTarget { position: Vector3; rotationQuaternion: Quaternion }
@@ -42,16 +43,16 @@ describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, 
     const drawnPosition = bone.position.clone(), drawnRotation = bone.rotationQuaternion.clone();
     const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
     playback.play();
-    expect(playback.tweenWeight).toBe(0);
     expectComponentsClose(bone.position.asArray(), drawnPosition.asArray());
     expectComponentsClose(bone.rotationQuaternion.asArray(), drawnRotation.asArray());
     let previousActiveTime = typeOneSliceDraws[0]!.activeTime51c;
     for (const draw of typeOneSliceDraws.slice(1)) {
       expect(playback.advanceTween(draw.activeTime51c - previousActiveTime)).toBe(0);
       previousActiveTime = draw.activeTime51c;
-      expect(playback.tweenWeight).toBeCloseTo(draw.tweenWeight60, weightDigits);
-      expectComponentsClose(bone.rotationQuaternion.asArray(), Quaternion.Slerp(drawnRotation, frameZero.rotation, playback.tweenWeight).normalize().asArray());
-      expectComponentsClose(bone.position.asArray(), Vector3.Lerp(drawnPosition, frameZero.position, playback.tweenWeight).asArray());
+      const drawnWeight = (bone.position.x - drawnPosition.x) / (frameZero.position.x - drawnPosition.x);
+      expect(drawnWeight).toBeCloseTo(draw.tweenWeight60, measuredWeightDigits);
+      expectComponentsClose(bone.rotationQuaternion.asArray(), Quaternion.Slerp(drawnRotation, frameZero.rotation, drawnWeight).normalize().asArray());
+      expectComponentsClose(bone.position.asArray(), Vector3.Lerp(drawnPosition, frameZero.position, drawnWeight).asArray());
       expect(playback.elapsedSeconds).toBe(0);
     }
   }));
@@ -60,26 +61,25 @@ describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, 
     const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
     playback.play();
     const leftSeconds = playback.advanceTween(typeOneSliceTweenSeconds + .1);
-    expect(leftSeconds).toBeCloseTo(.1, 12);
-    expect(playback.tweenWeight).toBe(1);
+    expect(leftSeconds).toBeCloseTo(.1, exactDigits);
     expect(bone.position.asArray()).toEqual(frameZero.position.asArray());
     playback.advance(leftSeconds);
-    expect(playback.elapsedSeconds).toBeCloseTo(.1, 12);
+    expect(playback.elapsedSeconds).toBeCloseTo(.1, exactDigits);
     expect(playback.advanceTween(.05)).toBe(.05);
   }));
 
   it("cuts to frame 0 without a blend at tween 0, the tween of every later slice (q5, q10)", () => withClip((group, bone, frameZero) => {
     const playback = createNativeClipPlayback(group, 47 / 30, "loop", 0);
     playback.play();
-    expect(playback.tweenWeight).toBe(1);
     expect(bone.position.asArray()).toEqual(frameZero.position.asArray());
     expect(bone.rotationQuaternion.asArray()).toEqual(frameZero.rotation.asArray());
   }));
 
-  it("spends no tween while paused and refuses a negative tween", () => withClip(group => {
+  it("spends no tween while paused and refuses a negative tween", () => withClip((group, bone) => {
+    const drawnPosition = bone.position.clone();
     const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
     expect(playback.advanceTween(.1)).toBe(.1);
-    expect(playback.tweenWeight).toBe(0);
+    expectComponentsClose(bone.position.asArray(), drawnPosition.asArray());
     expect(() => createNativeClipPlayback(group, 47 / 30, "once", -1)).toThrow("tween");
   }));
 });

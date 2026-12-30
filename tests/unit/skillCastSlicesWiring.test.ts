@@ -10,8 +10,10 @@ import {
   servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedIceBoltToken, servedMMagicCastClips, servedMMagicCastReferences, servedMMagicWeaponTypes,
 } from "./support/servedIceBoltClipsFixture";
 import { sandboxCasterContext } from "./support/skillCastCasterFixture";
-import { rw7CastTimingCases } from "./support/rw7CastTimingCases";
+import { castSpeedRateOfCaseRow1177CastSpeed1, rw7CastTimingCases } from "./support/rw7CastTimingCases";
+import { servedIceBoltRow } from "./support/servedSkillgrpFixture";
 import { skillCastAgentFlyingTimeUnservedGap } from "../../src/animation/skillCastHitOffset";
+import { skillCastSpeedRateUnservedGap } from "../../src/animation/skillCastSchedule";
 
 const localPlayerId = "local-player";
 const iceBoltSkillId = 1184;
@@ -26,7 +28,14 @@ async function settle() {
   for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
 }
 
-function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: string | null = null) {
+interface FTokenCaster {
+  readonly effectAgent: string | null;
+  readonly castSpeedRate: number | null;
+}
+
+const fTokenCasterWithoutAgent: FTokenCaster = { effectAgent: null, castSpeedRate: castSpeedRateOfCaseRow1177CastSpeed1 };
+
+function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: string | null = null, caster: FTokenCaster = fTokenCasterWithoutAgent) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   let clock: NativeActorClock | null = null;
   const play = vi.fn((_entityId: string, clip: string, request?: ActorClipPlayRequest): string | null => {
@@ -40,11 +49,12 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     casterEquipment: () => undefined,
     tables: { animationTokenOfSkill: skillId => Promise.resolve({ status: "resolved", token: skillId === iceBoltSkillId ? servedIceBoltToken : "D" }),
       magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: servedIceBoltMagicType }),
-      effectAgentOfSkill: () => Promise.resolve({ status: "resolved", effectAgent: "skill.el.1184" }), handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
+      effectAgentOfSkill: () => Promise.resolve({ status: "resolved", effectAgent: caster.effectAgent }), handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
     clips: { play, actorClipListing: () => listing, previewClock: () => clock },
     ...sandboxCasterContext(),
   };
   const wiring = wireSkillCastAnimation(context);
+  if (caster.castSpeedRate !== null) wiring.setServedCastSpeedRate(caster.castSpeedRate);
   wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
   const runFor = (seconds: number) => {
@@ -57,7 +67,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
   return { wiring, play, emit, runFor, plays };
 }
 
-describe("skill cast wiring of the f token slices", () => {
+describe("skill cast wiring of the f token slices of a caster without an effect agent", () => {
   it("plays CastMid at tween 0.2, the looped CastEnd and MagicThrow, each at the rate on its AniDues", async () => {
     const { wiring, emit, runFor, plays } = wireIceBolt();
     emit(iceBoltCast);
@@ -74,14 +84,30 @@ describe("skill cast wiring of the f token slices", () => {
     expect(wiring.inspection()).toMatchObject({ played: 1, skill: "1184:1", token: "f", selection: { status: "selected", flexibleSlice: 1 } });
   });
 
-  it("plays every slice at the served B with tween 0.2 / B and names the unserved FlyingTime of the skill.el.1184 agent (q2, q9)", async () => {
-    const { wiring, emit, plays } = wireIceBolt(), castSpeedRateOfRow1177CastSpeed2 = 2;
-    wiring.setServedCastSpeedRate(castSpeedRateOfRow1177CastSpeed2);
+  it("plays every slice at the served B with tween 0.2 / B, case row row 1177, hit 4000, cast speed 2.0 (q2)", async () => {
+    const row = rw7CastTimingCases["row 1177, hit 4000, cast speed 2.0"];
+    const { wiring, emit, plays } = wireIceBolt(casterListing, null, { effectAgent: null, castSpeedRate: row.castSpeedRate });
     emit(iceBoltCast);
     await settle();
-    expect(plays()[0]).toMatchObject({ clip: "CastMid_MMagic", rate: castSpeedRateOfRow1177CastSpeed2, tweenSeconds: rw7CastTimingCases["row 1177, hit 4000, cast speed 2.0"].tweenSeconds });
-    expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", castSpeedRate: castSpeedRateOfRow1177CastSpeed2, hitOffsetSeconds: Math.fround(.15),
-      gaps: expect.arrayContaining([`${skillCastAgentFlyingTimeUnservedGap}:skill.el.1184`]) });
+    expect(plays()[0]).toMatchObject({ clip: "CastMid_MMagic", rate: row.castSpeedRate, tweenSeconds: row.tweenSeconds });
+    expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", castSpeedRate: row.castSpeedRate, hitOffsetSeconds: Math.fround(.15),
+      gaps: expect.arrayContaining(["skill-effect-agent-assignment-untraced:pawn+0x4f0"]) });
+  });
+
+  it("plays nothing and names the unserved FlyingTime of the served Ice Bolt agent instead of reading the MagicType table (q9)", async () => {
+    const { wiring, emit, plays } = wireIceBolt(casterListing, null, { effectAgent: servedIceBoltRow.description, castSpeedRate: castSpeedRateOfCaseRow1177CastSpeed1 });
+    emit(iceBoltCast);
+    await settle();
+    expect(plays()).toEqual([]);
+    expect(wiring.inspection().schedule).toEqual({ status: "gap", reason: `${skillCastAgentFlyingTimeUnservedGap}:${servedIceBoltRow.description}` });
+  });
+
+  it("plays nothing and names the unserved B for a loop slice cast (q2)", async () => {
+    const { wiring, emit, plays } = wireIceBolt(casterListing, null, { effectAgent: null, castSpeedRate: null });
+    emit(iceBoltCast);
+    await settle();
+    expect(plays()).toEqual([]);
+    expect(wiring.inspection().schedule).toEqual({ status: "gap", reason: skillCastSpeedRateUnservedGap });
   });
 
   it("zeroes only the slice whose clip the caster listing lacks and never plays it", async () => {

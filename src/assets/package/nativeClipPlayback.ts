@@ -5,7 +5,6 @@ import { AnimationKeyInterpolation, type IAnimationKey } from "@babylonjs/core/A
 
 export interface NativeClipPlayback {
   readonly durationSeconds: number;
-  readonly tweenWeight: number;
   readonly timeSeconds: number;
   readonly loopCount: number;
   readonly elapsedSeconds: number;
@@ -148,7 +147,6 @@ export function createNativeClipPlayback(group: AnimationGroup, durationSeconds:
   group.stop(); apply();
   return {
     durationSeconds,
-    get tweenWeight() { return tweenWeight(); },
     get timeSeconds() { return looping ? elapsed % durationSeconds : elapsed; },
     get loopCount() { return looping ? Math.floor(elapsed / durationSeconds) : 0; },
     get elapsedSeconds() { return elapsed; },

@@ -3,6 +3,7 @@ import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { startSkillCastStages, type SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCases";
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import { servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicCastClips, servedMMagicIceBoltSlices } from "./support/servedIceBoltClipsFixture";
 import { nativeActorClockOf } from "./support/nativeActorClockFixture";
@@ -21,7 +22,8 @@ function scheduledPowerStrike(clip = servedSpecialAttackClip(), magicType = serv
 }
 
 function scheduledIceBolt(zeroedSlice: number | null = null): SkillCastSchedule {
-  return scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(zeroedSlice), servedIceBoltHitTimeMilliseconds / 1000, servedIceBoltMagicType);
+  return scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(zeroedSlice), servedIceBoltHitTimeMilliseconds / 1000, servedIceBoltMagicType,
+    castSpeedRateOfCaseRow1177CastSpeed1);
 }
 
 function playingSliceClip(schedule: SkillCastSchedule, slice: number): PlayingSliceClip | null {
@@ -123,6 +125,16 @@ describe("skill cast stage runner of one slice", () => {
     const nearShot = { ...servedAttackShot167Record, object: "Fixture.AnimNotify_AttackShotNear", timeSeconds: .9, normalizedTime: .9 / (47 / 30) };
     const { runner } = runFrames(scheduledPowerStrike(servedSpecialAttackClip([nearShot, servedAttackShot167Record])), true, .1);
     expect(runner.transitions.flatMap(transition => transition.kind === "shot" ? [transition.pending] : [])).toEqual([1]);
+  });
+
+  it("finalizes the AttackShot crossed by the update in which the once clip completes, and none for a clip first seen completed (q6)", () => {
+    const schedule = scheduledPowerStrike(), clip = servedSpecialAttackClip(), runner = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
+    runner.observe(nativeActorClockOf(clip.name, servedAttackShot167Record.timeSeconds / 2, clip.durationSeconds), frameSeconds);
+    const completingClock = nativeActorClockOf(clip.name, clip.durationSeconds, clip.durationSeconds);
+    expect(completingClock.playing).toBe(false);
+    expect(kindsOf(runner.observe(completingClock, frameSeconds))).toEqual(["shot"]);
+    const firstSeenCompleted = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
+    expect(firstSeenCompleted.observe(completingClock, frameSeconds)).toEqual([]);
   });
 
   it("plays a MagicType 13 slice at rate 1.0, so its AttackShot follows the clip, and still ends after AniDues on the MagicSpeed divisor of the untraced flexIndex<0 path", () => {
