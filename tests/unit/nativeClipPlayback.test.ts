@@ -13,13 +13,23 @@ function withGroup(name: string, body: (group: AnimationGroup) => void): void {
   try { body(group); } finally { scene.dispose(); engine.dispose(); }
 }
 
-function blendOracleOfRw14Pseudocode(from: Quaternion, to: Quaternion, amount: number): Quaternion {
-  const float32 = Math.fround;
-  const dot = float32(float32(float32(float32(from.x * to.x) + float32(from.z * to.z)) + float32(from.y * to.y)) + float32(from.w * to.w));
-  if (dot > float32(0.99999988079071)) return from.clone();
-  const angle = Math.acos(dot), weights = dot > float32(0.55) ? [1 - amount, amount] : [Math.sin((1 - amount) * angle) / Math.sin(angle), Math.sin(amount * angle) / Math.sin(angle)];
-  return new Quaternion(weights[0]! * from.x + weights[1]! * to.x, weights[0]! * from.y + weights[1]! * to.y,
-    weights[0]! * from.z + weights[1]! * to.z, weights[0]! * from.w + weights[1]! * to.w).normalize();
+const rw17Q4HeldDotThreshold = 0.9999998807907104, rw17Q4LinearDotThreshold = 0.550000011920929, rw17Q4NormalizeMinimum = 9.999999747378752e-6;
+
+function blendOracleOfRw17Q4Pseudocode(from: Quaternion, to: Quaternion, amount: number): Quaternion {
+  const float32 = Math.fround, alpha = float32(amount);
+  const nativeFrom = [from.x, from.z, from.y, from.w], nativeTo = [to.x, to.z, to.y, to.w];
+  const dot = float32(((nativeFrom[0]! * nativeTo[0]! + nativeFrom[1]! * nativeTo[1]!) + nativeFrom[2]! * nativeTo[2]!) + nativeFrom[3]! * nativeTo[3]!);
+  if (dot > rw17Q4HeldDotThreshold) return from.clone();
+  const angle = float32(Math.acos(dot)), inverseSine = float32(1 / Math.sin(angle));
+  const [fromWeight, toWeight] = dot > rw17Q4LinearDotThreshold ? [float32(1 - alpha), alpha]
+    : [float32(Math.sin((1 - alpha) * angle) * inverseSine), float32(Math.sin(alpha * angle) * inverseSine)];
+  let blended = nativeFrom.map((component, index) => float32(fromWeight * component + toWeight * nativeTo[index]!));
+  const lengthSquared = float32(((blended[0]! ** 2 + blended[1]! ** 2) + blended[2]! ** 2) + blended[3]! ** 2);
+  if (lengthSquared >= rw17Q4NormalizeMinimum) {
+    const inverseLength = float32(1 / float32(Math.sqrt(lengthSquared)));
+    blended = blended.map(component => float32(inverseLength * component));
+  }
+  return new Quaternion(blended[0], blended[2], blended[1], blended[3]);
 }
 
 function wrapTargetOracleOfRw14Pseudocode(last: Quaternion, first: Quaternion): Quaternion {
@@ -29,7 +39,7 @@ function wrapTargetOracleOfRw14Pseudocode(last: Quaternion, first: Quaternion): 
 
 function blendedKeyValue(from: unknown, to: unknown, amount: number): unknown {
   if (amount === 0) return from;
-  if (from instanceof Quaternion) return blendOracleOfRw14Pseudocode(from, to as Quaternion, amount);
+  if (from instanceof Quaternion) return blendOracleOfRw17Q4Pseudocode(from, to as Quaternion, amount);
   if (from instanceof Vector3) return Vector3.Lerp(from, to as Vector3, amount);
   return (from as number) + ((to as number) - (from as number)) * amount;
 }
@@ -49,7 +59,7 @@ function nativeTrackValue(animation: Animation, timeSeconds: number, durationSec
 
 function evaluatedLoopValue(animation: Animation, timeSeconds: number, timing: NativeClipTiming): unknown {
   const durationSeconds = timing.durationSeconds;
-  return nativeTrackValue(animation, ((timeSeconds % durationSeconds) + durationSeconds) % durationSeconds, durationSeconds);
+  return nativeTrackValue(animation, timeSeconds % durationSeconds, durationSeconds);
 }
 
 function evaluatedOnceValue(animation: Animation, timeSeconds: number, timing: NativeClipTiming): unknown {
@@ -124,7 +134,7 @@ describe("native UE2 animation playback", () => {
     const playback = createNativeClipPlayback(group, twoSecondClipTiming);
     playback.seek(1); expect(target.position.x).toBeCloseTo(4);
     playback.seek(1.75); expect(target.position.x).toBeCloseTo(3);
-    expect(target.rotationQuaternion.asArray()).toEqual(blendOracleOfRw14Pseudocode(last, wrapTargetOracleOfRw14Pseudocode(last, first), .5).asArray());
+    expect(target.rotationQuaternion.asArray()).toEqual(blendOracleOfRw17Q4Pseudocode(last, wrapTargetOracleOfRw14Pseudocode(last, first), .5).asArray());
     playback.seek(2); expect(target.position.x).toBe(0);
   }));
 

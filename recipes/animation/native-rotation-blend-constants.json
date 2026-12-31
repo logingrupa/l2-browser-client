@@ -1,0 +1,48 @@
+{
+  "constants": [
+    {
+      "bytesHex": "000000c0ffffef3f",
+      "fileOffset": 6165824,
+      "name": "heldDotThreshold",
+      "section": ".code",
+      "type": "float64",
+      "use": "fcom qword at 0x106ae086: out = A when the float32 dot c is above it",
+      "value": 0.9999998807907104,
+      "virtualAddress": "0x108e2140"
+    },
+    {
+      "bytesHex": "cdcc0c3f",
+      "fileOffset": 6165820,
+      "name": "linearDotThreshold",
+      "section": ".code",
+      "type": "float32",
+      "use": "fld dword at 0x106ae0b5: linear blend when c is above it, spherical otherwise",
+      "value": 0.550000011920929,
+      "virtualAddress": "0x108e213c"
+    },
+    {
+      "bytesHex": "acc52737",
+      "fileOffset": 5925012,
+      "name": "normalizeLengthSquaredMinimum",
+      "section": ".code",
+      "type": "float32",
+      "use": "fld dword at 0x106ae1dc: normalize the result when its float32 squared length n is at least it",
+      "value": 9.999999747378752e-06,
+      "virtualAddress": "0x108a7494"
+    }
+  ],
+  "kind": "native-rotation-blend-constants",
+  "schemaVersion": 1,
+  "source": {
+    "answerSha256": "0fd2bd9d44ad085d4485acce8f4e9033618fe74a080e0641dbb86c981e139ae0",
+    "claim": "RW17-4",
+    "delivery": "rea-deliveries/20261231-skeletal-layout-rw17",
+    "engine": {
+      "imageBase": "0x10300000",
+      "path": "system/Engine.dll",
+      "sha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08"
+    },
+    "function": "Blend 0x106ae050",
+    "manifestSha256": "6566b809d519b844a79e7dab523a22d1cb6b1a90cda70322e4c955b247d36f48"
+  }
+}

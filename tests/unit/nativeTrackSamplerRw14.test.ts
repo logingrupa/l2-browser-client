@@ -1,49 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Animation } from "@babylonjs/core/Animations/animation";
-import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
-import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { Scene } from "@babylonjs/core/scene";
-import { createNativeClipPlayback, type NativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
-import { blendNativeRotationToRef, nativeOrderFloat32Dot, nativeTrackSamplerSource } from "../../src/assets/package/nativeRotationBlend";
+import { Quaternion } from "@babylonjs/core/Maths/math.vector";
+import { blendNativeRotationToRef, nativeOrderRotationDot, nativeTrackSamplerSource } from "../../src/assets/package/nativeRotationBlend";
+import { rw14CaseTracks as caseTracks, withCaseTrack, type CaseTrack } from "./support/rw14CaseTrackPlayback";
 
-interface CaseTrack {
-  key: string; chunk: string; track: number; trackTime: number; numFrames: number; rate: number;
-  keyTimes: number[]; rotations: number[][]; translations: number[][];
-}
-interface SamplerCase { track: string; time: number; rotation: number[]; translation: number[] }
-interface CaseTrackDocument { source: { tolerance: number; manifestSha256: string }; tracks: CaseTrack[]; cases: SamplerCase[] }
-
-const caseTracks = JSON.parse(readFileSync(new URL("../fixtures/track-sampler-rw14/case-tracks.json", import.meta.url), "utf8")) as CaseTrackDocument;
 const tolerance = caseTracks.source.tolerance;
-
-interface TrackTarget { position: Vector3; rotationQuaternion: Quaternion }
-
-function keyFrames(track: CaseTrack, valueCount: number): number[] {
-  return valueCount === 1 ? [0] : track.keyTimes;
-}
-
-const servedGltfFramesPerSecond = 60;
-
-const keyFramesOfEncoding = (track: CaseTrack, valueCount: number, gltfKeyTimes: boolean) => keyFrames(track, valueCount)
-  .map(keyTime => gltfKeyTimes ? Math.fround(keyTime / track.rate) * servedGltfFramesPerSecond : keyTime);
-
-function withCaseTrack(track: CaseTrack, mode: "loop" | "once", body: (playback: NativeClipPlayback, target: TrackTarget) => void, gltfKeyTimes = false): void {
-  const engine = new NullEngine(), scene = new Scene(engine), group = new AnimationGroup(track.key, scene);
-  try {
-    const target: TrackTarget = { position: Vector3.Zero(), rotationQuaternion: Quaternion.Identity() };
-    const framesPerSecond = gltfKeyTimes ? servedGltfFramesPerSecond : track.rate;
-    const rotation = new Animation("rotation", "rotationQuaternion", framesPerSecond, Animation.ANIMATIONTYPE_QUATERNION);
-    const rotationFrames = keyFramesOfEncoding(track, track.rotations.length, gltfKeyTimes);
-    rotation.setKeys(track.rotations.map(([x, y, z, w], index) => ({ frame: rotationFrames[index]!, value: new Quaternion(x, y, z, w) })));
-    const position = new Animation("position", "position", framesPerSecond, Animation.ANIMATIONTYPE_VECTOR3);
-    const positionFrames = keyFramesOfEncoding(track, track.translations.length, gltfKeyTimes);
-    position.setKeys(track.translations.map(([x, y, z], index) => ({ frame: positionFrames[index]!, value: new Vector3(x, y, z) })));
-    group.addTargetedAnimation(rotation, target); group.addTargetedAnimation(position, target);
-    body(createNativeClipPlayback(group, { durationSeconds: track.numFrames / track.rate, frameCount: track.numFrames }, mode), target);
-  } finally { scene.dispose(); engine.dispose(); }
-}
 
 function largestComponentError(actual: readonly number[], expected: readonly number[]): number {
   return Math.max(...actual.map((value, index) => Math.abs(value - expected[index]!)));
@@ -73,7 +33,7 @@ describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
   it("blends, not holds, at the float32 hold boundary of Solina_brother Wait track 0 keys 50 and 51", () => {
     const track = caseTracks.tracks.find(row => row.key === "LineageMonsters3.Solina_brother_anim / Wait / 0")!;
     const [from, to] = [track.rotations[50]!, track.rotations[51]!].map(([x, y, z, w]) => new Quaternion(x, y, z, w));
-    expect(nativeOrderFloat32Dot(from!, to!)).toBe(Math.fround(0.99999988079071));
+    expect(nativeOrderRotationDot(from!, to!)).toBe(Math.fround(0.99999988079071));
     const blended = blendNativeRotationToRef(from!, to!, .5, new Quaternion());
     expect(blended.equalsWithEpsilon(from!, 1e-9)).toBe(false);
     const client = caseTracks.cases.find(row => row.track === track.key && row.time === 50.5)!;
@@ -83,7 +43,7 @@ describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
   it("holds key i when the float32 dot is above the hold threshold, as at Solina_brother Wait track 0 time 0.25", () => {
     const track = caseTracks.tracks.find(row => row.key === "LineageMonsters3.Solina_brother_anim / Wait / 0")!;
     const [from, to] = [track.rotations[0]!, track.rotations[1]!].map(([x, y, z, w]) => new Quaternion(x, y, z, w));
-    expect(nativeOrderFloat32Dot(from!, to!)).toBeGreaterThan(Math.fround(0.99999988079071));
+    expect(nativeOrderRotationDot(from!, to!)).toBeGreaterThan(Math.fround(0.99999988079071));
     expect(blendNativeRotationToRef(from!, to!, .25, new Quaternion()).asArray()).toEqual(from!.asArray());
   });
 
@@ -107,7 +67,7 @@ describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
     const track: CaseTrack = { ...deathTrack, numFrames: heldLastPairKeyCount, rate: 12, keyTimes: Array.from({ length: heldLastPairKeyCount }, (_, index) => index),
       rotations: deathTrack.rotations.slice(firstKept), translations: deathTrack.translations.slice(firstKept) };
     const [beforeLast, last] = track.rotations.slice(-2).map(([x, y, z, w]) => new Quaternion(x, y, z, w));
-    expect(nativeOrderFloat32Dot(beforeLast!, last!)).toBeGreaterThan(Math.fround(0.99999988079071));
+    expect(nativeOrderRotationDot(beforeLast!, last!)).toBeGreaterThan(Math.fround(0.99999988079071));
     expect(track.numFrames / track.rate * (track.numFrames - 1) / track.numFrames * 60).toBeLessThan(Math.fround((track.numFrames - 1) / track.rate) * 60);
     withCaseTrack(track, "once", (playback, target) => {
       playback.play(); playback.advance(track.numFrames / track.rate);

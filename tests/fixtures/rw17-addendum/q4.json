@@ -1,0 +1,518 @@
+{
+  "item": 4,
+  "request": "RW-17 question 4",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client\\system\\D3DDrv.dll": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+    "C:\\Lineage2-client\\system\\Core.dll": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\control-word.json": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\blend-samples.json": "18365fb7a78a8d995e44fc56cdee0c3c604c40d65bb0e7ab67063cba9d61e0f5"
+  },
+  "pseudocode": "Blend 0x106ae050(A, B, a, out), control word 0x027f: registers hold 53 bits, round to nearest. float32 rounding (F) happens only at each fstp dword:\n  c = F(((A0*B0 + A1*B1) + A2*B2) + A3*B3)                    // 0x106ae062 to 0x106ae07e, products are exact\n  if c > 0.99999988079071 (f64 0x108e2140): out = A; return   // true only for 0x3f7fffff and above. 0x3f7ffffe is just below the f64 constant and blends\n  if c > 0.55 (f32 0x108e213c):\n     u = F(1 - a)                                             // 0x106ae0d2\n     out[k] = F(u * A[k] + a * B[k])\n  else:\n     h = F(acos(c));  s = F(1 / sin(h))\n     u = F(sin((1 - a) * h) * s);  w = F(sin(a * h) * s)\n     out[k] = F(u * A[k] + w * B[k])\n  n = F(((out0^2 + out1^2) + out2^2) + out3^2)\n  if n >= 1e-05:  r = F(sqrt(n));  r = F(1 / r);  out[k] = F(r * out[k])      // two stores, 0x106ae1fd and 0x106ae20c\nIn JavaScript: plain number arithmetic, and Math.fround at each F.\n\nDevice creation, D3DDrv.dll:\n  flags = 0x40 (hardware), 0x80 (mixed) or 0x20 (software vertex processing);  flags |= 2        // 0x1001dc26 and 0x1001ed36, 2 = D3DCREATE_FPU_PRESERVE\n  IDirect3D9::CreateDevice(adapter, type, window, flags, &params, &device)                       // 0x1001dcc0 and 0x1001edce\nCore.dll appEnableFastMath 0x10177f50:  empty body, it does not touch the control word.",
+  "claims": [
+    {
+      "id": "RW17-4",
+      "question": "Blend runs with 53 bit precision and rounds the dot once",
+      "answer": "(1) 53 bit. The control word is 0x027f, so bits 8 and 9 are binary 10. I put a tap at the entry of Blend. It read 0x027f in all 1350970 calls, while the client was drawing and in the samples below, all on the game thread. From outside, before any script was loaded, all threads had 0x027f as well. The game thread had 0x0e7f once in 200 reads. That has the same precision bits; only the rounding field differs, as in a float to int conversion. So each multiply and add keeps 53 bits, and the sum is rounded to float32 once, at 0x106ae07e. Nobody lowers the precision. 0x027f is the value a thread starts with on Windows. Both CreateDevice calls in D3DDrv.dll add the flag 2, D3DCREATE_FPU_PRESERVE, at 0x1001dc26 and 0x1001ed36. The live device reports behavior flags 0x42, which is hardware vertex processing plus FPU_PRESERVE. Core's appEnableFastMath, the engine's own precision switch, is empty in this build. One other path exists: with GL2NVPerfHUD set, a debug option, the device is created with 0x40 only. For the port: use double arithmetic and Math.fround only where the client stores. The pseudocode lists each store. (2) Wait, track 0, x y z w. Pairs 4, 7 and 22 hold, pairs 24 and 76 blend:\n- time 4.5: (-0.02443285845220089, -0.024881631135940552, -0.7214305996894836, -0.691608190536499), bits 0xbcc8276b 0xbccbd490 0xbf38afad 0xbf310d3c, held\n- time 7.5: (-0.023748990148305893, -0.02553928643465042, -0.7209380269050598, -0.6921213865280151), bits 0xbcc28d3e 0xbcd137c4 0xbf388f65 0xbf312ede, held\n- time 22.5: (-0.02213578298687935, -0.027098700404167175, -0.7206685543060303, -0.6923962235450745), bits 0xbcb5561a 0xbcddfe18 0xbf387dbc 0xbf3140e1, held\n- time 24.5: (-0.022358134388923645, -0.026888860389590263, -0.7212598323822021, -0.6917812824249268), bits 0xbcb72868 0xbcdc4607 0xbf38a47c 0xbf311894, linear\n- time 76.5: (-0.028569016605615616, -0.020970843732357025, -0.7324084043502808, -0.6799426078796387), bits 0xbcea0992 0xbcabcb0c 0xbf3b7f1e 0xbf2e10b8, linear\nI sampled 148 times on this track, with quarter steps on all ten pairs from your list and the middle of every other pair. The model with one store gives the client's exact bits in all 148. Held or blended agrees in 138 of 138 blended samples. With a store after every step it agrees in only 93. Your list of ten pairs is right: 4, 7, 8, 9, 22, 25 and 74 hold in the client, 24, 26 and 76 blend. The model also gives the exact bits for the 54 samples of RW-14, spherical ones included, except that nine of those rows lost the sign of a zero when the capture was written as JSON. blend-samples.json has all rows.",
+      "pseudocode": "Blend 0x106ae050(A, B, a, out), control word 0x027f: registers hold 53 bits, round to nearest. float32 rounding (F) happens only at each fstp dword:\n  c = F(((A0*B0 + A1*B1) + A2*B2) + A3*B3)                    // 0x106ae062 to 0x106ae07e, products are exact\n  if c > 0.99999988079071 (f64 0x108e2140): out = A; return   // true only for 0x3f7fffff and above. 0x3f7ffffe is just below the f64 constant and blends\n  if c > 0.55 (f32 0x108e213c):\n     u = F(1 - a)                                             // 0x106ae0d2\n     out[k] = F(u * A[k] + a * B[k])\n  else:\n     h = F(acos(c));  s = F(1 / sin(h))\n     u = F(sin((1 - a) * h) * s);  w = F(sin(a * h) * s)\n     out[k] = F(u * A[k] + w * B[k])\n  n = F(((out0^2 + out1^2) + out2^2) + out3^2)\n  if n >= 1e-05:  r = F(sqrt(n));  r = F(1 / r);  out[k] = F(r * out[k])      // two stores, 0x106ae1fd and 0x106ae20c\nIn JavaScript: plain number arithmetic, and Math.fround at each F.\n\nDevice creation, D3DDrv.dll:\n  flags = 0x40 (hardware), 0x80 (mixed) or 0x20 (software vertex processing);  flags |= 2        // 0x1001dc26 and 0x1001ed36, 2 = D3DCREATE_FPU_PRESERVE\n  IDirect3D9::CreateDevice(adapter, type, window, flags, &params, &device)                       // 0x1001dcc0 and 0x1001edce\nCore.dll appEnableFastMath 0x10177f50:  empty body, it does not touch the control word.",
+      "addresses": [
+        "0x106ae050",
+        "0x106ae09c",
+        "0x106ae0e4",
+        "0x106ae13a",
+        "0x106ae198",
+        "0x106ae1e6",
+        "0x106ae236",
+        "0x106bb660",
+        "0x106bb6b4",
+        "0x106bb703",
+        "0x106bb761",
+        "0x106bb7bc",
+        "0x106bb81a",
+        "0x106bb87c",
+        "0x106bb8dd",
+        "0x106bb940",
+        "0x106bb9a6",
+        "0x106bba17",
+        "0x106bba82",
+        "0x106bbad9",
+        "0x106bbb33",
+        "0x1001dbe9",
+        "0x1001dc16",
+        "0x1001dc64",
+        "0x1001dc8a",
+        "0x1001ed30",
+        "0x1001ed9b",
+        "0x10102766",
+        "0x10177f50"
+      ],
+      "fixture": {
+        "inputs": [
+          "key pairs",
+          "time",
+          "Offline viewer, no server session. The caster is a remote MFighter with a one-handed sword. The fixture sent the MagicSkillUse packet to the client's own reader."
+        ],
+        "outputs": [
+          "control word",
+          "rotation bits"
+        ]
+      },
+      "replayCount": 43,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ae050",
+          "bytesHex": "558bec83e4c083ec34538b5d0c56578b7d08d907d80bd94704d84b04dec1d94708d84b08dec1d9470cd84b0cdec1d95c243cd944243cdc1540218e10dfe0f6c44175228b0fddd88b45148908",
+          "disasm": "push ebp; mov ebp, esp; and esp, 0xffffffc0; sub esp, 0x34; push ebx; mov ebx, dword ptr [ebp + 0xc]; push esi; push edi; mov edi, dword ptr [ebp + 8]; fld dword ptr [edi]; fmul dword ptr [ebx]; fld dword ptr [edi + 4]; fmul dword ptr [ebx + 4]; faddp st(1); fld dword ptr [edi + 8]; fmul dword ptr [ebx + 8]; faddp st(1); fld dword ptr [edi + 0xc]; fmul dword ptr [ebx + 0xc]; faddp st(1); fstp dword ptr [esp + 0x3c]; fld dword ptr [esp + 0x3c]; fcom qword ptr [0x108e2140]; fnstsw ax; test ah, 0x41; jne 0x106ae0b5; mov ecx, dword ptr [edi]; fstp st(0); mov eax, dword ptr [ebp + 0x14]; mov dword ptr [eax], ecx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ae09c",
+          "bytesHex": "8b57048950048b4f088948088b570c89500c5f5e5b8be55dc3d9053c218e10d8d9dfe0f6c4057a51ddd88b7514d94510d9c0d9e8dee1d95c2438d907d9442438d9c0decad903d8cb",
+          "disasm": "mov edx, dword ptr [edi + 4]; mov dword ptr [eax + 4], edx; mov ecx, dword ptr [edi + 8]; mov dword ptr [eax + 8], ecx; mov edx, dword ptr [edi + 0xc]; mov dword ptr [eax + 0xc], edx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret ; fld dword ptr [0x108e213c]; fcomp st(1); fnstsw ax; test ah, 5; jp 0x106ae115; fstp st(0); mov esi, dword ptr [ebp + 0x14]; fld dword ptr [ebp + 0x10]; fld st(0); fld1 ; fsubrp st(1); fstp dword ptr [esp + 0x38]; fld dword ptr [edi]; fld dword ptr [esp + 0x38]; fld st(0); fmulp st(2); fld dword ptr [ebx]; fmul st(3)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ae0e4",
+          "bytesHex": "dec2d9c9d91ed9c0d84f04d9c2d84b04dec1d95e04d94708d8c9d94308d8cbdec1d95e08d84f0cd9430cdecae99f00000083ec08dd1c24ff1500e4d811d95c243cd944243cdd1c24ff155cd9d811d9e8d9c0def2d9c9",
+          "disasm": "faddp st(2); fxch st(1); fstp dword ptr [esi]; fld st(0); fmul dword ptr [edi + 4]; fld st(2); fmul dword ptr [ebx + 4]; faddp st(1); fstp dword ptr [esi + 4]; fld dword ptr [edi + 8]; fmul st(1); fld dword ptr [ebx + 8]; fmul st(3); faddp st(1); fstp dword ptr [esi + 8]; fmul dword ptr [edi + 0xc]; fld dword ptr [ebx + 0xc]; fmulp st(2); jmp 0x106ae1b4; sub esp, 8; fstp qword ptr [esp]; call dword ptr [0x11d8e400]; fstp dword ptr [esp + 0x3c]; fld dword ptr [esp + 0x3c]; fstp qword ptr [esp]; call dword ptr [0x11d8d95c]; fld1 ; fld st(0); fdivrp st(2); fxch st(1)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ae13a",
+          "bytesHex": "d95c2444d86510d84c243cdd1c24ff155cd9d811d84c2444d95c2440d944243cd84d10dd1c24ff155cd9d811d84c24448b751483c408d95c243cd907d9442438d9c0decad903d944243cd9c0decad9cbdec1d91ed9c1d84b04d9c1d84f04",
+          "disasm": "fstp dword ptr [esp + 0x44]; fsub dword ptr [ebp + 0x10]; fmul dword ptr [esp + 0x3c]; fstp qword ptr [esp]; call dword ptr [0x11d8d95c]; fmul dword ptr [esp + 0x44]; fstp dword ptr [esp + 0x40]; fld dword ptr [esp + 0x3c]; fmul dword ptr [ebp + 0x10]; fstp qword ptr [esp]; call dword ptr [0x11d8d95c]; fmul dword ptr [esp + 0x44]; mov esi, dword ptr [ebp + 0x14]; add esp, 8; fstp dword ptr [esp + 0x3c]; fld dword ptr [edi]; fld dword ptr [esp + 0x38]; fld st(0); fmulp st(2); fld dword ptr [ebx]; fld dword ptr [esp + 0x3c]; fld st(0); fmulp st(2); fxch st(3); faddp st(1); fstp dword ptr [esi]; fld st(1); fmul dword ptr [ebx + 4]; fld st(1); fmul dword ptr [edi + 4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ae198",
+          "bytesHex": "dec1d95e04d94308d8cad94708d8cadec1d95e08d9430cdecad84f0cdec1d95e0cd94604d906d94608d9460cd9c2decbd9c3deccd9cadec3dcc8dec2dcc8dec1d95c243cd90594748a10d944243c",
+          "disasm": "faddp st(1); fstp dword ptr [esi + 4]; fld dword ptr [ebx + 8]; fmul st(2); fld dword ptr [edi + 8]; fmul st(2); faddp st(1); fstp dword ptr [esi + 8]; fld dword ptr [ebx + 0xc]; fmulp st(2); fmul dword ptr [edi + 0xc]; faddp st(1); fstp dword ptr [esi + 0xc]; fld dword ptr [esi + 4]; fld dword ptr [esi]; fld dword ptr [esi + 8]; fld dword ptr [esi + 0xc]; fld st(2); fmulp st(3); fld st(3); fmulp st(4); fxch st(2); faddp st(3); fmul st(0), st(0); faddp st(2); fmul st(0), st(0); faddp st(1); fstp dword ptr [esp + 0x3c]; fld dword ptr [0x108a7494]; fld dword ptr [esp + 0x3c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ae1e6",
+          "bytesHex": "d8d1dfe0ddd9f6c401754a83ec08dd1c24ff1534dad811d95c244483c408d944243cd9e8def1d95c243cd906d944243cd9c0decad9c9d91ed9c0d84e04d95e04d94608d8c9d95e08d84e0cd95e0c5f5e",
+          "disasm": "fcom st(1); fnstsw ax; fstp st(1); test ah, 1; jne 0x106ae23b; sub esp, 8; fstp qword ptr [esp]; call dword ptr [0x11d8da34]; fstp dword ptr [esp + 0x44]; add esp, 8; fld dword ptr [esp + 0x3c]; fld1 ; fdivrp st(1); fstp dword ptr [esp + 0x3c]; fld dword ptr [esi]; fld dword ptr [esp + 0x3c]; fld st(0); fmulp st(2); fxch st(1); fstp dword ptr [esi]; fld st(0); fmul dword ptr [esi + 4]; fstp dword ptr [esi + 4]; fld dword ptr [esi + 8]; fmul st(1); fstp dword ptr [esi + 8]; fmul dword ptr [esi + 0xc]; fstp dword ptr [esi + 0xc]; pop edi; pop esi"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ae236",
+          "bytesHex": "5b8be55dc3ddd85fd9eed916d95604d90554df8910d95e08d95e0c5e5b8be55dc3",
+          "disasm": "pop ebx; mov esp, ebp; pop ebp; ret ; fstp st(0); pop edi; fldz ; fst dword ptr [esi]; fst dword ptr [esi + 4]; fld dword ptr [0x1089df54]; fstp dword ptr [esi + 8]; fstp dword ptr [esi + 0xc]; pop esi; pop ebx; mov esp, ebp; pop ebp; ret "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb660",
+          "bytesHex": "83ec348b44243c8b4c24388b51285355568d04808b5cc2208d34c25733ff83fb01897c244c897c24108d4bff0f8e8900000083fb1e7e578b6e1c8b4424503b4504727839448d008bf97670d1ff8bc733d283c201",
+          "disasm": "sub esp, 0x34; mov eax, dword ptr [esp + 0x3c]; mov ecx, dword ptr [esp + 0x38]; mov edx, dword ptr [ecx + 0x28]; push ebx; push ebp; push esi; lea eax, [eax + eax*4]; mov ebx, dword ptr [edx + eax*8 + 0x20]; lea esi, [edx + eax*8]; push edi; xor edi, edi; cmp ebx, 1; mov dword ptr [esp + 0x4c], edi; mov dword ptr [esp + 0x10], edi; lea ecx, [ebx - 1]; jle 0x106bb71b; cmp ebx, 0x1e; jle 0x106bb6ee; mov ebp, dword ptr [esi + 0x1c]; mov eax, dword ptr [esp + 0x50]; cmp eax, dword ptr [ebp + 4]; jb 0x106bb71b; cmp dword ptr [ebp + ecx*4], eax; mov edi, ecx; jbe 0x106bb71b; sar edi, 1; mov eax, edi; xor edx, edx; add edx, 1"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb6b4",
+          "bytesHex": "83f801895424147e02d1f83bf97d568b5424503b54bd0073082bf8791233ffeb0e3954bd04774003f83bf97e028bf98b54241483fa207cc5eb2dbf010000003bdf7e228b461c8b6c245083c0043b28",
+          "disasm": "cmp eax, 1; mov dword ptr [esp + 0x14], edx; jle 0x106bb6bf; sar eax, 1; cmp edi, ecx; jge 0x106bb719; mov edx, dword ptr [esp + 0x50]; cmp edx, dword ptr [ebp + edi*4]; jae 0x106bb6d5; sub edi, eax; jns 0x106bb6e3; xor edi, edi; jmp 0x106bb6e3; cmp dword ptr [ebp + edi*4 + 4], edx; ja 0x106bb71b; add edi, eax; cmp edi, ecx; jle 0x106bb6e3; mov edi, ecx; mov edx, dword ptr [esp + 0x14]; cmp edx, 0x20; jl 0x106bb6b1; jmp 0x106bb71b; mov edi, 1; cmp ebx, edi; jle 0x106bb719; mov eax, dword ptr [esi + 0x1c]; mov ebp, dword ptr [esp + 0x50]; add eax, 4; cmp ebp, dword ptr [eax]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb703",
+          "bytesHex": "720c83c70183c0043bfb7cf2eb0883c7ff83ffff75028bf98d6f013beb7c0a33edc744244c010000008b542460d944245085d28b4c245c741dd98100020000d8d9dfe0f6c4417508c744241001000000d991000200003bfdd9eed9542414",
+          "disasm": "jb 0x106bb711; add edi, 1; add eax, 4; cmp edi, ebx; jl 0x106bb701; jmp 0x106bb719; add edi, -1; cmp edi, -1; jne 0x106bb71b; mov edi, ecx; lea ebp, [edi + 1]; cmp ebp, ebx; jl 0x106bb72c; xor ebp, ebp; mov dword ptr [esp + 0x4c], 1; mov edx, dword ptr [esp + 0x60]; fld dword ptr [esp + 0x50]; test edx, edx; mov ecx, dword ptr [esp + 0x5c]; je 0x106bb759; fld dword ptr [ecx + 0x200]; fcomp st(1); fnstsw ax; test ah, 0x41; jne 0x106bb753; mov dword ptr [esp + 0x10], 1; fst dword ptr [ecx + 0x200]; cmp edi, ebp; fldz ; fst dword ptr [esp + 0x14]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb761",
+          "bytesHex": "7471837c244c00740f8b442448d940108b461cd824b8eb248b461cd904a8d824b8d95c2448d9442448d8d1dfe0f6c4017402d9e0d95c2448d9442448d95c2448d9442448dc15508a8a10dfe0f6c44175128b461cd904b8deebdefa",
+          "disasm": "je 0x106bb7d4; cmp dword ptr [esp + 0x4c], 0; je 0x106bb779; mov eax, dword ptr [esp + 0x48]; fld dword ptr [eax + 0x10]; mov eax, dword ptr [esi + 0x1c]; fsub dword ptr [eax + edi*4]; jmp 0x106bb79d; mov eax, dword ptr [esi + 0x1c]; fld dword ptr [eax + ebp*4]; fsub dword ptr [eax + edi*4]; fstp dword ptr [esp + 0x48]; fld dword ptr [esp + 0x48]; fcom st(1); fnstsw ax; test ah, 1; je 0x106bb795; fchs ; fstp dword ptr [esp + 0x48]; fld dword ptr [esp + 0x48]; fstp dword ptr [esp + 0x48]; fld dword ptr [esp + 0x48]; fcom qword ptr [0x108a8a50]; fnstsw ax; test ah, 0x41; jne 0x106bb7c4; mov eax, dword ptr [esi + 0x1c]; fld dword ptr [eax + edi*4]; fsubp st(3); fdivp st(2)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb7bc",
+          "bytesHex": "d9c9d95c2414eb12ddd8ddd9d9e8d9c9d9c9d95c2414eb02ddd985d27411837c241000740ac78180020000010000003bfd0f8416030000d85c2414dfe0f6c4440f8b090300008b5e048bc7c1e0048b0c1803c3894c24248b4804894c2428",
+          "disasm": "fxch st(1); fstp dword ptr [esp + 0x14]; jmp 0x106bb7d6; fstp st(0); fstp st(1); fld1 ; fxch st(1); fxch st(1); fstp dword ptr [esp + 0x14]; jmp 0x106bb7d6; fstp st(1); test edx, edx; je 0x106bb7eb; cmp dword ptr [esp + 0x10], 0; je 0x106bb7eb; mov dword ptr [ecx + 0x280], 1; cmp edi, ebp; je 0x106bbb09; fcomp dword ptr [esp + 0x14]; fnstsw ax; test ah, 0x44; jnp 0x106bbb0b; mov ebx, dword ptr [esi + 4]; mov eax, edi; shl eax, 4; mov ecx, dword ptr [eax + ebx]; add eax, ebx; mov dword ptr [esp + 0x24], ecx; mov ecx, dword ptr [eax + 4]; mov dword ptr [esp + 0x28], ecx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb81a",
+          "bytesHex": "8b48088b400c894424308bc5c1e00403c3837c244c00894c242c8b08894c24348b4804894c24388b48088b400c894c243c8944244074168d4c2424518d54243852e836c6c4ff8b54246883c40885d20f849d000000837c244c0074348b4608c1e004",
+          "disasm": "mov ecx, dword ptr [eax + 8]; mov eax, dword ptr [eax + 0xc]; mov dword ptr [esp + 0x30], eax; mov eax, ebp; shl eax, 4; add eax, ebx; cmp dword ptr [esp + 0x4c], 0; mov dword ptr [esp + 0x2c], ecx; mov ecx, dword ptr [eax]; mov dword ptr [esp + 0x34], ecx; mov ecx, dword ptr [eax + 4]; mov dword ptr [esp + 0x38], ecx; mov ecx, dword ptr [eax + 8]; mov eax, dword ptr [eax + 0xc]; mov dword ptr [esp + 0x3c], ecx; mov dword ptr [esp + 0x40], eax; je 0x106bb867; lea ecx, [esp + 0x24]; push ecx; lea edx, [esp + 0x38]; push edx; call 0x10307e96; mov edx, dword ptr [esp + 0x68]; add esp, 8; test edx, edx; je 0x106bb90c; cmp dword ptr [esp + 0x4c], 0; je 0x106bb8aa; mov eax, dword ptr [esi + 8]; shl eax, 4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb87c",
+          "bytesHex": "8b4c18f08b5418f48d4418f0894c24348b4808895424388b500c8d442424894c243c508d4c24388954244451eb5a837c241000745b8b46088bd0c1e2048d4c1af08b11895424248b5104895424288b51088b490cc1e0048d4418f08954242c8b10",
+          "disasm": "mov ecx, dword ptr [eax + ebx - 0x10]; mov edx, dword ptr [eax + ebx - 0xc]; lea eax, [eax + ebx - 0x10]; mov dword ptr [esp + 0x34], ecx; mov ecx, dword ptr [eax + 8]; mov dword ptr [esp + 0x38], edx; mov edx, dword ptr [eax + 0xc]; lea eax, [esp + 0x24]; mov dword ptr [esp + 0x3c], ecx; push eax; lea ecx, [esp + 0x38]; mov dword ptr [esp + 0x44], edx; push ecx; jmp 0x106bb904; cmp dword ptr [esp + 0x10], 0; je 0x106bb90c; mov eax, dword ptr [esi + 8]; mov edx, eax; shl edx, 4; lea ecx, [edx + ebx - 0x10]; mov edx, dword ptr [ecx]; mov dword ptr [esp + 0x24], edx; mov edx, dword ptr [ecx + 4]; mov dword ptr [esp + 0x28], edx; mov edx, dword ptr [ecx + 8]; mov ecx, dword ptr [ecx + 0xc]; shl eax, 4; lea eax, [eax + ebx - 0x10]; mov dword ptr [esp + 0x2c], edx; mov edx, dword ptr [eax]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb8dd",
+          "bytesHex": "894c24308b4804895424348b50088b400c894c24388d4c24248954243c518d5424388944244452e88dc5c4ff83c4088b442454d944241450518d4c243cd91c24518d54243052e8fc36c5ff83c410837e14010f8efe010000837c2460008b4e108d147f",
+          "disasm": "mov dword ptr [esp + 0x30], ecx; mov ecx, dword ptr [eax + 4]; mov dword ptr [esp + 0x34], edx; mov edx, dword ptr [eax + 8]; mov eax, dword ptr [eax + 0xc]; mov dword ptr [esp + 0x38], ecx; lea ecx, [esp + 0x24]; mov dword ptr [esp + 0x3c], edx; push ecx; lea edx, [esp + 0x38]; mov dword ptr [esp + 0x44], eax; push edx; call 0x10307e96; add esp, 8; mov eax, dword ptr [esp + 0x54]; fld dword ptr [esp + 0x14]; push eax; push ecx; lea ecx, [esp + 0x3c]; fstp dword ptr [esp]; push ecx; lea edx, [esp + 0x30]; push edx; call 0x1030f024; add esp, 0x10; cmp dword ptr [esi + 0x14], 1; jle 0x106bbb33; cmp dword ptr [esp + 0x60], 0; mov ecx, dword ptr [esi + 0x10]; lea edx, [edi + edi*2]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb940",
+          "bytesHex": "8d04918b10895424248b50048b4008895424288d546d008944242c8d04918b088b50048b4008894c24188954241c894424200f84fb000000837c244c0074508b46108b76148d0c76d94488f48d4c88f4d820d95c2434d94104d86004d95c2438d94108d86008",
+          "disasm": "lea eax, [ecx + edx*4]; mov edx, dword ptr [eax]; mov dword ptr [esp + 0x24], edx; mov edx, dword ptr [eax + 4]; mov eax, dword ptr [eax + 8]; mov dword ptr [esp + 0x28], edx; lea edx, [ebp + ebp*2]; mov dword ptr [esp + 0x2c], eax; lea eax, [ecx + edx*4]; mov ecx, dword ptr [eax]; mov edx, dword ptr [eax + 4]; mov eax, dword ptr [eax + 8]; mov dword ptr [esp + 0x18], ecx; mov dword ptr [esp + 0x1c], edx; mov dword ptr [esp + 0x20], eax; je 0x106bba73; cmp dword ptr [esp + 0x4c], 0; je 0x106bb9cf; mov eax, dword ptr [esi + 0x10]; mov esi, dword ptr [esi + 0x14]; lea ecx, [esi + esi*2]; fld dword ptr [eax + ecx*4 - 0xc]; lea ecx, [eax + ecx*4 - 0xc]; fsub dword ptr [eax]; fstp dword ptr [esp + 0x34]; fld dword ptr [ecx + 4]; fsub dword ptr [eax + 4]; fstp dword ptr [esp + 0x38]; fld dword ptr [ecx + 8]; fsub dword ptr [eax + 8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bb9a6",
+          "bytesHex": "d95c243cd9442434d8442418d95c2418d9442438d844241cd95c241cd9442420d844243ce9a0000000837c2410000f84990000008b46108b4e148d1449d94490f48d4c90f4d8208b7614d95c2434d94104d86004d95c2438d941088d0c76d860088d4c88f4d95c243cd9442434d8442424",
+          "disasm": "fstp dword ptr [esp + 0x3c]; fld dword ptr [esp + 0x34]; fadd dword ptr [esp + 0x18]; fstp dword ptr [esp + 0x18]; fld dword ptr [esp + 0x38]; fadd dword ptr [esp + 0x1c]; fstp dword ptr [esp + 0x1c]; fld dword ptr [esp + 0x20]; fadd dword ptr [esp + 0x3c]; jmp 0x106bba6f; cmp dword ptr [esp + 0x10], 0; je 0x106bba73; mov eax, dword ptr [esi + 0x10]; mov ecx, dword ptr [esi + 0x14]; lea edx, [ecx + ecx*2]; fld dword ptr [eax + edx*4 - 0xc]; lea ecx, [eax + edx*4 - 0xc]; fsub dword ptr [eax]; mov esi, dword ptr [esi + 0x14]; fstp dword ptr [esp + 0x34]; fld dword ptr [ecx + 4]; fsub dword ptr [eax + 4]; fstp dword ptr [esp + 0x38]; fld dword ptr [ecx + 8]; lea ecx, [esi + esi*2]; fsub dword ptr [eax + 8]; lea ecx, [eax + ecx*4 - 0xc]; fstp dword ptr [esp + 0x3c]; fld dword ptr [esp + 0x34]; fadd dword ptr [esp + 0x24]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bba17",
+          "bytesHex": "d95c2424d9442428d8442438d95c2428d944242cd844243cd95c242cd901d820d95c2434d94104d86004d95c2438d94108d86008d95c243cd9442434d8442418d95c2418d9442438d844241cd95c241cd944243cd8442420d95c2420d94424188b442458d94424245fd9c0",
+          "disasm": "fstp dword ptr [esp + 0x24]; fld dword ptr [esp + 0x28]; fadd dword ptr [esp + 0x38]; fstp dword ptr [esp + 0x28]; fld dword ptr [esp + 0x2c]; fadd dword ptr [esp + 0x3c]; fstp dword ptr [esp + 0x2c]; fld dword ptr [ecx]; fsub dword ptr [eax]; fstp dword ptr [esp + 0x34]; fld dword ptr [ecx + 4]; fsub dword ptr [eax + 4]; fstp dword ptr [esp + 0x38]; fld dword ptr [ecx + 8]; fsub dword ptr [eax + 8]; fstp dword ptr [esp + 0x3c]; fld dword ptr [esp + 0x34]; fadd dword ptr [esp + 0x18]; fstp dword ptr [esp + 0x18]; fld dword ptr [esp + 0x38]; fadd dword ptr [esp + 0x1c]; fstp dword ptr [esp + 0x1c]; fld dword ptr [esp + 0x3c]; fadd dword ptr [esp + 0x20]; fstp dword ptr [esp + 0x20]; fld dword ptr [esp + 0x18]; mov eax, dword ptr [esp + 0x58]; fld dword ptr [esp + 0x24]; pop edi; fld st(0)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bba82",
+          "bytesHex": "5edeea5dd9c95bd95c2424d944240cd9442418d9c0deead9c9d95c2428d9442410d944241cd9c0deead9c9d95c242cd9442424d9442404d9c0decad9c9d95c2414d9442428d8c9d95c2418d84c242cd95c241cd9442414",
+          "disasm": "pop esi; fsubp st(2); pop ebp; fxch st(1); pop ebx; fstp dword ptr [esp + 0x24]; fld dword ptr [esp + 0xc]; fld dword ptr [esp + 0x18]; fld st(0); fsubp st(2); fxch st(1); fstp dword ptr [esp + 0x28]; fld dword ptr [esp + 0x10]; fld dword ptr [esp + 0x1c]; fld st(0); fsubp st(2); fxch st(1); fstp dword ptr [esp + 0x2c]; fld dword ptr [esp + 0x24]; fld dword ptr [esp + 4]; fld st(0); fmulp st(2); fxch st(1); fstp dword ptr [esp + 0x14]; fld dword ptr [esp + 0x28]; fmul st(1); fstp dword ptr [esp + 0x18]; fmul dword ptr [esp + 0x2c]; fstp dword ptr [esp + 0x1c]; fld dword ptr [esp + 0x14]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bbad9",
+          "bytesHex": "dec3d9cad95c24248b5424248910d8442418d95c24288b4c2428894804d844241cd95c242c8b54242c89500883c434c3ddd88b4c24548bc7c1e0040346048b1089118b50048951048b50088951088b400c89410c837e14017f1f",
+          "disasm": "faddp st(3); fxch st(2); fstp dword ptr [esp + 0x24]; mov edx, dword ptr [esp + 0x24]; mov dword ptr [eax], edx; fadd dword ptr [esp + 0x18]; fstp dword ptr [esp + 0x28]; mov ecx, dword ptr [esp + 0x28]; mov dword ptr [eax + 4], ecx; fadd dword ptr [esp + 0x1c]; fstp dword ptr [esp + 0x2c]; mov edx, dword ptr [esp + 0x2c]; mov dword ptr [eax + 8], edx; add esp, 0x34; ret ; fstp st(0); mov ecx, dword ptr [esp + 0x54]; mov eax, edi; shl eax, 4; add eax, dword ptr [esi + 4]; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx; mov edx, dword ptr [eax + 4]; mov dword ptr [ecx + 4], edx; mov edx, dword ptr [eax + 8]; mov dword ptr [ecx + 8], edx; mov eax, dword ptr [eax + 0xc]; mov dword ptr [ecx + 0xc], eax; cmp dword ptr [esi + 0x14], 1; jg 0x106bbb52"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bbb33",
+          "bytesHex": "8b76108b0e8b44245889088b56045f8950048b4e085e5d8948085b83c434c38b46108b4c24588d147f8d04908b1089118b50045f5e8951048b40085d8941085b83c434c3",
+          "disasm": "mov esi, dword ptr [esi + 0x10]; mov ecx, dword ptr [esi]; mov eax, dword ptr [esp + 0x58]; mov dword ptr [eax], ecx; mov edx, dword ptr [esi + 4]; pop edi; mov dword ptr [eax + 4], edx; mov ecx, dword ptr [esi + 8]; pop esi; pop ebp; mov dword ptr [eax + 8], ecx; pop ebx; add esp, 0x34; ret ; mov eax, dword ptr [esi + 0x10]; mov ecx, dword ptr [esp + 0x58]; lea edx, [edi + edi*2]; lea eax, [eax + edx*4]; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx; mov edx, dword ptr [eax + 4]; pop edi; pop esi; mov dword ptr [ecx + 4], edx; mov eax, dword ptr [eax + 8]; pop ebp; mov dword ptr [ecx + 8], eax; pop ebx; add esp, 0x34; ret "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277750080,
+          "decodedValues": {
+            "va": "0x108e2140",
+            "bytesHex": "000000c0ffffef3f",
+            "float64": 0.9999998807907104
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277750076,
+          "decodedValues": {
+            "va": "0x108e213c",
+            "bytesHex": "cdcc0c3f",
+            "float32": 0.550000011920929
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277509268,
+          "decodedValues": {
+            "va": "0x108a7494",
+            "bytesHex": "acc52737",
+            "float32": 9.999999747378752e-06
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\D3DDrv.dll",
+          "fileSha256": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+          "va": "0x1001dbe9",
+          "bytesHex": "399e384100007425b840000000eb2e",
+          "disasm": "cmp dword ptr [esi + 0x4138], ebx; je 0x1001dc16; mov eax, 0x40; jmp 0x1001dc26"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\D3DDrv.dll",
+          "fileSha256": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+          "va": "0x1001dc16",
+          "bytesHex": "8b8634410000f7d81bc083e06083c02083c80289452c",
+          "disasm": "mov eax, dword ptr [esi + 0x4134]; neg eax; sbb eax, eax; and eax, 0x60; add eax, 0x20; or eax, 2; mov dword ptr [ebp + 0x2c], eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\D3DDrv.dll",
+          "fileSha256": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+          "va": "0x1001dc64",
+          "bytesHex": "6a408b4d688b018b9098000000",
+          "disasm": "push 0x40; mov ecx, dword ptr [ebp + 0x68]; mov eax, dword ptr [ecx]; mov edx, dword ptr [eax + 0x98]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\D3DDrv.dll",
+          "fileSha256": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+          "va": "0x1001dc8a",
+          "bytesHex": "8b86904700008b0083c0408945788b4d2c518bca8b118b8298000000ffd0508b4d30518b9668470000528b4d788b8690470000508b11ffd2894578",
+          "disasm": "mov eax, dword ptr [esi + 0x4790]; mov eax, dword ptr [eax]; add eax, 0x40; mov dword ptr [ebp + 0x78], eax; mov ecx, dword ptr [ebp + 0x2c]; push ecx; mov ecx, edx; mov edx, dword ptr [ecx]; mov eax, dword ptr [edx + 0x98]; call eax; push eax; mov ecx, dword ptr [ebp + 0x30]; push ecx; mov edx, dword ptr [esi + 0x4768]; push edx; mov ecx, dword ptr [ebp + 0x78]; mov eax, dword ptr [esi + 0x4790]; push eax; mov edx, dword ptr [ecx]; call edx; mov dword ptr [ebp + 0x78], eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\D3DDrv.dll",
+          "fileSha256": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+          "va": "0x1001ed30",
+          "bytesHex": "83e06083c02083c802894550",
+          "disasm": "and eax, 0x60; add eax, 0x20; or eax, 2; mov dword ptr [ebp + 0x50], eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\D3DDrv.dll",
+          "fileSha256": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+          "va": "0x1001ed9b",
+          "bytesHex": "8b8e904700008b0983c140894d54508bca8b118b8298000000ffd0508b4d74518b9668470000528b4d548b8690470000508b11ffd289454c",
+          "disasm": "mov ecx, dword ptr [esi + 0x4790]; mov ecx, dword ptr [ecx]; add ecx, 0x40; mov dword ptr [ebp + 0x54], ecx; push eax; mov ecx, edx; mov edx, dword ptr [ecx]; mov eax, dword ptr [edx + 0x98]; call eax; push eax; mov ecx, dword ptr [ebp + 0x74]; push ecx; mov edx, dword ptr [esi + 0x4768]; push edx; mov ecx, dword ptr [ebp + 0x54]; mov eax, dword ptr [esi + 0x4790]; push eax; mov edx, dword ptr [ecx]; call edx; mov dword ptr [ebp + 0x4c], eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Core.dll",
+          "fileSha256": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+          "va": "0x10102766",
+          "bytesHex": "e9e5570700",
+          "disasm": "jmp 0x10177f50"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Core.dll",
+          "fileSha256": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+          "va": "0x10177f50",
+          "bytesHex": "558bec6aff6880e41b1064a100000000506489250000000083ec0c5356578965f0c745fc00000000c745fcffffffff8b4df464890d000000005f5e5b8be55dc3",
+          "disasm": "push ebp; mov ebp, esp; push -1; push 0x101be480; mov eax, dword ptr fs:[0]; push eax; mov dword ptr fs:[0], esp; sub esp, 0xc; push ebx; push esi; push edi; mov dword ptr [ebp - 0x10], esp; mov dword ptr [ebp - 4], 0; mov dword ptr [ebp - 4], 0xffffffff; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret "
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\control-word.json",
+          "fileSha256": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
+          "rowIndex": 0,
+          "decodedValues": {
+            "kind": "cw17",
+            "when": "drawing, idle",
+            "last": 639,
+            "or": 639,
+            "and": 639,
+            "thread": 10540,
+            "callerThread": 10540,
+            "calls": 44802
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\control-word.json",
+          "fileSha256": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
+          "rowIndex": 1,
+          "decodedValues": {
+            "kind": "cw17",
+            "when": "samples",
+            "last": 639,
+            "or": 639,
+            "and": 639,
+            "thread": 10540,
+            "callerThread": 10540,
+            "calls": 1259
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\control-word.json",
+          "fileSha256": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
+          "rowIndex": 2,
+          "decodedValues": {
+            "kind": "cw17",
+            "when": "samples",
+            "last": 639,
+            "or": 639,
+            "and": 639,
+            "thread": 10540,
+            "callerThread": 10540,
+            "calls": 5263
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\control-word.json",
+          "fileSha256": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
+          "rowIndex": 3,
+          "decodedValues": {
+            "kind": "cw17",
+            "when": "drawing, casts",
+            "last": 639,
+            "or": 639,
+            "and": 639,
+            "thread": 10540,
+            "callerThread": 10540,
+            "calls": 1299646
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\control-word.json",
+          "fileSha256": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
+          "rowIndex": "device",
+          "decodedValues": {
+            "kind": "device17",
+            "renderDevice": "D3DRenderDevice",
+            "call": "IDirect3DDevice9::GetCreationParameters",
+            "result": 0,
+            "adapter": 0,
+            "deviceType": 1,
+            "behaviorFlags": 66
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\control-word.json",
+          "fileSha256": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
+          "rowIndex": "outside",
+          "decodedValues": {
+            "gameThread": 10540,
+            "counts": {
+              "0x27f": 199,
+              "0xe7f": 1
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\blend-samples.json",
+          "fileSha256": "18365fb7a78a8d995e44fc56cdee0c3c604c40d65bb0e7ab67063cba9d61e0f5",
+          "rowIndex": 0,
+          "decodedValues": {
+            "time": 4.5,
+            "key": 4,
+            "alpha": 0.5,
+            "dotStoredOnceBits": "0x3f7fffff",
+            "dotStoredEachStepBits": "0x3f7ffffe",
+            "result": "held",
+            "quatXYZW": [
+              -0.02443285845220089,
+              -0.024881631135940552,
+              -0.7214305996894836,
+              -0.691608190536499
+            ],
+            "quatBits": [
+              "0xbcc8276b",
+              "0xbccbd490",
+              "0xbf38afad",
+              "0xbf310d3c"
+            ],
+            "modelBitsEqual": true
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\blend-samples.json",
+          "fileSha256": "18365fb7a78a8d995e44fc56cdee0c3c604c40d65bb0e7ab67063cba9d61e0f5",
+          "rowIndex": 1,
+          "decodedValues": {
+            "time": 7.5,
+            "key": 7,
+            "alpha": 0.5,
+            "dotStoredOnceBits": "0x3f7fffff",
+            "dotStoredEachStepBits": "0x3f7ffffe",
+            "result": "held",
+            "quatXYZW": [
+              -0.023748990148305893,
+              -0.02553928643465042,
+              -0.7209380269050598,
+              -0.6921213865280151
+            ],
+            "quatBits": [
+              "0xbcc28d3e",
+              "0xbcd137c4",
+              "0xbf388f65",
+              "0xbf312ede"
+            ],
+            "modelBitsEqual": true
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\blend-samples.json",
+          "fileSha256": "18365fb7a78a8d995e44fc56cdee0c3c604c40d65bb0e7ab67063cba9d61e0f5",
+          "rowIndex": 2,
+          "decodedValues": {
+            "time": 22.5,
+            "key": 22,
+            "alpha": 0.5,
+            "dotStoredOnceBits": "0x3f7fffff",
+            "dotStoredEachStepBits": "0x3f7ffffe",
+            "result": "held",
+            "quatXYZW": [
+              -0.02213578298687935,
+              -0.027098700404167175,
+              -0.7206685543060303,
+              -0.6923962235450745
+            ],
+            "quatBits": [
+              "0xbcb5561a",
+              "0xbcddfe18",
+              "0xbf387dbc",
+              "0xbf3140e1"
+            ],
+            "modelBitsEqual": true
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\blend-samples.json",
+          "fileSha256": "18365fb7a78a8d995e44fc56cdee0c3c604c40d65bb0e7ab67063cba9d61e0f5",
+          "rowIndex": 3,
+          "decodedValues": {
+            "time": 24.5,
+            "key": 24,
+            "alpha": 0.5,
+            "dotStoredOnceBits": "0x3f7ffffe",
+            "dotStoredEachStepBits": "0x3f7fffff",
+            "result": "linear",
+            "quatXYZW": [
+              -0.022358134388923645,
+              -0.026888860389590263,
+              -0.7212598323822021,
+              -0.6917812824249268
+            ],
+            "quatBits": [
+              "0xbcb72868",
+              "0xbcdc4607",
+              "0xbf38a47c",
+              "0xbf311894"
+            ],
+            "modelBitsEqual": true
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17\\blend-samples.json",
+          "fileSha256": "18365fb7a78a8d995e44fc56cdee0c3c604c40d65bb0e7ab67063cba9d61e0f5",
+          "rowIndex": 4,
+          "decodedValues": {
+            "time": 76.5,
+            "key": 76,
+            "alpha": 0.5,
+            "dotStoredOnceBits": "0x3f7ffffe",
+            "dotStoredEachStepBits": "0x3f7fffff",
+            "result": "linear",
+            "quatXYZW": [
+              -0.028569016605615616,
+              -0.020970843732357025,
+              -0.7324084043502808,
+              -0.6799426078796387
+            ],
+            "quatBits": [
+              "0xbcea0992",
+              "0xbcabcb0c",
+              "0xbf3b7f1e",
+              "0xbf2e10b8"
+            ],
+            "modelBitsEqual": true
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "Measured on this PC with the viewer. A third party program that is loaded into the client could change the control word; none was active here.",
+    "Where the control word is first set in the process was not traced. The C runtime's default is the same 53 bit."
+  ]
+}
