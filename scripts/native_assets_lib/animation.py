@@ -1,7 +1,7 @@
 import math
 import struct
 from collections import Counter
-from native_catalog.ue2 import Reader, FormatError, animation_layout
+from native_catalog.ue2 import ATTACK_EFF_FRAME_EVIDENCE, Reader, FormatError, animation_layout
 
 GLTF_METRES_PER_NATIVE_UNIT = .01
 
@@ -79,7 +79,7 @@ def add_animations(document, package, item):
         mapping.append((index, joint, candidates[0]))
     output, report = [], []
     for sequence, metadata, motion in zip(animation['sequences'], animation['motionMetadata'], motions):
-        clip = {'name': sequence['name'], 'channels': [], 'samplers': [], 'extras': {'nativeFrames': sequence['numFrames'], 'nativeRate': sequence['rate'], 'nativeDurationSeconds': sequence['sourceDurationSeconds']}}
+        clip = {'name': sequence['name'], 'channels': [], 'samplers': [], 'extras': {'nativeFrames': sequence['numFrames'], 'nativeRate': sequence['rate'], 'nativeDurationSeconds': sequence['sourceDurationSeconds'], 'attackEffFrameStart': sequence['attackEffFrameStart'], 'attackEffFrameEnd': sequence['attackEffFrameEnd']}}
         for mesh_bone, node, animation_bone in mapping:
             track = motion['tracks'][animation_bone]
             for kind, width, keys in [('translation', 3, track['translations']), ('rotation', 4, track['rotations'])]:
@@ -99,6 +99,6 @@ def add_animations(document, package, item):
         if not clip['channels']:
             raise FormatError('Native animation has no mapped channels')
         output.append(clip)
-        report.append({'name': sequence['name'], 'frames': sequence['numFrames'], 'rate': sequence['rate'], 'sourceDurationSeconds': sequence['sourceDurationSeconds'], 'sourceMotionSha256': metadata['sha256'], 'sourceTrackTime': metadata['trackTime'], 'boneIndices': motion['boneIndices'], 'rootSpeed3D': metadata['rootSpeed3D'], 'startBone': metadata['startBone'], 'flags': metadata['flags'], 'auxiliaryRootTrack': motion['rootTrack']})
+        report.append({'name': sequence['name'], 'frames': sequence['numFrames'], 'rate': sequence['rate'], 'attackEffFrameStart': sequence['attackEffFrameStart'], 'attackEffFrameEnd': sequence['attackEffFrameEnd'], 'sourceDurationSeconds': sequence['sourceDurationSeconds'], 'sourceMotionSha256': metadata['sha256'], 'sourceTrackTime': metadata['trackTime'], 'boneIndices': motion['boneIndices'], 'rootSpeed3D': metadata['rootSpeed3D'], 'startBone': metadata['startBone'], 'flags': metadata['flags'], 'auxiliaryRootTrack': motion['rootTrack']})
     document.data['animations'] = output
-    return {'animationSet': animation['object'], 'nativeAnimationLayout': animation_layout(package.summary), 'clips': report, 'boneCount': len(joints), 'boneMapping': [{'meshIndex': mesh, 'animationIndex': native} for mesh, _, native in mapping], 'sourceDuplicateNameCorrections': corrections, 'method': 'original-native-AnalogTrack-keys', 'coordinateTransform': '(x,y,z) -> (.01*x,.01*z,.01*y); quaternion (x,y,z,w) -> (x,z,y,w), root conjugated', 'limitations': ['Auxiliary cutscene RootTrack and RootSpeed3D are preserved as metadata; they are not automatically applied as actor movement.', 'Native source duration is retained in clip extras. No synthetic end or loop-seam keys are inserted. Runtime playback must account for native clip duration.']}
+    return {'animationSet': animation['object'], 'nativeAnimationLayout': animation_layout(package.summary), 'clips': report, 'attackEffFrameSource': dict(ATTACK_EFF_FRAME_EVIDENCE), 'boneCount': len(joints), 'boneMapping': [{'meshIndex': mesh, 'animationIndex': native} for mesh, _, native in mapping], 'sourceDuplicateNameCorrections': corrections, 'method': 'original-native-AnalogTrack-keys', 'coordinateTransform': '(x,y,z) -> (.01*x,.01*z,.01*y); quaternion (x,y,z,w) -> (x,z,y,w), root conjugated', 'limitations': ['Auxiliary cutscene RootTrack and RootSpeed3D are preserved as metadata; they are not automatically applied as actor movement.', 'Native source duration is retained in clip extras. No synthetic end or loop-seam keys are inserted. Runtime playback must account for native clip duration.']}

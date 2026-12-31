@@ -17,6 +17,7 @@ from native_assets_lib.animation import read_track, decode_tracks, add_animation
 from native_assets_lib.rigid import is_root_rigid
 from native_catalog.ue2 import Package, Reader, FormatError
 from reference_client_lock_fixture import lock_client_as_reference_root
+from rigid_skin_gltf_fixture import rigid_skin_gltf_document
 
 
 class PackageTests(unittest.TestCase):
@@ -221,7 +222,7 @@ class TrackTests(unittest.TestCase):
 
     def test_native_positive_x_quarter_turn_maps_gltf_y_toward_positive_z_without_a_w_flip(self):
         q = 2 ** -.5
-        sequence = {'name': 'quarter-turn', 'numFrames': 1, 'rate': 30, 'sourceDurationSeconds': 1/30}
+        sequence = {'name': 'quarter-turn', 'numFrames': 1, 'rate': 30, 'attackEffFrameStart': 0.0, 'attackEffFrameEnd': 0.0, 'sourceDurationSeconds': 1/30}
         metadata = {'trackTime': 1, 'sha256': 'fixture', 'rootSpeed3D': [0, 0, 0], 'startBone': 0, 'flags': 0}
         animation = {'object': 'Fixture.Native', 'bones': [{'name': 'root', 'parentIndex': 0}, {'name': 'head', 'parentIndex': 0}], 'sequences': [sequence], 'motionMetadata': [metadata]}
         class NativeFixture:
@@ -231,7 +232,7 @@ class TrackTests(unittest.TestCase):
         track = lambda rotation: {'rotations': [rotation], 'translations': [(0, 0, 0)], 'times': [0]}
         motion = {'tracks': [track((0, 0, q, q)), track((q, 0, 0, q))], 'boneIndices': [0, 1], 'rootTrack': {}}
         with tempfile.TemporaryDirectory() as directory:
-            document, _ = RigidAttachmentTests().document(Path(directory))
+            document, _ = rigid_skin_gltf_document(Path(directory))
             with patch('native_assets_lib.animation.decode_tracks', return_value=[motion]):
                 add_animations(document, NativeFixture(), {})
             clip = document.data['animations'][0]
@@ -248,7 +249,7 @@ class TrackTests(unittest.TestCase):
             self.assertAlmostEqual(2 * (x*z - w*y), 1, places=6)
 
     def test_every_written_animation_sampler_is_linear_with_one_output_per_key_time(self):
-        sequences = [{'name': name, 'numFrames': 4, 'rate': 30, 'sourceDurationSeconds': 4/30} for name in ('Wait', 'run')]
+        sequences = [{'name': name, 'numFrames': 4, 'rate': 30, 'attackEffFrameStart': 0.0, 'attackEffFrameEnd': 0.0, 'sourceDurationSeconds': 4/30} for name in ('Wait', 'run')]
         metadata = {'trackTime': 4, 'sha256': 'fixture', 'rootSpeed3D': [0, 0, 0], 'startBone': 0, 'flags': 0}
         animation = {'object': 'Fixture.Native', 'bones': [{'name': 'root', 'parentIndex': 0}, {'name': 'head', 'parentIndex': 0}], 'sequences': sequences, 'motionMetadata': [metadata, metadata]}
         class NativeFixture:
@@ -259,7 +260,7 @@ class TrackTests(unittest.TestCase):
         single_key = {'rotations': [(0, 0, 0, 1)], 'translations': [(0, 1, 0)], 'times': []}
         motion = {'tracks': [track, single_key], 'boneIndices': [0, 1], 'rootTrack': {}}
         with tempfile.TemporaryDirectory() as directory:
-            document, _ = RigidAttachmentTests().document(Path(directory))
+            document, _ = rigid_skin_gltf_document(Path(directory))
             with patch('native_assets_lib.animation.decode_tracks', return_value=[motion, motion]):
                 add_animations(document, NativeFixture(), {})
             samplers = [sampler for clip in document.data['animations'] for sampler in clip['samplers']]
@@ -270,25 +271,9 @@ class TrackTests(unittest.TestCase):
 
 
 class RigidAttachmentTests(unittest.TestCase):
-    def document(self, root):
-        payload = struct.pack('<3f', 0, 2, 0) + bytes([0, 0, 0, 0, 255, 0, 0, 0])
-        identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-        head_inverse = list(identity)
-        head_inverse[13] = -1
-        payload += struct.pack('<32f', *(identity + head_inverse))
-        (root / 'rigid.bin').write_bytes(payload)
-        data = {'asset': {'version': '2.0'}, 'buffers': [{'uri': 'rigid.bin', 'byteLength': len(payload)}],
-            'bufferViews': [{'buffer': 0, 'byteOffset': 0, 'byteLength': 12}, {'buffer': 0, 'byteOffset': 12, 'byteLength': 4}, {'buffer': 0, 'byteOffset': 16, 'byteLength': 4}, {'buffer': 0, 'byteOffset': 20, 'byteLength': 128}],
-            'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': 1, 'type': 'VEC3'}, {'bufferView': 1, 'componentType': 5121, 'count': 1, 'type': 'VEC4'}, {'bufferView': 2, 'componentType': 5121, 'count': 1, 'type': 'VEC4', 'normalized': True}, {'bufferView': 3, 'componentType': 5126, 'count': 2, 'type': 'MAT4'}],
-            'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'JOINTS_0': 1, 'WEIGHTS_0': 2}}]}],
-            'nodes': [{'name': 'face', 'mesh': 0, 'skin': 0, 'children': [1]}, {'name': 'root', 'children': [2]}, {'name': 'head', 'translation': [0, 1, 0]}],
-            'skins': [{'joints': [1, 2], 'inverseBindMatrices': 3}], 'scenes': [{'nodes': [0]}]}
-        (root / 'rigid.gltf').write_text(json.dumps(data))
-        return Document(root / 'rigid.gltf'), payload
-
     def test_a_root_only_rigid_skin_is_detected_and_weighted_geometry_is_not(self):
         with tempfile.TemporaryDirectory() as directory:
-            document, _ = self.document(Path(directory))
+            document, _ = rigid_skin_gltf_document(Path(directory))
             self.assertTrue(is_root_rigid(document))
             document.binary[16:20] = bytes([128, 127, 0, 0])
             self.assertFalse(is_root_rigid(document))

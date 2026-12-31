@@ -1,9 +1,3 @@
-"""Bounded UE2 package reader and reviewed 123/28, 123/30 animation layouts.
-
-Format cross-check: UEViewer a0bfb468d42be831b126632fd8a0ae6b3614f981,
-UnMesh2.h FMeshAnimSeq/FMeshAnimNotify and UnAnim2.cpp SerializeLineageMoves.
-Unknown fields are preserved; no native scripts are executed.
-"""
 from collections import Counter
 import hashlib
 import math
@@ -20,6 +14,17 @@ ANIMATION_LAYOUT_EVIDENCE = {
     'sha256': '8557058200be31a6bd133e0a9bbd912b06360475dd10f7fcf085f311eb38dfcb',
     'records': ['FMeshAnimSeq', 'FMeshAnimNotify', 'FLineageUnk4', 'AnalogTrack', 'MotionChunk'],
     'policy': 'UE123 licensee28 and30 share the reviewed Lineage sequence extension (licensee>=27) and uncompressed AnalogTrack layout; other versions remain rejected.',
+}
+ATTACK_EFF_FRAME_EVIDENCE = {
+    'request': 'RW-10 question 0',
+    'delivery': 'rea-deliveries/20261231-attack-projectile-rw10/q0.json',
+    'deliverySha256': '925c3f07d08c8e8c500aa7d5fd73d5c8b8d7c306dc38a9ac2bf7f6add87a9ae2',
+    'manifestSha256': '151e1fa9f90aeee481e6ce6464e68123c3bafb4c552994246562d10d8034cff7',
+    'engineDllSha256': '4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08',
+    'serializer': 'FMeshAnimSeq << 0x105e6500 reads float +0x2c then float +0x30 right after the rate +0x18',
+    'readers': 'GetAttackEffFrame 0x1061fca0 returns +0x2c and GetAttackEndEffFrame 0x1061fce0 returns +0x30, each divided by numFrames +0x14',
+    'unit': 'key frames',
+    'zeroValue': 'BowAttackProcess and ThrowAttackProcess then take the AttackPreShot (start) or AttackShot (end) notify time',
 }
 
 
@@ -251,7 +256,10 @@ class Package:
             if frames < 0 or not math.isfinite(rate) or rate <= 0:
                 raise FormatError('Invalid animation frame count/rate')
             extra_start = reader.position
-            unknown_ints = [reader.number('i') for _ in range(3)]
+            attack_eff_frame_start, attack_eff_frame_end = reader.number('f'), reader.number('f')
+            if not (math.isfinite(attack_eff_frame_start) and math.isfinite(attack_eff_frame_end)):
+                raise FormatError('Non-finite attack effect frame')
+            unknown_ints = [reader.number('i')]
             unknown_object = reader.compact()
             self.object_name(unknown_object)
             unknown_ints += [reader.number('i') for _ in range(2)]
@@ -264,7 +272,8 @@ class Package:
             unknown_ints += [reader.number('i') for _ in range(2)]
             last_pairs = [[reader.number('i'), reader.number('i')] for _ in range(reader.count(100000))]
             sequences.append({'name': name, 'groups': groups, 'startFrame': start_frame, 'numFrames': frames,
-                'rate': rate, 'sourceDurationSeconds': frames / rate, 'events': events, 'offset': offset,
+                'rate': rate, 'attackEffFrameStart': attack_eff_frame_start, 'attackEffFrameEnd': attack_eff_frame_end,
+                'sourceDurationSeconds': frames / rate, 'events': events, 'offset': offset,
                 'lineageFields': {'uninterpretedFloat': unknown_float, 'integers': unknown_ints,
                     'objectIndex': unknown_object, 'byte': unknown_byte, 'pairsA': first_pairs,
                     'nested': nested, 'pairsB': last_pairs, 'rawHex': self.data[extra_start:reader.position].hex()}})
@@ -335,7 +344,6 @@ class Package:
 
 
 def read_package_index(path):
-    """Return source-qualified objects without interpreting asset payloads or executing scripts."""
     from pathlib import Path
     path = Path(path)
     package = Package(path.read_bytes(), path.name)
