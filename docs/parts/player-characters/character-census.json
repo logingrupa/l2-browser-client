@@ -1,7 +1,7 @@
 {
  "animationFamilies": {
   "path": "recipes/actors/character-animation-families.json",
-  "sha256": "f06b7902164d84366b7f616154eef7cb2eb06b55ed12dbc09a4445d739243496"
+  "sha256": "d44e52c077023cda3004dca1bc166238c5435e76d8c72a28fb07532bb18374db"
  },
  "chargrpSourceSha256": "2bb52de25ef3558f51e458c0095efcd9c509dfd5b5695a269f268b5f235fbc0f",
  "classJoin": {
