@@ -116,7 +116,8 @@ class PresentationFormatTests(unittest.TestCase):
         for version in (28, 30):
             self.assertEqual(animation_layout({'version': 123, 'licenseeVersion': version})['licenseeVersion'], version)
         for version, licensee in ((123, 27), (123, 29), (123, 31), (118, 0), (120, 28)):
-            with self.subTest(version=version, licensee=licensee), self.assertRaises(FormatError):
+            with self.subTest(version=version, licensee=licensee), self.assertRaisesRegex(
+                    FormatError, f'^animation-track-layout-unported:{version}/{licensee}$'):
                 animation_layout({'version': version, 'licenseeVersion': licensee})
 
     def test_mtx_retains_independent_mesh_and_texture_counts(self):

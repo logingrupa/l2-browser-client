@@ -15,7 +15,7 @@ class FormatError(ValueError):
 def animation_layout(package_summary):
     version = (package_summary['version'], package_summary['licenseeVersion'])
     if version not in REVIEWED_MOTION_LAYOUT_VERSIONS:
-        raise FormatError('Native animation/notify adapter supports reviewed UE2 123/28 and 123/30 only')
+        raise FormatError(f'animation-track-layout-unported:{version[0]}/{version[1]}')
     return {'packageVersion': version[0], 'licenseeVersion': version[1], 'evidence': dict(ANIMATION_LAYOUT_EVIDENCE)}
 
 

@@ -3,7 +3,15 @@ ANIMATION_LAYOUT_EVIDENCE = {
     'file': 'Unreal/UnrealMesh/UnMesh2.h',
     'sha256': '8557058200be31a6bd133e0a9bbd912b06360475dd10f7fcf085f311eb38dfcb',
     'records': ['FMeshAnimSeq', 'FMeshAnimNotify', 'FLineageUnk4', 'AnalogTrack', 'MotionChunk'],
-    'policy': 'UE123 licensee28 and30 share the reviewed Lineage sequence extension (licensee>=27) and uncompressed AnalogTrack layout; other versions remain rejected.',
+    'policy': ('Sequence records decode for UE123 licensee version 0 (ending at the rate) and licensee version 27 and later '
+               '(with the Lineage extension); every other licensee version is refused as animation-licensee-unsupported:<version>/<licensee>. '
+               'Motion tracks are served only for UE123 licensee 28 and 30, whose uncompressed AnalogTrack layout behind skip offsets is reviewed; '
+               'every other version is refused as the named gap animation-track-layout-unported:<version>/<licensee>.'),
+    'licenseeVersionZeroMotionWalk': ('No REA source. Licensee version 0 movement data is read as consecutive MotionChunk records, '
+                                      'each a 24-byte header then the AnalogTrack body, with no file position before the movement data '
+                                      'and no per-chunk skip offset. It is accepted only as structural evidence that the decoder enforces '
+                                      'for every set: the sequence count equals the chunk count and the records consume the export exactly. '
+                                      'On E:/Lineage2-client all 16 improved_model_npc_01 sets (230 sequences) pass both checks.'),
 }
 ATTACK_EFF_FRAME_EVIDENCE = {
     'request': 'RW-10 question 0',
@@ -18,8 +26,12 @@ ATTACK_EFF_FRAME_EVIDENCE = {
     'licenseeVersionRequest': 'RW-10b question 0',
     'licenseeVersionDelivery': 'rea-deliveries/20261231-attack-projectile-rw10b/q0.json',
     'licenseeVersionDeliverySha256': '54e82d2dc58c7e7c4492680216ae1f099c6069b8eeea813fd3688a0361a3805f',
-    'licenseeVersionManifestSha256': '90d1f86d3da760a606051489bf27b22a199ffb4013ecfd527b23db73f0d5c4d7',
-    'storingLicenseeVersions': 'FMeshAnimSeq << 0x105e6500 stores both floats and the Lineage extension for licensee version 27 and later; licensee version 0 ends the record at the rate',
+    'licenseeVersionManifestSha256': '0951f83117ae4c7165dc52abcc6f72bce287e13d7ea39a84e7730908cff44c02',
+    'storingLicenseeVersions': ('FMeshAnimSeq << 0x105e6500 reads, after the rate, float +0x2c, float +0x30, float +0x34, object +0x38, '
+                                'int +0x3c and int +0x40 for licensee version 26 and later, and the +0x44 extension (byte, 8-byte pairs, '
+                                'nested pairs, two ints, 8-byte pairs) only for licensee version later than 26; licensee version 0 ends the record at the rate'),
+    'licenseeVersion26': ('Refused by name as animation-licensee-unsupported:123/26: the claim gives no +0x44 layout for licensee version 26, '
+                          'and no E:/Lineage2-client package has licensee version 26'),
     'absentValue': 'Licensee version 0 clips carry no value: constructor 0x106e5640 leaves +0x2c and +0x30 at 0, so the notify times apply',
 }
 ATTACK_EFF_FRAME_FIELDS = ('attackEffFrameStart', 'attackEffFrameEnd')

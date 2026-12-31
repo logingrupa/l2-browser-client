@@ -10,11 +10,11 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from native_assets_lib.animation import add_animations, stored_attack_eff_frames
-from native_catalog.mesh_animation_evidence import ATTACK_EFF_FRAME_EVIDENCE, ATTACK_EFF_FRAME_FIELDS
+from native_catalog.mesh_animation_evidence import ANIMATION_LAYOUT_EVIDENCE, ATTACK_EFF_FRAME_EVIDENCE, ATTACK_EFF_FRAME_FIELDS
 from native_catalog.skeletal import SkeletalReader
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, decode_table
-from native_catalog.ue2 import FormatError, Package
+from native_catalog.ue2 import FormatError, Package, animation_layout
 from rigid_skin_gltf_fixture import rigid_skin_gltf_document
 from ue2_package_fixture import compact, package_bytes
 
@@ -23,6 +23,15 @@ REA_ATTACK_FRAMES_PATH = ROOT / 'tests/fixtures/attack-projectile-rw10b/attack-f
 REA_ATTACK_FRAMES_MANIFEST_SHA256 = '4f9a50ce83deaf148b297e2b90d50b4b759be2a2391579774bbf6f1d560cf10d'
 LINEAGE_EXTENSION_LICENSEE_VERSION = 28
 RATE_ENDED_LICENSEE_VERSION = 0
+TRACK_LAYOUT_UNPORTED_LICENSEE_VERSIONS = (RATE_ENDED_LICENSEE_VERSION, 31)
+TRACK_LAYOUT_UNPORTED_PACKAGES = {
+    'improved_model_npc_01.ukx': {'licenseeVersion': 0, 'sets': 16, 'sequences': 230,
+                                  'sequenceListSha256': 'a754fa7d7a03a750806e99c309182d3e2222895e5346ea8bd068389ee879bc39'},
+    'LineageMonsters3.ukx': {'licenseeVersion': 31, 'sets': 78, 'sequences': 757,
+                             'sequenceListSha256': '54a022570c03e9a7310a15cef26fb98a21d58a594faea53e4025fd349b67380e'},
+}
+REVIEWED_TRACK_LAYOUT_SEQUENCE_COUNTS = {28: 4099, 30: 1777}
+EARLIER_CENSUS_TRACK_DECODABLE_SEQUENCES = 5876
 SYNTHETIC_BONE_NAMES = ('root', 'head')
 SYNTHETIC_SEQUENCES = (('atk01', 12, 3.5, 9.25), ('atkwait', 8, 0.0, 0.0))
 SEQUENCE_INTEGER_AFTER_END_FRAME = 7
@@ -121,6 +130,20 @@ class SyntheticSequenceAttackEffFrameTests(unittest.TestCase):
         with self.assertRaisesRegex(FormatError, 'animation-licensee-unsupported:123/26'):
             package.animation(item)
 
+    def test_sequences_of_a_version_without_a_reviewed_track_layout_decode_but_its_tracks_are_a_named_gap(self):
+        for licensee_version in TRACK_LAYOUT_UNPORTED_LICENSEE_VERSIONS:
+            with self.subTest(licensee_version=licensee_version):
+                package, item = synthetic_animation_package(SYNTHETIC_SEQUENCES, licensee_version)
+                self.assertEqual([sequence['name'] for sequence in package.animation(item)['sequences']], ['atk01', 'atkwait'])
+                gap = f'^animation-track-layout-unported:123/{licensee_version}$'
+                with tempfile.TemporaryDirectory() as directory:
+                    document, _ = rigid_skin_gltf_document(Path(directory))
+                    with self.assertRaisesRegex(FormatError, gap):
+                        add_animations(document, package, item)
+                with self.assertRaisesRegex(FormatError, gap):
+                    package.notification_sidecar()
+        self.assertIn('animation-track-layout-unported:<version>/<licensee>', ANIMATION_LAYOUT_EVIDENCE['policy'])
+
     def test_a_non_finite_attack_eff_frame_is_refused(self):
         package, item = synthetic_animation_package((('atk01', 12, float('nan'), 9.25),))
         with self.assertRaisesRegex(FormatError, 'Non-finite attack effect frame'):
@@ -183,12 +206,20 @@ class ConversionClientAttackEffFrameTests(unittest.TestCase):
         self.assertEqual((sequence['numFrames'], sequence['attackEffFrameStart'], sequence['attackEffFrameEnd']), (55, 0.0, 0.0))
 
 
-def decoded_client_animation_sets():
-    animation_sets = []
+def decoded_client_animation_packages():
+    animation_packages = []
     for package_path in sorted((CONVERSION_CLIENT_ROOT / 'animations').glob('*.ukx')):
         package = Package(package_path.read_bytes(), package_path.name)
-        animation_sets += [package.animation(item) for item in package.exports if item['className'] == 'MeshAnimation']
-    return animation_sets
+        animation_sets = [package.animation(item) for item in package.exports if item['className'] == 'MeshAnimation']
+        if animation_sets:
+            animation_packages.append({'filename': package_path.name, 'summary': package.summary, 'animationSets': animation_sets})
+    return animation_packages
+
+
+def sequence_list_sha256(animation_sets):
+    rows = sorted(f"{animation['object']}|{sequence['name']}|{sequence['numFrames']}"
+                  for animation in animation_sets for sequence in animation['sequences'])
+    return hashlib.sha256('\n'.join(rows).encode('utf-8')).hexdigest()
 
 
 @unittest.skipUnless(CONVERSION_CLIENT_ROOT.is_dir(), 'needs the conversion client E:/Lineage2-client')
@@ -199,7 +230,8 @@ class ConversionClientAttackEffFrameCensusTests(unittest.TestCase):
         if hashlib.sha256(attack_frames_bytes).hexdigest() != REA_ATTACK_FRAMES_MANIFEST_SHA256:
             raise AssertionError(f'{REA_ATTACK_FRAMES_PATH} differs from the RW-10b delivery manifest')
         cls.rea_attack_frames = json.loads(attack_frames_bytes)
-        cls.animation_sets = decoded_client_animation_sets()
+        cls.animation_packages = decoded_client_animation_packages()
+        cls.animation_sets = [animation for package in cls.animation_packages for animation in package['animationSets']]
 
     def test_every_client_animation_set_decodes_and_the_stored_sets_match_rea(self):
         stored_sets = [animation for animation in self.animation_sets
@@ -227,6 +259,28 @@ class ConversionClientAttackEffFrameCensusTests(unittest.TestCase):
             if animation['object'] in absent_sets:
                 self.assertEqual(len(animation['sequences']), len(animation['motionMetadata']))
                 self.assertTrue(animation['sequences'])
+
+    def test_the_757_sequences_the_earlier_census_could_not_decode_are_exactly_the_lineagemonsters3_sets(self):
+        unported = {}
+        reviewed_sequence_counts = {}
+        for package in self.animation_packages:
+            licensee_version = package['summary']['licenseeVersion']
+            sequence_count = sum(len(animation['sequences']) for animation in package['animationSets'])
+            try:
+                animation_layout(package['summary'])
+            except FormatError as error:
+                self.assertEqual(str(error), f'animation-track-layout-unported:123/{licensee_version}')
+                unported[package['filename']] = {'licenseeVersion': licensee_version, 'sets': len(package['animationSets']),
+                                                 'sequences': sequence_count,
+                                                 'sequenceListSha256': sequence_list_sha256(package['animationSets'])}
+                continue
+            reviewed_sequence_counts[licensee_version] = reviewed_sequence_counts.get(licensee_version, 0) + sequence_count
+        self.assertEqual(unported, TRACK_LAYOUT_UNPORTED_PACKAGES)
+        self.assertEqual(reviewed_sequence_counts, REVIEWED_TRACK_LAYOUT_SEQUENCE_COUNTS)
+        self.assertEqual(sum(reviewed_sequence_counts.values()), EARLIER_CENSUS_TRACK_DECODABLE_SEQUENCES)
+        self.assertEqual(self.rea_attack_frames['sequencesRead'] - EARLIER_CENSUS_TRACK_DECODABLE_SEQUENCES,
+                         unported['LineageMonsters3.ukx']['sequences'])
+        self.assertEqual(len(self.rea_attack_frames['setsWithoutTheseFields']), unported['improved_model_npc_01.ukx']['sets'])
 
 
 if __name__ == '__main__':
