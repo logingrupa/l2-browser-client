@@ -12,8 +12,11 @@ from actors.skill_binding_table import (SKILL_BINDING_ANOMALY_FIELDS, SKILL_BIND
                                         skill_binding_census, skill_binding_gap_rows, skill_bindings_by_visual_root,
                                         visual_roots_in_first_key_order)
 from actors.skill_effect_conversion import (MAXIMUM_SKILL_ROOT_CLASS_CLOSURE, TOOL_IDENTITY_FILES, class_limit_reason, skill_effect_component_id,
-                                            skill_root_bundle_id, unbound_simulated_component_reason)
+                                            skill_root_bundle_id)
+from actors.staged_effect_manifests import unbound_simulated_component_reason
 import native_effect_bundle
+import native_effect_recipe
+import native_effect_source_selection
 from native_assets_lib import class_default_inheritance, emitter_classes, object_property_values
 from native_assets_lib.class_default_inheritance import MAX_CLASSES
 from native_assets_lib.emitter_classes import CONVERTED_EMITTER_CLASSES, read_simulated_emitter_classes
@@ -199,7 +202,8 @@ class EmitterClassTests(unittest.TestCase):
 
 class ToolIdentityFileTests(unittest.TestCase):
     def test_the_tool_identity_covers_every_module_the_effect_bundle_runs_its_class_and_emitter_reads_from(self):
-        modules = (native_effect_bundle, class_default_inheritance, object_property_values, emitter_classes)
+        modules = (native_effect_bundle, native_effect_recipe, native_effect_source_selection, class_default_inheritance, object_property_values,
+                   emitter_classes)
         self.assertLessEqual({Path(module.__file__).resolve().relative_to(REPOSITORY_ROOT).as_posix() for module in modules}, set(TOOL_IDENTITY_FILES))
 
 

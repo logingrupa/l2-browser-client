@@ -13,7 +13,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 sys.path.insert(0, str(REPOSITORY_ROOT / 'tests' / 'pipeline'))
 
-from actors import npc_conversion
+from actors import npc_conversion, npc_model_clip_names
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND
 from actors.npc_family_clip_resolution import clip_names_file_bytes
 from native_store.catalog_writer import add_store_file, read_store_catalog
@@ -68,16 +68,17 @@ class ConvertNpcGapTests(unittest.TestCase):
     def lane_reasons(self):
         return {(row['key'], row['step']): row['reason'] for row in read_gap_rows(self.project_root, 'actors')}
 
-    def convert_convertible_model(self, run, archive_bytes):
+    def convert_convertible_model(self, run, archive_bytes, native_sequence_names=SYNTHETIC_CLIP_NAMES):
         converted_archive = self.project_root / 'converted.l2asset'
         converted_archive.write_bytes(archive_bytes)
-        self.converter.package.return_value = (None, SimpleNamespace(package_name='LineageMonsters'))
+        native_animation = {'sequences': [{'name': name} for name in native_sequence_names]}
+        self.converter.package.return_value = (None, SimpleNamespace(package_name='LineageMonsters', animation=lambda export: native_animation))
         self.converter.convert.return_value = {'file': converted_archive, 'cacheHit': False}
-        with patch.object(npc_conversion, 'serialized_animation_reference', return_value='LineageMonsters.synthetic_anim'):
+        with patch.object(npc_model_clip_names, 'serialized_animation_reference', return_value='LineageMonsters.synthetic_anim'):
             return run.convert_model('npc:1', self.npcgrp['data']['npc'][0])
 
     def seal_convertible_model(self, clip_names=SYNTHETIC_CLIP_NAMES):
-        return self.convert_convertible_model(self.conversion_run(), converted_model_archive(converted_model_glb([True], clip_names)))
+        return self.convert_convertible_model(self.conversion_run(), converted_model_archive(converted_model_glb([True], clip_names)), clip_names)
 
     def test_a_census_gap_row_is_copied_and_sealed_without_any_converter_call_and_skipped_on_rerun(self):
         self.assertEqual([(outcome['status'], outcome['reason'], outcome['cacheHit']) for outcome in self.run_npc(2)],
@@ -153,13 +154,14 @@ class ConvertNpcGapTests(unittest.TestCase):
 
     def test_a_model_without_clips_seals_an_empty_clip_names_file(self):
         run, unit_key = self.conversion_run(), model_catalog_id_of(self.convertible_selection)
-        self.assertEqual(self.convert_convertible_model(run, converted_model_archive(converted_model_glb([True])))['status'], 'pass')
+        self.assertEqual(self.convert_convertible_model(run, converted_model_archive(converted_model_glb([True])), ())['status'], 'pass')
         self.assertEqual(json.loads((run.model_ledger.unit_step_directory(unit_key) / 'clip-names.json').read_bytes()), [])
 
     def test_a_model_archive_whose_clips_cannot_be_read_is_a_sealed_gap_of_that_model_unit_only(self):
         run, unit_key = self.conversion_run(), model_catalog_id_of(self.convertible_selection)
         unreadable_archives = {'not a zip': b'synthetic converted archive',
-                               'duplicate clip names': converted_model_archive(converted_model_glb([True], ('synthetic_run', 'synthetic_run')))}
+                               'duplicate clip names': converted_model_archive(converted_model_glb([True], ('synthetic_run', 'synthetic_run'))),
+                               'clips other than the native sequences': converted_model_archive(converted_model_glb([True], ('synthetic_run', 'synthetic_walk')))}
         for label, archive_bytes in unreadable_archives.items():
             with self.subTest(label=label):
                 shutil.rmtree(run.model_ledger.unit_step_directory(unit_key), ignore_errors=True)

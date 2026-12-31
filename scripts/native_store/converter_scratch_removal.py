@@ -6,7 +6,8 @@ from pathlib import Path
 import re
 from typing import NamedTuple
 
-from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP, SOURCE_BUNDLE_FOLDER
+from actors.skill_bundle_step_names import (SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP, SOURCE_BUNDLE_FOLDER,
+                                            WEAPON_EFFECT_CLASS_STEP)
 from native_store.interprocess_lock import LANE_WORK_FOLDER_NAME
 from native_store.lane_sharing_candidates import CONVERTER_INDEX_FOLDER_NAME, UNIT_FOLDER_NAME_SEPARATOR, directory_entries, lane_converter_folders
 from native_store.scratch_folder_removal import REMOVING_SCRATCH_FOLDER_SUFFIX, folder_under_its_removing_name, remove_scratch_folder
@@ -15,7 +16,8 @@ from native_store.unit_ledger import RUNNING_MARKER_NAME, SEAL_RECORD_NAME
 
 CONVERTER_SCRATCH_FOLDER_NAME = '.work'
 BUNDLE_SCRATCH_FOLDER_NAMES = (CONVERTER_SCRATCH_FOLDER_NAME, CONVERTER_SCRATCH_FOLDER_NAME + REMOVING_SCRATCH_FOLDER_SUFFIX)
-STEPS_WHOSE_SEALED_UNITS_NEVER_READ_THEIR_BUNDLE_SCRATCH = (SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP)
+STEPS_WHOSE_SEALED_UNITS_NEVER_READ_THEIR_BUNDLE_SCRATCH = (SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP,
+                                                            WEAPON_EFFECT_CLASS_STEP)
 CONVERTER_CONTENT_FOLDER_NAME_PATTERN = re.compile(r'[0-9a-f]{64}')
 INDEX_RECORD_CONTENT_FOLDER_FIELD = 'directory'
 

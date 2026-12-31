@@ -1,0 +1,91 @@
+{
+  "classes": [
+    {
+      "class": "lineageeffect.NArrow",
+      "package": "system/lineageeffect.u",
+      "packageSha256": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a",
+      "superClass": "Engine.NProjectile",
+      "values": [
+        {
+          "class": "lineageeffect.NArrow",
+          "field": "Speed",
+          "package": "system/lineageeffect.u",
+          "packageSha256": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a",
+          "provenance": "authored",
+          "value": 1500.0
+        },
+        {
+          "class": "lineageeffect.NArrow",
+          "field": "AccSpeed",
+          "package": "system/lineageeffect.u",
+          "packageSha256": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a",
+          "provenance": "authored",
+          "value": 3000.0
+        },
+        {
+          "class": "Engine.NProjectile",
+          "field": "LifeSpan",
+          "package": "system/Engine.u",
+          "packageSha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+          "provenance": "class-default",
+          "value": 100.0
+        }
+      ]
+    },
+    {
+      "class": "lineageeffect.NSpear",
+      "package": "system/lineageeffect.u",
+      "packageSha256": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a",
+      "superClass": "Engine.NProjectile",
+      "values": [
+        {
+          "class": "lineageeffect.NSpear",
+          "field": "Speed",
+          "package": "system/lineageeffect.u",
+          "packageSha256": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a",
+          "provenance": "authored",
+          "value": 1500.0
+        },
+        {
+          "class": "lineageeffect.NSpear",
+          "field": "AccSpeed",
+          "package": "system/lineageeffect.u",
+          "packageSha256": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a",
+          "provenance": "authored",
+          "value": 3000.0
+        },
+        {
+          "class": "Engine.NProjectile",
+          "field": "LifeSpan",
+          "package": "system/Engine.u",
+          "packageSha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+          "provenance": "class-default",
+          "value": 100.0
+        }
+      ]
+    }
+  ],
+  "fields": [
+    "Speed",
+    "AccSpeed",
+    "LifeSpan"
+  ],
+  "kind": "projectile-class-defaults",
+  "schemaVersion": 2,
+  "verification": {
+    "answer": {
+      "claim": "RW10b-7",
+      "delivery": "rea-deliveries/20261231-attack-projectile-rw10b/q7.json",
+      "manifest": {
+        "files": 48,
+        "path": "rea-deliveries/20261231-attack-projectile-rw10b/manifest.json",
+        "sha256": "0951f83117ae4c7165dc52abcc6f72bce287e13d7ea39a84e7730908cff44c02"
+      },
+      "request": "RW-10b question 7",
+      "sha256": "0df8137068a4ef6cce60b12242770611e6f784725e20d625cd21811ca10a1090",
+      "unresolved": [
+        "The 16, 2 and 0.1 s were seen live in RW-10 (q4 and q5). The 0.01 s for a shield block with soulshot, the DrawType test and the missing attacker were read in code only."
+      ]
+    }
+  }
+}

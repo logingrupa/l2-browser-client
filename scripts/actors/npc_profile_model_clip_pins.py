@@ -12,6 +12,11 @@ def recipe_with_model_clip_names(recipe, clip_names_files_by_model_catalog_id):
                                                for model_catalog_id in model_catalog_ids}}
 
 
+def recipe_of_resolvable_profiles(recipe, resolvable_npc_ids, clip_names_files_by_model_catalog_id):
+    return recipe_with_model_clip_names({**recipe, 'profiles': [profile for profile in recipe['profiles'] if profile['npcId'] in resolvable_npc_ids]},
+                                        clip_names_files_by_model_catalog_id)
+
+
 def model_clip_names_of_files(recipe, clip_names_files_by_model_catalog_id):
     pinned_sha256s = recipe.get(MODEL_CLIP_NAMES_FIELD, {})
     if set(clip_names_files_by_model_catalog_id) != set(pinned_sha256s):

@@ -13,7 +13,10 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import replace_file
 from native_store.store_paths import REPOSITORY_ROOT, require_converter_output, require_lane_write_outside_real_lane_stores
 
-CLASS_DEFAULT_PROVENANCES = ('authored', 'class-default', 'ue-zero')
+AUTHORED_PROVENANCE = 'authored'
+CLASS_DEFAULT_PROVENANCE = 'class-default'
+UE_ZERO_PROVENANCE = 'ue-zero'
+CLASS_DEFAULT_PROVENANCES = (AUTHORED_PROVENANCE, CLASS_DEFAULT_PROVENANCE, UE_ZERO_PROVENANCE)
 CLASS_DEFAULT_CACHE_FOLDER_NAME = 'class-defaults'
 CLASS_DEFAULT_CACHE_SCHEMA_VERSION = 2
 CLASS_DEFAULT_CACHE_FIELDS = ('declaredFields', 'enums', 'identity', 'parserSha256', 'properties', 'schemaVersion', 'scriptSha256')
@@ -279,11 +282,11 @@ def class_default_value(field, chain):
         for _, descendant_value in reversed(setters[:-1]):
             value = inherited_value(value, descendant_value)
         nearest_setter = setters[0][0]
-        provenance = 'authored' if nearest_setter is chain[0] else 'class-default'
+        provenance = AUTHORED_PROVENANCE if nearest_setter is chain[0] else CLASS_DEFAULT_PROVENANCE
         return ClassDefaultValue(field, value, provenance, nearest_setter['identity']['object'])
     if declaring_position is None:
         raise ClassDefaultError(f'{field} is not declared by the class chain of {chain[0]["identity"]["object"]}')
-    return ClassDefaultValue(field, None, 'ue-zero', chain[declaring_position]['identity']['object'])
+    return ClassDefaultValue(field, None, UE_ZERO_PROVENANCE, chain[declaring_position]['identity']['object'])
 
 
 def enum_members_of_type(declared_type, chain):

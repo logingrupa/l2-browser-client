@@ -2,11 +2,12 @@ import unittest
 from unittest.mock import patch
 
 from test_dry_run_client_name_load import write_sealed_receipt
-from support.npc_batch_fixture import NpcBatchFixture, directory_snapshot
+from support.npc_batch_fixture import SYNTHETIC_TOOL_PINS, NpcBatchFixture, directory_snapshot, synthetic_manifest_byte_test
 
-from actors import convert_actors
+from actors import convert_actors, npc_conversion, npc_profile_manifest_measure
 from actors.actor_unit_inventory import NPC_MODEL_UNIT_KIND, conversion_unit_key
 from actors.npc_batch import pack_unit_key
+from actors.npc_profile_manifest_byte_test import MANIFEST_BYTES_MEASURED_STATUS, MANIFEST_BYTES_PENDING_UNSEALED_MODELS_STATUS
 from actors.npc_requests import NPC_NAME_EMPTY_REASON
 from native_store.dry_run_profile_pack_joins import (ALREADY_IN_PACK_RECIPE_CONDITION, MEMBER_MODEL_UNIT_UNSEALED_CONDITION_PREFIX,
                                                      NOT_IN_PLAN_PACK_CONDITION, NOT_SCHEDULED_IN_BATCH_PLAN_REASON,
@@ -51,8 +52,8 @@ class DryRunProfilePackJoinTests(NpcBatchFixture):
         beta, alpha = profile_pack_join_reports(run, plan, [20, 11], self.model_report(self.beta_unit_key))
         plan_pack_key = pack_unit_key(plan.packs[0].pack_id)
         self.assertNotEqual(plan_pack_key, STALE_PACK_UNIT_KEY)
-        self.assertEqual(beta, {'npcId': 20, 'modelUnit': self.beta_unit_key, 'pack': plan_pack_key, 'noPackReason': None, 'packSealed': True,
-                                'inPackRecipe': False, 'joinsPackWhenModelConverts': True, 'unmetJoinConditions': [],
+        self.assertEqual(beta, {'npcId': 20, 'modelUnit': self.beta_unit_key, 'pack': plan_pack_key, 'noPackReason': None,
+                                'packManifestByteStatus': MANIFEST_BYTES_MEASURED_STATUS, 'packIdFinal': True, 'packSealed': True, 'inPackRecipe': False, 'joinsPackWhenModelConverts': True, 'unmetJoinConditions': [],
                                 'profileMigrationCaveat': PROFILE_MIGRATION_CAVEAT})
         self.assertEqual((alpha['pack'], alpha['inPackRecipe'], alpha['joinsPackWhenModelConverts'], alpha['unmetJoinConditions']),
                          (plan_pack_key, True, False, [ALREADY_IN_PACK_RECIPE_CONDITION, NOT_THE_REPORTED_MODEL_UNIT_CONDITION]))
@@ -62,8 +63,10 @@ class DryRunProfilePackJoinTests(NpcBatchFixture):
         run, plan = self.run_and_plan()
         self.seal_model_units(run, plan, {self.alpha_unit_key, self.beta_unit_key, self.gamma_unit_key})
         gamma, unknown = profile_pack_join_reports(run, plan, [30, 99], self.model_report(self.gamma_unit_key))
-        self.assertEqual({key: gamma[key] for key in ('modelUnit', 'pack', 'noPackReason', 'joinsPackWhenModelConverts', 'unmetJoinConditions')},
-                         {'modelUnit': self.gamma_unit_key, 'pack': None, 'noPackReason': NPC_NAME_EMPTY_REASON,
+        self.assertEqual({key: gamma[key] for key in ('modelUnit', 'pack', 'noPackReason', 'packManifestByteStatus', 'packIdFinal',
+                                                      'joinsPackWhenModelConverts', 'unmetJoinConditions')},
+                         {'modelUnit': self.gamma_unit_key, 'pack': None, 'noPackReason': NPC_NAME_EMPTY_REASON, 'packManifestByteStatus': None,
+                          'packIdFinal': False,
                           'joinsPackWhenModelConverts': False, 'unmetJoinConditions': [NOT_IN_PLAN_PACK_CONDITION]})
         self.assertEqual((unknown['modelUnit'], unknown['pack'], unknown['noPackReason'], unknown['inPackRecipe']),
                          (None, None, NOT_SCHEDULED_IN_BATCH_PLAN_REASON, False))
@@ -74,6 +77,20 @@ class DryRunProfilePackJoinTests(NpcBatchFixture):
         [beta] = profile_pack_join_reports(run, plan, [20], self.model_report(self.beta_unit_key))
         self.assertEqual((beta['packSealed'], beta['inPackRecipe'], beta['joinsPackWhenModelConverts'], beta['unmetJoinConditions']),
                          (False, False, False, [MEMBER_MODEL_UNIT_UNSEALED_CONDITION_PREFIX + self.gamma_unit_key]))
+
+    def test_a_pack_whose_byte_test_waits_for_unsealed_models_reports_its_pending_status_and_a_pack_id_that_is_not_final(self):
+        run = npc_conversion.NpcConversionRun(self.project_root, self.client_access, self.converter, self.work_root,
+                                              lane_store_root(self.project_root, 'actors'), lambda: SYNTHETIC_TOOL_PINS)
+        with patch.object(convert_actors, 'SourcePackages'), patch.object(convert_actors, 'NpcSourceIdentities', return_value=self.source_identities()), \
+                patch.object(npc_profile_manifest_measure, 'unwritten_npc_profile_manifest_bytes', return_value=b'x'):
+            plan_of_sealed_models = convert_actors.npc_batch_planner(run)
+            pending_plan = plan_of_sealed_models()
+            self.seal_model_units(run, pending_plan, {self.alpha_unit_key})
+            [pending] = profile_pack_join_reports(run, plan_of_sealed_models(), [20], self.model_report(self.beta_unit_key))
+            self.seal_model_units(run, pending_plan, {self.beta_unit_key, self.gamma_unit_key})
+            [measured] = profile_pack_join_reports(run, plan_of_sealed_models(), [20], self.model_report(self.beta_unit_key))
+        self.assertEqual((pending['packManifestByteStatus'], pending['packIdFinal']), (MANIFEST_BYTES_PENDING_UNSEALED_MODELS_STATUS, False))
+        self.assertEqual((measured['packManifestByteStatus'], measured['packIdFinal']), (MANIFEST_BYTES_MEASURED_STATUS, True))
 
     def test_a_reported_model_with_unresolved_materials_is_an_unmet_join_condition(self):
         run, plan = self.run_and_plan()
@@ -88,21 +105,25 @@ class DryRunProfilePackJoinTests(NpcBatchFixture):
 
     def test_the_npc_batch_run_and_plan_build_the_run_and_the_plan_the_batch_slice_converts(self):
         with patch.object(convert_actors, 'SourcePackages'), \
-                patch.object(convert_actors, 'NpcSourceIdentities', return_value=self.source_identities()):
-            run, plan = convert_actors.npc_batch_run_and_plan(self.project_root, self.client_access, self.converter,
-                                                              lane_store_root(self.project_root, 'actors'))
+                patch.object(convert_actors, 'NpcSourceIdentities', return_value=self.source_identities()), \
+                patch.object(convert_actors, 'NpcProfileManifestByteMeasure') as manifest_byte_measure:
+            manifest_byte_measure.return_value.manifest_byte_test.side_effect = synthetic_manifest_byte_test
+            run, plan_of_sealed_models = convert_actors.npc_batch_run_and_planner(self.project_root, self.client_access, self.converter,
+                                                                                  lane_store_root(self.project_root, 'actors'))
+            plan = plan_of_sealed_models()
         self.assertEqual(run.model_ledger.work_root, lane_work_root(self.project_root, 'actors'))
+        manifest_byte_measure.assert_called_once_with(run)
         self.assertEqual(plan, self.batch_plan())
 
     def test_the_batch_slice_and_the_dry_run_take_their_npc_run_and_plan_from_one_function(self):
-        self.assertIs(dry_run_client_name_load.npc_batch_run_and_plan, convert_actors.npc_batch_run_and_plan)
+        self.assertIs(dry_run_client_name_load.npc_batch_run_and_planner, convert_actors.npc_batch_run_and_planner)
         report = {'unitOutcomes': [], 'packOutcomes': [], 'convertedUnits': 0, 'stopReason': None, 'store': None}
         output_root = lane_store_root(self.project_root, 'actors')
-        with patch.object(convert_actors, 'npc_batch_run_and_plan', return_value=('run', 'plan')) as run_and_plan, \
+        with patch.object(convert_actors, 'npc_batch_run_and_planner', return_value=('run', 'planner')) as run_and_planner, \
                 patch.object(convert_actors, 'run_npc_batch_slice', return_value=report) as batch_slice:
             convert_actors.run_batch_slice(self.client_access, output_root, self.converter, 1)
-        run_and_plan.assert_called_once_with(REPOSITORY_ROOT, self.client_access, self.converter, output_root)
-        self.assertEqual(batch_slice.call_args.args[:3], ('run', 'plan', 1))
+        run_and_planner.assert_called_once_with(REPOSITORY_ROOT, self.client_access, self.converter, output_root)
+        self.assertEqual(batch_slice.call_args.args[:3], ('run', 'planner', 1))
 
     def test_the_join_reports_write_nothing(self):
         run, plan = self.run_and_plan()

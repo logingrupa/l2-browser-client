@@ -8,7 +8,7 @@ if str(SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from actors.actor_package_census import ActorPackageCensus
-from actors.convert_actors import actors_lane_converter, npc_batch_run_and_plan
+from actors.convert_actors import actors_lane_converter, npc_batch_run_and_planner
 from actors.character_conversion import CHARACTER_ALGORITHM_VERSION
 from actors.character_requests import CHARACTER_STEP
 from actors.item_conversion import ITEM_ALGORITHM_VERSION
@@ -27,9 +27,10 @@ from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work
 from native_store.unit_ledger import UnitLedger, require_batch_preflight, run_at_below_normal_priority
 from reference_client_guard import require_reference_client
 
-DRY_RUN_DESCRIPTION = ('Read-only: for every sealed unit request materials name of one lane store, print the export the exact selection '
-                       'chose and the export the client name load chooses where they differ, then whether one model unit resolves all '
-                       'its materials and which named NPC profiles would join their NPC batch plan profile packs.')
+DRY_RUN_DESCRIPTION = ('Writes no store, ledger or gap row: for every sealed unit request materials name of one lane store, print the export '
+                       'the exact selection chose and the export the client name load chooses where they differ, then whether one model unit '
+                       'resolves all its materials and which named NPC profiles would join their NPC batch plan profile packs. The plan keeps '
+                       'only the NPC profile manifest byte and class decompile caches its byte test reads.')
 MODEL_REQUEST_STEP_VERSIONS = ((NPC_MODEL_STEP, NPC_MODEL_ALGORITHM_VERSION), (ITEM_STEP, ITEM_ALGORITHM_VERSION),
                                (CHARACTER_STEP, CHARACTER_ALGORITHM_VERSION))
 READ_ONLY_RUN_MINIMUM_FREE_BYTES = 0
@@ -160,8 +161,8 @@ def main(argv=None):
         report = dry_run_client_name_load(arguments.project_root, LANE_NAME, LockEqualClientPackages(client_access), arguments.model_unit)
         actors_lane_store = lane_store_root(arguments.project_root, LANE_NAME)
         converter = actors_lane_converter(arguments.project_root, client_access.root, actors_lane_store, UMODEL)
-        npc_conversion_run, plan = npc_batch_run_and_plan(arguments.project_root, client_access, converter, actors_lane_store)
-        profiles = profile_pack_join_reports(npc_conversion_run, plan, arguments.npc_ids, report['model'])
+        npc_conversion_run, plan_of_sealed_models = npc_batch_run_and_planner(arguments.project_root, client_access, converter, actors_lane_store)
+        profiles = profile_pack_join_reports(npc_conversion_run, plan_of_sealed_models(), arguments.npc_ids, report['model'])
     except (OSError, ValueError) as error:
         print(f'Client name load dry run failed: {error}', file=sys.stderr)
         return 1

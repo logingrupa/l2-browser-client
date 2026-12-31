@@ -2,17 +2,19 @@ import json
 from collections import Counter
 
 from actors.actor_unit_inventory import ARMOR_MESH_UNIT_KIND, WEAPON_MESH_UNIT_KIND
-from actors.item_conversion import ETCITEM_TABLE_NAME, ITEM_LANE_NAME, ITEMNAME_TABLE_NAME, ItemConversionRun, read_item_sources
+from actors.item_conversion import ITEM_LANE_NAME, ITEMNAME_TABLE_NAME, ItemConversionRun, read_item_sources
 from actors.item_requests import (ARMORGRP_TABLE_NAME, ITEM_CENSUS_RELATIVE_PATH, ITEM_STEP, PASS_STATUS, PENDING_STATUS, WEAPONGRP_TABLE_NAME,
                                   grouped_item_status, item_gap_rows, ungrouped_item_reason)
+from actors.item_unit_inventory import ETCITEM_MESH_UNIT_KIND
 from actors.item_unit_workers import item_worker_run, outcomes_converted_by_workers
+from native_store.decoded_item_ids import ETCITEM_TABLE_NAME
 from native_store.gap_rows import write_gap_rows
 from native_store.lane_roots import create_lane_work_and_store_roots
 from native_store.store_paths import lane_work_root
 
 ITEM_CENSUS_SCHEMA_VERSION = 1
 ITEM_BATCH_NAME = 'items'
-UNIT_KIND_NAMES = {WEAPON_MESH_UNIT_KIND: 'weapon', ARMOR_MESH_UNIT_KIND: 'armor'}
+UNIT_KIND_NAMES = {WEAPON_MESH_UNIT_KIND: 'weapon', ARMOR_MESH_UNIT_KIND: 'armor', ETCITEM_MESH_UNIT_KIND: 'etcitem'}
 
 
 class ItemBatchError(ValueError):
@@ -113,8 +115,8 @@ def run_pooled_item_batch(run, limit, preflight, worker_count, worker_run_factor
 
 
 def item_units(run, item_id):
-    if item_id not in run.grouped_items:
-        raise ItemBatchError(f'item {item_id} has no weapongrp or armorgrp row')
+    if item_id not in run.model_items:
+        raise ItemBatchError(f'item {item_id} has no weapongrp or armorgrp row and is no arrow etcitemgrp row')
     return [unit for unit in run.units if any(entry['itemId'] == item_id for entry in unit['entries'])]
 
 

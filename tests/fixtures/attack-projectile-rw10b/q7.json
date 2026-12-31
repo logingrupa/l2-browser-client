@@ -1,0 +1,233 @@
+{
+  "item": 7,
+  "request": "RW-10b question 7",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client\\system\\Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+    "C:\\Lineage2-client\\system\\lineageeffect.u": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a"
+  },
+  "pseudocode": "AttackedNotify 0x10627690 (attacker, projectile, kind, ...), kind 1:\n  if attacker and attacker.action(+0x62c) != 7: projectile.LifeSpan(+0xe8) = 16.0\n  else if projectile.DrawType(+0x35) == 2: projectile.LifeSpan = 2.0\n  else: destroyAtEnd = 1\n  SetPhysics(0), move back to the edge of the target\n  if attacker:  f = attacker.+0x634    // 1 miss, 2 critical, 4 shield, 8 soulshot\n    if f & 8: if f & 4: projectile.LifeSpan = 0.01;   attach to the target, effects;   goto end\n    if f & 4 and not f & 2: projectile.LifeSpan = 0.1;  goto end\n    if f & 4 and f & 2: projectile.LifeSpan = 0.1;  DamageEffect and p_u004_a;  goto end\n  attach to the target, SetOwner(target), DamageEffect\n  end: if destroyAtEnd: DestroyActor(projectile)\n\nClass defaults (inherited unless the subclass stores its own):\n  Engine.Actor: no LifeSpan stored, 0\n  Engine.NProjectile: Speed 10, AccSpeed 10, LifeSpan 100, CollisionRadius 5, CollisionHeight 5\n  LineageEffect.NArrow: Speed 1500, AccSpeed 3000, DrawType 2, CollisionRadius 0.2, CollisionHeight 18\n  LineageEffect.NSpear: Speed 1500, AccSpeed 3000, DrawType 2, CollisionHeight 20",
+  "claims": [
+    {
+      "id": "RW10b-7",
+      "question": "Class defaults and lifetimes of the projectiles",
+      "answer": "Speed, AccSpeed and the flight LifeSpan are class defaults. The three stick lifetimes are not. They are literals in AttackedNotify (0x10627690) and belong in the port's code. Class defaults to read: Speed 1500 and AccSpeed 3000: properties Speed and AccSpeed of LineageEffect.NArrow and of LineageEffect.NSpear, in system/lineageeffect.u. Both classes extend Engine.NProjectile, which has 10 and 10. A converter must take the subclass value. LifeSpan 100: property LifeSpan of Engine.NProjectile, in system/Engine.u. NArrow and NSpear do not store it, so they inherit it. The property itself is declared in Engine.Actor. Literals, written to the projectile's LifeSpan (+0xe8) when it hits: 16 s: loaded at 0x10627b38 from 0x108b8410, stored at 0x10627b41. For every attacker whose action is not 7, so for the bow. 2 s: loaded at 0x10627b52 from 0x10884cf0, stored at 0x10627b58. If the attacker's action is 7 (throw) or there is no attacker, and the projectile has DrawType 2 (mesh). NArrow and NSpear have DrawType 2. With another DrawType the projectile is destroyed at the end of the call. 0.1 s: shield block. Loaded from 0x1089df54 at 0x106280de (no critical) and 0x10628100 (with critical). It replaces the 16 or 2 s, and the projectile does not stick. One value was missing in RW-10: a shield block with soulshot gives 0.01 s (0x10627ead, from 0x1085ad9c). That branch does attach the projectile to the target. A miss needs no lifetime, the projectile is destroyed before this function.",
+      "pseudocode": "AttackedNotify 0x10627690 (attacker, projectile, kind, ...), kind 1:\n  if attacker and attacker.action(+0x62c) != 7: projectile.LifeSpan(+0xe8) = 16.0\n  else if projectile.DrawType(+0x35) == 2: projectile.LifeSpan = 2.0\n  else: destroyAtEnd = 1\n  SetPhysics(0), move back to the edge of the target\n  if attacker:  f = attacker.+0x634    // 1 miss, 2 critical, 4 shield, 8 soulshot\n    if f & 8: if f & 4: projectile.LifeSpan = 0.01;   attach to the target, effects;   goto end\n    if f & 4 and not f & 2: projectile.LifeSpan = 0.1;  goto end\n    if f & 4 and f & 2: projectile.LifeSpan = 0.1;  DamageEffect and p_u004_a;  goto end\n  attach to the target, SetOwner(target), DamageEffect\n  end: if destroyAtEnd: DestroyActor(projectile)\n\nClass defaults (inherited unless the subclass stores its own):\n  Engine.Actor: no LifeSpan stored, 0\n  Engine.NProjectile: Speed 10, AccSpeed 10, LifeSpan 100, CollisionRadius 5, CollisionHeight 5\n  LineageEffect.NArrow: Speed 1500, AccSpeed 3000, DrawType 2, CollisionRadius 0.2, CollisionHeight 18\n  LineageEffect.NSpear: Speed 1500, AccSpeed 3000, DrawType 2, CollisionHeight 20",
+      "addresses": [
+        "0x10627b18",
+        "0x10627e8c",
+        "0x106280cf"
+      ],
+      "fixture": {
+        "inputs": {
+          "classes": [
+            "Actor",
+            "NProjectile",
+            "NArrow",
+            "NSpear"
+          ]
+        },
+        "outputs": {
+          "classDefaults": {
+            "Actor": {
+              "package": "system/Engine.u",
+              "cls": "Engine.Actor",
+              "super": "Core.Object",
+              "authored": {
+                "DrawType": 1,
+                "CollisionRadius": 22.0,
+                "CollisionHeight": 22.0
+              }
+            },
+            "NProjectile": {
+              "package": "system/Engine.u",
+              "cls": "Engine.NProjectile",
+              "super": "Engine.Emitter",
+              "authored": {
+                "Speed": 10.0,
+                "AccSpeed": 10.0,
+                "LifeSpan": 100.0,
+                "CollisionRadius": 5.0,
+                "CollisionHeight": 5.0
+              }
+            },
+            "NArrow": {
+              "package": "system/lineageeffect.u",
+              "cls": "lineageeffect.NArrow",
+              "super": "Engine.NProjectile",
+              "authored": {
+                "Speed": 1500.0,
+                "AccSpeed": 3000.0,
+                "DrawType": 2,
+                "CollisionRadius": 0.20000000298023224,
+                "CollisionHeight": 18.0
+              }
+            },
+            "NSpear": {
+              "package": "system/lineageeffect.u",
+              "cls": "lineageeffect.NSpear",
+              "super": "Engine.NProjectile",
+              "authored": {
+                "Speed": 1500.0,
+                "AccSpeed": 3000.0,
+                "DrawType": 2,
+                "CollisionHeight": 20.0
+              }
+            }
+          },
+          "literals": {
+            "arrow, 16 s": 16.0,
+            "throw, 2 s": 2.0,
+            "shield block, 0.1 s": 0.10000000149011612,
+            "shield block with critical, 0.1 s": 0.10000000149011612,
+            "shield block with soulshot, 0.01 s": 0.009999999776482582
+          }
+        }
+      },
+      "replayCount": 11,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10627b18",
+          "bytesHex": "b9010000003bc10f85f4070000897d348b456c3bc7741a83b82c060000077411d90510848b108b7d70d99fe8000000eb1a8b7d70807f3502750ed905f04c8810d99fe8000000eb03894d34",
+          "disasm": "mov ecx, 1; cmp eax, ecx; jne 0x10628319; mov dword ptr [ebp + 0x34], edi; mov eax, dword ptr [ebp + 0x6c]; cmp eax, edi; je 0x10627b49; cmp dword ptr [eax + 0x62c], 7; je 0x10627b49; fld dword ptr [0x108b8410]; mov edi, dword ptr [ebp + 0x70]; fstp dword ptr [edi + 0xe8]; jmp 0x10627b63; mov edi, dword ptr [ebp + 0x70]; cmp byte ptr [edi + 0x35], 2; jne 0x10627b60; fld dword ptr [0x10884cf0]; fstp dword ptr [edi + 0xe8]; jmp 0x10627b63; mov dword ptr [ebp + 0x34], ecx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10627e8c",
+          "bytesHex": "837d6c000f84800300008b5d6c8b8b34060000f6c1080f8427020000f6c104740cd9059cad8510d99fe8000000",
+          "disasm": "cmp dword ptr [ebp + 0x6c], 0; je 0x10628216; mov ebx, dword ptr [ebp + 0x6c]; mov ecx, dword ptr [ebx + 0x634]; test cl, 8; je 0x106280cf; test cl, 4; je 0x10627eb9; fld dword ptr [0x1085ad9c]; fstp dword ptr [edi + 0xe8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106280cf",
+          "bytesHex": "8bc1c1e80283e0017416f6c1027511d90554df8910d99fe8000000e9fe01000085c00f841f010000f6c1020f8416010000d90554df8910d99fe8000000",
+          "disasm": "mov eax, ecx; shr eax, 2; and eax, 1; je 0x106280ef; test cl, 2; jne 0x106280ef; fld dword ptr [0x1089df54]; fstp dword ptr [edi + 0xe8]; jmp 0x106282ed; test eax, eax; je 0x10628216; test cl, 2; je 0x10628216; fld dword ptr [0x1089df54]; fstp dword ptr [edi + 0xe8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277578768,
+          "decodedValues": {
+            "va": "0x108b8410",
+            "bytesHex": "00008041",
+            "float32": 16.0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277368048,
+          "decodedValues": {
+            "va": "0x10884cf0",
+            "bytesHex": "00000040",
+            "float32": 2.0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277471060,
+          "decodedValues": {
+            "va": "0x1089df54",
+            "bytesHex": "cdcccc3d",
+            "float32": 0.10000000149011612
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277196188,
+          "decodedValues": {
+            "va": "0x1085ad9c",
+            "bytesHex": "0ad7233c",
+            "float32": 0.009999999776482582
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.u",
+          "fileSha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+          "rowIndex": 131144,
+          "decodedValues": {
+            "decodedHex": "2501015624d3005324d3005124d3006b02d300672322ffffffff5504d300750ed300450fd3004222d300581f240000c03f461f22ffffffff441f22ffffffff781e22ffffffff3001014a2101046701240000c8425601240000803f4519240000803f11154e757006240000803f68103a1f0000803f0000803f0000803f481201044512240000803f550801015007d3007910249a99993e7f11240000964331240000b04132240000b0417010d3004912d3005312d3006b10240000c84259123a7e02ffff0000ffff0000ffff0000491315490100",
+            "xorKey": 172,
+            "cls": "Engine.Actor",
+            "super": "Core.Object",
+            "authoredDefaults": {
+              "DrawType": 1,
+              "CollisionRadius": 22.0,
+              "CollisionHeight": 22.0
+            }
+          },
+          "byteOffset": 131144,
+          "bytesHex": "89adadfa887facff887facfd887facc7ae7faccb8f8e53535353f9a87facd9a27face9a37facee8e7facf4b388acac6c93eab38e53535353e8b38e53535353d4b28e535353539cadade68dada8cbad88acac64eefaad88acac2c93e9b588acac2c93bdb9e2d9dcaa88acac2c93c4bc96b3acac2c93acac2c93acac2c93e4beada8e9be88acac2c93f9a4adadfcab7facd5bc8836353592d3bd88acac3aef9d88acac1ced9e88acac1ceddcbc7face5be7facffbe7facc7bc88acac64eef5be96d2ae5353acac5353acac5353acace5bfb9e5adac"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.u",
+          "fileSha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+          "rowIndex": 237399,
+          "decodedValues": {
+            "decodedHex": "623424000020417a322400002041440153005f06240000c84231240000a04032240000a04000",
+            "xorKey": 172,
+            "cls": "Engine.NProjectile",
+            "super": "Engine.Emitter",
+            "authoredDefaults": {
+              "Speed": 10.0,
+              "AccSpeed": 10.0,
+              "LifeSpan": 100.0,
+              "CollisionRadius": 5.0,
+              "CollisionHeight": 5.0
+            }
+          },
+          "byteOffset": 237399,
+          "bytesHex": "ce9888acac8cedd69e88acac8cede8adffacf3aa88acac64ee9d88acac0cec9e88acac0cecac"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\lineageeffect.u",
+          "fileSha256": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a",
+          "rowIndex": 158488,
+          "decodedValues": {
+            "decodedHex": "6d01240080bb446c012400803b455d0201024b0224cdcc4c3e4702240000904100",
+            "xorKey": 172,
+            "cls": "lineageeffect.NArrow",
+            "super": "Engine.NProjectile",
+            "authoredDefaults": {
+              "Speed": 1500.0,
+              "AccSpeed": 3000.0,
+              "DrawType": 2,
+              "CollisionRadius": 0.20000000298023224,
+              "CollisionHeight": 18.0
+            }
+          },
+          "byteOffset": 158488,
+          "bytesHex": "c1ad88ac2c17e8c0ad88ac2c97e9f1aeadaee7ae886160e092ebae88acac3cedac"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\lineageeffect.u",
+          "fileSha256": "ea090154c4b8eb2f4fafab331c85fd8f7e42869ec71eb4f11323b546b550114a",
+          "rowIndex": 161440,
+          "decodedValues": {
+            "decodedHex": "6d01240080bb446c012400803b455d0201024702240000a04100",
+            "xorKey": 172,
+            "cls": "lineageeffect.NSpear",
+            "super": "Engine.NProjectile",
+            "authoredDefaults": {
+              "Speed": 1500.0,
+              "AccSpeed": 3000.0,
+              "DrawType": 2,
+              "CollisionHeight": 20.0
+            }
+          },
+          "byteOffset": 161440,
+          "bytesHex": "c1ad88ac2c17e8c0ad88ac2c97e9f1aeadaeebae88acac0cedac"
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "The 16, 2 and 0.1 s were seen live in RW-10 (q4 and q5). The 0.01 s for a shield block with soulshot, the DrawType test and the missing attacker were read in code only."
+  ]
+}

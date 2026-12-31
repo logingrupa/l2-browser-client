@@ -21,6 +21,9 @@ UNSAFE_NAME_CHARACTER_PATTERN = re.compile(r'[:*?<>"|\x00-\x1f]')
 STEP_NAME_PATTERN = re.compile(r'^[a-z][a-z0-9-]{0,63}$')
 SHA256_PATTERN = re.compile(r'^[a-f0-9]{64}$')
 REPARSE_POINT_ATTRIBUTE = 0x400
+EXTENDED_LENGTH_PATH_PREFIX = '\\\\?\\'
+EXTENDED_LENGTH_UNC_PATH_PREFIX = '\\\\?\\UNC\\'
+UNC_PATH_PREFIX = '\\\\'
 
 
 class StorePathError(ValueError):
@@ -77,12 +80,23 @@ def is_reparse_entry(entry):
     return stat.S_ISLNK(information.st_mode) or bool(getattr(information, 'st_file_attributes', 0) & REPARSE_POINT_ATTRIBUTE)
 
 
+def resolved_without_added_extended_length_prefix(path):
+    resolved = str(path.resolve())
+    if str(path).startswith(EXTENDED_LENGTH_PATH_PREFIX):
+        return Path(resolved)
+    if resolved.startswith(EXTENDED_LENGTH_UNC_PATH_PREFIX):
+        return Path(UNC_PATH_PREFIX + resolved[len(EXTENDED_LENGTH_UNC_PATH_PREFIX):])
+    if resolved.startswith(EXTENDED_LENGTH_PATH_PREFIX):
+        return Path(resolved[len(EXTENDED_LENGTH_PATH_PREFIX):])
+    return Path(resolved)
+
+
 def refuse_reparse_points(path):
     path = Path(path).absolute()
     for entry in (path, *path.parents):
         if os.path.lexists(entry) and is_reparse_entry(entry):
             raise StorePathError(f'Symlink/junction/reparse boundary refused: {entry}')
-    return path.resolve()
+    return resolved_without_added_extended_length_prefix(path)
 
 
 def confined_child_path(root, relative):

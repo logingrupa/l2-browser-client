@@ -13,7 +13,7 @@ def compact(value):
     return bytes(result)
 
 
-def package_bytes(names, imports, exports):
+def package_bytes(names, imports, exports, licensee_version=28):
     names = list(dict.fromkeys(['None', *names, *(name for row in imports for name in (row[0], row[1], row[3])), *(row['name'] for row in exports)]))
     index = {name: i for i, name in enumerate(names)}
     name_bytes = b''.join(compact(len(name)+1) + name.encode('ascii') + b'\0' + struct.pack('<I', 0) for name in names)
@@ -27,7 +27,7 @@ def package_bytes(names, imports, exports):
         payloads += payload
     assert len(name_bytes) < 960 and len(import_bytes) < 1024 and len(table) < 2048
     data = bytearray(4096)
-    struct.pack_into('<IHHIIIIIII', data, 0, 0x9e2a83c1, 123, 28, 0, len(names), 64, len(exports), 2048, len(imports), 1024)
+    struct.pack_into('<IHHIIIIIII', data, 0, 0x9e2a83c1, 123, licensee_version, 0, len(names), 64, len(exports), 2048, len(imports), 1024)
     data[64:64+len(name_bytes)] = name_bytes
     data[1024:1024+len(import_bytes)] = import_bytes
     data[2048:2048+len(table)] = table

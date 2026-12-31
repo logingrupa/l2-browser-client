@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'scripts' / 'data'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors.character_requests import CHARACTER_STEP
-from actors.item_requests import ITEM_STEP
+from actors.item_requests import ITEM_STEP, etcitem_model_record_id
 from actors.skill_binding_table import SKILLS_GAP_ROW_STEP
 from catalog_store_fixture import model_record, write_profile_manifest
 from convert_tables import DECODE_STEP
@@ -138,9 +138,12 @@ class CatalogIndexKeysJoinTests(unittest.TestCase):
         models = [model_record('interlude:item:1:body-part:7:weapon', 'LineageWeapons.small_sword_m00_wp'),
                   model_record('interlude:item:26:body-part:6:armor:2', 'Fighter.FFighter_m002_l'),
                   model_record('interlude:item:01:body-part:7:weapon', 'LineageWeapons.other_m00_wp'),
-                  model_record('interlude:item:5:body-part:7:weapon:0', 'LineageWeapons.other_m00_wp')]
+                  model_record('interlude:item:5:body-part:7:weapon:0', 'LineageWeapons.other_m00_wp'),
+                  model_record('interlude:item:17:etcitem', 'LineageWeapons.wooden_arrow_m00_et'),
+                  model_record('interlude:item:1341:etcitem:0', 'LineageWeapons.wooden_arrow_m00_et'),
+                  model_record('interlude:item:1342:body-part:7:etcitem', 'LineageWeapons.fine_steel_arrow_m00_et')]
         catalog = {'schemaVersion': 1, 'models': models}
-        self.assertEqual(catalog_index_keys(self.store_root, catalog, self.shared_store_root), ('item:1', 'item:26'))
+        self.assertEqual(catalog_index_keys(self.store_root, catalog, self.shared_store_root), ('item:1', 'item:17', 'item:26'))
 
     def test_skill_keys_come_from_effect_component_ids_and_tile_keys_from_tiles_and_legacy_sections(self):
         catalog = {'schemaVersion': 1, 'models': [],
@@ -172,6 +175,11 @@ class CatalogRecordUnitKeyTests(unittest.TestCase):
             ('models', character_model_record_id(8)): 'character:8',
             ('models', 'interlude:item:26:body-part:6:armor:2'): 'item:26',
             ('models', 'interlude:item:01:body-part:7:weapon'): None,
+            ('models', etcitem_model_record_id(17)): 'item:17',
+            ('models', etcitem_model_record_id(1345)): 'item:1345',
+            ('models', 'interlude:item:017:etcitem'): None,
+            ('models', 'interlude:item:17:etcitem:0'): None,
+            ('models', 'interlude:item:17:body-part:8:etcitem'): None,
             ('models', 'character-model:08'): None,
             ('models', 'npc-model:' + 'c' * 64): None,
             ('tiles', '20_21'): 'tile:20_21',
@@ -191,6 +199,7 @@ class CatalogRecordUnitKeyTests(unittest.TestCase):
         expected_unit_by_record = {
             ('models', character_model_record_id(8)): CatalogRecordUnit('character:8', 'characters'),
             ('models', 'interlude:item:26:body-part:6:armor:2'): CatalogRecordUnit('item:26', 'items'),
+            ('models', etcitem_model_record_id(17)): CatalogRecordUnit('item:17', 'items'),
             ('tiles', '20_21'): CatalogRecordUnit('tile:20_21', 'manifest'),
             ('sections', 'map-20-20-section'): CatalogRecordUnit('tile:20_20', 'manifest'),
             ('tables', 'actionname-e'): CatalogRecordUnit('table:actionname-e', 'decode'),

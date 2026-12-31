@@ -176,7 +176,7 @@ class PublishChangedUnitsTests(unittest.TestCase):
                                   (self.project / 'public' / 'l2' / 'catalog.json').read_bytes())
         self.assertEqual(plan['batches'][0]['steps'][0], {'step': 'skill-effect-root', 'current': 1, 'staleVersions': 1, 'unsealed': 1})
         self.assertEqual([step['step'] for step in plan['batches'][0]['steps']],
-                         ['skill-effect-root', 'skill-dispatch-class', 'skill-source-dispatch'])
+                         ['skill-effect-root', 'skill-dispatch-class', 'skill-source-dispatch', 'weapon-effect-class'])
         self.assertEqual(plan['rebases'], [{'lane': 'world', 'addedRecordsBySlice': {}, 'replacedRecordsBySlice': {'models': 1},
                                              'skippedRecordsBySlice': {}}])
         self.assertEqual((plan['union']['replacedRecordsBySlice'], plan['union']['skippedRecordsBySlice'], plan['union']['unownedEarlierRecords']),

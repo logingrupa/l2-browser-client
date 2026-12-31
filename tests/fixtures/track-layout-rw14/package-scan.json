@@ -1,0 +1,104 @@
+{
+  "LineageMonsters3.ukx": {
+    "sha256": "e360687718cbb2b18568e3a1be4b2bbfe988a2acfbacd9adf224bc3557b373c0",
+    "version": 123,
+    "licensee": 31,
+    "headerBytes": 28,
+    "animationObjects": 78,
+    "sequences": 757,
+    "tracks": 90020,
+    "rotationKeys": 2901651,
+    "versionField": [
+      1
+    ],
+    "chunkFlags": [
+      0
+    ],
+    "startBone": [
+      0
+    ],
+    "rootSpeedNonZero": 0,
+    "trackFlags": [
+      0
+    ],
+    "rootTrackKeys": [
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "trackTimeDiffersFromNumFrames": 0,
+    "startFrameNonZero": 0,
+    "trackCountDiffersFromBones": 0,
+    "boneIndicesEmpty": 58,
+    "boneIndicesNotIdentity": 0,
+    "rotationCountDiffersFromTimeCount": 0,
+    "positionCountNeitherOneNorTimeCount": 0,
+    "onePositionManyRotations": 36321,
+    "singleKeyTracks": 43257,
+    "firstKeyTimes": [
+      0.0
+    ],
+    "timesNotIncreasing": 0,
+    "lastKeyAtOrAfterTrackTime": 0,
+    "longestGapBehindLastKey": 1.0,
+    "worstNorm": 9.385713450882349e-08,
+    "neighbourKeysWithNegativeDot": 0,
+    "smallestNeighbourDot": 0.016400821418381284,
+    "lastToFirstNegativeDot": 274,
+    "nextPositionMinusChunkEnd": [
+      0
+    ]
+  },
+  "improved_model_npc_01.ukx": {
+    "sha256": "b967bd5159cc459db1eeebdf36bb435d76aa6d1cdf252b92911d03cd62ddb87b",
+    "version": 123,
+    "licensee": 0,
+    "headerBytes": 0,
+    "animationObjects": 16,
+    "sequences": 230,
+    "tracks": 21699,
+    "rotationKeys": 1035503,
+    "versionField": [
+      0
+    ],
+    "chunkFlags": [
+      0
+    ],
+    "startBone": [
+      0
+    ],
+    "rootSpeedNonZero": 0,
+    "trackFlags": [
+      0
+    ],
+    "rootTrackKeys": [
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "trackTimeDiffersFromNumFrames": 0,
+    "startFrameNonZero": 0,
+    "trackCountDiffersFromBones": 0,
+    "boneIndicesEmpty": 0,
+    "boneIndicesNotIdentity": 0,
+    "rotationCountDiffersFromTimeCount": 0,
+    "positionCountNeitherOneNorTimeCount": 0,
+    "onePositionManyRotations": 11100,
+    "singleKeyTracks": 9002,
+    "firstKeyTimes": [
+      0.0
+    ],
+    "timesNotIncreasing": 0,
+    "lastKeyAtOrAfterTrackTime": 0,
+    "longestGapBehindLastKey": 1.0,
+    "worstNorm": 3.153658288956862e-07,
+    "neighbourKeysWithNegativeDot": 0,
+    "smallestNeighbourDot": 0.0713343961163968,
+    "lastToFirstNegativeDot": 30,
+    "nextPositionMinusChunkEnd": []
+  }
+}

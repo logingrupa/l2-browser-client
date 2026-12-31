@@ -128,7 +128,7 @@ class ExtractBundleTests(unittest.TestCase):
                 patch.object(profiles, 'audited_npc_table_row', return_value={}), \
                 patch.object(profiles, 'require_reference_client', return_value=guard), \
                 patch.object(profiles, 'file_hash', side_effect=AssertionError('extraction streams no source file again')):
-            bundle = profiles._extract_bundle(Path('client'), recipe, Path('output'), save, clip_names_by_model_catalog_id)
+            bundle = profiles._extract_bundle(Path('client'), recipe, Path('output') / '.work', save, clip_names_by_model_catalog_id, None)
         return bundle, json.loads(saved['source/npc-selections.json'])['selections']
 
     def test_a_profile_with_an_unresolved_actor_default_is_left_out_and_listed_in_excluded_profiles(self):

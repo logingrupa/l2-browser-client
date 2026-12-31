@@ -1,14 +1,9 @@
-"""Restore native float influences without normalizing source weights.
-
-Standard glTF permits neither duplicate positive joints nor the non-unit sums
-present in some native Lineage vertex streams. Exact source slots therefore
-also travel in custom attributes for this client's explicit runtime adapter.
-"""
 from collections import defaultdict
 import hashlib
 import math
 import struct
 
+from native_assets_lib.native_vertex_sources import SKINNING_DATA_REPRESENTATION, float32, native_vertices, same_bone_weight_sums
 from native_catalog.skeletal import decode_skeletal_source, raw_record, require
 
 NATIVE_WEIGHTS = '_L2_NATIVE_WEIGHTS'
@@ -21,126 +16,32 @@ GLTF_RULE_EVIDENCE = {
     'rules': ['ACCESSOR_JOINTS_INDEX_DUPLICATE', 'ACCESSOR_WEIGHTS_NON_NORMALIZED'],
     'sumRule': 'Float32 ordered sum, absolute tolerance 2e-7 per positive distinct joint; reviewed eX.dY.',
 }
+SKINNING_DATA_SIDECAR_KEYS = {SKINNING_DATA_REPRESENTATION: ('skinningData', 'skinPoints')}
+EXPORTER_SOURCE_SELECTION_LIMIT = ('This restores the serialized source selected by the reviewed exporter. It does not establish native runtime '
+                                   'selection between redundant skeletal representations or visual parity.')
+SKINNING_DATA_SOURCE_SELECTION_LIMIT = ('This restores SkinningData and SkinPoints, the source the client draws for a LOD without LineageWedges '
+                                        '(RW17-2, 0x106c5070, DrawSection test 0x106e017c to 0x106e01c6). It does not establish visual parity.')
 
 
-def f32(value):
-    return struct.unpack('<f', struct.pack('<f', value))[0]
+def weight_source_selection_of(representation, alternatives):
+    if representation == SKINNING_DATA_REPRESENTATION:
+        return 'skinning-data-client-draw-source'
+    return 'float-source-restored-native-weight-source-selection-unverified' if alternatives['differentWeightVertices'] else 'export-source-representation-restored'
 
 
-def _section_map(lod, kind, count, bones):
-    indices = [row[0] for row in lod[kind + 'Indices']['values']]
-    sections = lod[kind + 'Sections']
-    mapping = {}
-    for section in sections:
-        start, end = section['firstFace'] * 3, (section['firstFace'] + section['numFaces']) * 3
-        require(0 <= start <= end <= len(indices), 'Native section triangle range exceeds index array')
-        require(all(0 <= bone < bones for bone in section['boneMap']), 'Native section bone map exceeds skeleton')
-        for index in indices[start:end]:
-            require(index < count, 'Native section index exceeds vertex stream')
-            require(index not in mapping or mapping[index] == section, 'Native vertex belongs to conflicting sections')
-            mapping[index] = section
-    require(set(mapping) == set(range(count)), 'Native vertex stream contains unmapped section vertices')
-    return mapping
-
-
-def _stream_vertices(lod, bones):
-    lineage = lod['lineageWedges']['values']
-    rigid = lod['rigidVertices']['values']
-    require(bool(lineage) != bool(rigid), 'Native restored LOD must have exactly one supported vertex stream')
-    result = []
-    if lineage:
-        sections = _section_map(lod, 'soft', len(lineage), bones)
-        for index, row in enumerate(lineage):
-            mapped = []
-            for bone, weight in zip(row[8:12], row[12:16]):
-                if bone == 255:
-                    require(weight == 0, 'Unassigned native bone has a nonzero weight')
-                    mapped.append((0, weight))
-                else:
-                    require(bone < len(sections[index]['boneMap']), 'Native local bone exceeds section palette')
-                    mapped.append((sections[index]['boneMap'][bone], weight))
-            result.append({'wedge': index, 'point': None, 'position': row[:3], 'uv': row[6:8], 'influences': mapped})
-        return result, 'LineageWedges-with-SoftSections-bone-map'
-    sections = _section_map(lod, 'rigid', len(rigid), bones)
-    for index, row in enumerate(rigid):
-        bone = sections[index]['bone']
-        require(bone < bones, 'Native rigid section bone exceeds skeleton')
-        result.append({'wedge': index, 'point': None, 'position': row[:3], 'uv': row[6:8], 'influences': [(bone, 1.0)]})
-    return result, 'VertexStream-with-explicit-RigidSections-bone'
-
-
-def _array_vertices(lod, bones):
-    points, wedges = lod['points']['values'], lod['wedges']['values']
-    by_point = defaultdict(list)
-    for weight, point, bone in lod['influences']['values']:
-        require(point < len(points) and bone < bones, 'Native influence exceeds point or bone array')
-        by_point[point].append((bone, weight))
-    require(all(max(face[:3]) < len(wedges) for face in lod['faces']['values']), 'Native face exceeds wedge array')
-    result = []
-    for index, (point, u, v) in enumerate(wedges):
-        require(point < len(points) and point in by_point, 'Native wedge has no point or influences')
-        result.append({'wedge': index, 'point': point, 'position': points[point], 'uv': (u, v), 'influences': by_point[point]})
-    return result
-
-
-def aggregate(influences):
-    """Only same-bone addition required by glTF; never rescale or close a sum."""
-    exact, rounded = defaultdict(float), {}
-    for bone, weight in influences:
-        require(math.isfinite(weight) and 0 <= weight <= 1, 'Native influence is negative, non-finite or above one')
-        if weight == 0:
-            continue
-        exact[bone] += weight
-        rounded[bone] = f32(rounded.get(bone, 0.0) + weight)
-    require(rounded and len(rounded) <= 4, 'Native vertex has no positive weights or more than four unique bones')
-    return dict(exact), rounded
+def source_selection_limit_of(representation):
+    return SKINNING_DATA_SOURCE_SELECTION_LIMIT if representation == SKINNING_DATA_REPRESENTATION else EXPORTER_SOURCE_SELECTION_LIMIT
 
 
 def gltf_sum_compatibility(weights):
-    # Khronos validator 2.0.0-dev.3.10 eX.dY sums through a Float32Array,
-    # allowing 2e-7 per positive distinct joint. This is a format check,
-    # not a visual acceptance tolerance and never changes the native values.
     value, active = 0.0, 0
     for weight in weights:
         if weight > 0:
-            value = f32(value + weight)
+            value = float32(value + weight)
             active += 1
     error = abs(value - 1)
     return {'sum': value, 'positiveInfluences': active, 'absError': error,
             'passed': error <= active * GLTF_WEIGHT_EPSILON_PER_INFLUENCE}
-
-
-def native_vertices(source):
-    bones = len(source['bones'])
-    lod = source['lods'][0] if source['lods'] else source['base']
-    if lod['wedges']['values']:
-        vertices = _array_vertices(lod, bones)
-        representation = 'FVertInfluence-with-Wedges-and-Points'
-    else:
-        require(source['lods'], 'Native base mesh has no supported wedges')
-        vertices, representation = _stream_vertices(lod, bones)
-    require(vertices, 'Native source mesh has no vertices')
-    for vertex in vertices:
-        require(1 <= len(vertex['influences']) <= 4, 'Exact native custom attribute supports one to four source influence slots')
-        aggregate(vertex['influences'])
-    alternatives = {'selectionPolicy': 'Same serialized source representation selected by reviewed UEViewer ConvertMesh/RestoreLineageMesh; native runtime selector semantics are not assumed.',
-                    'nativeUseNewWedges': lod.get('useNewWedges'), 'comparedVertices': 0,
-                    'differentWeightVertices': 0, 'maxAbsolutePerBoneWeightDifference': 0.0}
-    if representation.startswith('FVertInfluence') and source['lods'] and (lod['lineageWedges']['values'] or lod['rigidVertices']['values']):
-        other, other_kind = _stream_vertices(lod, bones)
-        alternatives['otherRepresentation'] = other_kind
-        require(len(other) == len(vertices), 'Native skeletal representations disagree on wedge count')
-        for selected, alternate in zip(vertices, other):
-            require(selected['position'] == alternate['position'] and tuple(selected['uv']) == tuple(alternate['uv']), 'Native skeletal representations disagree on positions or UVs')
-            left, _ = aggregate(selected['influences'])
-            right, _ = aggregate(alternate['influences'])
-            error = max(abs(left.get(bone, 0) - right.get(bone, 0)) for bone in left.keys() | right.keys())
-            alternatives['comparedVertices'] += 1
-            alternatives['differentWeightVertices'] += error > 0
-            alternatives['maxAbsolutePerBoneWeightDifference'] = max(alternatives['maxAbsolutePerBoneWeightDifference'], error)
-        alternatives['selectedWeightSumRange'] = [min(sum(w for _, w in v['influences']) for v in vertices), max(sum(w for _, w in v['influences']) for v in vertices)]
-        alternatives['otherWeightSumRange'] = [min(sum(w for _, w in v['influences']) for v in other), max(sum(w for _, w in v['influences']) for v in other)]
-    return vertices, representation, alternatives, lod
 
 
 def _rows(document, index):
@@ -188,7 +89,6 @@ def _range(document, index):
 
 
 def _bone_mapping(data, source):
-    """Match authored names and parent paths, preserving native duplicate typos."""
     joints = data['skins'][0]['joints']
     palette = [data['nodes'][joint]['name'] for joint in joints]
     native_cache, export_cache = {}, {}
@@ -223,11 +123,6 @@ def _bone_mapping(data, source):
 
 
 def restore_native_weights(document, package, item):
-    """Return (report, JSON-ready source sidecar); retain all original buffers.
-
-Call on one exported native part before an actor-level rigid attachment alters
-its skin palette. All source/mapping checks finish before adding any accessors.
-"""
     source = decode_skeletal_source(package, item)
     vertices, representation, alternatives, selected_lod = native_vertices(source)
     data = document.data
@@ -236,7 +131,7 @@ its skin palette. All source/mapping checks finish before adding any accessors.
     palette_to_source = {palette: source for source, palette in source_to_palette.items()}
     lookup = defaultdict(list)
     for vertex in vertices:
-        position = tuple(f32(vertex['position'][axis] * f32(.01)) for axis in (0, 2, 1))
+        position = tuple(float32(vertex['position'][axis] * float32(.01)) for axis in (0, 2, 1))
         lookup[(*position, *vertex['uv'])].append(vertex)
     plans, used_source = [], set()
     for primitive_index, primitive in enumerate(data['meshes'][0]['primitives']):
@@ -259,7 +154,7 @@ its skin palette. All source/mapping checks finish before adding any accessors.
             used_source.update(v['wedge'] for v in candidates)
             mappings.append([v['wedge'] for v in candidates])
             raw = vertex['influences']
-            exact, combined = aggregate(raw)
+            exact, combined = same_bone_weight_sums(raw)
             require(all(joint < len(palette) for joint in old_joints), 'Exported joint index exceeds skin palette')
             source_joints = [source_to_palette[bone] for bone, _ in raw]
             source_weights = [weight for _, weight in raw]
@@ -298,8 +193,6 @@ its skin palette. All source/mapping checks finish before adding any accessors.
                                  'sourceVertexMapping': mappings}})
     original = bytes(document.binary)
     original_length = len(original)
-    # No source validation/mapping can fail after this point; only append data
-    # and retarget the two skinning attributes. Geometry/bind accessors stay put.
     for plan in plans:
         attributes, report = plan['primitive']['attributes'], plan['report']
         report['originalAttributes'] = {key: attributes[key] for key in ('WEIGHTS_0', 'JOINTS_0')}
@@ -321,7 +214,7 @@ its skin palette. All source/mapping checks finish before adding any accessors.
     reports = [plan['report'] for plan in plans]
     report = {'schemaVersion': 1, 'sourceObject': item['object'], 'sourceSha256': package.source_hash,
               'selectedSourceRepresentation': representation,
-              'nativeWeightSourceSelection': 'float-source-restored-native-weight-source-selection-unverified' if alternatives['differentWeightVertices'] else 'export-source-representation-restored',
+              'nativeWeightSourceSelection': weight_source_selection_of(representation, alternatives),
               'sourceRepresentations': alternatives,
               'boneMapping': bone_mapping,
               'gltfRuleEvidence': GLTF_RULE_EVIDENCE,
@@ -333,10 +226,10 @@ its skin palette. All source/mapping checks finish before adding any accessors.
               'primitives': reports, 'normalizationApplied': False,
               'limits': ['Custom attributes require the client runtime adapter. Generic glTF viewers use the standard attributes, which can retain the quantized derivative when native sums violate glTF rules.',
                          'Original duplicate influence slots and exact float32 values remain in custom attributes and source sidecar. Standard glTF slots combine same-bone weights in float32 because duplicate positive joint indices are invalid.',
-                         'This restores the serialized source selected by the reviewed exporter. It does not establish native runtime selection between redundant skeletal representations or visual parity.']}
+                         source_selection_limit_of(representation)]}
     source_arrays = {}
-    for key in ('influences', 'wedges', 'points', 'faces', 'lineageWedges', 'rigidVertices', 'softIndices', 'rigidIndices'):
-        if key in selected_lod:
+    for key in ('influences', 'wedges', 'points', 'faces', 'lineageWedges', 'rigidVertices', 'softIndices', 'rigidIndices', *SKINNING_DATA_SIDECAR_KEYS.get(representation, ())):
+        if key in selected_lod and selected_lod[key]['record'] is not None:
             entry = selected_lod[key]
             source_arrays[key] = {**raw_record(package, entry['record']), 'rows': entry['values']}
     sidecar = {'schemaVersion': 1, 'sourceObject': item['object'], 'sourceSha256': package.source_hash,

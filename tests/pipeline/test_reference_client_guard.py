@@ -328,10 +328,10 @@ class PerFileReaderBindingTests(GuardedConversionRootTestCase):
 
     def test_effect_bundle_and_actor_profile_source_checks_refuse_differing_files(self):
         import native_actor_profiles
-        import native_effect_bundle
+        import native_effect_recipe
         equal_record, differing_record = ({'path': row.pop('relativePath'), **row} for row in
             (self.locked_input_row('animations/Fighter.ukx'), self.locked_input_row('animations/Mage.ukx')))
-        for check_sources in (native_effect_bundle._check_sources, native_actor_profiles._check_sources):
+        for check_sources in (native_effect_recipe.check_effect_source_files, native_actor_profiles._check_sources):
             with self.subTest(check_sources=check_sources.__module__):
                 check_sources(self.trees.conversion_root, [equal_record])
                 with self.assertRaisesRegex(ReferenceClientLockError, 'animations/Mage.ukx is differing, not equal'):

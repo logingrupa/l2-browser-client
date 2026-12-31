@@ -38,8 +38,9 @@ def string_values(value):
 
 class PackageHeaderGateTests(unittest.TestCase):
     def test_reviewed_skeletal_pairs_are_accepted_and_others_refused(self):
-        for (package_version, licensee), expected_gate in (((123, 28), 'accepted'), ((123, 30), 'accepted'), ((123, 23), 'refused'),
-                                                            ((123, 31), 'refused')):
+        for (package_version, licensee), expected_gate in (((123, 0), 'accepted'), ((123, 28), 'accepted'), ((123, 30), 'accepted'),
+                                                            ((123, 31), 'accepted'), ((123, 23), 'refused'), ((123, 1), 'refused'),
+                                                            ((123, 32), 'refused')):
             with self.subTest(package_version=package_version, licensee=licensee):
                 self.assertEqual(skeletal_reader_gate(summary(unwrapped_package_header(package_version, licensee), 'Synthetic.ukx')), expected_gate)
 
@@ -154,8 +155,15 @@ class ActorCensusBuildTests(unittest.TestCase):
         self.assertEqual([unit['key'] for unit in first_census['units']], sorted(unit['key'] for unit in first_census['units']))
         self.assertEqual([row['key'] for row in first_rows], ['npc:7', 'npc:3', 'npc:5', 'character:0', 'item:11', 'item:21', 'skill:3:1', 'skill:4:1'])
         self.assertEqual([table['table'] for table in first_census['tables']], sorted(self.tables))
-        self.assertEqual(first_census['tables'][2], {'table': 'npcgrp', 'path': 'system/npcgrp.dat', 'rowCount': 3,
+        self.assertEqual(first_census['tables'][3], {'table': 'npcgrp', 'path': 'system/npcgrp.dat', 'rowCount': 3,
                                                      'sha256': self.tables['npcgrp']['sourceSha256']})
+
+    def test_the_census_lists_the_etcitemgrp_table_and_its_arrow_units_without_arrow_rows(self):
+        census, rows = self.build()
+        self.assertEqual(census['tables'][2], {'table': 'etcitemgrp', 'path': 'system/etcitemgrp.dat', 'rowCount': 6,
+                                               'sha256': self.tables['etcitemgrp']['sourceSha256']})
+        self.assertEqual(sum(1 for unit in census['units'] if unit['unitKind'] == 'etcitem-mesh'), 6)
+        self.assertFalse({'item:17', 'item:1341', 'item:1345'} & {row['key'] for row in rows})
 
     def test_every_census_row_is_a_valid_gap_row(self):
         _, rows = self.build()
@@ -201,7 +209,9 @@ class CommittedActorCensusTests(unittest.TestCase):
     def test_committed_census_holds_every_unit_kind_and_no_encoded_bytes(self):
         census = json.loads(actor_census.ACTOR_UNIT_CENSUS_PATH.read_bytes())
         self.assertEqual({unit['unitKind'] for unit in census['units']}, {
-            'npc-model', 'chargrp-row', 'weapon-mesh', 'armor-mesh', 'skill-root', 'skill-sound-row', 'skill-dispatch-class'})
+            'npc-model', 'chargrp-row', 'weapon-mesh', 'armor-mesh', 'etcitem-mesh', 'skill-root', 'skill-sound-row', 'skill-dispatch-class'})
+        self.assertEqual([(table['rowCount'], table['sha256']) for table in census['tables'] if table['table'] == 'etcitemgrp'],
+                         [(6911, '0f752a6d27aecda02c99b6f0fa4a710b33731fa36786ca3d3de54f1aec4c8747')])
         for value in string_values(census):
             self.assertIsNone(LONG_ENCODED_BYTES_PATTERN.search(value), value)
 

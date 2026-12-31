@@ -1,0 +1,2213 @@
+{
+  "object": "LineageMonsters3.solina_brother_m00",
+  "package": [
+    123,
+    31
+  ],
+  "decodedExportOffset": 75640874,
+  "fileExportOffset": 75640902,
+  "sizeBytes": 590236,
+  "sha256": "233dcbc9b36afbac00ae98324e8868418534ce177708ab1e65cb8e79a1fc4bc1",
+  "note": "at and dataAt are relative to the export start. at is the start of the record (lazy arrays: the int32 end position, other arrays: the compact count), dataAt is the first element. count is null for single values. first holds the first two elements.",
+  "exportEndReached": true,
+  "records": [
+    {
+      "record": "tagged properties",
+      "member": "",
+      "at": 0,
+      "count": 0,
+      "elementBytes": 1
+    },
+    {
+      "record": "BoundingBox",
+      "member": "+0x34",
+      "at": 1,
+      "count": null,
+      "elementBytes": 25,
+      "value": [
+        -23.167518615722656,
+        -17.471424102783203,
+        -2.907094717025757,
+        22.803970336914062,
+        19.715110778808594,
+        86.94529724121094,
+        1
+      ]
+    },
+    {
+      "record": "BoundingSphere",
+      "member": "+0x50",
+      "at": 26,
+      "count": null,
+      "elementBytes": 16,
+      "value": [
+        -0.1817159652709961,
+        1.121842861175537,
+        28.97601318359375,
+        41.32292175292969
+      ]
+    },
+    {
+      "record": "Version",
+      "member": "+0x64",
+      "at": 42,
+      "count": null,
+      "elementBytes": 4,
+      "value": 5
+    },
+    {
+      "record": "VertexCount",
+      "member": "+0x68",
+      "at": 46,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1384
+    },
+    {
+      "record": "Verts",
+      "member": "+0x6c",
+      "at": 50,
+      "dataAt": 51,
+      "count": 0,
+      "elementBytes": 4,
+      "format": "I",
+      "first": []
+    },
+    {
+      "record": "Textures",
+      "member": "+0x78",
+      "at": 51,
+      "count": 2,
+      "elementBytes": null,
+      "dataAt": 52,
+      "bytes": 5,
+      "first": [
+        "LineageMonstersTex3.solina_father.solina_father_t00",
+        "LineageMonstersTex3.solina_father.solina_father_t01"
+      ]
+    },
+    {
+      "record": "Scale",
+      "member": "+0x84",
+      "at": 56,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "record": "Origin",
+      "member": "+0x90",
+      "at": 68,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        0.0,
+        0.0,
+        28.0
+      ]
+    },
+    {
+      "record": "RotOrigin",
+      "member": "+0x9c",
+      "at": 80,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        0,
+        49152,
+        0
+      ]
+    },
+    {
+      "record": "FaceLevel",
+      "member": "+0xa8",
+      "at": 92,
+      "dataAt": 94,
+      "count": 2600,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          686
+        ],
+        [
+          386
+        ]
+      ]
+    },
+    {
+      "record": "Faces",
+      "member": "+0xb4",
+      "at": 5294,
+      "dataAt": 5295,
+      "count": 0,
+      "elementBytes": 8,
+      "format": "4H",
+      "first": []
+    },
+    {
+      "record": "CollapseWedgeThus",
+      "member": "+0xc0",
+      "at": 5295,
+      "dataAt": 5296,
+      "count": 0,
+      "elementBytes": 2,
+      "format": "H",
+      "first": []
+    },
+    {
+      "record": "Wedges (base)",
+      "member": "+0xcc",
+      "at": 5296,
+      "dataAt": 5297,
+      "count": 0,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": []
+    },
+    {
+      "record": "Materials",
+      "member": "+0xd8",
+      "at": 5297,
+      "dataAt": 5298,
+      "count": 2,
+      "elementBytes": 8,
+      "format": "2i",
+      "first": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "record": "LOD settings",
+      "member": "+0xe4 to +0xf8",
+      "at": 5314,
+      "count": null,
+      "elementBytes": 24,
+      "value": [
+        1070505303,
+        0,
+        1065353216,
+        10,
+        1050253722,
+        0
+      ]
+    },
+    {
+      "record": "HasImpostor",
+      "member": "+0x104",
+      "at": 5338,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "Impostor material",
+      "member": "+0x108",
+      "at": 5342,
+      "count": null,
+      "elementBytes": 1,
+      "value": null
+    },
+    {
+      "record": "Impostor",
+      "member": "+0x10c",
+      "at": 5343,
+      "count": null,
+      "elementBytes": 52,
+      "value": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "SkinTesselationFactor",
+      "member": "+0x140",
+      "at": 5395,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0.0
+    },
+    {
+      "record": "+0x100",
+      "member": "+0x100",
+      "at": 5399,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "Points2",
+      "member": "+0x224",
+      "at": 5403,
+      "dataAt": 5404,
+      "count": 0,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": []
+    },
+    {
+      "record": "RefSkeleton",
+      "member": "+0x208",
+      "at": 5404,
+      "count": 129,
+      "elementBytes": null,
+      "dataAt": 5406,
+      "bytes": 7439,
+      "first": [
+        {
+          "name": "Bip01",
+          "flags": 0,
+          "orientation": [
+            0.0,
+            -0.0,
+            -0.7071062922477722,
+            -0.7071072459220886
+          ],
+          "position": [
+            -1.9587537281040568e-07,
+            1.1892306804656982,
+            27.97279930114746
+          ],
+          "length": 0.0,
+          "size": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "numChildren": 1,
+          "parent": 0
+        },
+        {
+          "name": "Bip01 Pelvis",
+          "flags": 0,
+          "orientation": [
+            0.4999993145465851,
+            -0.5,
+            0.5,
+            -0.5000007152557373
+          ],
+          "position": [
+            -0.5865640640258789,
+            1.3026195233578619e-08,
+            0.0
+          ],
+          "length": 0.0,
+          "size": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "numChildren": 1,
+          "parent": 0
+        }
+      ]
+    },
+    {
+      "record": "Animation",
+      "member": "+0x248",
+      "at": 12843,
+      "count": null,
+      "elementBytes": 2,
+      "value": "LineageMonsters3.Solina_brother_anim"
+    },
+    {
+      "record": "SkeletalDepth",
+      "member": "+0x214",
+      "at": 12845,
+      "count": null,
+      "elementBytes": 4,
+      "value": 14
+    },
+    {
+      "record": "WeightIndices",
+      "member": "+0x230",
+      "at": 12849,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 12850,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "BoneInfluences",
+      "member": "+0x23c",
+      "at": 12850,
+      "dataAt": 12851,
+      "count": 0,
+      "elementBytes": 4,
+      "format": "2H",
+      "first": []
+    },
+    {
+      "record": "AttachAliases",
+      "member": "+0x318",
+      "at": 12851,
+      "count": 1,
+      "elementBytes": null,
+      "dataAt": 12852,
+      "bytes": 3,
+      "first": [
+        "e_bone"
+      ]
+    },
+    {
+      "record": "AttachBoneNames",
+      "member": "+0x324",
+      "at": 12854,
+      "count": 1,
+      "elementBytes": null,
+      "dataAt": 12855,
+      "bytes": 2,
+      "first": [
+        "Bip01 HeadNub"
+      ]
+    },
+    {
+      "record": "AttachCoords",
+      "member": "+0x330",
+      "at": 12856,
+      "dataAt": 12857,
+      "count": 1,
+      "elementBytes": 48,
+      "format": "12f",
+      "first": [
+        [
+          1.5,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "record": "LODModels",
+      "member": "+0x218",
+      "at": 12905,
+      "count": 4,
+      "elementBytes": null
+    },
+    {
+      "record": "lods[0].SkinningData",
+      "member": "+0x00",
+      "at": 12906,
+      "dataAt": 12908,
+      "count": 5929,
+      "elementBytes": 4,
+      "format": "I",
+      "first": [
+        [
+          268431756
+        ],
+        [
+          1026967496
+        ]
+      ]
+    },
+    {
+      "record": "lods[0].SkinPoints",
+      "member": "+0x0c",
+      "at": 36624,
+      "dataAt": 36626,
+      "count": 1384,
+      "elementBytes": 16,
+      "format": "4f",
+      "first": [
+        [
+          2.5219004154205322,
+          -2.9078166484832764,
+          -0.007242321968078613,
+          7.339651031517311e-40
+        ],
+        [
+          0.5982680916786194,
+          -2.8231911659240723,
+          -0.007526397705078125,
+          7.339651031517311e-40
+        ]
+      ]
+    },
+    {
+      "record": "lods[0].NumSoftWedges",
+      "member": "+0x18",
+      "at": 58770,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1722
+    },
+    {
+      "record": "lods[0].SoftSections",
+      "member": "+0x28",
+      "at": 58774,
+      "count": 2,
+      "elementBytes": null,
+      "dataAt": 58775,
+      "bytes": 467,
+      "first": [
+        {
+          "materialIndex": 0,
+          "minStreamIndex": 3567,
+          "minWedgeIndex": 0,
+          "maxWedgeIndex": 1080,
+          "numStreamIndices": 1081,
+          "boneIndex": 3,
+          "fE": 0,
+          "firstFace": 0,
+          "numFaces": 1602,
+          "boneMap": [
+            66,
+            67,
+            71,
+            72,
+            6,
+            4,
+            5,
+            8,
+            37,
+            38,
+            39,
+            40,
+            9,
+            10,
+            11,
+            2,
+            78,
+            1,
+            64,
+            69,
+            65,
+            70,
+            74,
+            79,
+            80,
+            81,
+            75,
+            76,
+            41,
+            42,
+            45,
+            49,
+            53,
+            57,
+            43,
+            58,
+            54,
+            50,
+            46,
+            47,
+            55,
+            51,
+            59,
+            12,
+            13,
+            16,
+            22,
+            26,
+            30,
+            14,
+            31,
+            27,
+            23,
+            17,
+            18,
+            24,
+            28,
+            32
+          ]
+        },
+        {
+          "materialIndex": 1,
+          "minStreamIndex": 5,
+          "minWedgeIndex": 1081,
+          "maxWedgeIndex": 1721,
+          "numStreamIndices": 641,
+          "boneIndex": 5,
+          "fE": 0,
+          "firstFace": 1602,
+          "numFaces": 998,
+          "boneMap": [
+            6,
+            4,
+            8,
+            37,
+            9,
+            38,
+            3,
+            2,
+            10,
+            39,
+            83,
+            101,
+            85,
+            93,
+            115,
+            122,
+            108,
+            102,
+            86,
+            94,
+            116,
+            123,
+            109,
+            87,
+            95,
+            124,
+            117,
+            96,
+            88,
+            103,
+            110,
+            125,
+            118,
+            97,
+            89,
+            104,
+            111,
+            126,
+            112,
+            105,
+            90,
+            98,
+            119,
+            127,
+            113,
+            106,
+            91,
+            99,
+            120
+          ]
+        }
+      ]
+    },
+    {
+      "record": "lods[0].RigidSections",
+      "member": "+0x34",
+      "at": 59241,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 59242,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "lods[0].SoftIndices",
+      "member": "+0x40",
+      "at": 59242,
+      "dataAt": 59244,
+      "count": 7800,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "record": "lods[0].SoftIndices.Revision",
+      "member": "",
+      "at": 74844,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1
+    },
+    {
+      "record": "lods[0].RigidIndices",
+      "member": "+0x5c",
+      "at": 74848,
+      "dataAt": 74849,
+      "count": 0,
+      "elementBytes": 2,
+      "format": "H",
+      "first": []
+    },
+    {
+      "record": "lods[0].RigidIndices.Revision",
+      "member": "",
+      "at": 74849,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "lods[0].VertexStream header, +0x14 +0x18 +0x1c of the stream",
+      "member": "+0x78",
+      "at": 74853,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[0].VertexStream",
+      "member": "+0x98",
+      "at": 74865,
+      "dataAt": 74866,
+      "count": 0,
+      "elementBytes": 32,
+      "format": "8f",
+      "first": []
+    },
+    {
+      "record": "lods[0].VertInfluences",
+      "member": "+0xf0",
+      "at": 74866,
+      "dataAt": 74872,
+      "count": 2146,
+      "elementBytes": 8,
+      "format": "f2H",
+      "first": [
+        [
+          1.0,
+          0,
+          66
+        ],
+        [
+          1.0,
+          1,
+          66
+        ]
+      ],
+      "endPosition": 75732914
+    },
+    {
+      "record": "lods[0].Wedges",
+      "member": "+0x108",
+      "at": 92040,
+      "dataAt": 92046,
+      "count": 1722,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": [
+        [
+          0,
+          0.044502049684524536,
+          0.24845141172409058
+        ],
+        [
+          1,
+          0.12063291668891907,
+          0.2517067790031433
+        ]
+      ],
+      "endPosition": 75750140
+    },
+    {
+      "record": "lods[0].Faces",
+      "member": "+0x120",
+      "at": 109266,
+      "dataAt": 109272,
+      "count": 2600,
+      "elementBytes": 8,
+      "format": "4H",
+      "first": [
+        [
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          3,
+          0
+        ]
+      ],
+      "endPosition": 75770946
+    },
+    {
+      "record": "lods[0].Points",
+      "member": "+0x138",
+      "at": 130072,
+      "dataAt": 130078,
+      "count": 1384,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": [
+        [
+          2.5219004154205322,
+          -2.9078166484832764,
+          -0.007242321968078613
+        ],
+        [
+          0.5982680916786194,
+          -2.8231911659240723,
+          -0.007526397705078125
+        ]
+      ],
+      "endPosition": 75787560
+    },
+    {
+      "record": "lods[0].LOD parameters",
+      "member": "+0x150 to +0x164",
+      "at": 146686,
+      "count": null,
+      "elementBytes": 24,
+      "value": [
+        1.0,
+        0.019999999552965164,
+        286,
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[0].UseNewWedges",
+      "member": "+0x168",
+      "at": 146710,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1
+    },
+    {
+      "record": "lods[0].LineageWedges",
+      "member": "+0x1c",
+      "at": 146714,
+      "dataAt": 146716,
+      "count": 1722,
+      "elementBytes": 52,
+      "format": "8f4B4f",
+      "first": [
+        [
+          2.5219004154205322,
+          -2.9078166484832764,
+          -0.007242321968078613,
+          0.0,
+          0.0,
+          -511.0,
+          0.044502049684524536,
+          0.24845141172409058,
+          0,
+          0,
+          0,
+          0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.5982680916786194,
+          -2.8231911659240723,
+          -0.007526397705078125,
+          0.0,
+          0.0,
+          -511.0,
+          0.12063291668891907,
+          0.2517067790031433,
+          0,
+          0,
+          0,
+          0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "record": "lods[1].SkinningData",
+      "member": "+0x00",
+      "at": 236260,
+      "dataAt": 236262,
+      "count": 3808,
+      "elementBytes": 4,
+      "format": "I",
+      "first": [
+        [
+          268431756
+        ],
+        [
+          1026967496
+        ]
+      ]
+    },
+    {
+      "record": "lods[1].SkinPoints",
+      "member": "+0x0c",
+      "at": 251494,
+      "dataAt": 251496,
+      "count": 969,
+      "elementBytes": 16,
+      "format": "4f",
+      "first": [
+        [
+          2.5219004154205322,
+          -2.9078166484832764,
+          -0.007242321968078613,
+          7.339651031517311e-40
+        ],
+        [
+          0.5982680916786194,
+          -2.8231911659240723,
+          -0.007526397705078125,
+          7.339651031517311e-40
+        ]
+      ]
+    },
+    {
+      "record": "lods[1].NumSoftWedges",
+      "member": "+0x18",
+      "at": 267000,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1269
+    },
+    {
+      "record": "lods[1].SoftSections",
+      "member": "+0x28",
+      "at": 267004,
+      "count": 2,
+      "elementBytes": null,
+      "dataAt": 267005,
+      "bytes": 447,
+      "first": [
+        {
+          "materialIndex": 0,
+          "minStreamIndex": 3567,
+          "minWedgeIndex": 0,
+          "maxWedgeIndex": 697,
+          "numStreamIndices": 698,
+          "boneIndex": 0,
+          "fE": 0,
+          "firstFace": 0,
+          "numFaces": 917,
+          "boneMap": [
+            66,
+            67,
+            71,
+            72,
+            6,
+            4,
+            38,
+            39,
+            9,
+            10,
+            2,
+            1,
+            64,
+            69,
+            70,
+            65,
+            74,
+            78,
+            79,
+            80,
+            81,
+            75,
+            76,
+            40,
+            41,
+            43,
+            57,
+            58,
+            50,
+            49,
+            45,
+            46,
+            47,
+            51,
+            59,
+            53,
+            54,
+            55,
+            11,
+            12,
+            14,
+            30,
+            31,
+            23,
+            22,
+            16,
+            17,
+            18,
+            24,
+            32,
+            26,
+            27,
+            28
+          ]
+        },
+        {
+          "materialIndex": 1,
+          "minStreamIndex": 6,
+          "minWedgeIndex": 698,
+          "maxWedgeIndex": 1268,
+          "numStreamIndices": 571,
+          "boneIndex": 5,
+          "fE": 0,
+          "firstFace": 917,
+          "numFaces": 870,
+          "boneMap": [
+            6,
+            4,
+            8,
+            37,
+            3,
+            2,
+            9,
+            38,
+            10,
+            39,
+            83,
+            101,
+            85,
+            93,
+            115,
+            122,
+            108,
+            102,
+            86,
+            94,
+            116,
+            123,
+            109,
+            87,
+            95,
+            124,
+            117,
+            96,
+            88,
+            103,
+            110,
+            125,
+            118,
+            97,
+            89,
+            104,
+            111,
+            126,
+            112,
+            105,
+            90,
+            98,
+            119,
+            127,
+            113,
+            106,
+            91,
+            99,
+            120
+          ]
+        }
+      ]
+    },
+    {
+      "record": "lods[1].RigidSections",
+      "member": "+0x34",
+      "at": 267451,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 267452,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "lods[1].SoftIndices",
+      "member": "+0x40",
+      "at": 267452,
+      "dataAt": 267454,
+      "count": 5361,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "record": "lods[1].SoftIndices.Revision",
+      "member": "",
+      "at": 278176,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1
+    },
+    {
+      "record": "lods[1].RigidIndices",
+      "member": "+0x5c",
+      "at": 278180,
+      "dataAt": 278181,
+      "count": 0,
+      "elementBytes": 2,
+      "format": "H",
+      "first": []
+    },
+    {
+      "record": "lods[1].RigidIndices.Revision",
+      "member": "",
+      "at": 278181,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "lods[1].VertexStream header, +0x14 +0x18 +0x1c of the stream",
+      "member": "+0x78",
+      "at": 278185,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[1].VertexStream",
+      "member": "+0x98",
+      "at": 278197,
+      "dataAt": 278198,
+      "count": 0,
+      "elementBytes": 32,
+      "format": "8f",
+      "first": []
+    },
+    {
+      "record": "lods[1].VertInfluences",
+      "member": "+0xf0",
+      "at": 278198,
+      "dataAt": 278204,
+      "count": 969,
+      "elementBytes": 8,
+      "format": "f2H",
+      "first": [
+        [
+          1.0,
+          0,
+          66
+        ],
+        [
+          1.0,
+          1,
+          66
+        ]
+      ],
+      "endPosition": 75926830
+    },
+    {
+      "record": "lods[1].Wedges",
+      "member": "+0x108",
+      "at": 285956,
+      "dataAt": 285962,
+      "count": 1269,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": [
+        [
+          0,
+          0.044502049684524536,
+          0.24845141172409058
+        ],
+        [
+          1,
+          0.12063291668891907,
+          0.2517067790031433
+        ]
+      ],
+      "endPosition": 75939526
+    },
+    {
+      "record": "lods[1].Faces",
+      "member": "+0x120",
+      "at": 298652,
+      "dataAt": 298658,
+      "count": 1787,
+      "elementBytes": 8,
+      "format": "4H",
+      "first": [
+        [
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ]
+      ],
+      "endPosition": 75953828
+    },
+    {
+      "record": "lods[1].Points",
+      "member": "+0x138",
+      "at": 312954,
+      "dataAt": 312960,
+      "count": 969,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": [
+        [
+          2.5219004154205322,
+          -2.9078166484832764,
+          -0.007242321968078613
+        ],
+        [
+          0.5982680916786194,
+          -2.8231911659240723,
+          -0.007526397705078125
+        ]
+      ],
+      "endPosition": 75965462
+    },
+    {
+      "record": "lods[1].LOD parameters",
+      "member": "+0x150 to +0x164",
+      "at": 324588,
+      "count": null,
+      "elementBytes": 24,
+      "value": [
+        0.5,
+        0.019999999552965164,
+        246,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[1].UseNewWedges",
+      "member": "+0x168",
+      "at": 324612,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1
+    },
+    {
+      "record": "lods[1].LineageWedges",
+      "member": "+0x1c",
+      "at": 324616,
+      "dataAt": 324618,
+      "count": 1269,
+      "elementBytes": 52,
+      "format": "8f4B4f",
+      "first": [
+        [
+          2.5219004154205322,
+          -2.9078166484832764,
+          -0.007242321968078613,
+          0.0,
+          0.0,
+          -511.0,
+          0.044502049684524536,
+          0.24845141172409058,
+          0,
+          0,
+          0,
+          0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.5982680916786194,
+          -2.8231911659240723,
+          -0.007526397705078125,
+          0.0,
+          0.0,
+          -511.0,
+          0.12063291668891907,
+          0.2517067790031433,
+          0,
+          0,
+          0,
+          0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "record": "lods[2].SkinningData",
+      "member": "+0x00",
+      "at": 390606,
+      "dataAt": 390608,
+      "count": 2089,
+      "elementBytes": 4,
+      "format": "I",
+      "first": [
+        [
+          268431756
+        ],
+        [
+          1012016212
+        ]
+      ]
+    },
+    {
+      "record": "lods[2].SkinPoints",
+      "member": "+0x0c",
+      "at": 398964,
+      "dataAt": 398966,
+      "count": 484,
+      "elementBytes": 16,
+      "format": "4f",
+      "first": [
+        [
+          3.322270393371582,
+          0.4241800308227539,
+          -0.006899833679199219,
+          7.339651031517311e-40
+        ],
+        [
+          0.4923141300678253,
+          -1.3210883140563965,
+          -0.007574558258056641,
+          7.339651031517311e-40
+        ]
+      ]
+    },
+    {
+      "record": "lods[2].NumSoftWedges",
+      "member": "+0x18",
+      "at": 406710,
+      "count": null,
+      "elementBytes": 4,
+      "value": 696
+    },
+    {
+      "record": "lods[2].SoftSections",
+      "member": "+0x28",
+      "at": 406714,
+      "count": 2,
+      "elementBytes": null,
+      "dataAt": 406715,
+      "bytes": 375,
+      "first": [
+        {
+          "materialIndex": 0,
+          "minStreamIndex": 3567,
+          "minWedgeIndex": 0,
+          "maxWedgeIndex": 317,
+          "numStreamIndices": 318,
+          "boneIndex": 1,
+          "fE": 0,
+          "firstFace": 0,
+          "numFaces": 361,
+          "boneMap": [
+            66,
+            71,
+            6,
+            4,
+            38,
+            39,
+            9,
+            10,
+            1,
+            2,
+            64,
+            69,
+            65,
+            70,
+            74,
+            78,
+            79,
+            80,
+            81,
+            75,
+            76,
+            40,
+            41,
+            50,
+            49,
+            43,
+            45,
+            46,
+            11,
+            12,
+            23,
+            22,
+            14,
+            16,
+            17,
+            72,
+            67
+          ]
+        },
+        {
+          "materialIndex": 1,
+          "minStreamIndex": 1,
+          "minWedgeIndex": 318,
+          "maxWedgeIndex": 695,
+          "numStreamIndices": 378,
+          "boneIndex": 9,
+          "fE": 0,
+          "firstFace": 361,
+          "numFaces": 527,
+          "boneMap": [
+            6,
+            4,
+            37,
+            8,
+            3,
+            2,
+            9,
+            38,
+            10,
+            39,
+            83,
+            93,
+            85,
+            86,
+            102,
+            108,
+            109,
+            123,
+            122,
+            116,
+            94,
+            87,
+            110,
+            103,
+            88,
+            95,
+            124,
+            117,
+            96,
+            89,
+            104,
+            111,
+            125,
+            118,
+            97,
+            90,
+            98,
+            119,
+            126,
+            112,
+            105,
+            91,
+            106,
+            113,
+            127,
+            120,
+            99
+          ]
+        }
+      ]
+    },
+    {
+      "record": "lods[2].RigidSections",
+      "member": "+0x34",
+      "at": 407089,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 407090,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "lods[2].SoftIndices",
+      "member": "+0x40",
+      "at": 407090,
+      "dataAt": 407092,
+      "count": 2664,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "record": "lods[2].SoftIndices.Revision",
+      "member": "",
+      "at": 412420,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1
+    },
+    {
+      "record": "lods[2].RigidIndices",
+      "member": "+0x5c",
+      "at": 412424,
+      "dataAt": 412425,
+      "count": 0,
+      "elementBytes": 2,
+      "format": "H",
+      "first": []
+    },
+    {
+      "record": "lods[2].RigidIndices.Revision",
+      "member": "",
+      "at": 412425,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "lods[2].VertexStream header, +0x14 +0x18 +0x1c of the stream",
+      "member": "+0x78",
+      "at": 412429,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[2].VertexStream",
+      "member": "+0x98",
+      "at": 412441,
+      "dataAt": 412442,
+      "count": 0,
+      "elementBytes": 32,
+      "format": "8f",
+      "first": []
+    },
+    {
+      "record": "lods[2].VertInfluences",
+      "member": "+0xf0",
+      "at": 412442,
+      "dataAt": 412448,
+      "count": 484,
+      "elementBytes": 8,
+      "format": "f2H",
+      "first": [
+        [
+          1.0,
+          0,
+          66
+        ],
+        [
+          1.0,
+          1,
+          66
+        ]
+      ],
+      "endPosition": 76057194
+    },
+    {
+      "record": "lods[2].Wedges",
+      "member": "+0x108",
+      "at": 416320,
+      "dataAt": 416326,
+      "count": 696,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": [
+        [
+          0,
+          0.012826044112443924,
+          0.37662845849990845
+        ],
+        [
+          1,
+          0.1248261034488678,
+          0.30949050188064575
+        ]
+      ],
+      "endPosition": 76064160
+    },
+    {
+      "record": "lods[2].Faces",
+      "member": "+0x120",
+      "at": 423286,
+      "dataAt": 423292,
+      "count": 888,
+      "elementBytes": 8,
+      "format": "4H",
+      "first": [
+        [
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          0,
+          3,
+          1,
+          0
+        ]
+      ],
+      "endPosition": 76071270
+    },
+    {
+      "record": "lods[2].Points",
+      "member": "+0x138",
+      "at": 430396,
+      "dataAt": 430402,
+      "count": 484,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": [
+        [
+          3.322270393371582,
+          0.4241800308227539,
+          -0.006899833679199219
+        ],
+        [
+          0.4923141300678253,
+          -1.3210883140563965,
+          -0.007574558258056641
+        ]
+      ],
+      "endPosition": 76077084
+    },
+    {
+      "record": "lods[2].LOD parameters",
+      "member": "+0x150 to +0x164",
+      "at": 436210,
+      "count": null,
+      "elementBytes": 24,
+      "value": [
+        0.30000001192092896,
+        0.019999999552965164,
+        158,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[2].UseNewWedges",
+      "member": "+0x168",
+      "at": 436234,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1
+    },
+    {
+      "record": "lods[2].LineageWedges",
+      "member": "+0x1c",
+      "at": 436238,
+      "dataAt": 436240,
+      "count": 696,
+      "elementBytes": 52,
+      "format": "8f4B4f",
+      "first": [
+        [
+          3.322270393371582,
+          0.4241800308227539,
+          -0.006899833679199219,
+          0.0,
+          0.0,
+          -511.0,
+          0.012826044112443924,
+          0.37662845849990845,
+          0,
+          0,
+          0,
+          0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.4923141300678253,
+          -1.3210883140563965,
+          -0.007574558258056641,
+          0.0,
+          0.0,
+          -511.0,
+          0.1248261034488678,
+          0.30949050188064575,
+          0,
+          0,
+          0,
+          0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "record": "lods[3].SkinningData",
+      "member": "+0x00",
+      "at": 472432,
+      "dataAt": 472434,
+      "count": 682,
+      "elementBytes": 4,
+      "format": "I",
+      "first": [
+        [
+          268431384
+        ],
+        [
+          1056542497
+        ]
+      ]
+    },
+    {
+      "record": "lods[3].SkinPoints",
+      "member": "+0x0c",
+      "at": 475162,
+      "dataAt": 475164,
+      "count": 138,
+      "elementBytes": 16,
+      "format": "4f",
+      "first": [
+        [
+          1.2967338562011719,
+          -0.7136631608009338,
+          45.07377624511719,
+          1.8125609159469604
+        ],
+        [
+          1.106387734413147,
+          -2.8325722217559814,
+          43.42818069458008,
+          1.6273983896586408e-11
+        ]
+      ]
+    },
+    {
+      "record": "lods[3].NumSoftWedges",
+      "member": "+0x18",
+      "at": 477372,
+      "count": null,
+      "elementBytes": 4,
+      "value": 227
+    },
+    {
+      "record": "lods[3].SoftSections",
+      "member": "+0x28",
+      "at": 477376,
+      "count": 2,
+      "elementBytes": null,
+      "dataAt": 477377,
+      "bytes": 251,
+      "first": [
+        {
+          "materialIndex": 0,
+          "minStreamIndex": 3567,
+          "minWedgeIndex": 0,
+          "maxWedgeIndex": 78,
+          "numStreamIndices": 79,
+          "boneIndex": 0,
+          "fE": 0,
+          "firstFace": 0,
+          "numFaces": 82,
+          "boneMap": [
+            4,
+            38,
+            39,
+            9,
+            10,
+            1,
+            2,
+            69,
+            64,
+            70,
+            71,
+            65,
+            66
+          ]
+        },
+        {
+          "materialIndex": 1,
+          "minStreamIndex": 4,
+          "minWedgeIndex": 79,
+          "maxWedgeIndex": 226,
+          "numStreamIndices": 148,
+          "boneIndex": 3,
+          "fE": 0,
+          "firstFace": 82,
+          "numFaces": 169,
+          "boneMap": [
+            6,
+            4,
+            8,
+            37,
+            2,
+            9,
+            3,
+            38,
+            39,
+            10,
+            94,
+            85,
+            116,
+            95,
+            87,
+            86,
+            83,
+            102,
+            104,
+            88,
+            96,
+            118,
+            125,
+            123,
+            109,
+            111,
+            105,
+            89,
+            97,
+            119,
+            126,
+            110,
+            112,
+            113,
+            106,
+            91,
+            90,
+            99,
+            120,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "record": "lods[3].RigidSections",
+      "member": "+0x34",
+      "at": 477627,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 477628,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "lods[3].SoftIndices",
+      "member": "+0x40",
+      "at": 477628,
+      "dataAt": 477630,
+      "count": 753,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "record": "lods[3].SoftIndices.Revision",
+      "member": "",
+      "at": 479136,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1
+    },
+    {
+      "record": "lods[3].RigidIndices",
+      "member": "+0x5c",
+      "at": 479140,
+      "dataAt": 479141,
+      "count": 0,
+      "elementBytes": 2,
+      "format": "H",
+      "first": []
+    },
+    {
+      "record": "lods[3].RigidIndices.Revision",
+      "member": "",
+      "at": 479141,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "lods[3].VertexStream header, +0x14 +0x18 +0x1c of the stream",
+      "member": "+0x78",
+      "at": 479145,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[3].VertexStream",
+      "member": "+0x98",
+      "at": 479157,
+      "dataAt": 479158,
+      "count": 0,
+      "elementBytes": 32,
+      "format": "8f",
+      "first": []
+    },
+    {
+      "record": "lods[3].VertInfluences",
+      "member": "+0xf0",
+      "at": 479158,
+      "dataAt": 479164,
+      "count": 138,
+      "elementBytes": 8,
+      "format": "f2H",
+      "first": [
+        [
+          1.0,
+          0,
+          4
+        ],
+        [
+          1.0,
+          1,
+          4
+        ]
+      ],
+      "endPosition": 76121142
+    },
+    {
+      "record": "lods[3].Wedges",
+      "member": "+0x108",
+      "at": 480268,
+      "dataAt": 480274,
+      "count": 227,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": [
+        [
+          0,
+          0.48742011189460754,
+          0.7869366407394409
+        ],
+        [
+          1,
+          0.5815904140472412,
+          0.8247238993644714
+        ]
+      ],
+      "endPosition": 76123418
+    },
+    {
+      "record": "lods[3].Faces",
+      "member": "+0x120",
+      "at": 482544,
+      "dataAt": 482550,
+      "count": 251,
+      "elementBytes": 8,
+      "format": "4H",
+      "first": [
+        [
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          0
+        ]
+      ],
+      "endPosition": 76125432
+    },
+    {
+      "record": "lods[3].Points",
+      "member": "+0x138",
+      "at": 484558,
+      "dataAt": 484564,
+      "count": 138,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": [
+        [
+          1.2967338562011719,
+          -0.7136631608009338,
+          45.07377624511719
+        ],
+        [
+          1.106387734413147,
+          -2.8325722217559814,
+          43.42818069458008
+        ]
+      ],
+      "endPosition": 76127094
+    },
+    {
+      "record": "lods[3].LOD parameters",
+      "member": "+0x150 to +0x164",
+      "at": 486220,
+      "count": null,
+      "elementBytes": 24,
+      "value": [
+        0.17000000178813934,
+        0.019999999552965164,
+        62,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[3].UseNewWedges",
+      "member": "+0x168",
+      "at": 486244,
+      "count": null,
+      "elementBytes": 4,
+      "value": 1
+    },
+    {
+      "record": "lods[3].LineageWedges",
+      "member": "+0x1c",
+      "at": 486248,
+      "dataAt": 486250,
+      "count": 227,
+      "elementBytes": 52,
+      "format": "8f4B4f",
+      "first": [
+        [
+          1.2967338562011719,
+          -0.7136631608009338,
+          45.07377624511719,
+          0.0,
+          1.0,
+          511.0,
+          0.48742011189460754,
+          0.7869366407394409,
+          0,
+          0,
+          0,
+          0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          1.106387734413147,
+          -2.8325722217559814,
+          43.42818069458008,
+          -62.0,
+          458.0,
+          217.0,
+          0.5815904140472412,
+          0.8247238993644714,
+          0,
+          0,
+          0,
+          0,
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ]
+    },
+    {
+      "record": "+0x24c object",
+      "member": "+0x24c",
+      "at": 498054,
+      "count": null,
+      "elementBytes": 1,
+      "value": null
+    },
+    {
+      "record": "Points",
+      "member": "+0x160",
+      "at": 498055,
+      "dataAt": 498061,
+      "count": 1384,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": [
+        [
+          -2.539214849472046,
+          5.297634124755859,
+          3.3343300819396973
+        ],
+        [
+          -2.9171946048736572,
+          -5.223800182342529,
+          15.522175788879395
+        ]
+      ],
+      "endPosition": 76155543
+    },
+    {
+      "record": "Wedges",
+      "member": "+0x190",
+      "at": 514669,
+      "dataAt": 514675,
+      "count": 1830,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": [
+        [
+          9,
+          0.3113730847835541,
+          0.01685720682144165
+        ],
+        [
+          10,
+          0.29803740978240967,
+          0.9852088689804077
+        ]
+      ],
+      "endPosition": 76173849
+    },
+    {
+      "record": "Triangles",
+      "member": "+0x1a8",
+      "at": 532975,
+      "dataAt": 532981,
+      "count": 2600,
+      "elementBytes": 12,
+      "format": "3H2BI",
+      "first": [
+        [
+          391,
+          517,
+          163,
+          0,
+          63,
+          1
+        ],
+        [
+          260,
+          228,
+          165,
+          0,
+          63,
+          1
+        ]
+      ],
+      "endPosition": 76205055
+    },
+    {
+      "record": "VertInfluences",
+      "member": "+0x1c0",
+      "at": 564181,
+      "dataAt": 564187,
+      "count": 2146,
+      "elementBytes": 8,
+      "format": "f2H",
+      "first": [
+        [
+          1.0,
+          0,
+          113
+        ],
+        [
+          1.0,
+          1,
+          89
+        ]
+      ],
+      "endPosition": 76222229
+    },
+    {
+      "record": "CollapseWedge",
+      "member": "+0x1d8",
+      "at": 581355,
+      "dataAt": 581361,
+      "count": 1830,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          65535
+        ],
+        [
+          65535
+        ]
+      ],
+      "endPosition": 76225895
+    },
+    {
+      "record": "+0x1f0 list",
+      "member": "+0x1f0",
+      "at": 585021,
+      "dataAt": 585027,
+      "count": 2600,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          686
+        ],
+        [
+          386
+        ]
+      ],
+      "endPosition": 76231101
+    },
+    {
+      "record": "MeshMode",
+      "member": "+0x14c",
+      "at": 590227,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "MeshMode parameters",
+      "member": "+0x150",
+      "at": 590231,
+      "dataAt": 590232,
+      "count": 0,
+      "elementBytes": 4,
+      "format": "f",
+      "first": []
+    },
+    {
+      "record": "+0x144",
+      "member": "+0x144",
+      "at": 590232,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    }
+  ]
+}

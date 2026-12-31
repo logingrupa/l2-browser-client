@@ -3,7 +3,7 @@ import json
 from actors.actor_unit_inventory import NPC_PART_NAME, decoded_table_identity, model_record_capacity
 from actors.npc_animation_families import class_localization_input_paths
 from actors.npc_batch_planning import NPC_PROFILE_PACK_ID_PREFIX, planning_gap_row
-from actors.npc_family_clip_resolution import CLIP_NAMES_FILE_NAME
+from actors.npc_profile_manifest_byte_test import MANIFEST_BYTES_MEASURE_FAILED_STATUS
 from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX,
                                  EVERY_PROFILE_ACTOR_DEFAULT_UNRESOLVED_REASON, FAILED_STATUS, GAP_STATUS, MEMBER_MODEL_UNITS_ARE_GAPS_REASON,
                                  NPC_PROFILE_STEP, PASS_STATUS, PENDING_STATUS, TRANSIENT_FAILURES, NpcBatchError)
@@ -11,11 +11,9 @@ from actors.npc_pack_record_keeping import (pack_record_changes_within_capacity,
                                             single_profile_record_ids, stored_pack_npc_ids)
 from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,
                                       profile_slice_with_pack_record)
-from actors.sealed_unit_outputs import sealed_output_bytes
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from native_store.converted_model_store_files import converted_model_store_files_and_record, stored_model_record_is_current
 from data.lane_unit_outcomes import replace_step_gap_rows
-from actors.npc_profile_model_clip_pins import recipe_with_model_clip_names
 from native_actor_profiles import MAXIMUM_NPC_PROFILE_BUNDLES, migrate_npc_profiles, npc_profile_tool_pins
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_writer import read_store_catalog, write_store
@@ -56,9 +54,6 @@ class NpcBatchSlice:
             return True
         return False
 
-    def model_gap_rows(self, unit_key):
-        return [row for row in sealed_receipt(self.run.model_ledger, unit_key)['gapRows'] if row['step'] == self.run.model_ledger.step]
-
     def convert_units(self, limit):
         outcomes = []
         for scheduled in self.plan.units:
@@ -78,7 +73,7 @@ class NpcBatchSlice:
                 continue
             row_keys = [f'npc:{row.npc_id}' for row in scheduled.rows]
             replaced_keys.update(row_keys)
-            unit_gap_rows = self.model_gap_rows(scheduled.unit['key'])
+            unit_gap_rows = self.run.model_unit_gap_rows(scheduled.unit['key'])
             gap_rows += [{**unit_gap_rows[0], 'key': row_key} for row_key in row_keys] if unit_gap_rows else []
         replace_step_gap_rows(self.run.project_root, LANE_NAME, self.run.model_ledger.step, replaced_keys, gap_rows, gap_row_was_recorded)
 
@@ -89,16 +84,10 @@ class NpcBatchSlice:
                 'evidence': evidence.relative_to(self.pack_ledger.lane_folder).as_posix()}
 
     def pack_work(self, pack):
-        unit_keys = sorted({row.unit_key for row in pack.rows})
-        if not all(self.run.is_convertible_model_unit_sealed(self.run.units_by_key[unit_key]) for unit_key in unit_keys):
+        sealed_profiles = self.run.sealed_pack_profiles(pack.recipe, pack.rows)
+        if sealed_profiles is None:
             return None
-        passed_unit_keys = {unit_key for unit_key in unit_keys if not self.model_gap_rows(unit_key)}
-        resolvable_rows = [row for row in pack.rows if row.unit_key in passed_unit_keys]
-        resolvable_npc_ids = {row.npc_id for row in resolvable_rows}
-        clip_names_files = {unit_key: sealed_output_bytes(self.run.model_ledger, sealed_receipt(self.run.model_ledger, unit_key), CLIP_NAMES_FILE_NAME)
-                            for unit_key in sorted({row.unit_key for row in resolvable_rows})}
-        recipe = recipe_with_model_clip_names(
-            {**pack.recipe, 'profiles': [profile for profile in pack.recipe['profiles'] if profile['npcId'] in resolvable_npc_ids]}, clip_names_files)
+        passed_unit_keys, resolvable_rows, recipe, clip_names_files = sealed_profiles
         mesh_paths = {self.run.units_by_key[unit_key]['sourceIdentity']['path'] for unit_key in passed_unit_keys}
         class_localization_paths = class_localization_input_paths(self.run.client_access, [row.npcgrp_row['class_name'] for row in resolvable_rows])
         inputs = locked_input_records(sorted({self.run.npcgrp['source'], self.run.npcname['source'], *mesh_paths, *class_localization_paths}))
@@ -108,6 +97,8 @@ class NpcBatchSlice:
 
     def convert_pack(self, pack):
         pack_key = pack_unit_key(pack.pack_id)
+        if pack.manifest_byte_test.status == MANIFEST_BYTES_MEASURE_FAILED_STATUS:
+            return pack_outcome(pack_key, FAILED_STATUS, pack.manifest_byte_test.reason, False)
         work = self.pack_work(pack)
         if work is None:
             return pack_outcome(pack_key, PENDING_STATUS, None, False)
@@ -224,16 +215,18 @@ def pack_unit_key(pack_id):
     return NPC_PROFILE_PACK_STEP + ':' + pack_id[len(NPC_PROFILE_PACK_ID_PREFIX):]
 
 
-def run_npc_batch_slice(run, plan, limit, preflight, profile_tool_pins=npc_profile_tool_pins):
+def run_npc_batch_slice(run, plan_of_sealed_models, limit, preflight, profile_tool_pins=npc_profile_tool_pins):
     if type(limit) is not int or limit < 1:
         raise NpcBatchError(f'the slice limit must be an integer of at least 1: {limit!r}')
-    batch_slice = NpcBatchSlice(run, plan, preflight, profile_tool_pins)
+    batch_slice = NpcBatchSlice(run, plan_of_sealed_models(), preflight, profile_tool_pins)
     with run.step_gap_rows.recorded_until_exit():
         unit_outcomes = batch_slice.convert_units(limit)
         pack_outcomes, store = [], None
         if batch_slice.stop_reason is None:
+            if unit_outcomes:
+                batch_slice.plan = plan_of_sealed_models()
             batch_slice.synchronize_model_gap_rows()
-            for pack in plan.packs:
+            for pack in batch_slice.plan.packs:
                 outcome = batch_slice.convert_pack(pack)
                 if outcome is None:
                     break

@@ -6,8 +6,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from actors import npc_conversion, npc_batch, npc_batch_planning
+from actors import npc_conversion, npc_batch, npc_batch_planning, npc_model_clip_names
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
+from actors.npc_profile_manifest_byte_test import MANIFEST_BYTES_MEASURED_STATUS, NpcProfileManifestByteTest
 from actors.npc_profile_model_clip_pins import model_clip_names_of_files, recipe_with_model_clip_names
 from native_store.catalog_writer import add_store_file
 from native_store.gap_rows import read_gap_rows
@@ -21,6 +22,7 @@ MESH_PACKAGE_PATH = 'animations/LineageMonsters.ukx'
 OTHER_MESH_PACKAGE_PATH = 'animations/LineageNpcs.ukx'
 SYNTHETIC_TOOL_PINS = {'synthetic': 1}
 SYNTHETIC_CLIP_NAMES = ('synthetic_wait', 'synthetic_run')
+SYNTHETIC_MANIFEST_BYTES = 1
 
 
 def synthetic_selection(name, texture_count=1):
@@ -69,6 +71,10 @@ class SyntheticSourceIdentities(npc_batch_planning.NpcSourceIdentities):
         return self.closure_of(class_reference)
 
 
+def synthetic_manifest_byte_test(recipe, rows):
+    return NpcProfileManifestByteTest(MANIFEST_BYTES_MEASURED_STATUS, SYNTHETIC_MANIFEST_BYTES)
+
+
 def directory_snapshot(root):
     return {path.relative_to(root).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns) for path in sorted(root.rglob('*')) if path.is_file()}
 
@@ -80,7 +86,10 @@ class FakeConverter:
     def package(self, package_name):
         if self.failure:
             raise self.failure
-        return Path(package_name), SimpleNamespace(package_name='LineageMonsters')
+        return Path(package_name), SimpleNamespace(package_name='LineageMonsters', animation=self.animation)
+
+    def animation(self, animation_export):
+        return {'sequences': [{'name': name} for name in self.animation_names]}
 
     def select(self, package, mesh, expected_class):
         return {'object': mesh, 'className': expected_class}
@@ -145,7 +154,7 @@ class NpcBatchFixture(unittest.TestCase):
         self.write_census()
         tables = {'npcgrp': self.npcgrp, 'npcname': self.npcname}
         for target, name, replacement in ((npc_conversion, 'decode_table', lambda root, pin, **options: tables[pin.name]),
-                                          (npc_conversion, 'serialized_animation_reference', lambda package, mesh_export: 'LineageMonsters.synthetic_anim'),
+                                          (npc_model_clip_names, 'serialized_animation_reference', lambda package, mesh_export: 'LineageMonsters.synthetic_anim'),
                                           (npc_batch, 'migrate_npc_profiles', fake_migrate_npc_profiles),
                                           (npc_batch, 'profile_bundle_store_files_and_record', fake_profile_bundle_store_files_and_record),
                                           (npc_batch, 'converted_model_store_files_and_record', fake_converted_model_store_files_and_record)):
@@ -176,7 +185,8 @@ class NpcBatchFixture(unittest.TestCase):
 
     def batch_plan(self, source_identities=None):
         run = self.conversion_run()
-        return npc_batch_planning.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities or self.source_identities())
+        return npc_batch_planning.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities or self.source_identities(),
+                                                 synthetic_manifest_byte_test)
 
     def export_objects_with(self, replaced_spellings):
         return [spelling for export_object in synthetic_export_objects(self.npcgrp['data']['npc'])
@@ -184,8 +194,9 @@ class NpcBatchFixture(unittest.TestCase):
 
     def run_slice(self, limit=20):
         run = self.conversion_run()
-        plan = npc_batch_planning.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, self.source_identities())
-        return npc_batch.run_npc_batch_slice(run, plan, limit, self.preflight, lambda: SYNTHETIC_TOOL_PINS)
+        return npc_batch.run_npc_batch_slice(run, lambda: npc_batch_planning.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table,
+                                                                                            self.source_identities(), synthetic_manifest_byte_test),
+                                             limit, self.preflight, lambda: SYNTHETIC_TOOL_PINS)
 
     def model_step_directory(self, selection):
         return lane_work_root(self.project_root, 'actors') / conversion_unit_key(NPC_MODEL_UNIT_KIND, selection).replace(':', '__') / 'npc-model'

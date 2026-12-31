@@ -6,10 +6,10 @@ from actors.actor_package_census import MESH_PACKAGE_SUFFIXES, TEXTURE_PACKAGE_S
 from actors.armor_mesh_only_conversion import (armor_unit_converts_mesh_only, mesh_only_armor_request,
                                                require_armor_skin_palette_in_native_bone_order)
 from actors.actor_unit_inventory import (ACTOR_UNIT_CENSUS_RELATIVE_PATH, ARMOR_MESH_UNIT_KIND, CONVERTIBLE_UNIT_STATUS, decoded_table_identity,
-                                         model_record_capacity)
+                                         decoded_table_rows, model_record_capacity)
 from actors.item_requests import (ARMORGRP_TABLE_NAME, GAP_STATUS, ITEM_STEP, PASS_STATUS, WEAPONGRP_TABLE_NAME, build_armor_unit_requests,
-                                  build_weapon_unit_request, item_gap_row)
-from actors.item_unit_inventory import armorgrp_mtx_column_names
+                                  build_arrow_etcitem_unit_request, build_weapon_unit_request, item_gap_row)
+from actors.item_unit_inventory import armorgrp_mtx_column_names, arrow_etcitem_row_indices
 from actors.npc_requests import (CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS, TRANSIENT_FAILURES, animation_reference_gap_reason,
                                  serialized_animation_reference)
 from actors.actor_store_files import file_output_record
@@ -20,10 +20,11 @@ from actors.path_free_messages import path_free_reason
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
 from native_catalog.table_layouts.armorgrp_table_layout import ARMORGRP_TABLE_LAYOUT
+from native_catalog.table_layouts.etcitemgrp_table_layout import ETCITEMGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.weapongrp_table_layout import WEAPONGRP_TABLE_LAYOUT
 from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.data_ui_table_manifest import data_ui_table_manifest
-from native_store.decoded_item_ids import decoded_item_ids
+from native_store.decoded_item_ids import ETCITEM_TABLE_NAME, decoded_item_ids
 from native_store.linked_file_copy import link_or_copy_file
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from reference_client_guard import ReferenceClientLockError
@@ -31,8 +32,7 @@ from reference_client_guard import ReferenceClientLockError
 ITEM_ALGORITHM_VERSION = 2
 ITEM_LANE_NAME = 'actors'
 ITEMNAME_TABLE_NAME = 'itemname-e'
-ETCITEM_TABLE_NAME = 'etcitemgrp'
-ItemSources = namedtuple('ItemSources', 'weapongrp armorgrp armor_columns itemname_ids etcitem_ids identities')
+ItemSources = namedtuple('ItemSources', 'weapongrp armorgrp armor_columns etcitemgrp itemname_ids etcitem_ids identities')
 
 
 class ItemConversionError(ValueError):
@@ -47,13 +47,14 @@ def required_data_ui_manifest(project_root, table_name):
 
 
 def read_item_sources(project_root, client_root, decode_table):
-    weapongrp, armorgrp = decode_table(Path(client_root), WEAPONGRP_TABLE_LAYOUT), decode_table(Path(client_root), ARMORGRP_TABLE_LAYOUT)
-    itemname, etcitem = required_data_ui_manifest(project_root, ITEMNAME_TABLE_NAME), required_data_ui_manifest(project_root, ETCITEM_TABLE_NAME)
+    weapongrp, armorgrp, etcitemgrp = (decode_table(Path(client_root), layout)
+                                       for layout in (WEAPONGRP_TABLE_LAYOUT, ARMORGRP_TABLE_LAYOUT, ETCITEMGRP_TABLE_LAYOUT))
+    itemname = required_data_ui_manifest(project_root, ITEMNAME_TABLE_NAME)
     identities = {WEAPONGRP_TABLE_NAME: decoded_table_identity(weapongrp), ARMORGRP_TABLE_NAME: decoded_table_identity(armorgrp),
                   ITEMNAME_TABLE_NAME: {'path': itemname['sourcePath'], 'sha256': itemname['sourceSha256']},
-                  ETCITEM_TABLE_NAME: {'path': etcitem['sourcePath'], 'sha256': etcitem['sourceSha256']}}
-    return ItemSources(weapongrp, armorgrp, armorgrp_mtx_column_names(armorgrp), decoded_item_ids(itemname, ITEMNAME_TABLE_NAME),
-                       frozenset(decoded_item_ids(etcitem, ETCITEM_TABLE_NAME)), identities)
+                  ETCITEM_TABLE_NAME: decoded_table_identity(etcitemgrp)}
+    return ItemSources(weapongrp, armorgrp, armorgrp_mtx_column_names(armorgrp), etcitemgrp, decoded_item_ids(itemname, ITEMNAME_TABLE_NAME),
+                       frozenset(row['object_id'] for row in decoded_table_rows(etcitemgrp)), identities)
 
 
 def grouped_item_entries(sources):
@@ -68,9 +69,21 @@ def grouped_item_entries(sources):
     return dict(sorted(grouped.items()))
 
 
-def conversion_units(grouped_items, census_units_by_key):
+def arrow_etcitem_entries(sources):
+    return {item_id: {'bodyPart': None, 'table': ETCITEM_TABLE_NAME, 'entries': [build_arrow_etcitem_unit_request(sources.etcitemgrp, row_index)]}
+            for item_id, row_index in arrow_etcitem_row_indices(sources.etcitemgrp).items()}
+
+
+def model_item_entries(grouped_items, arrow_items):
+    shared_item_ids = sorted(set(grouped_items) & set(arrow_items))
+    if shared_item_ids:
+        raise ItemConversionError(f'items {shared_item_ids} have both an etcitemgrp arrow row and a weapongrp or armorgrp row')
+    return dict(sorted({**grouped_items, **arrow_items}.items()))
+
+
+def conversion_units(model_items, census_units_by_key):
     units = {}
-    for item_id, grouped in grouped_items.items():
+    for item_id, grouped in model_items.items():
         for entry in grouped['entries']:
             census_unit = census_units_by_key.get(entry['unitKey']) if entry['reason'] is None else None
             if census_unit is None or census_unit['status'] != CONVERTIBLE_UNIT_STATUS:
@@ -90,7 +103,8 @@ class ItemConversionRun:
         self.ledger = UnitLedger(ledger_root, ITEM_STEP, ITEM_ALGORITHM_VERSION)
         self.package_census = ActorPackageCensus(client_access, [])
         self.grouped_items = grouped_item_entries(sources)
-        self.units = conversion_units(self.grouped_items, self.census_units_by_key)
+        self.model_items = model_item_entries(self.grouped_items, arrow_etcitem_entries(sources))
+        self.units = conversion_units(self.model_items, self.census_units_by_key)
         self.units_by_key = {unit['unitKey']: unit for unit in self.units}
         self.converter_implementation_sha256 = implementation_hash()
         self.input_paths_by_unit_key = {unit['unitKey']: self.unit_input_paths(unit) for unit in self.units}
@@ -112,7 +126,7 @@ class ItemConversionRun:
         return inputs, config, self.ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
 
     def item_table_of(self, unit):
-        return self.grouped_items[unit['firstItemId']]['table']
+        return self.model_items[unit['firstItemId']]['table']
 
     def outcome(self, unit, status, reason, cache_hit, outputs):
         return {'key': unit['unitKey'], 'step': ITEM_STEP, 'itemIds': sorted({entry['itemId'] for entry in unit['entries']}),
@@ -146,7 +160,8 @@ class ItemConversionRun:
                     return reason, None
                 request = {**request, 'animation': animation_reference}
             result = self.converter.convert(request, bound_tables_by_name={WEAPONGRP_TABLE_LAYOUT.name: self.sources.weapongrp,
-                                                                           ARMORGRP_TABLE_LAYOUT.name: self.sources.armorgrp})
+                                                                           ARMORGRP_TABLE_LAYOUT.name: self.sources.armorgrp,
+                                                                           ETCITEMGRP_TABLE_LAYOUT.name: self.sources.etcitemgrp})
             if mesh_only_armor:
                 require_armor_skin_palette_in_native_bone_order(result['file'])
             return None, result

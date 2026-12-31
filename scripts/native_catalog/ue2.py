@@ -1,33 +1,39 @@
-"""Bounded UE2 package reader and reviewed 123/28, 123/30 animation layouts.
-
-Format cross-check: UEViewer a0bfb468d42be831b126632fd8a0ae6b3614f981,
-UnMesh2.h FMeshAnimSeq/FMeshAnimNotify and UnAnim2.cpp SerializeLineageMoves.
-Unknown fields are preserved; no native scripts are executed.
-"""
 from collections import Counter
 import hashlib
 import math
 import struct
+
+from native_catalog.mesh_animation_evidence import (LINEAGE_EXTENSION_MINIMUM_LICENSEE_VERSION, MOTION_CHUNK_HEADER_BYTES,
+                                                    MOTION_SKIP_POSITIONS_MINIMUM_LICENSEE_VERSION,
+                                                    MOTION_SKIP_POSITIONS_MINIMUM_PACKAGE_VERSION,
+                                                    PLAIN_MOTION_RATE_ENDED_SEQUENCE_LICENSEE_VERSION,
+                                                    REVIEWED_MOTION_LAYOUT_EVIDENCE_BY_VERSION)
 
 
 class FormatError(ValueError):
     pass
 
 
-ANIMATION_LAYOUT_EVIDENCE = {
-    'revision': 'a0bfb468d42be831b126632fd8a0ae6b3614f981',
-    'file': 'Unreal/UnrealMesh/UnMesh2.h',
-    'sha256': '8557058200be31a6bd133e0a9bbd912b06360475dd10f7fcf085f311eb38dfcb',
-    'records': ['FMeshAnimSeq', 'FMeshAnimNotify', 'FLineageUnk4', 'AnalogTrack', 'MotionChunk'],
-    'policy': 'UE123 licensee28 and30 share the reviewed Lineage sequence extension (licensee>=27) and uncompressed AnalogTrack layout; other versions remain rejected.',
-}
-
-
 def animation_layout(package_summary):
     version = (package_summary['version'], package_summary['licenseeVersion'])
-    if version not in ((123, 28), (123, 30)):
-        raise FormatError('Native animation/notify adapter supports reviewed UE2 123/28 and 123/30 only')
-    return {'packageVersion': version[0], 'licenseeVersion': version[1], 'evidence': dict(ANIMATION_LAYOUT_EVIDENCE)}
+    if version not in REVIEWED_MOTION_LAYOUT_EVIDENCE_BY_VERSION:
+        raise FormatError(f'animation-track-layout-unreviewed:{version[0]}/{version[1]}')
+    return {'packageVersion': version[0], 'licenseeVersion': version[1],
+            'evidence': dict(REVIEWED_MOTION_LAYOUT_EVIDENCE_BY_VERSION[version])}
+
+
+def stores_lineage_animation_extension(package_summary):
+    version, licensee = package_summary['version'], package_summary['licenseeVersion']
+    if version == 123 and licensee == PLAIN_MOTION_RATE_ENDED_SEQUENCE_LICENSEE_VERSION:
+        return False
+    if version == 123 and licensee >= LINEAGE_EXTENSION_MINIMUM_LICENSEE_VERSION:
+        return True
+    raise FormatError(f'animation-licensee-unsupported:{version}/{licensee}')
+
+
+def stores_motion_skip_positions(package_summary):
+    return (package_summary['version'] >= MOTION_SKIP_POSITIONS_MINIMUM_PACKAGE_VERSION
+            and package_summary['licenseeVersion'] >= MOTION_SKIP_POSITIONS_MINIMUM_LICENSEE_VERSION)
 
 
 class Reader:
@@ -76,6 +82,30 @@ class Reader:
         if raw and not raw.endswith(b'\0\0' if length < 0 else b'\0'):
             raise FormatError('Unterminated Unreal string')
         return raw.decode('utf-16le' if length < 0 else 'cp1252').rstrip('\0')
+
+
+def read_analog_track(reader):
+    flags = reader.number('I')
+    def array(width):
+        count = reader.count(1_000_000)
+        rows = list(struct.iter_unpack('<' + 'f' * width, reader.take(count * width * 4)))
+        if not all(math.isfinite(value) for row in rows for value in row):
+            raise FormatError('Non-finite native animation key')
+        return rows
+    rotations, translations, times = array(4), array(3), array(1)
+    times = [row[0] for row in times]
+    if any(right <= left for left, right in zip(times, times[1:])):
+        raise FormatError('Native key times are not strictly increasing')
+    for keys in (rotations, translations):
+        if times and len(keys) not in (0, 1, len(times)):
+            raise FormatError('Native key/time counts do not match')
+    return {'flags': flags, 'rotations': rotations, 'translations': translations, 'times': times}
+
+
+def read_motion_chunk_body(reader):
+    indices = [reader.number('i') for _ in range(reader.count(4096))]
+    tracks = [read_analog_track(reader) for _ in range(reader.count(4096))]
+    return {'boneIndices': indices, 'tracks': tracks, 'rootTrack': read_analog_track(reader)}
 
 
 def unwrap(data, filename):
@@ -207,72 +237,100 @@ class Package:
         raise FormatError('Missing property terminator')
 
     def animation(self, item):
-        animation_layout(self.summary)
+        stores_lineage_extension = stores_lineage_animation_extension(self.summary)
         properties, reader = self.properties(item)
         version = reader.number('i')
         bones = [{'name': self.name(reader.compact()), 'flags': reader.number('I'), 'parentIndex': reader.number('i')}
                  for _ in range(reader.count(4096))]
-        moves_end = reader.number('i')
-        move_count = reader.count(10000)
-        moves = []
-        for _ in range(move_count):
-            move_end = reader.number('i')
-            move_start = reader.position
-            if not move_start + 24 <= move_end <= moves_end <= reader.end:
-                raise FormatError('Invalid Lineage motion skip offset')
-            root_speed = [reader.number('f') for _ in range(3)]
-            track_time = reader.number('f')
-            start_bone, flags = reader.number('i'), reader.number('I')
-            if not all(math.isfinite(value) for value in root_speed + [track_time]):
-                raise FormatError('Non-finite motion metadata')
-            moves.append({'offset': move_start, 'bytes': move_end - move_start, 'rootSpeed3D': root_speed,
-                'trackTime': track_time, 'startBone': start_bone, 'flags': flags,
-                'sha256': hashlib.sha256(self.data[move_start:move_end]).hexdigest()})
-            reader.position = move_end
-        if reader.position != moves_end:
-            raise FormatError('Lineage motion records do not end at their declared boundary')
-        sequences = []
-        for _ in range(reader.count(10000)):
-            offset = reader.position
-            unknown_float = reader.number('f')
-            name = self.name(reader.compact())
-            groups = [self.name(reader.compact()) for _ in range(reader.count(1000))]
-            start_frame, frames = reader.number('i'), reader.number('i')
-            events = []
-            for _ in range(reader.count(10000)):
-                time = reader.number('f')
-                function = self.name(reader.compact())
-                reference = reader.compact()
-                if not math.isfinite(time):
-                    raise FormatError('Non-finite notification time')
-                events.append({'timeNormalized': time, 'function': function,
-                    'notifyObject': self.object_name(reference), 'notifyIndex': reference})
-            rate = reader.number('f')
-            if frames < 0 or not math.isfinite(rate) or rate <= 0:
-                raise FormatError('Invalid animation frame count/rate')
-            extra_start = reader.position
-            unknown_ints = [reader.number('i') for _ in range(3)]
-            unknown_object = reader.compact()
-            self.object_name(unknown_object)
-            unknown_ints += [reader.number('i') for _ in range(2)]
-            unknown_byte = reader.number('B')
-            first_pairs = [[reader.number('i'), reader.number('i')] for _ in range(reader.count(100000))]
-            nested = []
-            for _ in range(reader.count(100000)):
-                nested.append({'value': reader.number('i'), 'pairs': [[reader.number('i'), reader.number('i')]
-                    for _ in range(reader.count(100000))]})
-            unknown_ints += [reader.number('i') for _ in range(2)]
-            last_pairs = [[reader.number('i'), reader.number('i')] for _ in range(reader.count(100000))]
-            sequences.append({'name': name, 'groups': groups, 'startFrame': start_frame, 'numFrames': frames,
-                'rate': rate, 'sourceDurationSeconds': frames / rate, 'events': events, 'offset': offset,
-                'lineageFields': {'uninterpretedFloat': unknown_float, 'integers': unknown_ints,
-                    'objectIndex': unknown_object, 'byte': unknown_byte, 'pairsA': first_pairs,
-                    'nested': nested, 'pairsB': last_pairs, 'rawHex': self.data[extra_start:reader.position].hex()}})
-        if len(sequences) != move_count or reader.position != reader.end:
+        moves = (self.skip_offset_motion_metadata(reader) if stores_motion_skip_positions(self.summary)
+                 else self.plain_motion_metadata(reader))
+        sequences = [self.sequence_record(reader, stores_lineage_extension) for _ in range(reader.count(10000))]
+        if len(sequences) != len(moves) or reader.position != reader.end:
             raise FormatError('Animation records do not fully consume the export or match motion count')
         return {'object': item['object'], 'version': version, 'properties': properties, 'bones': bones,
             'motionMetadata': moves, 'sequences': sequences, 'bytesConsumed': item['size'],
             'motionTracksDecoded': False, 'note': 'Original tracks remain in source; exporter owns geometry/track conversion.'}
+
+    def motion_chunk_header(self, reader):
+        root_speed = [reader.number('f') for _ in range(3)]
+        track_time = reader.number('f')
+        start_bone, flags = reader.number('i'), reader.number('I')
+        if not all(math.isfinite(value) for value in root_speed + [track_time]):
+            raise FormatError('Non-finite motion metadata')
+        return {'rootSpeed3D': root_speed, 'trackTime': track_time, 'startBone': start_bone, 'flags': flags}
+
+    def motion_metadata_entry(self, header, move_start, move_end):
+        return {'offset': move_start, 'bytes': move_end - move_start, **header,
+            'sha256': hashlib.sha256(self.data[move_start:move_end]).hexdigest()}
+
+    def skip_offset_motion_metadata(self, reader):
+        moves_end = reader.number('i')
+        moves = []
+        for _ in range(reader.count(10000)):
+            move_end = reader.number('i')
+            move_start = reader.position
+            if not move_start + MOTION_CHUNK_HEADER_BYTES <= move_end <= moves_end <= reader.end:
+                raise FormatError('Invalid Lineage motion skip offset')
+            moves.append(self.motion_metadata_entry(self.motion_chunk_header(reader), move_start, move_end))
+            reader.position = move_end
+        if reader.position != moves_end:
+            raise FormatError('Lineage motion records do not end at their declared boundary')
+        return moves
+
+    def plain_motion_metadata(self, reader):
+        moves = []
+        for _ in range(reader.count(10000)):
+            move_start = reader.position
+            header = self.motion_chunk_header(reader)
+            read_motion_chunk_body(reader)
+            moves.append(self.motion_metadata_entry(header, move_start, reader.position))
+        return moves
+
+    def sequence_record(self, reader, stores_lineage_extension):
+        offset = reader.position
+        uninterpreted_float = reader.number('f')
+        name = self.name(reader.compact())
+        groups = [self.name(reader.compact()) for _ in range(reader.count(1000))]
+        start_frame, frames = reader.number('i'), reader.number('i')
+        events = []
+        for _ in range(reader.count(10000)):
+            time = reader.number('f')
+            function = self.name(reader.compact())
+            reference = reader.compact()
+            if not math.isfinite(time):
+                raise FormatError('Non-finite notification time')
+            events.append({'timeNormalized': time, 'function': function,
+                'notifyObject': self.object_name(reference), 'notifyIndex': reference})
+        rate = reader.number('f')
+        if frames < 0 or not math.isfinite(rate) or rate <= 0:
+            raise FormatError('Invalid animation frame count/rate')
+        record_head = {'name': name, 'groups': groups, 'startFrame': start_frame, 'numFrames': frames, 'rate': rate}
+        record_tail = {'sourceDurationSeconds': frames / rate, 'events': events, 'offset': offset}
+        if not stores_lineage_extension:
+            return {**record_head, **record_tail, 'lineageFields': {'uninterpretedFloat': uninterpreted_float}}
+        extension_start = reader.position
+        attack_eff_frame_start, attack_eff_frame_end = reader.number('f'), reader.number('f')
+        if not (math.isfinite(attack_eff_frame_start) and math.isfinite(attack_eff_frame_end)):
+            raise FormatError('Non-finite attack effect frame')
+        item_sound_frame = reader.number('f')
+        if not math.isfinite(item_sound_frame):
+            raise FormatError('Non-finite item sound frame')
+        uninterpreted_object = reader.compact()
+        self.object_name(uninterpreted_object)
+        uninterpreted_integers = [reader.number('i') for _ in range(2)]
+        uninterpreted_byte = reader.number('B')
+        first_pairs = [[reader.number('i'), reader.number('i')] for _ in range(reader.count(100000))]
+        nested = []
+        for _ in range(reader.count(100000)):
+            nested.append({'value': reader.number('i'), 'pairs': [[reader.number('i'), reader.number('i')]
+                for _ in range(reader.count(100000))]})
+        uninterpreted_integers += [reader.number('i') for _ in range(2)]
+        last_pairs = [[reader.number('i'), reader.number('i')] for _ in range(reader.count(100000))]
+        return {**record_head, 'attackEffFrameStart': attack_eff_frame_start, 'attackEffFrameEnd': attack_eff_frame_end,
+            **record_tail, 'lineageFields': {'uninterpretedFloat': uninterpreted_float, 'itemSoundFrame': item_sound_frame,
+                'integers': uninterpreted_integers,
+                'objectIndex': uninterpreted_object, 'byte': uninterpreted_byte, 'pairsA': first_pairs,
+                'nested': nested, 'pairsB': last_pairs, 'rawHex': self.data[extension_start:reader.position].hex()}}
 
     def notification_sidecar(self):
         layout = animation_layout(self.summary)
@@ -335,7 +393,6 @@ class Package:
 
 
 def read_package_index(path):
-    """Return source-qualified objects without interpreting asset payloads or executing scripts."""
     from pathlib import Path
     path = Path(path)
     package = Package(path.read_bytes(), path.name)

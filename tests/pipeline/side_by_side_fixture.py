@@ -8,6 +8,7 @@ from pathlib import Path
 from catalog_store_fixture import model_record, write_profile_manifest, write_store_catalog
 from native_store.build_coverage_report import count_part_rows
 from native_store.coverage_denominators import COVERAGE_PART_ORDER
+from native_store.decoded_item_ids import ETCITEM_PRESENTATION_UNPLANNED_REASON
 from native_store.store_paths import lane_load_check_path
 from reference_client_guard import (ENGINE_LIBRARY_RELATIVE_PATH, REFERENCE_CLIENT_LOCK_FILE_FIELDS, REFERENCE_CLIENT_LOCK_PATH,
                                     REFERENCE_CLIENT_LOCK_SCHEMA_VERSION, REPOSITORY_ROOT)
@@ -18,6 +19,7 @@ FIRST_NPC_MESH = 'LineageMonsters.first_mesh'
 SECOND_NPC_MESH = 'LineageMonsters.second_mesh'
 TWO_PART_ITEM_ID = 57
 ONE_PART_ITEM_ID = 58
+ETCITEM_ITEM_ID = 59
 SKILL_ID = 1011
 CHARACTER_CHARGRP_INDEX = 0
 UPPER_ITEM_ID = 1146
@@ -283,7 +285,14 @@ def queue_tile(store_root, tile_id, minimap_window_function=None):
     return {'id': tile_id, **write_pinned_json(store_root, 'tiles', 'tile.json', {'tileId': tile_id, 'resources': resources})}
 
 
-def write_queue_union(project_root, census_gap_keys=(), load_status_changes=None):
+def etcitem_coverage_row(coverage_status):
+    key = f'item:{ETCITEM_ITEM_ID}'
+    if coverage_status == 'gap':
+        return coverage_row(key, 'items', 'gap', ETCITEM_PRESENTATION_UNPLANNED_REASON)
+    return coverage_row(key, 'items', coverage_status)
+
+
+def write_queue_union(project_root, census_gap_keys=(), load_status_changes=None, etcitem_coverage_status=None):
     store_root = union_store_root(project_root)
     npcs = [queue_npc(1001, 'LineageMonsters', ['LineageMonstersTex.npc_1001_t00']),
             queue_npc(1002, 'LineageNpcs', ['LineageNpcsTex.npc_1002_t00', 'LineageNpcsTex.npc_1002_t01']),
@@ -295,7 +304,10 @@ def write_queue_union(project_root, census_gap_keys=(), load_status_changes=None
     pawn_unit = {'key': 'armor-mesh:' + 'b' * 64, 'unitKind': 'armor-mesh', 'selection': {'column': 'm_HumnFigh', 'meshes': [], 'textures': []}}
     tables_record = write_pinned_json(store_root, 'tables', 'npcname-e.json',
                                       {'records': {'npc': [{'id': npc_id, 'name': f'Npc {npc_id}'} for npc_id in (1001, 1002, 1003)]}})
-    catalog = {'schemaVersion': 1, 'models': [model for model, _, _ in npcs] + [model for model, _, _ in items],
+    etcitem_models = [] if etcitem_coverage_status is None else [
+        {**model_record(f'interlude:item:{ETCITEM_ITEM_ID}:etcitem', 'LineageWeapons.synthetic_arrow_m00_et'),
+         'source': {'object': 'LineageWeapons.synthetic_arrow_m00_et', 'package': 'LineageWeapons'}}]
+    catalog = {'schemaVersion': 1, 'models': [model for model, _, _ in npcs] + [model for model, _, _ in items] + etcitem_models,
                'npcProfiles': [write_profile_manifest(store_root, 'native-npc-profiles', [profile for _, profile, _ in npcs])],
                'tables': [{'id': 'npcname-e', **tables_record, 'recordCount': 3, 'sourceSha256': 'e' * 64}],
                'effectComponents': [queue_skill_component(store_root, 1011, 1, 'Engine.SpriteEmitter', 3),
@@ -318,8 +330,12 @@ def write_queue_union(project_root, census_gap_keys=(), load_status_changes=None
     rows = [coverage_row(key, part, 'gap', 'synthetic-gap', converted=not key.startswith('character:'))
             if key in census_gap_keys or key.startswith('character:') else coverage_row(key, part)
             for part, keys in queue_keys.items() for key in keys]
+    if etcitem_coverage_status is not None:
+        rows.append(etcitem_coverage_row(etcitem_coverage_status))
     write_union_coverage_report(store_root, catalog_sha256, rows)
     load_statuses = {key: 'pass' for keys in queue_keys.values() for key in keys if not key.startswith('character:')}
+    if etcitem_coverage_status is not None:
+        load_statuses[f'item:{ETCITEM_ITEM_ID}'] = 'pass'
     write_union_load_checks(project_root, catalog_sha256, {**load_statuses, **(load_status_changes or {})})
     return store_root, catalog, catalog_sha256
 

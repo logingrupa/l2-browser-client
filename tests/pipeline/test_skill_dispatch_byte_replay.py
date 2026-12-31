@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from native_effect_bundle import _pe32_file_section_reader
+from native_effect_recipe import pe32_file_section_reader
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, ReferenceClientLockError, require_reference_client
 from skill_dispatch_byte_replay import (ReferenceClientBytes, SkillDispatchReplayError, decode_instruction, recompute_candidate_binding,
                                         table_slice_sha256)
@@ -43,7 +43,7 @@ def reference_client_bytes():
         soulshot_path, _ = access.require_equal_file_with_sha256('system/soulshot.int')
     except ReferenceClientLockError as error:
         raise unittest.SkipTest(f'the client {CLIENT_ROOT.as_posix()} is not lock-equal: {error}') from error
-    return ReferenceClientBytes(_pe32_file_section_reader(engine_path.read_bytes()), soulshot_path.read_bytes())
+    return ReferenceClientBytes(pe32_file_section_reader(engine_path.read_bytes()), soulshot_path.read_bytes())
 
 
 class InstructionFormTests(unittest.TestCase):

@@ -37,6 +37,7 @@ FIRST_INPUT_SHA256 = 'a' * 64
 WORLD_PLACEMENT_SOURCES = ('world/static_placement_plan.py', 'world/static_placement.py', 'world/level_actors.py', 'world/seamless_map_index.py',
                            'world/minimap_radar_route_recipe.py')
 SYNTHETIC_CONFIG = {'chunkSize': 4}
+SKILL_EFFECT_RUN_STEPS = [('actors', 'skill-dispatch-class'), ('actors', 'skill-effect-root'), ('actors', 'skill-source-dispatch'), ('actors', 'weapon-effect-class')]
 
 
 def distinct_entry_modules():
@@ -103,20 +104,35 @@ class StepSourceModulesTests(unittest.TestCase):
         closure = set(ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(SKILL_STEP_SOURCE_MODULES))
         self.assertTrue({'actors/skill_source_dispatch_unit.py', 'actors/skill_dispatch_placement.py'} <= closure)
 
-    def test_the_source_dispatch_placement_edits_stale_only_the_three_skill_steps(self):
+    def test_the_source_dispatch_placement_edits_stale_only_the_skill_effect_run_steps(self):
         index = ScriptsSourceIndex(SCRIPTS_ROOT)
         placement_edits = {'actors/skill_dispatch_placement.py', 'actors/skill_dispatch_placement_summary.py', 'actors/skill_source_dispatch_unit.py',
                            'actors/skill_effect_conversion.py', 'actors/skill_binding_table.py', 'actors/skill_bundle_step_names.py',
                            'native_effect_bundle.py', 'stage-native-effect.mjs'}
         staled = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
                         if placement_edits & set(index.closure_relative_paths(modules)))
-        self.assertEqual(staled, [('actors', 'skill-dispatch-class'), ('actors', 'skill-effect-root'), ('actors', 'skill-source-dispatch')])
+        self.assertEqual(staled, SKILL_EFFECT_RUN_STEPS)
 
-    def test_the_skill_agent_flying_time_reader_sits_only_in_the_three_skill_step_closures(self):
+    def test_the_skill_agent_flying_time_reader_sits_only_in_the_skill_effect_run_step_closures(self):
         index = ScriptsSourceIndex(SCRIPTS_ROOT)
         reaching = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
                           if 'actors/skill_agent_flying_time.py' in index.closure_relative_paths(modules))
-        self.assertEqual(reaching, [('actors', 'skill-dispatch-class'), ('actors', 'skill-effect-root'), ('actors', 'skill-source-dispatch')])
+        self.assertEqual(reaching, SKILL_EFFECT_RUN_STEPS)
+
+    def test_the_weapon_effect_class_step_shares_the_skill_closure_that_holds_its_units_and_its_class_list(self):
+        from native_store.step_source_modules import SKILL_STEP_SOURCE_MODULES
+        self.assertIs(step_source_modules('actors', 'weapon-effect-class'), SKILL_STEP_SOURCE_MODULES)
+        closure = set(ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(SKILL_STEP_SOURCE_MODULES))
+        self.assertTrue({'actors/weapon_effect_class_units.py', 'actors/weapon_effect_classes.py', 'native_effect_recipe.py',
+                         'native_effect_source_selection.py'} <= closure)
+
+    def test_a_weapon_effect_class_edit_stales_only_the_skill_effect_run_steps(self):
+        index = ScriptsSourceIndex(SCRIPTS_ROOT)
+        weapon_effect_class_edits = {'actors/weapon_effect_class_units.py', 'actors/weapon_effect_classes.py', 'native_effect_recipe.py',
+                                     'native_effect_source_selection.py', 'actors/staged_effect_manifests.py'}
+        staled = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
+                        if weapon_effect_class_edits & set(index.closure_relative_paths(modules)))
+        self.assertEqual(staled, SKILL_EFFECT_RUN_STEPS)
 
     def test_a_character_converter_edit_stales_only_the_characters_step(self):
         index = ScriptsSourceIndex(SCRIPTS_ROOT)

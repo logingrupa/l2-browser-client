@@ -190,7 +190,7 @@ New records are appended after the existing ones.
 | Key | Converted when |
 | --- | --- |
 | `npc:<npcId>` | A staged NPC profile carries `modelCatalogId` (`^npc-model:[a-f0-9]{64}$`) naming a `models` record whose `source.object` is exactly the profile `mesh`; a profile naming a model of another mesh makes the whole index unavailable, so `write_lane_catalog.py` and `merge_lane_store.py` refuse that lane. A profile without that field is accepted only in the shared-store bundle `native-npc-profiles` (the currently staged store), where it keeps the legacy single-mesh join on `source.object` over records that are not `npc-model:` records until the restage; several matches answer `not-in-catalog`, and any other bundle refuses such a profile. `scripts/native_store/catalog_index_keys.py` applies the same rules as the browser (411fae3) |
-| `item:<itemId>` | A staged player profile lists the item with a staged model, or a `models` record id follows the item model route `interlude:item:<id>:body-part:<bp>:weapon|armor:<race>` (`itemModelLookups` in `nativeCatalogIndex.ts`, `item_model_keys` in `catalog_index_keys.py`) |
+| `item:<itemId>` | A staged player profile lists the item with a staged model, or a `models` record id follows the item model route `interlude:item:<id>:body-part:<bp>:weapon|armor:<race>` or `interlude:item:<id>:etcitem` (no equipment slot) (`itemModelLookups` in `nativeCatalogIndex.ts`, `item_model_keys` in `catalog_index_keys.py`) |
 | `skill:<skillId>:<level>` | An effect component id has the form `interlude:skill:<id>:level:<level>:` |
 | `table:<name>` | A `tables` record has that id |
 | `window:<id>` | A `windows` record has that id. Until a catalog has window records, a missing window answers "interface windows are not converted yet (UI-01)" |
@@ -600,7 +600,8 @@ counts (schema 2).
 `tests/fixtures/golden/` holds synthetic fixtures with no Lineage II bytes:
 `model-v1.l2asset`, `model-v3.l2asset`, `audio-v3.l2asset`, a synthetic
 `reference-client-tree.lock.json` (the fixture `clientBuild` source) and
-`l2/catalog.json` (two models, one skill effect component, section
+`l2/catalog.json` (two models, the etcitem model record
+`interlude:item:0:etcitem` on the model-v3 archive, one skill effect component, section
 `map-00-00-section`, tile `00_00`, table `syntheticfixture` and window
 `SyntheticFixtureWnd`). Tile `00_00` lies outside the real map grid. Its
 `native-tile-runtime` manifest sits under `l2/tiles/<sha>/tile.json` and lists
@@ -611,7 +612,7 @@ window manifests sit under `l2/tables/<sha>/syntheticfixture.json` and
 `l2/windows/<sha>/window.json`. Every value in them is synthetic.
 
 `tests/fixtures/catalog-index-keys.json` is the key list the key table above
-gives for the golden catalog: `skill:0:1`, `table:syntheticfixture`,
+gives for the golden catalog: `item:0`, `skill:0:1`, `table:syntheticfixture`,
 `tile:00_00` (from the tiles record and the legacy section) and
 `window:SyntheticFixtureWnd`. The writer half owns it; the browser index
 (02-05) and the Python report (02-07) both assert equality with it.

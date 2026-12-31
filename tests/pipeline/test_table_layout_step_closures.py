@@ -22,7 +22,7 @@ TABLE_DECODER_MODULES = frozenset({'native_catalog/tables.py', 'native_catalog/t
 TABLE_FORMAT_PINS_MODULE_NAME = 'native_catalog.table_format_pins'
 DATA_UI_DECODE_STEP = ('data-ui', 'decode')
 NPC_STEPS = {('actors', 'npc-model'), ('actors', 'npc-profile'), ('actors', 'npc-profile-pack')}
-SKILL_STEPS = {('actors', 'skill-effect-root'), ('actors', 'skill-dispatch-class'), ('actors', 'skill-source-dispatch')}
+SKILL_STEPS = {('actors', 'skill-effect-root'), ('actors', 'skill-dispatch-class'), ('actors', 'skill-source-dispatch'), ('actors', 'weapon-effect-class')}
 ACTOR_SOUND_STEPS = {('actors', 'actor-sound'), ('actors', 'actor-sounds')}
 MINIMAP_STEPS = {('world', 'minimap'), ('world', 'minimap-route'), ('world', 'manifest')}
 MUSIC_STEPS = {('world', 'audio'), ('world', 'manifest')}
@@ -33,7 +33,7 @@ EXPECTED_STALED_STEPS_BY_TABLE_LAYOUT = {
     'npcname': NPC_STEPS,
     'skillgrp': SKILL_STEPS,
     'skillsoundgrp': SKILL_STEPS | ACTOR_SOUND_STEPS,
-    'weapongrp': ITEM_STEPS | ACTOR_SOUND_STEPS,
+    'weapongrp': ITEM_STEPS | ACTOR_SOUND_STEPS | SKILL_STEPS,
     'armorgrp': ITEM_STEPS | ACTOR_SOUND_STEPS,
     'chargrp': CHARACTER_STEPS | ACTOR_SOUND_STEPS,
     'zonename': MINIMAP_STEPS,

@@ -1,0 +1,397 @@
+{
+  "cases": [
+    {
+      "case": "bow-hit",
+      "codeReadOnly": {
+        "attachesToTarget": {
+          "reaSentence": "attach to the target, SetOwner(target), DamageEffect",
+          "value": true
+        }
+      },
+      "conditionRoutes": [
+        {
+          "conditions": [
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627b1f"
+              ],
+              "name": "eax-set-before-replay-is-one",
+              "predicate": "eax-set-before-replay == 1",
+              "reaSentence": "AttackedNotify 0x10627690 (attacker, projectile, kind, ...), kind 1:"
+            },
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x10627b2d"
+              ],
+              "name": "attacker-equals-edi-set-before-replay",
+              "predicate": "dword [ebp+0x6c] == edi-set-before-replay",
+              "reaSentence": "or there is no attacker"
+            },
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x10627b36"
+              ],
+              "name": "attacker-action-is-throw",
+              "predicate": "dword [dword [ebp+0x6c]+0x62c] == 7",
+              "reaSentence": "if attacker and attacker.action(+0x62c) != 7: projectile.LifeSpan(+0xe8) = 16.0"
+            }
+          ],
+          "reaSentence": "For every attacker whose action is not 7, so for the bow."
+        }
+      ],
+      "conditionWalkStart": "0x10627b18",
+      "loadSite": {
+        "instructionBytes": "d90510848b10",
+        "literalBytes": "00008041",
+        "literalType": "float32",
+        "literalVa": "0x108b8410",
+        "va": "0x10627b38"
+      },
+      "reaLiteral": "arrow, 16 s",
+      "seconds": 16.0,
+      "storeSite": {
+        "displacement": "0xe8",
+        "instructionBytes": "d99fe8000000",
+        "operand": "dword [edi+0xe8]",
+        "va": "0x10627b41"
+      }
+    },
+    {
+      "case": "throw-hit",
+      "codeReadOnly": {
+        "attachesToTarget": {
+          "reaSentence": "attach to the target, SetOwner(target), DamageEffect",
+          "value": true
+        }
+      },
+      "conditionRoutes": [
+        {
+          "conditions": [
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627b1f"
+              ],
+              "name": "eax-set-before-replay-is-one",
+              "predicate": "eax-set-before-replay == 1",
+              "reaSentence": "AttackedNotify 0x10627690 (attacker, projectile, kind, ...), kind 1:"
+            },
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x10627b2d"
+              ],
+              "name": "attacker-equals-edi-set-before-replay",
+              "predicate": "dword [ebp+0x6c] == edi-set-before-replay",
+              "reaSentence": "or there is no attacker"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627b36"
+              ],
+              "name": "attacker-action-is-throw",
+              "predicate": "dword [dword [ebp+0x6c]+0x62c] == 7",
+              "reaSentence": "if attacker and attacker.action(+0x62c) != 7: projectile.LifeSpan(+0xe8) = 16.0"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627b50"
+              ],
+              "name": "projectile-draw-type-is-mesh",
+              "predicate": "byte [dword [ebp+0x70]+0x35] == 2",
+              "reaSentence": "else if projectile.DrawType(+0x35) == 2: projectile.LifeSpan = 2.0"
+            }
+          ],
+          "reaSentence": "If the attacker's action is 7 (throw)"
+        },
+        {
+          "conditions": [
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627b1f"
+              ],
+              "name": "eax-set-before-replay-is-one",
+              "predicate": "eax-set-before-replay == 1",
+              "reaSentence": "AttackedNotify 0x10627690 (attacker, projectile, kind, ...), kind 1:"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627b2d"
+              ],
+              "name": "attacker-equals-edi-set-before-replay",
+              "predicate": "dword [ebp+0x6c] == edi-set-before-replay",
+              "reaSentence": "or there is no attacker"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627b50"
+              ],
+              "name": "projectile-draw-type-is-mesh",
+              "predicate": "byte [dword [ebp+0x70]+0x35] == 2",
+              "reaSentence": "else if projectile.DrawType(+0x35) == 2: projectile.LifeSpan = 2.0"
+            }
+          ],
+          "reaSentence": "or there is no attacker"
+        }
+      ],
+      "conditionWalkStart": "0x10627b18",
+      "loadSite": {
+        "instructionBytes": "d905f04c8810",
+        "literalBytes": "00000040",
+        "literalType": "float32",
+        "literalVa": "0x10884cf0",
+        "va": "0x10627b52"
+      },
+      "reaLiteral": "throw, 2 s",
+      "seconds": 2.0,
+      "storeSite": {
+        "displacement": "0xe8",
+        "instructionBytes": "d99fe8000000",
+        "operand": "dword [edi+0xe8]",
+        "va": "0x10627b58"
+      }
+    },
+    {
+      "case": "shield-block",
+      "codeReadOnly": {
+        "attachesToTarget": {
+          "reaSentence": "It replaces the 16 or 2 s, and the projectile does not stick.",
+          "value": false
+        }
+      },
+      "conditionRoutes": [
+        {
+          "conditions": [
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x10627e90"
+              ],
+              "name": "attacker-absent",
+              "predicate": "dword [ebp+0x6c] == 0",
+              "reaSentence": "if attacker:  f = attacker.+0x634"
+            },
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x10627ea2"
+              ],
+              "name": "soulshot",
+              "predicate": "dword [dword [ebp+0x6c]+0x634] & 0x8",
+              "reaSentence": "2 critical, 4 shield, 8 soulshot"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x106280d7"
+              ],
+              "name": "shield",
+              "predicate": "dword [dword [ebp+0x6c]+0x634] & 0x4",
+              "reaSentence": "2 critical, 4 shield, 8 soulshot"
+            },
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x106280dc"
+              ],
+              "name": "critical",
+              "predicate": "dword [dword [ebp+0x6c]+0x634] & 0x2",
+              "reaSentence": "2 critical, 4 shield, 8 soulshot"
+            }
+          ],
+          "reaSentence": "if f & 4 and not f & 2: projectile.LifeSpan = 0.1"
+        }
+      ],
+      "conditionWalkStart": "0x10627e8c",
+      "loadSite": {
+        "instructionBytes": "d90554df8910",
+        "literalBytes": "cdcccc3d",
+        "literalType": "float32",
+        "literalVa": "0x1089df54",
+        "va": "0x106280de"
+      },
+      "reaLiteral": "shield block, 0.1 s",
+      "seconds": 0.10000000149011612,
+      "storeSite": {
+        "displacement": "0xe8",
+        "instructionBytes": "d99fe8000000",
+        "operand": "dword [edi+0xe8]",
+        "va": "0x106280e4"
+      }
+    },
+    {
+      "case": "shield-block-critical",
+      "codeReadOnly": {
+        "attachesToTarget": {
+          "reaSentence": "It replaces the 16 or 2 s, and the projectile does not stick.",
+          "value": false
+        }
+      },
+      "conditionRoutes": [
+        {
+          "conditions": [
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x10627e90"
+              ],
+              "name": "attacker-absent",
+              "predicate": "dword [ebp+0x6c] == 0",
+              "reaSentence": "if attacker:  f = attacker.+0x634"
+            },
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x10627ea2"
+              ],
+              "name": "soulshot",
+              "predicate": "dword [dword [ebp+0x6c]+0x634] & 0x8",
+              "reaSentence": "2 critical, 4 shield, 8 soulshot"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x106280d7",
+                "0x106280f1"
+              ],
+              "name": "shield",
+              "predicate": "dword [dword [ebp+0x6c]+0x634] & 0x4",
+              "reaSentence": "2 critical, 4 shield, 8 soulshot"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x106280dc",
+                "0x106280fa"
+              ],
+              "name": "critical",
+              "predicate": "dword [dword [ebp+0x6c]+0x634] & 0x2",
+              "reaSentence": "2 critical, 4 shield, 8 soulshot"
+            }
+          ],
+          "reaSentence": "if f & 4 and f & 2: projectile.LifeSpan = 0.1"
+        }
+      ],
+      "conditionWalkStart": "0x10627e8c",
+      "loadSite": {
+        "instructionBytes": "d90554df8910",
+        "literalBytes": "cdcccc3d",
+        "literalType": "float32",
+        "literalVa": "0x1089df54",
+        "va": "0x10628100"
+      },
+      "reaLiteral": "shield block with critical, 0.1 s",
+      "seconds": 0.10000000149011612,
+      "storeSite": {
+        "displacement": "0xe8",
+        "instructionBytes": "d99fe8000000",
+        "operand": "dword [edi+0xe8]",
+        "va": "0x10628106"
+      }
+    },
+    {
+      "case": "shield-block-soulshot",
+      "codeReadOnly": {
+        "attachesToTarget": {
+          "reaSentence": "That branch does attach the projectile to the target.",
+          "value": true
+        }
+      },
+      "conditionRoutes": [
+        {
+          "conditions": [
+            {
+              "holds": false,
+              "jumpSites": [
+                "0x10627e90"
+              ],
+              "name": "attacker-absent",
+              "predicate": "dword [ebp+0x6c] == 0",
+              "reaSentence": "if attacker:  f = attacker.+0x634"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627ea2"
+              ],
+              "name": "soulshot",
+              "predicate": "dword [dword [ebp+0x6c]+0x634] & 0x8",
+              "reaSentence": "2 critical, 4 shield, 8 soulshot"
+            },
+            {
+              "holds": true,
+              "jumpSites": [
+                "0x10627eab"
+              ],
+              "name": "shield",
+              "predicate": "dword [dword [ebp+0x6c]+0x634] & 0x4",
+              "reaSentence": "2 critical, 4 shield, 8 soulshot"
+            }
+          ],
+          "reaSentence": "if f & 8: if f & 4: projectile.LifeSpan = 0.01"
+        }
+      ],
+      "conditionWalkStart": "0x10627e8c",
+      "loadSite": {
+        "instructionBytes": "d9059cad8510",
+        "literalBytes": "0ad7233c",
+        "literalType": "float32",
+        "literalVa": "0x1085ad9c",
+        "va": "0x10627ead"
+      },
+      "reaLiteral": "shield block with soulshot, 0.01 s",
+      "seconds": 0.009999999776482582,
+      "storeSite": {
+        "displacement": "0xe8",
+        "instructionBytes": "d99fe8000000",
+        "operand": "dword [edi+0xe8]",
+        "va": "0x10627eb3"
+      }
+    }
+  ],
+  "codeReadOnly": {
+    "function": {
+      "kind": 1,
+      "name": "AttackedNotify",
+      "reaSentence": "AttackedNotify 0x10627690 (attacker, projectile, kind, ...), kind 1:",
+      "va": "0x10627690"
+    },
+    "writtenFieldName": {
+      "reaSentence": "Literals, written to the projectile's LifeSpan (+0xe8) when it hits",
+      "value": "LifeSpan"
+    }
+  },
+  "engine": {
+    "path": "system/Engine.dll",
+    "sha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08"
+  },
+  "kind": "projectile-stick-lifetimes",
+  "schemaVersion": 3,
+  "verification": {
+    "answer": {
+      "claim": "RW10b-7",
+      "delivery": "rea-deliveries/20261231-attack-projectile-rw10b/q7.json",
+      "manifest": {
+        "files": 48,
+        "path": "rea-deliveries/20261231-attack-projectile-rw10b/manifest.json",
+        "sha256": "0951f83117ae4c7165dc52abcc6f72bce287e13d7ea39a84e7730908cff44c02"
+      },
+      "request": "RW-10b question 7",
+      "sha256": "0df8137068a4ef6cce60b12242770611e6f784725e20d625cd21811ca10a1090",
+      "unresolved": [
+        "The 16, 2 and 0.1 s were seen live in RW-10 (q4 and q5). The 0.01 s for a shield block with soulshot, the DrawType test and the missing attacker were read in code only."
+      ]
+    }
+  },
+  "writtenField": {
+    "displacement": "0xe8"
+  }
+}

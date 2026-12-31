@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
+from actors.item_requests import ITEM_STEP, etcitem_model_record_id
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_index_keys import character_model_record_id
 from native_store.catalog_writer import add_store_file, merge_catalog_slice, read_store_catalog, write_store
@@ -40,6 +41,16 @@ CENSUS_GAP_REASON = 'converter-refused:Synthetic census gap of a sibling step'
 CHARGRP_SOURCE_IDENTITY = {'path': 'system/chargrp.dat', 'sha256': 'c' * 64}
 CHARACTER_MODEL_STEP = 'characters'
 UNOWNED_GAPPED_CHARACTER_REFUSAL = f'^lane integration catalog models record {GAPPED_CHARACTER_RECORD["id"]} is owned by no union lane, and '
+DROPPED_ARROW_ITEM_ID, CURRENT_ARROW_ITEM_ID = 17, 1341
+ETCITEMGRP_SOURCE_IDENTITY = {'path': 'system/etcitemgrp.dat', 'sha256': 'e' * 64}
+ARROW_REFUSAL_REASON = 'converter-refused:Synthetic arrow mesh refused'
+
+
+def arrow_model_record(item_id):
+    archive_bytes = f'synthetic arrow model {item_id} archive'.encode()
+    archive_sha256 = sha256_hex(archive_bytes)
+    return ({'id': etcitem_model_record_id(item_id), 'archive': f'/l2/{archive_sha256}/asset.l2asset', 'archiveSha256': archive_sha256,
+             'source': {'object': f'SyntheticFixture.ArrowModel{item_id}'}}, f'{archive_sha256}/asset.l2asset', archive_bytes)
 
 
 def character_gap_row(step, status, reason):
@@ -175,6 +186,27 @@ class LaneUnionRebuildTests(unittest.TestCase):
         self.assertFalse((self.integration_store / GAPPED_CHARACTER_ARCHIVE_FOLDER).exists())
         self.assertEqual([snapshot_tree(self.world_store), snapshot_tree(self.actors_store)], input_lane_snapshots)
         self.assertEqual(write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)['filesWritten'], 0)
+
+    def test_a_union_retires_a_dropped_arrow_etcitem_record_its_items_step_gapped_and_keeps_the_current_arrow_record(self):
+        (dropped_record, dropped_archive, dropped_bytes), (current_record, current_archive, current_bytes) = (
+            arrow_model_record(DROPPED_ARROW_ITEM_ID), arrow_model_record(CURRENT_ARROW_ITEM_ID))
+        self.stage_model(self.actors_store, dropped_record, dropped_archive, dropped_bytes)
+        self.stage_model(self.actors_store, current_record, current_archive, current_bytes)
+        write_lane_catalog(self.project, 'actors')
+        write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+        self.replace_lane_catalog(self.actors_store, models=[MODEL_VERSION_ONE_RECORD, current_record])
+        shutil.rmtree(self.actors_store / dropped_archive.split('/', 1)[0])
+        write_lane_catalog(self.project, 'actors')
+        self.write_actors_gap_rows({'key': f'item:{DROPPED_ARROW_ITEM_ID}', 'part': 'items', 'step': ITEM_STEP, 'status': 'gap',
+                                    'reason': ARROW_REFUSAL_REASON, 'sourceIdentity': ETCITEMGRP_SOURCE_IDENTITY,
+                                    'evidence': 'docs/parts/items/item-census.json'})
+        rebuilt = write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES, full_verify=True)
+        self.assertEqual(rebuilt['retiredRecords'], [{'slice': 'models', 'id': dropped_record['id'], 'unitKey': f'item:{DROPPED_ARROW_ITEM_ID}',
+                                                      'lane': 'actors', 'step': ITEM_STEP, 'status': 'gap', 'reason': ARROW_REFUSAL_REASON,
+                                                      'removedStoreFiles': [dropped_archive]}])
+        self.assertEqual(self.integration_models(), [MODEL_VERSION_THREE_RECORD, MODEL_VERSION_ONE_RECORD, current_record])
+        self.assertFalse((self.integration_store / dropped_archive).exists())
+        self.assertEqual((self.integration_store / current_archive).read_bytes(), current_bytes)
 
     def test_a_retired_record_keeps_a_store_file_another_record_still_pins(self):
         self.union_a_character_sharing_an_archive_then_drop_it_from_the_actors_lane(

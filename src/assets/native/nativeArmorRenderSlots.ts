@@ -2,7 +2,7 @@ import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes"
 import type { AssetPackage } from "../package/readAssetPackage";
 import { readActorModelSlotZeroMaterialRoot, servedSlotMaterialRootRule } from "./actorMaterialPrograms";
 import type { NativeArmorMeshTypeCell, NativeArmorMeshTypeRead } from "./nativeArmorMeshType";
-import { parseItemModelRecordId, type NativeCatalogLookup, type NativeItemCatalogRecord } from "./nativeCatalogIndex";
+import { itemCatalogRecordSlotMismatchReason, parseItemModelRecordId, type NativeCatalogLookup, type NativeItemCatalogRecord } from "./nativeCatalogIndex";
 import { equippedBodyPartItemIds } from "./equippedBodyPartItemIds";
 import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeEquipmentGapNames";
 import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
@@ -242,7 +242,8 @@ function readArmorItemRecord(item: EquippedArmorItem, lookup: NativeCatalogLooku
   if (lookup.status !== "converted") return { status: "default", reason: lookup.reason };
   const record = lookup.record;
   if (!isItemCatalogRecord(record)) throw new Error(`Native catalog ${lookup.key} does not hold an item catalog record.`);
-  if (record.slot !== item.slot) return { status: "default", reason: `${lookup.key} converted for ${record.slot}, not ${item.slot}` };
+  const slotMismatchReason = itemCatalogRecordSlotMismatchReason(lookup.key, record, item.slot);
+  if (slotMismatchReason !== null) return { status: "default", reason: slotMismatchReason };
   if (record.armorMeshTypeByCatalogId === undefined) throw new Error(`Native catalog ${lookup.key} in armor field ${item.slot} holds no armor item model records.`);
   return { status: "record", armorMeshTypeByCatalogId: record.armorMeshTypeByCatalogId, catalogIds: record.catalogIds };
 }
