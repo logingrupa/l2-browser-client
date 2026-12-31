@@ -1,4 +1,5 @@
-import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
+import type { NativeAnimationFamilyClips, NativeFamilyClipRead } from "./nativeAnimationFamilyClips";
+import { isAnimationFamilyGapReason } from "./npcAnimationFamilyGapNames";
 import { pawnPlayAnimSequenceOfKey, type PawnPlayAnimSequence } from "./pawnPlayAnimSequence";
 import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 
@@ -80,9 +81,13 @@ export function selectTurnAnimation(weaponType: WeaponAnimTypeRead | null, famil
     pawnPlayAnimSequenceOfKey(read, `${turnAnimationField}[${current}]`, turnAnimationReasonPrefix)), currentClip);
 }
 
+function namesSitDeathRow(read: NativeFamilyClipRead): boolean {
+  return read.status === "bound" || (read.status === "unbound" && !isAnimationFamilyGapReason(read.referenceStatus));
+}
+
 function sitDeathFieldWhenNamed(families: NativeAnimationFamilyClips, weaponType: number, waitType: PawnControllerWaitType, deathField: string,
   sitDeathField: string): string {
-  return waitType === sittingWaitType && families.clipOfKey(`${sitDeathField}[${weaponType}]`).status !== "none" ? sitDeathField : deathField;
+  return waitType === sittingWaitType && namesSitDeathRow(families.clipOfKey(`${sitDeathField}[${weaponType}]`)) ? sitDeathField : deathField;
 }
 
 export function deathAnimationFieldAtWaitType(families: NativeAnimationFamilyClips, weaponType: number, waitType: PawnControllerWaitType): string {

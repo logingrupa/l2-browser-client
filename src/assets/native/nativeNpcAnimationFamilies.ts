@@ -4,14 +4,11 @@ import {
   parseNativeAnimationRateArrays, parseNativeAnimationRateReaders, requireAnimationRateAbsentValueReadAsOne, servedAnimationRateArrayNames,
   unreadAnimationRateRowReasons, type NativeAnimationRateReader, type NativeAnimationRates,
 } from "./nativeProfileAnimationRates";
-import { animationFamilyKeyAbsentReason } from "./npcAnimationFamilyGapNames";
+import { animationFamilyKeyAbsentReason, animationFamilyLocalizationAbsentReason, isAnimationFamilyGapReason } from "./npcAnimationFamilyGapNames";
 
 export const characterAnimationFamilyRecipePath = "recipes/actors/character-animation-families.json";
 export const characterAnimationFamilyWeaponTypes = ["WT_HAND", "WT_1HS", "WT_2HS", "WT_DUAL", "WT_POLE", "WT_BOW", "WT_THROW", "WT_DUALFIST"] as const;
 export const maximumServedAnimationFamilies = 64;
-export const animationFamilySectionMissingReason = "animation-family-section-missing";
-export const animationFamilyLocalizationAbsentReason = "animation-family-localization-absent";
-const animationFamilySectionRefusedReasonPrefix = "animation-family-section-refused:";
 const unreadSectionRowReasons: ReadonlySet<string> = new Set(["section-row-outside-family-recipe", "animation-family-row-past-weapon-types",
   "animation-family-row-without-index", "animation-family-row-empty", ...unreadAnimationRateRowReasons]);
 const localizationFooterDecisions: ReadonlySet<string> = new Set(["stripped-crc-match", "kept-as-text"]);
@@ -144,19 +141,13 @@ function parseFamilySlots(value: unknown, family: string, weaponTypeCount: numbe
   });
 }
 
-function isFamilyGapReason(reason: string): boolean {
-  return reason === animationFamilyKeyAbsentReason || reason === animationFamilySectionMissingReason ||
-    reason === animationFamilyLocalizationAbsentReason || (reason.startsWith(animationFamilySectionRefusedReasonPrefix) &&
-      reason.length > animationFamilySectionRefusedReasonPrefix.length);
-}
-
 function parseFamilyGaps(value: unknown, families: Readonly<Record<string, unknown>>, source: NativeClassLocalizationSource | null,
   recipe: NativeAnimationFamilyRecipeIdentity): readonly NativeAnimationFamilyGap[] {
   if (!Array.isArray(value)) refuse("gaps are not a list");
   const gaps = (value as unknown[]).map(gapValue => {
     const gap = exactRecord(gapValue, ["family", "reason"], [], "gap");
     const reason = nonEmptyText(gap.reason, "gap reason");
-    if (!isFamilyGapReason(reason)) refuse(`gap reason ${reason} is unknown`);
+    if (!isAnimationFamilyGapReason(reason)) refuse(`gap reason ${reason} is unknown`);
     return { family: nonEmptyText(gap.family, "gap family", 128), reason };
   });
   const covered = [...Object.keys(families), ...gaps.map(gap => gap.family)];
