@@ -1,0 +1,238 @@
+{
+  "note": "Raw rows of the RW-13 capture. A tick13 row is written at the end of a pawn tick. AnimEnd, the wait clip and Run_Hand_MFighter all lie between two of them, so they belong to one tick.",
+  "rows": [
+    {
+      "who": "rw13",
+      "label": "type 2 clip, then a move",
+      "ms": 4269,
+      "since": 3033,
+      "tick13": 865,
+      "dt": 0.0033360000234097242,
+      "pawn": "MFighter0",
+      "clip": "Social_nod_MFighter",
+      "rate": 0.4166666567325592,
+      "frame": 0.9715045690536499,
+      "tweenRate": 0.09259258955717087,
+      "blend": 0.9913786053657532,
+      "type710": 2,
+      "gate70c": 1,
+      "moveTimer6c0": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "action62c": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "moveType434": 0,
+      "physics34": 1,
+      "location": [
+        10621.2724609375,
+        95034,
+        -3429.786376953125
+      ],
+      "velocity": [
+        40.10463333129883,
+        0,
+        0
+      ],
+      "acceleration": [
+        2048,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "speeds1550": [
+        50,
+        40,
+        0
+      ],
+      "getCurSpeed": 40,
+      "mult6b4": 1,
+      "catchTime6d0": 10.5,
+      "catchSpeed6d4": 0,
+      "getCurWaitAnimName": "Wait_Hand_MFighter",
+      "abnormal17d0": 0,
+      "abnormalObjects": [],
+      "reserved424": 0,
+      "base40": "TerrainInfo 20_20.TerrainInfo0",
+      "turning6dc": 0
+    },
+    {
+      "who": "rw13",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "since": 3037,
+      "checkSameAnim13": "MFighter0",
+      "before": 0,
+      "stage16c4": 0,
+      "caller": "Engine.dll!0x105d3608"
+    },
+    {
+      "who": "MFighter0",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "animEnd": {
+        "channel": 0,
+        "clip": "Social_nod_MFighter"
+      }
+    },
+    {
+      "who": "rw13",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "since": 3037,
+      "animEnd13": "MFighter0",
+      "channel": 0,
+      "clip": "Social_nod_MFighter",
+      "gate70c": 1
+    },
+    {
+      "who": "MFighter0",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "instanceCall": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_Hand_MFighter",
+        "rate": 1,
+        "tween": 0.2
+      },
+      "caller": "Engine.dll!0x1069d16c"
+    },
+    {
+      "who": "rw13",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "since": 3037,
+      "update13": "MFighter0",
+      "physics34": 1,
+      "isSameAnim": 0,
+      "reserved424": 0,
+      "speed": 39.92983627319336,
+      "acceleration": [
+        2048,
+        0,
+        0
+      ],
+      "gate70c": 0,
+      "type710": 0,
+      "moveTimer6c0": 0,
+      "caller": "Engine.dll!0x105d2fc2"
+    },
+    {
+      "who": "MFighter0",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "playAnim": {
+        "channel": 0,
+        "name": "Run_Hand_MFighter",
+        "rate": 0.8,
+        "tween": 0.1,
+        "loop": 1,
+        "updateType": 0
+      },
+      "caller": "Engine.dll!0x1062557d"
+    },
+    {
+      "who": "MFighter0",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "instanceCall": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Run_Hand_MFighter",
+        "rate": 0.8,
+        "tween": 0.1
+      },
+      "caller": "Engine.dll!0x106a7dcc"
+    },
+    {
+      "who": "MFighter0",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "play5": {
+        "channel": 0,
+        "name": "Run_Hand_MFighter",
+        "rate": 0.800000011920929,
+        "tween": 0.10000000149011612,
+        "loop": 1,
+        "updateType": 0
+      },
+      "returned": 1,
+      "process": null,
+      "attackSpeedRate6b0": 1,
+      "nonAttackSpeedRate6b4": 1,
+      "bNpc": 0,
+      "action62c": 0,
+      "attackState394": 0,
+      "atkShotNum640": 0,
+      "shotsDone644": 0,
+      "caller": "Engine.dll!0x1062557d"
+    },
+    {
+      "who": "MFighter0",
+      "label": "type 2 clip, then a move",
+      "ms": 4273,
+      "setAnimRate": {
+        "channel": 0,
+        "rate": 0.8,
+        "clip": "Run_Hand_MFighter"
+      },
+      "caller": "Engine.dll!0x106256a9"
+    },
+    {
+      "who": "rw13",
+      "label": "type 2 clip, then a move",
+      "ms": 4277,
+      "since": 3041,
+      "tick13": 866,
+      "dt": 0.00386420008726418,
+      "pawn": "MFighter0",
+      "clip": "Run_Hand_MFighter",
+      "rate": 0.9230769276618958,
+      "frame": -0.07692307978868484,
+      "tweenRate": 0.7692307829856873,
+      "blend": 0,
+      "type710": 0,
+      "gate70c": 0,
+      "moveTimer6c0": 0.00386420008726418,
+      "same164c": 0,
+      "stage16c4": 0,
+      "action62c": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "moveType434": 0,
+      "physics34": 1,
+      "location": [
+        10621.4267578125,
+        95034,
+        -3429.786376953125
+      ],
+      "velocity": [
+        39.92983627319336,
+        0,
+        0
+      ],
+      "acceleration": [
+        2048,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "speeds1550": [
+        50,
+        40,
+        0
+      ],
+      "getCurSpeed": 40,
+      "mult6b4": 1,
+      "catchTime6d0": 10.5,
+      "catchSpeed6d4": 0,
+      "getCurWaitAnimName": "Wait_Hand_MFighter",
+      "abnormal17d0": 0,
+      "abnormalObjects": [],
+      "reserved424": 0,
+      "base40": "TerrainInfo 20_20.TerrainInfo0",
+      "turning6dc": 0
+    }
+  ]
+}

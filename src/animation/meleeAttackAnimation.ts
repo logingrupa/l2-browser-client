@@ -48,12 +48,12 @@ const meleeAttackStandingGaps: readonly MeleeAttackNamedGap[] = [
     + "ANProjectile 0x104e2e30 asks the target for GetDefenseItemSound (or the shield, critical or soulshot sound) and GetDamageSound, 0.2 to 0.4 s after "
     + `release live (${npcAttackAnswers} q3.json 9dd21350, q4.json 64a70d7b). No projectile is ported, so a bow or throw attack plays its clip with no `
     + "arrow, spear or arrival hit sounds." },
-  { name: "melee-attack-action-clear-one-update-late", detail: "RW15-1 case a (rea-deliveries/20261231-equipment-meshes-rw15, manifest de9ddae2, q1.json "
-    + "1e6f8131) shows AtkWait_1HS_MFighter already on channel 0 at frame -0.099 when the sword NActionStop runs, so native ends the action in the update "
-    + "the attack clip ends, and RW16-2 (rea-deliveries/20261231-wait-movement-rw16, manifest 1f836275, q2.json 1b9de641) orders AnimEnd and the script "
-    + "PlayWaiting before UpdateMovementAnimation and NActionProcess in one tick. The port hands a finished clip back after the action process, so the wait "
-    + "plays and the action clears one update later. Moving the hand-back before UpdateMovementAnimation would also move the turn and preview timings that "
-    + `the rw1 q2 order pins and that the RW13-2 replay saw on the next tick, so it waits on an REA answer (${npcAttackAnswers} for the sword states).` },
+  { name: "sword-attack-states-three-and-four-merged-into-five", detail: "SwordAttackProcess 0x106317b0 state 3 sets state 5 when channel 0 no longer "
+    + "plays CurAtkAnimName and returns, state 4 sets state 5 once the frame passes the attack's effect frame, and state 5 calls NActionStop 0x10631c44 when "
+    + "channel 0 no longer plays CurAtkAnimName, so an attack clip that ends in state 3 stops one tick after its end. The port does not port states 3 and 4 "
+    + "apart from 5 and stops the action in the clip-end tick after UpdateMovementAnimation, as every RW-18 replay did with state 5 reached before the end "
+    + "(rea-deliveries/20261231-clip-end-tick-rw18, manifest 8af7a434, q1.json ba3ab26d, clip-end-ticks.json 9b27a8c3). The 3 to 4 step and the clip-end "
+    + "states 3 and 4 were read in code only (q1.json unresolved[3])." },
 ];
 
 const currentAttackNameDrawsUnobservableSource = "GetCurAtkAnimName 0x10616f90 returns the playing attack clip with no draw, else draws appRand() % 3 "

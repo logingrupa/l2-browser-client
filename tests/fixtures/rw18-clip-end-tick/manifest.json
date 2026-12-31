@@ -1,0 +1,9 @@
+{
+  "algorithm": "SHA-256",
+  "files": {
+    "all-ticks.jsonl": "a3b32d76cc3d0942379cb8b0a56f121ff2b2f1dc5090fee045a720ffa857e2ed",
+    "clip-end-ticks.json": "9b27a8c3c5b7d21f5a3dfb7ed1c718f5d4bf365c7a2126add41588720b5abc71",
+    "q1.json": "ba3ab26dc9a7caa37d14092bffd545c1d350562cf3263904dfac2630c2e6948e",
+    "rw13-same-tick.json": "cf7c114e291efaf5f82c81409cde1fdc0d1c761b7ff84593a51c5b3b1bec9444"
+  }
+}

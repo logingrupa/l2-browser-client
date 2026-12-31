@@ -45,8 +45,9 @@ export const meleeAttackActionSource = "The action is pawn +0x62c, the attack st
   + "event's read. When another clip takes channel 0 between the event and that update (a targeted "
   + "skill cast, whose NActionStop 0x1049c848 sets attack state 0 in SS-2 q1, a preview or death), the port stops the action there without a draw. "
   + "SwordAttackProcess state 5 calls NActionStop at 0x10631c44 once channel 0 no longer plays its "
-  + "clip, so a sword attack clears action and target together; the port runs that stop on the first tick channel 0 no longer holds the drawn clip and "
-  + "does not separate sword states 3 and 5. "
+  + "clip, so a sword attack clears action and target together; the port runs that stop on the first tick channel 0 no longer holds the drawn clip, "
+  + "which is the clip-end tick, after that tick's animation update, physics and UpdateMovementAnimation (RW-18 q1.json ba3ab26d), and does not separate "
+  + "sword states 3 and 4 from 5. "
   + `(${throwAttackEndAnswers} q1.json 02fd00aa, q2.json 15df3598, q3.json f2f91222.) Live in the offline viewer with the MFighter weapon type byte `
   + "+0x71d forced to 6 and no WT_THROW item, two runs (dec27-throw.jsonl a2cf466d) read action 7, state 1 at OnAttack and after each native tick: action 7, "
   + "state 4, target set; action 7, state 6; action 0, state 0, target set; target cleared and +0x640 0, while channel 0 kept Wait_1HS_MFighter throughout. The +0x640 value -1 is "

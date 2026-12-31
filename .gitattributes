@@ -30,6 +30,7 @@ tests/fixtures/db28/** -text
 tests/fixtures/track-sampler-rw14/** -text
 tests/fixtures/rw17-addendum/** -text
 tests/fixtures/rw17b-notify-end/** -text
+tests/fixtures/rw18-clip-end-tick/** -text
 tests/fixtures/movement/sm1-*.json -text
 tests/fixtures/editor-5.5.3-geometry.cjs -text
 recipes/actors/combat-role-route-proof.json -text

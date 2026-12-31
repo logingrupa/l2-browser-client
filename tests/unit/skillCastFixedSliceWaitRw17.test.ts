@@ -87,7 +87,8 @@ describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd t
     expect(sliceRecords.at(-1)!.castSecondsAtTickStart).toBeLessThanOrEqual(gap.due);
     expect(schedule.slices[gap.nextSlice]!.tweenSeconds).toBe(0);
     expect(nextRecords[1]!.clipFrame).toBeGreaterThan(nextRecords[0]!.clipFrame);
-    const animEnd = sliceRecords.find(record => record.clipCompleted && record.clip === gap.clip)!;
+    const animEnd = sliceRecords[waitStart]!;
+    expect(animEnd.clipCompleted).toBe(true);
     expect(Math.abs(animEnd.castSeconds - gap.activeTimeAtAnimEnd)).toBeLessThanOrEqual(animEnd.deltaSeconds);
   }
 

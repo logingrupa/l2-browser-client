@@ -221,12 +221,11 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.actor.update(seconds);
     const advanced = this.actor.clock();
     for (const cues of this.cuePlayers) cues.advance(previous, advanced);
+    if (advanced.completed) this.handBackCompletedChannelZeroClip(advanced);
     if (this.pawnMovement.locomotion.takePendingStopMove()) this.endMovingStateAtHandlerStopMove();
     this.tickPawnMovement(seconds);
     this.tickMeleeAttackAction();
     this.pawnMovement.equipmentApply.updateWaitingChange();
-    const current = this.actor.clock();
-    if (current.completed) this.handBackCompletedChannelZeroClip(current);
   }
   private handBackCompletedChannelZeroClip(completed: NativeActorClock): void {
     if (this.showing === "attack" || this.showing === "specialAttack") this.show("idle");

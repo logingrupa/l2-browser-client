@@ -38,7 +38,7 @@ describe("equipment apply on the native character during a melee attack (RW15-1 
   }
   const chestSlot = () => visual.armorRenderSlots().find(slot => slot.slot === 2)!;
 
-  it("leaves the armor render slots unchanged while the sword action holds and binds the chest once the action clears", async () => {
+  it("leaves the armor render slots unchanged while the sword action holds and binds the chest in the clip-end tick, whose NActionStop ends the action (RW-18)", async () => {
     const { source } = await attackingCharacter();
     const slotsBeforeEquip = visual.armorRenderSlots();
     visual.setEntity(chestEquipped);
@@ -47,10 +47,6 @@ describe("equipment apply on the native character during a melee attack (RW15-1 
     expect(visual.armorRenderSlots()).toEqual(slotsBeforeEquip);
     expect(source.lookups).toEqual([]);
     visual.animation.update(10);
-    expect(visual.sourceClock()).toMatchObject({ clip: nativeVisualClips.attack, completed: true });
-    expect(visual.armorRenderSlots()).toEqual(slotsBeforeEquip);
-    expect(source.lookups).toEqual([]);
-    visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     await vi.waitFor(() => expect(chestSlot()).toMatchObject({ status: "bound", itemId: 22 }));
     expect(source.lookups).toEqual([22]);

@@ -9,8 +9,9 @@ export const sitStandAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn
   + `served profile carries them, so Sit[w] and Stand[w] play at their source rate (${waitPoseAnswers}).` };
 
 const updateMovementAnimTypeTwoUnportedGap: PawnLocomotionNamedGap = { name: "pawn-update-movement-anim-type-two-unported", detail: "A "
-  + "moving pawn skips UpdateMovementAnimation only when UpdateMovementAnimType +0x710 is 2, which was read in code only (q2.json unresolved[1]). "
-  + "Every play-once clip ported here passes update type 1, so a move always breaks the gate." };
+  + "moving pawn skips UpdateMovementAnimation only when UpdateMovementAnimType +0x710 is 2. Live, a type 2 Social_nod_MFighter held a move's run clip "
+  + "back until its AnimEnd cleared +0x710 and the gate, and Run_1HS_MFighter then played in that AnimEnd tick (rea-deliveries/20261231-clip-end-tick-rw18, "
+  + "manifest 8af7a434, clip-end-ticks.json 9b27a8c3). Every play-once clip ported here passes update type 1, so a move always breaks the gate." };
 
 const waitPoseWeaponVariantsUncapturedGap: PawnLocomotionNamedGap = { name: "pawn-wait-pose-weapon-variants-uncaptured", detail: "Only the "
   + "no-weapon sit, stand and death clips were captured live (q2.json unresolved[1]); the port reads every [w] family from the served "

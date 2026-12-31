@@ -115,7 +115,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_1HS_MFighter", frame: 0, looping: true });
   });
 
-  it("waits on AtkWait_Hand after an accepted attack by the local player until AutoAttackStop, then on Wait_Hand", async () => {
+  it("waits on AtkWait_Hand from the clip-end tick of an accepted attack by the local player until AutoAttackStop, then on Wait_Hand (RW-18)", async () => {
     const listeners = new Set<(event: WorldEvent) => void>();
     const emit = (event: WorldEvent) => { for (const listener of listeners) listener(event); };
     const stopFollowing = followPawnLocomotionServerInputs({ subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; } },
@@ -128,8 +128,6 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", looping: false });
     visual.animation.update(2.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", looping: false });
-    visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", frame: 0, looping: true });
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter" });
@@ -153,7 +151,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(locomotion.inspection().turn).toBeNull();
   });
 
-  it("runs UpdateMovementAnimation before the action completes, so the completion frame of a turning cast fires no TurnAnimName[w]", async () => {
+  it("ends the clip-end tick of a cast on TurnAnimName[w] when its yaw turns faster than 1000 units a second in that tick, replacing the wait AnimEnd starts (RW-18)", async () => {
     const clipPreview = createNativeClipPreviewHub();
     await create(localPlayer, clipPreview);
     weaponTypeRead = resolved(0);
@@ -164,11 +162,9 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.root.rotation.y += Math.PI / 2;
     visual.animation.update(2);
     expect(clipPreview.previewClock(localPlayer.id)).toMatchObject({ clip: nativeVisualClips.attack, completed: true });
-    expect(channelZeroPlays).not.toHaveBeenCalled();
-    expect(locomotion.inspection().turn).toBeNull();
-    visual.animation.update(0);
-    expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["Wait_Hand_MFighter"]);
-    expect(locomotion.inspection().turn).toBeNull();
+    expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["Walk_Hand_MFighter"]);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Walk_Hand_MFighter", frame: 0, looping: true });
+    expect(locomotion.inspection().turn).toEqual({ status: "play", key: "TurnAnimName[0]", clip: "Walk_Hand_MFighter" });
   });
 
   it("holds the attack action gate for a WT_BOW attack whose Atk01AnimName[5] is unserved on every tick, so a stationary facing change fires no TurnAnimName[w]", async () => {
@@ -234,7 +230,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", looping: true });
   });
 
-  it("starts the drawn sword clip in the first update's state 1 after that update's UpdateMovementAnimation, as tick 1261 does, and clears action and target together on the tick UpdateMovementAnimation replaces the finished clip", async () => {
+  it("starts the drawn sword clip in the first update's state 1 after that update's UpdateMovementAnimation, as tick 1261 does, and clears action and target together in the clip-end tick, after the wait plays (RW-18)", async () => {
     const meleeAttack = meleeAttackOnCurrentWeaponType(servedFamiliesWithMeleeAttacksPackage);
     await create(localPlayer, undefined, meleeAttack);
     weaponTypeRead = resolved(0);
@@ -253,9 +249,9 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
       targetHeld: true });
     expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["Atk01_Hand_MFighter"]);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", frame: nativeVisualTweenZeroOneShotStartFrame, looping: false });
-    visual.animation.update(2.1);
+    visual.animation.update(.8);
     expect(meleeAttack.inspection().action).toMatchObject({ action: 1, targetHeld: true });
-    visual.animation.update(0);
+    visual.animation.update(.3);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", looping: true });
     expect(nativeActionFields(meleeAttack)).toEqual(throwEndTa1.swordActionStop.after);
   });
@@ -306,7 +302,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     combat.dispose();
   });
 
-  it("ends a skill cast into the next UpdateMovementAnimation tick, so combat stance plays AtkWait_Hand once", async () => {
+  it("plays AtkWait_Hand once in the clip-end tick of a skill cast in combat stance (RW-18)", async () => {
     const clipPreview = createNativeClipPreviewHub();
     await create(localPlayer, clipPreview);
     weaponTypeRead = resolved(0);
@@ -320,8 +316,6 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(channelZeroPlays).not.toHaveBeenCalled();
     expect(locomotion.inspection().elapsedMoveSeconds).toBe(0);
     visual.animation.update(nativeVisualOneShotEndSeconds / 2 + .1);
-    expect(channelZeroPlays).not.toHaveBeenCalled();
-    visual.animation.update(0);
     expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["AtkWait_Hand_MFighter"]);
     expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", frame: 0, looping: true });
     expect(clipPreview.previewClock(localPlayer.id)).toMatchObject({ clip: nativeVisualClips.attack, completed: true });
