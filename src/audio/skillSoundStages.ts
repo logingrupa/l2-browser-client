@@ -31,7 +31,10 @@ const initEffectActorDestroyedSkip = "skill-sound-stage-skipped:init-effect-acto
 const stopSpellSoundSlotCount = 3;
 const stopSpellSoundSlotsBeyondThreeUnmappedGap = "skill-sound-stop-spell-sound-stage-1-slots-beyond-3-unmapped:0x104eecbf:RW-9.4";
 const voiceOutlastedByClientLoadGap = "skill-sound-voice-dropped-client-load-outlasted-it:native-starts-the-stage-at-its-call";
+const voiceStartedLateAfterClientLoadGap = "skill-sound-voice-started-late-after-client-load:native-starts-the-stage-at-its-call";
 const stopSpellSoundAwaitingRowBundleGap = "skill-sound-stop-spell-sound-waits-for-row-bundle:native-StopSpellSound-0x104eec60-stops-at-the-cancel";
+
+const isStopSpellSoundSlotMember = (member: { readonly member: number }) => member.member < stopSpellSoundSlotCount;
 
 type SkillSoundCastStatus = "loading" | "ready" | "gap" | "released";
 
@@ -254,6 +257,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
     }
     const voice = context.mixer.startVoice(key, { bus: "effects", owner, gain: gain.gain, offsetSeconds,
       ...(distanceUnits === null || fired.startLocation === null ? {} : { position: fired.startLocation }) });
+    if (voice && offsetSeconds > 0) cast.gaps.push(`${voiceStartedLateAfterClientLoadGap}:stage-${fired.stage}:${voiceName}:late-${offsetSeconds.toFixed(3)}s`);
     if (voice) {
       played += 1;
       followedVoices.add({ voice, actor: fired.nativeActor, follow: fired.follow, castGaps: cast.gaps, gain, startLocation: fired.startLocation });
@@ -302,12 +306,12 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   };
 
   const playableMembersOf = (cast: CastSound, fired: FiredStage): readonly StageMember[] => cast.sounds.members.filter(member => member.stage === fired.stage
-    && !(cast.stageOneCasterMembersStopped && fired.stage === 1 && fired.nativeActor === "caster" && member.member < stopSpellSoundSlotCount));
+    && !(cast.stageOneCasterMembersStopped && fired.stage === 1 && fired.nativeActor === "caster" && isStopSpellSoundSlotMember(member)));
 
   const stopStageOneSlotSoundsOnCaster = (cast: CastSound) => {
     const stageOneMembers = cast.sounds.members.filter(member => member.stage === 1);
-    const slotMembers = stageOneMembers.filter(member => member.member < stopSpellSoundSlotCount);
-    const membersBeyondSlots = [...new Set(stageOneMembers.filter(member => member.member >= stopSpellSoundSlotCount).map(member => member.member))];
+    const slotMembers = stageOneMembers.filter(isStopSpellSoundSlotMember);
+    const membersBeyondSlots = [...new Set(stageOneMembers.filter(member => !isStopSpellSoundSlotMember(member)).map(member => member.member))];
     if (membersBeyondSlots.length > 0) addGapOnce(cast.gaps, `${stopSpellSoundSlotsBeyondThreeUnmappedGap}:kept-members-${membersBeyondSlots.join(",")}`);
     followedVoices.stopCasterVoicesOfKeys(new Set(slotMembers.map(member => member.key)));
   };
