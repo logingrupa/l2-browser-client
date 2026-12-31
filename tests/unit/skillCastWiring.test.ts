@@ -13,7 +13,7 @@ import { powerStrikeRowJoin, servedPowerStrikeRowBundleKey, servedPowerStrikeRow
 import { sandboxCasterContext, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
 
 const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
-const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
+const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 , magicSkillUseFirstShortList: []};
 
 function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWiring: (emit: (event: WorldEvent) => void) => void = () => undefined) {
   const listeners: ((event: WorldEvent) => void)[] = [];

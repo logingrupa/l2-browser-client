@@ -21,7 +21,7 @@ import { firstMagicProcessTickSource } from "./support/skillCastFirstMagicProces
 
 const localPlayerId = "local-player";
 const iceBoltSkillId = 1184;
-const iceBoltCast: WorldEvent = { type: "skill-cast", casterId: localPlayerId, skillId: iceBoltSkillId, level: 1, hitTimeMilliseconds: servedIceBoltHitTimeMilliseconds,
+const iceBoltCast: WorldEvent = { type: "skill-cast", casterId: localPlayerId, skillId: iceBoltSkillId, level: 1, hitTimeMilliseconds: servedIceBoltHitTimeMilliseconds, magicSkillUseFirstShortList: [],
   targetId: "native-musveren" };
 const casterListing: ActorClipListing = { clips: [...servedMMagicCastClips(), { name: "Wait_Hand_MMagic", durationSeconds: 1, events: [] }], eventsWithoutClip: [] };
 const frameSeconds = 1 / 60;

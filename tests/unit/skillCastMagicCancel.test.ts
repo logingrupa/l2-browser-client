@@ -79,7 +79,7 @@ async function settle() {
 }
 
 function castEventOf(cancelCase: Rw6CancelCase): WorldEvent {
-  return { type: "skill-cast", casterId, skillId: cancelCase.skillId, level: 1, hitTimeMilliseconds: cancelCase.hitMilliseconds, targetId: rw6Gremlin };
+  return { type: "skill-cast", casterId, skillId: cancelCase.skillId, level: 1, hitTimeMilliseconds: cancelCase.hitMilliseconds, magicSkillUseFirstShortList: [], targetId: rw6Gremlin };
 }
 
 function waitRequestOfCaseRow([clip, rate, tweenSeconds]: readonly [string, number, number, number, string]): PawnChannelRequest {

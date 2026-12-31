@@ -55,11 +55,25 @@ describe("cast-skill on NativeSliceAdapter", () => {
     const healthBefore = adapter.getInitialState().map(entity => [entity.id, entity.health]);
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id });
     await settleCasts();
-    expect(receivedEvents.slice(1)).toEqual([{ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: target.id }]);
+    expect(receivedEvents.slice(1)).toEqual([{ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], targetId: target.id }]);
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
     await settleCasts();
-    expect(receivedEvents.at(-1)).toEqual({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 });
+    expect(receivedEvents.at(-1)).toEqual({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] });
     expect(adapter.getInitialState().map(entity => [entity.id, entity.health])).toEqual(healthBefore);
+    adapter.dispose();
+  });
+
+  it("serves the MagicSkillUse first short list the command gives, as given, and refuses a value outside int16", async () => {
+    const adapter = createCastingAdapter();
+    const receivedEvents = recordAdapterEvents(adapter);
+    adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
+    const target = spawnedEntitiesOfEvents(receivedEvents)[0]!;
+    adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id, magicSkillUseFirstShortList: [0, -32768, 32767] });
+    adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id, magicSkillUseFirstShortList: [32768] });
+    adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id, magicSkillUseFirstShortList: [0.5] });
+    await settleCasts();
+    expect(receivedEvents.filter(event => event.type === "skill-cast").map(event => event.type === "skill-cast" ? event.magicSkillUseFirstShortList : null))
+      .toEqual([[0, -32768, 32767]]);
     adapter.dispose();
   });
 
@@ -143,7 +157,7 @@ describe("cancel-skill-cast on NativeSliceAdapter", () => {
     expect(receivedEvents).toEqual([]);
     heldReads.resolveRead(0, { status: "resolved", milliseconds: 1080 });
     await settleCasts();
-    expect(receivedEvents).toEqual([{ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 }, localPlayerCastCanceled]);
+    expect(receivedEvents).toEqual([{ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] }, localPlayerCastCanceled]);
     adapter.dispose();
   });
 

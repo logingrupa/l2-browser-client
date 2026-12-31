@@ -101,8 +101,16 @@ export function entityWithRequestedClip(entities: ReadonlyMap<string, WorldEntit
   return { ...entity, requestedClip };
 }
 
+const magicSkillUseShortMinimum = -32768;
+const magicSkillUseShortMaximum = 32767;
+
+function isMagicSkillUseShort(value: number): boolean {
+  return Number.isInteger(value) && value >= magicSkillUseShortMinimum && value <= magicSkillUseShortMaximum;
+}
+
 export function isCastableSkillCommand(command: CastSkillCommand): boolean {
-  return isLineageIdentifier(command.skillId) && Number.isSafeInteger(command.level) && command.level >= 1;
+  return isLineageIdentifier(command.skillId) && Number.isSafeInteger(command.level) && command.level >= 1
+    && (command.magicSkillUseFirstShortList ?? []).every(isMagicSkillUseShort);
 }
 
 type SandboxDeadEntityIds = ReadonlySet<string>;
@@ -122,6 +130,7 @@ export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, deadE
     skillId: command.skillId,
     level: command.level,
     hitTimeMilliseconds,
+    magicSkillUseFirstShortList: [...command.magicSkillUseFirstShortList ?? []],
     ...(command.targetId === undefined ? {} : { targetId: command.targetId }),
   };
 }

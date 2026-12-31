@@ -107,7 +107,7 @@ function presentedSkill(skillId: number, level: number, stages: readonly EffectS
 }
 
 function castOf(skillId: number, level: number, targetId?: string): SkillCastEvent {
-  return { type: "skill-cast", casterId: "local-player", skillId, level, hitTimeMilliseconds: 1080, ...targetId === undefined ? {} : { targetId } };
+  return { type: "skill-cast", casterId: "local-player", skillId, level, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], ...targetId === undefined ? {} : { targetId } };
 }
 
 function flushLoads(): Promise<void> {
