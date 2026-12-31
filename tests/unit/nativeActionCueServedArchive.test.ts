@@ -7,6 +7,16 @@ import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { copyAssetPackage } from "./support/copyAssetPackage";
 import { servedCharacterOnePlayerProfile, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import { readServedModelArchive, servedModelArchivePath } from "../support/servedModelArchive";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
+import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
+import type { NativeActionCuePlayer } from "../../src/audio/nativeActionCuePreview";
+import type { WorldEntity } from "../../src/world/worldTypes";
+import { nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
+import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { bareHandedLocalPlayerAnimationOwners, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 
 const maleDeathClip = "Death_MFighter";
 const maleDeathDurationSeconds = 51 / 15;
@@ -226,5 +236,34 @@ describe.skipIf(servedModelArchivePath(servedCharacterOnePlayerProfile.catalogId
     expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(true);
     player.dispose();
     expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(false);
+  });
+});
+
+describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogId) === null)("special attack cues started through the native actor's tween 0 one-shot start at F(0.001) (RW-17b q3)", () => {
+  const specialAttackClip = "SpAtk01_1HS_MFighter", servedSpecialAttackTiming = { durationSeconds: 47 / 30, frameCount: 47 };
+  const entity: WorldEntity = { id: "fixture", kind: "local-player", appearanceId: "fixture", displayName: "Fixture",
+    health: 100, maximumHealth: 100, animation: "idle", position: { x: 0, y: 0, z: 0 }, orientationRadians: 0 };
+
+  it("plays all four admitted SpAtk01_1HS_MFighter cues when the visual starts the special attack clip with tween 0", async () => {
+    const fighter = await readServedModelArchive(servedCharacterZeroPlayerProfile.catalogId);
+    const { preview, output } = await createPreview(servedCharacterZeroPlayerProfile, fighter, true);
+    const servedPlayer = preview.bindActor("fighter", fighter), startedClocks: NativeActorClock[] = [];
+    const forwardingPlayer: NativeActionCuePlayer = { start: clock => { startedClocks.push(clock); servedPlayer.start(clock); },
+      advance: (previous, current) => servedPlayer.advance(previous, current), dispose: () => servedPlayer.dispose() };
+    const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
+    const asset = withNativeVisualHandFamilies(await nativeVisualFixture({ additionalClipTimings: { [specialAttackClip]: servedSpecialAttackTiming } }));
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset), specialAttackClip }]]),
+      itemlessEquippedItemSource, unlistedActorMaterialPrograms, { bindActor: () => forwardingPlayer } as unknown as NativeActionCuePreview)(scene, entity);
+    try {
+      await visual.ready;
+      visual.setEntity({ ...entity, animation: "attack", actionPreview: "special-attack" }); visual.animation.setState("attack", true);
+      const specialAttackStart = startedClocks.find(clock => clock.clip === specialAttackClip)!;
+      expect(specialAttackStart.elapsedSeconds).toBe(Math.fround(.001) * servedSpecialAttackTiming.durationSeconds);
+      expect(specialAttackStart.elapsedSeconds).toBeGreaterThan(0);
+      for (let tick = 0; tick < 120; tick += 1) visual.animation.update(1 / 60);
+      expect(output.play).toHaveBeenCalledTimes(4);
+      expect(preview.inspection().recent.map(cue => cue.notify)).toEqual(["Fighter.AnimNotify_Sound681", "Fighter.AnimNotify_Sound682",
+        "Fighter.AnimNotify_Sound683", "Fighter.AnimNotify_Sound684"]);
+    } finally { visual.dispose(); scene.dispose(); engine.dispose(); }
   });
 });

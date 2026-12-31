@@ -240,7 +240,7 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
           if (released) return;
           stop(); generation++; consumed.clear(); cursor = clock.notifyElapsedSeconds;
           selected = clock.clip ? clips?.get(clock.clip) : undefined;
-          active = matches(clock) && clock.elapsedSeconds === 0;
+          active = matches(clock);
         },
         advance(previous, current) {
           if (released || !active || !selected) return;
