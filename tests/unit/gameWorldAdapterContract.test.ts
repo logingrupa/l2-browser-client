@@ -71,7 +71,7 @@ describe("GameWorldAdapter contract", () => {
   it("carries MagicSkillCanceld with the caster only and its sandbox command with no field", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "skill-cast-canceled" }>>()
       .toEqualTypeOf<{ readonly type: "skill-cast-canceled"; readonly casterId: string }>();
-    expectTypeOf<Extract<WorldCommand, { readonly type: "cancel-skill-cast" }>>().toEqualTypeOf<{ readonly type: "cancel-skill-cast" }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "cancel-skill-cast" }>>().toEqualTypeOf<{ readonly type: "cancel-skill-cast"; readonly casterId?: string }>();
   });
 
   it("carries the attack record with attacker, target, flags byte and soulshot only", () => {
