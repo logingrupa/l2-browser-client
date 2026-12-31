@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from actors import npc_conversion, npc_batch, npc_batch_planning, npc_model_clip_names
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
+from actors.npc_profile_manifest_byte_test import MANIFEST_BYTES_MEASURED_STATUS, NpcProfileManifestByteTest
 from actors.npc_profile_model_clip_pins import model_clip_names_of_files, recipe_with_model_clip_names
 from native_store.catalog_writer import add_store_file
 from native_store.gap_rows import read_gap_rows
@@ -70,8 +71,8 @@ class SyntheticSourceIdentities(npc_batch_planning.NpcSourceIdentities):
         return self.closure_of(class_reference)
 
 
-def synthetic_manifest_bytes(recipe, rows):
-    return SYNTHETIC_MANIFEST_BYTES
+def synthetic_manifest_byte_test(recipe, rows):
+    return NpcProfileManifestByteTest(MANIFEST_BYTES_MEASURED_STATUS, SYNTHETIC_MANIFEST_BYTES)
 
 
 def directory_snapshot(root):
@@ -185,7 +186,7 @@ class NpcBatchFixture(unittest.TestCase):
     def batch_plan(self, source_identities=None):
         run = self.conversion_run()
         return npc_batch_planning.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities or self.source_identities(),
-                                                 synthetic_manifest_bytes)
+                                                 synthetic_manifest_byte_test)
 
     def export_objects_with(self, replaced_spellings):
         return [spelling for export_object in synthetic_export_objects(self.npcgrp['data']['npc'])
@@ -194,7 +195,7 @@ class NpcBatchFixture(unittest.TestCase):
     def run_slice(self, limit=20):
         run = self.conversion_run()
         return npc_batch.run_npc_batch_slice(run, lambda: npc_batch_planning.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table,
-                                                                                            self.source_identities(), synthetic_manifest_bytes),
+                                                                                            self.source_identities(), synthetic_manifest_byte_test),
                                              limit, self.preflight, lambda: SYNTHETIC_TOOL_PINS)
 
     def model_step_directory(self, selection):

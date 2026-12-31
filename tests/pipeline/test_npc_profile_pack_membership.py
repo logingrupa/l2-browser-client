@@ -9,7 +9,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 from actors import npc_batch_planning
-from actors.npc_batch_planning import NpcPackRow, npc_profile_packs
+from actors.npc_batch_planning import NpcPackRow, NpcPlanningGap, npc_profile_packs
+from actors.npc_profile_manifest_byte_test import (MANIFEST_BYTES_CONVERTER_REFUSED_STATUS, MANIFEST_BYTES_MEASURE_FAILED_STATUS,
+                                                   MANIFEST_BYTES_MEASURED_STATUS, MANIFEST_BYTES_PENDING_UNSEALED_MODELS_STATUS,
+                                                   NpcProfileManifestByteTest)
 from actors.npc_profile_pack_membership import NPC_ID_BIT_COUNT, npc_profile_pack_class_hash, npc_profile_pack_membership
 from actors.npc_requests import NpcBatchError
 from native_actor_profiles import MAXIMUM_NPC_PROFILE_MANIFEST_BYTES
@@ -53,6 +56,15 @@ TWO_LEVEL_CLOSURE_ROWS = (pack_row(1, CLASS_NAMES['first_eighth']), pack_row(2, 
 TWO_LEVEL_CLOSURE_EXTRA_CLASSES = {4: ('Synthetic.second_half_extra',), 9: ('Synthetic.extra_first', 'Synthetic.extra_second')}
 
 
+def measured(manifest_bytes):
+    return NpcProfileManifestByteTest(MANIFEST_BYTES_MEASURED_STATUS, manifest_bytes)
+
+
+PENDING_BYTE_TEST = NpcProfileManifestByteTest(MANIFEST_BYTES_PENDING_UNSEALED_MODELS_STATUS)
+REFUSED_BYTE_TEST = NpcProfileManifestByteTest(MANIFEST_BYTES_CONVERTER_REFUSED_STATUS, None, 'converter-refused:Synthetic refusal')
+FAILED_BYTE_TEST = NpcProfileManifestByteTest(MANIFEST_BYTES_MEASURE_FAILED_STATUS, None, 'disk went away')
+
+
 def every_manifest_fits(rows):
     return True
 
@@ -62,14 +74,14 @@ def membership_npc_ids(rows, closure_of=closure_with_extra_classes({}), maximum_
     return [[row.npc_id for row in pack.items] for pack in membership.packs]
 
 
-def synthetic_manifest_bytes(recipe, rows):
-    return 1
+def synthetic_manifest_byte_test(recipe, rows):
+    return measured(1)
 
 
 def recipe_bytes_by_pack_id(rows, closure_of):
     with patch.object(npc_batch_planning, 'MAX_CLASSES', MAXIMUM_TEST_CLASS_CLOSURE), \
             patch.object(npc_batch_planning, 'MAXIMUM_PROFILES_PER_BUNDLE', MAXIMUM_PROFILES_PER_TEST_PACK):
-        packs, gaps = npc_profile_packs(rows, closure_of, NAME_TABLE, synthetic_manifest_bytes)
+        packs, gaps = npc_profile_packs(rows, closure_of, NAME_TABLE, synthetic_manifest_byte_test)
     if gaps:
         raise AssertionError(f'synthetic rows left planning gaps: {gaps}')
     return {pack.pack_id: canonical_json_bytes(pack.recipe) for pack in packs}
@@ -181,27 +193,31 @@ class NpcProfilePackStabilityTests(unittest.TestCase):
 
 
 class NpcProfilePackManifestByteCapTests(unittest.TestCase):
-    def packs_under_byte_cap(self, rows, manifest_bytes_of):
+    def packs_and_gaps_under_byte_cap(self, rows, byte_test_of):
         tested_npc_ids = []
 
-        def recording_manifest_bytes(recipe, pack_rows):
+        def recording_byte_test(recipe, pack_rows):
             self.assertEqual([profile['npcId'] for profile in recipe['profiles']], [row.npc_id for row in pack_rows])
             self.assertEqual(recipe['id'], npc_batch_planning.npc_profile_pack_id([row.npc_id for row in pack_rows]))
             tested_npc_ids.append([row.npc_id for row in pack_rows])
-            return manifest_bytes_of(pack_rows)
+            return byte_test_of(pack_rows)
 
         with patch.object(npc_batch_planning, 'MAX_CLASSES', MAXIMUM_TEST_CLASS_CLOSURE), \
                 patch.object(npc_batch_planning, 'MAXIMUM_PROFILES_PER_BUNDLE', MAXIMUM_PROFILES_PER_TEST_PACK):
-            packs, gaps = npc_profile_packs(rows, closure_with_extra_classes({}), NAME_TABLE, recording_manifest_bytes)
+            packs, gaps = npc_profile_packs(rows, closure_with_extra_classes({}), NAME_TABLE, recording_byte_test)
+        return packs, gaps, tested_npc_ids
+
+    def packs_under_byte_cap(self, rows, byte_test_of):
+        packs, gaps, tested_npc_ids = self.packs_and_gaps_under_byte_cap(rows, byte_test_of)
         self.assertEqual(gaps, ())
         return {pack.pack_id: [row.npc_id for row in pack.rows] for pack in packs}, tested_npc_ids
 
     def test_a_pack_whose_manifest_is_over_the_cap_is_bisected_and_the_packs_under_it_keep_their_ids(self):
         def over_cap_when_it_holds_npc_six_and_seven(pack_rows):
             npc_ids = {row.npc_id for row in pack_rows}
-            return MAXIMUM_NPC_PROFILE_MANIFEST_BYTES + 1 if {6, 7} <= npc_ids else MAXIMUM_NPC_PROFILE_MANIFEST_BYTES
+            return measured(MAXIMUM_NPC_PROFILE_MANIFEST_BYTES + 1 if {6, 7} <= npc_ids else MAXIMUM_NPC_PROFILE_MANIFEST_BYTES)
 
-        under_cap_packs, _ = self.packs_under_byte_cap(BASE_ROWS, lambda pack_rows: MAXIMUM_NPC_PROFILE_MANIFEST_BYTES)
+        under_cap_packs, _ = self.packs_under_byte_cap(BASE_ROWS, lambda pack_rows: measured(MAXIMUM_NPC_PROFILE_MANIFEST_BYTES))
         split_packs, tested_npc_ids = self.packs_under_byte_cap(BASE_ROWS, over_cap_when_it_holds_npc_six_and_seven)
         self.assertEqual(sorted(under_cap_packs.values()), BASE_PACK_NPC_IDS)
         over_cap_pack_id = next(pack_id for pack_id, npc_ids in under_cap_packs.items() if npc_ids == [5, 6, 7, 8])
@@ -214,15 +230,29 @@ class NpcProfilePackManifestByteCapTests(unittest.TestCase):
         self.assertEqual(sorted(npc_ids for npc_ids in tested_npc_ids if npc_ids in BASE_PACK_NPC_IDS), BASE_PACK_NPC_IDS)
         self.assertEqual(len(tested_npc_ids), len({tuple(npc_ids) for npc_ids in tested_npc_ids}))
 
-    def test_an_interval_whose_model_units_are_not_all_sealed_waits_unsplit_with_the_packs_of_every_fitting_manifest(self):
-        waiting_packs, tested_npc_ids = self.packs_under_byte_cap(BASE_ROWS, lambda pack_rows: None)
-        under_cap_packs, _ = self.packs_under_byte_cap(BASE_ROWS, lambda pack_rows: MAXIMUM_NPC_PROFILE_MANIFEST_BYTES)
-        self.assertEqual(waiting_packs, under_cap_packs)
-        self.assertEqual(sorted(tested_npc_ids), BASE_PACK_NPC_IDS)
+    def test_a_pack_carries_the_byte_test_that_admitted_it_and_only_a_measured_or_refused_test_fixes_its_id(self):
+        for byte_test, pack_id_final in ((measured(1), True), (REFUSED_BYTE_TEST, True), (PENDING_BYTE_TEST, False), (FAILED_BYTE_TEST, False)):
+            packs, _, _ = self.packs_and_gaps_under_byte_cap(BASE_ROWS, lambda pack_rows: byte_test)
+            with self.subTest(status=byte_test.status):
+                self.assertEqual([pack.manifest_byte_test for pack in packs], [byte_test] * len(BASE_PACK_NPC_IDS))
+                self.assertEqual([pack.manifest_byte_test.printed() for pack in packs],
+                                 [{'status': byte_test.status, 'manifestBytes': byte_test.manifest_bytes, 'reason': byte_test.reason,
+                                   'packIdFinal': pack_id_final}] * len(BASE_PACK_NPC_IDS))
 
-    def test_one_profile_whose_manifest_alone_is_over_the_cap_is_refused(self):
-        with self.assertRaisesRegex(NpcBatchError, 'npc 9 alone builds an NPC profile manifest over the byte cap'):
-            self.packs_under_byte_cap(BASE_ROWS, lambda pack_rows: MAXIMUM_NPC_PROFILE_MANIFEST_BYTES + (pack_rows[0].npc_id == 9))
+    def test_an_interval_that_is_not_measured_keeps_the_packs_it_would_have_without_the_byte_test(self):
+        under_cap_packs, _ = self.packs_under_byte_cap(BASE_ROWS, lambda pack_rows: measured(MAXIMUM_NPC_PROFILE_MANIFEST_BYTES))
+        for byte_test in (PENDING_BYTE_TEST, REFUSED_BYTE_TEST, FAILED_BYTE_TEST):
+            unmeasured_packs, tested_npc_ids = self.packs_under_byte_cap(BASE_ROWS, lambda pack_rows: byte_test)
+            with self.subTest(status=byte_test.status):
+                self.assertEqual(unmeasured_packs, under_cap_packs)
+                self.assertEqual(sorted(tested_npc_ids), BASE_PACK_NPC_IDS)
+
+    def test_one_profile_whose_manifest_alone_is_over_the_cap_is_a_planning_gap_with_its_measured_bytes(self):
+        over_cap_bytes = MAXIMUM_NPC_PROFILE_MANIFEST_BYTES + 1
+        packs, gaps, _ = self.packs_and_gaps_under_byte_cap(BASE_ROWS, lambda pack_rows: measured(
+            over_cap_bytes if 9 in {row.npc_id for row in pack_rows} else MAXIMUM_NPC_PROFILE_MANIFEST_BYTES))
+        self.assertEqual(gaps, (NpcPlanningGap(9, f'profile-manifest-over-byte-cap:{over_cap_bytes}', CLASS_NAMES['third_quarter_high']),))
+        self.assertEqual(sorted([row.npc_id for row in pack.rows] for pack in packs), BASE_PACK_NPC_IDS[:2])
 
 
 if __name__ == '__main__':

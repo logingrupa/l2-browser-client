@@ -70,7 +70,7 @@ def npc_batch_planner(run):
     manifest_byte_measure = NpcProfileManifestByteMeasure(run)
 
     def plan_of_sealed_models():
-        return npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities, manifest_byte_measure.manifest_bytes)
+        return npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities, manifest_byte_measure.manifest_byte_test)
 
     return plan_of_sealed_models
 

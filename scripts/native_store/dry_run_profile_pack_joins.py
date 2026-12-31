@@ -52,12 +52,14 @@ def profile_pack_join_report(npc_conversion_run, pack_ledger, plan, npc_id, mode
     pack = plan_pack_of_npc(plan, npc_id)
     report = {'npcId': npc_id, 'modelUnit': model_unit_key, 'profileMigrationCaveat': PROFILE_MIGRATION_CAVEAT}
     if pack is None:
-        return {**report, 'pack': None, 'noPackReason': no_plan_pack_reason(plan, npc_id, model_unit_key), 'packSealed': False,
-                'inPackRecipe': False, 'joinsPackWhenModelConverts': False, 'unmetJoinConditions': [NOT_IN_PLAN_PACK_CONDITION]}
+        return {**report, 'pack': None, 'noPackReason': no_plan_pack_reason(plan, npc_id, model_unit_key), 'packManifestByteStatus': None,
+                'packIdFinal': False, 'packSealed': False, 'inPackRecipe': False, 'joinsPackWhenModelConverts': False,
+                'unmetJoinConditions': [NOT_IN_PLAN_PACK_CONDITION]}
     pack_receipt = pack_ledger.sealed_receipt(pack_unit_key(pack.pack_id))
     in_pack_recipe = pack_receipt is not None and npc_id in {profile['npcId'] for profile in pack_receipt['config']['recipe']['profiles']}
     conditions = unmet_join_conditions(npc_conversion_run, pack, in_pack_recipe, model_unit_key, model_report)
-    return {**report, 'pack': pack_unit_key(pack.pack_id), 'noPackReason': None, 'packSealed': pack_receipt is not None,
+    return {**report, 'pack': pack_unit_key(pack.pack_id), 'noPackReason': None, 'packManifestByteStatus': pack.manifest_byte_test.status,
+            'packIdFinal': pack.manifest_byte_test.fixes_the_pack_id(), 'packSealed': pack_receipt is not None,
             'inPackRecipe': in_pack_recipe, 'joinsPackWhenModelConverts': not conditions, 'unmetJoinConditions': conditions}
 
 

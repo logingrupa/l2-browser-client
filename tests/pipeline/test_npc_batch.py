@@ -13,7 +13,7 @@ from actors.actor_unit_inventory import NPC_MODEL_UNIT_KIND, conversion_unit_key
 from native_store.gap_rows import read_gap_rows
 from native_store.store_paths import lane_store_root, lane_work_root
 from support.npc_batch_fixture import (OTHER_MESH_PACKAGE_PATH, NpcBatchFixture, directory_snapshot, migrate_excluding, synthetic_closure,
-                                       synthetic_manifest_bytes, synthetic_npcgrp_row, synthetic_selection, synthetic_unit)
+                                       synthetic_manifest_byte_test, synthetic_npcgrp_row, synthetic_selection, synthetic_unit)
 
 
 class NpcBatchResumeTests(NpcBatchFixture):
@@ -164,14 +164,14 @@ class NpcBatchFormerSharedStoreRowTests(NpcBatchFixture):
         with patch.object(convert_actors, 'SourcePackages') as source_packages, \
                 patch.object(convert_actors, 'NpcSourceIdentities', return_value=self.source_identities()) as source_identities, \
                 patch.object(convert_actors, 'NpcProfileManifestByteMeasure') as manifest_byte_measure:
-            manifest_byte_measure.return_value.manifest_bytes.side_effect = synthetic_manifest_bytes
+            manifest_byte_measure.return_value.manifest_byte_test.side_effect = synthetic_manifest_byte_test
             plan_of_sealed_models = convert_actors.npc_batch_planner(run)
             plan = plan_of_sealed_models()
             self.assertEqual(plan_of_sealed_models(), plan)
         source_packages.assert_called_once_with(self.client_access.root)
         source_identities.assert_called_once_with(source_packages.return_value)
         manifest_byte_measure.assert_called_once_with(run)
-        self.assertEqual(manifest_byte_measure.return_value.manifest_bytes.call_count, 2 * len(plan.packs))
+        self.assertEqual(manifest_byte_measure.return_value.manifest_byte_test.call_count, 2 * len(plan.packs))
         self.assertEqual(sorted((scheduled.unit['key'], [row.npc_id for row in scheduled.rows]) for scheduled in plan.units),
                          sorted([(conversion_unit_key(NPC_MODEL_UNIT_KIND, first), [21622, 21623]),
                                  (conversion_unit_key(NPC_MODEL_UNIT_KIND, second), [21624])]))

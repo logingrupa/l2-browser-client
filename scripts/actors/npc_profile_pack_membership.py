@@ -1,7 +1,8 @@
 from bisect import bisect_left
 import hashlib
+from typing import NamedTuple
 
-from actors.effect_bundle_packing import ClassClosurePack, ClassClosurePacking
+from actors.effect_bundle_packing import ClassClosurePack
 from actors.npc_requests import NpcBatchError
 
 NPC_PROFILE_PACK_MESH_PACKAGE_HASH_DOMAIN = b'interlude:npc-profile-pack-mesh-package:'
@@ -12,6 +13,12 @@ NPC_ID_LIMIT = 1 << NPC_ID_BIT_COUNT
 CLASS_HASH_SHIFT = NPC_ID_BIT_COUNT
 MESH_PACKAGE_HASH_SHIFT = CLASS_HASH_SHIFT + 8 * POSITION_HASH_BYTE_COUNT
 PACK_POSITION_SPACE_END = 1 << (MESH_PACKAGE_HASH_SHIFT + 8 * POSITION_HASH_BYTE_COUNT)
+
+
+class NpcProfilePackMembership(NamedTuple):
+    packs: tuple
+    over_limit_items: tuple
+    over_manifest_byte_cap_items: tuple
 
 
 def domain_name_hash(domain, name):
@@ -56,7 +63,7 @@ def npc_profile_pack_membership(rows, closure_of, maximum_closure_size, maximum_
                          for row, closure in packable),
                         key=lambda positioned_row: positioned_row[0])
     positions = [position for position, _, _ in positioned]
-    packs = []
+    packs, over_manifest_byte_cap_rows = [], []
 
     def emit_fit_interval_or_bisect(interval_start, interval_end, first_index, end_index):
         if first_index == end_index:
@@ -69,11 +76,12 @@ def npc_profile_pack_membership(rows, closure_of, maximum_closure_size, maximum_
                 packs.append(ClassClosurePack(pack_rows, tuple(sorted(interval_closure))))
                 return
             if len(pack_rows) == 1:
-                raise NpcBatchError(f'npc {pack_rows[0].npc_id} alone builds an NPC profile manifest over the byte cap, so no pack can hold it')
+                over_manifest_byte_cap_rows.append(pack_rows[0])
+                return
         midpoint = (interval_start + interval_end) // 2
         midpoint_index = bisect_left(positions, midpoint, first_index, end_index)
         emit_fit_interval_or_bisect(interval_start, midpoint, first_index, midpoint_index)
         emit_fit_interval_or_bisect(midpoint, interval_end, midpoint_index, end_index)
 
     emit_fit_interval_or_bisect(0, PACK_POSITION_SPACE_END, 0, len(positioned))
-    return ClassClosurePacking(tuple(packs), tuple(over_limit_rows))
+    return NpcProfilePackMembership(tuple(packs), tuple(over_limit_rows), tuple(sorted(over_manifest_byte_cap_rows, key=lambda row: row.npc_id)))

@@ -3,6 +3,7 @@ import json
 from actors.actor_unit_inventory import NPC_PART_NAME, decoded_table_identity, model_record_capacity
 from actors.npc_animation_families import class_localization_input_paths
 from actors.npc_batch_planning import NPC_PROFILE_PACK_ID_PREFIX, planning_gap_row
+from actors.npc_profile_manifest_byte_test import MANIFEST_BYTES_MEASURE_FAILED_STATUS
 from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX,
                                  EVERY_PROFILE_ACTOR_DEFAULT_UNRESOLVED_REASON, FAILED_STATUS, GAP_STATUS, MEMBER_MODEL_UNITS_ARE_GAPS_REASON,
                                  NPC_PROFILE_STEP, PASS_STATUS, PENDING_STATUS, TRANSIENT_FAILURES, NpcBatchError)
@@ -96,6 +97,8 @@ class NpcBatchSlice:
 
     def convert_pack(self, pack):
         pack_key = pack_unit_key(pack.pack_id)
+        if pack.manifest_byte_test.status == MANIFEST_BYTES_MEASURE_FAILED_STATUS:
+            return pack_outcome(pack_key, FAILED_STATUS, pack.manifest_byte_test.reason, False)
         work = self.pack_work(pack)
         if work is None:
             return pack_outcome(pack_key, PENDING_STATUS, None, False)
