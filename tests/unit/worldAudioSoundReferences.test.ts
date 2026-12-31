@@ -39,6 +39,16 @@ describe("shared sound key references", () => {
     expect(mixer.inspection().lastDropReason).toBe("unregistered");
   });
 
+  it("reads the decoded length of a held key and none before its decode or after its last release", async () => {
+    const { mixer } = await runningMixer();
+    mixer.register(sharedKey, sharedBytes);
+    expect(mixer.decodedDurationSeconds(sharedKey)).toBeNull();
+    expect(await mixer.prepare(sharedKey)).toBe(true);
+    expect(mixer.decodedDurationSeconds(sharedKey)).toBe(2);
+    mixer.release(sharedKey);
+    expect(mixer.decodedDurationSeconds(sharedKey)).toBeNull();
+  });
+
   it("keeps the buffer of a released key while a voice still plays it and frees it when that voice ends", async () => {
     const { context, mixer } = await runningMixer();
     await registerForOwners(mixer, 1);

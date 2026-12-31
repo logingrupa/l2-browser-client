@@ -165,6 +165,8 @@ export class WorldAudioMixer {
 
   prepare(key: string): Promise<boolean> { return this.registry.prepare(key, this.graph.context); }
 
+  decodedDurationSeconds(key: string): number | null { return this.registry.decodedDurationSeconds(key); }
+
   get locked(): boolean { return !this.disposed && this.graph.context?.state !== "running"; }
 
   onLockChange(listener: (locked: boolean) => void): () => void { return this.lockState.onLockChange(listener); }
