@@ -9,6 +9,11 @@ export type CastFrameMoment =
   | { readonly kind: "cast-seconds"; readonly castSeconds: number; readonly drawnActorObject: string | null }
   | { readonly kind: "shot"; readonly drawnActorObject: string };
 
+export interface CastSliceStart {
+  readonly slice: number;
+  readonly atSeconds: number;
+}
+
 interface EffectActorFrame {
   readonly actorObject: string;
   readonly screenPoints: readonly (CanvasPoint | null)[];
@@ -19,6 +24,7 @@ export interface CapturedCastFrame {
   readonly castSeconds: number | null;
   readonly shotTransitionCastSeconds: number | null;
   readonly shotPastNotifyCastSeconds: number | null;
+  readonly sliceStarts: readonly CastSliceStart[];
   readonly framesHeldBeforeDrawn: number | null;
   readonly heldEffectActors: readonly HeldSkillEffectActor[];
   readonly effectActors: readonly EffectActorFrame[];
@@ -56,6 +62,8 @@ async function captureFramesInPage(request: CastFrameCaptureRequest): Promise<Ca
     const snapshot = nativeSlice.snapshot(), schedule = snapshot.skillCast?.animation.schedule, effects = snapshot.skillCast?.effects;
     const shot = schedule?.status === "scheduled" ? schedule.transitions.find(transition => transition.kind === "shot") : undefined;
     const shotPastNotifyCastSeconds = schedule?.status === "scheduled" && shot?.kind === "shot" ? (shot.clipSeconds - shot.notifyClipSeconds) / schedule.playRate : null;
+    const sliceStarts = schedule?.status === "scheduled"
+      ? schedule.transitions.flatMap(transition => transition.kind === "slice" ? [{ slice: transition.slice, atSeconds: transition.atSeconds }] : []) : [];
     const playingActors = (effects && "lastCast" in effects ? effects.lastCast?.actors ?? [] : []).filter(actor => actor.status === "playing");
     const actorObjects = [...new Set(playingActors.map(actor => actor.actorObject))];
     const variants = actorObjects.length === 0 ? [] : await captureFrameVariants([{ kind: "as-drawn" },
@@ -64,7 +72,7 @@ async function captureFramesInPage(request: CastFrameCaptureRequest): Promise<Ca
       screenPoints: playingActors.filter(actor => actor.actorObject === actorObject)
         .map(actor => worldPositionScreenPoint(actor.location[0], actor.location[1], actor.location[2])),
       pixelsDrawnByActor: variants[index + 1]!.pixelsDifferingFromFirst }));
-    return { castSeconds: held?.castSeconds ?? null, shotTransitionCastSeconds: shot?.atSeconds ?? null, shotPastNotifyCastSeconds,
+    return { castSeconds: held?.castSeconds ?? null, shotTransitionCastSeconds: shot?.atSeconds ?? null, shotPastNotifyCastSeconds, sliceStarts,
       framesHeldBeforeDrawn: held?.framesHeldBeforeDrawn ?? null,
       heldEffectActors: held?.effectActors ?? [], effectActors,
       camera: snapshot.camera ? { target: snapshot.camera.target, alpha: snapshot.camera.alpha, beta: snapshot.camera.beta, radius: snapshot.camera.radius } : null,
