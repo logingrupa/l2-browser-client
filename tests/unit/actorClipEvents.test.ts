@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ActorClipEventsError, parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
+import { ActorClipEventsError, notifyTimesSecondsOfClip, parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 
 function sourceEvent(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return { animationSet: "Fixture.FixtureAnimations", clip: "Fixture_Clip", timeSeconds: .5, normalizedTime: .25, type: "FixtureNotifyClass",
@@ -33,6 +33,13 @@ describe("actor clip events parsed from asset.json", () => {
     const properties = { Volume: [1] }, [event] = parseActorClipEvents([sourceEvent({ properties })]);
     properties.Volume.push(2);
     expect(event?.properties).toEqual({ Volume: [1] });
+  });
+
+  it("lists the notify times of one clip in its source list order, the order UpdateAnimation walks (RW-17 q3)", () => {
+    const events = parseActorClipEvents([sourceEvent({ timeSeconds: .9 }), sourceEvent({ clip: "Fixture_Other", timeSeconds: .1 }),
+      sourceEvent({ timeSeconds: .3 }), sourceEvent({ type: "unresolved-native-notify", object: null, timeSeconds: .3 })]);
+    expect(notifyTimesSecondsOfClip(events, "Fixture_Clip")).toEqual([.9, .3, .3]);
+    expect(notifyTimesSecondsOfClip(events, "Fixture_Missing")).toEqual([]);
   });
 
   it("returns an empty list when the asset has no animationEvents", () => {

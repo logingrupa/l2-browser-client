@@ -9,7 +9,6 @@ import type { AssetPackage } from "../package/readAssetPackage";
 import { NativeActor, type NativeActorClock, type NativeBoneAnchor } from "./NativeActor";
 import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/nativeActionCuePreview";
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
-import { parseActorClipEvents } from "./actorClipEvents";
 import {
   listActorClips, sourcePacedClipPlay, type ActorClipListing, type ActorClipPacing, type ActorClipPlayRequest,
 } from "../../animation/actorClipPlayback";
@@ -310,7 +309,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       if (specialAttackClip && !loaded.clips.some(clip => clip.name === specialAttackClip)) throw new Error(`Native profile clip ${specialAttackClip} is missing.`);
       const cuePlayers = [actionCuePreview?.bindActor(initial.id, asset), footstepPreview?.bindActor(initial.id, asset)]
         .filter((player): player is NativeActionCuePlayer => player !== undefined);
-      const listing = listActorClips(loaded.clips, parseActorClipEvents(asset.manifest.animationEvents));
+      const listing = listActorClips(loaded.clips, loaded.clipEvents);
       const candidateDriver = new NativeActorDriver(loaded, profile.specialAttackClip, listing, { ...pawnMovement, yawRadians: () => root.rotation.y },
         cuePlayers);
       unpublishedDriverOwningCleanup = candidateDriver;

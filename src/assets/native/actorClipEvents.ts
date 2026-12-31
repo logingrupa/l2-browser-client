@@ -88,3 +88,7 @@ export function parseActorClipEvents(animationEvents: readonly unknown[] | undef
   if (!Array.isArray(animationEvents)) throw new ActorClipEventsError(null, "animationEvents");
   return animationEvents.map(parseActorClipEvent);
 }
+
+export function notifyTimesSecondsOfClip(events: readonly ActorClipEvent[], clip: string): readonly number[] {
+  return events.filter(event => event.clip === clip).map(event => event.timeSeconds);
+}

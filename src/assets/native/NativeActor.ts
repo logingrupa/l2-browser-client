@@ -14,6 +14,7 @@ import { resolveSkinnedActorLightingProfile } from "../../scene/world/lighting/s
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
 import { worldPositionToSource } from "../../world/sourceFrame";
 import { sourcePacedClipPlay, type ActorClipPacing } from "../../animation/actorClipPlayback";
+import { notifyTimesSecondsOfClip, parseActorClipEvents, type ActorClipEvent } from "./actorClipEvents";
 
 export interface NativeActorClock {
   readonly clip: string | null;
@@ -86,6 +87,7 @@ const withoutViewFog = () => {};
 
 export class NativeActor {
   readonly root: TransformNode;
+  readonly clipEvents: readonly ActorClipEvent[];
   private readonly lifetime = new AbortController();
   private readonly armorParts = new Map<string, BoundArmorPart>();
   private readonly pendingArmorParts = new Map<string, AbortController>();
@@ -101,6 +103,7 @@ export class NativeActor {
   private constructor(private readonly scene: Scene, private readonly asset: AssetPackage, private readonly materialPrograms: ActorMaterialPrograms,
     private readonly lighting: SkinnedActorLightingDrive, private readonly base: NativeModel, root: TransformNode) {
     this.root = root;
+    this.clipEvents = parseActorClipEvents(asset.manifest.animationEvents);
     base.root.setEnabled(true);
   }
 
@@ -144,7 +147,7 @@ export class NativeActor {
     const base = this.base, clip = base.clips.get(name);
     if (!clip) throw new Error(`Native part has no exact clip ${name}.`);
     base.playback?.pause();
-    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.timing, mode, tweenSeconds);
+    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.timing, mode, tweenSeconds, notifyTimesSecondsOfClip(this.clipEvents, name));
     base.playback.play();
   }
 

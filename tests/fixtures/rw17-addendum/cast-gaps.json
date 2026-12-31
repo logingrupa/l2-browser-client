@@ -1,0 +1,483 @@
+{
+  "note": "One row per AnimEnd inside a running cast. Times are ActiveTime (+0x51c) in seconds. waitWeightAtLastDraw is the share of the wait clip in the last drawn pose before the next clip.",
+  "gaps": [
+    {
+      "case": "row 6",
+      "skill": 6,
+      "slice": 1,
+      "clip": "SpAtk11_1HS_MFighter",
+      "frames": 20,
+      "playRate": 1.1358975172042847,
+      "due58c": [
+        0.47051915526390076,
+        1.0574265718460083,
+        1.7617154121398926
+      ],
+      "loopSlice504": -1,
+      "hitOffset": 0.4,
+      "animEndMs": 1040,
+      "activeTimeAtAnimEnd": 1.040952205657959,
+      "due": 1.0574265718460083,
+      "secondsBeforeDue": 0.016474366188049316,
+      "oneClipFrameSeconds": 0.02934537035997282,
+      "waitPlay": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_1HS_MFighter",
+        "rate": 1,
+        "tween": 0.2,
+        "caller": "Engine.dll!0x1069d16c"
+      },
+      "actionDuringGap": 5,
+      "nextSliceMs": 1059,
+      "activeTimeAtSliceTest": 1.0597964525222778,
+      "nextSlice": 2,
+      "nextClip": "SpAtk18_1HS_MFighter",
+      "ticksWithWaitClip": 5,
+      "drawsWithWaitClip": 15,
+      "waitWeightAtLastDraw": 0.08526107668876648
+    },
+    {
+      "case": "row 6",
+      "skill": 6,
+      "slice": 2,
+      "clip": "SpAtk18_1HS_MFighter",
+      "frames": 24,
+      "playRate": 1.1358975172042847,
+      "due58c": [
+        0.47051915526390076,
+        1.0574265718460083,
+        1.7617154121398926
+      ],
+      "loopSlice504": -1,
+      "hitOffset": 0.4,
+      "animEndMs": 1748,
+      "activeTimeAtAnimEnd": 1.7478469610214233,
+      "due": 1.7617154121398926,
+      "secondsBeforeDue": 0.013868451118469238,
+      "oneClipFrameSeconds": 0.02934537035997282,
+      "waitPlay": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_1HS_MFighter",
+        "rate": 1,
+        "tween": 0.2,
+        "caller": "Engine.dll!0x1069d16c"
+      },
+      "actionDuringGap": 5,
+      "nextSliceMs": 1765,
+      "activeTimeAtSliceTest": 1.7645398378372192,
+      "nextSlice": -1,
+      "nextClip": "Wait_1HS_MFighter",
+      "ticksWithWaitClip": 4,
+      "drawsWithWaitClip": 12,
+      "waitWeightAtLastDraw": 0.078364297747612
+    },
+    {
+      "case": "row 7",
+      "skill": 7,
+      "slice": 1,
+      "clip": "SpAtk11_1HS_MFighter",
+      "frames": 20,
+      "playRate": 1.164102554321289,
+      "due58c": [
+        0.4634801745414734,
+        1.0361673831939697,
+        1.7233920097351074
+      ],
+      "loopSlice504": -1,
+      "hitOffset": 0.4,
+      "animEndMs": 1017,
+      "activeTimeAtAnimEnd": 1.0112812519073486,
+      "due": 1.0361673831939697,
+      "secondsBeforeDue": 0.024886131286621094,
+      "oneClipFrameSeconds": 0.028634361474078017,
+      "waitPlay": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_1HS_MFighter",
+        "rate": 1,
+        "tween": 0.2,
+        "caller": "Engine.dll!0x1069d16c"
+      },
+      "actionDuringGap": 5,
+      "nextSliceMs": 1037,
+      "activeTimeAtSliceTest": 1.0369830131530762,
+      "nextSlice": 2,
+      "nextClip": "SpAtk19_1HS_MFighter",
+      "ticksWithWaitClip": 5,
+      "drawsWithWaitClip": 15,
+      "waitWeightAtLastDraw": 0.11433622241020203
+    },
+    {
+      "case": "row 7",
+      "skill": 7,
+      "slice": 2,
+      "clip": "SpAtk19_1HS_MFighter",
+      "frames": 24,
+      "playRate": 1.164102554321289,
+      "due58c": [
+        0.4634801745414734,
+        1.0361673831939697,
+        1.7233920097351074
+      ],
+      "loopSlice504": -1,
+      "hitOffset": 0.4,
+      "animEndMs": 1700,
+      "activeTimeAtAnimEnd": 1.6988645792007446,
+      "due": 1.7233920097351074,
+      "secondsBeforeDue": 0.024527430534362793,
+      "oneClipFrameSeconds": 0.028634361474078017,
+      "waitPlay": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_1HS_MFighter",
+        "rate": 1,
+        "tween": 0.2,
+        "caller": "Engine.dll!0x1069d16c"
+      },
+      "actionDuringGap": 5,
+      "nextSliceMs": 1726,
+      "activeTimeAtSliceTest": 1.7255754470825195,
+      "nextSlice": -1,
+      "nextClip": "Wait_1HS_MFighter",
+      "ticksWithWaitClip": 6,
+      "drawsWithWaitClip": 18,
+      "waitWeightAtLastDraw": 0.11743760108947754
+    },
+    {
+      "case": "row 3169, type 3",
+      "skill": 3169,
+      "slice": 0,
+      "clip": "CastMid_MFighter",
+      "frames": 55,
+      "playRate": 1,
+      "due58c": [
+        2.0333333015441895,
+        3.499999761581421,
+        5.033332824707031
+      ],
+      "loopSlice504": 1,
+      "hitOffset": 0.0,
+      "animEndMs": 2003,
+      "activeTimeAtAnimEnd": 2.003389358520508,
+      "due": 2.0333333015441895,
+      "secondsBeforeDue": 0.02994394302368164,
+      "oneClipFrameSeconds": 0.03333333333333333,
+      "waitPlay": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_1HS_MFighter",
+        "rate": 1,
+        "tween": 0.2,
+        "caller": "Engine.dll!0x1069d16c"
+      },
+      "actionDuringGap": 5,
+      "nextSliceMs": 2038,
+      "activeTimeAtSliceTest": 2.035879135131836,
+      "nextSlice": 1,
+      "nextClip": "CastEnd_MFighter",
+      "ticksWithWaitClip": 9,
+      "drawsWithWaitClip": 27,
+      "waitWeightAtLastDraw": 0.1615109145641327
+    },
+    {
+      "case": "row 3169, type 3",
+      "skill": 3169,
+      "slice": 2,
+      "clip": "Magicshot_MFighter",
+      "frames": 46,
+      "playRate": 1,
+      "due58c": [
+        2.0333333015441895,
+        3.499999761581421,
+        5.033332824707031
+      ],
+      "loopSlice504": 1,
+      "hitOffset": 0.0,
+      "animEndMs": 5007,
+      "activeTimeAtAnimEnd": 5.005160331726074,
+      "due": 5.033332824707031,
+      "secondsBeforeDue": 0.02817249298095703,
+      "oneClipFrameSeconds": 0.03333333333333333,
+      "waitPlay": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_1HS_MFighter",
+        "rate": 1,
+        "tween": 0.2,
+        "caller": "Engine.dll!0x1069d16c"
+      },
+      "actionDuringGap": 5,
+      "nextSliceMs": 5036,
+      "activeTimeAtSliceTest": 5.034426212310791,
+      "nextSlice": -1,
+      "nextClip": "Wait_1HS_MFighter",
+      "ticksWithWaitClip": 7,
+      "drawsWithWaitClip": 21,
+      "waitWeightAtLastDraw": 0.12534400820732117
+    },
+    {
+      "case": "row 1419, type 12, hit 6000",
+      "skill": 1419,
+      "slice": 0,
+      "clip": "CastLong_MFighter",
+      "frames": 115,
+      "playRate": 1,
+      "due58c": [
+        4.0333333015441895,
+        5.576666831970215,
+        7.110000133514404
+      ],
+      "loopSlice504": 1,
+      "hitOffset": 0.0,
+      "animEndMs": 4011,
+      "activeTimeAtAnimEnd": 4.011731147766113,
+      "due": 4.0333333015441895,
+      "secondsBeforeDue": 0.021602153778076172,
+      "oneClipFrameSeconds": 0.03333333333333333,
+      "waitPlay": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_1HS_MFighter",
+        "rate": 1,
+        "tween": 0.2,
+        "caller": "Engine.dll!0x1069d16c"
+      },
+      "actionDuringGap": 5,
+      "nextSliceMs": 4036,
+      "activeTimeAtSliceTest": 4.035584449768066,
+      "nextSlice": 1,
+      "nextClip": "CastEnd_MFighter",
+      "ticksWithWaitClip": 5,
+      "drawsWithWaitClip": 15,
+      "waitWeightAtLastDraw": 0.11797076463699341
+    },
+    {
+      "case": "row 1419, type 12, hit 6000",
+      "skill": 1419,
+      "slice": 2,
+      "clip": "MagicNotarget_MFighter",
+      "frames": 46,
+      "playRate": 1,
+      "due58c": [
+        4.0333333015441895,
+        5.576666831970215,
+        7.110000133514404
+      ],
+      "loopSlice504": 1,
+      "hitOffset": 0.0,
+      "animEndMs": 7091,
+      "activeTimeAtAnimEnd": 7.091294288635254,
+      "due": 7.110000133514404,
+      "secondsBeforeDue": 0.01870584487915039,
+      "oneClipFrameSeconds": 0.03333333333333333,
+      "waitPlay": {
+        "fn": "PlayAnim@USkeletalMeshInstance",
+        "channel": 0,
+        "name": "Wait_1HS_MFighter",
+        "rate": 1,
+        "tween": 0.2,
+        "caller": "Engine.dll!0x1069d16c"
+      },
+      "actionDuringGap": 5,
+      "nextSliceMs": 7113,
+      "activeTimeAtSliceTest": 7.111375331878662,
+      "nextSlice": -1,
+      "nextClip": "Wait_1HS_MFighter",
+      "ticksWithWaitClip": 5,
+      "drawsWithWaitClip": 15,
+      "waitWeightAtLastDraw": 0.0927048772573471
+    }
+  ],
+  "notifyStops": [
+    {
+      "case": "row 6",
+      "clip": "SpAtk07_1HS_MFighter",
+      "notifyTimes": [
+        0.036363635212183
+      ],
+      "before": 0.0311,
+      "after": 0.0364,
+      "withoutStop": 0.0438,
+      "secondsLost": 0.0024
+    },
+    {
+      "case": "row 6",
+      "clip": "SpAtk11_1HS_MFighter",
+      "notifyTimes": [
+        0.004999999888241291
+      ],
+      "before": 0.001,
+      "after": 0.005,
+      "withoutStop": 0.0185,
+      "secondsLost": 0.008
+    },
+    {
+      "case": "row 6",
+      "clip": "SpAtk18_1HS_MFighter",
+      "notifyTimes": [
+        0.49583330750465393
+      ],
+      "before": 0.494,
+      "after": 0.4958,
+      "withoutStop": 0.4993,
+      "secondsLost": 0.0024
+    },
+    {
+      "case": "row 6",
+      "clip": "SpAtk18_1HS_MFighter",
+      "notifyTimes": [
+        0.512499988079071
+      ],
+      "before": 0.5082,
+      "after": 0.5125,
+      "withoutStop": 0.5136,
+      "secondsLost": 0.0008
+    },
+    {
+      "case": "row 6",
+      "clip": "SpAtk18_1HS_MFighter",
+      "notifyTimes": [
+        0.5541666746139526
+      ],
+      "before": 0.5508,
+      "after": 0.5542,
+      "withoutStop": 0.5561,
+      "secondsLost": 0.0013
+    },
+    {
+      "case": "row 6",
+      "clip": "SpAtk18_1HS_MFighter",
+      "notifyTimes": [
+        0.5833333134651184
+      ],
+      "before": 0.58,
+      "after": 0.5833,
+      "withoutStop": 0.5932,
+      "secondsLost": 0.007
+    },
+    {
+      "case": "row 7",
+      "clip": "SpAtk07_1HS_MFighter",
+      "notifyTimes": [
+        0.036363635212183
+      ],
+      "before": 0.033,
+      "after": 0.0364,
+      "withoutStop": 0.0511,
+      "secondsLost": 0.0046
+    },
+    {
+      "case": "row 7",
+      "clip": "SpAtk11_1HS_MFighter",
+      "notifyTimes": [
+        0.004999999888241291
+      ],
+      "before": 0.001,
+      "after": 0.005,
+      "withoutStop": 0.009,
+      "secondsLost": 0.0023
+    },
+    {
+      "case": "row 7",
+      "clip": "SpAtk19_1HS_MFighter",
+      "notifyTimes": [
+        0.004166666883975267,
+        0.004166666883975267
+      ],
+      "before": 0.001,
+      "after": 0.0042,
+      "withoutStop": 0.0067,
+      "secondsLost": 0.0017
+    },
+    {
+      "case": "row 7",
+      "clip": "SpAtk19_1HS_MFighter",
+      "notifyTimes": [
+        0.5583333373069763
+      ],
+      "before": 0.5538,
+      "after": 0.5583,
+      "withoutStop": 0.5605,
+      "secondsLost": 0.0015
+    },
+    {
+      "case": "row 7",
+      "clip": "SpAtk19_1HS_MFighter",
+      "notifyTimes": [
+        0.5999999642372131
+      ],
+      "before": 0.5943,
+      "after": 0.6,
+      "withoutStop": 0.6007,
+      "secondsLost": 0.0005
+    },
+    {
+      "case": "row 3169, type 3",
+      "clip": "Magicshot_MFighter",
+      "notifyTimes": [
+        0.32608696818351746
+      ],
+      "before": 0.3254,
+      "after": 0.3261,
+      "withoutStop": 0.3278,
+      "secondsLost": 0.0026
+    },
+    {
+      "case": "row 3169, type 3",
+      "clip": "Magicshot_MFighter",
+      "notifyTimes": [
+        0.7565217018127441
+      ],
+      "before": 0.7546,
+      "after": 0.7565,
+      "withoutStop": 0.7575,
+      "secondsLost": 0.0015
+    },
+    {
+      "case": "row 1419, type 12, hit 6000",
+      "clip": "CastLong_MFighter",
+      "notifyTimes": [
+        0.5043478012084961
+      ],
+      "before": 0.5042,
+      "after": 0.5043,
+      "withoutStop": 0.5055,
+      "secondsLost": 0.0047
+    },
+    {
+      "case": "row 1419, type 12, hit 6000",
+      "clip": "CastLong_MFighter",
+      "notifyTimes": [
+        0.695652186870575
+      ],
+      "before": 0.6955,
+      "after": 0.6957,
+      "withoutStop": 0.6965,
+      "secondsLost": 0.003
+    },
+    {
+      "case": "row 1419, type 12, hit 6000",
+      "clip": "MagicNotarget_MFighter",
+      "notifyTimes": [
+        0.2760869562625885
+      ],
+      "before": 0.2753,
+      "after": 0.2761,
+      "withoutStop": 0.2774,
+      "secondsLost": 0.002
+    },
+    {
+      "case": "row 1419, type 12, hit 6000",
+      "clip": "MagicNotarget_MFighter",
+      "notifyTimes": [
+        0.9717391729354858
+      ],
+      "before": 0.971,
+      "after": 0.9717,
+      "withoutStop": 0.9737,
+      "secondsLost": 0.003
+    }
+  ]
+}

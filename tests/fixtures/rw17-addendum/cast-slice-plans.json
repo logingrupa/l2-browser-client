@@ -1,0 +1,262 @@
+{
+  "row 6": {
+    "magicType52c": 10,
+    "agent4f0": null,
+    "castSpeed6b8": 1,
+    "hitTime510": 1.899999976158142,
+    "shotDue514": 1.4477200508117676,
+    "tween518": 0.20000000298023224,
+    "rate524": 1.1358975172042847,
+    "loopSlice504": -1,
+    "slices534": 3,
+    "names": [
+      "SpAtk07_1HS_MFighter",
+      "SpAtk11_1HS_MFighter",
+      "SpAtk18_1HS_MFighter"
+    ],
+    "due58c": [
+      0.47051915526390076,
+      1.0574265718460083,
+      1.7617154121398926
+    ],
+    "lastShotName598": "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot158",
+    "sequences": [
+      {
+        "name": "SpAtk07_1HS_MFighter",
+        "frames": 11,
+        "rate": 30,
+        "notifies": [
+          [
+            0.036363635212183,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound819"
+          ]
+        ]
+      },
+      {
+        "name": "SpAtk11_1HS_MFighter",
+        "frames": 20,
+        "rate": 30,
+        "notifies": [
+          [
+            0.004999999888241291,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound661"
+          ]
+        ]
+      },
+      {
+        "name": "SpAtk18_1HS_MFighter",
+        "frames": 24,
+        "rate": 30,
+        "notifies": [
+          [
+            0.49583330750465393,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound665"
+          ],
+          [
+            0.512499988079071,
+            "AnimNotify_AttackItem Fighter.AnimNotify_AttackItem129"
+          ],
+          [
+            0.5541666746139526,
+            "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot158"
+          ],
+          [
+            0.5833333134651184,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound666"
+          ]
+        ]
+      }
+    ]
+  },
+  "row 7": {
+    "magicType52c": 10,
+    "agent4f0": null,
+    "castSpeed6b8": 1,
+    "hitTime510": 1.899999976158142,
+    "shotDue514": 1.4485021829605103,
+    "tween518": 0.20000000298023224,
+    "rate524": 1.164102554321289,
+    "loopSlice504": -1,
+    "slices534": 3,
+    "names": [
+      "SpAtk07_1HS_MFighter",
+      "SpAtk11_1HS_MFighter",
+      "SpAtk19_1HS_MFighter"
+    ],
+    "due58c": [
+      0.4634801745414734,
+      1.0361673831939697,
+      1.7233920097351074
+    ],
+    "lastShotName598": "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot160",
+    "sequences": [
+      {
+        "name": "SpAtk07_1HS_MFighter",
+        "frames": 11,
+        "rate": 30,
+        "notifies": [
+          [
+            0.036363635212183,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound819"
+          ]
+        ]
+      },
+      {
+        "name": "SpAtk11_1HS_MFighter",
+        "frames": 20,
+        "rate": 30,
+        "notifies": [
+          [
+            0.004999999888241291,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound661"
+          ]
+        ]
+      },
+      {
+        "name": "SpAtk19_1HS_MFighter",
+        "frames": 24,
+        "rate": 30,
+        "notifies": [
+          [
+            0.004166666883975267,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound670"
+          ],
+          [
+            0.004166666883975267,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound669"
+          ],
+          [
+            0.5583333373069763,
+            "AnimNotify_AttackItem Fighter.AnimNotify_AttackItem130"
+          ],
+          [
+            0.5999999642372131,
+            "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot160"
+          ],
+          [
+            0.625,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound671"
+          ]
+        ]
+      }
+    ]
+  },
+  "row 3169, type 3": {
+    "magicType52c": 3,
+    "agent4f0": {
+      "name": "SkillVisualEffect Skill.Mo.4",
+      "flyingTime74": 0
+    },
+    "castSpeed6b8": 1,
+    "hitTime510": 4,
+    "shotDue514": 3.999999761581421,
+    "tween518": 0.20000000298023224,
+    "rate524": 1,
+    "loopSlice504": 1,
+    "slices534": 3,
+    "names": [
+      "CastMid_MFighter",
+      "CastEnd_MFighter",
+      "Magicshot_MFighter"
+    ],
+    "due58c": [
+      2.0333333015441895,
+      3.499999761581421,
+      5.033332824707031
+    ],
+    "lastShotName598": "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot182",
+    "sequences": [
+      {
+        "name": "CastMid_MFighter",
+        "frames": 55,
+        "rate": 30,
+        "notifies": []
+      },
+      {
+        "name": "CastEnd_MFighter",
+        "frames": 4,
+        "rate": 30,
+        "notifies": []
+      },
+      {
+        "name": "Magicshot_MFighter",
+        "frames": 46,
+        "rate": 30,
+        "notifies": [
+          [
+            0.32608696818351746,
+            "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot182"
+          ],
+          [
+            0.7565217018127441,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound768"
+          ],
+          [
+            0.97826087474823,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound769"
+          ]
+        ]
+      }
+    ]
+  },
+  "row 1419, type 12, hit 6000": {
+    "magicType52c": 12,
+    "agent4f0": null,
+    "castSpeed6b8": 1,
+    "hitTime510": 6,
+    "shotDue514": 6,
+    "tween518": 0.20000000298023224,
+    "rate524": 1,
+    "loopSlice504": 1,
+    "slices534": 3,
+    "names": [
+      "CastLong_MFighter",
+      "CastEnd_MFighter",
+      "MagicNotarget_MFighter"
+    ],
+    "due58c": [
+      4.0333333015441895,
+      5.576666831970215,
+      7.110000133514404
+    ],
+    "lastShotName598": "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot181",
+    "sequences": [
+      {
+        "name": "CastLong_MFighter",
+        "frames": 115,
+        "rate": 30,
+        "notifies": [
+          [
+            0.5043478012084961,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound766"
+          ],
+          [
+            0.695652186870575,
+            "AnimNotify_Channeling Fighter.AnimNotify_Channeling7"
+          ]
+        ]
+      },
+      {
+        "name": "CastEnd_MFighter",
+        "frames": 4,
+        "rate": 30,
+        "notifies": []
+      },
+      {
+        "name": "MagicNotarget_MFighter",
+        "frames": 46,
+        "rate": 30,
+        "notifies": [
+          [
+            0.2760869562625885,
+            "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot181"
+          ],
+          [
+            0.9717391729354858,
+            "AnimNotify_Sound Fighter.AnimNotify_Sound767"
+          ]
+        ]
+      }
+    ]
+  }
+}
