@@ -41,9 +41,6 @@ const meleeAttackStandingGaps: readonly MeleeAttackNamedGap[] = [
     + "cases are ported (rea-in/20261204-run-wait-rw1 q1.json 0bbdaec3), but GetCurAtkAnimName is not tied to the drawn Atk clip and the skill cast clip "
     + "replaces channel 0 in the same update. So the attack clip keeps playing until the skill cast clip replaces it, with no wait between, while "
     + `${liveOfflineViewerCaptures} channel 0 read AtkWait_1HS_MFighter when the handler returned and SpAtk01_1HS_MFighter on the next tick (ss2-q1 67d8602d).` },
-  { name: "melee-attack-current-name-draws-unported", detail: "GetCurAtkAnimName 0x10616f90 calls appRand when channel 0 plays none of the three attack "
-    + `clips, one to three times at the end of an attack; it chooses no played clip but uses up the shared stream (${npcAttackAnswers} q1.json 1f8a96c3). `
-    + "The port makes no such draw, so its later sword draws and sound draws read the stream earlier than the client does." },
   { name: "bow-attack-arrow-item-unread", detail: "BowAttackProcess 0x10630e10 calls NActionStop when the arrow item +0x668 is 0; the adapter serves no arrow "
     + `item, so the port plays the bow clip as the live bow attackers with an arrow did (${npcAttackAnswers} q3.json 9dd21350).` },
   { name: attackProjectileArrivalUnportedReason, detail: "Bow state 4 creates the arrow from +0x668 and state 5 releases it; throw state 4 spawns the "
@@ -52,6 +49,11 @@ const meleeAttackStandingGaps: readonly MeleeAttackNamedGap[] = [
     + `release live (${npcAttackAnswers} q3.json 9dd21350, q4.json 64a70d7b). No projectile is ported, so a bow or throw attack plays its clip with no `
     + "arrow, spear or arrival hit sounds." },
 ];
+
+const currentAttackNameDrawsUnobservableSource = "GetCurAtkAnimName 0x10616f90 returns the playing attack clip with no draw, else draws appRand() % 3 "
+  + "only to compare that name with channel 0 at the end of an attack clip; the drawn name never matches and is never played, two draws for a melee "
+  + "attack with an AttackShot, three without, one for a bow or throw ending in state 6. appRand is MSVC rand seeded by rdtsc at startup, so the draw "
+  + "order cannot be observed and the port makes no such draw (rea-deliveries/20261231-attack-projectile-rw10, manifest 151e1fa9, q6.json ee72280a).";
 
 const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack 0x10497900: action 1, or 2 for CurWeaponType 5, or 7 for CurWeaponType 6, and attack state 1. "
   + "OnAttack, SwordAttackProcess, GetAtkShotNum and the rate getters test no bNpc (+0x694) and no remote attacker, so the local player, a CharInfo "
@@ -64,7 +66,7 @@ const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack
   + `(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7, q2.json 6d5485fa, manifest 61f0b2c9). ${pawnPlayAnimNoneNameSource} Confirmed ${liveOfflineViewerCaptures}: `
   + "six sword attacks played Atk01, Atk01, Atk03, Atk01, Atk02, Atk01_1HS_MFighter, so the clip is drawn again on every attack and can repeat (q2b-q1 42dba21d); "
   + "with the weapon type forced to 6 OnAttack set action 7, no attack clip started, AtkWait_1HS_MFighter kept playing and the action ended with no AttackShot "
-  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${meleeAttackNActionStopSource} ${meleeAttackMagicCancelSource} ${attackPlayRateSource} ${attackShotCountSource}`;
+  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${meleeAttackNActionStopSource} ${meleeAttackMagicCancelSource} ${attackPlayRateSource} ${attackShotCountSource} ${currentAttackNameDrawsUnobservableSource}`;
 
 export interface MeleeAttackClipPlay {
   readonly clip: string;

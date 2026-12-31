@@ -29,6 +29,6 @@ describe("native appRand stream", () => {
 
   it("cites the footstep and combat verification notes for the one Core.dll import", () => {
     for (const evidence of ["?appRand@@YAHXZ", "0x11d8dad4", "20261130-footstep-fs1-verify/report.md", "20261130-footstep-fs2-verify/verified-fs2.md",
-      "20261130-combat-audio-ca1-verify/verified-ca1.md"]) expect(nativeAppRandSource).toContain(evidence);
+      "20261130-combat-audio-ca1-verify/verified-ca1.md", "state * 214013 + 2531011", "seeded by rdtsc", "q6.json ee72280a"]) expect(nativeAppRandSource).toContain(evidence);
   });
 });
