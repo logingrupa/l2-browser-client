@@ -36,6 +36,7 @@ export type SkillDescriptionRead =
 export type SkillDescriptionOfSkill = (skillId: number, level: number) => Promise<SkillDescriptionRead>;
 
 export interface SkillgrpCastColumns {
+  loadCastColumns(): Promise<void>;
   readonly hitTimeOfCast: SkillHitTimeOfCast;
   readonly animationTokenOfSkill: SkillAnimationTokenOfSkill;
   readonly magicTypeOfSkill: SkillMagicTypeOfSkill;
@@ -98,12 +99,13 @@ async function loadSkillgrpCastColumns(readTable: ServedNativeTableReader, signa
 
 export function createSkillgrpCastColumns(readTable: ServedNativeTableReader, signal: AbortSignal): SkillgrpCastColumns {
   let columns: SkillgrpCastColumnsLoad | null = null;
+  const loadedColumns = () => columns ??= loadSkillgrpCastColumns(readTable, signal);
   const columnsOfSkill = async (skillId: number, level: number) => {
-    columns ??= loadSkillgrpCastColumns(readTable, signal);
-    const loaded = await columns;
+    const loaded = await loadedColumns();
     return typeof loaded === "string" ? loaded : loaded.get(skillgrpSkillKey(skillId, level)) ?? null;
   };
   return {
+    async loadCastColumns() { await loadedColumns(); },
     async hitTimeOfCast(skillId, level) {
       const read = await columnsOfSkill(skillId, level);
       if (typeof read === "string") return { status: "unresolved", reason: read };

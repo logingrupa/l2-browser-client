@@ -54,6 +54,7 @@ export class WorldAudioSoundRegistry {
 
   isRegistered(key: string): boolean { return (this.sounds.get(key)?.references ?? 0) > 0; }
   isDecoded(key: string): boolean { return Boolean(this.sounds.get(key)?.buffer); }
+  decodedDurationSeconds(key: string): number | null { return this.heldSound(key)?.buffer?.duration ?? null; }
   decodeError(key: string): string | null { return this.sounds.get(key)?.error ?? null; }
 
   heldSound(key: string): RegisteredSound | undefined {

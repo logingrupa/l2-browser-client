@@ -4,7 +4,7 @@ import {
   servedPowerStrikeCastSoundKey, servedPowerStrikeRowBundle, servedPowerStrikeRowBundleKey, servedPowerStrikeRowEntityKey, servedPowerStrikeVolumeByte,
   skillSoundRowCatalogIndex,
 } from "./support/servedPowerStrikeSkillSoundRowFixture";
-import { deferredRowBundleOutcome, initTransition, powerStrikeCast, settle, wireSounds } from "./support/skillSoundStagesHarness";
+import { deferredRowBundleOutcome, fakeDecodedSoundLengthSeconds, initTransition, powerStrikeCast, settle, wireSounds } from "./support/skillSoundStagesHarness";
 
 describe("skill sound stages", () => {
   it("plays a member with radius 0 on the native 10 UU linear radius and names a negative radius", async () => {
@@ -24,7 +24,7 @@ describe("skill sound stages", () => {
       "skill-sound-member-numeric-unusable:skill-sound-row-2-skillsoundgrp-shot-member-0"]);
   });
 
-  it("starts a stage that fired while the row bundle loaded once it is ready, offset by the elapsed time", async () => {
+  it("starts a stage that fired while the row bundle loaded once it is ready, offset by the elapsed time, and names how late it started", async () => {
     const outcome = deferredRowBundleOutcome();
     const { sounds, voices, state, cast, stage } = wireSounds({ loadRowBundle: () => outcome.promise });
     cast();
@@ -35,6 +35,24 @@ describe("skill sound stages", () => {
     outcome.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null });
     await settle();
     expect(voices.map(voice => [voice.key, voice.options.offsetSeconds, voice.options.position])).toEqual([[servedPowerStrikeCastSoundKey, .25, [1, 2, 3]]]);
+    const member = sounds.inspection().lastCast!.stages[0]!.members[0]!;
+    expect(sounds.inspection().lastCast?.gaps).toContain(
+      `skill-sound-voice-started-late-after-client-load:native-starts-the-stage-at-its-call:stage-1:member-0:${member.reference}:late-0.250s`);
+  });
+
+  it("starts no stage 1 member the row bundle load outlasted, and names the member, its lateness and its length, as native starts it at the stage call", async () => {
+    const outcome = deferredRowBundleOutcome();
+    const { sounds, voices, state, cast, stage } = wireSounds({ loadRowBundle: () => outcome.promise });
+    cast();
+    stage(initTransition);
+    state.now += fakeDecodedSoundLengthSeconds + .5;
+    outcome.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null });
+    await settle();
+    expect(voices).toEqual([]);
+    const member = sounds.inspection().lastCast!.stages[0]!.members[0]!;
+    expect(member.voiceId).toBeNull();
+    expect(sounds.inspection().lastCast?.gaps).toContain(
+      `skill-sound-voice-dropped-client-load-outlasted-it:native-starts-the-stage-at-its-call:stage-1:member-0:${member.reference}:late-1.500s-length-1.000s`);
   });
 
   it("falls back to the level 1 row for a level the served rows lack", async () => {

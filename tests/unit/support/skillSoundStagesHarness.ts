@@ -42,15 +42,18 @@ export function deferredRowBundleOutcome() {
   return { promise, resolve };
 }
 
+export const fakeDecodedSoundLengthSeconds = 1;
+
 export function fakeMixer() {
   const voices: FakeVoice[] = [];
   const mixer = {
+    decodedDurationSeconds: vi.fn((_key: string): number | null => fakeDecodedSoundLengthSeconds),
     register: vi.fn(),
     release: vi.fn(),
     prepare: vi.fn(() => Promise.resolve(true)),
     stopOwner: vi.fn((owner: string) => { for (const voice of voices) if (voice.owner === owner) voice.live = false; }),
     startVoice: vi.fn((key: string, options: WorldAudioVoiceOptions): WorldAudioVoice | null => {
-      const voice: FakeVoice = { id: voices.length + 1, key, owner: options.owner, bus: options.bus, loop: false, durationSeconds: 1, startedAt: 0,
+      const voice: FakeVoice = { id: voices.length + 1, key, owner: options.owner, bus: options.bus, loop: false, durationSeconds: fakeDecodedSoundLengthSeconds, startedAt: 0,
         options, positions: [], gains: [], live: true,
         active: () => voice.live, setGain: value => { voice.gains.push(value); }, setPosition: position => { voice.positions.push(position); },
         stop: () => { voice.live = false; } };

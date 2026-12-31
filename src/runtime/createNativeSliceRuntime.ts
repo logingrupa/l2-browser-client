@@ -150,7 +150,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const nativeAudio = await loadNativeSliceAudio(audioLoads, { assets, activeProfiles: [playerProfile],
       signal, validateLifetime, isRuntimeStopped: () => disposed || signal.aborted || scene.isDisposed, addRelease });
     const { mixer: audio, actionCues, listenerFollowsLocalPawn } = nativeAudio;
-    const chargrpWalkAnimFrameOfRow = await loadChargrpWalkAnimFrames(fetchServedNativeTable, signal);
+    const [chargrpWalkAnimFrameOfRow] = await Promise.all([loadChargrpWalkAnimFrames(fetchServedNativeTable, signal), skillCastTables.loadCastColumns()]);
     const appRand = sessionSeededNativeAppRand(drawNativeSessionSeed());
     const localPlayerAnimation = createLocalPlayerAnimation({ fighter, playerProfile, configuredPlayer: profiles.get(appearanceId)!,
       handnessOfItem: skillCastTables.handnessOfItem, actionCueCoverage: actionCues.inspection().coverage, appRand,
