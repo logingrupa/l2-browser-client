@@ -3,7 +3,8 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Skeleton } from "@babylonjs/core/Bones/skeleton";
 import type { AssetPackage } from "../package/readAssetPackage";
-import { createNativeClipPlayback } from "../package/nativeClipPlayback";
+import { createNativeClipPlayback, type NativeClipPlayback } from "../package/nativeClipPlayback";
+import type { UpdateAnimationLeftover } from "../package/nativeUpdateAnimationRounds";
 import { FOG_DISABLED, type FogState } from "../../materials/ue2/babylon/material";
 import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
 import { readGlbSkinUsage, readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
@@ -103,6 +104,7 @@ export class NativeActor {
   private currentClip: string | undefined;
   private updateSerial = 0;
   private firedNotifiesOfLastUpdate: readonly NativeActorFiredNotify[] = [];
+  private animEndOfLastUpdate: { readonly endedPlayback: NativeClipPlayback; readonly leftover: UpdateAnimationLeftover } | null = null;
   private currentMode: "loop" | "once" = "loop";
   private currentPacing: ActorClipPacing = sourcePacedClipPlay;
   private disposed = false;
@@ -190,13 +192,27 @@ export class NativeActor {
   pause(): void { this.base.playback?.pause(); }
   seek(timeSeconds: number): void { this.base.playback?.seek(timeSeconds); }
   update(deltaSeconds: number): void {
+    this.animEndOfLastUpdate = null;
     const playback = this.base.playback;
     if (this.disposed || playback === undefined) return;
-    playback.advance(playback.advanceTween(deltaSeconds), this.currentPacing.rate);
+    this.advancePlayback(playback, deltaSeconds);
+  }
+
+  runClipStartedAtAnimEndOnLeftover(): void {
+    const animEnd = this.animEndOfLastUpdate, playback = this.base.playback;
+    this.animEndOfLastUpdate = null;
+    if (this.disposed || animEnd === null || playback === undefined || playback === animEnd.endedPlayback) return;
+    this.advancePlayback(playback, animEnd.leftover.leftSeconds, animEnd.leftover.roundBudget);
+  }
+
+  private advancePlayback(playback: NativeClipPlayback, deltaSeconds: number, roundBudget?: number): void {
+    playback.advance(deltaSeconds, this.currentPacing.rate, roundBudget);
     const clip = this.currentClip!, durationSeconds = playback.durationSeconds, looping = playback.looping;
     this.updateSerial += 1;
     this.firedNotifiesOfLastUpdate = playback.firedNotifiesOfLastAdvance.map(fired => ({ clip, eventOrdinal: fired.eventOrdinal,
       elapsedSeconds: looping ? fired.completedLoops * durationSeconds + fired.normalizedTime * durationSeconds : fired.normalizedTime * durationSeconds }));
+    const leftover = playback.animEndLeftoverOfLastAdvance;
+    this.animEndOfLastUpdate = leftover === null ? null : { endedPlayback: playback, leftover };
   }
 
   clock(): NativeActorClock {

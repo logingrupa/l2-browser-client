@@ -45,7 +45,8 @@ function tickPastFirstFrame(clip: string, overrides: Partial<PawnMovementTick> =
 
 const transition = (play: WaitPoseRw2Play, rate = sourceRate) =>
   ({ kind: "play-once", clip: play.clip, pacing: { rate, tweenSeconds: pawnStateChangeTweenSeconds }, updateType: play.updateType });
-const playWaiting = (play: WaitPoseRw2Play) => ({ kind: "play", clip: play.clip, pacing: { rate: play.rate, tweenSeconds: playWaitingTweenSeconds } });
+const playWaiting = (play: WaitPoseRw2Play) => ({ kind: "play-waiting", clip: play.clip, pacing: { rate: play.rate, tweenSeconds: playWaitingTweenSeconds },
+  rateOfMovementUpdate: null });
 const gapNames = (locomotion: PawnLocomotionAnimation) => locomotion.inspection().namedGaps.map(gap => gap.name);
 
 function settleAfterTransition(locomotion: PawnLocomotionAnimation, played: WaitPoseRw2Play, waited: WaitPoseRw2Play): void {
@@ -85,8 +86,7 @@ describe(`OnChangeWaitType, OnDie and OnRevive transitions (${waitPoseRw2Citatio
     expect(locomotion.inspection()).toMatchObject({ combatStance: false, waitPose: { dead: true, waitType: 1 } });
     expect(locomotion.isDead()).toBe(true);
     expect(locomotion.tickStationary(tick("AtkWait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.die, waitPoseRw2.die.rate));
-    expect(locomotion.tickStationary(tick("Death_MFighter", true))).toEqual({ ...playWaiting(waitPoseRw2.deathWait),
-      pacing: { rate: Math.fround(1.5), tweenSeconds: playWaitingTweenSeconds } });
+    expect(locomotion.tickStationary(tick("Death_MFighter", true))).toEqual({ ...playWaiting(waitPoseRw2.deathWait), rateOfMovementUpdate: Math.fround(1.5) });
     locomotion.die();
     expect(locomotion.tickStationary(tick("DeathWait_MFighter"))).toEqual(transition(waitPoseRw2.die, waitPoseRw2.die.rate));
     expect(locomotion.inspection().waitPose).toMatchObject({ dead: true, updateMovementAnimType: 1, lastTrigger: "die" });
@@ -161,7 +161,7 @@ describe(`OnChangeWaitType, OnDie and OnRevive transitions (${waitPoseRw2Citatio
       locomotion.tickStationary(tick("Wait_Hand_MFighter"));
       const transitionClip = pose === "sit" ? waitPoseRw2.sit.clip : waitPoseRw2.fakeDeath.clip;
       const posedWait = locomotion.tickStationary(tick(transitionClip, true));
-      if (posedWait.kind !== "play") throw new Error(`no PlayWaiting after ${pose}`);
+      if (posedWait.kind !== "play-waiting") throw new Error(`no PlayWaiting after ${pose}`);
       locomotion.acceptMove();
       expect(locomotion.inspection().waitPose.waitType).toBe(1);
       expect(locomotion.tickStationary(tick(posedWait.clip))).toEqual({ kind: "play", clip: waitPoseRw2.moveFromSittingWait.clip,

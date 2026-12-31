@@ -10,6 +10,7 @@ import type { WorldEntity } from "../../src/world/worldTypes";
 import { tweenZeroStartPosition } from "../../src/assets/package/nativeClipPlayback";
 import {
   nativeVisualClips, nativeVisualClipTiming, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualOneShotEndSeconds,
+  nativeVisualWaitFrameOnAnimEndLeftover,
 } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
@@ -43,7 +44,7 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
   });
   afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
 
-  it("holds the first frame for the tween, plays at the rate, then lets the next pawn tick play the served wait", () => {
+  it("holds the first frame for the tween, plays at the rate, then runs the served wait on the time left in the clip-end tick (RW-20 q2)", () => {
     expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttack)).toBeNull();
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0, playing: true });
@@ -52,8 +53,11 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     visual.animation.update(.75);
     expect(hub.previewing(initial.id)).toBeNull();
     expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: nativeVisualOneShotEndSeconds, completed: true });
+    const waitFrame = nativeVisualWaitFrameOnAnimEndLeftover({ playRate: pacedAttack.rate, tweenSeconds: pacedAttack.tweenSeconds, updateSeconds: [.5, .25, .75] });
+    expect(waitFrame).toBeGreaterThan(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: waitFrame });
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: 0 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: waitFrame });
   });
 
   it(`keeps a looped preview clip playing past its duration as the preview, counted from the tween 0 loop start of PlayAnim 0x106b2fa0 (rea-deliveries/20261231-notify-edges-rw19 q2.json)`, () => {

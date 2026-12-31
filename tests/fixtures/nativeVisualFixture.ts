@@ -1,6 +1,7 @@
 import { readAssetPackage, sha256, type AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
-import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
-import type { NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import { pawnStateChangeTweenSeconds, playWaitingTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { nativeClipStartOf, nativeUpdateAnimationClipOf, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import { runUpdateAnimationRounds, updateAnimationRoundLimit } from "../../src/assets/package/nativeUpdateAnimationRounds";
 import { storedPackage } from "./assetPackageFixture";
 import { channelPositionAfterUpdate, tweenZeroOneShotStartPosition } from "./rw17bChannelPosition";
 
@@ -19,6 +20,28 @@ export function nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(deltaSeconds: 
 }
 
 export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualSecondsAfterOneUpdate(0, 0.5 - pawnStateChangeTweenSeconds) * nativeVisualFixtureFramesPerSecond;
+export interface NativeVisualEndingClipPlay {
+  readonly playRate: number;
+  readonly tweenSeconds: number;
+  readonly updateSeconds: readonly number[];
+}
+
+export function nativeVisualWaitFrameOnAnimEndLeftover(ending: NativeVisualEndingClipPlay): number {
+  const endingStart = nativeClipStartOf("once", nativeVisualClipTiming.frameCount, ending.tweenSeconds);
+  const endingClip = nativeUpdateAnimationClipOf(nativeVisualClipTiming, "once", endingStart, ending.playRate, []);
+  let channel = { position: endingStart.position, completedLoops: 0 };
+  for (const [index, seconds] of ending.updateSeconds.entries()) {
+    const outcome = runUpdateAnimationRounds(channel, endingClip, seconds);
+    if (outcome.animEnd !== (index === ending.updateSeconds.length - 1)) throw new Error("The fixture clip must end in the last listed update.");
+    if (!outcome.animEnd) { channel = outcome; continue; }
+    const waitStart = nativeClipStartOf("loop", nativeVisualClipTiming.frameCount, playWaitingTweenSeconds);
+    const wait = runUpdateAnimationRounds({ position: waitStart.position, completedLoops: 0 },
+      nativeUpdateAnimationClipOf(nativeVisualClipTiming, "loop", waitStart, 1, []), outcome.leftAtAnimEnd, updateAnimationRoundLimit - outcome.rounds.length);
+    return Math.max(wait.position, 0) * nativeVisualClipTiming.durationSeconds * nativeVisualFixtureFramesPerSecond;
+  }
+  throw new Error("No update listed for the ending fixture clip.");
+}
+
 export const nativeVisualOneShotEndSeconds = nativeVisualClipTiming.durationSeconds * (nativeVisualClipTiming.frameCount - 1) / nativeVisualClipTiming.frameCount;
 
 export async function nativeVisualFixture(options: {
