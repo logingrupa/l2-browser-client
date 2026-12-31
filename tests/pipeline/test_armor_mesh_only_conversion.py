@@ -20,7 +20,8 @@ from actors.armor_mesh_only_conversion import (ARMOR_MESH_ONLY_SOURCE, ARMOR_RAW
 from actors.item_conversion import ITEM_ALGORITHM_VERSION, ItemConversionRun, conversion_units, grouped_item_entries
 from actors.item_unit_inventory import mesh_texture_compound_selection, weapon_selection
 from actors.npc_requests import serialized_animation_reference
-from native_assets_lib.weights import _bone_mapping, f32, native_vertices
+from native_assets_lib.native_vertex_sources import float32, native_vertices
+from native_assets_lib.weights import _bone_mapping
 from native_catalog.skeletal import decode_skeletal_source
 from native_catalog.ue2 import Package
 from test_item_requests import convertible_census_units, item_sources, synthetic_armor_row, synthetic_weapon_row
@@ -330,7 +331,7 @@ def rows_of_four(values):
 
 def padded_influence_rows(vertices):
     joints = [tuple([bone for bone, _ in vertex['influences']] + [0] * (4 - len(vertex['influences']))) for vertex in vertices]
-    weights = [tuple([f32(weight) for _, weight in vertex['influences']] + [0.0] * (4 - len(vertex['influences']))) for vertex in vertices]
+    weights = [tuple([float32(weight) for _, weight in vertex['influences']] + [0.0] * (4 - len(vertex['influences']))) for vertex in vertices]
     return joints, weights
 
 
@@ -356,7 +357,7 @@ class ServedArmorArchiveRawBoneIndexTests(unittest.TestCase):
                 self.assertEqual(representation, 'LineageWedges-with-SoftSections-bone-map')
                 native_joints, native_weights = padded_influence_rows(vertices)
                 self.assertEqual(rows_of_four(served['nativeJoints']), native_joints)
-                self.assertEqual(rows_of_four([f32(weight) for weight in served['nativeWeights']]), native_weights)
+                self.assertEqual(rows_of_four([float32(weight) for weight in served['nativeWeights']]), native_weights)
 
 
 if __name__ == '__main__':

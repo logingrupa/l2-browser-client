@@ -1,0 +1,152 @@
+{
+  "note": "Every Ver() and LicenseeVer() call below USkeletalMesh::Serialize. In the lazy array readers the first test is the loading branch and the second the saving branch.",
+  "tests": [
+    {
+      "function": "0x105e98b0",
+      "call": "0x105e98b8",
+      "asks": "Ver",
+      "compare": "0x105e98be",
+      "constant": 61
+    },
+    {
+      "function": "0x106b0d20",
+      "call": "0x106b0d27",
+      "asks": "LicenseeVer",
+      "compare": "0x106b0d2d",
+      "constant": 28
+    },
+    {
+      "function": "0x106c35f0",
+      "call": "0x106c3634",
+      "asks": "Ver",
+      "compare": "0x106c363a",
+      "constant": 61
+    },
+    {
+      "function": "0x106c35f0",
+      "call": "0x106c36f7",
+      "asks": "Ver",
+      "compare": "0x106c36fd",
+      "constant": 61
+    },
+    {
+      "function": "0x106c4580",
+      "call": "0x106c45c4",
+      "asks": "Ver",
+      "compare": "0x106c45ca",
+      "constant": 61
+    },
+    {
+      "function": "0x106c4580",
+      "call": "0x106c468a",
+      "asks": "Ver",
+      "compare": "0x106c4690",
+      "constant": 61
+    },
+    {
+      "function": "0x106d86c0",
+      "call": "0x106d8704",
+      "asks": "Ver",
+      "compare": "0x106d870a",
+      "constant": 61
+    },
+    {
+      "function": "0x106d86c0",
+      "call": "0x106d87ca",
+      "asks": "Ver",
+      "compare": "0x106d87d0",
+      "constant": 61
+    },
+    {
+      "function": "0x106d8be0",
+      "call": "0x106d8c67",
+      "asks": "LicenseeVer",
+      "compare": "0x106d8c6d",
+      "constant": 28
+    },
+    {
+      "function": "0x106d8cb0",
+      "call": "0x106d8cf4",
+      "asks": "Ver",
+      "compare": "0x106d8cfa",
+      "constant": 61
+    },
+    {
+      "function": "0x106d8cb0",
+      "call": "0x106d8db7",
+      "asks": "Ver",
+      "compare": "0x106d8dbd",
+      "constant": 61
+    },
+    {
+      "function": "0x106d8f10",
+      "call": "0x106d8f54",
+      "asks": "Ver",
+      "compare": "0x106d8f5a",
+      "constant": 61
+    },
+    {
+      "function": "0x106d8f10",
+      "call": "0x106d901a",
+      "asks": "Ver",
+      "compare": "0x106d9020",
+      "constant": 61
+    },
+    {
+      "function": "0x106d9180",
+      "call": "0x106d91c4",
+      "asks": "Ver",
+      "compare": "0x106d91ca",
+      "constant": 61
+    },
+    {
+      "function": "0x106d9180",
+      "call": "0x106d9287",
+      "asks": "Ver",
+      "compare": "0x106d928d",
+      "constant": 61
+    },
+    {
+      "function": "0x106e5480",
+      "call": "0x106e559c",
+      "asks": "LicenseeVer",
+      "compare": "0x106e55a2",
+      "constant": 28
+    },
+    {
+      "function": "0x106e6180",
+      "call": "0x106e6332",
+      "asks": "Ver",
+      "compare": "0x106e6338",
+      "constant": 118
+    },
+    {
+      "function": "0x106e6180",
+      "call": "0x106e633f",
+      "asks": "LicenseeVer",
+      "compare": "0x106e6345",
+      "constant": 3
+    },
+    {
+      "function": "0x106e6180",
+      "call": "0x106e635c",
+      "asks": "Ver",
+      "compare": "0x106e6362",
+      "constant": 123
+    },
+    {
+      "function": "0x106e6180",
+      "call": "0x106e6369",
+      "asks": "LicenseeVer",
+      "compare": "0x106e636f",
+      "constant": 18
+    },
+    {
+      "function": "0x106e6180",
+      "call": "0x106e63f0",
+      "asks": "Ver",
+      "compare": "0x106e63f6",
+      "constant": 120
+    }
+  ]
+}

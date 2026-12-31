@@ -14,6 +14,26 @@ LAYOUT_EVIDENCE = {
         'Unreal/UnCore.h': 'da065ecf22c9f7c9d894111217fb42169691c610b6ce00a2fe62f6af0100d34f',
     },
 }
+LICENSEE_FIELD_TESTS = {
+    'sectionBoneMap': {'minimumLicensee': 28, 'compares': ('0x106d8c6d',)},
+    'lodLineageWedges': {'minimumLicensee': 28, 'compares': ('0x106e55a2', '0x106b0d2d')},
+    'meshMode': {'minimumLicensee': 3, 'compares': ('0x106e6345',)},
+    'meshModeParameters': {'minimumLicensee': 18, 'compares': ('0x106e636f',)},
+}
+SKELETAL_LAYOUT_DELIVERY = {
+    'delivery': 'rea-deliveries/20261231-skeletal-layout-rw17',
+    'manifestSha256': '41a7ec247164adc9495add216bd3c9a0d9b9d1225f6a9ddd9445b47ee237680d',
+    'engineSha256': '4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08',
+    'serializers': {'USkeletalMesh::Serialize': '0x106e6180', 'ULodMesh::Serialize': '0x105ddea0',
+                    'FStaticLODModel<<': '0x106e5480', 'FSkelMeshSection<<': '0x106d8be0'},
+    'licenseeFieldTests': LICENSEE_FIELD_TESTS,
+}
+REVIEWED_SKELETAL_VERSIONS = {
+    (123, 0): {**SKELETAL_LAYOUT_DELIVERY, 'claim': 'RW17-2', 'answerSha256': 'ae84181957f6271c3325a0b6875406151286543330cf586e39fbcfc0ca6c98f3'},
+    (123, 28): LAYOUT_EVIDENCE,
+    (123, 30): LAYOUT_EVIDENCE,
+    (123, 31): {**SKELETAL_LAYOUT_DELIVERY, 'claim': 'RW17-1', 'answerSha256': '5f5c17955659996be33ff2987c0b79082f51257c4e4b7cfb96756ce69a26fb81'},
+}
 
 
 def require(condition, message):
@@ -21,12 +41,23 @@ def require(condition, message):
         raise FormatError(message)
 
 
+def reviewed_skeletal_version_names():
+    return ', '.join(f'{version}/{licensee}' for version, licensee in sorted(REVIEWED_SKELETAL_VERSIONS))
+
+
+def licensee_fields_present(licensee):
+    return {field: licensee >= test['minimumLicensee'] for field, test in LICENSEE_FIELD_TESTS.items()}
+
+
 class SkeletalReader:
     def __init__(self, package, item):
         version = (package.summary['version'], package.summary['licenseeVersion'])
-        require(version in ((123, 28), (123, 30)), 'Skeletal source reader supports reviewed UE2 123/28 and 123/30 only')
+        require(version in REVIEWED_SKELETAL_VERSIONS,
+                f'Skeletal source reader supports reviewed UE2 {reviewed_skeletal_version_names()} only, not {version[0]}/{version[1]}')
         require(item['className'] == 'SkeletalMesh', 'Native weight source must be a SkeletalMesh')
         self.package, self.item = package, item
+        self.fields_present = licensee_fields_present(version[1])
+        self.layout_evidence = REVIEWED_SKELETAL_VERSIONS[version]
         self.properties, self.reader = package.properties(item)
         self.records = []
 
@@ -95,7 +126,8 @@ class SkeletalReader:
         for index in range(reader.count(4096)):
             start = reader.position
             values = struct.unpack('<9H', reader.take(18))
-            bones = [row[0] for row in self.array(label + '.boneMap', 'i', retain=True, maximum=4096)['values']]
+            bones = ([row[0] for row in self.array(label + '.boneMap', 'i', retain=True, maximum=4096)['values']]
+                     if self.fields_present['sectionBoneMap'] else None)
             sections.append({'material': values[0], 'minStreamIndex': values[1], 'minWedgeIndex': values[2],
                              'maxWedgeIndex': values[3], 'numStreamIndices': values[4], 'bone': values[5],
                              'unused': values[6], 'firstFace': values[7], 'numFaces': values[8], 'boneMap': bones,
@@ -106,8 +138,8 @@ class SkeletalReader:
         reader = self.reader
         prefix = f'lods[{index}]'
         start = reader.position
-        self.array(prefix + '.SkinningData', 'I')
-        self.array(prefix + '.SkinPoints', '3fI')
+        skinning_data = self.array(prefix + '.SkinningData', 'I', retain=True, maximum=16_000_000)
+        skin_points = self.array(prefix + '.SkinPoints', '3fI', retain=True)
         soft_wedges = reader.number('i')
         soft, rigid = self.sections(prefix + '.SoftSections'), self.sections(prefix + '.RigidSections')
         soft_indices = self.array(prefix + '.SoftIndices', 'H', retain=True)
@@ -121,10 +153,13 @@ class SkeletalReader:
         faces = self.array(prefix + '.Faces', '4H', lazy=True, retain=True)
         points = self.array(prefix + '.Points', '3f', lazy=True, retain=True)
         lod_parameters = struct.unpack('<2f4i', reader.take(24))
-        use_new = reader.number('i')
-        lineage = self.array(prefix + '.LineageWedges', '8f4B4f', retain=True)
+        use_new, lineage = None, {'record': None, 'values': []}
+        if self.fields_present['lodLineageWedges']:
+            use_new = reader.number('i')
+            lineage = self.array(prefix + '.LineageWedges', '8f4B4f', retain=True)
         return {'offset': start, 'end': reader.position, 'influences': influences, 'wedges': wedges,
                 'faces': faces, 'points': points, 'lineageWedges': lineage,
+                'skinningData': skinning_data, 'skinPoints': skin_points,
                 'softSections': soft, 'rigidSections': rigid,
                 'softIndices': soft_indices, 'rigidIndices': rigid_indices,
                 'rigidVertices': rigid_vertices, 'vertexStreamHeader': vertex_stream_header,
@@ -186,8 +221,9 @@ class SkeletalReader:
         base_influences = self.array('VertInfluences', 'fHH', lazy=True, retain=True)
         self.array('CollapseWedge', 'H', lazy=True)
         self.array('f1C8', 'H', lazy=True)
-        mesh_mode = reader.number('i')
-        mesh_mode_parameters = self.array('MeshModeParameters', 'f', retain=True)['values']
+        mesh_mode = reader.number('i') if self.fields_present['meshMode'] else None
+        mesh_mode_parameters = (self.array('MeshModeParameters', 'f', retain=True)['values']
+                                if self.fields_present['meshModeParameters'] else None)
         reader.number('i')
         require(reader.position == reader.end, 'Native skeletal export has trailing or unconsumed bytes')
         return {'object': self.item['object'], 'packageSha256': self.package.source_hash,
@@ -197,9 +233,10 @@ class SkeletalReader:
                 'materials': materials, 'textures': textures, 'bones': bones, 'boneRecord': bone_record,
                 'animation': animation, 'skeletalDepth': depth, 'attachments': attachments, 'lods': lods,
                 'attachmentAliases': [{'alias': entry['alias'], 'bone': entry['bone']} for entry in attachments['entries']],
-                'meshMode': mesh_mode, 'meshModeParameters': [row[0] for row in mesh_mode_parameters],
+                'meshMode': mesh_mode,
+                'meshModeParameters': None if mesh_mode_parameters is None else [row[0] for row in mesh_mode_parameters],
                 'base': {'points': base_points, 'wedges': base_wedges, 'faces': base_faces, 'influences': base_influences},
-                'records': self.records, 'bytesConsumed': self.item['size'], 'layoutEvidence': LAYOUT_EVIDENCE}
+                'records': self.records, 'bytesConsumed': self.item['size'], 'layoutEvidence': self.layout_evidence}
 
 
 def decode_skeletal_source(package, item):

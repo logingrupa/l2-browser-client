@@ -38,8 +38,9 @@ def string_values(value):
 
 class PackageHeaderGateTests(unittest.TestCase):
     def test_reviewed_skeletal_pairs_are_accepted_and_others_refused(self):
-        for (package_version, licensee), expected_gate in (((123, 28), 'accepted'), ((123, 30), 'accepted'), ((123, 23), 'refused'),
-                                                            ((123, 31), 'refused')):
+        for (package_version, licensee), expected_gate in (((123, 0), 'accepted'), ((123, 28), 'accepted'), ((123, 30), 'accepted'),
+                                                            ((123, 31), 'accepted'), ((123, 23), 'refused'), ((123, 1), 'refused'),
+                                                            ((123, 32), 'refused')):
             with self.subTest(package_version=package_version, licensee=licensee):
                 self.assertEqual(skeletal_reader_gate(summary(unwrapped_package_header(package_version, licensee), 'Synthetic.ukx')), expected_gate)
 

@@ -1,4 +1,3 @@
-"""Native float influence parity, unchanged geometry and glTF constraints."""
 import base64
 from collections import defaultdict
 import copy
@@ -16,10 +15,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from native_assets_lib.gltf import Document
-from native_assets_lib.weights import (
-    NATIVE_JOINTS, NATIVE_WEIGHTS, _rows, aggregate, gltf_sum_compatibility,
-    native_vertices, restore_native_weights,
-)
+from native_assets_lib.native_vertex_sources import native_vertices, same_bone_weight_sums
+from native_assets_lib.weights import NATIVE_JOINTS, NATIVE_WEIGHTS, _rows, gltf_sum_compatibility, restore_native_weights
 from native_catalog.skeletal import SkeletalReader, decode_skeletal_source
 from native_catalog.ue2 import FormatError, Package, Reader
 
@@ -35,7 +32,7 @@ OBJECTS = {
 
 class NativeWeightBoundsTests(unittest.TestCase):
     def test_unreviewed_package_layout_is_rejected_before_property_read(self):
-        for version, licensee in ((123, 27), (123, 29), (124, 30), (118, 0)):
+        for version, licensee in ((123, 27), (123, 29), (124, 30), (118, 0), (123, 1)):
             package = type('PackageStub', (), {'summary': {'version': version, 'licenseeVersion': licensee}})()
             with self.subTest(version=version, licensee=licensee), self.assertRaisesRegex(FormatError, 'reviewed UE2'):
                 SkeletalReader(package, {'className': 'SkeletalMesh'})
@@ -50,14 +47,14 @@ class NativeWeightBoundsTests(unittest.TestCase):
                 reader.array('weights', 'fHH', lazy=True, retain=True)
 
     def test_duplicate_addition_is_float32_without_renormalization(self):
-        exact, combined = aggregate([(2, .25), (2, .25), (3, .49997)])
+        exact, combined = same_bone_weight_sums([(2, .25), (2, .25), (3, .49997)])
         self.assertEqual(exact[2], .5)
         self.assertEqual(combined[2], .5)
         self.assertLess(sum(combined.values()), 1)
         self.assertFalse(gltf_sum_compatibility(combined.values())['passed'])
         self.assertTrue(gltf_sum_compatibility([.5, .5])['passed'])
         with self.assertRaises(FormatError):
-            aggregate([(0, float('nan'))])
+            same_bone_weight_sums([(0, float('nan'))])
 
 
 @unittest.skipUnless((CLIENT / 'animations/LineageMonsters.ukx').is_file() and MIGRATION.is_dir(), 'Staged source and retained migration exports unavailable')
@@ -83,8 +80,6 @@ class NativeWeightSourceTests(unittest.TestCase):
                 self.assertEqual(source['records'][-1]['end'] + 4, item['offset'] + item['size'])
                 self.assertIn(source['licenseeVersion'], (28, 30))
                 self.assertEqual(len(source['bones']), 49 if name.startswith('field_') else 1 if name.startswith('small_') else 70)
-        # Independent source audit offsets are test evidence only; production
-        # discovers these by sequential serialized fields and lazy boundaries.
         source = decode_skeletal_source(*self.fixtures['field_stalker_m00'][:2])
         self.assertEqual(source['boneRecord']['offset'], 93297913)
         self.assertEqual(source['lods'][0]['influences']['record']['offset'], 93356252)
@@ -123,8 +118,6 @@ class NativeWeightSourceTests(unittest.TestCase):
         package, item, path = self.fixtures['field_stalker_m00']
         document = Document(path)
         report, sidecar = restore_native_weights(document, package, item)
-        # Independent bounded research audit establishes these two raw array
-        # offsets/counts. No production decoder/helper supplies these values.
         rows = list(struct.iter_unpack('<fHH', package.data[93356258:93356258 + 1803 * 8]))
         wedges = list(struct.iter_unpack('<Hff', package.data[93370688:93370688 + 1591 * 10]))
         by_point = defaultdict(list)

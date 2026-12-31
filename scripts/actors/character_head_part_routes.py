@@ -1,5 +1,5 @@
 from actors.character_requests import FACE_FIELD_NAME, GAP_STATUS, HAIR_FIELD_NAME, HAIR_SELECTION_FIELD
-from native_assets_lib.weights import native_vertices
+from native_assets_lib.native_vertex_sources import native_vertices
 from native_catalog.skeletal import decode_skeletal_source
 
 SKINNED_PART_BONE_MISSING_REASON_PREFIX, RIGID_HEAD_BONE_UNRESOLVED_REASON_PREFIX = 'skinned-part-bone-missing:', 'rigid-head-bone-unresolved:'

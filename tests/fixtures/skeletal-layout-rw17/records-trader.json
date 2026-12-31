@@ -1,0 +1,803 @@
+{
+  "object": "improved_model_npc_01.a_traderB_MHuman_m00",
+  "package": [
+    123,
+    0
+  ],
+  "decodedExportOffset": 40446987,
+  "fileExportOffset": 40446987,
+  "sizeBytes": 353755,
+  "sha256": "85335c13ef2dc0897e8e196d671edac33818601d8299bce4f1fdba5b993769ec",
+  "note": "at and dataAt are relative to the export start. at is the start of the record (lazy arrays: the int32 end position, other arrays: the compact count), dataAt is the first element. count is null for single values. first holds the first two elements.",
+  "exportEndReached": true,
+  "records": [
+    {
+      "record": "tagged properties",
+      "member": "",
+      "at": 0,
+      "count": 0,
+      "elementBytes": 1
+    },
+    {
+      "record": "BoundingBox",
+      "member": "+0x34",
+      "at": 1,
+      "count": null,
+      "elementBytes": 25,
+      "value": [
+        -22.506168365478516,
+        -11.286870956420898,
+        -2.3375465869903564,
+        22.506168365478516,
+        13.087982177734375,
+        70.12252044677734,
+        1
+      ]
+    },
+    {
+      "record": "BoundingSphere",
+      "member": "+0x50",
+      "at": 26,
+      "count": null,
+      "elementBytes": 16,
+      "value": [
+        4.76837158203125e-07,
+        0.9005551338195801,
+        23.37409019470215,
+        34.79160690307617
+      ]
+    },
+    {
+      "record": "Version",
+      "member": "+0x64",
+      "at": 42,
+      "count": null,
+      "elementBytes": 4,
+      "value": 4
+    },
+    {
+      "record": "VertexCount",
+      "member": "+0x68",
+      "at": 46,
+      "count": null,
+      "elementBytes": 4,
+      "value": 2131
+    },
+    {
+      "record": "Verts",
+      "member": "+0x6c",
+      "at": 50,
+      "dataAt": 51,
+      "count": 0,
+      "elementBytes": 4,
+      "format": "I",
+      "first": []
+    },
+    {
+      "record": "Textures",
+      "member": "+0x78",
+      "at": 51,
+      "count": 2,
+      "elementBytes": null,
+      "dataAt": 52,
+      "bytes": 3,
+      "first": [
+        "improved_model_npc_01.a_traderB_MHuman_re_pet.a_traderB_MHuman_re_pet_t00",
+        "improved_model_npc_01.a_traderB_MHuman_re_pet.a_traderB_MHuman_re_pet_t01"
+      ]
+    },
+    {
+      "record": "Scale",
+      "member": "+0x84",
+      "at": 54,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "record": "Origin",
+      "member": "+0x90",
+      "at": 66,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        0.0,
+        0.0,
+        28.0
+      ]
+    },
+    {
+      "record": "RotOrigin",
+      "member": "+0x9c",
+      "at": 78,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        0,
+        49152,
+        0
+      ]
+    },
+    {
+      "record": "FaceLevel",
+      "member": "+0xa8",
+      "at": 90,
+      "dataAt": 92,
+      "count": 3724,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          32
+        ],
+        [
+          717
+        ]
+      ]
+    },
+    {
+      "record": "Faces",
+      "member": "+0xb4",
+      "at": 7540,
+      "dataAt": 7541,
+      "count": 0,
+      "elementBytes": 8,
+      "format": "4H",
+      "first": []
+    },
+    {
+      "record": "CollapseWedgeThus",
+      "member": "+0xc0",
+      "at": 7541,
+      "dataAt": 7542,
+      "count": 0,
+      "elementBytes": 2,
+      "format": "H",
+      "first": []
+    },
+    {
+      "record": "Wedges (base)",
+      "member": "+0xcc",
+      "at": 7542,
+      "dataAt": 7543,
+      "count": 0,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": []
+    },
+    {
+      "record": "Materials",
+      "member": "+0xd8",
+      "at": 7543,
+      "dataAt": 7544,
+      "count": 2,
+      "elementBytes": 8,
+      "format": "2i",
+      "first": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "record": "LOD settings",
+      "member": "+0xe4 to +0xf8",
+      "at": 7560,
+      "count": null,
+      "elementBytes": 24,
+      "value": [
+        1068365122,
+        0,
+        1065353216,
+        10,
+        1050253722,
+        0
+      ]
+    },
+    {
+      "record": "HasImpostor",
+      "member": "+0x104",
+      "at": 7584,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "Impostor material",
+      "member": "+0x108",
+      "at": 7588,
+      "count": null,
+      "elementBytes": 1,
+      "value": null
+    },
+    {
+      "record": "Impostor",
+      "member": "+0x10c",
+      "at": 7589,
+      "count": null,
+      "elementBytes": 52,
+      "value": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "SkinTesselationFactor",
+      "member": "+0x140",
+      "at": 7641,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0.0
+    },
+    {
+      "record": "Points2",
+      "member": "+0x224",
+      "at": 7645,
+      "dataAt": 7646,
+      "count": 0,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": []
+    },
+    {
+      "record": "RefSkeleton",
+      "member": "+0x208",
+      "at": 7646,
+      "count": 72,
+      "elementBytes": null,
+      "dataAt": 7648,
+      "bytes": 4135,
+      "first": [
+        {
+          "name": "Mommy",
+          "flags": 0,
+          "orientation": [
+            0.0,
+            -0.0,
+            0.0,
+            -1.0
+          ],
+          "position": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "length": 0.0,
+          "size": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "numChildren": 3,
+          "parent": 0
+        },
+        {
+          "name": "bip01",
+          "flags": 0,
+          "orientation": [
+            -0.0,
+            0.0,
+            0.7071062922477722,
+            -0.7071073055267334
+          ],
+          "position": [
+            0.0,
+            -3.105077439613524e-08,
+            24.748781204223633
+          ],
+          "length": 0.0,
+          "size": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "numChildren": 1,
+          "parent": 0
+        }
+      ]
+    },
+    {
+      "record": "Animation",
+      "member": "+0x248",
+      "at": 11781,
+      "count": null,
+      "elementBytes": 1,
+      "value": "improved_model_npc_01.a_traderB_MHuman_anim"
+    },
+    {
+      "record": "SkeletalDepth",
+      "member": "+0x214",
+      "at": 11782,
+      "count": null,
+      "elementBytes": 4,
+      "value": 13
+    },
+    {
+      "record": "WeightIndices",
+      "member": "+0x230",
+      "at": 11786,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 11787,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "BoneInfluences",
+      "member": "+0x23c",
+      "at": 11787,
+      "dataAt": 11788,
+      "count": 0,
+      "elementBytes": 4,
+      "format": "2H",
+      "first": []
+    },
+    {
+      "record": "AttachAliases",
+      "member": "+0x318",
+      "at": 11788,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 11789,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "AttachBoneNames",
+      "member": "+0x324",
+      "at": 11789,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 11790,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "AttachCoords",
+      "member": "+0x330",
+      "at": 11790,
+      "dataAt": 11791,
+      "count": 0,
+      "elementBytes": 48,
+      "format": "12f",
+      "first": []
+    },
+    {
+      "record": "LODModels",
+      "member": "+0x218",
+      "at": 11791,
+      "count": 1,
+      "elementBytes": null
+    },
+    {
+      "record": "lods[0].SkinningData",
+      "member": "+0x00",
+      "at": 11792,
+      "dataAt": 11795,
+      "count": 9196,
+      "elementBytes": 4,
+      "format": "I",
+      "first": [
+        [
+          268431396
+        ],
+        [
+          1055285209
+        ]
+      ]
+    },
+    {
+      "record": "lods[0].SkinPoints",
+      "member": "+0x0c",
+      "at": 48579,
+      "dataAt": 48581,
+      "count": 2131,
+      "elementBytes": 16,
+      "format": "4f",
+      "first": [
+        [
+          -0.00101200002245605,
+          -2.4474072456359863,
+          46.23102569580078,
+          0.013938426040112972
+        ],
+        [
+          -1.37527596950531,
+          -2.530294895172119,
+          45.97932434082031,
+          0.009106957353651524
+        ]
+      ]
+    },
+    {
+      "record": "lods[0].NumSoftWedges",
+      "member": "+0x18",
+      "at": 82677,
+      "count": null,
+      "elementBytes": 4,
+      "value": 2573
+    },
+    {
+      "record": "lods[0].SoftSections",
+      "member": "+0x28",
+      "at": 82681,
+      "count": 2,
+      "elementBytes": null,
+      "dataAt": 82682,
+      "bytes": 37,
+      "first": [
+        {
+          "materialIndex": 0,
+          "minStreamIndex": 3799,
+          "minWedgeIndex": 0,
+          "maxWedgeIndex": 1603,
+          "numStreamIndices": 1604,
+          "boneIndex": 4,
+          "fE": 3,
+          "firstFace": 0,
+          "numFaces": 2392
+        },
+        {
+          "materialIndex": 1,
+          "minStreamIndex": 4,
+          "minWedgeIndex": 1604,
+          "maxWedgeIndex": 2572,
+          "numStreamIndices": 969,
+          "boneIndex": 2,
+          "fE": 1,
+          "firstFace": 2392,
+          "numFaces": 1332
+        }
+      ]
+    },
+    {
+      "record": "lods[0].RigidSections",
+      "member": "+0x34",
+      "at": 82718,
+      "count": 0,
+      "elementBytes": null,
+      "dataAt": 82719,
+      "bytes": 1,
+      "first": []
+    },
+    {
+      "record": "lods[0].SoftIndices",
+      "member": "+0x40",
+      "at": 82719,
+      "dataAt": 82722,
+      "count": 11172,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          0
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "record": "lods[0].SoftIndices.Revision",
+      "member": "",
+      "at": 105066,
+      "count": null,
+      "elementBytes": 4,
+      "value": 2
+    },
+    {
+      "record": "lods[0].RigidIndices",
+      "member": "+0x5c",
+      "at": 105070,
+      "dataAt": 105071,
+      "count": 0,
+      "elementBytes": 2,
+      "format": "H",
+      "first": []
+    },
+    {
+      "record": "lods[0].RigidIndices.Revision",
+      "member": "",
+      "at": 105071,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    },
+    {
+      "record": "lods[0].VertexStream header, +0x14 +0x18 +0x1c of the stream",
+      "member": "+0x78",
+      "at": 105075,
+      "count": null,
+      "elementBytes": 12,
+      "value": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "lods[0].VertexStream",
+      "member": "+0x98",
+      "at": 105087,
+      "dataAt": 105088,
+      "count": 0,
+      "elementBytes": 32,
+      "format": "8f",
+      "first": []
+    },
+    {
+      "record": "lods[0].VertInfluences",
+      "member": "+0xf0",
+      "at": 105088,
+      "dataAt": 105094,
+      "count": 3607,
+      "elementBytes": 8,
+      "format": "f2H",
+      "first": [
+        [
+          1.0,
+          0,
+          6
+        ],
+        [
+          1.0,
+          1,
+          6
+        ]
+      ],
+      "endPosition": 40580937
+    },
+    {
+      "record": "lods[0].Wedges",
+      "member": "+0x108",
+      "at": 133950,
+      "dataAt": 133956,
+      "count": 2573,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": [
+        [
+          0,
+          0.4499500095844269,
+          0.09184002876281738
+        ],
+        [
+          1,
+          0.4826650023460388,
+          0.11939001083374023
+        ]
+      ],
+      "endPosition": 40606673
+    },
+    {
+      "record": "lods[0].Faces",
+      "member": "+0x120",
+      "at": 159686,
+      "dataAt": 159692,
+      "count": 3724,
+      "elementBytes": 8,
+      "format": "4H",
+      "first": [
+        [
+          0,
+          1,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          3,
+          0
+        ]
+      ],
+      "endPosition": 40636471
+    },
+    {
+      "record": "lods[0].Points",
+      "member": "+0x138",
+      "at": 189484,
+      "dataAt": 189490,
+      "count": 2131,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": [
+        [
+          -0.00101200002245605,
+          -2.4474072456359863,
+          46.23102569580078
+        ],
+        [
+          -1.37527596950531,
+          -2.530294895172119,
+          45.97932434082031
+        ]
+      ],
+      "endPosition": 40662049
+    },
+    {
+      "record": "lods[0].LOD parameters",
+      "member": "+0x150 to +0x164",
+      "at": 215062,
+      "count": null,
+      "elementBytes": 24,
+      "value": [
+        1.0,
+        0.019999999552965164,
+        408,
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "record": "+0x24c object",
+      "member": "+0x24c",
+      "at": 215086,
+      "count": null,
+      "elementBytes": 1,
+      "value": null
+    },
+    {
+      "record": "Points",
+      "member": "+0x160",
+      "at": 215087,
+      "dataAt": 215093,
+      "count": 2131,
+      "elementBytes": 12,
+      "format": "3f",
+      "first": [
+        [
+          3.966708183288574,
+          1.7112560272216797,
+          14.174148559570312
+        ],
+        [
+          1.2463061809539795,
+          2.0508151054382324,
+          19.95711326599121
+        ]
+      ],
+      "endPosition": 40687652
+    },
+    {
+      "record": "Wedges",
+      "member": "+0x190",
+      "at": 240665,
+      "dataAt": 240671,
+      "count": 2672,
+      "elementBytes": 10,
+      "format": "H2f",
+      "first": [
+        [
+          27,
+          0.5044389963150024,
+          0.253216028213501
+        ],
+        [
+          28,
+          0.5044389963150024,
+          0.253216028213501
+        ]
+      ],
+      "endPosition": 40714378
+    },
+    {
+      "record": "Triangles",
+      "member": "+0x1a8",
+      "at": 267391,
+      "dataAt": 267397,
+      "count": 3724,
+      "elementBytes": 12,
+      "format": "3H2BI",
+      "first": [
+        [
+          566,
+          818,
+          4,
+          0,
+          63,
+          1
+        ],
+        [
+          566,
+          4,
+          335,
+          0,
+          63,
+          1
+        ]
+      ],
+      "endPosition": 40759072
+    },
+    {
+      "record": "VertInfluences",
+      "member": "+0x1c0",
+      "at": 312085,
+      "dataAt": 312091,
+      "count": 3607,
+      "elementBytes": 8,
+      "format": "f2H",
+      "first": [
+        [
+          1.0,
+          1,
+          49
+        ],
+        [
+          1.0,
+          2,
+          49
+        ]
+      ],
+      "endPosition": 40787934
+    },
+    {
+      "record": "CollapseWedge",
+      "member": "+0x1d8",
+      "at": 340947,
+      "dataAt": 340953,
+      "count": 2672,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "endPosition": 40793284
+    },
+    {
+      "record": "+0x1f0 list",
+      "member": "+0x1f0",
+      "at": 346297,
+      "dataAt": 346303,
+      "count": 3724,
+      "elementBytes": 2,
+      "format": "H",
+      "first": [
+        [
+          32
+        ],
+        [
+          717
+        ]
+      ],
+      "endPosition": 40800738
+    },
+    {
+      "record": "+0x144",
+      "member": "+0x144",
+      "at": 353751,
+      "count": null,
+      "elementBytes": 4,
+      "value": 0
+    }
+  ]
+}
