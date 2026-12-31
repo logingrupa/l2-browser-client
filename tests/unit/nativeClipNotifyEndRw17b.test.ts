@@ -47,6 +47,23 @@ function withNotifiedOneShot(endCase: NotifyEndCase, body: (playback: NativeClip
 }
 
 describe(`one-shot clip end with notifies, replaying every update of the ten notify-end-steps.json cases (${rw17bSource})`, () => {
+  it("fires a last-key notify the stored float32 position reaches though the double sum stays below it (fadd, fstp dword at 0x106baab0)", () => {
+    const lastKeyCase = notifyEndCases.find(endCase => endCase.label === "notify on the last key, dt 1/60")!;
+    const lastKey = { ...lastKeyCase, notifyTimesUsed: [lastKeyCase.start.last14] };
+    withNotifiedOneShot(lastKey, (playback, durationSeconds) => {
+      const cursor = createClipCueCursor(() => [{ timeSeconds: lastKeyCase.start.last14 * durationSeconds }]);
+      const clock = () => ({ clip: lastKeyCase.clip, mode: "once" as const, elapsedSeconds: playback.elapsedSeconds, notifyElapsedSeconds: playback.notifyElapsedSeconds,
+        durationSeconds: playback.durationSeconds, playing: playback.playing, completed: playback.completed });
+      playback.play(); cursor.passedCues(clock());
+      const deltaSeconds = 0.7492333054542542, step = Math.fround(Math.fround(2) / durationSeconds) * Math.fround(deltaSeconds);
+      expect(Math.fround(0.001) + step).toBeLessThan(lastKeyCase.start.last14);
+      expect(Math.fround(Math.fround(0.001) + step)).toBe(lastKeyCase.start.last14);
+      playback.advance(deltaSeconds, 2);
+      expect(playback.completed).toBe(true);
+      expect(cursor.passedCues(clock())).toHaveLength(1);
+    });
+  });
+
   it("holds the ten cases of Magicshot_MFighter at play rate 2", () => {
     expect(notifyEndCases.map(endCase => endCase.label)).toHaveLength(10);
   });

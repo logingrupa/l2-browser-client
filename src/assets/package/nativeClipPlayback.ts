@@ -142,11 +142,11 @@ function nativeLastPosition(timing: NativeClipTiming): number {
 
 export const nativeClipNotifyStepSource = "RW-17b q3 68f12a5b, q4 911b30c4 and q5 2f3d90ad (rea-deliveries/20261231-skeletal-layout-rw17b, "
   + "manifest e166455c), correcting RW-7 q6: PlayAnim 0x106b2fa0 stores the channel rate F(fps / numFrames * rate) and the last position "
-  + "F(1 - 1/numFrames) as float32, and a one-shot played with tween 0 starts at F(0.001); UpdateAnimation 0x106ba890 runs at most 4 rounds; "
-  + "each adds rate * F(dt) to the normalized position at x87 53-bit precision (q4, control word 0x027f), collects every notify of the clip "
-  + "with old < time <= that unclamped position (0x106bab70 to 0x106babca), then fires them in list order, each moving the position to its "
-  + "time (0x106bacae), so the position ends at the last collected notify in list order and the rest of that update is dropped; the position "
-  + "is stored as float32; a loop wraps at 1 and carries the rest into the next round only when no notify fired; a one-shot whose stored "
+  + "F(1 - 1/numFrames) as float32 from the float rate argument, and a one-shot played with tween 0 starts at F(0.001); UpdateAnimation 0x106ba890 runs at most 4 rounds; "
+  + "each adds rate * F(dt) to the normalized position at x87 53-bit precision (q4, control word 0x027f) and stores it as float32 "
+  + "(fadd, fstp dword at 0x106baab0), collects every notify of the clip with old < time <= that stored position (fld dword, fcompp; "
+  + "0x106bab70 to 0x106babca), then fires them in list order, each moving the position to its time (0x106bacae), so the position ends at "
+  + "the last collected notify in list order and the rest of that update is dropped; a loop wraps at 1 and carries the rest into the next round only when no notify fired; a one-shot whose stored "
   + "position is at or past its last position stops there with AnimEnd (0x106bad1f). ActiveTime does not lose the dropped time. Every "
   + "positionAfter of the ten notify-end-steps.json cases is F(previousPosition + channelRate * F(dt)).";
 const updateAnimationRoundLimit = 4;
@@ -158,9 +158,10 @@ interface NotifyStep {
   readonly crossedNotify: boolean;
 }
 
-function notifyStep(oldPosition: number, advancedPosition: number, notifyNormalizedTimes: readonly number[]): NotifyStep {
-  const crossed = notifyNormalizedTimes.filter(notifyTime => oldPosition < notifyTime && notifyTime <= advancedPosition);
-  if (crossed.length === 0) return { position: Math.fround(advancedPosition), notifyWindow: advancedPosition, crossedNotify: false };
+function notifyStep(oldPosition: number, channelStep: number, notifyNormalizedTimes: readonly number[]): NotifyStep {
+  const storedPosition = Math.fround(oldPosition + channelStep);
+  const crossed = notifyNormalizedTimes.filter(notifyTime => oldPosition < notifyTime && notifyTime <= storedPosition);
+  if (crossed.length === 0) return { position: storedPosition, notifyWindow: storedPosition, crossedNotify: false };
   return { position: crossed.at(-1)!, notifyWindow: Math.max(...crossed), crossedNotify: true };
 }
 
@@ -194,7 +195,7 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
   const advanceLoopRounds = (channelStep: number) => {
     let remaining = channelStep;
     for (let round = 0; round < updateAnimationRoundLimit; round += 1) {
-      const step = notifyStep(position, position + remaining, notifyNormalizedTimes);
+      const step = notifyStep(position, remaining, notifyNormalizedTimes);
       position = step.position;
       if (position < 1) return;
       completedLoops += 1;
@@ -203,7 +204,7 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
     }
   };
   const advanceOneShot = (channelStep: number) => {
-    const step = notifyStep(position, position + channelStep, notifyNormalizedTimes);
+    const step = notifyStep(position, channelStep, notifyNormalizedTimes);
     position = Math.min(step.position, lastPosition);
     oneShotNotifyWindow = step.notifyWindow;
   };
@@ -242,7 +243,7 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
       requireNonNegativeSeconds(deltaSeconds);
       if (!(Number.isFinite(playRate) && playRate > 0)) throw new Error("Native play rate must be finite and positive.");
       if (!playing) return;
-      const channelStep = Math.fround(playRate / durationSeconds) * Math.fround(deltaSeconds);
+      const channelStep = Math.fround(Math.fround(playRate) / durationSeconds) * Math.fround(deltaSeconds);
       if (looping) advanceLoopRounds(channelStep); else advanceOneShot(channelStep);
       if (completed()) playing = false;
       apply();

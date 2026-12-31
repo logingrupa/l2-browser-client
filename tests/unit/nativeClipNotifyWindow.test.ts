@@ -64,7 +64,7 @@ describe(`one-shot notify window on the position after the notify step (${native
     withOnceClip(timing, 0, [], playback => {
       playback.play(); playback.advance(10);
       const completedWindowSeconds = playback.notifyElapsedSeconds;
-      expect(completedWindowSeconds).toBe((Math.fround(.001) + Math.fround(1 / timing.durationSeconds) * 10) * timing.durationSeconds);
+      expect(completedWindowSeconds).toBe(Math.fround(Math.fround(.001) + Math.fround(1 / timing.durationSeconds) * 10) * timing.durationSeconds);
       playback.play(); playback.advance(1);
       expect(playback.notifyElapsedSeconds).toBe(completedWindowSeconds);
     });
