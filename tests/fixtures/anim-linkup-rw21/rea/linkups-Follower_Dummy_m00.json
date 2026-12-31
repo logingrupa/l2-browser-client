@@ -1,0 +1,66 @@
+{
+  "mesh": "LineageMonsters3.Follower_Dummy_m00",
+  "npc": 29053,
+  "package": [
+    123,
+    31
+  ],
+  "animation": "LineageMonsters3.Follower_Dummy_anim",
+  "meshBones": 3,
+  "animationBones": 3,
+  "links": [
+    0,
+    1,
+    2
+  ],
+  "unlinkedMeshBones": [],
+  "liveArrayEqual": true,
+  "note": "links is the int array at instance +0x144, entry +0xc, read from the client. The same array comes out of the package files with the rule in q1.",
+  "bones": [
+    {
+      "meshBone": 0,
+      "name": "Dummy_main",
+      "meshParent": 0,
+      "link": 0,
+      "animationName": "Dummy_main",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Dummy_main",
+      "meshParentName": "Dummy_main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        0
+      ]
+    },
+    {
+      "meshBone": 1,
+      "name": "Dummy_cloud",
+      "meshParent": 0,
+      "link": 1,
+      "animationName": "Dummy_cloud",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Dummy_main",
+      "meshParentName": "Dummy_main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        1
+      ]
+    },
+    {
+      "meshBone": 2,
+      "name": "Follower_Dummy_Mesh",
+      "meshParent": 0,
+      "link": 2,
+      "animationName": "Follower_Dummy_Mesh",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Dummy_main",
+      "meshParentName": "Dummy_main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        2
+      ]
+    }
+  ]
+}

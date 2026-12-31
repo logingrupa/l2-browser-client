@@ -326,7 +326,7 @@ class NativeOracleTests(unittest.TestCase):
                         comparisons += 1
         self.assertGreater(comparisons, 100_000)
 
-    def test_glb_bone_map_handles_source_typo_and_sibling_reordering(self):
+    def test_glb_bone_map_links_by_first_name_so_the_source_typo_bone_keeps_its_rest_pose_and_reordered_siblings_follow_their_names(self):
         document = Document(GLTF)
         original = bytes(document.binary)
         report = add_animations(document, self.package, self.item)
@@ -335,8 +335,8 @@ class NativeOracleTests(unittest.TestCase):
         mapping = report['boneMapping']
         self.assertEqual(mapping[18]['animationIndex'], 19)
         self.assertEqual(mapping[19]['animationIndex'], 18)
-        self.assertEqual(mapping[27]['animationIndex'], 27)
-        self.assertEqual(report['sourceDuplicateNameCorrections'][0]['meshName'], 'Bip01_R_Finger01')
+        self.assertIsNone(mapping[27]['animationIndex'])
+        self.assertEqual(report['unlinkedMeshJoints'], ['Bip01_R_Finger01'])
 
     def test_exported_rotation_axes_match_native_skinning_not_conjugated_bind(self):
         document = Document(GLTF)

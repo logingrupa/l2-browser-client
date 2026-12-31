@@ -1,0 +1,32 @@
+{
+  "algorithm": "SHA-256",
+  "files": {
+    "all-meshes.json": "50fd0039a8334d0a69c8b87ed0296060bf5a7567cca71c7424a144e1dfd01a34",
+    "dummy-draws.json": "300b6f0ebe1a47a87d0a9051c1bb7e704f25d474026eba1503a840cadcda9f9d",
+    "frame0-local-pose-Evilate_m00.json": "725067e7ce0ce90d29e2f738b7f323a6ece9b1c6d6f5c2b2734c64f98f28fca7",
+    "frame0-local-pose-Follower_Dummy_m00.json": "38a1778de912c97cc5c0fd1dff1756a2a39a4d5f65a9acee8b8cb20c54065ea2",
+    "frame0-local-pose-Organ_Dummy_m00.json": "08219add174e69d02586893bbed96192e94ae034c664eebbf8c5549d7d751d05",
+    "frame0-local-pose-a_mageguild_teacher_FElf_m00.json": "4b7246b10ac8169cd8afafd384e499ec69de2e34f7a3c08512f0869a7b65b17e",
+    "frame0-local-pose-a_traderB_MHuman_m00.json": "91640b95d3adaa855d576bfd89be5a7b58b5a7a8a0e05d0278f8ae012e0858a1",
+    "frame0-local-pose-a_trader_MDarkElf_m00.json": "4bebbe8eef77b9adb73a85b75b0dbe3f6e50dde6f3ba412e3d3e9c27c3cabf4d",
+    "frame0-local-pose-archangel_m00.json": "ecf215d8f6c4af90064300c51ffa51d7041d0b2129cca1a5f224e730662a096f",
+    "frame0-local-pose-crokian_officer_m00.json": "ef916736c590caaeee5f3e41b188502ec5afc573abd66c2572987f7f218e2bc1",
+    "frame0-local-pose-iron_golem_m00.json": "06e552001566c5b68f326cb0babbbdbc3caecbb7b62417f2f754f4f4e955096e",
+    "frame0-local-pose-troll_m00.json": "7c3ee96832f9e9d10240b0abdea8b9252371b98e66e4d1a5185954b80025735d",
+    "linkups-Evilate_m00.json": "868058ddff69712b8fcf1116bc92059b6ede8eb2e24c71e662a12abefe6bafb2",
+    "linkups-Follower_Dummy_m00.json": "3839f0f52d26da6d9f8916010cdbf62fb99fb4dc5508c910bd86d93111ef7e20",
+    "linkups-Organ_Dummy_m00.json": "8cd604501122542881e002d07ddaf647068b63826890207818c8804ae8b73aa7",
+    "linkups-a_mageguild_teacher_FElf_m00.json": "7bfcc42b7a0527b96a2fa8dbd5a525537e2274b970bd127a7650eb9da52e7910",
+    "linkups-a_traderB_MHuman_m00.json": "508dcbfa74495a5c561ac6b5692cac218bd4cff57b821ba53839f1081743bdcb",
+    "linkups-a_trader_MDarkElf_m00.json": "7f914101f751c7d88d96409baaf31b3b8a0b1ccfe3af3ad9de11a07405e91508",
+    "linkups-archangel_m00.json": "32f2ede89f02fcbec9bfa13796cf45dd0cf6b18c548e961b0d72967545ed5f0b",
+    "linkups-crokian_officer_m00.json": "a8d2a83f75a8daf5e1c1882e65cbfe4d214274b6f2a3ea50e50563e00b6ff573",
+    "linkups-iron_golem_m00.json": "e59dbe28b0d19bbce3297eb665d9eae9e749f331cb8a96bdcf5269084422d34d",
+    "linkups-troll_m00.json": "6a8681373f9a7f38c9e3c4d7b0228841ec5752ca22f624f08ab15107f57b0105",
+    "live-links-and-poses.jsonl": "8e16802d42325b9d6b78771ade5608c179502bd0d8bbeb114ebcf247eeb363cb",
+    "q1.json": "69fa21a77ddec35f6ff464a83f2067ebcfb5a9ac1fa1bcd419d5a7c479698e6f",
+    "q2.json": "b81d6b750765bc6870626c22d1dda0584587fe2bebb48b85b83e47c3bad9f3be",
+    "q3.json": "186947dd424958b134cf4423b84cf96e1b8afcb3c139962df71f63a9a51745b2",
+    "q4.json": "5f35d6961d3c7eb197f3e4e8788add9d5e633eb5084e8c016b404129b6db6fdb"
+  }
+}

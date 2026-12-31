@@ -1,0 +1,211 @@
+{
+  "mesh": "LineageMonsters3.Organ_Dummy_m00",
+  "npc": 29052,
+  "animation": "LineageMonsters3.Organ_Dummy_anim",
+  "sequence": "social10",
+  "position": 0,
+  "note": "Local rotation (x, y, z, w) and position of each mesh bone at instance +0x1c8 and +0x1d4 after GetFrame. written is the byte that GetFrame keeps per bone. 0 means the bone kept its RefSkeleton pose. All values are bit equal to the package files.",
+  "variantsCompared": [
+    "as loaded"
+  ],
+  "bones": [
+    {
+      "meshBone": 0,
+      "name": "Organ_Dummy_Main",
+      "link": 0,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        0.0,
+        -0.0,
+        1.0,
+        7.549790126404332e-08
+      ],
+      "pos": [
+        0.0,
+        6.89154262545344e-07,
+        15.766011238098145
+      ]
+    },
+    {
+      "meshBone": 1,
+      "name": "Plane01",
+      "link": 1,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -0.0,
+        0.0,
+        -1.0,
+        -7.549790126404332e-08
+      ],
+      "pos": [
+        -0.017384452745318413,
+        -0.5103516578674316,
+        -54.22676467895508
+      ]
+    },
+    {
+      "meshBone": 2,
+      "name": "Organ_Dummy07",
+      "link": 2,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -0.7071067690849304,
+        2.5121478909004595e-15,
+        0.7071067690849304,
+        4.371138828673793e-08
+      ],
+      "pos": [
+        493.9520568847656,
+        145.1414031982422,
+        773.9713134765625
+      ]
+    },
+    {
+      "meshBone": 3,
+      "name": "Organ_Dummy06",
+      "link": 3,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -0.7071067690849304,
+        2.5121478909004595e-15,
+        0.7071067690849304,
+        4.371138828673793e-08
+      ],
+      "pos": [
+        622.2418212890625,
+        130.76358032226562,
+        775.6035766601562
+      ]
+    },
+    {
+      "meshBone": 4,
+      "name": "Organ_Dummy08",
+      "link": 4,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -6.280369833130267e-15,
+        -0.7071067690849304,
+        -3.768221730471571e-15,
+        -0.7071067690849304
+      ],
+      "pos": [
+        -489.48309326171875,
+        145.1412811279297,
+        774.3005981445312
+      ]
+    },
+    {
+      "meshBone": 5,
+      "name": "Organ_Dummy02",
+      "link": 5,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        4.144532184113814e-08,
+        0.70710688829422,
+        -2.0371924591700008e-08,
+        -0.7071066498756409
+      ],
+      "pos": [
+        265.1134033203125,
+        123.69638061523438,
+        127.58553314208984
+      ]
+    },
+    {
+      "meshBone": 6,
+      "name": "Organ_Dummy09",
+      "link": 6,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -6.280369833130267e-15,
+        -0.7071067690849304,
+        -3.768221730471571e-15,
+        -0.7071067690849304
+      ],
+      "pos": [
+        -624.396240234375,
+        149.7758026123047,
+        774.3005981445312
+      ]
+    },
+    {
+      "meshBone": 7,
+      "name": "Organ_Dummy04",
+      "link": 7,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -6.280369833130267e-15,
+        -0.7071067690849304,
+        -3.768221730471571e-15,
+        -0.7071067690849304
+      ],
+      "pos": [
+        -263.8677978515625,
+        124.17720794677734,
+        134.47879028320312
+      ]
+    },
+    {
+      "meshBone": 8,
+      "name": "Organ_Dummy05",
+      "link": 8,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -6.280369833130267e-15,
+        -0.7071067690849304,
+        -3.768221730471571e-15,
+        -0.7071067690849304
+      ],
+      "pos": [
+        -353.2904052734375,
+        91.22614288330078,
+        193.0567169189453
+      ]
+    },
+    {
+      "meshBone": 9,
+      "name": "Organ_Dummy03",
+      "link": 9,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -6.280369833130267e-15,
+        -0.7071067690849304,
+        -3.768221730471571e-15,
+        -0.7071067690849304
+      ],
+      "pos": [
+        -1.3087715160509106e-05,
+        167.08038330078125,
+        90.81031036376953
+      ]
+    },
+    {
+      "meshBone": 10,
+      "name": "Organ_Dummy01",
+      "link": 10,
+      "written": 1,
+      "source": "track key 0",
+      "quatXYZW": [
+        -0.7071067690849304,
+        2.5121478909004595e-15,
+        0.7071067690849304,
+        4.371138828673793e-08
+      ],
+      "pos": [
+        350.0711975097656,
+        88.98991394042969,
+        127.65367889404297
+      ]
+    }
+  ]
+}

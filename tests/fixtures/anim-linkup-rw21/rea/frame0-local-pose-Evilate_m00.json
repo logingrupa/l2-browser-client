@@ -1,0 +1,50 @@
+{
+  "mesh": "LineageMonsters3.Evilate_m00",
+  "npc": 29048,
+  "animation": "LineageMonsters3.Evilate_anim",
+  "sequence": "Wait",
+  "position": 0,
+  "note": "Local rotation (x, y, z, w) and position of each mesh bone at instance +0x1c8 and +0x1d4 after GetFrame. written is the byte that GetFrame keeps per bone. 0 means the bone kept its RefSkeleton pose. All values are bit equal to the package files.",
+  "variantsCompared": [
+    "as loaded",
+    "flags -1, root parent 5, other parents 7"
+  ],
+  "bones": [
+    {
+      "meshBone": 0,
+      "name": "evilate_dummy",
+      "link": -1,
+      "written": 0,
+      "source": "RefSkeleton",
+      "quatXYZW": [
+        0.7071067690849304,
+        4.4008501731696015e-08,
+        -4.235265294028068e-08,
+        -0.7071067690849304
+      ],
+      "pos": [
+        -16.608295440673828,
+        2.423557361908024e-06,
+        55.44453048706055
+      ]
+    },
+    {
+      "meshBone": 1,
+      "name": "Evilate_Mesh",
+      "link": -1,
+      "written": 0,
+      "source": "RefSkeleton",
+      "quatXYZW": [
+        0.7071067690849304,
+        -1.277790406817303e-08,
+        -3.6842502382228304e-09,
+        -0.7071067690849304
+      ],
+      "pos": [
+        -0.4249305725097656,
+        55.44453048706055,
+        -2.689366738195531e-06
+      ]
+    }
+  ]
+}

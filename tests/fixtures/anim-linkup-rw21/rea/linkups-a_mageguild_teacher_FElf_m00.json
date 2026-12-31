@@ -1,0 +1,1894 @@
+{
+  "mesh": "improved_model_npc_01.a_mageguild_teacher_FElf_m00",
+  "npc": 30113,
+  "package": [
+    123,
+    0
+  ],
+  "animation": "improved_model_npc_01.a_mageguild_teacher_FElf_anim",
+  "meshBones": 118,
+  "animationBones": 105,
+  "links": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    -1,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    -1,
+    21,
+    22,
+    23,
+    -1,
+    24,
+    25,
+    26,
+    -1,
+    27,
+    28,
+    29,
+    -1,
+    30,
+    31,
+    32,
+    -1,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    -1,
+    49,
+    50,
+    51,
+    -1,
+    52,
+    53,
+    54,
+    -1,
+    55,
+    56,
+    57,
+    -1,
+    58,
+    59,
+    60,
+    -1,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    -1,
+    78,
+    79,
+    80,
+    81,
+    -1,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104
+  ],
+  "unlinkedMeshBones": [
+    8,
+    22,
+    26,
+    30,
+    34,
+    38,
+    55,
+    59,
+    63,
+    67,
+    71,
+    89,
+    94
+  ],
+  "liveArrayEqual": true,
+  "note": "links is the int array at instance +0x144, entry +0xc, read from the client. The same array comes out of the package files with the rule in q1.",
+  "bones": [
+    {
+      "meshBone": 0,
+      "name": "Mommy",
+      "meshParent": 0,
+      "link": 0,
+      "animationName": "Mommy",
+      "animationFlags": 0,
+      "animationParent": -1,
+      "animationParentName": null,
+      "meshParentName": "Mommy",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        0
+      ]
+    },
+    {
+      "meshBone": 1,
+      "name": "bip01",
+      "meshParent": 0,
+      "link": 1,
+      "animationName": "bip01",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Mommy",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        1
+      ]
+    },
+    {
+      "meshBone": 2,
+      "name": "Bip01 Pelvis",
+      "meshParent": 1,
+      "link": 2,
+      "animationName": "Bip01 Pelvis",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "bip01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        2
+      ]
+    },
+    {
+      "meshBone": 3,
+      "name": "Bip01 Spine",
+      "meshParent": 2,
+      "link": 3,
+      "animationName": "Bip01 Spine",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Pelvis",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        3
+      ]
+    },
+    {
+      "meshBone": 4,
+      "name": "Bip01 Spine1",
+      "meshParent": 3,
+      "link": 4,
+      "animationName": "Bip01 Spine1",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Spine",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        4
+      ]
+    },
+    {
+      "meshBone": 5,
+      "name": "bip01 spine2",
+      "meshParent": 4,
+      "link": 5,
+      "animationName": "bip01 spine2",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Spine1",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        5
+      ]
+    },
+    {
+      "meshBone": 6,
+      "name": "Bip01 Neck",
+      "meshParent": 5,
+      "link": 6,
+      "animationName": "Bip01 Neck",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "bip01 spine2",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        6
+      ]
+    },
+    {
+      "meshBone": 7,
+      "name": "Bip01 head",
+      "meshParent": 6,
+      "link": 7,
+      "animationName": "Bip01 head",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Neck",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        7
+      ]
+    },
+    {
+      "meshBone": 8,
+      "name": "Bip01 HeadNub",
+      "meshParent": 7,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 head",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 9,
+      "name": "Bone09",
+      "meshParent": 7,
+      "link": 8,
+      "animationName": "Bone09",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 head",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        8
+      ]
+    },
+    {
+      "meshBone": 10,
+      "name": "Bone10",
+      "meshParent": 7,
+      "link": 9,
+      "animationName": "Bone10",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 head",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        9
+      ]
+    },
+    {
+      "meshBone": 11,
+      "name": "Bone01",
+      "meshParent": 7,
+      "link": 10,
+      "animationName": "Bone01",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 head",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        10
+      ]
+    },
+    {
+      "meshBone": 12,
+      "name": "Bone02",
+      "meshParent": 11,
+      "link": 11,
+      "animationName": "Bone02",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        11
+      ]
+    },
+    {
+      "meshBone": 13,
+      "name": "Bone03",
+      "meshParent": 12,
+      "link": 12,
+      "animationName": "Bone03",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone02",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        12
+      ]
+    },
+    {
+      "meshBone": 14,
+      "name": "Bone04",
+      "meshParent": 13,
+      "link": 13,
+      "animationName": "Bone04",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone03",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        13
+      ]
+    },
+    {
+      "meshBone": 15,
+      "name": "Bip01 L Clavicle",
+      "meshParent": 6,
+      "link": 14,
+      "animationName": "Bip01 L Clavicle",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Neck",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        14
+      ]
+    },
+    {
+      "meshBone": 16,
+      "name": "Bip01 L UpperArm",
+      "meshParent": 15,
+      "link": 15,
+      "animationName": "Bip01 L UpperArm",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Clavicle",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        15
+      ]
+    },
+    {
+      "meshBone": 17,
+      "name": "Bip01 L Forearm",
+      "meshParent": 16,
+      "link": 16,
+      "animationName": "Bip01 L Forearm",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L UpperArm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        16
+      ]
+    },
+    {
+      "meshBone": 18,
+      "name": "Bip01 L Hand",
+      "meshParent": 17,
+      "link": 17,
+      "animationName": "Bip01 L Hand",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        17
+      ]
+    },
+    {
+      "meshBone": 19,
+      "name": "Bip01 L Finger0",
+      "meshParent": 18,
+      "link": 18,
+      "animationName": "Bip01 L Finger0",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        18
+      ]
+    },
+    {
+      "meshBone": 20,
+      "name": "Bip01 L Finger01",
+      "meshParent": 19,
+      "link": 19,
+      "animationName": "Bip01 L Finger01",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger0",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        19
+      ]
+    },
+    {
+      "meshBone": 21,
+      "name": "Bip01 L Finger02",
+      "meshParent": 20,
+      "link": 20,
+      "animationName": "Bip01 L Finger02",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        20
+      ]
+    },
+    {
+      "meshBone": 22,
+      "name": "Bip01 L Finger0Nub",
+      "meshParent": 21,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 L Finger02",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 23,
+      "name": "Bip01 L Finger1",
+      "meshParent": 18,
+      "link": 21,
+      "animationName": "Bip01 L Finger1",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        21
+      ]
+    },
+    {
+      "meshBone": 24,
+      "name": "Bip01 L Finger11",
+      "meshParent": 23,
+      "link": 22,
+      "animationName": "Bip01 L Finger11",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger1",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        22
+      ]
+    },
+    {
+      "meshBone": 25,
+      "name": "Bip01 L Finger12",
+      "meshParent": 24,
+      "link": 23,
+      "animationName": "Bip01 L Finger12",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger11",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        23
+      ]
+    },
+    {
+      "meshBone": 26,
+      "name": "Bip01 L Finger1Nub",
+      "meshParent": 25,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 L Finger12",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 27,
+      "name": "Bip01 L Finger2",
+      "meshParent": 18,
+      "link": 24,
+      "animationName": "Bip01 L Finger2",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        24
+      ]
+    },
+    {
+      "meshBone": 28,
+      "name": "Bip01 L Finger21",
+      "meshParent": 27,
+      "link": 25,
+      "animationName": "Bip01 L Finger21",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger2",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        25
+      ]
+    },
+    {
+      "meshBone": 29,
+      "name": "Bip01 L Finger22",
+      "meshParent": 28,
+      "link": 26,
+      "animationName": "Bip01 L Finger22",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger21",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        26
+      ]
+    },
+    {
+      "meshBone": 30,
+      "name": "Bip01 L Finger2Nub",
+      "meshParent": 29,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 L Finger22",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 31,
+      "name": "Bip01 L Finger3",
+      "meshParent": 18,
+      "link": 27,
+      "animationName": "Bip01 L Finger3",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        27
+      ]
+    },
+    {
+      "meshBone": 32,
+      "name": "Bip01 L Finger31",
+      "meshParent": 31,
+      "link": 28,
+      "animationName": "Bip01 L Finger31",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger3",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        28
+      ]
+    },
+    {
+      "meshBone": 33,
+      "name": "Bip01 L Finger32",
+      "meshParent": 32,
+      "link": 29,
+      "animationName": "Bip01 L Finger32",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger31",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        29
+      ]
+    },
+    {
+      "meshBone": 34,
+      "name": "Bip01 L Finger3Nub",
+      "meshParent": 33,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 L Finger32",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 35,
+      "name": "Bip01 L Finger4",
+      "meshParent": 18,
+      "link": 30,
+      "animationName": "Bip01 L Finger4",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        30
+      ]
+    },
+    {
+      "meshBone": 36,
+      "name": "Bip01 L Finger41",
+      "meshParent": 35,
+      "link": 31,
+      "animationName": "Bip01 L Finger41",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger4",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        31
+      ]
+    },
+    {
+      "meshBone": 37,
+      "name": "Bip01 L Finger42",
+      "meshParent": 36,
+      "link": 32,
+      "animationName": "Bip01 L Finger42",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Finger41",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        32
+      ]
+    },
+    {
+      "meshBone": 38,
+      "name": "Bip01 L Finger4Nub",
+      "meshParent": 37,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 L Finger42",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 39,
+      "name": "Bow Bone",
+      "meshParent": 18,
+      "link": 33,
+      "animationName": "Bow Bone",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        33
+      ]
+    },
+    {
+      "meshBone": 40,
+      "name": "Shield Bone",
+      "meshParent": 18,
+      "link": 34,
+      "animationName": "Shield Bone",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        34
+      ]
+    },
+    {
+      "meshBone": 41,
+      "name": "Bone37(mirrored)",
+      "meshParent": 17,
+      "link": 35,
+      "animationName": "Bone37(mirrored)",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        35
+      ]
+    },
+    {
+      "meshBone": 42,
+      "name": "Bone36(mirrored)",
+      "meshParent": 17,
+      "link": 36,
+      "animationName": "Bone36(mirrored)",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        36
+      ]
+    },
+    {
+      "meshBone": 43,
+      "name": "Bone24(mirrored)",
+      "meshParent": 17,
+      "link": 37,
+      "animationName": "Bone24(mirrored)",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        37
+      ]
+    },
+    {
+      "meshBone": 44,
+      "name": "Bone30(mirrored)",
+      "meshParent": 17,
+      "link": 38,
+      "animationName": "Bone30(mirrored)",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        38
+      ]
+    },
+    {
+      "meshBone": 45,
+      "name": "Bone31",
+      "meshParent": 16,
+      "link": 39,
+      "animationName": "Bone31",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L UpperArm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        39
+      ]
+    },
+    {
+      "meshBone": 46,
+      "name": "Bip01 L ForeTwist",
+      "meshParent": 16,
+      "link": 40,
+      "animationName": "Bip01 L ForeTwist",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L UpperArm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        40
+      ]
+    },
+    {
+      "meshBone": 47,
+      "name": "Bip01 L ForeTwist1",
+      "meshParent": 46,
+      "link": 41,
+      "animationName": "Bip01 L ForeTwist1",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L ForeTwist",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        41
+      ]
+    },
+    {
+      "meshBone": 48,
+      "name": "Bip01 R Clavicle",
+      "meshParent": 6,
+      "link": 42,
+      "animationName": "Bip01 R Clavicle",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Neck",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        42
+      ]
+    },
+    {
+      "meshBone": 49,
+      "name": "Bip01 R UpperArm",
+      "meshParent": 48,
+      "link": 43,
+      "animationName": "Bip01 R UpperArm",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Clavicle",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        43
+      ]
+    },
+    {
+      "meshBone": 50,
+      "name": "Bip01 R Forearm",
+      "meshParent": 49,
+      "link": 44,
+      "animationName": "Bip01 R Forearm",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R UpperArm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        44
+      ]
+    },
+    {
+      "meshBone": 51,
+      "name": "Bip01 R Hand",
+      "meshParent": 50,
+      "link": 45,
+      "animationName": "Bip01 R Hand",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        45
+      ]
+    },
+    {
+      "meshBone": 52,
+      "name": "Bip01 R Finger0",
+      "meshParent": 51,
+      "link": 46,
+      "animationName": "Bip01 R Finger0",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        46
+      ]
+    },
+    {
+      "meshBone": 53,
+      "name": "Bip01 R Finger01",
+      "meshParent": 52,
+      "link": 47,
+      "animationName": "Bip01 R Finger01",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger0",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        47
+      ]
+    },
+    {
+      "meshBone": 54,
+      "name": "Bip01 R Finger02",
+      "meshParent": 53,
+      "link": 48,
+      "animationName": "Bip01 R Finger02",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        48
+      ]
+    },
+    {
+      "meshBone": 55,
+      "name": "Bip01 R Finger0Nub",
+      "meshParent": 54,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 R Finger02",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 56,
+      "name": "Bip01 R Finger1",
+      "meshParent": 51,
+      "link": 49,
+      "animationName": "Bip01 R Finger1",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        49
+      ]
+    },
+    {
+      "meshBone": 57,
+      "name": "Bip01 R Finger11",
+      "meshParent": 56,
+      "link": 50,
+      "animationName": "Bip01 R Finger11",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger1",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        50
+      ]
+    },
+    {
+      "meshBone": 58,
+      "name": "Bip01 R Finger12",
+      "meshParent": 57,
+      "link": 51,
+      "animationName": "Bip01 R Finger12",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger11",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        51
+      ]
+    },
+    {
+      "meshBone": 59,
+      "name": "Bip01 R Finger1Nub",
+      "meshParent": 58,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 R Finger12",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 60,
+      "name": "Bip01 R Finger2",
+      "meshParent": 51,
+      "link": 52,
+      "animationName": "Bip01 R Finger2",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        52
+      ]
+    },
+    {
+      "meshBone": 61,
+      "name": "Bip01 R Finger21",
+      "meshParent": 60,
+      "link": 53,
+      "animationName": "Bip01 R Finger21",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger2",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        53
+      ]
+    },
+    {
+      "meshBone": 62,
+      "name": "Bip01 R Finger22",
+      "meshParent": 61,
+      "link": 54,
+      "animationName": "Bip01 R Finger22",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger21",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        54
+      ]
+    },
+    {
+      "meshBone": 63,
+      "name": "Bip01 R Finger2Nub",
+      "meshParent": 62,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 R Finger22",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 64,
+      "name": "Bip01 R Finger3",
+      "meshParent": 51,
+      "link": 55,
+      "animationName": "Bip01 R Finger3",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        55
+      ]
+    },
+    {
+      "meshBone": 65,
+      "name": "Bip01 R Finger31",
+      "meshParent": 64,
+      "link": 56,
+      "animationName": "Bip01 R Finger31",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger3",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        56
+      ]
+    },
+    {
+      "meshBone": 66,
+      "name": "Bip01 R Finger32",
+      "meshParent": 65,
+      "link": 57,
+      "animationName": "Bip01 R Finger32",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger31",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        57
+      ]
+    },
+    {
+      "meshBone": 67,
+      "name": "Bip01 R Finger3Nub",
+      "meshParent": 66,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 R Finger32",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 68,
+      "name": "Bip01 R Finger4",
+      "meshParent": 51,
+      "link": 58,
+      "animationName": "Bip01 R Finger4",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        58
+      ]
+    },
+    {
+      "meshBone": 69,
+      "name": "Bip01 R Finger41",
+      "meshParent": 68,
+      "link": 59,
+      "animationName": "Bip01 R Finger41",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger4",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        59
+      ]
+    },
+    {
+      "meshBone": 70,
+      "name": "Bip01 R Finger42",
+      "meshParent": 69,
+      "link": 60,
+      "animationName": "Bip01 R Finger42",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Finger41",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        60
+      ]
+    },
+    {
+      "meshBone": 71,
+      "name": "Bip01 R Finger4Nub",
+      "meshParent": 70,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 R Finger42",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 72,
+      "name": "Sword Bone",
+      "meshParent": 51,
+      "link": 61,
+      "animationName": "Sword Bone",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Hand",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        61
+      ]
+    },
+    {
+      "meshBone": 73,
+      "name": "Bone24",
+      "meshParent": 50,
+      "link": 62,
+      "animationName": "Bone24",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        62
+      ]
+    },
+    {
+      "meshBone": 74,
+      "name": "Bone30",
+      "meshParent": 50,
+      "link": 63,
+      "animationName": "Bone30",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        63
+      ]
+    },
+    {
+      "meshBone": 75,
+      "name": "Bone37",
+      "meshParent": 50,
+      "link": 64,
+      "animationName": "Bone37",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        64
+      ]
+    },
+    {
+      "meshBone": 76,
+      "name": "Bone36",
+      "meshParent": 50,
+      "link": 65,
+      "animationName": "Bone36",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Forearm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        65
+      ]
+    },
+    {
+      "meshBone": 77,
+      "name": "Bone32",
+      "meshParent": 49,
+      "link": 66,
+      "animationName": "Bone32",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R UpperArm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        66
+      ]
+    },
+    {
+      "meshBone": 78,
+      "name": "Bip01 R ForeTwist",
+      "meshParent": 49,
+      "link": 67,
+      "animationName": "Bip01 R ForeTwist",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R UpperArm",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        67
+      ]
+    },
+    {
+      "meshBone": 79,
+      "name": "bip01 r foretwist1",
+      "meshParent": 78,
+      "link": 68,
+      "animationName": "bip01 r foretwist1",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R ForeTwist",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        68
+      ]
+    },
+    {
+      "meshBone": 80,
+      "name": "Bone12",
+      "meshParent": 5,
+      "link": 69,
+      "animationName": "Bone12",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "bip01 spine2",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        69
+      ]
+    },
+    {
+      "meshBone": 81,
+      "name": "Bone11",
+      "meshParent": 5,
+      "link": 70,
+      "animationName": "Bone11",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "bip01 spine2",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        70
+      ]
+    },
+    {
+      "meshBone": 82,
+      "name": "Bone13",
+      "meshParent": 5,
+      "link": 71,
+      "animationName": "Bone13",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "bip01 spine2",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        71
+      ]
+    },
+    {
+      "meshBone": 83,
+      "name": "Bone15",
+      "meshParent": 5,
+      "link": 72,
+      "animationName": "Bone15",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "bip01 spine2",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        72
+      ]
+    },
+    {
+      "meshBone": 84,
+      "name": "Bone14",
+      "meshParent": 5,
+      "link": 73,
+      "animationName": "Bone14",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "bip01 spine2",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        73
+      ]
+    },
+    {
+      "meshBone": 85,
+      "name": "Bip01 L Thigh",
+      "meshParent": 3,
+      "link": 74,
+      "animationName": "Bip01 L Thigh",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Spine",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        74
+      ]
+    },
+    {
+      "meshBone": 86,
+      "name": "Bip01 L Calf",
+      "meshParent": 85,
+      "link": 75,
+      "animationName": "Bip01 L Calf",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Thigh",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        75
+      ]
+    },
+    {
+      "meshBone": 87,
+      "name": "Bip01 L Foot",
+      "meshParent": 86,
+      "link": 76,
+      "animationName": "Bip01 L Foot",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Calf",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        76
+      ]
+    },
+    {
+      "meshBone": 88,
+      "name": "Bip01 L Toe0",
+      "meshParent": 87,
+      "link": 77,
+      "animationName": "Bip01 L Toe0",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 L Foot",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        77
+      ]
+    },
+    {
+      "meshBone": 89,
+      "name": "Bip01 L Toe0Nub",
+      "meshParent": 88,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 L Toe0",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 90,
+      "name": "Bip01 R Thigh",
+      "meshParent": 3,
+      "link": 78,
+      "animationName": "Bip01 R Thigh",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Spine",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        78
+      ]
+    },
+    {
+      "meshBone": 91,
+      "name": "Bip01 R Calf",
+      "meshParent": 90,
+      "link": 79,
+      "animationName": "Bip01 R Calf",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Thigh",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        79
+      ]
+    },
+    {
+      "meshBone": 92,
+      "name": "Bip01 R Foot",
+      "meshParent": 91,
+      "link": 80,
+      "animationName": "Bip01 R Foot",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Calf",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        80
+      ]
+    },
+    {
+      "meshBone": 93,
+      "name": "Bip01 R Toe0",
+      "meshParent": 92,
+      "link": 81,
+      "animationName": "Bip01 R Toe0",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 R Foot",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        81
+      ]
+    },
+    {
+      "meshBone": 94,
+      "name": "Bip01 R Toe0Nub",
+      "meshParent": 93,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "Bip01 R Toe0",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 95,
+      "name": "Dummy01",
+      "meshParent": 2,
+      "link": 82,
+      "animationName": "Dummy01",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bip01 Pelvis",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        82
+      ]
+    },
+    {
+      "meshBone": 96,
+      "name": "Bone27",
+      "meshParent": 95,
+      "link": 83,
+      "animationName": "Bone27",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Dummy01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        83
+      ]
+    },
+    {
+      "meshBone": 97,
+      "name": "Bone16",
+      "meshParent": 95,
+      "link": 84,
+      "animationName": "Bone16",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Dummy01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        84
+      ]
+    },
+    {
+      "meshBone": 98,
+      "name": "Bone17",
+      "meshParent": 97,
+      "link": 85,
+      "animationName": "Bone17",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone16",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        85
+      ]
+    },
+    {
+      "meshBone": 99,
+      "name": "Bone18",
+      "meshParent": 98,
+      "link": 86,
+      "animationName": "Bone18",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone17",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        86
+      ]
+    },
+    {
+      "meshBone": 100,
+      "name": "Bone19",
+      "meshParent": 99,
+      "link": 87,
+      "animationName": "Bone19",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone18",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        87
+      ]
+    },
+    {
+      "meshBone": 101,
+      "name": "Bone26",
+      "meshParent": 95,
+      "link": 88,
+      "animationName": "Bone26",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Dummy01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        88
+      ]
+    },
+    {
+      "meshBone": 102,
+      "name": "Bone20",
+      "meshParent": 95,
+      "link": 89,
+      "animationName": "Bone20",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Dummy01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        89
+      ]
+    },
+    {
+      "meshBone": 103,
+      "name": "Bone21",
+      "meshParent": 102,
+      "link": 90,
+      "animationName": "Bone21",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone20",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        90
+      ]
+    },
+    {
+      "meshBone": 104,
+      "name": "Bone22",
+      "meshParent": 103,
+      "link": 91,
+      "animationName": "Bone22",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone21",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        91
+      ]
+    },
+    {
+      "meshBone": 105,
+      "name": "Bone23",
+      "meshParent": 104,
+      "link": 92,
+      "animationName": "Bone23",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone22",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        92
+      ]
+    },
+    {
+      "meshBone": 106,
+      "name": "Bone28",
+      "meshParent": 95,
+      "link": 93,
+      "animationName": "Bone28",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Dummy01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        93
+      ]
+    },
+    {
+      "meshBone": 107,
+      "name": "Bone29",
+      "meshParent": 106,
+      "link": 94,
+      "animationName": "Bone29",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone28",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        94
+      ]
+    },
+    {
+      "meshBone": 108,
+      "name": "Bone05",
+      "meshParent": 95,
+      "link": 95,
+      "animationName": "Bone05",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Dummy01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        95
+      ]
+    },
+    {
+      "meshBone": 109,
+      "name": "Bone06",
+      "meshParent": 108,
+      "link": 96,
+      "animationName": "Bone06",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone05",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        96
+      ]
+    },
+    {
+      "meshBone": 110,
+      "name": "Bone25",
+      "meshParent": 109,
+      "link": 97,
+      "animationName": "Bone25",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone06",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        97
+      ]
+    },
+    {
+      "meshBone": 111,
+      "name": "Bone08",
+      "meshParent": 110,
+      "link": 98,
+      "animationName": "Bone08",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone25",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        98
+      ]
+    },
+    {
+      "meshBone": 112,
+      "name": "Bone33",
+      "meshParent": 95,
+      "link": 99,
+      "animationName": "Bone33",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Dummy01",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        99
+      ]
+    },
+    {
+      "meshBone": 113,
+      "name": "Bone34",
+      "meshParent": 112,
+      "link": 100,
+      "animationName": "Bone34",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone33",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        100
+      ]
+    },
+    {
+      "meshBone": 114,
+      "name": "Bone35",
+      "meshParent": 113,
+      "link": 101,
+      "animationName": "Bone35",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone34",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        101
+      ]
+    },
+    {
+      "meshBone": 115,
+      "name": "Bone07",
+      "meshParent": 114,
+      "link": 102,
+      "animationName": "Bone07",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Bone35",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        102
+      ]
+    },
+    {
+      "meshBone": 116,
+      "name": "MFX_001",
+      "meshParent": 0,
+      "link": 103,
+      "animationName": "MFX_001",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Mommy",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        103
+      ]
+    },
+    {
+      "meshBone": 117,
+      "name": "MFX_002",
+      "meshParent": 0,
+      "link": 104,
+      "animationName": "MFX_002",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Mommy",
+      "meshParentName": "Mommy",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        104
+      ]
+    }
+  ]
+}

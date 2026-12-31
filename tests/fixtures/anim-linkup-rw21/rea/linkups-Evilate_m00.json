@@ -1,0 +1,49 @@
+{
+  "mesh": "LineageMonsters3.Evilate_m00",
+  "npc": 29048,
+  "package": [
+    123,
+    31
+  ],
+  "animation": "LineageMonsters3.Evilate_anim",
+  "meshBones": 2,
+  "animationBones": 1,
+  "links": [
+    -1,
+    -1
+  ],
+  "unlinkedMeshBones": [
+    0,
+    1
+  ],
+  "liveArrayEqual": true,
+  "note": "links is the int array at instance +0x144, entry +0xc, read from the client. The same array comes out of the package files with the rule in q1.",
+  "bones": [
+    {
+      "meshBone": 0,
+      "name": "evilate_dummy",
+      "meshParent": 0,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "evilate_dummy",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    },
+    {
+      "meshBone": 1,
+      "name": "Evilate_Mesh",
+      "meshParent": 0,
+      "link": -1,
+      "animationName": null,
+      "animationFlags": null,
+      "animationParent": null,
+      "animationParentName": null,
+      "meshParentName": "evilate_dummy",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": []
+    }
+  ]
+}

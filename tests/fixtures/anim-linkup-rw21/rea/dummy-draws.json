@@ -1,0 +1,260 @@
+{
+  "organ_dummy": {
+    "mesh": "LineageMonsters3.Organ_Dummy_m00",
+    "npc": 29052,
+    "setTexes": [
+      {
+        "call": "SetTexes",
+        "pawn": "Organ_Dummy0",
+        "slot": 9,
+        "name": "None",
+        "nameIndex": 0,
+        "third": 0
+      }
+    ],
+    "materialLookupsForThePawn": 0,
+    "skins298": [],
+    "meshTextures78": [
+      null
+    ],
+    "bHiddenBits2e4": "0xb2c20",
+    "drawCalls": [
+      {
+        "call": "DrawSection",
+        "alpha": 1,
+        "kind": 0
+      },
+      {
+        "call": "GetMaterial returned",
+        "material": null
+      },
+      {
+        "call": "GetMaterial returned",
+        "material": null
+      },
+      {
+        "call": "SetMaterial (+0x44)",
+        "material": null
+      },
+      {
+        "call": "DrawPrimitive (+0xb4)",
+        "triangles": 2,
+        "minVertex": 0,
+        "maxVertex": 3
+      },
+      {
+        "call": "IDirect3DDevice9::DrawIndexedPrimitive",
+        "primitives": 2,
+        "alphaBlend": 0,
+        "srcBlend": 2,
+        "destBlend": 1,
+        "alphaTest": 0,
+        "alphaRef": 0,
+        "colorWrite": 15,
+        "zEnable": 1,
+        "result": 0
+      },
+      {
+        "call": "DrawSection",
+        "alpha": 1,
+        "kind": 0
+      },
+      {
+        "call": "GetMaterial returned",
+        "material": null
+      },
+      {
+        "call": "GetMaterial returned",
+        "material": null
+      },
+      {
+        "call": "SetMaterial (+0x44)",
+        "material": null
+      },
+      {
+        "call": "DrawPrimitive (+0xb4)",
+        "triangles": 2,
+        "minVertex": 0,
+        "maxVertex": 3
+      },
+      {
+        "call": "IDirect3DDevice9::DrawIndexedPrimitive",
+        "primitives": 2,
+        "alphaBlend": 0,
+        "srcBlend": 2,
+        "destBlend": 1,
+        "alphaTest": 0,
+        "alphaRef": 0,
+        "colorWrite": 15,
+        "zEnable": 1,
+        "result": 0
+      }
+    ],
+    "nullMaterialFallback": "Texture Engine.DefaultTexture",
+    "stage0Texture": {
+      "format": 21,
+      "width": 16,
+      "height": 16
+    },
+    "pawnLocation": [
+      10796,
+      95154,
+      -3429.636474609375
+    ],
+    "collisionHeight": 23,
+    "feetZ": -3452.636474609375,
+    "quadWorldVertices": [
+      [
+        10851.165077209473,
+        95092.49605178833,
+        -3498.0972290039062
+      ],
+      [
+        10741.855628967285,
+        95092.49605178833,
+        -3498.0972290039062
+      ],
+      [
+        10851.165077209473,
+        95215.46918106079,
+        -3498.0972290039062
+      ],
+      [
+        10741.855628967285,
+        95215.46918106079,
+        -3498.0972290039062
+      ]
+    ],
+    "quadBelowFeet": 45.46075439453125,
+    "lod": 0
+  },
+  "follower_dummy": {
+    "mesh": "LineageMonsters3.Follower_Dummy_m00",
+    "npc": 29053,
+    "setTexes": [
+      {
+        "call": "SetTexes",
+        "pawn": "Follower_Dummy0",
+        "slot": 9,
+        "name": "None",
+        "nameIndex": 0,
+        "third": 0
+      }
+    ],
+    "materialLookupsForThePawn": 0,
+    "skins298": [],
+    "meshTextures78": [
+      null
+    ],
+    "bHiddenBits2e4": "0xb2c20",
+    "drawCalls": [
+      {
+        "call": "DrawSection",
+        "alpha": 1,
+        "kind": 0
+      },
+      {
+        "call": "GetMaterial returned",
+        "material": null
+      },
+      {
+        "call": "GetMaterial returned",
+        "material": null
+      },
+      {
+        "call": "SetMaterial (+0x44)",
+        "material": null
+      },
+      {
+        "call": "DrawPrimitive (+0xb4)",
+        "triangles": 2,
+        "minVertex": 0,
+        "maxVertex": 3
+      },
+      {
+        "call": "IDirect3DDevice9::DrawIndexedPrimitive",
+        "primitives": 2,
+        "alphaBlend": 0,
+        "srcBlend": 2,
+        "destBlend": 1,
+        "alphaTest": 0,
+        "alphaRef": 0,
+        "colorWrite": 15,
+        "zEnable": 1,
+        "result": 0
+      },
+      {
+        "call": "DrawSection",
+        "alpha": 1,
+        "kind": 0
+      },
+      {
+        "call": "GetMaterial returned",
+        "material": null
+      },
+      {
+        "call": "GetMaterial returned",
+        "material": null
+      },
+      {
+        "call": "SetMaterial (+0x44)",
+        "material": null
+      },
+      {
+        "call": "DrawPrimitive (+0xb4)",
+        "triangles": 2,
+        "minVertex": 0,
+        "maxVertex": 3
+      },
+      {
+        "call": "IDirect3DDevice9::DrawIndexedPrimitive",
+        "primitives": 2,
+        "alphaBlend": 0,
+        "srcBlend": 2,
+        "destBlend": 1,
+        "alphaTest": 0,
+        "alphaRef": 0,
+        "colorWrite": 15,
+        "zEnable": 1,
+        "result": 0
+      }
+    ],
+    "nullMaterialFallback": "Texture Engine.DefaultTexture",
+    "stage0Texture": {
+      "format": 21,
+      "width": 16,
+      "height": 16
+    },
+    "pawnLocation": [
+      10836,
+      95154,
+      -3429.636474609375
+    ],
+    "collisionHeight": 23,
+    "feetZ": -3452.636474609375,
+    "quadWorldVertices": [
+      [
+        10912.364633170278,
+        95063.0468673706,
+        -3494.371414836627
+      ],
+      [
+        10755.719408445226,
+        95063.0468673706,
+        -3494.371414836627
+      ],
+      [
+        10912.364633170278,
+        95234.51525115967,
+        -3494.371414836627
+      ],
+      [
+        10755.719408445226,
+        95234.51525115967,
+        -3494.371414836627
+      ]
+    ],
+    "quadBelowFeet": 41.73494022725208,
+    "lod": 0
+  }
+}

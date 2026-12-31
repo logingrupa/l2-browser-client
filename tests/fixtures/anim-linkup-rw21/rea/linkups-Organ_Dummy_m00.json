@@ -1,0 +1,194 @@
+{
+  "mesh": "LineageMonsters3.Organ_Dummy_m00",
+  "npc": 29052,
+  "package": [
+    123,
+    31
+  ],
+  "animation": "LineageMonsters3.Organ_Dummy_anim",
+  "meshBones": 11,
+  "animationBones": 11,
+  "links": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "unlinkedMeshBones": [],
+  "liveArrayEqual": true,
+  "note": "links is the int array at instance +0x144, entry +0xc, read from the client. The same array comes out of the package files with the rule in q1.",
+  "bones": [
+    {
+      "meshBone": 0,
+      "name": "Organ_Dummy_Main",
+      "meshParent": 0,
+      "link": 0,
+      "animationName": "Organ_Dummy_Main",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        0
+      ]
+    },
+    {
+      "meshBone": 1,
+      "name": "Plane01",
+      "meshParent": 0,
+      "link": 1,
+      "animationName": "Plane01",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        1
+      ]
+    },
+    {
+      "meshBone": 2,
+      "name": "Organ_Dummy07",
+      "meshParent": 0,
+      "link": 2,
+      "animationName": "Organ_Dummy07",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        2
+      ]
+    },
+    {
+      "meshBone": 3,
+      "name": "Organ_Dummy06",
+      "meshParent": 0,
+      "link": 3,
+      "animationName": "Organ_Dummy06",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        3
+      ]
+    },
+    {
+      "meshBone": 4,
+      "name": "Organ_Dummy08",
+      "meshParent": 0,
+      "link": 4,
+      "animationName": "Organ_Dummy08",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        4
+      ]
+    },
+    {
+      "meshBone": 5,
+      "name": "Organ_Dummy02",
+      "meshParent": 0,
+      "link": 5,
+      "animationName": "Organ_Dummy02",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        5
+      ]
+    },
+    {
+      "meshBone": 6,
+      "name": "Organ_Dummy09",
+      "meshParent": 0,
+      "link": 6,
+      "animationName": "Organ_Dummy09",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        6
+      ]
+    },
+    {
+      "meshBone": 7,
+      "name": "Organ_Dummy04",
+      "meshParent": 0,
+      "link": 7,
+      "animationName": "Organ_Dummy04",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        7
+      ]
+    },
+    {
+      "meshBone": 8,
+      "name": "Organ_Dummy05",
+      "meshParent": 0,
+      "link": 8,
+      "animationName": "Organ_Dummy05",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        8
+      ]
+    },
+    {
+      "meshBone": 9,
+      "name": "Organ_Dummy03",
+      "meshParent": 0,
+      "link": 9,
+      "animationName": "Organ_Dummy03",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        9
+      ]
+    },
+    {
+      "meshBone": 10,
+      "name": "Organ_Dummy01",
+      "meshParent": 0,
+      "link": 10,
+      "animationName": "Organ_Dummy01",
+      "animationFlags": 0,
+      "animationParent": 0,
+      "animationParentName": "Organ_Dummy_Main",
+      "meshParentName": "Organ_Dummy_Main",
+      "nameDiffersInCase": false,
+      "animationBonesWithThisName": [
+        10
+      ]
+    }
+  ]
+}

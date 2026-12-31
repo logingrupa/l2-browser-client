@@ -321,7 +321,7 @@ class NativeMonsterOracleTests(unittest.TestCase):
             return [struct.unpack_from('<' + 'f' * width, document.binary, offset + key * width * 4) for key in range(accessor['count'])]
         for clip, sequence, metadata, motion in zip(document.data['animations'], self.animation['sequences'], self.animation['motionMetadata'], self.motions):
             self.assertEqual(clip['extras']['nativeDurationSeconds'], sequence['numFrames'] / sequence['rate'])
-            for entry in report['boneMapping']:
+            for entry in (entry for entry in report['boneMapping'] if entry['animationIndex'] is not None):
                 mesh_bone, source_bone = entry['meshIndex'], entry['animationIndex']
                 track = motion['tracks'][source_bone]
                 for path, field, width in [('translation', 'translations', 3), ('rotation', 'rotations', 4)]:
@@ -364,7 +364,7 @@ class NativeMonsterOracleTests(unittest.TestCase):
         native_vector = (13.25, -8.5, 31.75)
         gltf_vector = tuple(native_vector[index] * .01 for index in order)
         for clip, motion in zip(document.data['animations'], self.motions):
-            for entry in report['boneMapping']:
+            for entry in (entry for entry in report['boneMapping'] if entry['animationIndex'] is not None):
                 mesh_bone = entry['meshIndex']
                 channel = next(channel for channel in clip['channels'] if channel['target'] == {'node': joints[mesh_bone], 'path': 'rotation'})
                 accessor = document.data['accessors'][clip['samplers'][channel['sampler']]['output']]
