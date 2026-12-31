@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from native_effect_recipe import pe32_file_section_reader
 from native_load_site_values import (LoadSiteValueError, engine_library_reader, fpu_literal_load_site_value, fpu_store_after_literal_load,
-                                     replay_holds_address, replayed_byte_ranges, replayed_bytes, replayed_conditions_reaching)
+                                     replay_holds_address, replayed_byte_ranges, replayed_bytes, replayed_condition_routes_reaching)
 from reference_client_guard import ENGINE_LIBRARY_RELATIVE_PATH, require_reference_client
 from reference_client_lock_fixture import lock_client_as_reference_root
 
@@ -68,6 +68,7 @@ def replay_claim_of(image, addressed_lengths, file_sha256=SYNTHETIC_ENGINE_SHA25
 
 
 FULL_REPLAY = ((FLOAT_LOAD_SITE, 0x30, 'instruction'), (FLOAT_LITERAL_ADDRESS, 4, 'literal'), (DOUBLE_LITERAL_ADDRESS, 8, 'literal'))
+CONDITION_WALK_REPLAY = ((UNRELATED_INSTRUCTION_SITE, 6, 'instruction'), (CONDITION_SITE, 0x0a, 'instruction'))
 
 
 class LoadSiteValueTests(unittest.TestCase):
@@ -114,15 +115,18 @@ class LoadSiteValueTests(unittest.TestCase):
         with self.assertRaisesRegex(LoadSiteValueError, 'not an fld'):
             fpu_store_after_literal_load(self.read, self.replay_ranges, UNRELATED_INSTRUCTION_SITE)
 
-    def test_the_condition_walk_reads_only_replayed_client_bytes_and_stops_at_the_replay_edge(self):
+    def test_the_condition_walk_starts_at_a_replay_range_reads_only_replayed_client_bytes_and_stops_at_the_replay_edge(self):
         self.assertTrue(replay_holds_address(self.replay_ranges, CONDITION_SITE))
         self.assertFalse(replay_holds_address(self.replay_ranges, FLOAT_LOAD_SITE + 0x30))
-        self.assertEqual(replayed_conditions_reaching(self.read, self.replay_ranges, CONDITION_SITE, CONDITION_SITE + 0x0a),
-                         [{'predicate': 'byte [edi+0x35] == 2', 'holds': True, 'jumpSites': ['0x1000103a']}])
-        with self.assertRaisesRegex(LoadSiteValueError, '0 decoded paths lead from 0x10001036 to 0x1000103f'):
-            replayed_conditions_reaching(self.read, self.replay_ranges, CONDITION_SITE, CONDITION_SITE + 0x09)
+        walk_ranges = replayed_byte_ranges(replay_claim_of(self.image, FULL_REPLAY + CONDITION_WALK_REPLAY), SYNTHETIC_ENGINE_SHA256)
+        self.assertEqual(replayed_condition_routes_reaching(self.read, walk_ranges, CONDITION_SITE, CONDITION_SITE + 0x0a),
+                         [[{'predicate': 'byte [edi+0x35] == 2', 'holds': True, 'jumpSites': ['0x1000103a']}]])
+        with self.assertRaisesRegex(LoadSiteValueError, 'no decoded path leads from 0x10001036 to 0x1000103f'):
+            replayed_condition_routes_reaching(self.read, walk_ranges, CONDITION_SITE, CONDITION_SITE + 0x09)
         with self.assertRaisesRegex(LoadSiteValueError, '0x10001033 holds 90, an instruction form'):
-            replayed_conditions_reaching(self.read, self.replay_ranges, UNRELATED_INSTRUCTION_SITE, CONDITION_SITE)
+            replayed_condition_routes_reaching(self.read, walk_ranges, UNRELATED_INSTRUCTION_SITE, CONDITION_SITE)
+        with self.assertRaisesRegex(LoadSiteValueError, '^0x10001036 starts no REA replay range$'):
+            replayed_condition_routes_reaching(self.read, self.replay_ranges, CONDITION_SITE, CONDITION_SITE + 0x0a)
 
     def test_replay_ranges_keep_only_addressed_entries_of_the_named_file(self):
         claim = replay_claim_of(self.image, FULL_REPLAY)

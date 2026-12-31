@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from native_assets_lib.class_default_float32 import UE_ZERO_PROVENANCE, float32_value
-from native_assets_lib.class_defaults import read_class_defaults_with_provenance, read_class_field_declarations
+from native_assets_lib.class_default_float32 import float32_value
+from native_assets_lib.class_defaults import UE_ZERO_PROVENANCE, read_class_defaults_with_provenance, read_class_field_declarations
 from native_assets_lib.object_property_values import object_values
 from native_catalog.ue2 import FormatError
 

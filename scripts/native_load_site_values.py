@@ -2,7 +2,7 @@ import hashlib
 import math
 import struct
 
-from native_branch_conditions import BranchConditionError, conditions_reaching, register_memory_text
+from native_branch_conditions import BranchConditionError, condition_routes_reaching
 from native_catalog.ue2 import FormatError
 from native_effect_recipe import pe32_file_section_reader
 from native_x86_instructions import X86InstructionError, decode_instruction, hex_address
@@ -102,12 +102,19 @@ def fpu_store_after_literal_load(read_virtual_address, replay_ranges, load_site_
         raise LoadSiteValueError(f'the {load_instruction.literal_type} loaded at {hex_address(load_instruction.va)} is not stored by an fstp '
                                  f'of the same width; {hex_address(instruction.va)} holds {instruction.instruction_bytes.hex()}')
     return {'va': hex_address(instruction.va), 'instructionBytes': instruction.instruction_bytes.hex(),
-            'operand': register_memory_text(instruction.memory), 'displacement': f'0x{instruction.memory.displacement:x}'}
+            'operand': instruction.memory.text(), 'displacement': f'0x{instruction.memory.displacement:x}'}
 
 
-def replayed_conditions_reaching(read_virtual_address, replay_ranges, start_address, end_address):
+def require_replay_range_start(replay_ranges, virtual_address):
+    if virtual_address not in {start for start, _ in replay_ranges}:
+        raise LoadSiteValueError(f'{hex_address(virtual_address)} starts no REA replay range')
+    return virtual_address
+
+
+def replayed_condition_routes_reaching(read_virtual_address, replay_ranges, start_address, end_address):
     try:
-        return conditions_reaching(replay_checked_reader(read_virtual_address, replay_ranges),
-                                   lambda virtual_address: replay_holds_address(replay_ranges, virtual_address), start_address, end_address)
+        return condition_routes_reaching(replay_checked_reader(read_virtual_address, replay_ranges),
+                                         lambda virtual_address: replay_holds_address(replay_ranges, virtual_address),
+                                         require_replay_range_start(replay_ranges, start_address), end_address)
     except (BranchConditionError, X86InstructionError) as error:
         raise LoadSiteValueError(str(error)) from error

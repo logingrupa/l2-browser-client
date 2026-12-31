@@ -1,7 +1,6 @@
 import math
 import struct
 
-UE_ZERO_PROVENANCE = 'ue-zero'
 FLOAT32_FORMAT = '<f'
 
 

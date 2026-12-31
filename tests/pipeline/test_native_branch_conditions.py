@@ -5,7 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from native_branch_conditions import BranchConditionError, conditions_reaching
+from native_branch_conditions import BranchConditionError, condition_routes_reaching
 
 CODE_ADDRESS = 0x10002000
 FLAGS = 'dword [dword [ebp+0x6c]+0x634]'
@@ -19,11 +19,16 @@ def walk(code_hex, end_offset):
 
     def holds_address(virtual_address):
         return CODE_ADDRESS <= virtual_address < CODE_ADDRESS + len(code)
-    return conditions_reaching(read_bytes, holds_address, CODE_ADDRESS, CODE_ADDRESS + end_offset)
+    return condition_routes_reaching(read_bytes, holds_address, CODE_ADDRESS, CODE_ADDRESS + end_offset)
 
 
-def predicates(conditions):
-    return [(condition['predicate'], condition['holds']) for condition in conditions]
+def predicates_of_routes(routes):
+    return [[(condition['predicate'], condition['holds']) for condition in route] for route in routes]
+
+
+def predicates(routes):
+    [route] = predicates_of_routes(routes)
+    return route
 
 
 FLAG_BLOCK = '8b5d6c' '8b8b34060000' 'f6c108' '747f' '8bc1' 'c1e802' '83e001' '7402' 'eb7f'
@@ -38,18 +43,37 @@ class BranchConditionWalkTests(unittest.TestCase):
         code = '83b82c06000007' '7402' 'eb7f'
         self.assertEqual(predicates(walk(code, 0x0b)), [('dword [eax+0x62c] == 7', True)])
         self.assertEqual(predicates(walk(code, 0x09)), [('dword [eax+0x62c] == 7', False)])
-        self.assertEqual(walk(code, 0x09)[0]['jumpSites'], ['0x10002007'])
+        self.assertEqual(walk(code, 0x09)[0][0]['jumpSites'], ['0x10002007'])
 
     def test_a_branch_that_contradicts_an_earlier_test_of_the_same_load_is_not_a_path(self):
         code = '8b4d6c' 'f6c104' '7403' 'eb7f' '90' 'f6c104' '7502' 'eb00'
         self.assertEqual(predicates(walk(code, 0x12)), [('dword [ebp+0x6c] & 0x4', False)])
-        self.assertEqual(walk(code, 0x12)[0]['jumpSites'], ['0x10002006', '0x1000200e'])
+        self.assertEqual(walk(code, 0x12)[0][0]['jumpSites'], ['0x10002006', '0x1000200e'])
 
-    def test_two_paths_to_the_end_and_none_are_refused(self):
-        with self.assertRaisesRegex(BranchConditionError, '2 decoded paths lead from 0x10002000 to 0x10002006, not one'):
-            walk('837d6c007400', 0x06)
-        with self.assertRaisesRegex(BranchConditionError, '0 decoded paths'):
+    def test_every_path_to_the_end_is_its_own_route_and_no_path_is_refused(self):
+        self.assertEqual(predicates_of_routes(walk('837d6c007400', 0x06)), [[('dword [ebp+0x6c] == 0', False)],
+                                                                           [('dword [ebp+0x6c] == 0', True)]])
+        with self.assertRaisesRegex(BranchConditionError, '^no decoded path leads from 0x10002000 to 0x10002006$'):
             walk('837d6c00eb10', 0x06)
+
+    def test_a_register_compare_names_a_register_set_before_the_replay_as_an_unknown_and_an_immediate_load_by_its_value(self):
+        code = 'b901000000' '3bc1' '7570' '8b456c' '3bc7' '740b' '83b82c06000007' '7402' 'eb7f'
+        kind, attacker = 'eax-set-before-replay == 1', 'dword [ebp+0x6c] == edi-set-before-replay'
+        action = 'dword [dword [ebp+0x6c]+0x62c] == 7'
+        self.assertEqual(predicates(walk(code, 0x19)), [(kind, True), (attacker, False), (action, False)])
+        self.assertEqual(predicates_of_routes(walk(code, 0x1b)),
+                         [[(kind, True), (attacker, False), (action, True)], [(kind, True), (attacker, True)]])
+
+    def test_a_compare_of_a_masked_flag_and_a_memory_read_through_an_immediate_are_refused(self):
+        with self.assertRaisesRegex(BranchConditionError, '0x10002006 compares eax, which holds a shifted or masked flag value'):
+            walk('c1e802' '83e001' '3bc1' '7400', 0x0a)
+        with self.assertRaisesRegex(BranchConditionError, '0x10002005 addresses memory through eax, which holds no loaded address'):
+            walk('b801000000' '83b82c06000007' '7400', 0x0e)
+
+    def test_a_path_that_needs_one_read_both_to_hold_and_not_to_hold_is_refused(self):
+        code = '8b4d6c' 'f6c104' '7470' '8b4d6c' 'f6c104' '7402' 'eb00'
+        with self.assertRaisesRegex(BranchConditionError, 'the path needs dword \\[ebp\\+0x6c\\] & 0x4 both to hold and not to hold'):
+            walk(code, 0x12)
 
     def test_a_branch_on_flags_no_decoded_test_set_and_a_mask_of_two_bits_are_refused(self):
         with self.assertRaisesRegex(BranchConditionError, 'branches on flags no decoded compare or test set'):

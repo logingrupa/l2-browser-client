@@ -6,9 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 from actors import projectile_class_default_recipe, skill_agent_flying_time
-from native_assets_lib import class_default_float32
-from native_assets_lib.class_default_float32 import UE_ZERO_PROVENANCE, Float32ValueError, float32_value
-from native_assets_lib.class_defaults import CLASS_DEFAULT_PROVENANCES
+from native_assets_lib import class_default_float32, class_defaults
+from native_assets_lib.class_default_float32 import Float32ValueError, float32_value
 
 
 class ClassDefaultFloat32Tests(unittest.TestCase):
@@ -25,13 +24,15 @@ class ClassDefaultFloat32Tests(unittest.TestCase):
             with self.assertRaisesRegex(Float32ValueError, f'^Synthetic.Field is not a number: {value!r}$'):
                 float32_value(value, 'Synthetic.Field')
 
-    def test_the_ue_zero_provenance_is_the_one_the_class_default_reader_serves(self):
-        self.assertIn(UE_ZERO_PROVENANCE, CLASS_DEFAULT_PROVENANCES)
+    def test_the_float32_module_only_validates_numbers_and_leaves_the_provenance_names_to_the_class_default_reader(self):
+        self.assertFalse(hasattr(class_default_float32, 'UE_ZERO_PROVENANCE'))
+        self.assertEqual(class_defaults.CLASS_DEFAULT_PROVENANCES,
+                         (class_defaults.AUTHORED_PROVENANCE, class_defaults.CLASS_DEFAULT_PROVENANCE, class_defaults.UE_ZERO_PROVENANCE))
 
-    def test_the_projectile_recipe_and_the_skill_agent_reader_share_the_one_guard_and_the_one_provenance(self):
+    def test_the_projectile_recipe_and_the_skill_agent_reader_share_the_one_guard_and_the_class_default_reader_provenance(self):
         for module in (projectile_class_default_recipe, skill_agent_flying_time):
             self.assertIs(module.float32_value, class_default_float32.float32_value)
-            self.assertIs(module.UE_ZERO_PROVENANCE, class_default_float32.UE_ZERO_PROVENANCE)
+            self.assertIs(module.UE_ZERO_PROVENANCE, class_defaults.UE_ZERO_PROVENANCE)
 
 
 if __name__ == '__main__':

@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from actors import projectile_stick_lifetime_cases
+from unittest import mock
+
+from actors import projectile_stick_lifetime_cases, projectile_stick_lifetime_recipe
 from actors.projectile_stick_lifetime_recipe import (PROJECTILE_STICK_LIFETIMES_RELATIVE_PATH, ProjectileStickLifetimeError,
                                                      projectile_stick_lifetime_document, projectile_stick_lifetime_payload)
 from actors.projectile_values_answer import PROJECTILE_VALUES_ANSWER_SHA256, PROJECTILE_VALUES_MANIFEST_SHA256, projectile_values_claim
@@ -29,17 +31,29 @@ LOAD_AND_STORE_SITES_BY_CASE = {'bow-hit': ('0x10627b38', '0x10627b41'), 'throw-
                                 'shield-block': ('0x106280de', '0x106280e4'), 'shield-block-critical': ('0x10628100', '0x10628106'),
                                 'shield-block-soulshot': ('0x10627ead', '0x10627eb3')}
 FLAGS = 'dword [dword [ebp+0x6c]+0x634]'
-CONDITIONS_BY_CASE = {
-    'bow-hit': [('attacker-action-is-throw', 'dword [eax+0x62c] == 7', False)],
-    'throw-hit': [('attacker-action-is-throw', 'dword [eax+0x62c] == 7', True),
-                  ('projectile-draw-type-is-mesh', 'byte [dword [ebp+0x70]+0x35] == 2', True)],
-    'shield-block': [('attacker-absent', 'dword [ebp+0x6c] == 0', False), ('soulshot', f'{FLAGS} & 0x8', False),
-                     ('shield', f'{FLAGS} & 0x4', True), ('critical', f'{FLAGS} & 0x2', False)],
-    'shield-block-critical': [('attacker-absent', 'dword [ebp+0x6c] == 0', False), ('soulshot', f'{FLAGS} & 0x8', False),
-                              ('shield', f'{FLAGS} & 0x4', True), ('critical', f'{FLAGS} & 0x2', True)],
-    'shield-block-soulshot': [('attacker-absent', 'dword [ebp+0x6c] == 0', False), ('soulshot', f'{FLAGS} & 0x8', True),
-                              ('shield', f'{FLAGS} & 0x4', True)],
+KIND_IS_ONE = ('eax-set-before-replay-is-one', 'eax-set-before-replay == 1', True)
+ATTACKER_PRESENT = ('attacker-equals-edi-set-before-replay', 'dword [ebp+0x6c] == edi-set-before-replay', False)
+ATTACKER_EQUALS_EDI = ('attacker-equals-edi-set-before-replay', 'dword [ebp+0x6c] == edi-set-before-replay', True)
+ATTACKER_ACTION_PREDICATE = 'dword [dword [ebp+0x6c]+0x62c] == 7'
+DRAW_TYPE_IS_MESH = ('projectile-draw-type-is-mesh', 'byte [dword [ebp+0x70]+0x35] == 2', True)
+ATTACKER_NOT_ABSENT = ('attacker-absent', 'dword [ebp+0x6c] == 0', False)
+CONDITION_ROUTES_BY_CASE = {
+    'bow-hit': [('For every attacker whose action is not 7, so for the bow.',
+                 [KIND_IS_ONE, ATTACKER_PRESENT, ('attacker-action-is-throw', ATTACKER_ACTION_PREDICATE, False)])],
+    'throw-hit': [("If the attacker's action is 7 (throw)",
+                   [KIND_IS_ONE, ATTACKER_PRESENT, ('attacker-action-is-throw', ATTACKER_ACTION_PREDICATE, True), DRAW_TYPE_IS_MESH]),
+                  ('or there is no attacker', [KIND_IS_ONE, ATTACKER_EQUALS_EDI, DRAW_TYPE_IS_MESH])],
+    'shield-block': [('if f & 4 and not f & 2: projectile.LifeSpan = 0.1',
+                      [ATTACKER_NOT_ABSENT, ('soulshot', f'{FLAGS} & 0x8', False), ('shield', f'{FLAGS} & 0x4', True),
+                       ('critical', f'{FLAGS} & 0x2', False)])],
+    'shield-block-critical': [('if f & 4 and f & 2: projectile.LifeSpan = 0.1',
+                               [ATTACKER_NOT_ABSENT, ('soulshot', f'{FLAGS} & 0x8', False), ('shield', f'{FLAGS} & 0x4', True),
+                                ('critical', f'{FLAGS} & 0x2', True)])],
+    'shield-block-soulshot': [('if f & 8: if f & 4: projectile.LifeSpan = 0.01',
+                               [ATTACKER_NOT_ABSENT, ('soulshot', f'{FLAGS} & 0x8', True), ('shield', f'{FLAGS} & 0x4', True)])],
 }
+ATTACKER_COMPARE_REGISTER_ADDRESS = 0x10627b2c
+COMPARE_EAX_WITH_ECX_OPERAND_BYTE = 0xc1
 
 
 def replay_read(payload):
@@ -69,6 +83,16 @@ def document_of(payload, read=None):
     return projectile_stick_lifetime_document(delivery_of(payload), read or replay_read(payload), REA_ENGINE_SHA256)
 
 
+def served_routes(case):
+    return [(route['reaSentence'], [(condition['name'], condition['predicate'], condition['holds']) for condition in route['conditions']])
+            for route in case['conditionRoutes']]
+
+
+def cases_without_route(case_name, route_sentence):
+    return tuple({**case, 'conditionRoutes': tuple(route for route in case['conditionRoutes'] if route['reaSentence'] != route_sentence)}
+                 if case['case'] == case_name else case for case in projectile_stick_lifetime_cases.STICK_LIFETIME_CASES)
+
+
 class StickLifetimeDocumentTests(unittest.TestCase):
     def test_each_case_serves_the_literal_its_load_site_reads_and_the_fstp_that_stores_it_into_one_field(self):
         document = projectile_stick_lifetime_document(pinned_fixture_delivery(), replay_read(answer_payload()), REA_ENGINE_SHA256)
@@ -80,16 +104,31 @@ class StickLifetimeDocumentTests(unittest.TestCase):
         self.assertEqual(document['writtenField'], {'displacement': '0xe8'})
         self.assertEqual(document['engine'], {'path': 'system/Engine.dll', 'sha256': REA_ENGINE_SHA256})
 
-    def test_each_case_serves_the_branch_conditions_decoded_on_its_one_path_with_the_attacker_flag_bits(self):
+    def test_each_case_serves_every_decoded_route_from_the_start_of_the_replay_with_its_rea_sentence(self):
         document = document_of(answer_payload())
-        self.assertEqual({case['case']: [(condition['name'], condition['predicate'], condition['holds']) for condition in case['conditions']]
-                          for case in document['cases']}, CONDITIONS_BY_CASE)
+        self.assertEqual({case['case']: served_routes(case) for case in document['cases']}, CONDITION_ROUTES_BY_CASE)
+        self.assertEqual({case['case']: case['conditionWalkStart'] for case in document['cases']},
+                         {'bow-hit': '0x10627b18', 'throw-hit': '0x10627b18', 'shield-block': '0x10627e8c', 'shield-block-critical': '0x10627e8c',
+                          'shield-block-soulshot': '0x10627e8c'})
         critical = next(case for case in document['cases'] if case['case'] == 'shield-block-critical')
-        self.assertEqual([condition['jumpSites'] for condition in critical['conditions']],
+        self.assertEqual([condition['jumpSites'] for condition in critical['conditionRoutes'][0]['conditions']],
                          [['0x10627e90'], ['0x10627ea2'], ['0x106280d7', '0x106280f1'], ['0x106280dc', '0x106280fa']])
-        self.assertEqual({condition['name'] for case in document['cases'] for condition in case['conditions']},
-                         {'attacker-action-is-throw', 'projectile-draw-type-is-mesh', 'attacker-absent', 'soulshot', 'shield', 'critical'})
+        throw = next(case for case in document['cases'] if case['case'] == 'throw-hit')
+        self.assertEqual([[condition['jumpSites'] for condition in route['conditions']] for route in throw['conditionRoutes']],
+                         [[['0x10627b1f'], ['0x10627b2d'], ['0x10627b36'], ['0x10627b50']], [['0x10627b1f'], ['0x10627b2d'], ['0x10627b50']]])
         self.assertNotIn('miss', json.dumps({key: value for key, value in document.items() if key != 'verification'}))
+
+    def test_a_decoded_route_the_case_does_not_name_and_a_route_sentence_the_claim_lacks_are_refused(self):
+        with mock.patch.object(projectile_stick_lifetime_recipe, 'STICK_LIFETIME_CASES', cases_without_route('throw-hit', 'or there is no attacker')):
+            with self.assertRaisesRegex(ProjectileStickLifetimeError, "^throw-hit is reached when .*'dword \\[ebp\\+0x6c\\] == "
+                                                                      "edi-set-before-replay': True"):
+                document_of(answer_payload())
+        with self.assertRaisesRegex(ProjectileStickLifetimeError, "holds no sentence 'or there is no attacker'"):
+            document_of(answer_without_sentence('or there is no attacker'))
+
+    def test_a_compare_of_the_attacker_with_the_register_the_replay_loads_with_one_is_refused_as_another_route(self):
+        with self.assertRaisesRegex(ProjectileStickLifetimeError, "^bow-hit is reached when .*'dword \\[ebp\\+0x6c\\] == 1': False"):
+            document_of(answer_with_replay_byte(ATTACKER_COMPARE_REGISTER_ADDRESS, COMPARE_EAX_WITH_ECX_OPERAND_BYTE))
 
     def test_names_without_replay_bytes_are_served_only_as_code_read_only_with_their_rea_sentence(self):
         document = document_of(answer_payload())

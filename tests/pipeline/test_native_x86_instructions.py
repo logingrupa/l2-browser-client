@@ -5,7 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from native_x86_instructions import MemoryOperand, X86InstructionError, decode_instruction
+from native_x86_instructions import MemoryOperand, X86InstructionError, decode_instruction, memory_operand_text
 
 CODE_ADDRESS = 0x10001000
 
@@ -34,6 +34,15 @@ class X86InstructionDecodeTests(unittest.TestCase):
         self.assertEqual(summary(decoded('897d34')), ('store-register', 'edi', None, MemoryOperand('ebp', 0x34, 4), None, None, None, 3))
         self.assertEqual(summary(decoded('8bc1')), ('copy-register', 'eax', 'ecx', None, None, None, None, 2))
 
+    def test_a_register_immediate_load_decodes_the_register_from_the_opcode_and_the_signed_dword(self):
+        self.assertEqual(summary(decoded('b901000000')), ('load-register-immediate', 'ecx', None, None, 1, None, None, 5))
+        self.assertEqual(summary(decoded('bfffffffff')), ('load-register-immediate', 'edi', None, None, -1, None, None, 5))
+
+    def test_both_register_compare_opcodes_name_the_first_and_the_second_operand_in_intel_order(self):
+        self.assertEqual(summary(decoded('3bc1')), ('compare-registers', 'eax', 'ecx', None, None, None, None, 2))
+        self.assertEqual(summary(decoded('3bc7')), ('compare-registers', 'eax', 'edi', None, None, None, None, 2))
+        self.assertEqual(summary(decoded('39c1')), ('compare-registers', 'ecx', 'eax', None, None, None, None, 2))
+
     def test_compares_tests_shifts_and_masks_decode_their_operands_and_immediates(self):
         self.assertEqual(summary(decoded('83b82c06000007')),
                          ('compare-memory-immediate', None, None, MemoryOperand('eax', 0x62c, 4), 7, None, None, 7))
@@ -60,8 +69,14 @@ class X86InstructionDecodeTests(unittest.TestCase):
         self.assertEqual((store.kind, store.memory, store.literal_type, store.next_va), ('fpu-store-and-pop', MemoryOperand('edi', 0xe8, 4),
                                                                                        'float32', CODE_ADDRESS + 6))
 
+    def test_a_memory_operand_and_a_wider_operand_share_the_one_text_form(self):
+        self.assertEqual(MemoryOperand('edi', 0xe8, 4).text(), 'dword [edi+0xe8]')
+        self.assertEqual(memory_operand_text(1, 'dword [ebp+0x70]', 0x35), 'byte [dword [ebp+0x70]+0x35]')
+        self.assertEqual(MemoryOperand('esi', 0x10, 8).text(), 'qword [esi+0x10]')
+
     def test_forms_the_decoder_does_not_read_are_refused_with_their_bytes(self):
-        for instruction_hex in ('90', '8b0424', '8b07', 'f6c403', '85c1', 'd9c0', 'd91d10848b10', '0f8c00000000', '83c001'):
+        for instruction_hex in ('90', '8b0424', '8b07', 'f6c403', '85c1', 'd9c0', 'd91d10848b10', '0f8c00000000', '83c001', '3b4508',
+                                '39481c'):
             with self.subTest(instruction_hex=instruction_hex):
                 with self.assertRaisesRegex(X86InstructionError, '0x10001000 '):
                     decoded(instruction_hex)

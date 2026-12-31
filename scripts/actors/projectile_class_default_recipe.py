@@ -11,8 +11,8 @@ import json
 from actors.pinned_answer_files import sha256_hex
 from actors.projectile_values_answer import (pinned_projectile_values_delivery, projectile_values_answer_identity, projectile_values_claim,
                                              write_or_check_generated_recipe)
-from native_assets_lib.class_default_float32 import UE_ZERO_PROVENANCE, float32_value
-from native_assets_lib.class_defaults import ReferenceClientClassScripts, cached_class_chain, class_default_value
+from native_assets_lib.class_default_float32 import float32_value
+from native_assets_lib.class_defaults import UE_ZERO_PROVENANCE, ReferenceClientClassScripts, cached_class_chain, class_default_value
 from native_store.canonical_json import canonical_json_bytes
 from reference_client_guard import require_reference_client
 

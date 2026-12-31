@@ -3,6 +3,7 @@ import struct
 
 REGISTER_NAMES = ('eax', 'ecx', 'edx', 'ebx', 'esp', 'ebp', 'esi', 'edi')
 LOW_BYTE_REGISTER_NAMES = ('al', 'cl', 'dl', 'bl')
+WIDTH_NAMES = {1: 'byte', 4: 'dword', 8: 'qword'}
 REGISTER_MODE = 0b11
 DISPLACEMENT8_MODE = 0b01
 DISPLACEMENT32_MODE = 0b10
@@ -28,6 +29,10 @@ GROUP_IMMEDIATE8_BYTE = 0x80
 GROUP_SHIFT_IMMEDIATE8 = 0xc1
 GROUP_TEST_BYTE_IMMEDIATE8 = 0xf6
 TEST_REGISTER = 0x85
+COMPARE_REGISTER_WITH_OPERAND = 0x3b
+COMPARE_OPERAND_WITH_REGISTER = 0x39
+LOAD_REGISTER_IMMEDIATE32_FIRST = 0xb8
+LOAD_REGISTER_IMMEDIATE32_OPCODES = tuple(range(LOAD_REGISTER_IMMEDIATE32_FIRST, LOAD_REGISTER_IMMEDIATE32_FIRST + len(REGISTER_NAMES)))
 DWORD_WIDTH = 4
 BYTE_WIDTH = 1
 
@@ -36,11 +41,18 @@ class X86InstructionError(ValueError):
     pass
 
 
+def memory_operand_text(width, base_text, displacement):
+    return f'{WIDTH_NAMES[width]} [{base_text}+0x{displacement:x}]'
+
+
 @dataclass(frozen=True)
 class MemoryOperand:
     base: str | None
     displacement: int
     width: int
+
+    def text(self):
+        return memory_operand_text(self.width, self.base, self.displacement)
 
 
 @dataclass(frozen=True)
@@ -113,6 +125,19 @@ def decode_register_moves(reader, opcode):
     return reader.decoded('load-register' if opcode == LOAD_REGISTER else 'store-register', register=register, memory=memory)
 
 
+def decode_register_compare(reader, opcode):
+    register_field, register_operand, memory = reader.operand(DWORD_WIDTH)
+    if memory is not None:
+        raise reader.unsupported()
+    first, second = (register_field, register_operand) if opcode == COMPARE_REGISTER_WITH_OPERAND else (register_operand, register_field)
+    return reader.decoded('compare-registers', register=REGISTER_NAMES[first], source_register=REGISTER_NAMES[second])
+
+
+def decode_register_immediate32_load(reader, opcode):
+    return reader.decoded('load-register-immediate', register=REGISTER_NAMES[opcode - LOAD_REGISTER_IMMEDIATE32_FIRST],
+                          immediate=reader.take(4, '<i'))
+
+
 def decode_immediate8_group(reader, opcode):
     width = DWORD_WIDTH if opcode == GROUP_IMMEDIATE8_DWORD else BYTE_WIDTH
     operation, register_operand, memory = reader.operand(width)
@@ -168,6 +193,8 @@ INSTRUCTION_DECODERS = {
     STORE_REGISTER: decode_register_moves, LOAD_REGISTER: decode_register_moves,
     GROUP_IMMEDIATE8_DWORD: decode_immediate8_group, GROUP_IMMEDIATE8_BYTE: decode_immediate8_group,
     GROUP_SHIFT_IMMEDIATE8: decode_register_only, GROUP_TEST_BYTE_IMMEDIATE8: decode_register_only, TEST_REGISTER: decode_register_only,
+    COMPARE_REGISTER_WITH_OPERAND: decode_register_compare, COMPARE_OPERAND_WITH_REGISTER: decode_register_compare,
+    **{opcode: decode_register_immediate32_load for opcode in LOAD_REGISTER_IMMEDIATE32_OPCODES},
     **{opcode: decode_fpu_literal_or_store for opcode in FPU_LITERAL_FORMS},
     **{opcode: decode_jump for opcode in (*SHORT_CONDITIONAL_JUMPS, SHORT_JUMP, NEAR_JUMP, TWO_BYTE_OPCODE_PREFIX)},
 }

@@ -1,15 +1,16 @@
 from dataclasses import dataclass
 
-from native_x86_instructions import REGISTER_NAMES, decode_instruction, hex_address
+from native_x86_instructions import REGISTER_NAMES, decode_instruction, hex_address, memory_operand_text
 
 MAXIMUM_PATH_INSTRUCTIONS = 256
 SINGLE_BIT_MASK = 1
-REGISTER_EFFECT_KINDS = frozenset({'load-register', 'copy-register', 'shift-right-register-immediate', 'and-register-immediate'})
-FLAG_SETTING_KINDS = frozenset({'compare-memory-immediate', 'test-low-byte-immediate', 'test-register-itself', 'and-register-immediate',
-                                'shift-right-register-immediate'})
-FLAG_NEUTRAL_KINDS = frozenset({'load-register', 'copy-register', 'store-register', 'fpu-literal-load', 'fpu-store-and-pop', 'jump',
-                                'conditional-jump'})
-WIDTH_NAMES = {1: 'byte', 4: 'dword'}
+REGISTER_EFFECT_KINDS = frozenset({'load-register', 'load-register-immediate', 'copy-register', 'shift-right-register-immediate',
+                                   'and-register-immediate'})
+FLAG_SETTING_KINDS = frozenset({'compare-memory-immediate', 'compare-registers', 'test-low-byte-immediate', 'test-register-itself',
+                                'and-register-immediate', 'shift-right-register-immediate'})
+FLAG_NEUTRAL_KINDS = frozenset({'load-register', 'load-register-immediate', 'copy-register', 'store-register', 'fpu-literal-load',
+                                'fpu-store-and-pop', 'jump', 'conditional-jump'})
+SET_BEFORE_REPLAY_SUFFIX = '-set-before-replay'
 
 
 class BranchConditionError(ValueError):
@@ -21,6 +22,9 @@ class RegisterAtStart:
     name: str
 
     def text(self):
+        return f'{self.name}{SET_BEFORE_REPLAY_SUFFIX}'
+
+    def address_base_text(self):
         return self.name
 
 
@@ -32,7 +36,18 @@ class MemoryValue:
     load_site: int
 
     def text(self):
-        return f'{WIDTH_NAMES[self.width]} [{self.base.text()}+0x{self.displacement:x}]'
+        return memory_operand_text(self.width, self.base.address_base_text(), self.displacement)
+
+    def address_base_text(self):
+        return self.text()
+
+
+@dataclass(frozen=True)
+class ImmediateValue:
+    value: int
+
+    def text(self):
+        return str(self.value)
 
 
 @dataclass(frozen=True)
@@ -47,13 +62,17 @@ class BitValue:
     bit: int
 
 
+ADDRESS_VALUE_TYPES = (RegisterAtStart, MemoryValue)
+COMPARED_VALUE_TYPES = (RegisterAtStart, MemoryValue, ImmediateValue)
+
+
 @dataclass(frozen=True)
 class EqualsPredicate:
     operand: object
-    immediate: int
+    compared: object
 
     def text(self):
-        return f'{self.operand.text()} == {self.immediate}'
+        return f'{self.operand.text()} == {self.compared.text()}'
 
     def holds_when_zero(self):
         return True
@@ -76,12 +95,25 @@ def is_single_bit(mask):
 
 
 def memory_value(registers, instruction):
-    return MemoryValue(registers[instruction.memory.base], instruction.memory.displacement, instruction.memory.width, instruction.va)
+    base = registers[instruction.memory.base]
+    if not isinstance(base, ADDRESS_VALUE_TYPES):
+        raise BranchConditionError(f'{hex_address(instruction.va)} addresses memory through {instruction.memory.base}, which holds no loaded '
+                                   'address')
+    return MemoryValue(base, instruction.memory.displacement, instruction.memory.width, instruction.va)
+
+
+def compared_register_value(registers, instruction, register):
+    value = registers[register]
+    if not isinstance(value, COMPARED_VALUE_TYPES):
+        raise BranchConditionError(f'{hex_address(instruction.va)} compares {register}, which holds a shifted or masked flag value')
+    return value
 
 
 def register_effect(instruction, registers):
     if instruction.kind == 'load-register':
         return memory_value(registers, instruction)
+    if instruction.kind == 'load-register-immediate':
+        return ImmediateValue(instruction.immediate)
     if instruction.kind == 'copy-register':
         return registers[instruction.source_register]
     if instruction.kind == 'shift-right-register-immediate':
@@ -94,7 +126,10 @@ def register_effect(instruction, registers):
 
 def flag_predicate(instruction, registers):
     if instruction.kind == 'compare-memory-immediate':
-        return EqualsPredicate(memory_value(registers, instruction), instruction.immediate)
+        return EqualsPredicate(memory_value(registers, instruction), ImmediateValue(instruction.immediate))
+    if instruction.kind == 'compare-registers':
+        return EqualsPredicate(compared_register_value(registers, instruction, instruction.register),
+                               compared_register_value(registers, instruction, instruction.source_register))
     if instruction.kind == 'test-low-byte-immediate':
         if not is_single_bit(instruction.immediate):
             raise BranchConditionError(f'{hex_address(instruction.va)} tests the mask 0x{instruction.immediate:x}, not one bit')
@@ -117,12 +152,12 @@ class WalkState:
 
 
 def following_states(instruction, state):
+    if instruction.kind not in FLAG_SETTING_KINDS | FLAG_NEUTRAL_KINDS:
+        raise BranchConditionError(f'{hex_address(instruction.va)} is a {instruction.kind} the condition walk does not follow')
     registers = dict(state.registers)
     if instruction.kind in REGISTER_EFFECT_KINDS:
         registers[instruction.register] = register_effect(instruction, state.registers)
     predicate = flag_predicate(instruction, registers) if instruction.kind in FLAG_SETTING_KINDS else state.predicate
-    if instruction.kind not in FLAG_SETTING_KINDS | FLAG_NEUTRAL_KINDS:
-        raise BranchConditionError(f'{hex_address(instruction.va)} is a {instruction.kind} the condition walk does not follow')
     steps = state.steps + 1
     if instruction.kind == 'jump':
         return (WalkState(instruction.target, registers, predicate, state.conditions, steps),)
@@ -151,23 +186,19 @@ def collapsed_conditions(conditions):
     return [{'predicate': text, 'holds': holds_by_text[text], 'jumpSites': sites_by_text[text]} for text in holds_by_text]
 
 
-def conditions_reaching(read_bytes, holds_address, start_va, end_va):
+def condition_routes_reaching(read_bytes, holds_address, start_va, end_va):
     states = [WalkState(start_va, {name: RegisterAtStart(name) for name in REGISTER_NAMES}, None, (), 0)]
-    reaching = []
+    routes = []
     while states:
         state = states.pop()
         if state.va == end_va:
-            reaching.append(state.conditions)
+            routes.append(collapsed_conditions(state.conditions))
             continue
         if not holds_address(state.va):
             continue
         if state.steps >= MAXIMUM_PATH_INSTRUCTIONS:
             raise BranchConditionError(f'the walk from {hex_address(start_va)} passes {MAXIMUM_PATH_INSTRUCTIONS} instructions')
         states.extend(following_states(decode_instruction(read_bytes, state.va), state))
-    if len(reaching) != 1:
-        raise BranchConditionError(f'{len(reaching)} decoded paths lead from {hex_address(start_va)} to {hex_address(end_va)}, not one')
-    return collapsed_conditions(reaching[0])
-
-
-def register_memory_text(memory):
-    return f'{WIDTH_NAMES[memory.width]} [{memory.base}+0x{memory.displacement:x}]'
+    if not routes:
+        raise BranchConditionError(f'no decoded path leads from {hex_address(start_va)} to {hex_address(end_va)}')
+    return routes
