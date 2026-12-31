@@ -13,7 +13,7 @@ from actors.actor_unit_inventory import NPC_MODEL_UNIT_KIND, conversion_unit_key
 from native_store.gap_rows import read_gap_rows
 from native_store.store_paths import lane_store_root, lane_work_root
 from support.npc_batch_fixture import (OTHER_MESH_PACKAGE_PATH, NpcBatchFixture, directory_snapshot, migrate_excluding, synthetic_closure,
-                                       synthetic_npcgrp_row, synthetic_selection, synthetic_unit)
+                                       synthetic_manifest_bytes, synthetic_npcgrp_row, synthetic_selection, synthetic_unit)
 
 
 class NpcBatchResumeTests(NpcBatchFixture):
@@ -65,6 +65,16 @@ class NpcBatchResumeTests(NpcBatchFixture):
         with self.assertRaises(SystemExit) as raised, patch('sys.stderr'):
             convert_actors.main(['--client', str(self.project_root), '--batch', 'npcs', '--limit', '0'])
         self.assertEqual(raised.exception.code, 2)
+
+    def test_the_printed_batch_plan_measures_its_manifest_bytes_only_after_the_batch_preflight_at_below_normal_priority(self):
+        events = []
+        with patch.multiple(convert_actors, require_actors_lane_store_output=lambda project_root, output: 'lane store',
+                            require_reference_client=lambda client: 'client access',
+                            lane_batch_preflight=lambda: events.append('preflight'),
+                            run_at_below_normal_priority=lambda: events.append('below normal'),
+                            print_batch_plan=lambda client_access, output_root, umodel: events.append((client_access, output_root, umodel))):
+            exit_code = convert_actors.main(['--client', str(self.project_root), '--print-batch-plan', '--umodel', 'umodel.exe'])
+        self.assertEqual((exit_code, events), (0, ['preflight', 'below normal', ('client access', 'lane store', Path('umodel.exe'))]))
 
 
 class NpcBatchRefusalTests(NpcBatchFixture):
@@ -152,10 +162,16 @@ class NpcBatchFormerSharedStoreRowTests(NpcBatchFixture):
         self.write_census()
         run = self.conversion_run()
         with patch.object(convert_actors, 'SourcePackages') as source_packages, \
-                patch.object(convert_actors, 'NpcSourceIdentities', return_value=self.source_identities()) as source_identities:
-            plan = convert_actors.batch_plan((run.census, run.npcgrp, run.npcname, run.name_table), self.client_access.root)
+                patch.object(convert_actors, 'NpcSourceIdentities', return_value=self.source_identities()) as source_identities, \
+                patch.object(convert_actors, 'NpcProfileManifestByteMeasure') as manifest_byte_measure:
+            manifest_byte_measure.return_value.manifest_bytes.side_effect = synthetic_manifest_bytes
+            plan_of_sealed_models = convert_actors.npc_batch_planner(run)
+            plan = plan_of_sealed_models()
+            self.assertEqual(plan_of_sealed_models(), plan)
         source_packages.assert_called_once_with(self.client_access.root)
         source_identities.assert_called_once_with(source_packages.return_value)
+        manifest_byte_measure.assert_called_once_with(run)
+        self.assertEqual(manifest_byte_measure.return_value.manifest_bytes.call_count, 2 * len(plan.packs))
         self.assertEqual(sorted((scheduled.unit['key'], [row.npc_id for row in scheduled.rows]) for scheduled in plan.units),
                          sorted([(conversion_unit_key(NPC_MODEL_UNIT_KIND, first), [21622, 21623]),
                                  (conversion_unit_key(NPC_MODEL_UNIT_KIND, second), [21624])]))

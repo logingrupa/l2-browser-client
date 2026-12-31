@@ -29,6 +29,7 @@ from reference_client_guard import require_reference_client
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 OWNER_FILE = '.native-npc-profiles-owner.json'
+RESERVED_ARTIFACT_NAMES = ('manifest.json', 'receipt.json', OWNER_FILE)
 KIND = 'native-npc-profiles'
 SUPPORT = 'source-profile-fields-ready'
 NPC_PROFILES_DESCRIPTION = ('Build source-backed NPC presentation profiles that join one exact localized name id to npcgrp, resolve the '
@@ -171,13 +172,13 @@ def resolved_profile(selection, definition, units, mesh_export, class_animation)
     return profile
 
 
-def _extract_bundle(client, recipe, output, save, clip_names_by_model_catalog_id):
+def _extract_bundle(client, recipe, work, save, clip_names_by_model_catalog_id, decompile_cache):
     tables = {NPCNAME_TABLE_LAYOUT.name: decode_table(client, NPCNAME_TABLE_LAYOUT, source_filename=recipe['nameTable']),
         NPCGRP_TABLE_LAYOUT.name: decode_table(client, NPCGRP_TABLE_LAYOUT)}
     row_spans = {name: npc_table_row_spans(NPC_PROFILE_TABLE_LAYOUTS[name], table, trusted_decoded_table(client, table))
                  for name, table in tables.items()}
     packages = SourcePackages(client)
-    defaults = DefaultReader(client, packages, output / '.work', save, None)
+    defaults = DefaultReader(client, packages, work, save, decompile_cache)
     families_recipe = read_character_animation_families(REPOSITORY_ROOT)
     animation_family_reader = NpcAnimationFamilyReader(require_reference_client(client), families_recipe)
     profiles, selections, mesh_sources, excluded_profiles = [], [], [], []
@@ -273,7 +274,7 @@ def _verify(client, output, pins):
     seen = set()
     for record in receipt['files']:
         name = safe_name(record['file'])
-        if name.casefold() in seen or name in ('manifest.json', 'receipt.json', OWNER_FILE):
+        if name.casefold() in seen or name in RESERVED_ARTIFACT_NAMES:
             raise FormatError('Duplicate/reserved NPC profile artifact path')
         seen.add(name.casefold())
         path = within(output, name)
@@ -295,6 +296,32 @@ def verify_npc_profiles(client, output):
     if output.is_relative_to(client) or client.is_relative_to(output):
         raise FormatError('NPC profile output must be outside the read-only client')
     return _summary(_verify(client, output, npc_profile_tool_pins()), output, True)
+
+
+def npc_profile_manifest_fits(manifest_byte_count):
+    return manifest_byte_count <= MAXIMUM_NPC_PROFILE_MANIFEST_BYTES
+
+
+def npc_profile_manifest(client, recipe, pins, work, store_artifact, clip_names_by_model_catalog_id, decompile_cache):
+    artifacts = {}
+
+    def save(name, data):
+        if name in RESERVED_ARTIFACT_NAMES:
+            raise FormatError('Reserved NPC profile artifact path')
+        store_artifact(name, data)
+        artifacts[name] = {'file': name, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+        return name
+
+    data = _extract_bundle(client, recipe, work, save, clip_names_by_model_catalog_id, decompile_cache)
+    files = [artifacts[name] for name in sorted(artifacts)]
+    return data, files, json_bytes({'schemaVersion': 1, 'id': recipe['id'], 'kind': KIND, 'recipe': recipe, 'tools': pins, **data, 'files': files})
+
+
+def unwritten_npc_profile_manifest_bytes(client, recipe, pins, clip_names_files_by_model_catalog_id, work, decompile_cache):
+    recipe = _recipe(recipe)
+    clip_names_by_model_catalog_id = model_clip_names_of_files(recipe, clip_names_files_by_model_catalog_id)
+    return npc_profile_manifest(Path(client).resolve(strict=True), recipe, pins, work, lambda name, data: None, clip_names_by_model_catalog_id,
+                                decompile_cache)[2]
 
 
 def migrate_npc_profiles(client, recipe, output, clip_names_files_by_model_catalog_id=None):
@@ -325,7 +352,6 @@ def migrate_npc_profiles(client, recipe, output, clip_names_files_by_model_catal
                 pass
             else:
                 return _summary(_verify(client, output, pins), output, True)
-    artifacts = {}
     safe_output(client, output / 'manifest.json')
 
     def write_owned(name, data):
@@ -338,22 +364,12 @@ def migrate_npc_profiles(client, recipe, output, clip_names_files_by_model_catal
         owner['files'][name] = {'bytes': result['bytes'], 'sha256': result['sha256']}
         owner['files'] = dict(sorted(owner['files'].items()))
         write_output(client, owner_path, json_bytes(owner))
-        return result
 
-    def save(name, data):
-        if name in ('manifest.json', 'receipt.json', OWNER_FILE):
-            raise FormatError('Reserved NPC profile artifact path')
-        result = write_owned(name, data)
-        artifacts[name] = {**result, 'file': name}
-        return name
-
-    data = _extract_bundle(client, recipe, output, save, clip_names_by_model_catalog_id)
+    data, files, manifest_bytes = npc_profile_manifest(client, recipe, pins, output / '.work', write_owned, clip_names_by_model_catalog_id, None)
     _check_sources(client, data['sourceFiles'])
     if npc_profile_tool_pins() != pins:
         raise FormatError('NPC profile implementation/tool changed during extraction; rerun')
-    files = [artifacts[name] for name in sorted(artifacts)]
-    manifest_bytes = json_bytes({'schemaVersion': 1, 'id': recipe['id'], 'kind': KIND, 'recipe': recipe, 'tools': pins, **data, 'files': files})
-    if len(manifest_bytes) > MAXIMUM_NPC_PROFILE_MANIFEST_BYTES:
+    if not npc_profile_manifest_fits(len(manifest_bytes)):
         raise FormatError(f'NPC profile manifest of {len(manifest_bytes)} bytes exceeds the {MAXIMUM_NPC_PROFILE_MANIFEST_BYTES} byte browser limit')
     write_owned('manifest.json', manifest_bytes)
     write_owned('receipt.json', json_bytes({'schemaVersion': 1, 'recipeSha256': digest(recipe),

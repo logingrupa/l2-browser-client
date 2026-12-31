@@ -154,8 +154,9 @@ class ReceiptTests(unittest.TestCase):
         patch.object(profiles, 'npc_profile_tool_pins', side_effect=lambda: copy.deepcopy(self.pins)).start()
         patch.object(profiles, '_extract_bundle', side_effect=self.extract).start()
 
-    def extract(self, client, request, output, save, clip_names_by_model_catalog_id):
+    def extract(self, client, request, work, save, clip_names_by_model_catalog_id, decompile_cache):
         self.calls += 1
+        self.extracted_work_and_decompile_cache = (work, decompile_cache)
         self.extracted_clip_names = clip_names_by_model_catalog_id
         save('source/native.bin', self.source.read_bytes())
         return {'sourceFiles': [{'path': 'Actor.u', 'bytes': self.source.stat().st_size, 'sha256': profiles.file_hash(self.source)}],
@@ -192,8 +193,8 @@ class ReceiptTests(unittest.TestCase):
     def test_a_source_that_reads_differently_after_extraction_is_a_transient_os_error_not_a_format_refusal(self):
         extract_with_reference_read = self.extract
 
-        def extract_then_read_other_bytes(client, request, output, save, clip_names_by_model_catalog_id):
-            extracted = extract_with_reference_read(client, request, output, save, clip_names_by_model_catalog_id)
+        def extract_then_read_other_bytes(client, request, work, save, clip_names_by_model_catalog_id, decompile_cache):
+            extracted = extract_with_reference_read(client, request, work, save, clip_names_by_model_catalog_id, decompile_cache)
             self.source.write_bytes(b'bytes read after extraction')
             return extracted
 
@@ -240,6 +241,27 @@ class ReceiptTests(unittest.TestCase):
     def test_the_manifest_limit_is_the_byte_limit_the_browser_profile_loader_reads(self):
         loader = (ROOT / 'src/assets/native/loadNativeNpcProfiles.ts').read_text(encoding='utf-8')
         self.assertIn(f'(record.manifestBytes as number) > {profiles.MAXIMUM_NPC_PROFILE_MANIFEST_BYTES:_})', loader)
+
+    def test_the_unwritten_manifest_bytes_are_the_bytes_migrate_writes_and_writing_them_touches_no_output(self):
+        recipe, clip_names_files = committed_npc_profiles_recipe_with_synthetic_model(), {SYNTHETIC_MODEL_CATALOG_ID: SYNTHETIC_CLIP_NAMES_FILE}
+        work, decompile_cache = self.root / 'measure-work', self.root / 'class-decompiles'
+        unwritten = profiles.unwritten_npc_profile_manifest_bytes(self.client, recipe, profiles.npc_profile_tool_pins(), clip_names_files, work,
+                                                                 decompile_cache)
+        self.assertEqual(self.extracted_work_and_decompile_cache, (work, decompile_cache))
+        self.assertFalse(self.output.exists())
+        profiles.migrate_npc_profiles(self.client, recipe, self.output, clip_names_files)
+        self.assertEqual(self.extracted_work_and_decompile_cache, (self.output / '.work', None))
+        self.assertEqual(unwritten, (self.output / 'manifest.json').read_bytes())
+
+    def test_the_unwritten_manifest_refuses_clip_names_files_that_differ_from_the_recipe_pins(self):
+        with self.assertRaisesRegex(FormatError, 'differs from the recipe modelClipNames'):
+            profiles.unwritten_npc_profile_manifest_bytes(self.client, committed_npc_profiles_recipe_with_synthetic_model(), profiles.npc_profile_tool_pins(),
+                                                          {SYNTHETIC_MODEL_CATALOG_ID: clip_names_file_bytes(['synthetic_walk'])}, self.root / 'work', None)
+        self.assertEqual(self.calls, 0)
+
+    def test_a_manifest_exactly_at_the_cap_fits_and_one_byte_more_does_not(self):
+        self.assertEqual([profiles.npc_profile_manifest_fits(profiles.MAXIMUM_NPC_PROFILE_MANIFEST_BYTES + extra) for extra in (-1, 0, 1)],
+                         [True, True, False])
 
     def test_manifest_corruption_is_rejected(self):
         profiles.migrate_npc_profiles(self.client, committed_npc_profiles_recipe(), self.output)

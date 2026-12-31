@@ -45,7 +45,7 @@ def require_positionable_rows(rows):
         seen_npc_ids.add(row.npc_id)
 
 
-def npc_profile_pack_membership(rows, closure_of, maximum_closure_size, maximum_profiles_per_pack):
+def npc_profile_pack_membership(rows, closure_of, maximum_closure_size, maximum_profiles_per_pack, manifest_fits):
     if not all(type(limit) is int and limit >= 1 for limit in (maximum_closure_size, maximum_profiles_per_pack)):
         raise ValueError(f'pack limits must be positive integers: {maximum_closure_size!r}, {maximum_profiles_per_pack!r}')
     closures_by_row = [(row, frozenset(closure_of(row))) for row in rows]
@@ -64,10 +64,12 @@ def npc_profile_pack_membership(rows, closure_of, maximum_closure_size, maximum_
         interval_rows = [(row, closure) for _, row, closure in positioned[first_index:end_index]]
         if len(interval_rows) <= maximum_profiles_per_pack:
             interval_closure = frozenset().union(*(closure for _, closure in interval_rows))
-            if len(interval_closure) < maximum_closure_size:
-                packs.append(ClassClosurePack(tuple(sorted((row for row, _ in interval_rows), key=lambda row: row.npc_id)),
-                                              tuple(sorted(interval_closure))))
+            pack_rows = tuple(sorted((row for row, _ in interval_rows), key=lambda row: row.npc_id))
+            if len(interval_closure) < maximum_closure_size and manifest_fits(pack_rows):
+                packs.append(ClassClosurePack(pack_rows, tuple(sorted(interval_closure))))
                 return
+            if len(pack_rows) == 1:
+                raise NpcBatchError(f'npc {pack_rows[0].npc_id} alone builds an NPC profile manifest over the byte cap, so no pack can hold it')
         midpoint = (interval_start + interval_end) // 2
         midpoint_index = bisect_left(positions, midpoint, first_index, end_index)
         emit_fit_interval_or_bisect(interval_start, midpoint, first_index, midpoint_index)

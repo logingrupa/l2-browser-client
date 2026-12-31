@@ -10,7 +10,7 @@ from actors.npc_profile_pack_membership import npc_profile_pack_membership
 from actors.npc_requests import (CONVERTER_REFUSED_REASON_PREFIX, NPC_NAME_EMPTY_REASON, NPC_NAME_ROW_MISSING_REASON, NPC_PROFILE_STEP,
                                  NpcBatchError, npc_profile_selection, npc_profiles_recipe)
 from native_actor_profiles import (ACTOR_CLASS_INHERITANCE_MESSAGE, MAXIMUM_NPC_PROFILE_BUNDLES, MAXIMUM_PROFILES_PER_BUNDLE,
-                                   NATIVE_SKELETAL_MESH_EXPORT_KIND)
+                                   NATIVE_SKELETAL_MESH_EXPORT_KIND, npc_profile_manifest_fits)
 from native_assets_lib.qualified_export_names import (UNMATCHED_ACTOR_CLASS_MESSAGE, UNMATCHED_NPC_MESH_MESSAGE, is_actor_class_chain,
                                                       package_export_objects, unique_qualified_export_match)
 from native_assets_lib.class_default_inheritance import MAX_CLASSES
@@ -102,8 +102,23 @@ def npc_profile_pack_id(npc_ids):
     return NPC_PROFILE_PACK_ID_PREFIX + hashlib.sha256(canonical_json_bytes(sorted(npc_ids))).hexdigest()[:NPC_PROFILE_PACK_ID_HEX_LENGTH]
 
 
-def npc_profile_packs(pack_rows, closure_of, name_table):
-    membership = npc_profile_pack_membership(pack_rows, closure_of, MAX_CLASSES, MAXIMUM_PROFILES_PER_BUNDLE)
+def npc_profile_pack_recipe(rows, name_table):
+    selections = [npc_profile_selection(row.npc_id, row.npcname_row, row.npcgrp_row, row.unit_key) for row in rows]
+    return npc_profiles_recipe(npc_profile_pack_id([row.npc_id for row in rows]), selections, name_table)
+
+
+def npc_profile_packs(pack_rows, closure_of, name_table, manifest_bytes_of):
+    fits_by_npc_ids = {}
+
+    def manifest_fits_or_waits_for_its_models(rows):
+        npc_ids = tuple(row.npc_id for row in rows)
+        if npc_ids not in fits_by_npc_ids:
+            manifest_bytes = manifest_bytes_of(npc_profile_pack_recipe(rows, name_table), rows)
+            fits_by_npc_ids[npc_ids] = manifest_bytes is None or npc_profile_manifest_fits(manifest_bytes)
+        return fits_by_npc_ids[npc_ids]
+
+    membership = npc_profile_pack_membership(pack_rows, closure_of, MAX_CLASSES, MAXIMUM_PROFILES_PER_BUNDLE,
+                                             manifest_fits_or_waits_for_its_models)
     gaps = [NpcPlanningGap(row.npc_id, f'{CLASS_CLOSURE_OVER_LIMIT_REASON_PREFIX}{len(closure_of(row))}', row.npcgrp_row['class_name'])
             for row in membership.over_limit_items]
     packs = []
@@ -111,9 +126,8 @@ def npc_profile_packs(pack_rows, closure_of, name_table):
         if pack_index >= MAXIMUM_NPC_PROFILE_BUNDLES:
             gaps += [NpcPlanningGap(row.npc_id, PROFILE_BUNDLE_CAPACITY_EXCEEDED_REASON, row.npcgrp_row['class_name']) for row in pack.items]
             continue
-        pack_id = npc_profile_pack_id([row.npc_id for row in pack.items])
-        selections = [npc_profile_selection(row.npc_id, row.npcname_row, row.npcgrp_row, row.unit_key) for row in pack.items]
-        packs.append(NpcProfilePack(pack_id, pack.items, pack.class_closure, npc_profiles_recipe(pack_id, selections, name_table)))
+        recipe = npc_profile_pack_recipe(pack.items, name_table)
+        packs.append(NpcProfilePack(recipe['id'], pack.items, pack.class_closure, recipe))
     return tuple(packs), tuple(gaps)
 
 
@@ -151,7 +165,7 @@ class NpcSourceIdentities:
         return None
 
 
-def npc_batch_plan(census, npcgrp, npcname, name_table, source_identities):
+def npc_batch_plan(census, npcgrp, npcname, name_table, source_identities, manifest_bytes_of):
     npcgrp_rows = npcgrp['data']['npc']
     names_by_id = {}
     for name_row in npcname['data']['npc']:
@@ -174,7 +188,7 @@ def npc_batch_plan(census, npcgrp, npcname, name_table, source_identities):
                 continue
             closures_by_npc_id[scheduled_row.npc_id] = source_identities.class_closure(npcgrp_row['class_name'])
             pack_rows.append(NpcPackRow(scheduled_row.npc_id, scheduled.unit['key'], npcgrp_row, name_rows[0]))
-    packs, packing_gaps = npc_profile_packs(pack_rows, lambda row: closures_by_npc_id[row.npc_id], name_table)
+    packs, packing_gaps = npc_profile_packs(pack_rows, lambda row: closures_by_npc_id[row.npc_id], name_table, manifest_bytes_of)
     return NpcBatchPlan(units_in_pack_conversion_order(units, packs), packs, tuple(planning_gaps) + packing_gaps)
 
 

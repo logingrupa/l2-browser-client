@@ -18,7 +18,8 @@ from actors.skill_unit_workers import (DEFAULT_SKILL_WORKER_COUNT, MAXIMUM_SKILL
 from actors.actor_sound_batch import actor_sound_key_argument, run_actor_sound_conversion
 from actors.npc_conversion import LANE_NAME, ConvertActorsError, NpcConversionRun, convert_npc
 from actors.npc_batch import run_npc_batch_slice
-from actors.npc_batch_planning import NpcSourceIdentities, npc_batch_plan, printed_batch_plan, read_census_and_npc_tables
+from actors.npc_batch_planning import NpcSourceIdentities, npc_batch_plan, printed_batch_plan
+from actors.npc_profile_manifest_measure import NpcProfileManifestByteMeasure
 from actors.skill_effect_conversion import (SkillEffectConversionRun, convert_skill, convert_skill_batch_slice, printed_skill_outcome,
                                             skill_outcomes_failed)
 from native_assets import UMODEL, Converter
@@ -43,7 +44,8 @@ CONVERT_ACTORS_DESCRIPTION = ('Convert one NPC id, one skill id and level, one a
                               'material-programs batch, into the actors lane store as sealed ledger units: NPC models and profile bundles, '
                               'skill visual roots, per-bundle combat sounds, item weapon and armor models, generated character assemblies '
                               'with their census, or one shared UE2 material program per material object of the sealed models. '
-                              '--print-batch-plan prints the NPC batch plan and writes nothing.')
+                              '--print-batch-plan prints the NPC batch plan and writes no store, ledger or gap row, only the NPC profile '
+                              'manifest byte and class decompile caches its byte test reads.')
 
 
 def require_actors_lane_store_output(project_root, output):
@@ -63,29 +65,34 @@ def printed_outcome(outcome):
     return {key: outcome[key] for key in ('key', 'step', 'status', 'reason', 'cacheHit')}
 
 
-def batch_plan(census_and_tables, client_root):
-    census, npcgrp, npcname, name_table = census_and_tables
-    source_identities = NpcSourceIdentities(SourcePackages(client_root))
-    return npc_batch_plan(census, npcgrp, npcname, name_table, source_identities)
+def npc_batch_planner(run):
+    source_identities = NpcSourceIdentities(SourcePackages(run.client_access.root))
+    manifest_byte_measure = NpcProfileManifestByteMeasure(run)
+
+    def plan_of_sealed_models():
+        return npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities, manifest_byte_measure.manifest_bytes)
+
+    return plan_of_sealed_models
 
 
-def print_batch_plan(client_access):
-    census_and_tables = read_census_and_npc_tables(REPOSITORY_ROOT, client_access.root, decode_table)
-    print(json.dumps(printed_batch_plan(batch_plan(census_and_tables, client_access.root)), indent=2, sort_keys=True), flush=True)
+def print_batch_plan(client_access, output_root, umodel):
+    converter = actors_lane_converter(REPOSITORY_ROOT, client_access.root, output_root, umodel)
+    _, plan_of_sealed_models = npc_batch_run_and_planner(REPOSITORY_ROOT, client_access, converter, output_root)
+    print(json.dumps(printed_batch_plan(plan_of_sealed_models()), indent=2, sort_keys=True), flush=True)
 
 
 def actors_lane_converter(project_root, client_root, output_root, umodel):
     return Converter(client_root, output_root.parent / CONVERTER_WORK_FOLDER, umodel, project_root=project_root)
 
 
-def npc_batch_run_and_plan(project_root, client_access, converter, output_root):
+def npc_batch_run_and_planner(project_root, client_access, converter, output_root):
     run = NpcConversionRun(project_root, client_access, converter, lane_work_root(project_root, LANE_NAME), output_root)
-    return run, batch_plan((run.census, run.npcgrp, run.npcname, run.name_table), client_access.root)
+    return run, npc_batch_planner(run)
 
 
 def run_batch_slice(client_access, output_root, converter, limit):
-    run, plan = npc_batch_run_and_plan(REPOSITORY_ROOT, client_access, converter, output_root)
-    report = run_npc_batch_slice(run, plan, limit, lane_batch_preflight)
+    run, plan_of_sealed_models = npc_batch_run_and_planner(REPOSITORY_ROOT, client_access, converter, output_root)
+    report = run_npc_batch_slice(run, plan_of_sealed_models, limit, lane_batch_preflight)
     outcomes = report['unitOutcomes'] + report['packOutcomes']
     for outcome in outcomes:
         print(json.dumps(printed_outcome(outcome), sort_keys=True), flush=True)
@@ -169,11 +176,11 @@ def main(argv=None):
     try:
         output_root = require_actors_lane_store_output(REPOSITORY_ROOT, arguments.output)
         client_access = require_reference_client(arguments.client)
-        if arguments.print_batch_plan:
-            print_batch_plan(client_access)
-            return 0
         lane_batch_preflight()
         run_at_below_normal_priority()
+        if arguments.print_batch_plan:
+            print_batch_plan(client_access, output_root, arguments.umodel)
+            return 0
         with lane_batch_lock(lane_work_root(REPOSITORY_ROOT, LANE_NAME)) as held_lane_lock:
             with lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, LANE_NAME):
                 conversion_failed = selected_conversion_failed(client_access, output_root, arguments)
