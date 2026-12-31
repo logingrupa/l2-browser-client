@@ -11,6 +11,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import native_effect_bundle as bundle
+import native_effect_recipe as effect_recipe
+import native_effect_source_selection as source_selection
 from actors import skill_dispatch_placement_summary as placement_summary
 from native_catalog.ue2 import FormatError
 from reference_client_lock_fixture import lock_client_as_reference_root
@@ -44,12 +46,12 @@ class BindingTests(unittest.TestCase):
     def test_empty_description_is_preserved_without_inventing_skill_join(self):
         skill = {'skill_id': 3, 'skill_level': 1, 'description': '', 'animation': 'S', 'hit_time': 1.08}
         sound = {'skill_id': 3, 'skill_level': 1, 'sound': 'Skills.Power'}
-        selected = bundle.select_exact_skill_and_sound_rows({'data': {'skill': [skill]}}, {'data': {'skillsound': [sound]}}, 3, 1)
+        selected = source_selection.select_exact_skill_and_sound_rows({'data': {'skill': [skill]}}, {'data': {'skillsound': [sound]}}, 3, 1)
         self.assertEqual(selected, (skill, sound))
         class Packages:
             def resolve(self, reference, expected):
                 return {'object': reference, 'packageSha256': 'a' * 64}, None, None
-        root, stages, _, _, associations = bundle.select_effect_roots(Packages(), recipe(), selected[0])
+        root, stages, _, _, associations = source_selection.select_effect_roots(Packages(), recipe(), selected[0])
         self.assertIsNone(root)
         self.assertEqual(stages, [])
         self.assertEqual(associations[0]['status'], 'candidate-unverified')
@@ -60,15 +62,15 @@ class BindingTests(unittest.TestCase):
             def resolve(self, reference, expected):
                 return {'object': reference, 'packageSha256': 'b' * 64}, None, None
         with self.assertRaisesRegex(FormatError, 'differs from recipe pin'):
-            bundle.select_effect_roots(Packages(), recipe(), {'description': ''})
+            source_selection.select_effect_roots(Packages(), recipe(), {'description': ''})
 
     def test_verified_association_requires_native_description_action_chain(self):
         class Packages:
             def resolve(self, reference, expected):
                 return {'object': reference, 'packageSha256': 'a' * 64}, 'package', 'item'
         stages = [{'object': 'Effects.Action', 'properties': {'EffectClass': {'class': 'Class', 'object': 'Effects.Power'}}}]
-        with patch.object(bundle, 'skill_actions', return_value=(stages, [])):
-            root, actions, _, _, associations = bundle.select_effect_roots(Packages(), recipe(), {'description': 'Effects.Skill3'})
+        with patch.object(source_selection, 'skill_actions', return_value=(stages, [])):
+            root, actions, _, _, associations = source_selection.select_effect_roots(Packages(), recipe(), {'description': 'Effects.Skill3'})
         self.assertEqual(root['object'], 'Effects.Skill3')
         self.assertEqual(actions[0]['effectObject'], 'Effects.Power')
         self.assertEqual(associations[0]['status'], 'verified-native-description-action')
@@ -77,17 +79,17 @@ class BindingTests(unittest.TestCase):
         skill = {'skill_id': 3, 'skill_level': 1, 'description': ''}
         for rows, level in (([skill], 2), ([skill, skill], 1)):
             with self.subTest(rows=len(rows), level=level), self.assertRaises(FormatError):
-                bundle.select_exact_skill_and_sound_rows({'data': {'skill': rows}}, {'data': {'skillsound': [skill]}}, 3, level)
+                source_selection.select_exact_skill_and_sound_rows({'data': {'skill': rows}}, {'data': {'skillsound': [skill]}}, 3, level)
 
     def test_recipe_cannot_assert_a_verified_binding_or_hide_duplicate_candidates(self):
         malformed = recipe()
         malformed['effectClasses'][0]['verified'] = True
         with self.assertRaises(FormatError):
-            bundle._recipe(malformed)
+            effect_recipe.validated_effect_recipe(malformed)
         malformed = recipe()
         malformed['effectClasses'].append(dict(malformed['effectClasses'][0], object='effects.power'))
         with self.assertRaises(FormatError):
-            bundle._recipe(malformed)
+            effect_recipe.validated_effect_recipe(malformed)
 
 
 class SourceDispatchTests(unittest.TestCase):
@@ -109,37 +111,37 @@ class SourceDispatchTests(unittest.TestCase):
                 'stage': 'init', 'effectObject': 'Effects.Power', 'switchVA': '0x10001010',
                 'selectorBase': '0x10001100', 'targetTable': '0x10001120', 'caseIndex': 2,
                 'caseVA': '0x10001200', 'classPushVA': '0x10001204', 'classLiteralVA': '0x10001300',
-                'nativeSuperClass': 'Engine.Emitter', 'authoredPropertiesSha256': bundle.digest(self.effect['properties']),
-                'emittersSha256': bundle.digest(self.effect['children'])}],
+                'nativeSuperClass': 'Engine.Emitter', 'authoredPropertiesSha256': effect_recipe.digest(self.effect['properties']),
+                'emittersSha256': effect_recipe.digest(self.effect['children'])}],
             'reviewedObservations': {'attachment': 'Reviewed separately; runtime unverified'},
             'evidence': ['Standalone reviewed fixture'], 'limitations': ['No execution or visual validation']}
 
     def test_checked_binary_binding_preserves_empty_table_and_only_certifies_source(self):
-        validated = bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
-        bundle.validate_dispatch_defaults(validated, [self.effect])
+        validated = effect_recipe.validate_source_dispatch(self.client, effect_recipe.validated_effect_recipe(self.recipe))
+        effect_recipe.validate_dispatch_defaults(validated, [self.effect])
         self.assertEqual(len(validated['checks']), 5)
         self.assertEqual(validated['reviewedObservations'], self.recipe['sourceDispatch']['reviewedObservations'])
         class Packages:
             def resolve(self, reference, expected):
                 return {'object': reference, 'packageSha256': 'a' * 64}, None, None
         skill = {'description': '', 'animation': 'S'}
-        root, actions, _, records, associations = bundle.select_effect_roots(Packages(), self.recipe, skill, validated)
+        root, actions, _, records, associations = source_selection.select_effect_roots(Packages(), self.recipe, skill, validated)
         self.assertIsNone(root)
         self.assertEqual(actions, [])
         self.assertEqual(skill, {'description': '', 'animation': 'S'})
         self.assertEqual(records[0]['object'], 'Effects.Power')
         self.assertEqual(associations[0]['status'], 'verified-reviewed-native-dispatch')
         self.assertEqual(associations[0]['dispatchStages'], ['init'])
-        associations_from_recipe_assertions_alone = bundle.select_effect_roots(Packages(), self.recipe, skill)[4]
+        associations_from_recipe_assertions_alone = source_selection.select_effect_roots(Packages(), self.recipe, skill)[4]
         self.assertEqual(associations_from_recipe_assertions_alone[0]['status'], 'candidate-unverified')
 
     def test_changed_or_missing_source_binary_is_rejected(self):
         self.binary.write_bytes(self.binary.read_bytes() + b'changed')
         with self.assertRaisesRegex(FormatError, 'source hash/size mismatch'):
-            bundle.validate_source_dispatch(self.client, self.recipe)
+            effect_recipe.validate_source_dispatch(self.client, self.recipe)
         self.binary.unlink()
         with self.assertRaisesRegex(FormatError, 'source hash/size mismatch'):
-            bundle.validate_source_dispatch(self.client, self.recipe)
+            effect_recipe.validate_source_dispatch(self.client, self.recipe)
 
     def test_mismatched_switch_selector_target_push_and_literal_are_rejected(self):
         original = self.binary.read_bytes()
@@ -152,13 +154,13 @@ class SourceDispatchTests(unittest.TestCase):
                 request = copy.deepcopy(self.recipe)
                 request['sourceDispatch']['binary']['sha256'] = hashlib.sha256(changed).hexdigest()
                 with self.assertRaisesRegex(FormatError, '/' + label):
-                    bundle.validate_source_dispatch(self.client, request)
+                    effect_recipe.validate_source_dispatch(self.client, request)
 
     def test_wrong_skill_id_cannot_reuse_another_skill_selector(self):
         request = copy.deepcopy(self.recipe)
         request['skillId'] = 2
         with self.assertRaisesRegex(FormatError, 'skill-selector'):
-            bundle.validate_source_dispatch(self.client, request)
+            effect_recipe.validate_source_dispatch(self.client, request)
 
     def test_changed_actor_defaults_emitters_or_superclass_cannot_substitute_a_candidate(self):
         variants = [copy.deepcopy(self.effect) for _ in range(3)]
@@ -167,9 +169,9 @@ class SourceDispatchTests(unittest.TestCase):
         variants[2]['nativeSuperClass'] = 'Effects.OldCandidate'
         for effect in variants:
             with self.subTest(effect=effect), self.assertRaisesRegex(FormatError, 'authored defaults differ'):
-                bundle.validate_dispatch_defaults(self.recipe['sourceDispatch'], [effect])
+                effect_recipe.validate_dispatch_defaults(self.recipe['sourceDispatch'], [effect])
         unchanged = copy.deepcopy(self.effect)
-        bundle.validate_dispatch_defaults(self.recipe['sourceDispatch'], [self.effect])
+        effect_recipe.validate_dispatch_defaults(self.recipe['sourceDispatch'], [self.effect])
         self.assertEqual(self.effect, unchanged)
 
     def test_dispatch_schema_rejects_undeclared_classes_duplicate_stages_and_path_escape(self):
@@ -180,18 +182,18 @@ class SourceDispatchTests(unittest.TestCase):
         asserted['sourceDispatch']['verified'] = True
         for request in (wrong_class, duplicate, escape, asserted):
             with self.subTest(request=request), self.assertRaises((FormatError, ValueError)):
-                bundle._recipe(request)
+                effect_recipe.validated_effect_recipe(request)
 
     def test_pe_reader_rejects_truncated_non_pe_and_unbacked_addresses(self):
         for data in (b'MZ', b'not a PE image' * 40):
             with self.subTest(data=data[:20]), self.assertRaises(FormatError):
-                bundle._pe32_file_section_reader(data)
-        read = bundle._pe32_file_section_reader(self.binary.read_bytes())
+                effect_recipe.pe32_file_section_reader(data)
+        read = effect_recipe.pe32_file_section_reader(self.binary.read_bytes())
         with self.assertRaisesRegex(FormatError, 'not uniquely file-backed'):
             read(0x10001600, 1)
 
     def test_power_strike_recipe_retains_both_exact_dispatch_classes_and_both_placement_blocks(self):
-        request = bundle._recipe(json.loads((ROOT / 'recipes/native-power-strike.json').read_text()))
+        request = effect_recipe.validated_effect_recipe(json.loads((ROOT / 'recipes/native-power-strike.json').read_text()))
         self.assertEqual([item['object'] for item in request['effectClasses']],
             ['LineageEffect.s_u002_a', 'LineageEffect.p_u004_a'])
         self.assertEqual([(item['stage'], item['effectObject'], item['nativeSuperClass'])
@@ -206,7 +208,7 @@ class SourceDispatchTests(unittest.TestCase):
         self.assertIn('skill_dispatch_placement.py', request['sourceDispatch']['limitations'][0])
 
     def test_a_dispatch_without_placement_keeps_the_unexecuted_scope_and_gap_text(self):
-        validated = bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
+        validated = effect_recipe.validate_source_dispatch(self.client, effect_recipe.validated_effect_recipe(self.recipe))
         self.assertEqual(validated['validationScope'], placement_summary.UNPLACED_DISPATCH_VALIDATION_SCOPE)
         self.assertIn('not executed behavior', validated['validationScope'])
         self.assertEqual(placement_summary.native_attachment_and_dispatch_gap_reason(validated), placement_summary.UNPLACED_DISPATCH_GAP_REASON)
@@ -216,7 +218,7 @@ class SourceDispatchTests(unittest.TestCase):
         observations = json.loads((ROOT / 'recipes/native-power-strike.json').read_text())['sourceDispatch']['reviewedObservations']
         placements = {stage: observations[stage]['placement'] for stage in ('init', 'shot')}
         self.recipe['sourceDispatch']['reviewedObservations'] = {stage: {'placement': placement} for stage, placement in placements.items()}
-        validated = bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
+        validated = effect_recipe.validate_source_dispatch(self.client, effect_recipe.validated_effect_recipe(self.recipe))
         self.assertEqual(validated['validationScope'], placement_summary.PLACED_DISPATCH_VALIDATION_SCOPE)
         gap_reason = placement_summary.native_attachment_and_dispatch_gap_reason(validated)
         for named_gap in ('init.fadeOutStartRule', 'init.sizeScaleArg4', 'init.sizeScaleExtraFactor', 'shot.attach', 'shot.sizeScaleExtraFactor'):
@@ -226,7 +228,7 @@ class SourceDispatchTests(unittest.TestCase):
         self.assertEqual(validated['reviewedObservations']['init']['placement'], placements['init'])
         self.recipe['sourceDispatch']['reviewedObservations']['init']['placement']['fadeOutStartRule'] = 'shot-time-plus-0.7'
         with self.assertRaisesRegex(FormatError, 'Dispatch placement refused: .*fadeOutStartRule must stay null'):
-            bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
+            effect_recipe.validate_source_dispatch(self.client, effect_recipe.validated_effect_recipe(self.recipe))
 
 
 class ReceiptTests(unittest.TestCase):

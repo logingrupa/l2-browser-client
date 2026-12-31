@@ -13,10 +13,11 @@ from actors.item_requests import ITEM_STEP
 from actors.npc_batch import NPC_PROFILE_PACK_ALGORITHM_VERSION, NPC_PROFILE_PACK_STEP
 from actors.npc_conversion import NPC_MODEL_ALGORITHM_VERSION, NPC_MODEL_STEP, NPC_PROFILE_ALGORITHM_VERSION
 from actors.npc_requests import NPC_PROFILE_STEP
-from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP
+from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP, WEAPON_EFFECT_CLASS_STEP
 from actors.skill_dispatch_class_conversion import SKILL_DISPATCH_CLASS_ALGORITHM_VERSION
 from actors.skill_source_dispatch_unit import SKILL_SOURCE_DISPATCH_ALGORITHM_VERSION
 from actors.skill_effect_conversion import SKILL_EFFECT_ROOT_ALGORITHM_VERSION
+from actors.weapon_effect_class_units import WEAPON_EFFECT_CLASS_ALGORITHM_VERSION
 from native_store.catalog_writer import read_store_catalog
 from native_store.merge_lane_store import lane_record_changes, lane_union_catalog, read_required_catalog_bytes
 from native_store.store_paths import lane_store_root, lane_work_root
@@ -28,7 +29,8 @@ ACTORS_LANE_NAME = 'actors'
 LEDGER_STEPS_BY_ACTORS_BATCH = {
     SKILL_BATCH_NAME: ((SKILL_EFFECT_ROOT_STEP, SKILL_EFFECT_ROOT_ALGORITHM_VERSION),
                        (SKILL_DISPATCH_CLASS_STEP, SKILL_DISPATCH_CLASS_ALGORITHM_VERSION),
-                       (SKILL_SOURCE_DISPATCH_STEP, SKILL_SOURCE_DISPATCH_ALGORITHM_VERSION)),
+                       (SKILL_SOURCE_DISPATCH_STEP, SKILL_SOURCE_DISPATCH_ALGORITHM_VERSION),
+                       (WEAPON_EFFECT_CLASS_STEP, WEAPON_EFFECT_CLASS_ALGORITHM_VERSION)),
     NPC_BATCH_NAME: ((NPC_MODEL_STEP, NPC_MODEL_ALGORITHM_VERSION), (NPC_PROFILE_STEP, NPC_PROFILE_ALGORITHM_VERSION),
                      (NPC_PROFILE_PACK_STEP, NPC_PROFILE_PACK_ALGORITHM_VERSION)),
     ACTOR_SOUNDS_BATCH_NAME: ((ACTOR_SOUND_UNIT_STEP, ACTOR_SOUND_ALGORITHM_VERSION), (ACTOR_SOUND_STEP, ACTOR_SOUND_ALGORITHM_VERSION)),

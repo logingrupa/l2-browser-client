@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 import struct
 
 from native_assets_lib.asset_manifest import SUPPORTED_ASSET_MANIFEST_VERSIONS
@@ -198,8 +198,12 @@ def enum_records(component, classes):
 def inspect(bundle_path):
     bundle = Bundle(bundle_path); manifest = bundle.manifest
     graph_path = require_portable_relative_path(manifest['sourceGraph']); graph = bundle.json(graph_path)
-    require_condition(graph.get('skillRow', {}).get('skill_id') == manifest.get('skillId') and
-            graph.get('skillRow', {}).get('skill_level') == manifest.get('level'), 'Source graph skill binding differs')
+    if 'itemIds' in manifest:
+        require_condition('skillRow' not in graph and 'skillId' not in manifest and
+                [row.get('object_id') for row in graph.get('weaponRows', [])] == manifest['itemIds'], 'Source graph weapon rows differ')
+    else:
+        require_condition(graph.get('skillRow', {}).get('skill_id') == manifest.get('skillId') and
+                graph.get('skillRow', {}).get('skill_level') == manifest.get('level'), 'Source graph skill binding differs')
     require_condition(graph.get('associations') == manifest.get('associations'), 'Source graph associations differ')
     assets = asset_records(bundle); classes = indexed(graph.get('classDefaults', []), 'object', 'class definition')
     effects = indexed(graph.get('effects', []), 'object', 'effect actor')

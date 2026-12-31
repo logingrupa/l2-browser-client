@@ -53,7 +53,7 @@ class SkillDispatchClassUnits:
 
     def convert_class(self, effect_object):
         unit_key, representative, config, fingerprint = self.class_work(effect_object)
-        return self.run.convert_bundle_unit(self.ledger, unit_key, config, fingerprint, CLASS_OUTCOME_RECORD_NAME,
+        return self.run.convert_bundle_unit(self.ledger, unit_key, config, fingerprint, self.run.input_records, CLASS_OUTCOME_RECORD_NAME,
                                             lambda step_directory: self.class_conversion_outcome(effect_object, representative, step_directory))
 
     def class_conversion_outcome(self, effect_object, representative, step_directory):

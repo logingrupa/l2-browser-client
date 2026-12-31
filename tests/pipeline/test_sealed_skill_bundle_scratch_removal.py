@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP, SOURCE_BUNDLE_FOLDER
+from actors.skill_bundle_step_names import (SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP, SOURCE_BUNDLE_FOLDER,
+                                            WEAPON_EFFECT_CLASS_STEP)
 from actors.skill_effect_conversion import convert_skill_batch_slice
 from native_store import converter_scratch_removal, scratch_folder_removal, unit_ledger
 from native_store.interprocess_lock import lane_batch_lock
@@ -30,7 +31,8 @@ EVIDENCE = payload_of('evidence', SCRATCH_FILE_BYTES)
 STAGED_MANIFEST_RELATIVE_PATH = f'effects/{"e" * 64}/manifest.json'
 OUTCOME_RECORD_RELATIVE_PATH = 'outcome.json'
 UNIT_KEY_BY_SKILL_STEP = {SKILL_EFFECT_ROOT_STEP: 'skill-root:skill.wh.1011', SKILL_DISPATCH_CLASS_STEP: 'skill-dispatch-class:LineageEffect.s_u010_a',
-                          SKILL_SOURCE_DISPATCH_STEP: 'skill-source-dispatch:3:1'}
+                          SKILL_SOURCE_DISPATCH_STEP: 'skill-source-dispatch:3:1',
+                          WEAPON_EFFECT_CLASS_STEP: 'weapon-effect-class:LineageEffect.e_u034_p'}
 SKILL_STEP_COUNT = len(UNIT_KEY_BY_SKILL_STEP)
 NPC_PROFILE_PACK_STEP = 'npc-profile-pack'
 BUNDLE_SCRATCH_FOLDER = SOURCE_BUNDLE_FOLDER + '/.work'

@@ -132,7 +132,7 @@ export async function planNativeEffectStage(options = {}) {
   const textureGraph = report.textureGraph.filter(texture => selected.has(texture.convertedAssetId)).map(texture => ({ ...texture,
     resourceKey: texture.convertedAssetId,
     nextResourceKey: byObject.get(texture.animationProperties?.AnimNext?.object?.toLowerCase())?.id ?? null }));
-  const runtime = { schemaVersion: 1, kind: "native-effect-components", id: source.id, skillId: source.skillId, level: source.level,
+  const runtime = { schemaVersion: 1, kind: "native-effect-components", id: source.id, skillId: source.skillId, level: source.level, itemIds: source.itemIds,
     sourceBundle: { manifest: sourceManifestPin, graph: sourceGraphPin, readinessSha256: sha(reportBytes), declaredFilesVerified: source.files.length },
     sourceFiles: report.sourceFiles, actors, components, resources, textureGraph, classEnums: report.classEnums,
     associations: report.associations, sourceDispatch: report.sourceDispatch, stages: report.stages,

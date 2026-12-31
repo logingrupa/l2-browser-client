@@ -18,7 +18,8 @@ class SkillUnitWorkerError(ValueError):
 def skill_run_identity(run):
     return {'skillEffectRootSourcesSha256': run.ledger.converter_sources_sha256,
             'skillDispatchClassSourcesSha256': run.dispatch_classes.ledger.converter_sources_sha256,
-            'skillSourceDispatchSourcesSha256': run.source_dispatches.ledger.converter_sources_sha256, 'tools': run.tool_identity}
+            'skillSourceDispatchSourcesSha256': run.source_dispatches.ledger.converter_sources_sha256,
+            'weaponEffectClassSourcesSha256': run.weapon_effect_classes.ledger.converter_sources_sha256, 'tools': run.tool_identity}
 
 
 def skill_worker_run(project_root, client_root, store_root, ledger_root):

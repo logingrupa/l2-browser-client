@@ -21,7 +21,7 @@ from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
 from native_catalog.tables import interlude_table_layout
 from native_catalog.ue2 import FormatError
-from native_effect_bundle import _pe32_file_section_reader
+from native_effect_recipe import pe32_file_section_reader
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, ReferenceClientLockError, require_reference_client
 from test_actor_sound_bindings import ActorSoundCorpusFixture
 
@@ -72,7 +72,7 @@ def lock_equal_engine_reader():
         engine_path, _ = require_reference_client(CONVERSION_CLIENT_ROOT).require_equal_file_with_sha256('system/engine.dll')
     except ReferenceClientLockError as error:
         raise unittest.SkipTest(f'the client {CONVERSION_CLIENT_ROOT.as_posix()} is not lock-equal: {error}') from error
-    return _pe32_file_section_reader(engine_path.read_bytes())
+    return pe32_file_section_reader(engine_path.read_bytes())
 
 
 def relative_target(engine_at_va, va, size):

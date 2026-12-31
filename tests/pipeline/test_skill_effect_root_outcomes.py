@@ -15,11 +15,12 @@ from actors.skill_binding_table import skill_bindings_by_visual_root
 from actors.emitter_feature_coverage import EmitterFeatureCoverageError, read_emitter_feature_rules, unported_emitter_feature_reasons
 from actors.skill_bundle_step_names import SKILL_EFFECT_ROOT_STEP
 from actors.skill_effect_conversion import (ROOT_OUTCOME_RECORD_NAME, SKILL_EFFECT_ROOT_ALGORITHM_VERSION, STAGED_EFFECTS_FOLDER,
-                                            STAGED_MANIFEST_NAME, SkillEffectConversionRun, convert_skill_batch_slice,
-                                            emitter_feature_gap_roots_by_reason, skill_root_bundle_id)
+                                            STAGED_MANIFEST_NAME, SkillEffectConversionRun, convert_skill_batch_slice, skill_root_bundle_id)
+from actors.staged_effect_manifests import emitter_feature_gap_roots_by_reason
 from actors.actor_store_files import file_output_record
 from actors.skill_dispatch_class_conversion import SkillDispatchClassUnits
 from actors.skill_source_dispatch_unit import SkillSourceDispatchUnits
+from actors.weapon_effect_class_units import WeaponEffectClassUnits
 from native_assets_lib.gltf import json_bytes
 from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_writer import STORE_CATALOG_NAME, read_store_catalog
@@ -44,6 +45,8 @@ SYNTHETIC_AGENT_REFERENCES = (VISUAL_ROOT, 'skill.wh.1012', 'skill.wh.1014')
 CONVERTED_AGENT_ROOT, GAP_AGENT_ROOT, LEAF_AGENT_ROOT, ABSENT_AGENT_ROOT = 'skill.syn.1', 'skill.syn.2', 'skill.syn.3', 'skill.syn.4'
 LEAF_AGENT_OBJECT = 'Skill.other.3'
 SKILL_TABLE_IDENTITY = {'path': 'system/skillgrp.dat', 'sha256': 'a' * 64}
+WEAPON_INPUT_RECORDS = [{'path': 'system/weapongrp.dat', 'sha256': 'c' * 64}]
+NO_EFFECT_WEAPONGRP_TABLE = {'source': 'system/weapongrp.dat', 'sourceSha256': 'c' * 64, 'data': {'item': []}}
 
 
 def synthetic_effective_properties(emitter_class, overrides):
@@ -63,7 +66,7 @@ def sprite_feature_reasons(overrides):
 
 class SyntheticSkillEffectRun(SkillEffectConversionRun):
     def __init__(self, project_root, simulated_emitter_classes, candidate_document=NO_CANDIDATE_DOCUMENT, candidate_binding_rows=(),
-                 skill_agent_packages=None):
+                 skill_agent_packages=None, weapongrp_table=NO_EFFECT_WEAPONGRP_TABLE):
         self.project_root = Path(project_root)
         self.ledger = UnitLedger(lane_work_root(project_root, 'actors'), SKILL_EFFECT_ROOT_STEP, SKILL_EFFECT_ROOT_ALGORITHM_VERSION)
         self.store_root = self.project_root / 'artifacts' / 'lane-store' / 'actors' / 'l2'
@@ -77,6 +80,7 @@ class SyntheticSkillEffectRun(SkillEffectConversionRun):
         self.source_dispatches = SkillSourceDispatchUnits(self, list(candidate_binding_rows))
         self.packages = skill_agent_packages or authored_skill_agent_packages(SYNTHETIC_AGENT_REFERENCES)
         self.effect_agents = SkillEffectAgents(self.packages, SyntheticClassScripts({}), self.ledger.work_root, ())
+        self.weapon_effect_classes = WeaponEffectClassUnits(self, weapongrp_table, WEAPON_INPUT_RECORDS)
 
     def seal_converted_root(self, components):
         unit_key, _, config, fingerprint = self.root_work(VISUAL_ROOT)
@@ -115,11 +119,11 @@ class SealedSkillRootOutcomeTests(unittest.TestCase):
 
     def test_a_rewrite_with_unchanged_outcomes_keeps_the_compact_lane_catalog_bytes_the_other_actor_writers_wrote(self):
         run = SyntheticSkillEffectRun(self.project_root, SIMULATED_BEFORE_RIBBON)
-        run.write_store_records(run.root_outcomes(), {}, {})
+        run.write_store_records(run.root_outcomes(), {}, {}, {})
         catalog, _ = read_store_catalog(run.store_root)
         compact_catalog_bytes = json_bytes(catalog)
         (run.store_root / STORE_CATALOG_NAME).write_bytes(compact_catalog_bytes)
-        run.write_store_records(run.root_outcomes(), {}, {})
+        run.write_store_records(run.root_outcomes(), {}, {}, {})
         self.assertEqual((run.store_root / STORE_CATALOG_NAME).read_bytes(), compact_catalog_bytes)
 
 

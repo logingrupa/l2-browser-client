@@ -45,7 +45,8 @@ class SkillSourceDispatchUnits:
 
     def convert_source_dispatch(self, binding_key):
         unit_key, recipe, config, fingerprint = self.unit_work(binding_key)
-        return self.run.convert_bundle_unit(self.ledger, unit_key, config, fingerprint, SOURCE_DISPATCH_OUTCOME_RECORD_NAME,
+        return self.run.convert_bundle_unit(self.ledger, unit_key, config, fingerprint, self.run.input_records,
+                                            SOURCE_DISPATCH_OUTCOME_RECORD_NAME,
                                             lambda step_directory: self.source_dispatch_outcome(binding_key, recipe, step_directory))
 
     def source_dispatch_outcome(self, binding_key, recipe, step_directory):
