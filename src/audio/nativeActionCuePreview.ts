@@ -1,3 +1,4 @@
+import { createFiredNotifyCueReader, type FiredNotifyCueReader } from "./firedNotifyCueReader";
 import { sha256, validatePackageModel, type AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import { readActorModelProvenanceMetadata } from "../assets/native/actorModelProvenanceMetadata";
@@ -230,7 +231,7 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
       const clips = admitted.get(asset), owner = `native-action:${++nextOwner}:${entityId}`;
       const stop = () => { mixer.stopOwner(owner); pawnSounds.release(owner); };
       let selected: AdmittedClip | undefined;
-      let released = disposed, generation = 0, active = false, readUpdateSerial: number | null = null;
+      let released = disposed, generation = 0, active = false, firedCueReader: FiredNotifyCueReader<Cue> | null = null;
       const matches = (clock: NativeActorClock) => !!selected && clock.clip === selected.clip && clock.mode === "once" && clock.durationSeconds === selected.duration;
       if (!clips && !disposed && !diagnostics.some(item => item.assetId === asset.manifest.id && item.notify === null)) {
         diagnostics.push({ assetId: asset.manifest.id, clip: "", notify: null, reason: "No verified action-cue source for this asset instance" });
@@ -238,25 +239,23 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
       const player: NativeActionCuePlayer = {
         start(clock) {
           if (released) return;
-          stop(); generation++; readUpdateSerial = clock.updateSerial;
+          stop(); generation++;
           selected = clock.clip ? clips?.get(clock.clip) : undefined;
+          const startedClip = selected;
+          firedCueReader = createFiredNotifyCueReader(clip => startedClip !== undefined && clip === startedClip.clip ? startedClip.cues : [], clock);
           active = matches(clock);
         },
         advance(previous, current) {
           if (released || !active || !selected) return;
           if (!matches(previous) || !matches(current)) { active = false; stop(); return; }
-          if (current.updateSerial === readUpdateSerial) return;
-          readUpdateSerial = current.updateSerial;
-          const firedCues = current.firedNotifies.filter(fired => fired.clip === selected!.clip)
-            .flatMap(fired => selected!.cues.filter(cue => cue.eventOrdinal === fired.eventOrdinal).map(cue => ({ cue, fired })));
-          for (const { cue, fired } of firedCues) {
+          for (const { cue, elapsedSeconds } of firedCueReader?.firedCues(current) ?? []) {
             const playback = mixer.play(cue.key, owner);
             if (playback) {
               played++;
-              pawnSounds.started(entityId, cue.sourceObject, owner, playback.contextTime + playback.durationSeconds - playback.offsetSeconds);
+              pawnSounds.started(entityId, cue.sourceObject, owner, playback.contextTime + playback.durationSeconds);
             } else dropped++;
             recent.push({ owner: entityId, generation, clip: selected.clip, notify: cue.notify, sound: cue.sound,
-              sourceTimeSeconds: cue.time, observedTimeSeconds: fired.elapsedSeconds, accepted: !!playback, playback });
+              sourceTimeSeconds: cue.time, observedTimeSeconds: elapsedSeconds, accepted: !!playback, playback });
             if (recent.length > 64) recent.shift();
           }
           if (current.completed) active = false;

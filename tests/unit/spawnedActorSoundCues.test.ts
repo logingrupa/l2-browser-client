@@ -7,7 +7,7 @@ import type { NativeCombatAudioBundle, NativeCombatSlot } from "../../src/audio/
 import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import { bindSpawnedActorSoundCues, loadSpawnedActorSounds } from "../../src/audio/spawnedActorSoundCues";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
-import { nativeClipClockStepper } from "./support/nativeActorClockFixture";
+import { firedNotifyOf, nativeActorClockOf, nativeClipClockStepper } from "./support/nativeActorClockFixture";
 import { catalogWith } from "../support/nativeCatalogIndexFixtures";
 
 const slot = (index: number, object: string, key: string): NativeCombatSlot => ({ index, reference: object, object,
@@ -36,8 +36,8 @@ function fakeMixer() {
     registered, registrations, releases, played, stoppedOwners,
     register(key: string, bytes: Uint8Array) { registered.set(key, bytes); registrations.push(key); },
     release(key: string) { releases.push(key); },
-    play(key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt {
-      const receipt = { id: ++nextId, key, owner, contextTime: 0, offsetSeconds, durationSeconds: 1 };
+    play(key: string, owner: string): WorldAudioPlaybackReceipt {
+      const receipt = { id: ++nextId, key, owner, contextTime: 0, durationSeconds: 1 };
       played.push(receipt);
       return receipt;
     },
@@ -48,14 +48,16 @@ function fakeMixer() {
 function drivenBinding(bundle: NativeCombatAudioBundle, sourceClipEvents: unknown[], entityId = "npc-entity-1", mixer = fakeMixer()) {
   let clock: NativeActorClock | null = null;
   const clipEvents = parseActorClipEvents(sourceClipEvents), pawnSounds = nativePawnSoundLedger(mixer);
-  const binding = bindSpawnedActorSoundCues({ entityId, clipEvents, bundle, mixer, pawnSounds, clipClock: () => clock });
+  const playedCues: { readonly clip: string; readonly object: string; readonly accepted: boolean }[] = [];
+  const binding = bindSpawnedActorSoundCues({ entityId, clipEvents, bundle, mixer, pawnSounds, clipClock: () => clock,
+    cuePlayed: (cue, accepted) => { playedCues.push({ clip: cue.clip, object: cue.object, accepted }); } });
   const advanceTo = (next: NativeActorClock | null) => { clock = next; binding.update(); };
   const playClip = (clip: string, mode: NativeActorClock["mode"] = "once") => {
     const stepper = nativeClipClockStepper({ clip, durationSeconds: syntheticClipFrames / syntheticClipRate, frameCount: syntheticClipFrames, mode,
       notifies: nativeClipNotifiesOfClip(clipEvents, clip) });
     return (deltaSeconds: number) => { const next = stepper.advance(deltaSeconds); advanceTo(next); return next; };
   };
-  return { binding, mixer, pawnSounds, advanceTo, playClip };
+  return { binding, mixer, pawnSounds, advanceTo, playClip, playedCues };
 }
 
 const cueOne = { object: "SyntheticSound.Group.CueOne", key: "native-combat:cue-one" };
@@ -75,7 +77,14 @@ describe("spawned actor sound cues", () => {
     expect(firingUpdate.firedNotifies.map(fired => fired.eventOrdinal)).toEqual([0]);
     advanceTo(firingUpdate);
     attackUpdate(.4);
-    expect(mixer.played.map(receipt => [receipt.key, receipt.offsetSeconds])).toEqual([[cueOne.key, 0]]);
+    expect(mixer.played.map(receipt => receipt.key)).toEqual([cueOne.key]);
+  });
+
+  it("reports a played cue with the clip that fired it, even when another clip took channel 0 later in that update", () => {
+    const { advanceTo, playedCues } = drivenBinding(syntheticBundle("actor-sounds:npc:20001", [cueOne]), [soundEvent("atk01", cueOne.object, .4)]);
+    const durationSeconds = syntheticClipFrames / syntheticClipRate;
+    advanceTo(nativeActorClockOf("wait", 0, durationSeconds, "loop", [firedNotifyOf("atk01", 0, .4 * durationSeconds)]));
+    expect(playedCues).toEqual([{ clip: "atk01", object: cueOne.object, accepted: true }]);
   });
 
   it("plays the cue again whenever UpdateAnimation fires it again and nothing for a notify fired on a clip without that cue", () => {
@@ -103,7 +112,7 @@ describe("spawned actor sound cues", () => {
     const spanningUpdate = waitUpdate(2);
     expect(spanningUpdate.firedNotifies.map(fired => fired.eventOrdinal)).toEqual([0]);
     expect(spanningUpdate.elapsedSeconds).toBeCloseTo(2.4, 6);
-    expect(mixer.played.map(receipt => receipt.offsetSeconds)).toEqual([0, 0, 0]);
+    expect(mixer.played).toHaveLength(3);
   });
 
   it("plays each entity's own bundle and never the other entity's cue", () => {

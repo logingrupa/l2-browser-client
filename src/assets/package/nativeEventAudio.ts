@@ -1,7 +1,7 @@
 import type { FiredClipNotify } from "./nativeUpdateAnimationRounds";
 import type { AssetPackage } from "./readAssetPackage";
 
-export interface NativeSoundEvent { eventOrdinal: number; clip: string; timeSeconds: number; sound: string; resolvedFile: string }
+interface NativeSoundEvent { eventOrdinal: number; clip: string; timeSeconds: number; sound: string; resolvedFile: string }
 
 const maximumActiveSources = 16;
 

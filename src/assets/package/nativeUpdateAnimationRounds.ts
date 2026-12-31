@@ -34,10 +34,10 @@ export interface UpdateAnimationRound {
   readonly previousPosition: number;
   readonly storedPosition: number;
   readonly hitList: readonly number[];
+  readonly wrapCarriedLeft: number | null;
 }
 
 export interface FiredClipNotify {
-  readonly notifyIndex: number;
   readonly eventOrdinal: number;
   readonly normalizedTime: number;
   readonly completedLoops: number;
@@ -65,22 +65,25 @@ function hitListOfRound(notifies: readonly NativeClipNotify[], previousPosition:
 
 export function runUpdateAnimationRounds(channel: UpdateAnimationChannel, clip: UpdateAnimationClip, deltaSeconds: number): UpdateAnimationOutcome {
   let { position, completedLoops } = channel, left = Math.fround(deltaSeconds);
-  const rounds: UpdateAnimationRound[] = [], fired: FiredClipNotify[] = [];
+  const rounds: { previousPosition: number; storedPosition: number; hitList: readonly number[]; wrapCarriedLeft: number | null }[] = [];
+  const fired: FiredClipNotify[] = [];
   for (let round = 0; round < updateAnimationRoundLimit && left > 0; round += 1) {
     const previousPosition = position;
     position = Math.fround(previousPosition + clip.channelRate * left);
     const hitList = hitListOfRound(clip.notifies, previousPosition, position);
-    rounds.push({ previousPosition, storedPosition: position, hitList });
+    const round = { previousPosition, storedPosition: position, hitList, wrapCarriedLeft: null as number | null };
+    rounds.push(round);
     for (const notifyIndex of hitList) {
       const notify = clip.notifies[notifyIndex]!;
       left = Math.fround((position - notify.normalizedTime) * left / (position - previousPosition));
       position = notify.normalizedTime;
-      fired.push({ notifyIndex, eventOrdinal: notify.eventOrdinal, normalizedTime: notify.normalizedTime, completedLoops });
+      fired.push({ eventOrdinal: notify.eventOrdinal, normalizedTime: notify.normalizedTime, completedLoops });
     }
     if (position < clip.lastPosition) break;
     if (!clip.looping) return { position: clip.lastPosition, completedLoops, rounds, fired, reachedLastPosition: true };
     if (position < 1) break;
     left = Math.fround((position - 1) * left / (position - previousPosition));
+    round.wrapCarriedLeft = left;
     position = 0;
     completedLoops += 1;
   }

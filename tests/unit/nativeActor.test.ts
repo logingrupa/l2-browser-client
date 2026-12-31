@@ -17,6 +17,7 @@ import { frameInZone } from "../support/fogWorkedCaseFixture";
 import { tileLightingModel } from "../support/tileLightingFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { nativeClipStartSource } from "../../src/assets/package/nativeClipPlayback";
 import { attack, nativeBoneX, nativeFixture, nativeFixtureAttackBoneXAtSeconds, nativeFixtureOneShotEndSeconds, nativeFixtureTweenZeroOneShotSecondsAfterOneUpdate,
   nativeFixtureTweenZeroOneShotStartSeconds, sceneResourceCounts, upper } from "../fixtures/nativeActorModelFixture";
 import { gatedModelLoad, openModelLoadGates, resetModelLoadGate } from "../fixtures/nativeModelLoadGate";
@@ -186,9 +187,9 @@ describe("native actor part assembly", () => {
     expect(boneX("base:Upper")).toBe(6); expect(boneX("base:Lower")).toBe(6);
     await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
     expect(boneX("leather:Upper")).toBe(6);
-    actor.play(attack, "once", false); actor.update(1);
+    actor.update(1);
     expect(actor.snapshot()).toMatchObject({ timeSeconds: nativeFixtureOneShotEndSeconds, completed: true, playing: false });
-    actor.play(attack, "once", true);
+    expect(actor.play(attack, "once")).toBe(true);
     expect(actor.snapshot()).toMatchObject({ timeSeconds: nativeFixtureTweenZeroOneShotStartSeconds, completed: false, playing: true });
     const startBoneX = nativeFixtureAttackBoneXAtSeconds(nativeFixtureTweenZeroOneShotStartSeconds);
     expect(boneX("base:Lower")).toBeCloseTo(startBoneX, 12); expect(boneX("leather:Upper")).toBeCloseTo(startBoneX, 12);
@@ -197,10 +198,25 @@ describe("native actor part assembly", () => {
   });
 
   it("holds the first frame through the tween, then advances the clip at the requested rate, and refuses a non-positive rate", async () => {
-    const actor = await create(); actor.play(attack, "once", true, { rate: 2, tweenSeconds: .25 });
+    const actor = await create(); actor.play(attack, "once", { rate: 2, tweenSeconds: .25 });
     actor.update(.25); expect(actor.clock()).toMatchObject({ elapsedSeconds: 0, playing: true }); expect(boneX("base:Lower")).toBe(0);
     actor.update(.25); expect(actor.clock().elapsedSeconds).toBeCloseTo(.5); expect(boneX("base:Lower")).toBeCloseTo(2);
-    expect(() => actor.play(attack, "once", true, { rate: 0, tweenSeconds: 0 })).toThrow("rate must be finite and positive");
+    expect(() => actor.play(attack, "once", { rate: 0, tweenSeconds: 0 })).toThrow("rate must be finite and positive");
+  });
+
+  it(`keeps the position of a loop PlayAnim asks for again while it loops and only takes the new rate, and restarts a one-shot asked for again (${nativeClipStartSource})`, async () => {
+    const actor = await create();
+    expect(actor.play(attack, "loop")).toBe(true);
+    actor.update(.25);
+    const loopedSeconds = actor.clock().elapsedSeconds;
+    expect(actor.play(attack, "loop", { rate: 2, tweenSeconds: .2 })).toBe(false);
+    expect(actor.clock()).toMatchObject({ clip: attack, mode: "loop", elapsedSeconds: loopedSeconds, playing: true });
+    expect(actor.playRate).toBe(2);
+    actor.update(.25);
+    expect(actor.clock().elapsedSeconds).toBeGreaterThan(loopedSeconds);
+    expect(actor.play(attack, "once")).toBe(true);
+    expect(actor.play(attack, "once")).toBe(true);
+    expect(actor.clock().elapsedSeconds).toBe(nativeFixtureTweenZeroOneShotStartSeconds);
   });
 
   it("rejects an aborted create and malformed custom skin without leaving presentation resources", async () => {

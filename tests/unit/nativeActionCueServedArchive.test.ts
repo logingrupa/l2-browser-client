@@ -31,8 +31,8 @@ function recordingMixer() {
   let accepting = true, serial = 0;
   return { register: vi.fn<(key: string, bytes: Uint8Array) => void>(), release: vi.fn<(key: string) => void>(), stopOwner: vi.fn<(owner: string) => void>(),
     contextTime: () => recordingMixerContextTimeSeconds,
-    play: vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt | null => accepting ?
-      { id: ++serial, key, owner, offsetSeconds, contextTime: recordingMixerContextTimeSeconds, durationSeconds: 4 } : null),
+    play: vi.fn((key: string, owner: string): WorldAudioPlaybackReceipt | null => accepting ?
+      { id: ++serial, key, owner, contextTime: recordingMixerContextTimeSeconds, durationSeconds: 4 } : null),
     accept(value: boolean) { accepting = value; } };
 }
 

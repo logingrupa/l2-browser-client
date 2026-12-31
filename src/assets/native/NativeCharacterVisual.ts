@@ -172,11 +172,13 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.playOnChannelZero(displayed, clip, mode, pacing);
   }
   private playOnChannelZero(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
-    this.showing = displayed; this.startChannelZeroClip(clip, mode, pacing);
-    this.startCuesOnCurrentClip();
+    this.showing = displayed;
+    if (this.startChannelZeroClip(clip, mode, pacing)) this.startCuesOnCurrentClip();
   }
-  private startChannelZeroClip(clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
-    this.channelZeroClipStarts += 1; this.actor.play(clip, mode, true, pacing);
+  private startChannelZeroClip(clip: string, mode: "loop" | "once", pacing: ActorClipPacing): boolean {
+    const started = this.actor.play(clip, mode, pacing);
+    if (started) this.channelZeroClipStarts += 1;
+    return started;
   }
   private startCuesOnCurrentClip(): void { for (const cues of this.cuePlayers) cues.start(this.actor.clock()); }
   get previewing(): string | null { return this.previewClip; }
@@ -184,9 +186,9 @@ class NativeActorDriver implements CharacterAnimationDriver {
   playClipKeepingRequestedState(clip: string, request: ActorClipPlayRequest): void {
     if (this.dead) throw new Error("Revive the character to preview its clips.");
     this.pawnMovement.locomotion.noteNonLocomotionClipTookChannelZero();
-    this.startChannelZeroClip(clip, request.loop ? "loop" : "once", request);
+    const started = this.startChannelZeroClip(clip, request.loop ? "loop" : "once", request);
     this.previewClip = clip; this.completedPreviewClock = null; this.showing = "clipPreview";
-    this.startCuesOnCurrentClip();
+    if (started) this.startCuesOnCurrentClip();
   }
   magicCancel(): void {
     const displayed = this.movementStateOfRequestedState();

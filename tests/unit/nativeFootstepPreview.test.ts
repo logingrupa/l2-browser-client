@@ -70,7 +70,6 @@ describe("original-notify footstep timing", () => {
     expect(preview.inspection().recent.map(row => [row.ordinal, row.sourceTimeSeconds, row.occurrenceTimeSeconds, row.observedTimeSeconds]))
       .toEqual([[3, .25, .25, .25], [8, .25, .25, .25]]);
     expect(output.startVoice.mock.calls.map(call => call[1].offsetSeconds)).toEqual([undefined, undefined]);
-    expect(preview.inspection().recent.flatMap(row => row.plays.map(play => play.playback?.offsetSeconds))).toEqual([0, 0]);
     player.advance(fireUpdate, fireUpdate);
     player.advance(fireUpdate, clock(.35, [fired(5, .35), fired(3, .35, "Walk")]));
     expect(output.startVoice).toHaveBeenCalledTimes(2);

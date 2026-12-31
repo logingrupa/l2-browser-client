@@ -11,7 +11,6 @@ import { WorldAudioStatus } from "./worldAudioStatus";
 export interface WorldAudioMixerOptions {
   makeContext?: () => AudioContext;
   maxActiveSources?: number;
-  maxCatchupOffsetSeconds?: number;
   maxAmbienceVoices?: number;
   maxMusicVoices?: number;
   maxConcurrentDecodes?: number;
@@ -23,7 +22,6 @@ export interface WorldAudioPlaybackReceipt {
   key: string;
   owner: string;
   contextTime: number;
-  offsetSeconds: number;
   durationSeconds: number;
 }
 
@@ -89,7 +87,7 @@ export interface WorldAudioInspection {
   dropped: number;
   lastDropReason: string | null;
   decodeErrors: Record<string, string>;
-  limits: { maxActiveSources: number; maxCatchupOffsetSeconds: number; policy: "source-cue-preview" };
+  limits: { maxActiveSources: number; policy: "source-cue-preview" };
   output: { available: boolean; rms: number | null; peak: number | null; sampledAtContextTime: number | null };
   limiter: (WorldAudioLimiterSettings & { active: boolean; reductionDb: number | null; policy: string }) | null;
   buses: { master: BusLevel } & Record<WorldAudioBus, WorldAudioBusInspection>;
@@ -100,23 +98,20 @@ export interface WorldAudioInspection {
 
 interface WorldAudioMixerLimits {
   maxActiveSources: number;
-  maxCatchupOffsetSeconds: number;
   maxConcurrentDecodes: number;
   busLimits: Readonly<Record<WorldAudioBus, number>>;
 }
 
 function resolveWorldAudioMixerLimits(options: WorldAudioMixerOptions): Readonly<WorldAudioMixerLimits> {
   const maxActiveSources = options.maxActiveSources ?? 16;
-  const maxCatchupOffsetSeconds = options.maxCatchupOffsetSeconds ?? .25;
   const maxConcurrentDecodes = options.maxConcurrentDecodes ?? 4;
   const busLimits = Object.freeze({ effects: maxActiveSources, ambience: options.maxAmbienceVoices ?? 16, music: options.maxMusicVoices ?? 2 });
   if (!Number.isInteger(maxActiveSources) || maxActiveSources < 1 || maxActiveSources > 128 ||
-      !Number.isFinite(maxCatchupOffsetSeconds) || maxCatchupOffsetSeconds < 0 || maxCatchupOffsetSeconds > 5 ||
       !Number.isInteger(maxConcurrentDecodes) || maxConcurrentDecodes < 1 || maxConcurrentDecodes > 64 ||
       ![busLimits.ambience, busLimits.music].every(limit => Number.isInteger(limit) && limit >= 1 && limit <= 64)) {
-    throw new RangeError("Invalid audio preview limits (1–128 voices; 0–5 seconds catch-up; 1–64 bus voices and decodes).");
+    throw new RangeError("Invalid audio preview limits (1 to 128 voices; 1 to 64 bus voices and decodes).");
   }
-  return Object.freeze({ maxActiveSources, maxCatchupOffsetSeconds, maxConcurrentDecodes, busLimits });
+  return Object.freeze({ maxActiveSources, maxConcurrentDecodes, busLimits });
 }
 
 function requestPlaybackAudioSession(): void {
@@ -145,7 +140,7 @@ export class WorldAudioMixer {
       () => this.disposed, () => this.lockState.emitLockChange());
     this.listenerPose = new WorldAudioListenerPose();
     this.lockState = new WorldAudioLockState(() => this.locked, () => this.disposed, () => this.graph.context?.state === "running", () => this.unlock());
-    this.bufferVoices = new WorldAudioBufferVoices(this.registry, this.graph, this.status, this.limits.busLimits, this.limits.maxCatchupOffsetSeconds);
+    this.bufferVoices = new WorldAudioBufferVoices(this.registry, this.graph, this.status, this.limits.busLimits);
     this.mediaVoices = new WorldAudioMediaVoices(this.graph, this.status);
   }
 
@@ -259,9 +254,9 @@ export class WorldAudioMixer {
     this.listenerPose.applyTo(this.graph.context);
   }
 
-  play(key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt | null {
+  play(key: string, owner: string): WorldAudioPlaybackReceipt | null {
     if (this.disposed) return this.status.recordDrop("disposed");
-    return this.bufferVoices.play(key, owner, offsetSeconds);
+    return this.bufferVoices.play(key, owner);
   }
 
   startVoice(key: string, options: WorldAudioVoiceOptions): WorldAudioVoice | null {
@@ -298,7 +293,7 @@ export class WorldAudioMixer {
       registered: this.registry.registeredCount, decoded: this.registry.decodedCount,
       decoding: this.registry.decodingCount, queuedDecodes: this.registry.queuedDecodeCount, active: this.bufferVoices.activeCount,
       played: this.status.played, dropped: this.status.dropped, lastDropReason: this.status.lastDropReason, decodeErrors,
-      limits: { maxActiveSources: this.limits.maxActiveSources, maxCatchupOffsetSeconds: this.limits.maxCatchupOffsetSeconds, policy: "source-cue-preview" },
+      limits: { maxActiveSources: this.limits.maxActiveSources, policy: "source-cue-preview" },
       output, limiter: this.graph.limiterInspection(),
       buses: { master: this.graph.masterInspection(output), music: bus("music"), ambience: bus("ambience"), effects: bus("effects") },
       listener: this.listenerPose.inspection(),

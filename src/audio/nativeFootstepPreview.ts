@@ -1,3 +1,4 @@
+import { createFiredNotifyCueReader, type FiredNotifyCueReader } from "./firedNotifyCueReader";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { NativeActionCuePlayer } from "./nativeActionCuePreview";
@@ -134,7 +135,7 @@ export interface NativeFootstepPreviewOptions {
 }
 
 type Mixer = Pick<WorldAudioMixer, "play" | "startVoice" | "stopOwner">;
-type Definition = NativeFootstepDefinition;
+interface FootstepCue { readonly eventOrdinal: number; readonly event: NativeFootstepEvent }
 interface PlayRequest {
   readonly layer: FootstepNotifyPlay["layer"];
   readonly name: string;
@@ -174,14 +175,14 @@ function librarySoundKey(library: StepSoundLibrary | null): (soundName: string) 
 export function createNativeFootstepPreview(definitions: readonly NativeFootstepDefinition[], mixer: Mixer,
   options: NativeFootstepPreviewOptions = {}): NativeFootstepPreview {
   requireValue(Array.isArray(definitions) && definitions.length <= 128, "invalid definition list");
-  const byAsset = new Map<AssetPackage, Map<string, Definition>>();
+  const byAsset = new Map<AssetPackage, Map<string, NativeFootstepDefinition>>();
   let available = 0;
   for (const input of definitions) {
     requireValue(object(input) && object(input.asset) && nonempty(input.asset.manifest?.id) && nonempty(input.clip) &&
       Number.isFinite(input.durationSeconds) && input.durationSeconds > 0 && input.durationSeconds <= Number.MAX_SAFE_INTEGER &&
       (input.gait === "walk" || input.gait === "run") && Array.isArray(input.events) && input.events.length <= 2048,
     "invalid clip definition");
-    const clips = byAsset.get(input.asset) ?? new Map<string, Definition>();
+    const clips = byAsset.get(input.asset) ?? new Map<string, NativeFootstepDefinition>();
     requireValue(!clips.has(input.clip), "duplicate asset/clip definition");
     const ordinals = new Set<number>();
     const events: NativeFootstepEvent[] = input.events.map((event: NativeFootstepEvent) => {
@@ -243,7 +244,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     const gain = nativePlaySoundGain(request.volumeByte, request.radius, spatial?.distanceUnits ?? null).gain;
     const voice = gain > 0
       ? mixer.startVoice(request.key, { bus: "effects", owner, gain, ...(spatial ? { position: spatial.position } : {}) }) : null;
-    const playback = voice ? { id: voice.id, key: request.key, owner, contextTime: voice.startedAt, offsetSeconds: 0, durationSeconds: voice.durationSeconds } : null;
+    const playback = voice ? { id: voice.id, key: request.key, owner, contextTime: voice.startedAt, durationSeconds: voice.durationSeconds } : null;
     return dispatched(playback ? "played" : "mixer-rejected", playback,
       spatial ? { gain, distanceUnits: spatial.distanceUnits, position: copyVector(spatial.position) } : null);
   };
@@ -251,7 +252,8 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     bindActor(entityId, asset) {
       requireValue(nonempty(entityId), "invalid actor owner");
       const clips = byAsset.get(asset), owner = `native-footstep:${++nextOwner}:${entityId}`;
-      let selected: Definition | undefined, released = disposed, active = false, generation = 0, readUpdateSerial: number | null = null;
+      let selected: NativeFootstepDefinition | undefined, released = disposed, active = false, generation = 0;
+      let firedStepReader: FiredNotifyCueReader<FootstepCue> | null = null;
       const valid = (clock: NativeActorClock): boolean => {
         if (!selected || clock.clip !== selected.clip || clock.mode !== "loop" || clock.durationSeconds !== selected.durationSeconds ||
           !Number.isFinite(clock.elapsedSeconds) || clock.elapsedSeconds < 0 || typeof clock.playing !== "boolean" || clock.completed !== false) return false;
@@ -264,7 +266,10 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
           if (released) return;
           mixer.stopOwner(owner); generation++;
           selected = typeof clock.clip === "string" ? clips?.get(clock.clip) : undefined;
-          active = false; readUpdateSerial = clock.updateSerial;
+          active = false;
+          const startedDefinition = selected;
+          const footstepCues = startedDefinition?.events.map(event => ({ eventOrdinal: event.ordinal, event })) ?? [];
+          firedStepReader = createFiredNotifyCueReader(clip => startedDefinition !== undefined && clip === startedDefinition.clip ? footstepCues : [], clock);
           if (!selected) return;
           if (!valid(clock)) { invalidClocks++; return; }
           active = true;
@@ -273,12 +278,8 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
           if (released || !active || !selected) return;
           if (!valid(previous) || !valid(current) || current.elapsedSeconds < previous.elapsedSeconds) { invalidate(); return; }
           if (!current.playing) mixer.stopOwner(owner);
-          if (current.updateSerial === readUpdateSerial) return;
-          readUpdateSerial = current.updateSerial;
           const definition = selected;
-          const firedEvents = current.firedNotifies.filter(fired => fired.clip === definition.clip)
-            .flatMap(fired => definition.events.filter(event => event.ordinal === fired.eventOrdinal).map(event => ({ event, fired })));
-          for (const { event, fired } of firedEvents) {
+          for (const { cue: { event }, elapsedSeconds } of firedStepReader?.firedCues(current) ?? []) {
             const stateGait = options.gait?.(entityId) ?? null, gait = stateGait ?? definition.gait;
             const explicitSound = event.notifyRow.sound;
             const selection = chosen.mode === "off" ? silentSelection : explicitSound !== null ? selectExplicit(event, explicitSound)
@@ -291,7 +292,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
             recent.push({ owner: entityId, playbackOwner: owner, generation, assetId: asset.manifest.id, clip: definition.clip,
               gait, gaitSource: stateGait ? "movement-state" : "clip", clipGait: definition.gait,
               ordinal: event.ordinal, notify: event.notify, sourceTimeSeconds: event.timeSeconds,
-              occurrenceTimeSeconds: fired.elapsedSeconds, observedTimeSeconds: current.elapsedSeconds,
+              occurrenceTimeSeconds: elapsedSeconds, observedTimeSeconds: current.elapsedSeconds,
               mode: chosen.mode, branch: selection.branch, random: selection.random, context: selection.context, gaps: selection.gaps,
               surface: selection.surface, variationIndex: selection.variationIndex, plays, accepted, reason });
             if (recent.length > maximumRecentDispatches) recent.shift();
@@ -314,7 +315,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     setBootsLayer(enabled) { if (!disposed) bootsLayer = enabled === true; },
     playWaterEvent(event) {
       if (disposed || !library || (event !== "Water_In" && event !== "Water_Out")) return null;
-      const clip = library.events[event], playback = mixer.play(clip.key, "native-footstep:test-action", 0);
+      const clip = library.events[event], playback = mixer.play(clip.key, "native-footstep:test-action");
       return playback ? { ...playback } : null;
     },
     stepSounds: () => library,

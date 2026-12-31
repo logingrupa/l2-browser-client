@@ -160,20 +160,19 @@ export class NativeActor {
     base.playback.play();
   }
 
-  play(name: string, mode: "loop" | "once", restart = true, pacing: ActorClipPacing = sourcePacedClipPlay): void {
-    if (this.disposed) return;
+  play(name: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): boolean {
+    if (this.disposed) return false;
     if (!(Number.isFinite(pacing.rate) && pacing.rate > 0 && Number.isFinite(pacing.tweenSeconds) && pacing.tweenSeconds >= 0)) {
       throw new Error("Native clip rate must be finite and positive and its tween finite and non-negative.");
     }
     if (!this.base.clips.has(name)) throw new Error(`Native part has no exact clip ${name}.`);
     if (mode === "loop" && this.currentClip === name && this.currentMode === "loop" && this.base.playback?.playing === true) {
       this.currentPacing = pacing;
-      return;
+      return false;
     }
-    if (restart || this.currentClip !== name || this.currentMode !== mode) {
-      this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing;
-      this.start(name, mode, pacing.tweenSeconds);
-    } else this.base.playback?.play();
+    this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing;
+    this.start(name, mode, pacing.tweenSeconds);
+    return true;
   }
 
   get playRate(): number { return this.currentPacing.rate; }

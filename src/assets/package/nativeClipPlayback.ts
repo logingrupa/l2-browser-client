@@ -148,7 +148,8 @@ export function nativeChannelRate(playRate: number, durationSeconds: number): nu
 export const nativeClipStartSource = "PlayAnim 0x106b2fa0 (rea-deliveries/20261231-notify-edges-rw19 q2.json be68de4e): the channel rate F(fps / numFrames * rate) "
   + "and the last position F(1 - 1/numFrames) are stored as float32 from the float rate argument; with tween 0 a loop starts at the float32 0.0001 at "
   + "0x108c50a4 (stored at 0x106b35c4) and a one-shot at the float32 0.001 at 0x108d7100 (stored at 0x106b3311); a loop PlayAnim of the clip already "
-  + "looping and animating only sets the rate and keeps the position (0x106b3369 to 0x106b33bd).";
+  + "looping and animating only sets the rate and keeps the position (0x106b3369 to 0x106b33bd); a one-frame clip starts at -1/N with "
+  + "last position 0 (0x106b3430 to 0x106b345c, read in code only), which stays one-frame-clip-start-unported.";
 const tweenZeroLoopStartPosition = Math.fround(0.0001);
 const tweenZeroOneShotStartPosition = Math.fround(0.001);
 

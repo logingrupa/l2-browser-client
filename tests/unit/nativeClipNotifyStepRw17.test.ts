@@ -96,7 +96,7 @@ describe(`native clip notify step (${nativeUpdateAnimationRoundsSource})`, () =>
     });
   });
 
-  it("wraps a loop that fired nothing and carries the time left past 1 into the next round, F((position - 1) * left / (position - old)) from 0, where a notify of the next pass stops it (RW-19 q1 0x106bad58 to 0x106bad6f)", () => {
+  it("wraps a loop that fired nothing and carries the time left past 1 into the next round, F((position - 1) * left / (position - old)) from 0, where a notify of the next pass stops it (RW-19 q3 add02dc0, 0x106bad58 to 0x106bad6f)", () => {
     const timing = { durationSeconds: 20 / 30, frameCount: 20 }, notifyTime = .005;
     withClip(timing, "loop", [notifyTime], playback => {
       playback.play(); playback.seek(timing.durationSeconds - .001);
@@ -112,7 +112,7 @@ describe(`native clip notify step (${nativeUpdateAnimationRoundsSource})`, () =>
     });
   });
 
-  it("fires a notify at exactly 1.0 and ends the update at 0 of the next pass, since the time left at 1 is 0 (RW-19 q1)", () => {
+  it("fires a notify at exactly 1.0 and ends the update at 0 of the next pass, since the time left at 1 is 0 (RW-19 q3 add02dc0)", () => {
     const timing = { durationSeconds: 20 / 30, frameCount: 20 };
     withClip(timing, "loop", [1], playback => {
       playback.play(); playback.seek(timing.durationSeconds - .001);
@@ -121,7 +121,7 @@ describe(`native clip notify step (${nativeUpdateAnimationRoundsSource})`, () =>
     });
   });
 
-  it("never fires a notify at exactly 0, since the wrap sets the position to 0 and a round only collects times above its old position (RW-19 q1)", () => {
+  it("never fires a notify at exactly 0, since the wrap sets the position to 0 and a round only collects times above its old position (RW-19 q3 add02dc0)", () => {
     const timing = { durationSeconds: 20 / 30, frameCount: 20 };
     withClip(timing, "loop", [0], playback => {
       playback.play();

@@ -67,7 +67,7 @@ describe("the UpdateAnimation hit list keeps one AttackShot and drops BoneScale 
   });
 });
 
-describe("a notify list out of time order, as 1366 of the 3759 client clips with notifies have (SpAtk01_1HS_FDarkElf lists 0.6067 before 0.5933)", () => {
+describe("a notify list out of time order, as 1724 of the 4418 client clips with notifies have (RW-19 q1 f7ab1e4c, out-of-order-clips.json) (SpAtk01_1HS_FDarkElf lists 0.6067 before 0.5933)", () => {
   it("moves the position back to the last listed notify and fires the earlier-listed later notify again once the position crosses it, since the client keeps no record of fired notifies (RW-19 q1)", () => {
     const notifies = notifiesOf([[.606666624546051, "other"], [.59333336353302, "other"]]);
     const [listedFirst, listedSecond] = notifies.map(notify => notify.normalizedTime * timing.durationSeconds);

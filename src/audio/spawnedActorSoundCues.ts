@@ -44,6 +44,7 @@ export interface SpawnedActorSoundCueOptions {
   readonly mixer: Pick<WorldAudioMixer, "register" | "release" | "play" | "stopOwner">;
   readonly pawnSounds: NativePawnSoundLedger;
   readonly clipClock: () => NativeActorClock | null;
+  readonly cuePlayed: (cue: SpawnedActorBoundNotify, accepted: boolean) => void;
 }
 
 let nextBindingNumber = 0;
@@ -99,7 +100,8 @@ export function bindSpawnedActorSoundCues(options: SpawnedActorSoundCueOptions):
   let released = false;
   const play = (cue: SpawnedActorBoundNotify) => {
     const playback = mixer.play(cue.key, owner);
-    if (playback) pawnSounds.started(entityId, cue.object, owner, playback.contextTime + playback.durationSeconds - playback.offsetSeconds);
+    if (playback) pawnSounds.started(entityId, cue.object, owner, playback.contextTime + playback.durationSeconds);
+    options.cuePlayed(cue, playback !== null);
   };
   return {
     coverage,

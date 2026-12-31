@@ -7,7 +7,7 @@ import { nativeChannelRate, nativeLastPosition, tweenZeroStartPosition } from ".
 const rw19ManifestSha256 = "02513dd246a22170";
 
 interface EdgeNotify { readonly index: number; readonly time: number; readonly object: string }
-interface EdgeRound { readonly previous: number; readonly new: number; readonly hitList: readonly EdgeNotify[] }
+interface EdgeRound { readonly previous: number; readonly new: number; readonly hitList: readonly EdgeNotify[]; readonly wrapSecondsCarried?: number }
 interface EdgeUpdate {
   readonly update: number; readonly previousPosition: number; readonly rounds: readonly EdgeRound[];
   readonly fired: readonly { readonly index: number; readonly positionWhenFired: number }[];
@@ -61,7 +61,10 @@ describe("UpdateAnimation rounds replayed against every update of the 25 RW-19 n
       const outcome = runUpdateAnimationRounds(channel, clip, edgeCase.dt);
       expect(outcome.rounds.map(round => [round.previousPosition, round.storedPosition, round.hitList]), `${edgeCase.case} update ${update.update} rounds`)
         .toEqual(update.rounds.map(round => [round.previous, round.new, round.hitList.map(notify => notify.index)]));
-      expect(outcome.fired.map(fired => fired.notifyIndex), `${edgeCase.case} update ${update.update} fired`).toEqual(update.fired.map(fired => fired.index));
+      expect(outcome.rounds.map(round => round.wrapCarriedLeft), `${edgeCase.case} update ${update.update} carried left`)
+        .toEqual(update.rounds.map(round => round.wrapSecondsCarried ?? null));
+      expect(outcome.fired.map(fired => [fired.eventOrdinal, fired.normalizedTime]), `${edgeCase.case} update ${update.update} fired`)
+        .toEqual(update.fired.map(fired => [fired.index, fired.positionWhenFired]));
       expect(outcome.reachedLastPosition, `${edgeCase.case} update ${update.update} AnimEnd`).toBe(update.animEnd);
       const positionAtTheEnd = update.animEnd ? update.positionInAnimEnd! : update.positionAfter;
       expect(float32Bits(outcome.position), `${edgeCase.case} update ${update.update} position`).toBe(float32Bits(positionAtTheEnd));

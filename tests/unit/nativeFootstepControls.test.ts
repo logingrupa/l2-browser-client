@@ -101,7 +101,7 @@ describe("footstep dev controls", () => {
     const { root, preview, play } = setup();
     root.find("native-footstep-boots-on").click(); expect(preview.inspection().bootsLayer).toBe(true);
     root.find("native-footstep-water-in").click();
-    expect(play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_In", "native-footstep:test-action", 0);
+    expect(play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_In", "native-footstep:test-action");
   });
 
   it("shows compact live readouts of the rule branch and Base, with details only in live hover-card rows", () => {

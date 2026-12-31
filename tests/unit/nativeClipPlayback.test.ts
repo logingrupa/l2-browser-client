@@ -188,7 +188,7 @@ describe("native UE2 animation playback", () => {
     return steps;
   }
 
-  it("fires loop notifies at the last key and the clip end on each pass but never one at exactly 0, and a clip-end notify ends its update at 0 (RW-19 q1)", () => withGroup("loop", (group) => {
+  it("fires loop notifies at the last key and the clip end on each pass but never one at exactly 0, and a clip-end notify ends its update at 0 (RW-19 q3 add02dc0)", () => withGroup("loop", (group) => {
     const notifySounds = ["start", "last-key", "clip-end"];
     const steps = lastKeyClipAdvancedInQuarterSeconds(group, "loop", [0, .75, 1]);
     const crossings = steps.flatMap(step => step.fired.map(fired => [notifySounds[fired.eventOrdinal], fired.elapsedSeconds]));

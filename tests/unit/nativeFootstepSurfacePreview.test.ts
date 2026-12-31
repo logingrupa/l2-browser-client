@@ -207,7 +207,7 @@ describe("Manual footsteps (all 16 surfaces)", () => {
   it("exposes water test actions and stops owned sources when the selection changes", () => {
     const { output, preview, player } = setup(); set(preview, { mode: "manual", surface: "Snow" });
     expect(preview.playWaterEvent("Water_Out")).toMatchObject({ key: "native-stepsound:stepsound.water.Water_Out" });
-    expect(output.play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_Out", "native-footstep:test-action", 0);
+    expect(output.play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_Out", "native-footstep:test-action");
     player.start(clock(0)); output.stopOwner.mockClear();
     set(preview, { surface: "Snow" }); expect(output.stopOwner).not.toHaveBeenCalled();
     set(preview, { surface: "Ice" }); expect(output.stopOwner).toHaveBeenCalledWith("native-footstep:1:local-player");

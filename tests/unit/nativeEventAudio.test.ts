@@ -12,7 +12,7 @@ const manifestEvents = [
 const servedFiles = new Map([["audio/breath.wav", new Uint8Array([1, 2, 3])], ["audio/step.wav", new Uint8Array([1, 2, 3])]]);
 
 function firedNotifyOfOrdinal(eventOrdinal: number, normalizedTime: number): FiredClipNotify {
-  return { notifyIndex: eventOrdinal, eventOrdinal, normalizedTime, completedLoops: 0 };
+  return { eventOrdinal, normalizedTime, completedLoops: 0 };
 }
 
 function recordingAudioContext() {
