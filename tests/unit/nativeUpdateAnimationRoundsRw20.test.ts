@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { runUpdateAnimationRounds, type NativeClipNotify, type UpdateAnimationChannel, type UpdateAnimationClip } from "../../src/assets/package/nativeUpdateAnimationRounds";
-import { nativeChannelRate, nativeClipStartOf, nativeLastPosition } from "../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartOf, nativeLastPosition, nativeUpdateAnimationClipOf } from "../../src/assets/package/nativeClipPlayback";
+import { expectSameFloat32 } from "./support/float32Bits";
 
 const rw20ManifestSha256 = "aa7559ef09a42413";
 const updateAnimationRoundLimit = 4;
@@ -40,12 +41,6 @@ function pinnedOneFrameCases(): readonly OneFrameCase[] {
 }
 
 const oneFrameCases = pinnedOneFrameCases();
-const float32Bits = (value: number) => new Uint32Array(new Float32Array([value]).buffer)[0];
-
-function expectSameFloat32(actual: number, expected: number, label: string): void {
-  expect(Math.fround(actual), `${label} is a float32`).toBe(actual);
-  expect(float32Bits(actual), label).toBe(float32Bits(expected));
-}
 
 function notifiesOfClipFiredInTheFixture(clip: string): readonly NativeClipNotify[] {
   const timesOfNotify = new Map<number, Set<number>>();
@@ -65,16 +60,24 @@ function notifiesOfClipFiredInTheFixture(clip: string): readonly NativeClipNotif
 
 function updateAnimationClipOfState(state: ChannelState): UpdateAnimationClip {
   return { channelRate: state.rate, tweenRate: state.tweenRate18, lastPosition: state.last14, looping: state.loop30 === 1,
-    notifies: state.rate === 0 ? [] : notifiesOfClipFiredInTheFixture(state.clip) };
+    notifies: notifiesOfClipFiredInTheFixture(state.clip) };
 }
 
-function expectClipStartOf(state: ChannelState, frameCount: number, playRate: number, tweenSeconds: number, label: string): void {
-  const start = nativeClipStartOf(state.loop30 === 1 ? "loop" : "once", frameCount, tweenSeconds);
-  const durationSeconds = Math.fround(state.rate) === 0 ? 1 : Math.fround(playRate) / state.rate;
+const modeOfState = (state: ChannelState) => state.loop30 === 1 ? "loop" : "once";
+const oneFrameClipSecondsOfAnyLength = 1;
+const notifyListedOnTheOneFrameClip: NativeClipNotify = { normalizedTime: 0, hitListRole: "other", eventOrdinal: 0 };
+
+function expectClipStartOf(state: ChannelState, frameCount: number, tweenSeconds: number, label: string): void {
+  const start = nativeClipStartOf(modeOfState(state), frameCount, tweenSeconds);
   expectSameFloat32(start.position, state.position, `${label} start position`);
   expectSameFloat32(start.tweenRate, state.tweenRate18, `${label} tween rate`);
-  expectSameFloat32(frameCount === 1 ? 0 : nativeChannelRate(playRate, durationSeconds), state.rate, `${label} clip rate`);
-  expectSameFloat32(frameCount === 1 ? 0 : nativeLastPosition({ durationSeconds, frameCount }), state.last14, `${label} last position`);
+  expectSameFloat32(nativeLastPosition({ frameCount }), state.last14, `${label} last position`);
+}
+
+function oneFrameUpdateAnimationClip(oneFrameCase: OneFrameCase): UpdateAnimationClip {
+  const start = nativeClipStartOf(modeOfState(oneFrameCase.start), oneFrameCase.frames, oneFrameCase.tween);
+  return nativeUpdateAnimationClipOf({ durationSeconds: oneFrameClipSecondsOfAnyLength, frameCount: oneFrameCase.frames }, modeOfState(oneFrameCase.start), start,
+    oneFrameCase.playRate, [notifyListedOnTheOneFrameClip]);
 }
 
 const frameCountOfLastPosition = (lastPosition: number) => Math.round(1 / (1 - lastPosition));
@@ -87,8 +90,9 @@ describe("UpdateAnimation rounds replayed against every update of the 12 RW-20 o
   });
 
   it.each(oneFrameCases.map(oneFrameCase => [oneFrameCase.case, oneFrameCase] as const))("matches the start, every round, the AnimEnd leftover and the started wait of %s", (_label, oneFrameCase) => {
-    expectClipStartOf(oneFrameCase.start, oneFrameCase.frames, oneFrameCase.playRate, oneFrameCase.tween, oneFrameCase.case);
-    let clip = updateAnimationClipOfState(oneFrameCase.start), clipName = oneFrameCase.clip;
+    expectClipStartOf(oneFrameCase.start, oneFrameCase.frames, oneFrameCase.tween, oneFrameCase.case);
+    let clip = oneFrameUpdateAnimationClip(oneFrameCase), clipName = oneFrameCase.clip;
+    expect([clip.channelRate, clip.notifies], `${oneFrameCase.case} one-frame clip rate and notifies`).toEqual([oneFrameCase.start.rate, []]);
     let channel: UpdateAnimationChannel = { position: oneFrameCase.start.position, completedLoops: 0 };
     for (const update of oneFrameCase.updates) {
       const label = `${oneFrameCase.case} update ${update.update}`;
@@ -109,7 +113,7 @@ describe("UpdateAnimation rounds replayed against every update of the 12 RW-20 o
       expectSameFloat32(outcome.position, update.positionInAnimEnd!, `${label} position in AnimEnd`);
       expectSameFloat32(outcome.leftAtAnimEnd, clipRounds.at(-1)!.secondsLeftAfter!, `${label} time left at AnimEnd`);
       const started = update.clipStartedByAnimEnd!;
-      expectClipStartOf(started.start, frameCountOfLastPosition(started.start.last14), started.rate, started.tween, `${label} ${started.name}`);
+      expectClipStartOf(started.start, frameCountOfLastPosition(started.start.last14), started.tween, `${label} ${started.name}`);
       clip = updateAnimationClipOfState(started.start); clipName = started.name;
       const startedOutcome = runUpdateAnimationRounds({ position: started.start.position, completedLoops: 0 }, clip, outcome.leftAtAnimEnd,
         updateAnimationRoundLimit - outcome.rounds.length);

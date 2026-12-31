@@ -39,7 +39,7 @@ export function onceClipUpdatesToStoredPositions(): OnceClipShownAt {
   return (clip, elapsedSeconds) => {
     const storedPosition = Math.fround(elapsedSeconds / clip.durationSeconds);
     if (shown === null || shown.clip.name !== clip.name || storedPosition < shown.channel.position) {
-      shown = { clip, lastPosition: nativeLastPosition({ durationSeconds: clip.durationSeconds, frameCount: servedCastClipFrameCount(clip) }),
+      shown = { clip, lastPosition: nativeLastPosition({ frameCount: servedCastClipFrameCount(clip) }),
         channel: { position: 0, completedLoops: 0 }, animEnded: false };
     }
     const updated = shown;

@@ -102,7 +102,7 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
     expect(output.play).toHaveBeenCalledTimes(4);
     expect(preview.inspection().recent.map(cue => cue.sourceTimeSeconds)).toEqual(maleDeathCueTimes);
     expect(preview.inspection().recent.map(cue => cue.occurrenceTimeSeconds)).toEqual(maleDeathCueTimes);
-    expect(preview.inspection().recent.every(cue => cue.observedTimeSeconds >= cue.occurrenceTimeSeconds)).toBe(true);
+    expect(preview.inspection().recent.map(cue => cue.observedTimeSeconds)).toEqual(maleDeathCueTimes);
     expect(preview.inspection().recent[1]?.sound).toBe("MonSound2.heltor_silenos.h_silenos_wait_alt_1");
     preview.bindActor("second-fighter", fighter); expect(output.register).toHaveBeenCalledTimes(4);
   });
@@ -113,6 +113,8 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
     expect(crossingUpdate).toMatchObject({ completed: false, elapsedSeconds: maleDeathCueTimes.at(-1) });
     expect(output.play).toHaveBeenCalledTimes(4);
     expect(output.play.mock.calls.map(call => call.length)).toEqual([2, 2, 2, 2]);
+    expect(preview.inspection().recent.map(cue => [cue.occurrenceTimeSeconds, cue.observedTimeSeconds]))
+      .toEqual(maleDeathCueTimes.map(time => [time, maleDeathCueTimes.at(-1)]));
     expect(updateTo(maleDeathDurationSeconds)).toMatchObject({ completed: true, firedNotifies: [] });
     updateTo(maleDeathDurationSeconds);
     expect(output.play).toHaveBeenCalledTimes(4);

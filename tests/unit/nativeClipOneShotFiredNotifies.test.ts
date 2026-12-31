@@ -62,7 +62,7 @@ describe(`one-shot fired notifies at the clip end (${nativeUpdateAnimationRounds
     });
   });
 
-  it("clears the fired list on seek and restart and fires a notify again whenever the position crosses it after one, since the client keeps no record of fired notifies", () => {
+  it("clears the fired list on seek and fires a notify again whenever the position crosses it after one, since the client keeps no record of fired notifies", () => {
     const timing = { durationSeconds: 28 / 15, frameCount: 28 };
     withOnceClip(timing, 0, [.5], playback => {
       playback.play(); playback.advance(1);
@@ -73,7 +73,7 @@ describe(`one-shot fired notifies at the clip end (${nativeUpdateAnimationRounds
       expect(firedOrdinals(playback)).toEqual([0]);
       playback.seek(5);
       expect([playback.elapsedSeconds, playback.completed, firedOrdinals(playback)]).toEqual([Math.fround(1 - 1 / 28) * timing.durationSeconds, true, []]);
-      playback.restart();
+      playback.seek(0); playback.play();
       expect([playback.elapsedSeconds, firedOrdinals(playback)]).toEqual([0, []]);
       playback.advance(1);
       expect(firedOrdinals(playback)).toEqual([0]);

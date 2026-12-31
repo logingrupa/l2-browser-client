@@ -3,7 +3,7 @@ import type { Animation } from "@babylonjs/core/Animations/animation";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { AnimationKeyInterpolation, type IAnimationKey } from "@babylonjs/core/Animations/animationKey";
 import { blendNativeRotationToRef, nativeWrapRotationTarget } from "./nativeRotationBlend";
-import { runUpdateAnimationRounds, type FiredClipNotify, type NativeClipNotify } from "./nativeUpdateAnimationRounds";
+import { runUpdateAnimationRounds, type FiredClipNotify, type NativeClipNotify, type UpdateAnimationClip } from "./nativeUpdateAnimationRounds";
 
 export interface NativeClipTiming {
   readonly durationSeconds: number;
@@ -20,7 +20,6 @@ export interface NativeClipPlayback {
   readonly completed: boolean;
   readonly playing: boolean;
   play(): void;
-  restart(): void;
   pause(): void;
   seek(timeSeconds: number): void;
   advance(deltaSeconds: number, playRate?: number): void;
@@ -136,7 +135,7 @@ function oneShotEndKeyTimeSeconds(timing: NativeClipTiming): number {
   return Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount);
 }
 
-export function nativeLastPosition(timing: NativeClipTiming): number {
+export function nativeLastPosition(timing: Pick<NativeClipTiming, "frameCount">): number {
   return Math.fround(1 - 1 / timing.frameCount);
 }
 
@@ -171,6 +170,13 @@ export function nativeClipStartOf(mode: "loop" | "once", frameCount: number, twe
   return { position: tweenZeroStartPosition(mode), tweenRate: 0 };
 }
 
+export function nativeUpdateAnimationClipOf(timing: NativeClipTiming, mode: "loop" | "once", start: NativeClipStart, playRate: number,
+  notifies: readonly NativeClipNotify[]): UpdateAnimationClip {
+  const oneFrameClip = timing.frameCount === 1;
+  return { channelRate: oneFrameClip ? 0 : nativeChannelRate(playRate, timing.durationSeconds), tweenRate: start.tweenRate,
+    lastPosition: nativeLastPosition(timing), looping: mode === "loop", notifies: oneFrameClip ? [] : notifies };
+}
+
 function requireNonNegativeSeconds(deltaSeconds: number): void {
   if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
 }
@@ -181,8 +187,7 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
   if (!(Number.isFinite(tweenSeconds) && tweenSeconds >= 0)) throw new Error("Native clip tween must be finite and non-negative.");
   if (!notifies.every(notify => Number.isFinite(notify.normalizedTime))) throw new Error("Native clip notify times must be finite.");
   const durationSeconds = timing.durationSeconds, frameCount = timing.frameCount, endKeyTimeSeconds = oneShotEndKeyTimeSeconds(timing);
-  const lastPosition = nativeLastPosition(timing), oneFrameClip = frameCount === 1, start = nativeClipStartOf(mode, frameCount, tweenSeconds);
-  const playedNotifies = oneFrameClip ? [] : notifies;
+  const lastPosition = nativeLastPosition(timing), start = nativeClipStartOf(mode, frameCount, tweenSeconds);
   const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target, tweenSeconds > 0));
   const looping = mode === "loop";
   let position = start.position, completedLoops = 0, playing = false, animEnded = false;
@@ -207,7 +212,6 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
     get completed() { return completed(); },
     get playing() { return playing; },
     play: () => { if (!completed()) playing = true; },
-    restart: () => { position = 0; completedLoops = 0; animEnded = false; firedNotifiesOfLastAdvance = []; playing = true; apply(); },
     pause: () => { playing = false; },
     seek(seekSeconds) {
       requireNonNegativeSeconds(seekSeconds);
@@ -223,9 +227,7 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
       requireNonNegativeSeconds(deltaSeconds);
       if (!(Number.isFinite(playRate) && playRate > 0)) throw new Error("Native play rate must be finite and positive.");
       if (!playing) { firedNotifiesOfLastAdvance = []; return; }
-      const channelRate = oneFrameClip ? 0 : nativeChannelRate(playRate, durationSeconds);
-      const outcome = runUpdateAnimationRounds({ position, completedLoops },
-        { channelRate, tweenRate: start.tweenRate, lastPosition, looping, notifies: playedNotifies }, deltaSeconds);
+      const outcome = runUpdateAnimationRounds({ position, completedLoops }, nativeUpdateAnimationClipOf(timing, mode, start, playRate, notifies), deltaSeconds);
       position = outcome.position; completedLoops = outcome.completedLoops; firedNotifiesOfLastAdvance = outcome.fired;
       if (outcome.animEnd) { animEnded = true; playing = false; }
       apply();

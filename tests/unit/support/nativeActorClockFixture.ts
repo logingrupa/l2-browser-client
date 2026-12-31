@@ -1,5 +1,5 @@
 import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/NativeActor";
-import { nativeChannelRate, nativeClipStartOf, nativeLastPosition, type NativeClipStart } from "../../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartOf, nativeUpdateAnimationClipOf, type NativeClipStart } from "../../../src/assets/package/nativeClipPlayback";
 import { runUpdateAnimationRounds, type NativeClipNotify } from "../../../src/assets/package/nativeUpdateAnimationRounds";
 
 let lastUpdateSerial = 0;
@@ -30,8 +30,7 @@ export interface NativeClipClockStepperClip {
 
 export function nativeClipClockStepper(stepped: NativeClipClockStepperClip,
   start: NativeClipStart = nativeClipStartOf(stepped.mode, stepped.frameCount, 0)): NativeClipClockStepper {
-  const { clip, durationSeconds, mode } = stepped, looping = mode === "loop", lastPosition = nativeLastPosition(stepped);
-  const oneFrameClip = stepped.frameCount === 1, notifies = oneFrameClip ? [] : stepped.notifies;
+  const { clip, durationSeconds, mode } = stepped, looping = mode === "loop";
   let channel = { position: start.position, completedLoops: 0 }, animEnded = false;
   const elapsedOf = (position: number, completedLoops: number) => (looping ? completedLoops * durationSeconds : 0) + Math.max(position, 0) * durationSeconds;
   const clockOf = (firedNotifies: readonly NativeActorFiredNotify[]): NativeActorClock => ({ clip, mode, elapsedSeconds: elapsedOf(channel.position, channel.completedLoops),
@@ -42,8 +41,7 @@ export function nativeClipClockStepper(stepped: NativeClipClockStepperClip,
     advance(deltaSeconds, playRate = 1) {
       lastUpdateSerial += 1;
       if (animEnded) return clock = clockOf([]);
-      const channelRate = oneFrameClip ? 0 : nativeChannelRate(playRate, durationSeconds);
-      const outcome = runUpdateAnimationRounds(channel, { channelRate, tweenRate: start.tweenRate, lastPosition, looping, notifies }, deltaSeconds);
+      const outcome = runUpdateAnimationRounds(channel, nativeUpdateAnimationClipOf(stepped, mode, start, playRate, stepped.notifies), deltaSeconds);
       channel = { position: outcome.position, completedLoops: outcome.completedLoops };
       animEnded = outcome.animEnd;
       return clock = clockOf(outcome.fired.map(fired => firedNotifyOf(clip, fired.eventOrdinal, elapsedOf(fired.normalizedTime, fired.completedLoops))));

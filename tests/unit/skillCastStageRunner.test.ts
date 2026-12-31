@@ -56,7 +56,7 @@ const servedSpecialAttackClipFrames = servedAttackShot167Record.sourceFrames;
 const loopClipFrames = 46;
 
 function nativeUpdatesOfClip(clip: ActorClip, frameCount: number, looping: boolean, playRate: number, startPosition = 0) {
-  const roundsClip = { channelRate: nativeChannelRate(playRate, clip.durationSeconds), tweenRate: 0, lastPosition: nativeLastPosition({ durationSeconds: clip.durationSeconds, frameCount }),
+  const roundsClip = { channelRate: nativeChannelRate(playRate, clip.durationSeconds), tweenRate: 0, lastPosition: nativeLastPosition({ frameCount }),
     looping, notifies: nativeClipNotifiesOfClip(clip.events, clip.name) };
   let channel: UpdateAnimationChannel = { position: startPosition, completedLoops: 0 };
   return (deltaSeconds: number) => {
