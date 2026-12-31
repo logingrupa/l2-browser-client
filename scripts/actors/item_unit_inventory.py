@@ -10,9 +10,14 @@ MESH_TEXTURE_COMPOUND_READER = 'MTX'
 ETCITEM_MESH_UNIT_KIND = 'etcitem-mesh'
 ETCITEM_MESH_TEXTURE_COLUMN = 'mesh_tex_pair'
 ARROW_ETCITEM_IDS = (17, 1341, 1342, 1343, 1344, 1345)
-ARROW_ETCITEM_IDS_SOURCE = ('REA RW-10 q0 925c3f07 (delivery manifest 151e1fa9): User::GetArrowItemID 0x104818a0 writes the arrow item '
-                            '+0x668 as item 17 or, through its jump table at 0x10481960 on the bow grade (weapongrp +0x134), as item 1341, '
-                            '1342, 1343, 1344 or 1345; which grade gives which arrow is pending REA RW-10b q8.json, not yet delivered. '
+ARROW_ETCITEM_IDS_SOURCE = ('REA RW-10b q8 23af8b04 (delivery manifest 0951f831): User::GetArrowItemID 0x104818a0 starts with arrow item 17 '
+                            'at 0x104818ab; for an NPC or another player it reads the bow grade from weapongrp +0x134 at 0x1048190b, keeps 17 '
+                            'for a grade above 5 at 0x10481911 and jumps at 0x10481916 through the table at 0x10481960, where grade 0 keeps '
+                            '17 and grades 1 to 5 load 1341 at 0x1048191d, 1342 at 0x10481924, 1343 at 0x1048192b, 1344 at 0x10481932 and '
+                            '1345 at 0x10481939, then stores the arrow to pawn +0x668 at 0x10481950; so these six units serve the NPC and '
+                            'other-player grade path. The own player branch at 0x104818d0 ignores the grade and takes the class id of the '
+                            'UserInfo left-hand item, or 17 when that item is unknown, so the own player arrow model comes from that item\'s '
+                            'own row, not from the grade choice of these six. '
                             'REA RW-10 q3 635299ae (delivery manifest 151e1fa9): SetAtkArrow 0x10629940 replaces the NArrow mesh and texture '
                             'with the mesh_tex_pair of that etcitemgrp row')
 

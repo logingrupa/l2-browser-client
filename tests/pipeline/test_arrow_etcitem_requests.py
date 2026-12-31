@@ -35,11 +35,17 @@ class ArrowEtcitemUnitRequestTests(unittest.TestCase):
         self.assertIn(ARROW_ETCITEM_IDS_SOURCE, request['limitations'][1])
         self.assertFalse(any('body part' in limitation for limitation in request['limitations']))
 
-    def test_the_arrow_item_source_cites_rw10_q0_for_get_arrow_item_id_and_its_table_and_leaves_the_grade_rule_pending_rw10b_q8(self):
-        self.assertTrue(ARROW_ETCITEM_IDS_SOURCE.startswith('REA RW-10 q0 925c3f07 (delivery manifest 151e1fa9): User::GetArrowItemID 0x104818a0 '))
-        self.assertIn('jump table at 0x10481960', ARROW_ETCITEM_IDS_SOURCE)
-        self.assertIn('which grade gives which arrow is pending REA RW-10b q8.json, not yet delivered', ARROW_ETCITEM_IDS_SOURCE)
-        for stale_cite in ('54e82d2d', '90d1f86d', 'RW-10b q0', 'arrow-item-fills'):
+    def test_the_arrow_item_source_cites_rw10b_q8_for_the_grade_path_the_six_units_serve_and_the_own_player_left_hand_branch(self):
+        self.assertTrue(ARROW_ETCITEM_IDS_SOURCE.startswith('REA RW-10b q8 23af8b04 (delivery manifest 0951f831): User::GetArrowItemID 0x104818a0 '))
+        for cited_claim in ('arrow item 17 at 0x104818ab', 'weapongrp +0x134 at 0x1048190b', 'above 5 at 0x10481911', 'jumps at 0x10481916',
+                            'table at 0x10481960', '1341 at 0x1048191d', '1342 at 0x10481924', '1343 at 0x1048192b', '1344 at 0x10481932',
+                            '1345 at 0x10481939', 'pawn +0x668 at 0x10481950', 'six units serve the NPC and other-player grade path',
+                            'own player branch at 0x104818d0', 'class id of the UserInfo left-hand item',
+                            "own player arrow model comes from that item's own row, not from the grade choice of these six",
+                            'REA RW-10 q3 635299ae (delivery manifest 151e1fa9): SetAtkArrow 0x10629940'):
+            self.assertIn(cited_claim, ARROW_ETCITEM_IDS_SOURCE)
+        self.assertEqual(ARROW_ETCITEM_IDS, (17, 1341, 1342, 1343, 1344, 1345))
+        for stale_cite in ('925c3f07', 'RW-10 q0', 'pending', 'not yet delivered', '54e82d2d', '90d1f86d', 'RW-10b q0'):
             self.assertNotIn(stale_cite, ARROW_ETCITEM_IDS_SOURCE)
 
     def test_an_arrow_entry_names_its_etcitem_record_and_no_body_part_race_column_or_served_fields(self):
