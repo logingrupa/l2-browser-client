@@ -221,9 +221,10 @@ describe.skipIf(servedModelArchivePath(servedCharacterOnePlayerProfile.catalogId
   const femaleSpecialAttackClock = (elapsedSeconds: number): NativeActorClock => ({ clip: "SpAtk01_1HS_FFighter", mode: "once", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds,
     durationSeconds: 47 / 30, playing: true, completed: false });
   const afterFistTwoCueSeconds = .6;
+  let female: AssetPackage;
+  beforeAll(async () => { female = await readServedModelArchive(servedCharacterOnePlayerProfile.catalogId); });
 
   it("records the played fist_2 cue on its pawn under the casefolded source sound and releases it on restart and disposal", async () => {
-    const female = await readServedModelArchive(servedCharacterOnePlayerProfile.catalogId);
     const { preview, output } = await createPreview(servedCharacterOnePlayerProfile, female, true);
     const ledger = nativePawnSoundLedger(output), player = preview.bindActor("local-player", female);
     player.start(femaleSpecialAttackClock(0)); player.advance(femaleSpecialAttackClock(0), femaleSpecialAttackClock(afterFistTwoCueSeconds));
@@ -243,9 +244,10 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
   const specialAttackClip = "SpAtk01_1HS_MFighter", servedSpecialAttackTiming = { durationSeconds: 47 / 30, frameCount: 47 };
   const entity: WorldEntity = { id: "fixture", kind: "local-player", appearanceId: "fixture", displayName: "Fixture",
     health: 100, maximumHealth: 100, animation: "idle", position: { x: 0, y: 0, z: 0 }, orientationRadians: 0 };
+  let fighter: AssetPackage;
+  beforeAll(async () => { fighter = await readServedModelArchive(servedCharacterZeroPlayerProfile.catalogId); });
 
   it("plays all four admitted SpAtk01_1HS_MFighter cues when the visual starts the special attack clip with tween 0", async () => {
-    const fighter = await readServedModelArchive(servedCharacterZeroPlayerProfile.catalogId);
     const { preview, output } = await createPreview(servedCharacterZeroPlayerProfile, fighter, true);
     const servedPlayer = preview.bindActor("fighter", fighter), startedClocks: NativeActorClock[] = [];
     const forwardingPlayer: NativeActionCuePlayer = { start: clock => { startedClocks.push(clock); servedPlayer.start(clock); },
