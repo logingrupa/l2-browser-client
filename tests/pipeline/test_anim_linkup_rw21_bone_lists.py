@@ -3,13 +3,17 @@ import hashlib
 import json
 import struct
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from actors.anim_linkup_bone_lists import (ANIM_LINKUP_RW21_CASES, ANIM_LINKUP_RW21_FIXTURE_PATH, anim_linkup_rw21_bone_lists,
                                            anim_linkup_rw21_fixture_bytes)
-from native_assets_lib.animation import link_mesh_joints_to_animation_bones
+from native_assets_lib.animation import ANIMATION_LINKUP_UNLINKED_JOINT_LIMITATION, add_animations, link_mesh_joints_to_animation_bones
+from rigid_skin_gltf_fixture import rigid_skin_gltf_document
+from test_animation_sequence_attack_eff_frames import SYNTHETIC_SEQUENCES, synthetic_animation_package
 
 CONVERSION_CLIENT_ROOT = Path('E:/Lineage2-client')
 REA_DELIVERY_PATH = ROOT / 'tests/fixtures/anim-linkup-rw21/rea'
@@ -98,6 +102,30 @@ class AnimLinkupRw21BoneListsTest(unittest.TestCase):
 
     def test_matches_names_without_regard_to_letter_case(self):
         self.assertEqual(link_mesh_joints_to_animation_bones(['BIP01 Spine', 'Dummy01'], [{'name': 'bip01 spine'}, {'name': 'Bip01 Spine'}]), [0, None])
+
+
+class UnlinkedJointRestPoseTest(unittest.TestCase):
+    def test_a_joint_without_an_animation_bone_holds_its_rest_pose_in_every_clip_and_the_report_names_it(self):
+        package, item = synthetic_animation_package(SYNTHETIC_SEQUENCES)
+        root_only = {**package.animation(item), 'bones': [{'name': 'root', 'flags': 0, 'parentIndex': 0}]}
+        track = {'rotations': [(0, 0, 0, 1)], 'translations': [(0, 0, 0)], 'times': []}
+        motion = {'tracks': [track], 'boneIndices': [0], 'rootTrack': {}}
+        with tempfile.TemporaryDirectory() as directory:
+            document, _ = rigid_skin_gltf_document(Path(directory))
+            with patch.object(package, 'animation', return_value=root_only), \
+                    patch('native_assets_lib.animation.decode_tracks', return_value=[motion, motion]):
+                report = add_animations(document, package, item)
+            head_node = document.data['skins'][0]['joints'][1]
+            for clip in document.data['animations']:
+                head_channels = [channel for channel in clip['channels'] if channel['target']['node'] == head_node]
+                self.assertEqual(sorted(channel['target']['path'] for channel in head_channels), ['rotation', 'translation'])
+                for channel in head_channels:
+                    sampler = clip['samplers'][channel['sampler']]
+                    output = document.data['accessors'][sampler['output']]
+                    self.assertEqual((sampler['interpolation'], document.data['accessors'][sampler['input']]['count'], output['count']), ('LINEAR', 1, 1))
+        self.assertEqual(report['boneMapping'], [{'meshIndex': 0, 'animationIndex': 0}, {'meshIndex': 1, 'animationIndex': None}])
+        self.assertEqual(report['unlinkedMeshJoints'], ['head'])
+        self.assertIn(ANIMATION_LINKUP_UNLINKED_JOINT_LIMITATION, report['limitations'])
 
 
 if __name__ == '__main__':

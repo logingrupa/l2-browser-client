@@ -53,7 +53,7 @@ def unlinked_joint_rest_pose_channels(document, clip, node):
     rest = document.data['nodes'][node]
     for kind, width, value in [('translation', 3, rest.get('translation', [0.0, 0.0, 0.0])), ('rotation', 4, rest.get('rotation', [0.0, 0.0, 0.0, 1.0]))]:
         sampler = len(clip['samplers'])
-        clip['samplers'].append({'input': document.accessor([(0.0,)], 1, True), 'output': document.accessor([tuple(value)], width), 'interpolation': 'STEP'})
+        clip['samplers'].append({'input': document.accessor([(0.0,)], 1, True), 'output': document.accessor([tuple(value)], width), 'interpolation': 'LINEAR'})
         clip['channels'].append({'sampler': sampler, 'target': {'node': node, 'path': kind}})
 
 
