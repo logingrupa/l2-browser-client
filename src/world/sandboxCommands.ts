@@ -3,6 +3,7 @@ import { worldPositionToSource, type WorldPosition } from "./sourceFrame";
 
 type EquipItemCommand = Extract<WorldCommand, { readonly type: "equip-item" }>;
 type CastSkillCommand = Extract<WorldCommand, { readonly type: "cast-skill" }>;
+type CancelSkillCastCommand = Extract<WorldCommand, { readonly type: "cancel-skill-cast" }>;
 type PlayClipCommand = Extract<WorldCommand, { readonly type: "play-clip" }>;
 type AttackCommand = Extract<WorldCommand, { readonly type: "attack" }>;
 type SetWaitTypeCommand = Extract<WorldCommand, { readonly type: "set-wait-type" }>;
@@ -29,6 +30,7 @@ export const setAnimationNotIdleOrRunReason = "set-animation-not-idle-or-run";
 export const waitTypeNotKnownReason = "wait-type-not-known";
 export const waitTypeEntityUnknownReason = "wait-type-entity-unknown";
 export const lifeStateEntityUnknownReason = "life-state-entity-unknown";
+export const skillCastCancelCasterUnknownReason = "skill-cast-cancel-caster-unknown";
 
 const pawnWaitTypes: ReadonlySet<unknown> = new Set<PawnWaitType>(["sit", "stand", "fake-death", "fake-death-end"]);
 const settableAnimationStates: ReadonlySet<unknown> = new Set<SettableAnimationState>(["idle", "run"]);
@@ -122,6 +124,12 @@ export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, deadE
     hitTimeMilliseconds,
     ...(command.targetId === undefined ? {} : { targetId: command.targetId }),
   };
+}
+
+export function skillCastCanceledEvent(entities: ReadonlyMap<string, WorldEntity>, command: CancelSkillCastCommand): WorldEvent {
+  const caster = entities.get(localPlayerEntityId);
+  if (!caster) return commandRejectedEvent(command.type, skillCastCancelCasterUnknownReason);
+  return { type: "skill-cast-canceled", casterId: caster.id };
 }
 
 export type AttackParticipantsResolution = { readonly attacker: WorldEntity; readonly target: WorldEntity } | { readonly rejectionReason: string };

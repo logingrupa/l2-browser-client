@@ -162,9 +162,9 @@ describe("skill cast animation wiring", () => {
 
   const unannouncedCases: readonly (readonly [string, WorldEntity["equipment"], Partial<SkillCastAnimationContext>, string])[] = [
     ["the bare-handed selection gap", undefined, {}, "skill-anim-family-value-none:SpAtk01AnimName[0]"],
-    ["an unlisted caster clip set", { "body-part:7": 7826 }, { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null } },
+    ["an unlisted caster clip set", { "body-part:7": 7826 }, { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null, endClipPreview: () => undefined } },
       "skill-anim-caster-clips-unlisted"],
-    ["a refused clip play", { "body-part:7": 7826 }, { clips: { play: () => "caster not spawned", actorClipListing: () => casterListing, previewClock: () => null } },
+    ["a refused clip play", { "body-part:7": 7826 }, { clips: { play: () => "caster not spawned", actorClipListing: () => casterListing, previewClock: () => null, endClipPreview: () => undefined } },
       "skill-anim-play-refused:caster not spawned"],
   ];
   it.each(unannouncedCases)("announces the stages of a cast as unavailable with %s instead of announcing nothing", async (_label, equipment, patch, reason) => {
@@ -198,7 +198,7 @@ describe("skill cast animation wiring", () => {
 
   it("names a selected clip the caster listing does not hold as a schedule gap without playing", async () => {
     const play = vi.fn(() => null);
-    const { wiring, emit } = wireWith({ "body-part:7": 7826 }, "S", { clips: { play, previewClock: () => null,
+    const { wiring, emit } = wireWith({ "body-part:7": 7826 }, "S", { clips: { play, previewClock: () => null, endClipPreview: () => undefined,
       actorClipListing: () => ({ clips: [{ name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] }) } });
     emit(powerStrikeCast);
     await settle();
@@ -224,11 +224,11 @@ describe("skill cast animation wiring", () => {
   });
 
   it("names an unloaded caster, a play refusal and a caster package without animation families as gaps", async () => {
-    const unloaded = wireWith({ "body-part:7": 7826 }, "S", { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null } });
+    const unloaded = wireWith({ "body-part:7": 7826 }, "S", { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null, endClipPreview: () => undefined } });
     unloaded.emit(powerStrikeCast);
     await settle();
     expect(unloaded.wiring.inspection()).toMatchObject({ played: 0, schedule: { status: "gap", reason: "skill-anim-caster-clips-unlisted" } });
-    const refused = wireWith({ "body-part:7": 7826 }, "S", { clips: { play: () => "The native model was replaced.", actorClipListing: () => casterListing, previewClock: () => null } });
+    const refused = wireWith({ "body-part:7": 7826 }, "S", { clips: { play: () => "The native model was replaced.", actorClipListing: () => casterListing, previewClock: () => null, endClipPreview: () => undefined } });
     refused.emit(powerStrikeCast);
     await settle();
     expect(refused.wiring.inspection().selection).toEqual({ status: "gap", reason: "skill-anim-play-refused:The native model was replaced." });

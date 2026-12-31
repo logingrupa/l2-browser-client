@@ -21,7 +21,11 @@ export function magicStopWaitRequestClipsOf(weaponType: number, families: Native
   });
 }
 
+export function magicStopWaitRequestSlotOf(stoppedClip: string | null, waitRequestClips: readonly MagicStopWaitRequestClip[]): string | null {
+  return waitRequestClips.find(waitRequestClip => waitRequestClip.clip === stoppedClip)?.slot ?? null;
+}
+
 export function magicStopWaitPoseBlendGapOf(stoppedClip: string | null, waitRequestClips: readonly MagicStopWaitRequestClip[]): string | null {
-  const matched = waitRequestClips.find(waitRequestClip => waitRequestClip.clip === stoppedClip);
-  return matched === undefined ? null : `${magicStopWaitPoseBlendUnmeasuredGap}:${matched.slot}`;
+  const slot = magicStopWaitRequestSlotOf(stoppedClip, waitRequestClips);
+  return slot === null ? null : `${magicStopWaitPoseBlendUnmeasuredGap}:${slot}`;
 }

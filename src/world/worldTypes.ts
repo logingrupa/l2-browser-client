@@ -57,6 +57,7 @@ export type WorldEvent =
       readonly hitTimeMilliseconds: number;
       readonly targetId?: string;
     }
+  | { readonly type: "skill-cast-canceled"; readonly casterId: string }
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "auto-attack-start"; readonly entityId: string }
   | { readonly type: "auto-attack-stop"; readonly entityId: string }
@@ -95,6 +96,7 @@ export type WorldCommand =
   | { readonly type: "set-paused"; readonly isPaused: boolean }
   | { readonly type: "equip-item"; readonly slot: BodyPartEquipmentSlot; readonly itemId: number | null; readonly entityId?: string }
   | { readonly type: "cast-skill"; readonly skillId: number; readonly level: number; readonly targetId?: string }
+  | { readonly type: "cancel-skill-cast" }
   | { readonly type: "set-health"; readonly entityId: string; readonly health: number }
   | { readonly type: "attack"; readonly attackerId?: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "set-auto-attack"; readonly active: boolean }

@@ -57,10 +57,11 @@ describe("skill sound stages", () => {
     expect(sounds.inspection()).toMatchObject({ casts: 1, played: 2, dropped: 0, soundVolume: { value: Math.fround(0.2) },
       gaps: ["explosion-stage-caller-untraced", "skill-effect-agent-assignment-untraced:pawn+0x4f0",
         "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
-        "skill-sound-race-voice-flagged-caster-default-untraced:+0x698", "skill-sound-stop-spell-sound-unported:MagicSkillCanceld-0x49-unmodelled:0x104eec60",
+        "skill-sound-race-voice-flagged-caster-default-untraced:+0x698",
         "skill-sound-caster-gone-voice-kept-untraced:ClearL2Game-StopSound-0x1052fb5c-traced-for-effect-actors-only"] });
     expect(skillSoundStageGaps).not.toContain("skill-sound-stage-1-actor-unwired");
     expect(skillSoundStageGaps).not.toContain("skill-sound-stage-member-use-unverified");
+    expect(skillSoundStageGaps.some(gap => gap.startsWith("skill-sound-stop-spell-sound-unported"))).toBe(false);
   });
 
   it("cites the live PlaySkillSound capture of both routes and the s_u002_a spawn gate in the route source", () => {

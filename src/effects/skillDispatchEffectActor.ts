@@ -9,7 +9,7 @@ import type { EmitterActorPlayback } from "./particles/render/emitterActorPlayba
 import type { SkillAdjustLifeGate, SkillDispatchAttachFixture, SkillDispatchStage } from "./skillDispatchPlacements";
 import { boneOrthoPose, placeActorRoot, type SkillEffectActorPose } from "./skillEffectActorPoses";
 
-export type SkillEffectActorEnd = "life-span" | "auto-destroy" | "magic-stop" | "presentation-released" | "playback-failed";
+export type SkillEffectActorEnd = "life-span" | "auto-destroy" | "magic-stop" | "magic-cancel" | "presentation-released" | "playback-failed";
 
 export type SkillEffectActorLocation =
   | { readonly status: "following"; readonly location: WorldPosition }
@@ -23,7 +23,8 @@ export function failedSkillEffectActorSpawn(reason: string): SkillEffectActorLoc
   return { status: "spawn-failed", reason };
 }
 
-export const nativeSkillEffectActorEnds: ReadonlySet<SkillEffectActorEnd> = new Set(["life-span", "auto-destroy", "magic-stop", "presentation-released"]);
+export const nativeSkillEffectActorEnds: ReadonlySet<SkillEffectActorEnd> = new Set(["life-span", "auto-destroy", "magic-stop", "magic-cancel",
+  "presentation-released"]);
 
 interface SkillEffectAttachment {
   readonly boneName: string;

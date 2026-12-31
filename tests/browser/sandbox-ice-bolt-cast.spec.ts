@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
+import { skillCastAgentFlyingTimeUnservedGap, skillCastHitOffsetOf, type SkillCastHitOffsetAgent } from "../../src/animation/skillCastHitOffset";
+import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import {
   castWaitsOnUnservedFlyingTime, expectUnservedFlyingTimeGapOfFirstCast, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout,
@@ -24,6 +25,83 @@ const liveIceBoltVoiceMembers = [{ stage: 1, role: "cast", sound: "M_HFighter_El
 const servedMFighterCasterMeshType = 0;
 const soundLeafOf = (reference: string) => reference.split(".").at(-1)!.toLowerCase();
 const iceBoltSkill = { skillId: 1184, level: 1 };
+const rw6IceBoltCancelMilliseconds = 1500;
+const rw6IceBoltCancelledInitActor = "el_ice_bolt_ca";
+const rw6IceBoltStoppedStageOneSound = "ice_bolt_cast";
+const skillSoundOwner = "skill-sound-stages:local-player";
+const millisecondsPerSecond = 1000;
+
+type IceBoltCancelInspection =
+  | { readonly kind: "now"; readonly owner: string }
+  | { readonly kind: "cast-then-cancel-after"; readonly owner: string; readonly targetId: string; readonly cancelAfterMilliseconds: number; readonly millisecondsPerSecond: number };
+
+async function inspectIceBoltCancelInPage(inspection: IceBoltCancelInspection) {
+  const nativeSlice = window.__nativeSlice!;
+  const outcomeNow = () => {
+    const snapshot = nativeSlice.snapshot(), skillCast = snapshot.skillCast!, schedule = skillCast.animation.schedule;
+    const effects = skillCast.effects, dispatchCast = "lastCast" in effects ? effects.lastCast : null;
+    const sound = skillCast.sound.lastCast, stageOne = sound?.stages.find(stage => stage.stage === 1) ?? null;
+    return {
+      transitions: schedule?.status === "scheduled" ? schedule.transitions.map(transition => transition.kind === "slice" ? `slice:${transition.clip}`
+        : transition.kind === "ended" ? `ended:${transition.reason}` : transition.kind === "shot" ? `shot:${transition.pending}` : transition.kind) : [],
+      castSeconds: schedule?.status === "scheduled" ? schedule.castSeconds : null,
+      castEndDueSeconds: schedule?.status === "scheduled" ? schedule.aniDuesSeconds[0] ?? null : null,
+      activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null,
+      magicStopWait: snapshot.pawnLocomotion?.lastPlayed.magicStopWait ?? null, standingWait: snapshot.pawnLocomotion?.lastPlayed.standingWait ?? null,
+      initActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "init").map(actor => ({ actorObject: actor.actorObject, status: actor.status, end: actor.end })),
+      soundStatus: sound?.status ?? null, stageOneMembers: stageOne?.members.map(member => ({ reference: member.reference, key: member.key, voiceId: member.voiceId })) ?? [],
+      raceVoice: stageOne?.raceVoice ?? null, lastDropReason: snapshot.nativeAudio?.lastDropReason ?? null,
+      skillSoundVoiceKeys: (snapshot.nativeAudio?.buses.effects.voices ?? []).filter(voice => voice.owner === inspection.owner).map(voice => voice.key),
+    };
+  };
+  if (inspection.kind === "now") return { held: outcomeNow(), canceledSkillSoundVoiceKeys: null };
+  const cast = (nativeSlice.snapshot().skillCast?.animation.played ?? 0) + 1;
+  nativeSlice.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId: inspection.targetId });
+  const castStartedAtMilliseconds = await new Promise<number>((resolve, reject) => {
+    const checkEachFrame = () => {
+      const animation = nativeSlice.snapshot().skillCast?.animation, schedule = animation?.schedule;
+      if (animation?.played === cast && schedule?.status === "gap") { reject(new Error(`Ice Bolt has no schedule: ${schedule.reason}`)); return; }
+      if (animation?.played === cast && schedule?.status === "scheduled") { resolve(performance.now() - schedule.castSeconds * inspection.millisecondsPerSecond); return; }
+      requestAnimationFrame(checkEachFrame);
+    };
+    requestAnimationFrame(checkEachFrame);
+  });
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, castStartedAtMilliseconds + inspection.cancelAfterMilliseconds - performance.now())));
+  const held = outcomeNow();
+  const cancelButton = document.querySelector<HTMLElement>('[data-testid="sandbox-cast-cancel"]');
+  if (cancelButton === null) throw new Error("The dev sheet shows no Cancel cast button.");
+  cancelButton.click();
+  return { held, canceledSkillSoundVoiceKeys: outcomeNow().skillSoundVoiceKeys };
+}
+
+async function iceBoltCancelOutcome(page: Page) {
+  return (await page.evaluate(inspectIceBoltCancelInPage, { kind: "now", owner: skillSoundOwner } as const)).held;
+}
+
+async function castIceBoltThenCancelAfterRealTime(page: Page, targetId: string, cancelAfterMilliseconds: number) {
+  return page.evaluate(inspectIceBoltCancelInPage, { kind: "cast-then-cancel-after", owner: skillSoundOwner, targetId, cancelAfterMilliseconds, millisecondsPerSecond } as const);
+}
+
+async function warmUpIceBoltCastUntilItsSoundsEnd(page: Page, targetId: string) {
+  await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId }), targetId);
+  await transitionsOnceEnded(page);
+  await expect.poll(async () => {
+    const warmedUp = await iceBoltCancelOutcome(page);
+    return warmedUp.soundStatus !== "loading" && warmedUp.skillSoundVoiceKeys.length === 0;
+  }, { timeout: sandboxCastNoteTimeout }).toBe(true);
+}
+
+async function runFramesForAnimationSeconds(page: Page, animationSeconds: number) {
+  await page.evaluate(({ animationSeconds, frameSecondsCap, millisecondsPerSecond }) => new Promise<void>(resolve => {
+    let ranSeconds = 0, previousFrameMilliseconds: number | null = null;
+    const runFrame = (frameMilliseconds: number) => {
+      if (previousFrameMilliseconds !== null) ranSeconds += Math.min((frameMilliseconds - previousFrameMilliseconds) / millisecondsPerSecond, frameSecondsCap);
+      previousFrameMilliseconds = frameMilliseconds;
+      if (ranSeconds > animationSeconds) resolve(); else requestAnimationFrame(runFrame);
+    };
+    requestAnimationFrame(runFrame);
+  }), { animationSeconds, frameSecondsCap, millisecondsPerSecond });
+}
 
 function hitOffsetSecondsOfServedAgent(servedAgent: SkillCastHitOffsetAgent): number {
   const hitOffset = skillCastHitOffsetOf(servedSkillgrpIceBoltMagicType, servedAgent);
@@ -142,4 +220,49 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
       });
     });
   }
+
+  test("after one warm-up cast whose sounds end, cancels Ice Bolt 1500 ms after it starts in real time, still in CastMid, through MagicCancel: the cast ends as magic-cancel with no CastEnd slice or shot, Wait_Hand_MFighter takes channel 0 before CastEnd's due, el_ice_bolt_ca ends as magic-cancel, ice_bolt_cast stops and the race voice plays on (rea-deliveries/20261230-cast-stop-rw6 cases.json Ice Bolt cancel at 1500 ms) at 1440 x 900", async ({ browser }) => {
+    test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
+    await withContext(browser, { viewport: desktopViewport }, async page => {
+      const pageErrors = await openSandboxTab(page);
+      const rowJoined = await servedSkillSoundRowCarriesJoin(page, servedIceBoltSoundRowKey);
+      const servedAgent = await servedHitOffsetAgentOfSkill(page, iceBoltSkill.skillId, iceBoltSkill.level);
+      if (castWaitsOnUnservedFlyingTime(servedAgent)) {
+        throw new Error(`${skillCastAgentFlyingTimeUnservedGap}: the store serves no Ice Bolt FlyingTime, so the cast cannot be cancelled in CastMid`);
+      }
+      const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
+      await warmUpIceBoltCastUntilItsSoundsEnd(page, greaterMusverenEntityId);
+      const { held, canceledSkillSoundVoiceKeys } = await castIceBoltThenCancelAfterRealTime(page, greaterMusverenEntityId, rw6IceBoltCancelMilliseconds);
+      expect(held.transitions).toEqual(["init"]);
+      expect(held.activeClip).toBe(servedBareHandedSliceClips[0]);
+      expect(held.magicStopWait).toBeNull();
+      await expect.poll(async () => (await iceBoltCancelOutcome(page)).transitions, { timeout: sandboxCastNoteTimeout }).toEqual(["init", "ended:magic-cancel"]);
+      const canceled = await iceBoltCancelOutcome(page);
+      expect(canceled.castEndDueSeconds).not.toBeNull();
+      expect(canceled.activeClip).toBe(servedBareHandedWaitClip);
+      expect(canceled.magicStopWait?.clip).toBe(servedBareHandedWaitClip);
+      expect(canceled.standingWait).toEqual(held.standingWait);
+      const cancelledInitActors = canceled.initActors.filter(actor => actor.actorObject.includes(rw6IceBoltCancelledInitActor));
+      expect(cancelledInitActors.length).toBeGreaterThan(0);
+      for (const actor of cancelledInitActors) expect(actor).toMatchObject({ status: "destroyed", end: "magic-cancel" });
+      await page.screenshot({ path: resolve(evidenceDirectory, "sandbox-cast-1184-1-magic-cancel-1440x900.png") });
+      if (rowJoined) {
+        expect(held.soundStatus).toBe("ready");
+        const stoppedMember = held.stageOneMembers.find(member => soundLeafOf(member.reference) === rw6IceBoltStoppedStageOneSound);
+        if (stoppedMember === undefined || stoppedMember.voiceId === null) throw new Error(`ice_bolt_cast did not start: ${held.lastDropReason ?? "no member"}`);
+        expect(held.skillSoundVoiceKeys).toContain(stoppedMember.key);
+        expect(canceledSkillSoundVoiceKeys).not.toContain(stoppedMember.key);
+        const raceVoice = held.raceVoice;
+        if (raceVoice?.status !== "played" || raceVoice.voiceId === null) throw new Error(`M_HFighter_Element did not start: ${held.lastDropReason ?? "no drop"} ${JSON.stringify(raceVoice)}`);
+        expect(held.skillSoundVoiceKeys).toContain(raceVoice.key);
+        expect(canceledSkillSoundVoiceKeys).toContain(raceVoice.key);
+      } else expect(canceled.soundStatus).toBe("gap");
+      const secondsUntilCastEndDue = canceled.castEndDueSeconds! - canceled.castSeconds!;
+      await runFramesForAnimationSeconds(page, secondsUntilCastEndDue);
+      const released = await iceBoltCancelOutcome(page);
+      expect(released.transitions).toEqual(["init", "ended:magic-cancel"]);
+      expect(released.activeClip).toBe(servedBareHandedWaitClip);
+      expect(pageErrors).toEqual([]);
+    });
+  });
 });

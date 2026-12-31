@@ -2,7 +2,8 @@ import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip, isCastableSkillCommand,
   isLineageIdentifier, isLocalPlayerAttack, isSettableAnimationState, lifeStateEvent, reportedPositionRejectionReason, resolveAttackParticipants,
-  setAnimationNotIdleOrRunReason, skillCastEvent, unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
+  setAnimationNotIdleOrRunReason, skillCastCanceledEvent, skillCastEvent, unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
+import { createOrderedWorldEventEmission } from "./orderedWorldEventEmission";
 import { createSpawnedCharacterEntity, createSpawnedNpcEntity, moveTypeChange, spawnAppearanceRejectionReason } from "./sandboxSpawnedEntities";
 import { skillHitTimeReadFailedReason, skillHitTimeSourceAbsent, type SkillHitTimeOfCast } from "./sandboxSkillHitTime";
 import { itemStatSpeedUnmodelledGap, speedProfileAbsent, speedUnresolvedReason, type NativeSliceMoveTypes, type NativeSliceSpeedProfile,
@@ -12,6 +13,7 @@ import { sourceHeadingToWorldYaw, sourcePositionToWorld, worldPositionToSource, 
 
 type PreviewActionCommand = Extract<WorldCommand, { readonly type: "preview-action" }>;
 type CastSkillCommand = Extract<WorldCommand, { readonly type: "cast-skill" }>;
+type CancelSkillCastCommand = Extract<WorldCommand, { readonly type: "cancel-skill-cast" }>;
 type ReportPositionCommand = Extract<WorldCommand, { readonly type: "report-position" }>;
 type CannotMoveCommand = Extract<WorldCommand, { readonly type: "cannot-move" }>;
 type TeleportLocalCommand = Extract<WorldCommand, { readonly type: "teleport-local" }>;
@@ -62,6 +64,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   private readonly entities = new Map<string, WorldEntity>();
   private readonly deadEntityIds = new Set<string>();
   private readonly listeners = new Set<(event: WorldEvent) => void>();
+  private readonly orderedEvents = createOrderedWorldEventEmission(event => { for (const listener of this.listeners) listener(event); });
   private readonly commandListeners = new Set<(command: WorldCommand) => void>();
   private localMoveIssued = false;
   private paused = false;
@@ -112,7 +115,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   get speedProfile(): NativeSliceSpeedProfile { return this.speed; }
   subscribe(listener: (event: WorldEvent) => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   subscribeCommands(listener: (command: WorldCommand) => void): () => void { this.commandListeners.add(listener); return () => this.commandListeners.delete(listener); }
-  private emit(event: WorldEvent): void { for (const listener of this.listeners) listener(event); }
+  private emit(event: WorldEvent): void { this.orderedEvents.emit(event); }
   private update(entity: WorldEntity): void { this.entities.set(entity.id, entity); this.emit({ type: "update", entity }); }
   dispatch(command: WorldCommand): void {
     if (this.disposed) return;
@@ -156,6 +159,9 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       }
       case "cast-skill":
         this.castSkill(command);
+        break;
+      case "cancel-skill-cast":
+        this.cancelSkillCast(command);
         break;
       case "play-clip": {
         const clipRequestedEntity = entityWithRequestedClip(this.entities, command);
@@ -225,12 +231,14 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   }
   private castSkill(command: CastSkillCommand): void {
     if (!isCastableSkillCommand(command)) return;
-    void this.skillHitTime(command.skillId, command.level).then(hitTime => {
-      if (this.disposed) return;
-      if (hitTime.status === "unresolved") { this.emit(commandRejectedEvent(command.type, hitTime.reason)); return; }
-      const castEvent = skillCastEvent(this.entities, this.deadEntityIds, command, hitTime.milliseconds);
-      if (castEvent) this.emit(castEvent);
-    }, () => { if (!this.disposed) this.emit(commandRejectedEvent(command.type, skillHitTimeReadFailedReason)); });
+    const entitiesAtDispatch = new Map(this.entities), deadEntityIdsAtDispatch = new Set(this.deadEntityIds);
+    const emitCastOutcome = this.orderedEvents.reserveSlot();
+    void this.skillHitTime(command.skillId, command.level).then(hitTime => emitCastOutcome(hitTime.status === "unresolved"
+      ? commandRejectedEvent(command.type, hitTime.reason) : skillCastEvent(entitiesAtDispatch, deadEntityIdsAtDispatch, command, hitTime.milliseconds)),
+    () => emitCastOutcome(commandRejectedEvent(command.type, skillHitTimeReadFailedReason)));
+  }
+  private cancelSkillCast(command: CancelSkillCastCommand): void {
+    this.emit(skillCastCanceledEvent(this.entities, command));
   }
   private previewAction(player: WorldEntity, command: PreviewActionCommand): void {
     if (command.action !== "special-attack" || !this.specialAttackPreviewSupported || this.deadEntityIds.has(player.id)) return;

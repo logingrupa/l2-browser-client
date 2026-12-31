@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
-import { loadingSelectionDroppedAtNativeActionStopGap, magicStopWaitPoseBlendUnmeasuredGap, skillCastNativeActionStopGaps } from "../../src/animation/skillCastNativeActionStopGaps";
+import {
+  loadingSelectionDroppedAtNativeActionStopGap, magicStopBodyGaps, magicStopWaitPoseBlendUnmeasuredGap, skillCastNativeActionStopGaps, skillCastStopGaps,
+} from "../../src/animation/skillCastNativeActionStopGaps";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { skillSoundStageCallOf } from "../../src/audio/skillSoundStageRoutes";
 import { createLocalPlayerAnimation } from "../../src/runtime/localPlayerAnimation";
@@ -93,17 +95,17 @@ describe("skill cast native action stop", () => {
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, schedule: { status: "gap", reason: loadingSelectionDroppedAtNativeActionStopGap } });
   });
 
-  it("names the stop callers, the dropped loading selection and the RW-6 parts it does not port on every scheduled cast, and retires the settled RW-6 gaps", async () => {
+  it("names the stop callers, the dropped loading selection and the shared MagicStop body parts it does not port on every scheduled cast, and retires the settled RW-6 gaps", async () => {
     const { wiring } = await runningPowerStrike();
     expect(skillCastNativeActionStopGaps).toEqual(["skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
       "skill-cast-native-action-stop-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-NActionStop",
-      "skill-cast-native-action-stop-attached-actors-unmodelled:+0x370",
-      "skill-cast-native-action-stop-magic-stop-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0",
-      "skill-cast-native-action-stop-waiting-equip-change-unported:NPrimeActionEnd-OnEquipItem-0x104baa40",
       "skill-cast-native-action-stop-skill-input-wait-unmodelled:NACT_SKILLINPUTWAIT-6-returns-at-once",
       "skill-cast-magic-skill-launched-unmodelled:dead-caster-returns-0-at-0x104925b0-and-0x1049c410"]);
+    expect(magicStopBodyGaps).toEqual(["skill-cast-magic-stop-body-attached-actors-unmodelled:+0x370",
+      "skill-cast-magic-stop-body-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0",
+      "skill-cast-magic-stop-body-waiting-equip-change-unported:NPrimeActionEnd-OnEquipItem-0x104baa40"]);
     const schedule = wiring.inspection().schedule, scheduledGaps = schedule?.status === "scheduled" ? schedule.gaps : [];
-    expect(scheduledGaps).toEqual(expect.arrayContaining([...skillCastNativeActionStopGaps]));
+    expect(scheduledGaps).toEqual(expect.arrayContaining([...skillCastStopGaps]));
     for (const retired of ["action-5-wait-clip-undecided", "native-action-stop-effect-actor-cleanup-untraced", "voice-kept-undecided",
       "projectile-after-caster-death-undecided"]) expect(scheduledGaps.some(gap => gap.includes(retired))).toBe(false);
   });

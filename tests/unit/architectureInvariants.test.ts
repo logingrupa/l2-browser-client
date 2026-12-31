@@ -37,6 +37,7 @@ function syntheticImports(sourceTextByModule: Readonly<Record<string, string>>) 
 }
 
 type SkillCastEvent = Extract<WorldEvent, { type: "skill-cast" }>;
+type SkillCastCanceledEvent = Extract<WorldEvent, { type: "skill-cast-canceled" }>;
 
 describe("server boundary invariants", () => {
   it("scans the ui and runtime modules", () => {
@@ -79,5 +80,9 @@ describe("server boundary invariants", () => {
       readonly hitTimeMilliseconds: number;
       readonly targetId?: string;
     }>();
+  });
+
+  it("carries only the caster on a skill-cast-canceled event, no client-computed cast state or outcome", () => {
+    expectTypeOf<keyof SkillCastCanceledEvent>().toEqualTypeOf<"type" | "casterId">();
   });
 });

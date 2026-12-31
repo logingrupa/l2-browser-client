@@ -20,8 +20,10 @@ import {
   skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastScheduleRead,
 } from "./skillCastSchedule";
 import { skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type SkillCastClockStop } from "./skillCastClockStop";
-import { magicStopWaitPoseBlendGapOf, magicStopWaitRequestClipsOf, type MagicStopWaitRequestClip } from "./skillCastMagicStopWaitRequest";
-import { loadingSelectionDroppedAtNativeActionStopGap, skillCastNativeActionStopGaps } from "./skillCastNativeActionStopGaps";
+import {
+  magicStopWaitPoseBlendGapOf, magicStopWaitRequestClipsOf, magicStopWaitRequestSlotOf, type MagicStopWaitRequestClip,
+} from "./skillCastMagicStopWaitRequest";
+import { loadingSelectionDroppedAtMagicCancelGap, loadingSelectionDroppedAtNativeActionStopGap, skillCastStopGaps } from "./skillCastNativeActionStopGaps";
 import { startSkillCastStages, type SkillCastStageRunner, type SkillCastStageTransition, type SkillCastStopReason } from "./skillCastStageRunner";
 
 export interface SkillCastAnimationContext {
@@ -29,7 +31,7 @@ export interface SkillCastAnimationContext {
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
   readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "hitOffsetAgentOfSkill" | "handnessOfItem">;
-  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
+  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock" | "endClipPreview">;
   readonly casterTurn: SkillCastCasterTurn;
   readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
 }
@@ -159,7 +161,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const runner = startSkillCastStages(read.schedule, event.targetId !== undefined, magicType);
     const turnAim = skillCastTurnAimOf(magicType, event.targetId);
     const gaps = [...skillCastScheduleGaps, ...skillEffectDispatchPathGaps, ...init.castSpeedRate === null ? [skillCastSpeedRateUnservedGap] : [],
-      ...skillCastNativeActionStopGaps, ...turnAim.gap === null ? [] : [turnAim.gap]];
+      ...skillCastStopGaps, ...turnAim.gap === null ? [] : [turnAim.gap]];
     active = { cast: played, event, schedule: read.schedule, runner, magicStopWaitRequestClips, scheduleGaps: gaps,
       playingClip: read.schedule.slices[0]!.clip };
     context.casterTurn.start(turnAim.targetEntityId);
@@ -182,13 +184,25 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     context.casterTurn.end();
     announce({ event: cast.event, transition: stopped });
   };
-  const dropLoadingSelection = () => {
+  const dropLoadingSelection = (droppedGap: string) => {
     if (loadingSelection === null) return;
     const event = loadingSelection;
     selectionGeneration += 1;
     loadingSelection = null;
-    latestSchedule = { status: "gap", reason: loadingSelectionDroppedAtNativeActionStopGap };
-    announce({ event, stagesUnavailable: loadingSelectionDroppedAtNativeActionStopGap });
+    latestSchedule = { status: "gap", reason: droppedGap };
+    announce({ event, stagesUnavailable: droppedGap });
+  };
+  const castClipOnChannelZero = (): string | null => {
+    const clock = context.clips.previewClock(context.casterId);
+    return clock === null || clock.completed ? null : clock.clip;
+  };
+  const cancelSkillCast = () => {
+    if (active !== null && !active.runner.ended) {
+      const waitRequestSlot = magicStopWaitRequestSlotOf(castClipOnChannelZero(), active.magicStopWaitRequestClips);
+      context.clips.endClipPreview(context.casterId, waitRequestSlot === null ? "next-movement-update" : "magic-stop-wait");
+      stopActiveCast("magic-cancel");
+    }
+    dropLoadingSelection(loadingSelectionDroppedAtMagicCancelGap);
   };
   const refuseInit = (reason: string): SkillCastPlayOutcome => {
     latestSchedule = { status: "gap", reason };
@@ -246,13 +260,15 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     clockStep: frameSeconds => skillCastClockStep(clockStop, active, frameSeconds),
     clockStopReached: () => clockStop !== null && skillCastClockStopReached(clockStop, active),
     followSkillCasts: adapter => adapter.subscribe(event => {
-      if (!released && event.type === "skill-cast" && event.casterId === context.casterId) present(event);
+      if (released) return;
+      if (event.type === "skill-cast" && event.casterId === context.casterId) present(event);
+      else if (event.type === "skill-cast-canceled" && event.casterId === context.casterId) cancelSkillCast();
     }),
     setServedCastSpeedRate(served) { castSpeedRate = requireServedPawnSpeedRate("castSpeedRate", served); },
     stopNativeAction() {
       if (released) return;
       stopActiveCast("native-action-stop");
-      dropLoadingSelection();
+      dropLoadingSelection(loadingSelectionDroppedAtNativeActionStopGap);
     },
     release() {
       if (released) return;
