@@ -40,7 +40,8 @@ interface ServedClipTiming { readonly durationSeconds: number; readonly frameCou
 
 function servedClipStepper(asset: AssetPackage, clip: string, timing: ServedClipTiming, mode: NativeActorClock["mode"] = "once",
   startPosition?: number): NativeClipClockStepper {
-  return nativeClipClockStepper({ clip, ...timing, mode, notifies: nativeClipNotifiesOfClip(parseActorClipEvents(asset.manifest.animationEvents), clip) }, startPosition);
+  return nativeClipClockStepper({ clip, ...timing, mode, notifies: nativeClipNotifiesOfClip(parseActorClipEvents(asset.manifest.animationEvents), clip) },
+    startPosition === undefined ? undefined : { position: startPosition, tweenRate: 0 });
 }
 
 function startedClipUpdates(player: NativeActionCuePlayer, stepper: NativeClipClockStepper) {
@@ -100,7 +101,8 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
     for (const time of maleDeathCueTimes) updateTo(time + .01);
     expect(output.play).toHaveBeenCalledTimes(4);
     expect(preview.inspection().recent.map(cue => cue.sourceTimeSeconds)).toEqual(maleDeathCueTimes);
-    expect(preview.inspection().recent.map(cue => cue.observedTimeSeconds)).toEqual(maleDeathCueTimes);
+    expect(preview.inspection().recent.map(cue => cue.occurrenceTimeSeconds)).toEqual(maleDeathCueTimes);
+    expect(preview.inspection().recent.every(cue => cue.observedTimeSeconds >= cue.occurrenceTimeSeconds)).toBe(true);
     expect(preview.inspection().recent[1]?.sound).toBe("MonSound2.heltor_silenos.h_silenos_wait_alt_1");
     preview.bindActor("second-fighter", fighter); expect(output.register).toHaveBeenCalledTimes(4);
   });

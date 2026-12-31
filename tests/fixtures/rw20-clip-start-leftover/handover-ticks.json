@@ -1,0 +1,3024 @@
+{
+  "note": "Normal pawn ticks: the tick of each clip change with the ticks before and after it. In the cases with a dt in the name the fixture gave that dt to every tick of this pawn. All ticks are in handover-all-ticks.jsonl.",
+  "cases": {
+    "sword attack, own dt": [
+      {
+        "tick": 290,
+        "dt": 0.006111400201916695,
+        "before": {
+          "clip": "Atk01_1HS_MFighter",
+          "position": 0.9744713306427002,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Atk01_1HS_MFighter",
+            "previous": 0.9744713306427002,
+            "secondsLeftAtStart": 0.006111400201916695,
+            "new": 0.978124737739563,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Atk01_1HS_MFighter",
+          "position": 0.978124737739563,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Atk01_1HS_MFighter",
+          "position": 0.978124737739563,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "action62c": 1,
+        "attackState394": 5,
+        "slice500": -1,
+        "activeTime51c": 0
+      },
+      {
+        "tick": 291,
+        "dt": 0.005748100113123655,
+        "before": {
+          "clip": "Atk01_1HS_MFighter",
+          "position": 0.978124737739563,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Atk01_1HS_MFighter",
+            "previous": 0.978124737739563,
+            "secondsLeftAtStart": 0.005748100113123655,
+            "new": 0.9815609455108643,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.005520369857549667
+          },
+          {
+            "clip": "AtkWait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.005520369857549667,
+            "new": -0.09723981469869614,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.97826087474823,
+        "clipStartedByAnimEnd": {
+          "name": "AtkWait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "AtkWait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.6000000238418579,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.09723981469869614,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.09723981469869614,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      },
+      {
+        "tick": 292,
+        "dt": 0.006737700197845697,
+        "before": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.09723981469869614,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "AtkWait_1HS_MFighter",
+            "previous": -0.09723981469869614,
+            "secondsLeftAtStart": 0.006737700197845697,
+            "new": -0.09387096762657166,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.09387096762657166,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.09387096762657166,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      }
+    ],
+    "sword attack, dt 1/30": [
+      {
+        "tick": 54,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Atk03_1HS_MFighter",
+          "position": 0.9434588551521301,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Atk03_1HS_MFighter",
+            "previous": 0.9434588551521301,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.9633855819702148,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Atk03_1HS_MFighter",
+          "position": 0.9633855819702148,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Atk03_1HS_MFighter",
+          "position": 0.9633855819702148,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "action62c": 1,
+        "attackState394": 5,
+        "slice500": -1,
+        "activeTime51c": 0
+      },
+      {
+        "tick": 55,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Atk03_1HS_MFighter",
+          "position": 0.9633855819702148,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Atk03_1HS_MFighter",
+            "previous": 0.9633855819702148,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.9833123087882996,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.00845001544803381
+          },
+          {
+            "clip": "AtkWait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.00845001544803381,
+            "new": -0.09577499330043793,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.97826087474823,
+        "clipStartedByAnimEnd": {
+          "name": "AtkWait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "AtkWait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.6000000238418579,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.09577499330043793,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.09577499330043793,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      },
+      {
+        "tick": 56,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.09577499330043793,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "AtkWait_1HS_MFighter",
+            "previous": -0.09577499330043793,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": -0.079108327627182,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.079108327627182,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.079108327627182,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      }
+    ],
+    "sword attack, dt 1/20": [
+      {
+        "tick": 36,
+        "dt": 0.05000000074505806,
+        "before": {
+          "clip": "Atk02_1HS_MFighter",
+          "position": 0.9456332325935364,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Atk02_1HS_MFighter",
+            "previous": 0.9456332325935364,
+            "secondsLeftAtStart": 0.05000000074505806,
+            "new": 0.9755233526229858,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Atk02_1HS_MFighter",
+          "position": 0.9755233526229858,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Atk02_1HS_MFighter",
+          "position": 0.9755233526229858,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "action62c": 1,
+        "attackState394": 5,
+        "slice500": -1,
+        "activeTime51c": 0
+      },
+      {
+        "tick": 37,
+        "dt": 0.05000000074505806,
+        "before": {
+          "clip": "Atk02_1HS_MFighter",
+          "position": 0.9755233526229858,
+          "rate": 0.5978022217750549,
+          "tweenRate18": 0.18115216493606567,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Atk02_1HS_MFighter",
+            "previous": 0.9755233526229858,
+            "secondsLeftAtStart": 0.05000000074505806,
+            "new": 1.0054134130477905,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.04542068392038345
+          },
+          {
+            "clip": "AtkWait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.04542068392038345,
+            "new": -0.0772896558046341,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.97826087474823,
+        "clipStartedByAnimEnd": {
+          "name": "AtkWait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "AtkWait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.6000000238418579,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.0772896558046341,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.0772896558046341,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      },
+      {
+        "tick": 38,
+        "dt": 0.05000000074505806,
+        "before": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.0772896558046341,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "AtkWait_1HS_MFighter",
+            "previous": -0.0772896558046341,
+            "secondsLeftAtStart": 0.05000000074505806,
+            "new": -0.052289657294750214,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.052289657294750214,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "AtkWait_1HS_MFighter",
+          "position": -0.052289657294750214,
+          "rate": 0.6000000238418579,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      }
+    ],
+    "skill 6, own dt": [
+      {
+        "tick": 1,
+        "dt": 0.006734100170433521,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": 0.5771052241325378,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": 0.5771052241325378,
+            "secondsLeftAtStart": 0.006734100170433521,
+            "new": 0.5791254639625549,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": 0.5791254639625549,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk07_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0.20000000298023224,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk07_1HS_MFighter",
+            "position": -0.09090909361839294,
+            "rate": 3.097902297973633,
+            "tweenRate18": 0.45454543828964233,
+            "last14": 0.9090909361839294,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.09090909361839294,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.006734100170433521
+      },
+      {
+        "tick": 2,
+        "dt": 0.04395870119333267,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.09090909361839294,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": -0.09090909361839294,
+            "secondsLeftAtStart": 0.04395870119333267,
+            "new": -0.07092786580324173,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.07092786580324173,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.07092786580324173,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.05069280043244362
+      },
+      {
+        "tick": 64,
+        "dt": 0.006640799809247255,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.7976548075675964,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": 0.7976548075675964,
+            "secondsLeftAtStart": 0.006640799809247255,
+            "new": 0.8182273507118225,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8182273507118225,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8182273507118225,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.4726358652114868
+      },
+      {
+        "tick": 65,
+        "dt": 0.00675790011882782,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8182273507118225,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": 0.8182273507118225,
+            "secondsLeftAtStart": 0.00675790011882782,
+            "new": 0.8391626477241516,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8391626477241516,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk11_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk11_1HS_MFighter",
+            "position": 0.0010000000474974513,
+            "rate": 1.7038462162017822,
+            "tweenRate18": 0,
+            "last14": 0.949999988079071,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 0.47939378023147583
+      },
+      {
+        "tick": 66,
+        "dt": 0.0076096998527646065,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.0010000000474974513,
+            "secondsLeftAtStart": 0.0076096998527646065,
+            "new": 0.013965758495032787,
+            "result": "stops below the end",
+            "hitList": [
+              0
+            ]
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.004999999888241291,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.004999999888241291,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 0.48700347542762756
+      },
+      {
+        "tick": 149,
+        "dt": 0.006213100161403418,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.9345563650131226,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.9345563650131226,
+            "secondsLeftAtStart": 0.006213100161403418,
+            "new": 0.9451425075531006,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.9451425075531006,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.9451425075531006,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 1.0387803316116333
+      },
+      {
+        "tick": 150,
+        "dt": 0.005735000129789114,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.9451425075531006,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.9451425075531006,
+            "secondsLeftAtStart": 0.005735000129789114,
+            "new": 0.9549140930175781,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.0028841167222708464
+          },
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.0028841167222708464,
+            "new": -0.09855794161558151,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.949999988079071,
+        "clipStartedByAnimEnd": {
+          "name": "Wait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "Wait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.30000001192092896,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09855794161558151,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09855794161558151,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 1.0445153713226318
+      },
+      {
+        "tick": 151,
+        "dt": 0.005481500178575516,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09855794161558151,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.09855794161558151,
+            "secondsLeftAtStart": 0.005481500178575516,
+            "new": -0.0958171933889389,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.0958171933889389,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.0958171933889389,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 1.0499968528747559
+      },
+      {
+        "tick": 153,
+        "dt": 0.01615150086581707,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09283224493265152,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.09283224493265152,
+            "secondsLeftAtStart": 0.01615150086581707,
+            "new": -0.08475649356842041,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08475649356842041,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08475649356842041,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 1.0721182823181152
+      },
+      {
+        "tick": 154,
+        "dt": 0.007212600205093622,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08475649356842041,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.08475649356842041,
+            "secondsLeftAtStart": 0.007212600205093622,
+            "new": -0.08115019649267197,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08115019649267197,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk18_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk18_1HS_MFighter",
+            "position": 0.0010000000474974513,
+            "rate": 1.4198719263076782,
+            "tweenRate18": 0,
+            "last14": 0.9583333134651184,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.0793309211730957
+      },
+      {
+        "tick": 155,
+        "dt": 0.007366300094872713,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.0010000000474974513,
+            "secondsLeftAtStart": 0.007366300094872713,
+            "new": 0.011459202505648136,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.011459202505648136,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.011459202505648136,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.0866972208023071
+      },
+      {
+        "tick": 261,
+        "dt": 0.006961899809539318,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9392261505126953,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.9392261505126953,
+            "secondsLeftAtStart": 0.006961899809539318,
+            "new": 0.9491111636161804,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9491111636161804,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9491111636161804,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.7631481885910034
+      },
+      {
+        "tick": 262,
+        "dt": 0.006813399959355593,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9491111636161804,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.9491111636161804,
+            "secondsLeftAtStart": 0.006813399959355593,
+            "new": 0.9587852954864502,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.00031832666718401015
+          },
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.00031832666718401015,
+            "new": -0.09984083473682404,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.9583333134651184,
+        "clipStartedByAnimEnd": {
+          "name": "Wait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "Wait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.30000001192092896,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09984083473682404,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09984083473682404,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0.006813399959355593
+      },
+      {
+        "tick": 263,
+        "dt": 0.013449699617922306,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09984083473682404,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.09984083473682404,
+            "secondsLeftAtStart": 0.013449699617922306,
+            "new": -0.09311598539352417,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09311598539352417,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09311598539352417,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      }
+    ],
+    "skill 6, dt 1/60": [
+      {
+        "tick": 1,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": 0.4008525013923645,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": 0.4008525013923645,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.4058524966239929,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": 0.4058524966239929,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk07_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0.20000000298023224,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk07_1HS_MFighter",
+            "position": -0.09090909361839294,
+            "rate": 3.097902297973633,
+            "tweenRate18": 0.45454543828964233,
+            "last14": 0.9090909361839294,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.09090909361839294,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.01666666753590107
+      },
+      {
+        "tick": 2,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.09090909361839294,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": -0.09090909361839294,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": -0.0833333358168602,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.0833333358168602,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.0833333358168602,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.03333333507180214
+      },
+      {
+        "tick": 29,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.7592074871063232,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": 0.7592074871063232,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.8108391761779785,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8108391761779785,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8108391761779785,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.4833335280418396
+      },
+      {
+        "tick": 30,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8108391761779785,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": 0.8108391761779785,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.8624708652496338,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8624708652496338,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk11_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk11_1HS_MFighter",
+            "position": 0.0010000000474974513,
+            "rate": 1.7038462162017822,
+            "tweenRate18": 0,
+            "last14": 0.949999988079071,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 0.5000001788139343
+      },
+      {
+        "tick": 31,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.0010000000474974513,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.02939743921160698,
+            "result": "stops below the end",
+            "hitList": [
+              0
+            ]
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.004999999888241291,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.004999999888241291,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 0.516666829586029
+      },
+      {
+        "tick": 64,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.9137181043624878,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.9137181043624878,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.9421155452728271,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.9421155452728271,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.9421155452728271,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 1.0666663646697998
+      },
+      {
+        "tick": 65,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.9421155452728271,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.9421155452728271,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.9705129861831665,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.012039230205118656
+          },
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.012039230205118656,
+            "new": -0.09398038685321808,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.949999988079071,
+        "clipStartedByAnimEnd": {
+          "name": "Wait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "Wait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.30000001192092896,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09398038685321808,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk18_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk18_1HS_MFighter",
+            "position": 0.0010000000474974513,
+            "rate": 1.4198719263076782,
+            "tweenRate18": 0,
+            "last14": 0.9583333134651184,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.0833330154418945
+      },
+      {
+        "tick": 66,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.0010000000474974513,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.024664534255862236,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.024664534255862236,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.024664534255862236,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.0999996662139893
+      },
+      {
+        "tick": 106,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9146367907524109,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.9146367907524109,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.9383013248443604,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9383013248443604,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9383013248443604,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.7666656970977783
+      },
+      {
+        "tick": 107,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9383013248443604,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.9383013248443604,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": 0.9619658589363098,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.0025583612732589245
+          },
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.0025583612732589245,
+            "new": -0.09872081875801086,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.9583333134651184,
+        "clipStartedByAnimEnd": {
+          "name": "Wait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "Wait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.30000001192092896,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09872081875801086,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09872081875801086,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0.01666666753590107
+      },
+      {
+        "tick": 108,
+        "dt": 0.01666666753590107,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09872081875801086,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.09872081875801086,
+            "secondsLeftAtStart": 0.01666666753590107,
+            "new": -0.0903874859213829,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.0903874859213829,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.0903874859213829,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      }
+    ],
+    "skill 6, dt 1/30": [
+      {
+        "tick": 1,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": 0.629429042339325,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": 0.629429042339325,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.6394290328025818,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": 0.6394290328025818,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk07_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0.20000000298023224,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk07_1HS_MFighter",
+            "position": -0.09090909361839294,
+            "rate": 3.097902297973633,
+            "tweenRate18": 0.45454543828964233,
+            "last14": 0.9090909361839294,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.09090909361839294,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.03333333507180214
+      },
+      {
+        "tick": 2,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.09090909361839294,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": -0.09090909361839294,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": -0.07575757801532745,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.07575757801532745,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": -0.07575757801532745,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.06666667014360428
+      },
+      {
+        "tick": 15,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.6559441685676575,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": 0.6559441685676575,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.7592076063156128,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.7592076063156128,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.7592076063156128,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.5
+      },
+      {
+        "tick": 16,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.7592076063156128,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk07_1HS_MFighter",
+            "previous": 0.7592076063156128,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.8624710440635681,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk07_1HS_MFighter",
+          "position": 0.8624710440635681,
+          "rate": 3.097902297973633,
+          "tweenRate18": 0.45454543828964233,
+          "last14": 0.9090909361839294,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk11_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk11_1HS_MFighter",
+            "position": 0.0010000000474974513,
+            "rate": 1.7038462162017822,
+            "tweenRate18": 0,
+            "last14": 0.949999988079071,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 0.5333333611488342
+      },
+      {
+        "tick": 17,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.0010000000474974513,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.057794876396656036,
+            "result": "stops below the end",
+            "hitList": [
+              0
+            ]
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.004999999888241291,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.004999999888241291,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 0.5666667222976685
+      },
+      {
+        "tick": 32,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.8001282811164856,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.8001282811164856,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.8569231629371643,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.8569231629371643,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.8569231629371643,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 1.0666669607162476
+      },
+      {
+        "tick": 33,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.8569231629371643,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk11_1HS_MFighter",
+            "previous": 0.8569231629371643,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.913718044757843,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk11_1HS_MFighter",
+          "position": 0.913718044757843,
+          "rate": 1.7038462162017822,
+          "tweenRate18": 0,
+          "last14": 0.949999988079071,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "SpAtk18_1HS_MFighter",
+          "rate": 1.1358975172042847,
+          "tween": 0,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "SpAtk18_1HS_MFighter",
+            "position": 0.0010000000474974513,
+            "rate": 1.4198719263076782,
+            "tweenRate18": 0,
+            "last14": 0.9583333134651184,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.100000262260437
+      },
+      {
+        "tick": 34,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.0010000000474974513,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.04832906648516655,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.04832906648516655,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.04832906648516655,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.1333335638046265
+      },
+      {
+        "tick": 53,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.867307722568512,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.867307722568512,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.9146367907524109,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9146367907524109,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9146367907524109,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 1.766666293144226
+      },
+      {
+        "tick": 54,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "SpAtk18_1HS_MFighter",
+          "position": 0.9146367907524109,
+          "rate": 1.4198719263076782,
+          "tweenRate18": 0,
+          "last14": 0.9583333134651184,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "SpAtk18_1HS_MFighter",
+            "previous": 0.9146367907524109,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.9619658589363098,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.0025583612732589245
+          },
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.0025583612732589245,
+            "new": -0.09872081875801086,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.9583333134651184,
+        "clipStartedByAnimEnd": {
+          "name": "Wait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "Wait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.30000001192092896,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09872081875801086,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09872081875801086,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0.03333333507180214
+      },
+      {
+        "tick": 55,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.09872081875801086,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.09872081875801086,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": -0.08205415308475494,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08205415308475494,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08205415308475494,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      }
+    ],
+    "skill 3169, dt 1/30": [
+      {
+        "tick": 1,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": 0.5716241002082825,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": 0.5716241002082825,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.5816240906715393,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": 0.5816240906715393,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "CastMid_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "CastMid_MFighter",
+            "position": -0.0181818176060915,
+            "rate": 0.5454545617103577,
+            "tweenRate18": 0.09090908616781235,
+            "last14": 0.9818181991577148,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "CastMid_MFighter",
+          "position": -0.0181818176060915,
+          "rate": 0.5454545617103577,
+          "tweenRate18": 0.09090908616781235,
+          "last14": 0.9818181991577148,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.03333333507180214
+      },
+      {
+        "tick": 2,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "CastMid_MFighter",
+          "position": -0.0181818176060915,
+          "rate": 0.5454545617103577,
+          "tweenRate18": 0.09090908616781235,
+          "last14": 0.9818181991577148,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "CastMid_MFighter",
+            "previous": -0.0181818176060915,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": -0.015151514671742916,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "CastMid_MFighter",
+          "position": -0.015151514671742916,
+          "rate": 0.5454545617103577,
+          "tweenRate18": 0.09090908616781235,
+          "last14": 0.9818181991577148,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "CastMid_MFighter",
+          "position": -0.015151514671742916,
+          "rate": 0.5454545617103577,
+          "tweenRate18": 0.09090908616781235,
+          "last14": 0.9818181991577148,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 0.06666667014360428
+      },
+      {
+        "tick": 61,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "CastMid_MFighter",
+          "position": 0.9636361002922058,
+          "rate": 0.5454545617103577,
+          "tweenRate18": 0.09090908616781235,
+          "last14": 0.9818181991577148,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "CastMid_MFighter",
+            "previous": 0.9636361002922058,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.981817901134491,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "CastMid_MFighter",
+          "position": 0.981817901134491,
+          "rate": 0.5454545617103577,
+          "tweenRate18": 0.09090908616781235,
+          "last14": 0.9818181991577148,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "CastMid_MFighter",
+          "position": 0.981817901134491,
+          "rate": 0.5454545617103577,
+          "tweenRate18": 0.09090908616781235,
+          "last14": 0.9818181991577148,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 2.0333328247070312
+      },
+      {
+        "tick": 62,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "CastMid_MFighter",
+          "position": 0.981817901134491,
+          "rate": 0.5454545617103577,
+          "tweenRate18": 0.09090908616781235,
+          "last14": 0.9818181991577148,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "CastMid_MFighter",
+            "previous": 0.981817901134491,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.9999997019767761,
+            "result": "clip end",
+            "hitList": [],
+            "secondsLeftAfter": 0.033332787454128265
+          },
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.033332787454128265,
+            "new": -0.08333361148834229,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.9818181991577148,
+        "clipStartedByAnimEnd": {
+          "name": "Wait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "Wait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.30000001192092896,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08333361148834229,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08333361148834229,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 0,
+        "activeTime51c": 2.0666661262512207
+      },
+      {
+        "tick": 63,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.08333361148834229,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.08333361148834229,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": -0.06666694581508636,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.06666694581508636,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "CastEnd_MFighter",
+          "rate": 1,
+          "tween": 0,
+          "loop": 1,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "CastEnd_MFighter",
+            "position": 9.999999747378752e-05,
+            "rate": 7.5,
+            "tweenRate18": 0,
+            "last14": 0.75,
+            "loop30": 1
+          }
+        },
+        "atTickEnd": {
+          "clip": "CastEnd_MFighter",
+          "position": 9.999999747378752e-05,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 2.09999942779541
+      },
+      {
+        "tick": 64,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "CastEnd_MFighter",
+          "position": 9.999999747378752e-05,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "CastEnd_MFighter",
+            "previous": 9.999999747378752e-05,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.2501000165939331,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "CastEnd_MFighter",
+          "position": 0.2501000165939331,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "CastEnd_MFighter",
+          "position": 0.2501000165939331,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 2.1333327293395996
+      },
+      {
+        "tick": 106,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "CastEnd_MFighter",
+          "position": 0.5001000165939331,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "CastEnd_MFighter",
+            "previous": 0.5001000165939331,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.7501000165939331,
+            "result": "stops below 1",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "CastEnd_MFighter",
+          "position": 0.7501000165939331,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "CastEnd_MFighter",
+          "position": 0.7501000165939331,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 1,
+        "activeTime51c": 3.5333313941955566
+      },
+      {
+        "tick": 107,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "CastEnd_MFighter",
+          "position": 0.7501000165939331,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "CastEnd_MFighter",
+            "previous": 0.7501000165939331,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 1.000100016593933,
+            "result": "wrap",
+            "hitList": [],
+            "secondsLeftAfter": 1.3335546100279316e-05
+          },
+          {
+            "clip": "CastEnd_MFighter",
+            "previous": 0.0,
+            "secondsLeftAtStart": 1.3335546100279316e-05,
+            "new": 0.00010001659393310547,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "CastEnd_MFighter",
+          "position": 0.00010001659393310547,
+          "rate": 7.5,
+          "tweenRate18": 0,
+          "last14": 0.75,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": {
+          "name": "Magicshot_MFighter",
+          "rate": 1,
+          "tween": 0,
+          "loop": 0,
+          "caller": "Engine.dll!0x106a7dcc",
+          "start": {
+            "clip": "Magicshot_MFighter",
+            "position": 0.0010000000474974513,
+            "rate": 0.6521739363670349,
+            "tweenRate18": 0,
+            "last14": 0.97826087474823,
+            "loop30": 0
+          }
+        },
+        "atTickEnd": {
+          "clip": "Magicshot_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 0.6521739363670349,
+          "tweenRate18": 0,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 3.566664695739746
+      },
+      {
+        "tick": 108,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Magicshot_MFighter",
+          "position": 0.0010000000474974513,
+          "rate": 0.6521739363670349,
+          "tweenRate18": 0,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Magicshot_MFighter",
+            "previous": 0.0010000000474974513,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.02273913286626339,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Magicshot_MFighter",
+          "position": 0.02273913286626339,
+          "rate": 0.6521739363670349,
+          "tweenRate18": 0,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Magicshot_MFighter",
+          "position": 0.02273913286626339,
+          "rate": 0.6521739363670349,
+          "tweenRate18": 0,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 3.5999979972839355
+      },
+      {
+        "tick": 152,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Magicshot_MFighter",
+          "position": 0.9521738290786743,
+          "rate": 0.6521739363670349,
+          "tweenRate18": 0,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Magicshot_MFighter",
+            "previous": 0.9521738290786743,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.9739129543304443,
+            "result": "stops below the end",
+            "hitList": []
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Magicshot_MFighter",
+          "position": 0.9739129543304443,
+          "rate": 0.6521739363670349,
+          "tweenRate18": 0,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Magicshot_MFighter",
+          "position": 0.9739129543304443,
+          "rate": 0.6521739363670349,
+          "tweenRate18": 0,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "action62c": 5,
+        "attackState394": 0,
+        "slice500": 2,
+        "activeTime51c": 5.0666632652282715
+      },
+      {
+        "tick": 153,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Magicshot_MFighter",
+          "position": 0.9739129543304443,
+          "rate": 0.6521739363670349,
+          "tweenRate18": 0,
+          "last14": 0.97826087474823,
+          "loop30": 0
+        },
+        "rounds": [
+          {
+            "clip": "Magicshot_MFighter",
+            "previous": 0.9739129543304443,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": 0.9956520795822144,
+            "result": "clip end",
+            "hitList": [
+              2
+            ],
+            "secondsLeftAfter": 0.0
+          }
+        ],
+        "animEnd": true,
+        "positionInAnimEnd": 0.97826087474823,
+        "clipStartedByAnimEnd": {
+          "name": "Wait_1HS_MFighter",
+          "rate": 1,
+          "tween": 0.20000000298023224,
+          "loop": 1,
+          "caller": "Engine.dll!0x1069d16c",
+          "start": {
+            "clip": "Wait_1HS_MFighter",
+            "position": -0.10000000149011612,
+            "rate": 0.30000001192092896,
+            "tweenRate18": 0.5,
+            "last14": 0.8999999761581421,
+            "loop30": 1
+          }
+        },
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.10000000149011612,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.10000000149011612,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0.03333333507180214
+      },
+      {
+        "tick": 154,
+        "dt": 0.03333333507180214,
+        "before": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.10000000149011612,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "rounds": [
+          {
+            "clip": "Wait_1HS_MFighter",
+            "previous": -0.10000000149011612,
+            "secondsLeftAtStart": 0.03333333507180214,
+            "new": -0.0833333358168602,
+            "result": "still below 0"
+          }
+        ],
+        "animEnd": false,
+        "positionInAnimEnd": null,
+        "clipStartedByAnimEnd": null,
+        "afterUpdate": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.0833333358168602,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "clipStartedLaterInTheTick": null,
+        "atTickEnd": {
+          "clip": "Wait_1HS_MFighter",
+          "position": -0.0833333358168602,
+          "rate": 0.30000001192092896,
+          "tweenRate18": 0.5,
+          "last14": 0.8999999761581421,
+          "loop30": 1
+        },
+        "action62c": 0,
+        "attackState394": 0,
+        "slice500": -1,
+        "activeTime51c": 0
+      }
+    ]
+  }
+}

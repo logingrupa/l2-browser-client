@@ -1,5 +1,5 @@
 import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/NativeActor";
-import { nativeChannelRate, nativeLastPosition, tweenZeroStartPosition } from "../../../src/assets/package/nativeClipPlayback";
+import { nativeChannelRate, nativeClipStartOf, nativeLastPosition, type NativeClipStart } from "../../../src/assets/package/nativeClipPlayback";
 import { runUpdateAnimationRounds, type NativeClipNotify } from "../../../src/assets/package/nativeUpdateAnimationRounds";
 
 let lastUpdateSerial = 0;
@@ -28,22 +28,24 @@ export interface NativeClipClockStepperClip {
   readonly notifies: readonly NativeClipNotify[];
 }
 
-export function nativeClipClockStepper(stepped: NativeClipClockStepperClip, startPosition = tweenZeroStartPosition(stepped.mode)): NativeClipClockStepper {
+export function nativeClipClockStepper(stepped: NativeClipClockStepperClip,
+  start: NativeClipStart = nativeClipStartOf(stepped.mode, stepped.frameCount, 0)): NativeClipClockStepper {
   const { clip, durationSeconds, mode } = stepped, looping = mode === "loop", lastPosition = nativeLastPosition(stepped);
-  let channel = { position: startPosition, completedLoops: 0 }, reachedLastPosition = false;
-  const elapsedOf = (position: number, completedLoops: number) => looping ? completedLoops * durationSeconds + position * durationSeconds : position * durationSeconds;
+  const oneFrameClip = stepped.frameCount === 1, notifies = oneFrameClip ? [] : stepped.notifies;
+  let channel = { position: start.position, completedLoops: 0 }, animEnded = false;
+  const elapsedOf = (position: number, completedLoops: number) => (looping ? completedLoops * durationSeconds : 0) + Math.max(position, 0) * durationSeconds;
   const clockOf = (firedNotifies: readonly NativeActorFiredNotify[]): NativeActorClock => ({ clip, mode, elapsedSeconds: elapsedOf(channel.position, channel.completedLoops),
-    updateSerial: lastUpdateSerial, firedNotifies, durationSeconds, playing: !reachedLastPosition, completed: reachedLastPosition });
+    updateSerial: lastUpdateSerial, firedNotifies, durationSeconds, playing: !animEnded, completed: animEnded });
   let clock = clockOf([]);
   return {
     get clock() { return clock; },
     advance(deltaSeconds, playRate = 1) {
       lastUpdateSerial += 1;
-      if (reachedLastPosition) return clock = clockOf([]);
-      const outcome = runUpdateAnimationRounds(channel, { channelRate: nativeChannelRate(playRate, durationSeconds), lastPosition, looping, notifies: stepped.notifies },
-        deltaSeconds);
+      if (animEnded) return clock = clockOf([]);
+      const channelRate = oneFrameClip ? 0 : nativeChannelRate(playRate, durationSeconds);
+      const outcome = runUpdateAnimationRounds(channel, { channelRate, tweenRate: start.tweenRate, lastPosition, looping, notifies }, deltaSeconds);
       channel = { position: outcome.position, completedLoops: outcome.completedLoops };
-      reachedLastPosition = outcome.reachedLastPosition;
+      animEnded = outcome.animEnd;
       return clock = clockOf(outcome.fired.map(fired => firedNotifyOf(clip, fired.eventOrdinal, elapsedOf(fired.normalizedTime, fired.completedLoops))));
     },
   };

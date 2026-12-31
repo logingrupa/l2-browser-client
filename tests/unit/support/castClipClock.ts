@@ -1,7 +1,7 @@
 import type { ActorClip, ActorClipPlayRequest } from "../../../src/animation/actorClipPlayback";
 import type { NativeActorClock } from "../../../src/assets/native/NativeActor";
 import { nativeClipNotifiesOfClip } from "../../../src/assets/native/actorClipEvents";
-import { nativeLastPosition, tweenZeroStartPosition } from "../../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartOf, nativeLastPosition } from "../../../src/assets/package/nativeClipPlayback";
 import { runUpdateAnimationRounds, type UpdateAnimationChannel } from "../../../src/assets/package/nativeUpdateAnimationRounds";
 import { firedNotifyOf, nativeActorClockOf, nativeClipClockStepper, type NativeClipClockStepper } from "./nativeActorClockFixture";
 
@@ -16,8 +16,9 @@ function servedCastClipFrameCount(clip: ActorClip): number {
 }
 
 export function castClipClockStepperOf(clip: ActorClip, mode: NativeActorClock["mode"], tweenSeconds: number): NativeClipClockStepper {
-  return nativeClipClockStepper({ clip: clip.name, durationSeconds: clip.durationSeconds, frameCount: servedCastClipFrameCount(clip), mode,
-    notifies: nativeClipNotifiesOfClip(clip.events, clip.name) }, tweenSeconds === 0 ? tweenZeroStartPosition(mode) : 0);
+  const frameCount = servedCastClipFrameCount(clip);
+  return nativeClipClockStepper({ clip: clip.name, durationSeconds: clip.durationSeconds, frameCount, mode,
+    notifies: nativeClipNotifiesOfClip(clip.events, clip.name) }, nativeClipStartOf(mode, frameCount, tweenSeconds));
 }
 
 export function castClipClockStepperOfPlay(clip: ActorClip, request: ActorClipPlayRequest | undefined): NativeClipClockStepper {
@@ -28,7 +29,7 @@ interface ShownOnceClip {
   readonly clip: ActorClip;
   readonly lastPosition: number;
   channel: UpdateAnimationChannel;
-  reachedLastPosition: boolean;
+  animEnded: boolean;
 }
 
 export type OnceClipShownAt = (clip: ActorClip, elapsedSeconds: number) => NativeActorClock;
@@ -39,15 +40,15 @@ export function onceClipUpdatesToStoredPositions(): OnceClipShownAt {
     const storedPosition = Math.fround(elapsedSeconds / clip.durationSeconds);
     if (shown === null || shown.clip.name !== clip.name || storedPosition < shown.channel.position) {
       shown = { clip, lastPosition: nativeLastPosition({ durationSeconds: clip.durationSeconds, frameCount: servedCastClipFrameCount(clip) }),
-        channel: { position: 0, completedLoops: 0 }, reachedLastPosition: false };
+        channel: { position: 0, completedLoops: 0 }, animEnded: false };
     }
     const updated = shown;
-    const outcome = updated.reachedLastPosition ? null : runUpdateAnimationRounds(updated.channel, { channelRate: storedPosition - updated.channel.position,
+    const outcome = updated.animEnded ? null : runUpdateAnimationRounds(updated.channel, { channelRate: storedPosition - updated.channel.position, tweenRate: 0,
       lastPosition: updated.lastPosition, looping: false, notifies: nativeClipNotifiesOfClip(clip.events, clip.name) }, 1);
-    if (outcome !== null) { updated.channel = outcome; updated.reachedLastPosition = outcome.reachedLastPosition; }
+    if (outcome !== null) { updated.channel = outcome; updated.animEnded = outcome.animEnd; }
     const firedNotifies = (outcome?.fired ?? []).map(fired => firedNotifyOf(clip.name, fired.eventOrdinal, fired.normalizedTime * clip.durationSeconds));
     return { ...nativeActorClockOf(clip.name, updated.channel.position * clip.durationSeconds, clip.durationSeconds, "once", firedNotifies),
-      playing: !updated.reachedLastPosition, completed: updated.reachedLastPosition };
+      playing: !updated.animEnded, completed: updated.animEnded };
   };
 }
 

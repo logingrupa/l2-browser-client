@@ -107,7 +107,7 @@ export interface NativeActionCueCoverage {
 }
 export interface NativeActionCueDispatch {
   owner: string; generation: number; clip: string; notify: string; sound: string;
-  sourceTimeSeconds: number; observedTimeSeconds: number;
+  sourceTimeSeconds: number; occurrenceTimeSeconds: number; observedTimeSeconds: number;
   accepted: boolean; playback: WorldAudioPlaybackReceipt | null;
 }
 export interface NativeActionCuePlayer {
@@ -255,7 +255,7 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
               pawnSounds.started(entityId, cue.sourceObject, owner, playback.contextTime + playback.durationSeconds);
             } else dropped++;
             recent.push({ owner: entityId, generation, clip: selected.clip, notify: cue.notify, sound: cue.sound,
-              sourceTimeSeconds: cue.time, observedTimeSeconds: elapsedSeconds, accepted: !!playback, playback });
+              sourceTimeSeconds: cue.time, occurrenceTimeSeconds: elapsedSeconds, observedTimeSeconds: current.elapsedSeconds, accepted: !!playback, playback });
             if (recent.length > 64) recent.shift();
           }
           if (current.completed) active = false;

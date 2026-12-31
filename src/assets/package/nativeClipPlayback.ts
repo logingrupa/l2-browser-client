@@ -23,7 +23,6 @@ export interface NativeClipPlayback {
   restart(): void;
   pause(): void;
   seek(timeSeconds: number): void;
-  advanceTween(deltaSeconds: number): number;
   advance(deltaSeconds: number, playRate?: number): void;
 }
 
@@ -145,20 +144,31 @@ export function nativeChannelRate(playRate: number, durationSeconds: number): nu
   return Math.fround(Math.fround(playRate) / durationSeconds);
 }
 
-export const nativeClipStartSource = "PlayAnim 0x106b2fa0 (rea-deliveries/20261231-notify-edges-rw19 q2.json be68de4e): the channel rate F(fps / numFrames * rate) "
-  + "and the last position F(1 - 1/numFrames) are stored as float32 from the float rate argument; with tween 0 a loop starts at the float32 0.0001 at "
-  + "0x108c50a4 (stored at 0x106b35c4) and a one-shot at the float32 0.001 at 0x108d7100 (stored at 0x106b3311); a loop PlayAnim of the clip already "
-  + "looping and animating only sets the rate and keeps the position (0x106b3369 to 0x106b33bd); a one-frame clip starts at -1/N with "
-  + "last position 0 (0x106b3430 to 0x106b345c, read in code only), which stays one-frame-clip-start-unported.";
+export const nativeClipStartSource = "PlayAnim 0x106b2fa0 (rea-deliveries/20261231-notify-edges-rw19 q2.json be68de4e; RW-20 "
+  + "rea-deliveries/20261231-clip-start-leftover-rw20 q1.json 593131be): the channel rate F(fps / numFrames * rate) and the last position "
+  + "F(1 - 1/numFrames) are stored as float32 from the float rate argument; a clip with a tween starts at -1/N and tweens at F(1 / (N * tween)) "
+  + "(0x106b3481 to 0x106b34a5); with tween 0 a loop starts at the float32 0.0001 at 0x108c50a4 (stored at 0x106b35c4) and a one-shot at the "
+  + "float32 0.001 at 0x108d7100 (stored at 0x106b3311); a one-frame clip gets rate 0, no notifies, last position 0, position -1 and the tween rate "
+  + "1 / tween, or the float32 10 at 0x1089f9dc for tween 0 (0x106b3430 to 0x106b3465), so it ends with AnimEnd at 0; a loop PlayAnim of the clip "
+  + "already looping and animating only sets the rate and keeps the position (0x106b3369 to 0x106b33bd).";
 const tweenZeroLoopStartPosition = Math.fround(0.0001);
 const tweenZeroOneShotStartPosition = Math.fround(0.001);
+const oneFrameClipTweenZeroTweenRate = Math.fround(10);
 
 export function tweenZeroStartPosition(mode: "loop" | "once"): number {
   return mode === "loop" ? tweenZeroLoopStartPosition : tweenZeroOneShotStartPosition;
 }
 
-function startPositionOf(mode: "loop" | "once", tweenSeconds: number): number {
-  return tweenSeconds === 0 ? tweenZeroStartPosition(mode) : 0;
+export interface NativeClipStart {
+  readonly position: number;
+  readonly tweenRate: number;
+}
+
+export function nativeClipStartOf(mode: "loop" | "once", frameCount: number, tweenSeconds: number): NativeClipStart {
+  const tween = Math.fround(tweenSeconds);
+  if (frameCount === 1) return { position: -1, tweenRate: tween > 0 ? Math.fround(1 / tween) : oneFrameClipTweenZeroTweenRate };
+  if (tween > 0) return { position: Math.fround(-1 / frameCount), tweenRate: Math.fround(1 / (frameCount * tween)) };
+  return { position: tweenZeroStartPosition(mode), tweenRate: 0 };
 }
 
 function requireNonNegativeSeconds(deltaSeconds: number): void {
@@ -170,18 +180,19 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
   validateNativeClipTiming(group, timing);
   if (!(Number.isFinite(tweenSeconds) && tweenSeconds >= 0)) throw new Error("Native clip tween must be finite and non-negative.");
   if (!notifies.every(notify => Number.isFinite(notify.normalizedTime))) throw new Error("Native clip notify times must be finite.");
-  const durationSeconds = timing.durationSeconds, endKeyTimeSeconds = oneShotEndKeyTimeSeconds(timing), lastPosition = nativeLastPosition(timing);
+  const durationSeconds = timing.durationSeconds, frameCount = timing.frameCount, endKeyTimeSeconds = oneShotEndKeyTimeSeconds(timing);
+  const lastPosition = nativeLastPosition(timing), oneFrameClip = frameCount === 1, start = nativeClipStartOf(mode, frameCount, tweenSeconds);
+  const playedNotifies = oneFrameClip ? [] : notifies;
   const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target, tweenSeconds > 0));
   const looping = mode === "loop";
-  let position = startPositionOf(mode, tweenSeconds), completedLoops = 0, playing = false, tweenRemainingSeconds = tweenSeconds;
+  let position = start.position, completedLoops = 0, playing = false, animEnded = false;
   let firedNotifiesOfLastAdvance: readonly FiredClipNotify[] = [];
-  const completed = () => !looping && tweenRemainingSeconds <= 0 && position >= lastPosition;
-  const timeSeconds = () => position * durationSeconds;
+  const completed = () => animEnded;
+  const timeSeconds = () => Math.max(position, 0) * durationSeconds;
   const elapsedSeconds = () => looping ? completedLoops * durationSeconds + timeSeconds() : timeSeconds();
-  const sampleSeconds = () => completed() ? endKeyTimeSeconds : timeSeconds();
-  const tweenWeight = () => tweenRemainingSeconds > 0 ? 1 - tweenRemainingSeconds / tweenSeconds : 1;
+  const sampleSeconds = () => !looping && position >= lastPosition ? endKeyTimeSeconds : timeSeconds();
   const apply = () => {
-    if (tweenRemainingSeconds > 0) { const weight = tweenWeight(); for (const writer of writers) writeTweenFrame(writer, weight); return; }
+    if (position < 0) { const weight = 1 - position / start.position; for (const writer of writers) writeTweenFrame(writer, weight); return; }
     const seconds = sampleSeconds();
     for (const writer of writers) writeTrackFrame(writer, seconds * writer.framesPerSecond, durationSeconds * writer.framesPerSecond);
   };
@@ -196,34 +207,27 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
     get completed() { return completed(); },
     get playing() { return playing; },
     play: () => { if (!completed()) playing = true; },
-    restart: () => { position = 0; completedLoops = 0; firedNotifiesOfLastAdvance = []; playing = true; tweenRemainingSeconds = 0; apply(); },
+    restart: () => { position = 0; completedLoops = 0; animEnded = false; firedNotifiesOfLastAdvance = []; playing = true; apply(); },
     pause: () => { playing = false; },
     seek(seekSeconds) {
       requireNonNegativeSeconds(seekSeconds);
       const wrappedSeconds = looping ? seekSeconds % durationSeconds : seekSeconds;
       position = looping ? wrappedSeconds / durationSeconds : Math.min(seekSeconds / durationSeconds, lastPosition);
       completedLoops = looping ? Math.round((seekSeconds - wrappedSeconds) / durationSeconds) : 0;
+      animEnded = !looping && position >= lastPosition;
       firedNotifiesOfLastAdvance = [];
-      tweenRemainingSeconds = 0;
       if (completed()) playing = false;
       apply();
-    },
-    advanceTween(deltaSeconds) {
-      requireNonNegativeSeconds(deltaSeconds);
-      if (!playing || tweenRemainingSeconds <= 0) return deltaSeconds;
-      const spentSeconds = Math.min(tweenRemainingSeconds, deltaSeconds);
-      tweenRemainingSeconds -= spentSeconds;
-      apply();
-      return deltaSeconds - spentSeconds;
     },
     advance(deltaSeconds, playRate = 1) {
       requireNonNegativeSeconds(deltaSeconds);
       if (!(Number.isFinite(playRate) && playRate > 0)) throw new Error("Native play rate must be finite and positive.");
       if (!playing) { firedNotifiesOfLastAdvance = []; return; }
+      const channelRate = oneFrameClip ? 0 : nativeChannelRate(playRate, durationSeconds);
       const outcome = runUpdateAnimationRounds({ position, completedLoops },
-        { channelRate: nativeChannelRate(playRate, durationSeconds), lastPosition, looping, notifies }, deltaSeconds);
+        { channelRate, tweenRate: start.tweenRate, lastPosition, looping, notifies: playedNotifies }, deltaSeconds);
       position = outcome.position; completedLoops = outcome.completedLoops; firedNotifiesOfLastAdvance = outcome.fired;
-      if (completed()) playing = false;
+      if (outcome.animEnd) { animEnded = true; playing = false; }
       apply();
     },
   };

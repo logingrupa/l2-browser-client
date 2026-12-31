@@ -82,7 +82,7 @@ describe(`one-shot fired notifies at the clip end (${nativeUpdateAnimationRounds
 
   it("stops playing when a seek reaches the end of a one-shot clip during its tween", () => {
     withOnceClip({ durationSeconds: 28 / 15, frameCount: 28 }, .2, [], playback => {
-      playback.play(); playback.advanceTween(.05);
+      playback.play(); playback.advance(.05);
       playback.seek(5);
       expect(playback.completed).toBe(true);
       expect(playback.playing).toBe(false);
