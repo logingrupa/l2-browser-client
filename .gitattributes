@@ -41,3 +41,4 @@ tests/fixtures/attack-projectile-rw10b/** -text
 tests/fixtures/track-layout-rw14/** -text
 recipes/actors/projectile-class-defaults.json text eol=lf
 recipes/actors/projectile-stick-lifetimes.json text eol=lf
+tests/fixtures/anim-linkup-rw21/** -text

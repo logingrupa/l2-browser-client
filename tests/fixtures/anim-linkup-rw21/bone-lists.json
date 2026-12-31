@@ -1,0 +1,6038 @@
+{
+ "source": "RW-21 skeletal animation linkup question (rea-out/20261231-anim-linkup-rw21): the mesh RefSkeleton and MeshAnimation bone lists of the fixture meshes REA replays, decoded from the conversion source by native_catalog.skeletal and native_catalog.ue2 Package.animation",
+ "packages": [
+  {
+   "packageFile": "animations/improved_model_npc_01.ukx",
+   "sha256": "b967bd5159cc459db1eeebdf36bb435d76aa6d1cdf252b92911d03cd62ddb87b",
+   "version": 123,
+   "licenseeVersion": 0
+  },
+  {
+   "packageFile": "animations/LineageMonsters3.ukx",
+   "sha256": "e360687718cbb2b18568e3a1be4b2bbfe988a2acfbacd9adf224bc3557b373c0",
+   "version": 123,
+   "licenseeVersion": 31
+  },
+  {
+   "packageFile": "animations/LineageMonsters.ukx",
+   "sha256": "157715304bfb1f289ce6bf202e5651f3809f57d5b061239db0c6a2a817c9a9c9",
+   "version": 123,
+   "licenseeVersion": 28
+  },
+  {
+   "packageFile": "animations/LineageNpcs.ukx",
+   "sha256": "15d7457ad77a8ac88b60827632b820ef73ee0e8bd945f3028658131c17bf5ab2",
+   "version": 123,
+   "licenseeVersion": 28
+  }
+ ],
+ "cases": [
+  {
+   "case": "flat-parents-reordered",
+   "packageFile": "animations/improved_model_npc_01.ukx",
+   "meshObject": "improved_model_npc_01.a_traderB_MHuman_m00",
+   "animationObject": "improved_model_npc_01.a_traderB_MHuman_anim",
+   "meshBones": [
+    {
+     "name": "Mommy",
+     "parent": 0
+    },
+    {
+     "name": "bip01",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parent": 1
+    },
+    {
+     "name": "Bip01 Spine",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 Neck",
+     "parent": 4
+    },
+    {
+     "name": "Bip01 head",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parent": 8
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parent": 9
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parent": 10
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parent": 12
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parent": 13
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parent": 15
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parent": 16
+    },
+    {
+     "name": "Bow Bone",
+     "parent": 11
+    },
+    {
+     "name": "Shield Bone",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parent": 20
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parent": 21
+    },
+    {
+     "name": "Bip01 L Finger3",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger31",
+     "parent": 23
+    },
+    {
+     "name": "Bip01 L Finger3Nub",
+     "parent": 24
+    },
+    {
+     "name": "Bip01 L Finger4",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger41",
+     "parent": 26
+    },
+    {
+     "name": "Bip01 L Finger4Nub",
+     "parent": 27
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parent": 29
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parent": 30
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parent": 31
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parent": 32
+    },
+    {
+     "name": "Bip01 R Finger01",
+     "parent": 33
+    },
+    {
+     "name": "Bip01 R Finger0Nub",
+     "parent": 34
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parent": 32
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parent": 36
+    },
+    {
+     "name": "Bip01 R Finger1Nub",
+     "parent": 37
+    },
+    {
+     "name": "Sword Bone",
+     "parent": 32
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parent": 32
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parent": 40
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parent": 41
+    },
+    {
+     "name": "Bip01 R Finger3",
+     "parent": 32
+    },
+    {
+     "name": "Bip01 R Finger31",
+     "parent": 43
+    },
+    {
+     "name": "Bip01 R Finger3Nub",
+     "parent": 44
+    },
+    {
+     "name": "Bip01 R Finger4",
+     "parent": 32
+    },
+    {
+     "name": "Bip01 R Finger41",
+     "parent": 46
+    },
+    {
+     "name": "Bip01 R Finger4Nub",
+     "parent": 47
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parent": 49
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parent": 50
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parent": 51
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parent": 52
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parent": 54
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parent": 55
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parent": 56
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parent": 57
+    },
+    {
+     "name": "Bone10",
+     "parent": 2
+    },
+    {
+     "name": "Bone12",
+     "parent": 59
+    },
+    {
+     "name": "Bone14",
+     "parent": 2
+    },
+    {
+     "name": "Bone01",
+     "parent": 2
+    },
+    {
+     "name": "Bone02",
+     "parent": 62
+    },
+    {
+     "name": "Bone03",
+     "parent": 63
+    },
+    {
+     "name": "Bone14(mirrored)",
+     "parent": 2
+    },
+    {
+     "name": "Bone05",
+     "parent": 2
+    },
+    {
+     "name": "Bone06",
+     "parent": 66
+    },
+    {
+     "name": "Bone07",
+     "parent": 67
+    },
+    {
+     "name": "Bone08",
+     "parent": 68
+    },
+    {
+     "name": "MFX_002",
+     "parent": 0
+    },
+    {
+     "name": "MFX_001",
+     "parent": 0
+    }
+   ],
+   "animationBones": [
+    {
+     "name": "Mommy",
+     "parentIndex": -1,
+     "flags": 0
+    },
+    {
+     "name": "MFX_002",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "MFX_001",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "bip01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Neck",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 head",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bow Bone",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Shield Bone",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger3",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger31",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger3Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger4",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger41",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger4Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Sword Bone",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger3",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger31",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger3Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger4",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger41",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger4Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone10",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone12",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone14",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone02",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone03",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone14(mirrored)",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone05",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone06",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone07",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone08",
+     "parentIndex": 0,
+     "flags": 0
+    }
+   ]
+  },
+  {
+   "case": "mesh-bones-without-track",
+   "packageFile": "animations/improved_model_npc_01.ukx",
+   "meshObject": "improved_model_npc_01.a_mageguild_teacher_FElf_m00",
+   "animationObject": "improved_model_npc_01.a_mageguild_teacher_FElf_anim",
+   "meshBones": [
+    {
+     "name": "Mommy",
+     "parent": 0
+    },
+    {
+     "name": "bip01",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parent": 1
+    },
+    {
+     "name": "Bip01 Spine",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parent": 3
+    },
+    {
+     "name": "bip01 spine2",
+     "parent": 4
+    },
+    {
+     "name": "Bip01 Neck",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 head",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parent": 7
+    },
+    {
+     "name": "Bone09",
+     "parent": 7
+    },
+    {
+     "name": "Bone10",
+     "parent": 7
+    },
+    {
+     "name": "Bone01",
+     "parent": 7
+    },
+    {
+     "name": "Bone02",
+     "parent": 11
+    },
+    {
+     "name": "Bone03",
+     "parent": 12
+    },
+    {
+     "name": "Bone04",
+     "parent": 13
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parent": 15
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parent": 16
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parent": 17
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parent": 18
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parent": 19
+    },
+    {
+     "name": "Bip01 L Finger02",
+     "parent": 20
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parent": 21
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parent": 18
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parent": 23
+    },
+    {
+     "name": "Bip01 L Finger12",
+     "parent": 24
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parent": 25
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parent": 18
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parent": 27
+    },
+    {
+     "name": "Bip01 L Finger22",
+     "parent": 28
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parent": 29
+    },
+    {
+     "name": "Bip01 L Finger3",
+     "parent": 18
+    },
+    {
+     "name": "Bip01 L Finger31",
+     "parent": 31
+    },
+    {
+     "name": "Bip01 L Finger32",
+     "parent": 32
+    },
+    {
+     "name": "Bip01 L Finger3Nub",
+     "parent": 33
+    },
+    {
+     "name": "Bip01 L Finger4",
+     "parent": 18
+    },
+    {
+     "name": "Bip01 L Finger41",
+     "parent": 35
+    },
+    {
+     "name": "Bip01 L Finger42",
+     "parent": 36
+    },
+    {
+     "name": "Bip01 L Finger4Nub",
+     "parent": 37
+    },
+    {
+     "name": "Bow Bone",
+     "parent": 18
+    },
+    {
+     "name": "Shield Bone",
+     "parent": 18
+    },
+    {
+     "name": "Bone37(mirrored)",
+     "parent": 17
+    },
+    {
+     "name": "Bone36(mirrored)",
+     "parent": 17
+    },
+    {
+     "name": "Bone24(mirrored)",
+     "parent": 17
+    },
+    {
+     "name": "Bone30(mirrored)",
+     "parent": 17
+    },
+    {
+     "name": "Bone31",
+     "parent": 16
+    },
+    {
+     "name": "Bip01 L ForeTwist",
+     "parent": 16
+    },
+    {
+     "name": "Bip01 L ForeTwist1",
+     "parent": 46
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parent": 48
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parent": 49
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parent": 50
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parent": 51
+    },
+    {
+     "name": "Bip01 R Finger01",
+     "parent": 52
+    },
+    {
+     "name": "Bip01 R Finger02",
+     "parent": 53
+    },
+    {
+     "name": "Bip01 R Finger0Nub",
+     "parent": 54
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parent": 51
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parent": 56
+    },
+    {
+     "name": "Bip01 R Finger12",
+     "parent": 57
+    },
+    {
+     "name": "Bip01 R Finger1Nub",
+     "parent": 58
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parent": 51
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parent": 60
+    },
+    {
+     "name": "Bip01 R Finger22",
+     "parent": 61
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parent": 62
+    },
+    {
+     "name": "Bip01 R Finger3",
+     "parent": 51
+    },
+    {
+     "name": "Bip01 R Finger31",
+     "parent": 64
+    },
+    {
+     "name": "Bip01 R Finger32",
+     "parent": 65
+    },
+    {
+     "name": "Bip01 R Finger3Nub",
+     "parent": 66
+    },
+    {
+     "name": "Bip01 R Finger4",
+     "parent": 51
+    },
+    {
+     "name": "Bip01 R Finger41",
+     "parent": 68
+    },
+    {
+     "name": "Bip01 R Finger42",
+     "parent": 69
+    },
+    {
+     "name": "Bip01 R Finger4Nub",
+     "parent": 70
+    },
+    {
+     "name": "Sword Bone",
+     "parent": 51
+    },
+    {
+     "name": "Bone24",
+     "parent": 50
+    },
+    {
+     "name": "Bone30",
+     "parent": 50
+    },
+    {
+     "name": "Bone37",
+     "parent": 50
+    },
+    {
+     "name": "Bone36",
+     "parent": 50
+    },
+    {
+     "name": "Bone32",
+     "parent": 49
+    },
+    {
+     "name": "Bip01 R ForeTwist",
+     "parent": 49
+    },
+    {
+     "name": "bip01 r foretwist1",
+     "parent": 78
+    },
+    {
+     "name": "Bone12",
+     "parent": 5
+    },
+    {
+     "name": "Bone11",
+     "parent": 5
+    },
+    {
+     "name": "Bone13",
+     "parent": 5
+    },
+    {
+     "name": "Bone15",
+     "parent": 5
+    },
+    {
+     "name": "Bone14",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parent": 85
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parent": 86
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parent": 87
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parent": 88
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parent": 90
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parent": 91
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parent": 92
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parent": 93
+    },
+    {
+     "name": "Dummy01",
+     "parent": 2
+    },
+    {
+     "name": "Bone27",
+     "parent": 95
+    },
+    {
+     "name": "Bone16",
+     "parent": 95
+    },
+    {
+     "name": "Bone17",
+     "parent": 97
+    },
+    {
+     "name": "Bone18",
+     "parent": 98
+    },
+    {
+     "name": "Bone19",
+     "parent": 99
+    },
+    {
+     "name": "Bone26",
+     "parent": 95
+    },
+    {
+     "name": "Bone20",
+     "parent": 95
+    },
+    {
+     "name": "Bone21",
+     "parent": 102
+    },
+    {
+     "name": "Bone22",
+     "parent": 103
+    },
+    {
+     "name": "Bone23",
+     "parent": 104
+    },
+    {
+     "name": "Bone28",
+     "parent": 95
+    },
+    {
+     "name": "Bone29",
+     "parent": 106
+    },
+    {
+     "name": "Bone05",
+     "parent": 95
+    },
+    {
+     "name": "Bone06",
+     "parent": 108
+    },
+    {
+     "name": "Bone25",
+     "parent": 109
+    },
+    {
+     "name": "Bone08",
+     "parent": 110
+    },
+    {
+     "name": "Bone33",
+     "parent": 95
+    },
+    {
+     "name": "Bone34",
+     "parent": 112
+    },
+    {
+     "name": "Bone35",
+     "parent": 113
+    },
+    {
+     "name": "Bone07",
+     "parent": 114
+    },
+    {
+     "name": "MFX_001",
+     "parent": 0
+    },
+    {
+     "name": "MFX_002",
+     "parent": 0
+    }
+   ],
+   "animationBones": [
+    {
+     "name": "Mommy",
+     "parentIndex": -1,
+     "flags": 0
+    },
+    {
+     "name": "bip01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "bip01 spine2",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Neck",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 head",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone09",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone10",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone02",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone03",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone04",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger02",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger12",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger22",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger3",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger31",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger32",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger4",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger41",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger42",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bow Bone",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Shield Bone",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone37(mirrored)",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone36(mirrored)",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone24(mirrored)",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone30(mirrored)",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone31",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L ForeTwist",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L ForeTwist1",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger02",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger12",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger22",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger3",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger31",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger32",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger4",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger41",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger42",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Sword Bone",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone24",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone30",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone37",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone36",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone32",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R ForeTwist",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "bip01 r foretwist1",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone12",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone11",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone13",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone15",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone14",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Dummy01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone27",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone16",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone17",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone18",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone19",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone26",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone20",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone21",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone22",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone23",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone28",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone29",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone05",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone06",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone25",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone08",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone33",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone34",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone35",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bone07",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "MFX_001",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "MFX_002",
+     "parentIndex": 0,
+     "flags": 0
+    }
+   ]
+  },
+  {
+   "case": "same-index-rename",
+   "packageFile": "animations/LineageMonsters3.ukx",
+   "meshObject": "LineageMonsters3.crokian_officer_m00",
+   "animationObject": "LineageMonsters3.crokian_officer_anim",
+   "meshBones": [
+    {
+     "name": "Bip01",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parent": 1
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parent": 2
+    },
+    {
+     "name": "bip01 spine2",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 Neck",
+     "parent": 4
+    },
+    {
+     "name": "Bip01 head",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 Ponytail1",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 Ponytail1Nub",
+     "parent": 8
+    },
+    {
+     "name": "Bip01 Ponytail2",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 Ponytail2Nub",
+     "parent": 10
+    },
+    {
+     "name": "Bone01",
+     "parent": 6
+    },
+    {
+     "name": "Bone02",
+     "parent": 12
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parent": 14
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parent": 15
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parent": 16
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parent": 17
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parent": 18
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parent": 19
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parent": 17
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parent": 21
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parent": 22
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parent": 17
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parent": 24
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parent": 25
+    },
+    {
+     "name": "Bip01 L Finger3",
+     "parent": 17
+    },
+    {
+     "name": "Bip01 L Finger31",
+     "parent": 27
+    },
+    {
+     "name": "Bip01 L Finger3Nub",
+     "parent": 28
+    },
+    {
+     "name": "Shield Bone",
+     "parent": 17
+    },
+    {
+     "name": "Bow Bone",
+     "parent": 17
+    },
+    {
+     "name": "Bone03",
+     "parent": 14
+    },
+    {
+     "name": "Bone04",
+     "parent": 32
+    },
+    {
+     "name": "Bone05",
+     "parent": 33
+    },
+    {
+     "name": "Bone06",
+     "parent": 14
+    },
+    {
+     "name": "Bone07",
+     "parent": 35
+    },
+    {
+     "name": "Bone08",
+     "parent": 36
+    },
+    {
+     "name": "Bone09",
+     "parent": 37
+    },
+    {
+     "name": "Bone10",
+     "parent": 38
+    },
+    {
+     "name": "Bone11",
+     "parent": 39
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parent": 41
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parent": 42
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parent": 43
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parent": 44
+    },
+    {
+     "name": "Bip01 R Finger01",
+     "parent": 45
+    },
+    {
+     "name": "Bip01 R Finger0Nub",
+     "parent": 46
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parent": 44
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parent": 48
+    },
+    {
+     "name": "Bip01 R Finger1Nub",
+     "parent": 49
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parent": 44
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parent": 51
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parent": 52
+    },
+    {
+     "name": "Bip01 R Finger3",
+     "parent": 44
+    },
+    {
+     "name": "Bip01 R Finger31",
+     "parent": 54
+    },
+    {
+     "name": "Bip01 R Finger3Nub",
+     "parent": 55
+    },
+    {
+     "name": "Sword Bone",
+     "parent": 44
+    },
+    {
+     "name": "battle_axe_m00_wp02",
+     "parent": 57
+    },
+    {
+     "name": "Bone12",
+     "parent": 41
+    },
+    {
+     "name": "Bone13",
+     "parent": 59
+    },
+    {
+     "name": "Bone14",
+     "parent": 60
+    },
+    {
+     "name": "Bone15",
+     "parent": 41
+    },
+    {
+     "name": "Bone16",
+     "parent": 62
+    },
+    {
+     "name": "Bone17",
+     "parent": 63
+    },
+    {
+     "name": "Bone18",
+     "parent": 64
+    },
+    {
+     "name": "Bone19",
+     "parent": 65
+    },
+    {
+     "name": "Bone20",
+     "parent": 66
+    },
+    {
+     "name": "Bone21",
+     "parent": 4
+    },
+    {
+     "name": "Bone22",
+     "parent": 68
+    },
+    {
+     "name": "Bone23",
+     "parent": 69
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parent": 71
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parent": 72
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parent": 73
+    },
+    {
+     "name": "Bip01 L Toe01",
+     "parent": 74
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parent": 75
+    },
+    {
+     "name": "Bip01 L Toe1",
+     "parent": 73
+    },
+    {
+     "name": "Bip01 L Toe11",
+     "parent": 77
+    },
+    {
+     "name": "Bip01 L Toe1Nub",
+     "parent": 78
+    },
+    {
+     "name": "Bip01 L Toe2",
+     "parent": 73
+    },
+    {
+     "name": "Bip01 L Toe21",
+     "parent": 80
+    },
+    {
+     "name": "Bip01 L Toe2Nub",
+     "parent": 81
+    },
+    {
+     "name": "Bip01 L Toe3",
+     "parent": 73
+    },
+    {
+     "name": "Bip01 L Toe31",
+     "parent": 83
+    },
+    {
+     "name": "Bip01 L Toe3Nub",
+     "parent": 84
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parent": 86
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parent": 87
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parent": 88
+    },
+    {
+     "name": "Bip01 R Toe01",
+     "parent": 89
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parent": 90
+    },
+    {
+     "name": "Bip01 R Toe1",
+     "parent": 88
+    },
+    {
+     "name": "Bip01 R Toe11",
+     "parent": 92
+    },
+    {
+     "name": "Bip01 R Toe1Nub",
+     "parent": 93
+    },
+    {
+     "name": "Bip01 R Toe2",
+     "parent": 88
+    },
+    {
+     "name": "Bip01 R Toe21",
+     "parent": 95
+    },
+    {
+     "name": "Bip01 R Toe2Nub",
+     "parent": 96
+    },
+    {
+     "name": "Bip01 R Toe3",
+     "parent": 88
+    },
+    {
+     "name": "Bip01 R Toe31",
+     "parent": 98
+    },
+    {
+     "name": "Bip01 R Toe3Nub",
+     "parent": 99
+    },
+    {
+     "name": "Bip01 Tail",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 Tail1",
+     "parent": 101
+    },
+    {
+     "name": "Bip01 Tail2",
+     "parent": 102
+    },
+    {
+     "name": "Bip01 Tail3",
+     "parent": 103
+    },
+    {
+     "name": "Bip01 Tail4",
+     "parent": 104
+    },
+    {
+     "name": "Bip01 TailNub",
+     "parent": 105
+    },
+    {
+     "name": "Bone24",
+     "parent": 2
+    },
+    {
+     "name": "Bone25",
+     "parent": 107
+    },
+    {
+     "name": "Bone26",
+     "parent": 108
+    },
+    {
+     "name": "Bone27",
+     "parent": 2
+    },
+    {
+     "name": "Bone28",
+     "parent": 110
+    },
+    {
+     "name": "Bone29",
+     "parent": 111
+    }
+   ],
+   "animationBones": [
+    {
+     "name": "Bip01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parentIndex": 1,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "bip01 spine2",
+     "parentIndex": 3,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Neck",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 head",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Ponytail1",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Ponytail1Nub",
+     "parentIndex": 8,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Ponytail2",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Ponytail2Nub",
+     "parentIndex": 10,
+     "flags": 0
+    },
+    {
+     "name": "Bone01",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bone02",
+     "parentIndex": 12,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parentIndex": 14,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parentIndex": 15,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parentIndex": 16,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parentIndex": 17,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parentIndex": 18,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parentIndex": 19,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parentIndex": 17,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parentIndex": 21,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parentIndex": 22,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parentIndex": 17,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parentIndex": 24,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parentIndex": 25,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger3",
+     "parentIndex": 17,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger31",
+     "parentIndex": 27,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger3Nub",
+     "parentIndex": 28,
+     "flags": 0
+    },
+    {
+     "name": "Shield Bone",
+     "parentIndex": 17,
+     "flags": 0
+    },
+    {
+     "name": "Bow Bone",
+     "parentIndex": 17,
+     "flags": 0
+    },
+    {
+     "name": "Bone03",
+     "parentIndex": 14,
+     "flags": 0
+    },
+    {
+     "name": "Bone04",
+     "parentIndex": 32,
+     "flags": 0
+    },
+    {
+     "name": "Bone05",
+     "parentIndex": 33,
+     "flags": 0
+    },
+    {
+     "name": "Bone06",
+     "parentIndex": 14,
+     "flags": 0
+    },
+    {
+     "name": "Bone07",
+     "parentIndex": 35,
+     "flags": 0
+    },
+    {
+     "name": "Bone08",
+     "parentIndex": 36,
+     "flags": 0
+    },
+    {
+     "name": "Bone09",
+     "parentIndex": 37,
+     "flags": 0
+    },
+    {
+     "name": "Bone10",
+     "parentIndex": 38,
+     "flags": 0
+    },
+    {
+     "name": "Bone11",
+     "parentIndex": 39,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parentIndex": 41,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parentIndex": 42,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parentIndex": 43,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parentIndex": 44,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger01",
+     "parentIndex": 45,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0Nub",
+     "parentIndex": 46,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parentIndex": 44,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parentIndex": 48,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1Nub",
+     "parentIndex": 49,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parentIndex": 44,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parentIndex": 51,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parentIndex": 52,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger3",
+     "parentIndex": 44,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger31",
+     "parentIndex": 54,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger3Nub",
+     "parentIndex": 55,
+     "flags": 0
+    },
+    {
+     "name": "Sword Bone",
+     "parentIndex": 44,
+     "flags": 0
+    },
+    {
+     "name": "W",
+     "parentIndex": 57,
+     "flags": 0
+    },
+    {
+     "name": "Bone12",
+     "parentIndex": 41,
+     "flags": 0
+    },
+    {
+     "name": "Bone13",
+     "parentIndex": 59,
+     "flags": 0
+    },
+    {
+     "name": "Bone14",
+     "parentIndex": 60,
+     "flags": 0
+    },
+    {
+     "name": "Bone15",
+     "parentIndex": 41,
+     "flags": 0
+    },
+    {
+     "name": "Bone16",
+     "parentIndex": 62,
+     "flags": 0
+    },
+    {
+     "name": "Bone17",
+     "parentIndex": 63,
+     "flags": 0
+    },
+    {
+     "name": "Bone18",
+     "parentIndex": 64,
+     "flags": 0
+    },
+    {
+     "name": "Bone19",
+     "parentIndex": 65,
+     "flags": 0
+    },
+    {
+     "name": "Bone20",
+     "parentIndex": 66,
+     "flags": 0
+    },
+    {
+     "name": "Bone21",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bone22",
+     "parentIndex": 68,
+     "flags": 0
+    },
+    {
+     "name": "Bone23",
+     "parentIndex": 69,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parentIndex": 71,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parentIndex": 72,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parentIndex": 73,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe01",
+     "parentIndex": 74,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parentIndex": 75,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe1",
+     "parentIndex": 73,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe11",
+     "parentIndex": 77,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe1Nub",
+     "parentIndex": 78,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe2",
+     "parentIndex": 73,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe21",
+     "parentIndex": 80,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe2Nub",
+     "parentIndex": 81,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe3",
+     "parentIndex": 73,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe31",
+     "parentIndex": 83,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe3Nub",
+     "parentIndex": 84,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parentIndex": 86,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parentIndex": 87,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parentIndex": 88,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe01",
+     "parentIndex": 89,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parentIndex": 90,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe1",
+     "parentIndex": 88,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe11",
+     "parentIndex": 92,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe1Nub",
+     "parentIndex": 93,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe2",
+     "parentIndex": 88,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe21",
+     "parentIndex": 95,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe2Nub",
+     "parentIndex": 96,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe3",
+     "parentIndex": 88,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe31",
+     "parentIndex": 98,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe3Nub",
+     "parentIndex": 99,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Tail",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Tail1",
+     "parentIndex": 101,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Tail2",
+     "parentIndex": 102,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Tail3",
+     "parentIndex": 103,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Tail4",
+     "parentIndex": 104,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 TailNub",
+     "parentIndex": 105,
+     "flags": 0
+    },
+    {
+     "name": "Bone24",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone25",
+     "parentIndex": 107,
+     "flags": 0
+    },
+    {
+     "name": "Bone26",
+     "parentIndex": 108,
+     "flags": 0
+    },
+    {
+     "name": "Bone27",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone28",
+     "parentIndex": 110,
+     "flags": 0
+    },
+    {
+     "name": "Bone29",
+     "parentIndex": 111,
+     "flags": 0
+    }
+   ]
+  },
+  {
+   "case": "nothing-links",
+   "packageFile": "animations/LineageMonsters3.ukx",
+   "meshObject": "LineageMonsters3.Evilate_m00",
+   "animationObject": "LineageMonsters3.Evilate_anim",
+   "meshBones": [
+    {
+     "name": "evilate_dummy",
+     "parent": 0
+    },
+    {
+     "name": "Evilate_Mesh",
+     "parent": 0
+    }
+   ],
+   "animationBones": [
+    {
+     "name": "Dummy01",
+     "parentIndex": 0,
+     "flags": 0
+    }
+   ]
+  },
+  {
+   "case": "mesh-bone-missing",
+   "packageFile": "animations/LineageMonsters.ukx",
+   "meshObject": "LineageMonsters.troll_m00",
+   "animationObject": "LineageMonsters.troll_anim",
+   "meshBones": [
+    {
+     "name": "Bip01",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parent": 1
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parent": 2
+    },
+    {
+     "name": "bip01 spine2",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 Neck",
+     "parent": 4
+    },
+    {
+     "name": "Bip01 head",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 Ponytail1",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 Ponytail1Nub",
+     "parent": 8
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parent": 10
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parent": 12
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parent": 13
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parent": 14
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parent": 15
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parent": 13
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parent": 17
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parent": 18
+    },
+    {
+     "name": "Shield Bone",
+     "parent": 13
+    },
+    {
+     "name": "Dummy01",
+     "parent": 20
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parent": 13
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parent": 22
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parent": 23
+    },
+    {
+     "name": "Bow Bone",
+     "parent": 13
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parent": 26
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parent": 27
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parent": 28
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parent": 29
+    },
+    {
+     "name": "Bip01 R Finger01",
+     "parent": 30
+    },
+    {
+     "name": "Bip01 R Finger0R",
+     "parent": 31
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parent": 29
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parent": 33
+    },
+    {
+     "name": "Bip01 R Finger1R",
+     "parent": 34
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parent": 29
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parent": 36
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parent": 37
+    },
+    {
+     "name": "Sword Bone",
+     "parent": 29
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parent": 40
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parent": 41
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parent": 42
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parent": 43
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parent": 45
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parent": 46
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parent": 47
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parent": 48
+    }
+   ],
+   "animationBones": [
+    {
+     "name": "Bip01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parentIndex": 1,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "bip01 spine2",
+     "parentIndex": 3,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Neck",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 head",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Ponytail1",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Ponytail1Nub",
+     "parentIndex": 8,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parentIndex": 10,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parentIndex": 12,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parentIndex": 13,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parentIndex": 14,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parentIndex": 15,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parentIndex": 13,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parentIndex": 17,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parentIndex": 18,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parentIndex": 13,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parentIndex": 20,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parentIndex": 21,
+     "flags": 0
+    },
+    {
+     "name": "Shield Bone",
+     "parentIndex": 13,
+     "flags": 0
+    },
+    {
+     "name": "Bow Bone",
+     "parentIndex": 13,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parentIndex": 25,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parentIndex": 26,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parentIndex": 27,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parentIndex": 28,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger01",
+     "parentIndex": 29,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0R",
+     "parentIndex": 30,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parentIndex": 28,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parentIndex": 32,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1R",
+     "parentIndex": 33,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parentIndex": 28,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parentIndex": 35,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parentIndex": 36,
+     "flags": 0
+    },
+    {
+     "name": "Sword Bone",
+     "parentIndex": 28,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parentIndex": 39,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parentIndex": 40,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parentIndex": 41,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parentIndex": 42,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parentIndex": 44,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parentIndex": 45,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parentIndex": 46,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parentIndex": 47,
+     "flags": 0
+    }
+   ]
+  },
+  {
+   "case": "parent-differs",
+   "packageFile": "animations/LineageMonsters.ukx",
+   "meshObject": "LineageMonsters.iron_golem_m00",
+   "animationObject": "LineageMonsters.iron_golem_anim",
+   "meshBones": [
+    {
+     "name": "Bip01",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parent": 1
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parent": 2
+    },
+    {
+     "name": "bip01 spine2",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 Neck",
+     "parent": 4
+    },
+    {
+     "name": "Bip01 head",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parent": 8
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parent": 9
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parent": 10
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 R Finger0R",
+     "parent": 12
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parent": 14
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parent": 15
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parent": 16
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parent": 17
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parent": 18
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parent": 20
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parent": 21
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parent": 22
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parent": 23
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parent": 25
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parent": 26
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parent": 27
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parent": 28
+    }
+   ],
+   "animationBones": [
+    {
+     "name": "Bip01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parentIndex": 1,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "bip01 spine2",
+     "parentIndex": 3,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine3",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Neck",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 head",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parentIndex": 7,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Ponytail1",
+     "parentIndex": 7,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Ponytail1Nub",
+     "parentIndex": 9,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parentIndex": 12,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parentIndex": 13,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parentIndex": 14,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parentIndex": 15,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parentIndex": 17,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parentIndex": 18,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parentIndex": 19,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parentIndex": 20,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0R",
+     "parentIndex": 21,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parentIndex": 23,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parentIndex": 24,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parentIndex": 25,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe01",
+     "parentIndex": 26,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe02",
+     "parentIndex": 27,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parentIndex": 28,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parentIndex": 30,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parentIndex": 31,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parentIndex": 32,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe01",
+     "parentIndex": 33,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe02",
+     "parentIndex": 34,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parentIndex": 35,
+     "flags": 0
+    }
+   ]
+  },
+  {
+   "case": "renamed-shield-bone",
+   "packageFile": "animations/LineageMonsters.ukx",
+   "meshObject": "LineageMonsters.archangel_m00",
+   "animationObject": "LineageMonsters.archangel_anim",
+   "meshBones": [
+    {
+     "name": "Bip01",
+     "parent": 0
+    },
+    {
+     "name": "Bip01_Pelvis",
+     "parent": 0
+    },
+    {
+     "name": "bip01_spine",
+     "parent": 1
+    },
+    {
+     "name": "Bip01_Spine1",
+     "parent": 2
+    },
+    {
+     "name": "bip01_spine2",
+     "parent": 3
+    },
+    {
+     "name": "Bip01_Neck",
+     "parent": 4
+    },
+    {
+     "name": "Bip01_head",
+     "parent": 5
+    },
+    {
+     "name": "Bip01_HeadNub",
+     "parent": 6
+    },
+    {
+     "name": "Bip01_L_Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01_L_UpperArm",
+     "parent": 8
+    },
+    {
+     "name": "Bip01_L_Forearm",
+     "parent": 9
+    },
+    {
+     "name": "Bip01_L_Hand",
+     "parent": 10
+    },
+    {
+     "name": "Bip01_L_Finger0",
+     "parent": 11
+    },
+    {
+     "name": "Bip01_L_Finger01",
+     "parent": 12
+    },
+    {
+     "name": "Bip01_L_Finger0Nub",
+     "parent": 13
+    },
+    {
+     "name": "Bip01_L_Finger1",
+     "parent": 11
+    },
+    {
+     "name": "Bip01_L_Finger11",
+     "parent": 15
+    },
+    {
+     "name": "Bip01_L_Finger1Nub",
+     "parent": 16
+    },
+    {
+     "name": "Bow Bone",
+     "parent": 11
+    },
+    {
+     "name": "Shield Bone",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parent": 20
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parent": 21
+    },
+    {
+     "name": "Bip01 L Finger3",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger31",
+     "parent": 23
+    },
+    {
+     "name": "Bip01 L Finger3Nub",
+     "parent": 24
+    },
+    {
+     "name": "Bip01 L Finger4",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger41",
+     "parent": 26
+    },
+    {
+     "name": "Bip01 L Finger4Nub",
+     "parent": 27
+    },
+    {
+     "name": "Bone01",
+     "parent": 8
+    },
+    {
+     "name": "Bone02",
+     "parent": 29
+    },
+    {
+     "name": "Bip01_R_Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01_R_UpperArm",
+     "parent": 31
+    },
+    {
+     "name": "Bip01_R_Forearm",
+     "parent": 32
+    },
+    {
+     "name": "Bip01_R_Hand",
+     "parent": 33
+    },
+    {
+     "name": "Bip01_R_Finger0",
+     "parent": 34
+    },
+    {
+     "name": "Bip01_R_Finger01",
+     "parent": 35
+    },
+    {
+     "name": "Bip01_R_Finger0Nub",
+     "parent": 36
+    },
+    {
+     "name": "Bip01_R_Finger1",
+     "parent": 34
+    },
+    {
+     "name": "Bip01_R_Finger11",
+     "parent": 38
+    },
+    {
+     "name": "Bip01_R_Finger1Nub",
+     "parent": 39
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parent": 34
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parent": 41
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parent": 42
+    },
+    {
+     "name": "Bip01 R Finger3",
+     "parent": 34
+    },
+    {
+     "name": "Bip01 R Finger31",
+     "parent": 44
+    },
+    {
+     "name": "Bip01 R Finger3Nub",
+     "parent": 45
+    },
+    {
+     "name": "Bip01 R Finger4",
+     "parent": 34
+    },
+    {
+     "name": "Bip01 R Finger41",
+     "parent": 47
+    },
+    {
+     "name": "Bip01 R Finger4Nub",
+     "parent": 48
+    },
+    {
+     "name": "Sword Bone",
+     "parent": 34
+    },
+    {
+     "name": "Bone73",
+     "parent": 4
+    },
+    {
+     "name": "Bone74",
+     "parent": 51
+    },
+    {
+     "name": "Bone75",
+     "parent": 52
+    },
+    {
+     "name": "Bone76",
+     "parent": 53
+    },
+    {
+     "name": "Bone77",
+     "parent": 54
+    },
+    {
+     "name": "Bone80",
+     "parent": 53
+    },
+    {
+     "name": "Bone81",
+     "parent": 56
+    },
+    {
+     "name": "Bone78",
+     "parent": 53
+    },
+    {
+     "name": "Bone79",
+     "parent": 58
+    },
+    {
+     "name": "Bone82",
+     "parent": 52
+    },
+    {
+     "name": "Bone83",
+     "parent": 60
+    },
+    {
+     "name": "Bone84",
+     "parent": 61
+    },
+    {
+     "name": "Bone85",
+     "parent": 51
+    },
+    {
+     "name": "Bone86",
+     "parent": 63
+    },
+    {
+     "name": "Bone87",
+     "parent": 64
+    },
+    {
+     "name": "Bone88",
+     "parent": 51
+    },
+    {
+     "name": "Bone89",
+     "parent": 66
+    },
+    {
+     "name": "Bone90",
+     "parent": 4
+    },
+    {
+     "name": "Bone91",
+     "parent": 68
+    },
+    {
+     "name": "Bone92",
+     "parent": 69
+    },
+    {
+     "name": "Bone93",
+     "parent": 70
+    },
+    {
+     "name": "Bone94",
+     "parent": 71
+    },
+    {
+     "name": "Bone97",
+     "parent": 70
+    },
+    {
+     "name": "Bone98",
+     "parent": 73
+    },
+    {
+     "name": "Bone95",
+     "parent": 70
+    },
+    {
+     "name": "Bone96",
+     "parent": 75
+    },
+    {
+     "name": "Bone99",
+     "parent": 69
+    },
+    {
+     "name": "Bone100",
+     "parent": 77
+    },
+    {
+     "name": "Bone101",
+     "parent": 78
+    },
+    {
+     "name": "Bone102",
+     "parent": 68
+    },
+    {
+     "name": "Bone103",
+     "parent": 80
+    },
+    {
+     "name": "Bone104",
+     "parent": 81
+    },
+    {
+     "name": "Bone105",
+     "parent": 68
+    },
+    {
+     "name": "Bone106",
+     "parent": 83
+    },
+    {
+     "name": "Bone107",
+     "parent": 4
+    },
+    {
+     "name": "Bone108",
+     "parent": 85
+    },
+    {
+     "name": "Bone109",
+     "parent": 86
+    },
+    {
+     "name": "Bone110",
+     "parent": 87
+    },
+    {
+     "name": "Bone111",
+     "parent": 88
+    },
+    {
+     "name": "Bone122",
+     "parent": 87
+    },
+    {
+     "name": "Bone123",
+     "parent": 90
+    },
+    {
+     "name": "Bone112",
+     "parent": 87
+    },
+    {
+     "name": "Bone113",
+     "parent": 92
+    },
+    {
+     "name": "Bone119",
+     "parent": 86
+    },
+    {
+     "name": "Bone120",
+     "parent": 94
+    },
+    {
+     "name": "Bone121",
+     "parent": 95
+    },
+    {
+     "name": "Bone116",
+     "parent": 85
+    },
+    {
+     "name": "Bone117",
+     "parent": 97
+    },
+    {
+     "name": "Bone118",
+     "parent": 98
+    },
+    {
+     "name": "Bone114",
+     "parent": 85
+    },
+    {
+     "name": "Bone115",
+     "parent": 100
+    },
+    {
+     "name": "Bone206",
+     "parent": 4
+    },
+    {
+     "name": "Bone207",
+     "parent": 102
+    },
+    {
+     "name": "Bone208",
+     "parent": 103
+    },
+    {
+     "name": "Bone209",
+     "parent": 104
+    },
+    {
+     "name": "Bone210",
+     "parent": 105
+    },
+    {
+     "name": "Bone211",
+     "parent": 104
+    },
+    {
+     "name": "Bone212",
+     "parent": 107
+    },
+    {
+     "name": "Bone213",
+     "parent": 104
+    },
+    {
+     "name": "Bone214",
+     "parent": 109
+    },
+    {
+     "name": "Bone215",
+     "parent": 103
+    },
+    {
+     "name": "Bone216",
+     "parent": 111
+    },
+    {
+     "name": "Bone217",
+     "parent": 112
+    },
+    {
+     "name": "Bone218",
+     "parent": 102
+    },
+    {
+     "name": "Bone219",
+     "parent": 114
+    },
+    {
+     "name": "Bone220",
+     "parent": 115
+    },
+    {
+     "name": "Bone221",
+     "parent": 102
+    },
+    {
+     "name": "Bone222",
+     "parent": 117
+    },
+    {
+     "name": "Bone223",
+     "parent": 4
+    },
+    {
+     "name": "Bone224",
+     "parent": 119
+    },
+    {
+     "name": "Bone225",
+     "parent": 120
+    },
+    {
+     "name": "Bone226",
+     "parent": 121
+    },
+    {
+     "name": "Bone227",
+     "parent": 122
+    },
+    {
+     "name": "Bone228",
+     "parent": 121
+    },
+    {
+     "name": "Bone229",
+     "parent": 124
+    },
+    {
+     "name": "Bone230",
+     "parent": 121
+    },
+    {
+     "name": "Bone231",
+     "parent": 126
+    },
+    {
+     "name": "Bone232",
+     "parent": 120
+    },
+    {
+     "name": "Bone233",
+     "parent": 128
+    },
+    {
+     "name": "Bone234",
+     "parent": 129
+    },
+    {
+     "name": "Bone235",
+     "parent": 119
+    },
+    {
+     "name": "Bone236",
+     "parent": 131
+    },
+    {
+     "name": "Bone237",
+     "parent": 132
+    },
+    {
+     "name": "Bone238",
+     "parent": 119
+    },
+    {
+     "name": "Bone239",
+     "parent": 134
+    },
+    {
+     "name": "Bone240",
+     "parent": 4
+    },
+    {
+     "name": "Bone241",
+     "parent": 136
+    },
+    {
+     "name": "Bone242",
+     "parent": 137
+    },
+    {
+     "name": "Bone243",
+     "parent": 138
+    },
+    {
+     "name": "Bone244",
+     "parent": 139
+    },
+    {
+     "name": "Bone245",
+     "parent": 138
+    },
+    {
+     "name": "Bone246",
+     "parent": 141
+    },
+    {
+     "name": "Bone247",
+     "parent": 138
+    },
+    {
+     "name": "Bone248",
+     "parent": 143
+    },
+    {
+     "name": "Bone249",
+     "parent": 137
+    },
+    {
+     "name": "Bone250",
+     "parent": 145
+    },
+    {
+     "name": "Bone251",
+     "parent": 146
+    },
+    {
+     "name": "Bone252",
+     "parent": 136
+    },
+    {
+     "name": "Bone253",
+     "parent": 148
+    },
+    {
+     "name": "Bone254",
+     "parent": 149
+    },
+    {
+     "name": "Bone255",
+     "parent": 136
+    },
+    {
+     "name": "Bone256",
+     "parent": 151
+    },
+    {
+     "name": "Bip01_L_Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01_L_Calf",
+     "parent": 153
+    },
+    {
+     "name": "bip01_l_foot",
+     "parent": 154
+    },
+    {
+     "name": "Bip01_L_Toe0",
+     "parent": 155
+    },
+    {
+     "name": "Bip01_L_Toe0Nub",
+     "parent": 156
+    },
+    {
+     "name": "Bip01_R_Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01_R_Calf",
+     "parent": 158
+    },
+    {
+     "name": "bip01_r_foot",
+     "parent": 159
+    },
+    {
+     "name": "Bip01_R_Toe0",
+     "parent": 160
+    },
+    {
+     "name": "Bip01_R_Toe0Nub",
+     "parent": 161
+    },
+    {
+     "name": "Bone03",
+     "parent": 2
+    },
+    {
+     "name": "Bone04",
+     "parent": 163
+    },
+    {
+     "name": "Bone05",
+     "parent": 164
+    },
+    {
+     "name": "Bone06",
+     "parent": 165
+    },
+    {
+     "name": "Bone10",
+     "parent": 2
+    },
+    {
+     "name": "Bone11",
+     "parent": 167
+    },
+    {
+     "name": "Bone12",
+     "parent": 168
+    },
+    {
+     "name": "Bone13",
+     "parent": 169
+    },
+    {
+     "name": "Bone41",
+     "parent": 2
+    },
+    {
+     "name": "Bone42",
+     "parent": 171
+    },
+    {
+     "name": "Bone43",
+     "parent": 172
+    },
+    {
+     "name": "Bone44",
+     "parent": 173
+    },
+    {
+     "name": "Bone45",
+     "parent": 174
+    },
+    {
+     "name": "Bone46",
+     "parent": 175
+    },
+    {
+     "name": "Bone47",
+     "parent": 176
+    },
+    {
+     "name": "Bone48",
+     "parent": 177
+    },
+    {
+     "name": "Bone125",
+     "parent": 2
+    },
+    {
+     "name": "Bone126",
+     "parent": 179
+    },
+    {
+     "name": "Bone127",
+     "parent": 180
+    },
+    {
+     "name": "Bone128",
+     "parent": 181
+    },
+    {
+     "name": "Bone132",
+     "parent": 2
+    },
+    {
+     "name": "Bone133",
+     "parent": 183
+    },
+    {
+     "name": "Bone134",
+     "parent": 184
+    },
+    {
+     "name": "Bone135",
+     "parent": 185
+    },
+    {
+     "name": "Bone143",
+     "parent": 2
+    },
+    {
+     "name": "Bone144",
+     "parent": 187
+    },
+    {
+     "name": "Bone145",
+     "parent": 188
+    },
+    {
+     "name": "Bone146",
+     "parent": 189
+    },
+    {
+     "name": "Bone147",
+     "parent": 190
+    },
+    {
+     "name": "Bone148",
+     "parent": 191
+    },
+    {
+     "name": "Bone149",
+     "parent": 192
+    },
+    {
+     "name": "Bone150",
+     "parent": 193
+    },
+    {
+     "name": "Bone33",
+     "parent": 2
+    },
+    {
+     "name": "Bone34",
+     "parent": 195
+    },
+    {
+     "name": "Bone35",
+     "parent": 196
+    },
+    {
+     "name": "Bone36",
+     "parent": 197
+    },
+    {
+     "name": "Bone37",
+     "parent": 198
+    },
+    {
+     "name": "Bone38",
+     "parent": 199
+    },
+    {
+     "name": "Bone39",
+     "parent": 200
+    },
+    {
+     "name": "Bone40",
+     "parent": 201
+    },
+    {
+     "name": "Bone07",
+     "parent": 2
+    },
+    {
+     "name": "Bone08",
+     "parent": 203
+    },
+    {
+     "name": "Bone09",
+     "parent": 204
+    },
+    {
+     "name": "Bone136",
+     "parent": 2
+    },
+    {
+     "name": "Bone137",
+     "parent": 206
+    },
+    {
+     "name": "Bone138",
+     "parent": 207
+    },
+    {
+     "name": "Bone139",
+     "parent": 208
+    },
+    {
+     "name": "Bone140",
+     "parent": 209
+    },
+    {
+     "name": "Bone124",
+     "parent": 210
+    },
+    {
+     "name": "Bone141",
+     "parent": 211
+    },
+    {
+     "name": "Bone142",
+     "parent": 212
+    },
+    {
+     "name": "Bone129",
+     "parent": 2
+    },
+    {
+     "name": "Bone130",
+     "parent": 214
+    },
+    {
+     "name": "Bone131",
+     "parent": 215
+    },
+    {
+     "name": "Bone26",
+     "parent": 2
+    },
+    {
+     "name": "Bone27",
+     "parent": 217
+    },
+    {
+     "name": "Bone28",
+     "parent": 218
+    },
+    {
+     "name": "Bone29",
+     "parent": 219
+    },
+    {
+     "name": "Bone30",
+     "parent": 220
+    },
+    {
+     "name": "Bone31",
+     "parent": 221
+    },
+    {
+     "name": "Bone32",
+     "parent": 222
+    },
+    {
+     "name": "Bone151",
+     "parent": 2
+    },
+    {
+     "name": "Bone152",
+     "parent": 224
+    },
+    {
+     "name": "Bone153",
+     "parent": 225
+    },
+    {
+     "name": "Bone154",
+     "parent": 226
+    },
+    {
+     "name": "Bone155",
+     "parent": 227
+    },
+    {
+     "name": "Bone156",
+     "parent": 228
+    },
+    {
+     "name": "Bone157",
+     "parent": 229
+    }
+   ],
+   "animationBones": [
+    {
+     "name": "Bip01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_Pelvis",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "bip01_spine",
+     "parentIndex": 1,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_Spine1",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "bip01_spine2",
+     "parentIndex": 3,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_Neck",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_head",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_HeadNub",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Clavicle",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_UpperArm",
+     "parentIndex": 8,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Forearm",
+     "parentIndex": 9,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Hand",
+     "parentIndex": 10,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Finger0",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Finger01",
+     "parentIndex": 12,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Finger0Nub",
+     "parentIndex": 13,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Finger1",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Finger11",
+     "parentIndex": 15,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Finger1Nub",
+     "parentIndex": 16,
+     "flags": 0
+    },
+    {
+     "name": "Bow Bone",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Shield_Bone",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger21",
+     "parentIndex": 20,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger2Nub",
+     "parentIndex": 21,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger3",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger31",
+     "parentIndex": 23,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger3Nub",
+     "parentIndex": 24,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger4",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger41",
+     "parentIndex": 26,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger4Nub",
+     "parentIndex": 27,
+     "flags": 0
+    },
+    {
+     "name": "Bone01",
+     "parentIndex": 8,
+     "flags": 0
+    },
+    {
+     "name": "Bone02",
+     "parentIndex": 29,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Clavicle",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_UpperArm",
+     "parentIndex": 31,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Forearm",
+     "parentIndex": 32,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Hand",
+     "parentIndex": 33,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Finger0",
+     "parentIndex": 34,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Finger01",
+     "parentIndex": 35,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Finger0Nub",
+     "parentIndex": 36,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Finger1",
+     "parentIndex": 34,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Finger11",
+     "parentIndex": 38,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Finger1Nub",
+     "parentIndex": 39,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2",
+     "parentIndex": 34,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger21",
+     "parentIndex": 41,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger2Nub",
+     "parentIndex": 42,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger3",
+     "parentIndex": 34,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger31",
+     "parentIndex": 44,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger3Nub",
+     "parentIndex": 45,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger4",
+     "parentIndex": 34,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger41",
+     "parentIndex": 47,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger4Nub",
+     "parentIndex": 48,
+     "flags": 0
+    },
+    {
+     "name": "Sword Bone",
+     "parentIndex": 34,
+     "flags": 0
+    },
+    {
+     "name": "Bone73",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bone74",
+     "parentIndex": 51,
+     "flags": 0
+    },
+    {
+     "name": "Bone75",
+     "parentIndex": 52,
+     "flags": 0
+    },
+    {
+     "name": "Bone76",
+     "parentIndex": 53,
+     "flags": 0
+    },
+    {
+     "name": "Bone77",
+     "parentIndex": 54,
+     "flags": 0
+    },
+    {
+     "name": "Bone80",
+     "parentIndex": 53,
+     "flags": 0
+    },
+    {
+     "name": "Bone81",
+     "parentIndex": 56,
+     "flags": 0
+    },
+    {
+     "name": "Bone78",
+     "parentIndex": 53,
+     "flags": 0
+    },
+    {
+     "name": "Bone79",
+     "parentIndex": 58,
+     "flags": 0
+    },
+    {
+     "name": "Bone82",
+     "parentIndex": 52,
+     "flags": 0
+    },
+    {
+     "name": "Bone83",
+     "parentIndex": 60,
+     "flags": 0
+    },
+    {
+     "name": "Bone84",
+     "parentIndex": 61,
+     "flags": 0
+    },
+    {
+     "name": "Bone85",
+     "parentIndex": 51,
+     "flags": 0
+    },
+    {
+     "name": "Bone86",
+     "parentIndex": 63,
+     "flags": 0
+    },
+    {
+     "name": "Bone87",
+     "parentIndex": 64,
+     "flags": 0
+    },
+    {
+     "name": "Bone88",
+     "parentIndex": 51,
+     "flags": 0
+    },
+    {
+     "name": "Bone89",
+     "parentIndex": 66,
+     "flags": 0
+    },
+    {
+     "name": "Bone90",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bone91",
+     "parentIndex": 68,
+     "flags": 0
+    },
+    {
+     "name": "Bone92",
+     "parentIndex": 69,
+     "flags": 0
+    },
+    {
+     "name": "Bone93",
+     "parentIndex": 70,
+     "flags": 0
+    },
+    {
+     "name": "Bone94",
+     "parentIndex": 71,
+     "flags": 0
+    },
+    {
+     "name": "Bone97",
+     "parentIndex": 70,
+     "flags": 0
+    },
+    {
+     "name": "Bone98",
+     "parentIndex": 73,
+     "flags": 0
+    },
+    {
+     "name": "Bone95",
+     "parentIndex": 70,
+     "flags": 0
+    },
+    {
+     "name": "Bone96",
+     "parentIndex": 75,
+     "flags": 0
+    },
+    {
+     "name": "Bone99",
+     "parentIndex": 69,
+     "flags": 0
+    },
+    {
+     "name": "Bone100",
+     "parentIndex": 77,
+     "flags": 0
+    },
+    {
+     "name": "Bone101",
+     "parentIndex": 78,
+     "flags": 0
+    },
+    {
+     "name": "Bone102",
+     "parentIndex": 68,
+     "flags": 0
+    },
+    {
+     "name": "Bone103",
+     "parentIndex": 80,
+     "flags": 0
+    },
+    {
+     "name": "Bone104",
+     "parentIndex": 81,
+     "flags": 0
+    },
+    {
+     "name": "Bone105",
+     "parentIndex": 68,
+     "flags": 0
+    },
+    {
+     "name": "Bone106",
+     "parentIndex": 83,
+     "flags": 0
+    },
+    {
+     "name": "Bone107",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bone108",
+     "parentIndex": 85,
+     "flags": 0
+    },
+    {
+     "name": "Bone109",
+     "parentIndex": 86,
+     "flags": 0
+    },
+    {
+     "name": "Bone110",
+     "parentIndex": 87,
+     "flags": 0
+    },
+    {
+     "name": "Bone111",
+     "parentIndex": 88,
+     "flags": 0
+    },
+    {
+     "name": "Bone122",
+     "parentIndex": 87,
+     "flags": 0
+    },
+    {
+     "name": "Bone123",
+     "parentIndex": 90,
+     "flags": 0
+    },
+    {
+     "name": "Bone112",
+     "parentIndex": 87,
+     "flags": 0
+    },
+    {
+     "name": "Bone113",
+     "parentIndex": 92,
+     "flags": 0
+    },
+    {
+     "name": "Bone119",
+     "parentIndex": 86,
+     "flags": 0
+    },
+    {
+     "name": "Bone120",
+     "parentIndex": 94,
+     "flags": 0
+    },
+    {
+     "name": "Bone121",
+     "parentIndex": 95,
+     "flags": 0
+    },
+    {
+     "name": "Bone116",
+     "parentIndex": 85,
+     "flags": 0
+    },
+    {
+     "name": "Bone117",
+     "parentIndex": 97,
+     "flags": 0
+    },
+    {
+     "name": "Bone118",
+     "parentIndex": 98,
+     "flags": 0
+    },
+    {
+     "name": "Bone114",
+     "parentIndex": 85,
+     "flags": 0
+    },
+    {
+     "name": "Bone115",
+     "parentIndex": 100,
+     "flags": 0
+    },
+    {
+     "name": "Bone206",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bone207",
+     "parentIndex": 102,
+     "flags": 0
+    },
+    {
+     "name": "Bone208",
+     "parentIndex": 103,
+     "flags": 0
+    },
+    {
+     "name": "Bone209",
+     "parentIndex": 104,
+     "flags": 0
+    },
+    {
+     "name": "Bone210",
+     "parentIndex": 105,
+     "flags": 0
+    },
+    {
+     "name": "Bone211",
+     "parentIndex": 104,
+     "flags": 0
+    },
+    {
+     "name": "Bone212",
+     "parentIndex": 107,
+     "flags": 0
+    },
+    {
+     "name": "Bone213",
+     "parentIndex": 104,
+     "flags": 0
+    },
+    {
+     "name": "Bone214",
+     "parentIndex": 109,
+     "flags": 0
+    },
+    {
+     "name": "Bone215",
+     "parentIndex": 103,
+     "flags": 0
+    },
+    {
+     "name": "Bone216",
+     "parentIndex": 111,
+     "flags": 0
+    },
+    {
+     "name": "Bone217",
+     "parentIndex": 112,
+     "flags": 0
+    },
+    {
+     "name": "Bone218",
+     "parentIndex": 102,
+     "flags": 0
+    },
+    {
+     "name": "Bone219",
+     "parentIndex": 114,
+     "flags": 0
+    },
+    {
+     "name": "Bone220",
+     "parentIndex": 115,
+     "flags": 0
+    },
+    {
+     "name": "Bone221",
+     "parentIndex": 102,
+     "flags": 0
+    },
+    {
+     "name": "Bone222",
+     "parentIndex": 117,
+     "flags": 0
+    },
+    {
+     "name": "Bone223",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bone224",
+     "parentIndex": 119,
+     "flags": 0
+    },
+    {
+     "name": "Bone225",
+     "parentIndex": 120,
+     "flags": 0
+    },
+    {
+     "name": "Bone226",
+     "parentIndex": 121,
+     "flags": 0
+    },
+    {
+     "name": "Bone227",
+     "parentIndex": 122,
+     "flags": 0
+    },
+    {
+     "name": "Bone228",
+     "parentIndex": 121,
+     "flags": 0
+    },
+    {
+     "name": "Bone229",
+     "parentIndex": 124,
+     "flags": 0
+    },
+    {
+     "name": "Bone230",
+     "parentIndex": 121,
+     "flags": 0
+    },
+    {
+     "name": "Bone231",
+     "parentIndex": 126,
+     "flags": 0
+    },
+    {
+     "name": "Bone232",
+     "parentIndex": 120,
+     "flags": 0
+    },
+    {
+     "name": "Bone233",
+     "parentIndex": 128,
+     "flags": 0
+    },
+    {
+     "name": "Bone234",
+     "parentIndex": 129,
+     "flags": 0
+    },
+    {
+     "name": "Bone235",
+     "parentIndex": 119,
+     "flags": 0
+    },
+    {
+     "name": "Bone236",
+     "parentIndex": 131,
+     "flags": 0
+    },
+    {
+     "name": "Bone237",
+     "parentIndex": 132,
+     "flags": 0
+    },
+    {
+     "name": "Bone238",
+     "parentIndex": 119,
+     "flags": 0
+    },
+    {
+     "name": "Bone239",
+     "parentIndex": 134,
+     "flags": 0
+    },
+    {
+     "name": "Bone240",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bone241",
+     "parentIndex": 136,
+     "flags": 0
+    },
+    {
+     "name": "Bone242",
+     "parentIndex": 137,
+     "flags": 0
+    },
+    {
+     "name": "Bone243",
+     "parentIndex": 138,
+     "flags": 0
+    },
+    {
+     "name": "Bone244",
+     "parentIndex": 139,
+     "flags": 0
+    },
+    {
+     "name": "Bone245",
+     "parentIndex": 138,
+     "flags": 0
+    },
+    {
+     "name": "Bone246",
+     "parentIndex": 141,
+     "flags": 0
+    },
+    {
+     "name": "Bone247",
+     "parentIndex": 138,
+     "flags": 0
+    },
+    {
+     "name": "Bone248",
+     "parentIndex": 143,
+     "flags": 0
+    },
+    {
+     "name": "Bone249",
+     "parentIndex": 137,
+     "flags": 0
+    },
+    {
+     "name": "Bone250",
+     "parentIndex": 145,
+     "flags": 0
+    },
+    {
+     "name": "Bone251",
+     "parentIndex": 146,
+     "flags": 0
+    },
+    {
+     "name": "Bone252",
+     "parentIndex": 136,
+     "flags": 0
+    },
+    {
+     "name": "Bone253",
+     "parentIndex": 148,
+     "flags": 0
+    },
+    {
+     "name": "Bone254",
+     "parentIndex": 149,
+     "flags": 0
+    },
+    {
+     "name": "Bone255",
+     "parentIndex": 136,
+     "flags": 0
+    },
+    {
+     "name": "Bone256",
+     "parentIndex": 151,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Calf",
+     "parentIndex": 153,
+     "flags": 0
+    },
+    {
+     "name": "bip01_l_foot",
+     "parentIndex": 154,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Toe0",
+     "parentIndex": 155,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_L_Toe0Nub",
+     "parentIndex": 156,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Calf",
+     "parentIndex": 158,
+     "flags": 0
+    },
+    {
+     "name": "bip01_r_foot",
+     "parentIndex": 159,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Toe0",
+     "parentIndex": 160,
+     "flags": 0
+    },
+    {
+     "name": "Bip01_R_Toe0Nub",
+     "parentIndex": 161,
+     "flags": 0
+    },
+    {
+     "name": "Bone03",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone04",
+     "parentIndex": 163,
+     "flags": 0
+    },
+    {
+     "name": "Bone05",
+     "parentIndex": 164,
+     "flags": 0
+    },
+    {
+     "name": "Bone06",
+     "parentIndex": 165,
+     "flags": 0
+    },
+    {
+     "name": "Bone10",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone11",
+     "parentIndex": 167,
+     "flags": 0
+    },
+    {
+     "name": "Bone12",
+     "parentIndex": 168,
+     "flags": 0
+    },
+    {
+     "name": "Bone13",
+     "parentIndex": 169,
+     "flags": 0
+    },
+    {
+     "name": "Bone41",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone42",
+     "parentIndex": 171,
+     "flags": 0
+    },
+    {
+     "name": "Bone43",
+     "parentIndex": 172,
+     "flags": 0
+    },
+    {
+     "name": "Bone44",
+     "parentIndex": 173,
+     "flags": 0
+    },
+    {
+     "name": "Bone45",
+     "parentIndex": 174,
+     "flags": 0
+    },
+    {
+     "name": "Bone46",
+     "parentIndex": 175,
+     "flags": 0
+    },
+    {
+     "name": "Bone47",
+     "parentIndex": 176,
+     "flags": 0
+    },
+    {
+     "name": "Bone48",
+     "parentIndex": 177,
+     "flags": 0
+    },
+    {
+     "name": "Bone125",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone126",
+     "parentIndex": 179,
+     "flags": 0
+    },
+    {
+     "name": "Bone127",
+     "parentIndex": 180,
+     "flags": 0
+    },
+    {
+     "name": "Bone128",
+     "parentIndex": 181,
+     "flags": 0
+    },
+    {
+     "name": "Bone132",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone133",
+     "parentIndex": 183,
+     "flags": 0
+    },
+    {
+     "name": "Bone134",
+     "parentIndex": 184,
+     "flags": 0
+    },
+    {
+     "name": "Bone135",
+     "parentIndex": 185,
+     "flags": 0
+    },
+    {
+     "name": "Bone143",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone144",
+     "parentIndex": 187,
+     "flags": 0
+    },
+    {
+     "name": "Bone145",
+     "parentIndex": 188,
+     "flags": 0
+    },
+    {
+     "name": "Bone146",
+     "parentIndex": 189,
+     "flags": 0
+    },
+    {
+     "name": "Bone147",
+     "parentIndex": 190,
+     "flags": 0
+    },
+    {
+     "name": "Bone148",
+     "parentIndex": 191,
+     "flags": 0
+    },
+    {
+     "name": "Bone149",
+     "parentIndex": 192,
+     "flags": 0
+    },
+    {
+     "name": "Bone150",
+     "parentIndex": 193,
+     "flags": 0
+    },
+    {
+     "name": "Bone33",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone34",
+     "parentIndex": 195,
+     "flags": 0
+    },
+    {
+     "name": "Bone35",
+     "parentIndex": 196,
+     "flags": 0
+    },
+    {
+     "name": "Bone36",
+     "parentIndex": 197,
+     "flags": 0
+    },
+    {
+     "name": "Bone37",
+     "parentIndex": 198,
+     "flags": 0
+    },
+    {
+     "name": "Bone38",
+     "parentIndex": 199,
+     "flags": 0
+    },
+    {
+     "name": "Bone39",
+     "parentIndex": 200,
+     "flags": 0
+    },
+    {
+     "name": "Bone40",
+     "parentIndex": 201,
+     "flags": 0
+    },
+    {
+     "name": "Bone07",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone08",
+     "parentIndex": 203,
+     "flags": 0
+    },
+    {
+     "name": "Bone09",
+     "parentIndex": 204,
+     "flags": 0
+    },
+    {
+     "name": "Bone136",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone137",
+     "parentIndex": 206,
+     "flags": 0
+    },
+    {
+     "name": "Bone138",
+     "parentIndex": 207,
+     "flags": 0
+    },
+    {
+     "name": "Bone139",
+     "parentIndex": 208,
+     "flags": 0
+    },
+    {
+     "name": "Bone140",
+     "parentIndex": 209,
+     "flags": 0
+    },
+    {
+     "name": "Bone124",
+     "parentIndex": 210,
+     "flags": 0
+    },
+    {
+     "name": "Bone141",
+     "parentIndex": 211,
+     "flags": 0
+    },
+    {
+     "name": "Bone142",
+     "parentIndex": 212,
+     "flags": 0
+    },
+    {
+     "name": "Bone129",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone130",
+     "parentIndex": 214,
+     "flags": 0
+    },
+    {
+     "name": "Bone131",
+     "parentIndex": 215,
+     "flags": 0
+    },
+    {
+     "name": "Bone26",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone27",
+     "parentIndex": 217,
+     "flags": 0
+    },
+    {
+     "name": "Bone28",
+     "parentIndex": 218,
+     "flags": 0
+    },
+    {
+     "name": "Bone29",
+     "parentIndex": 219,
+     "flags": 0
+    },
+    {
+     "name": "Bone30",
+     "parentIndex": 220,
+     "flags": 0
+    },
+    {
+     "name": "Bone31",
+     "parentIndex": 221,
+     "flags": 0
+    },
+    {
+     "name": "Bone32",
+     "parentIndex": 222,
+     "flags": 0
+    },
+    {
+     "name": "Bone151",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bone152",
+     "parentIndex": 224,
+     "flags": 0
+    },
+    {
+     "name": "Bone153",
+     "parentIndex": 225,
+     "flags": 0
+    },
+    {
+     "name": "Bone154",
+     "parentIndex": 226,
+     "flags": 0
+    },
+    {
+     "name": "Bone155",
+     "parentIndex": 227,
+     "flags": 0
+    },
+    {
+     "name": "Bone156",
+     "parentIndex": 228,
+     "flags": 0
+    },
+    {
+     "name": "Bone157",
+     "parentIndex": 229,
+     "flags": 0
+    }
+   ]
+  },
+  {
+   "case": "duplicate-name",
+   "packageFile": "animations/LineageNpcs.ukx",
+   "meshObject": "LineageNpcs.a_trader_MDarkElf_m00",
+   "animationObject": "LineageNpcs.a_trader_MDarkElf_anim",
+   "meshBones": [
+    {
+     "name": "Bip01",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parent": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parent": 1
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parent": 2
+    },
+    {
+     "name": "bip01 spine2",
+     "parent": 3
+    },
+    {
+     "name": "Bip01 Neck",
+     "parent": 4
+    },
+    {
+     "name": "Bip01 head",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parent": 6
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parent": 8
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parent": 9
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parent": 10
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parent": 12
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parent": 13
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parent": 11
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parent": 15
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parent": 16
+    },
+    {
+     "name": "Shield Bone",
+     "parent": 11
+    },
+    {
+     "name": "Bow Bone",
+     "parent": 11
+    },
+    {
+     "name": "Shoulder L Bone",
+     "parent": 8
+    },
+    {
+     "name": "Shoulder L Bone Dummy",
+     "parent": 20
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parent": 5
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parent": 22
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parent": 23
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parent": 24
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parent": 25
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parent": 26
+    },
+    {
+     "name": "Bip01 R Finger0Nub",
+     "parent": 27
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parent": 25
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parent": 29
+    },
+    {
+     "name": "Bip01 R Finger1Nub",
+     "parent": 30
+    },
+    {
+     "name": "Sword Bone",
+     "parent": 25
+    },
+    {
+     "name": "Shoulder R Bone",
+     "parent": 22
+    },
+    {
+     "name": "Shoulder R Bone Dummy",
+     "parent": 33
+    },
+    {
+     "name": "Cape Bone",
+     "parent": 4
+    },
+    {
+     "name": "Cape Bone Dummy",
+     "parent": 35
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parent": 37
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parent": 38
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parent": 39
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parent": 40
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parent": 2
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parent": 42
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parent": 43
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parent": 44
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parent": 45
+    }
+   ],
+   "animationBones": [
+    {
+     "name": "Bip01",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Pelvis",
+     "parentIndex": 0,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine",
+     "parentIndex": 1,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Spine1",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "bip01 spine2",
+     "parentIndex": 3,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 Neck",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 head",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 HeadNub",
+     "parentIndex": 6,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Clavicle",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L UpperArm",
+     "parentIndex": 8,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Forearm",
+     "parentIndex": 9,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Hand",
+     "parentIndex": 10,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parentIndex": 12,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger0Nub",
+     "parentIndex": 13,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger11",
+     "parentIndex": 15,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger1Nub",
+     "parentIndex": 16,
+     "flags": 0
+    },
+    {
+     "name": "Shield Bone",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Bow Bone",
+     "parentIndex": 11,
+     "flags": 0
+    },
+    {
+     "name": "Shoulder L Bone",
+     "parentIndex": 8,
+     "flags": 0
+    },
+    {
+     "name": "Shoulder L Bone Dummy",
+     "parentIndex": 20,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Clavicle",
+     "parentIndex": 5,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R UpperArm",
+     "parentIndex": 22,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Forearm",
+     "parentIndex": 23,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Hand",
+     "parentIndex": 24,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0",
+     "parentIndex": 25,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Finger01",
+     "parentIndex": 26,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger0Nub",
+     "parentIndex": 27,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1",
+     "parentIndex": 25,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger11",
+     "parentIndex": 29,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Finger1Nub",
+     "parentIndex": 30,
+     "flags": 0
+    },
+    {
+     "name": "Sword Bone",
+     "parentIndex": 25,
+     "flags": 0
+    },
+    {
+     "name": "Shoulder R Bone",
+     "parentIndex": 22,
+     "flags": 0
+    },
+    {
+     "name": "Shoulder R Bone Dummy",
+     "parentIndex": 33,
+     "flags": 0
+    },
+    {
+     "name": "Cape Bone",
+     "parentIndex": 4,
+     "flags": 0
+    },
+    {
+     "name": "Cape Bone Dummy",
+     "parentIndex": 35,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Calf",
+     "parentIndex": 37,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Foot",
+     "parentIndex": 38,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0",
+     "parentIndex": 39,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 L Toe0Nub",
+     "parentIndex": 40,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Thigh",
+     "parentIndex": 2,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Calf",
+     "parentIndex": 42,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Foot",
+     "parentIndex": 43,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0",
+     "parentIndex": 44,
+     "flags": 0
+    },
+    {
+     "name": "Bip01 R Toe0Nub",
+     "parentIndex": 45,
+     "flags": 0
+    }
+   ]
+  }
+ ]
+}

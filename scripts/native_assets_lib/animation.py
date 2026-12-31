@@ -31,35 +31,41 @@ def decode_tracks(package, animation):
     return results
 
 
+def gltf_skin_joints(document):
+    joints = document.data['skins'][0]['joints']
+    joint_indices = {node: index for index, node in enumerate(joints)}
+    parents = {child: parent for parent, node in enumerate(document.data['nodes']) for child in node.get('children', [])}
+    return [{'name': document.data['nodes'][joint]['name'], 'parent': joint_indices.get(parents.get(joint), 0)} for joint in joints]
+
+
+def link_mesh_joints_to_animation_bones(mesh_joints, animation_bones):
+    bone_map = {}
+    for index, bone in enumerate(animation_bones):
+        bone_map.setdefault(bone['name'].casefold(), []).append(index)
+    source_counts = Counter(bone['name'].casefold() for bone in animation_bones)
+    corrections, links, used = [], [], set()
+    for index, joint in enumerate(mesh_joints):
+        key = joint['name'].casefold()
+        expected_parent = links[joint['parent']] if index else 0
+        candidates = [candidate for candidate in bone_map.get(key, []) if candidate not in used and animation_bones[candidate]['parentIndex'] == expected_parent]
+        if not candidates and len(mesh_joints) == len(animation_bones) and index not in used:
+            source_bone = animation_bones[index]
+            if source_counts[source_bone['name'].casefold()] > 1 and source_bone['parentIndex'] == expected_parent:
+                candidates = [index]
+                corrections.append({'index': index, 'sourceName': source_bone['name'], 'meshName': joint['name'], 'parentIndex': joint['parent']})
+        if len(candidates) != 1:
+            raise FormatError(f'Mesh bone has no unique native parent/name mapping: {key}')
+        used.add(candidates[0])
+        links.append(candidates[0])
+    return links, corrections
+
+
 def add_animations(document, package, item):
     animation = package.animation(item)
     motions = decode_tracks(package, animation)
     joints = document.data['skins'][0]['joints']
-    bone_map = {}
-    for index, bone in enumerate(animation['bones']):
-        key = bone['name'].casefold()
-        bone_map.setdefault(key, []).append(index)
-    joint_indices = {node: index for index, node in enumerate(joints)}
-    parents = {child: parent for parent, node in enumerate(document.data['nodes']) for child in node.get('children', [])}
-    source_counts = Counter(bone['name'].casefold() for bone in animation['bones'])
-    corrections = []
-    mapping = []
-    used = set()
-    for index, joint in enumerate(joints):
-        mesh_name = document.data['nodes'][joint]['name']
-        key = mesh_name.casefold()
-        parent = joint_indices.get(parents.get(joint), 0)
-        expected_parent = mapping[parent][2] if index else 0
-        candidates = [candidate for candidate in bone_map.get(key, []) if candidate not in used and animation['bones'][candidate]['parentIndex'] == expected_parent]
-        if not candidates and len(joints) == len(animation['bones']) and index not in used:
-            source_bone = animation['bones'][index]
-            if source_counts[source_bone['name'].casefold()] > 1 and source_bone['parentIndex'] == expected_parent:
-                candidates = [index]
-                corrections.append({'index': index, 'sourceName': source_bone['name'], 'meshName': mesh_name, 'parentIndex': parent})
-        if len(candidates) != 1:
-            raise FormatError(f'Mesh bone has no unique native parent/name mapping: {key}')
-        used.add(candidates[0])
-        mapping.append((index, joint, candidates[0]))
+    links, corrections = link_mesh_joints_to_animation_bones(gltf_skin_joints(document), animation['bones'])
+    mapping = [(index, joint, link) for index, (joint, link) in enumerate(zip(joints, links))]
     output, report = [], []
     for sequence, metadata, motion in zip(animation['sequences'], animation['motionMetadata'], motions):
         clip = {'name': sequence['name'], 'channels': [], 'samplers': [], 'extras': {'nativeFrames': sequence['numFrames'], 'nativeRate': sequence['rate'], 'nativeDurationSeconds': sequence['sourceDurationSeconds'], **stored_attack_eff_frames(sequence)}}
