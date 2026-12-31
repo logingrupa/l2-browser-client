@@ -289,6 +289,17 @@ class ModelPartClientSkinsTests(ConverterFixtureTestCase):
                          (NULL_MATERIAL_FALLBACK_BINDING, NULL_MATERIAL_FALLBACK_TEXTURE, ENGINE_DEFAULT_TEXTURE_EXPORT_INDEX, None, NULL_MATERIAL_FALLBACK_SOURCE))
         self.assertFalse(any('Magenta' in limitation for limitation in limitations))
 
+    def test_only_a_section_whose_dumped_mesh_material_is_none_takes_the_null_material_fallback(self):
+        document = Document(section_document(self.work, 2))
+        with patch.object(MaterialLoader, 'material_texture_of_export',
+                          side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + (item['exportIndex'], [])):
+            slots, limitations = self.converter.materials(self.work, fixture_package('Fixture', []), document, section_dump(1), {}, 'native-table-selection',
+                                                          null_material_fallback_texture=NULL_MATERIAL_FALLBACK_TEXTURE)
+        self.assertEqual([(slot['sourceMaterial'], slot['binding'], slot.get('texture')) for slot in slots],
+                         [('None', NULL_MATERIAL_FALLBACK_BINDING, NULL_MATERIAL_FALLBACK_TEXTURE), ('unavailable', 'unbound-source-slot', None)])
+        self.assertEqual([limitation for limitation in limitations if 'Magenta diagnostic preview' in limitation],
+                         ['Material slot 1: unavailable. Magenta diagnostic preview; native skin assignment has not been resolved.'])
+
     def test_a_none_section_of_a_request_without_client_skins_stays_the_magenta_unbound_slot(self):
         [slot], limitations = self.materials_of_overrides({}, False)
         self.assertEqual((slot['binding'], slot.get('texture')), ('unbound-source-slot', None))

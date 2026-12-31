@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_assets import Converter
 from native_assets_lib.animation import add_animations, decode_tracks
+from native_catalog.skeletal import decode_skeletal_source
 from native_assets_lib.gltf import Document
 from hash_reference_client_tree import canonical_json_bytes
 from native_catalog.tables import (
@@ -283,6 +284,7 @@ class NativeMonsterOracleTests(unittest.TestCase):
         path = CLIENT / 'animations/LineageMonsters.ukx'
         cls.package = Package(path.read_bytes(), path.name)
         cls.item = next(item for item in cls.package.exports if item['name'] == 'field_stalker_anim')
+        cls.mesh_bones = decode_skeletal_source(cls.package, next(item for item in cls.package.exports if item['name'] == 'field_stalker_m00'))['bones']
         cls.animation = cls.package.animation(cls.item)
         cls.motions = decode_tracks(cls.package, cls.animation)
         cls.output = Path(next(item['file'] for item in json.loads(RESULTS.read_text()) if item['id'] == 'interlude:LineageMonsters.field_stalker_m00')).parent
@@ -311,7 +313,7 @@ class NativeMonsterOracleTests(unittest.TestCase):
     def test_all_gltf_keys_exactly_preserve_source_values_and_death_final_pose(self):
         document = Document(self.gltf)
         geometry = bytes(document.binary)
-        report = add_animations(document, self.package, self.item)
+        report = add_animations(document, self.package, self.item, self.mesh_bones)
         self.assertEqual(bytes(document.binary[:len(geometry)]), geometry)
         joints = document.data['skins'][0]['joints']
         def values(index, width):
@@ -348,7 +350,7 @@ class NativeMonsterOracleTests(unittest.TestCase):
 
     def test_exported_rotations_match_native_basis_for_deformed_vectors(self):
         document = Document(self.gltf)
-        report = add_animations(document, self.package, self.item)
+        report = add_animations(document, self.package, self.item, self.mesh_bones)
         joints = document.data['skins'][0]['joints']
         def ueviewer_cquat_to_axis_basis_columns(q):
             x, y, z, w = q

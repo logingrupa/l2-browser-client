@@ -16,7 +16,7 @@ from native_catalog.skeletal import SkeletalReader
 from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, decode_table
 from native_catalog.ue2 import FormatError, Package, animation_layout
-from rigid_skin_gltf_fixture import rigid_skin_gltf_document
+from rigid_skin_gltf_fixture import RIGID_SKIN_REFERENCE_BONES, rigid_skin_gltf_document
 from ue2_package_fixture import compact, package_bytes
 
 CONVERSION_CLIENT_ROOT = Path('E:/Lineage2-client')
@@ -162,7 +162,7 @@ class SyntheticSequenceAttackEffFrameTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             document, _ = rigid_skin_gltf_document(Path(directory))
             with patch('native_assets_lib.animation.decode_tracks', return_value=[motion, motion]):
-                report = add_animations(document, package, item)
+                report = add_animations(document, package, item, RIGID_SKIN_REFERENCE_BONES)
         extras = {clip['name']: clip['extras'] for clip in document.data['animations']}
         self.assertEqual(extras['atk01'], {'nativeFrames': 12, 'nativeRate': 30.0, 'nativeDurationSeconds': 12 / 30,
                                            'attackEffFrameStart': 3.5, 'attackEffFrameEnd': 9.25})

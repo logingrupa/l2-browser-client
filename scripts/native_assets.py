@@ -489,7 +489,7 @@ class Converter:
             metadata['nativeMeshTransform'] = apply_native_mesh_transform(document, dump)
             if request.get('animation'):
                 animation = self.select(package, request['animation'], MESH_ANIMATION_EXPORT_KIND)
-                animation_report = add_animations(document, package, animation)
+                animation_report = add_animations(document, package, animation, weight_source['bones'])
                 limitations.extend(animation_report['limitations'])
                 events = [event for event in package.notification_sidecar()['animationEvents'] if event['animationSet'] == animation['object']]
                 metadata['animationClips'] = len(animation_report['clips'])

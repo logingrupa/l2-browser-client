@@ -4,6 +4,12 @@ import struct
 from native_assets_lib.gltf import Document
 
 
+RIGID_SKIN_REFERENCE_BONES = (
+    {'name': 'root', 'parent': 0, 'orientation': (0.0, 0.0, 0.0, 1.0), 'position': (0.0, 0.0, 0.0)},
+    {'name': 'head', 'parent': 0, 'orientation': (0.0, 0.0, 0.0, 1.0), 'position': (0.0, 0.0, 100.0)},
+)
+
+
 def rigid_skin_gltf_document(root):
     payload = struct.pack('<3f', 0, 2, 0) + bytes([0, 0, 0, 0, 255, 0, 0, 0])
     identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]

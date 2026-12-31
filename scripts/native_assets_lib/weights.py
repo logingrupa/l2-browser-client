@@ -122,6 +122,12 @@ def _bone_mapping(data, source):
     return palette, mapping, [{'sourceBoneIndex': index, 'paletteIndex': mapping[index], 'name': path[-1], 'parentNamePath': list(path[:-1])} for index, path in enumerate(native_paths)]
 
 
+def source_bones_of_skin_joints(data, source_bones):
+    palette, mapping, _ = _bone_mapping(data, {'bones': source_bones})
+    source_index_of_joint = {joint: source_index for source_index, joint in mapping.items()}
+    return [source_bones[source_index_of_joint[joint]] for joint in range(len(palette))]
+
+
 def restore_native_weights(document, package, item):
     source = decode_skeletal_source(package, item)
     vertices, representation, alternatives, selected_lod = native_vertices(source)

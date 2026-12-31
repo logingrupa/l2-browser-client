@@ -17,7 +17,8 @@ from native_assets_lib.animation import decode_tracks, add_animations
 from native_assets_lib.rigid import is_root_rigid
 from native_catalog.ue2 import Package, Reader, FormatError, read_analog_track
 from reference_client_lock_fixture import lock_client_as_reference_root
-from rigid_skin_gltf_fixture import rigid_skin_gltf_document
+from rigid_skin_gltf_fixture import RIGID_SKIN_REFERENCE_BONES, rigid_skin_gltf_document
+from native_catalog.skeletal import decode_skeletal_source
 
 
 class PackageTests(unittest.TestCase):
@@ -234,7 +235,7 @@ class TrackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             document, _ = rigid_skin_gltf_document(Path(directory))
             with patch('native_assets_lib.animation.decode_tracks', return_value=[motion]):
-                add_animations(document, NativeFixture(), {})
+                add_animations(document, NativeFixture(), {}, RIGID_SKIN_REFERENCE_BONES)
             clip = document.data['animations'][0]
             values = {}
             for channel in clip['channels']:
@@ -262,7 +263,7 @@ class TrackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             document, _ = rigid_skin_gltf_document(Path(directory))
             with patch('native_assets_lib.animation.decode_tracks', return_value=[motion, motion]):
-                add_animations(document, NativeFixture(), {})
+                add_animations(document, NativeFixture(), {}, RIGID_SKIN_REFERENCE_BONES)
             samplers = [sampler for clip in document.data['animations'] for sampler in clip['samplers']]
             self.assertEqual(len(samplers), 8)
             self.assertEqual({sampler['interpolation'] for sampler in samplers}, {'LINEAR'})
@@ -290,6 +291,7 @@ class NativeOracleTests(unittest.TestCase):
     def setUpClass(cls):
         cls.package = Package(NATIVE.read_bytes(), NATIVE.name)
         cls.item = next(item for item in cls.package.exports if item['name'] == 'MFighter_anim')
+        cls.mesh_bones = decode_skeletal_source(cls.package, next(item for item in cls.package.exports if item['name'] == 'MFighter_m000_u'))['bones']
         cls.animation = cls.package.animation(cls.item)
         cls.motions = decode_tracks(cls.package, cls.animation)
 
@@ -329,7 +331,7 @@ class NativeOracleTests(unittest.TestCase):
     def test_glb_bone_map_links_by_first_name_so_the_source_typo_bone_keeps_its_rest_pose_and_reordered_siblings_follow_their_names(self):
         document = Document(GLTF)
         original = bytes(document.binary)
-        report = add_animations(document, self.package, self.item)
+        report = add_animations(document, self.package, self.item, self.mesh_bones)
         self.assertEqual(len(document.data['animations']), 114)
         self.assertEqual(document.binary[:len(original)], original)
         mapping = report['boneMapping']
@@ -340,7 +342,7 @@ class NativeOracleTests(unittest.TestCase):
 
     def test_exported_rotation_axes_match_native_skinning_not_conjugated_bind(self):
         document = Document(GLTF)
-        report = add_animations(document, self.package, self.item)
+        report = add_animations(document, self.package, self.item, self.mesh_bones)
         def ueviewer_cquat_to_axis_basis_columns(q):
             x, y, z, w = q
             return [[1 - 2 * (y*y + z*z), 2 * (x*y - w*z), 2 * (x*z + w*y)],
