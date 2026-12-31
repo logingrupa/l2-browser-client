@@ -4,7 +4,6 @@ import { createPawnLocomotionAnimation, type PawnChannelRequest, type PawnChanne
 import { wireSkillCastAnimation, type SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
 import { loadingSelectionDroppedAtMagicCancelGap, skillCastMagicCancelGaps } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { localPlayerLastSliceOverrideFlagClear, type SkillAnimationLastSliceOverride } from "../../src/assets/native/skillAnimationSelection";
 import type { SkillAnimationTokenRead } from "../../src/assets/native/skillgrpCastColumns";
@@ -12,7 +11,8 @@ import { createLocalPlayerAnimation } from "../../src/runtime/localPlayerAnimati
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
-import { nativeActorClockOf } from "./support/nativeActorClockFixture";
+import type { NativeClipClockStepper } from "./support/nativeActorClockFixture";
+import { castClipClockStepperOfPlay } from "./support/castClipClock";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
   servedMFighterRunAndWaitReferences, servedMFighterSpecialAttackReferences,
@@ -89,19 +89,19 @@ const keepChannelRequest: PawnChannelRequest = { kind: "keep" };
 
 function wireSwordCaster(cast: SwordCast) {
   const listeners: ((event: WorldEvent) => void)[] = [], notices: SkillCastStageNotice[] = [], magicCancelRequests: PawnChannelRequest[] = [];
-  let clock: NativeActorClock | null = null, clockRate = 1, channelClip: string | null = null;
+  let casterClip: NativeClipClockStepper | null = null, clockRate = 1, channelClip: string | null = null;
   const locomotion = createPawnLocomotionAnimation({ families: memoizedAnimationFamilyClipsOrFailure(swordCasterPackage),
     weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick, animationRates: undefined });
   locomotion.setServedMoveMultiplier(rw6NonAttackSpeedRate);
   const channel = (): PawnChannelZero => ({ clip: channelClip, rate: 1, elapsedSeconds: 0, completed: false,
     isLoadedClip: clip => swordCasterListing.clips.some(listed => listed.name === clip) });
   const play = vi.fn((_entityId: string, clip: string, request?: ActorClipPlayRequest): string | null => {
-    clock = nativeActorClockOf(clip, 0, swordCasterListing.clips.find(listed => listed.name === clip)!.durationSeconds, request?.loop ? "loop" : "once");
+    casterClip = castClipClockStepperOfPlay(swordCasterListing.clips.find(listed => listed.name === clip)!, request);
     channelClip = clip; clockRate = request?.rate ?? 1;
     return null;
   });
   const runPawnMagicCancel = () => {
-    clock = null;
+    casterClip = null;
     const request = locomotion.playMagicCancelWait(channel());
     magicCancelRequests.push(request);
     if (request.kind === "play") channelClip = request.clip;
@@ -111,7 +111,7 @@ function wireSwordCaster(cast: SwordCast) {
     tables: { animationTokenOfSkill: cast.animationToken ?? (() => Promise.resolve({ status: "resolved", token: cast.token })),
       magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: cast.magicType }), hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
       handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
-    clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => clock },
+    clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => casterClip?.clock ?? null },
     casterTurn, casterLastSliceOverride: cast.lastSliceOverride ?? localPlayerLastSliceOverrideFlagClear });
   wiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);
   wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
@@ -130,7 +130,7 @@ function wireSwordCaster(cast: SwordCast) {
     return schedule?.status === "scheduled" ? schedule.castSeconds : 0;
   };
   const step = () => {
-    if (clock !== null) clock = nativeActorClockOf(clock.clip!, clock.elapsedSeconds + frameSeconds * clockRate, clock.durationSeconds, clock.mode);
+    casterClip?.advance(frameSeconds, clockRate);
     wiring.update(frameSeconds);
   };
   const runUntil = (reached: () => boolean) => { for (let frame = 0; !reached() && frame < 600; frame += 1) step(); };

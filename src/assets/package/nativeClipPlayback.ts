@@ -3,6 +3,7 @@ import type { Animation } from "@babylonjs/core/Animations/animation";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { AnimationKeyInterpolation, type IAnimationKey } from "@babylonjs/core/Animations/animationKey";
 import { blendNativeRotationToRef, nativeWrapRotationTarget } from "./nativeRotationBlend";
+import { runUpdateAnimationRounds, type FiredClipNotify, type NativeClipNotify } from "./nativeUpdateAnimationRounds";
 
 export interface NativeClipTiming {
   readonly durationSeconds: number;
@@ -14,7 +15,7 @@ export interface NativeClipPlayback {
   readonly timeSeconds: number;
   readonly loopCount: number;
   readonly elapsedSeconds: number;
-  readonly notifyElapsedSeconds: number;
+  readonly firedNotifiesOfLastAdvance: readonly FiredClipNotify[];
   readonly looping: boolean;
   readonly completed: boolean;
   readonly playing: boolean;
@@ -136,59 +137,27 @@ function oneShotEndKeyTimeSeconds(timing: NativeClipTiming): number {
   return Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount);
 }
 
-function nativeLastPosition(timing: NativeClipTiming): number {
+export function nativeLastPosition(timing: NativeClipTiming): number {
   return Math.fround(1 - 1 / timing.frameCount);
 }
 
-export const nativeClipNotifyStepSource = "RW-17b q3 68f12a5b, q4 911b30c4 and q5 2f3d90ad (rea-deliveries/20261231-skeletal-layout-rw17b, "
-  + "manifest e166455c), correcting RW-7 q6: PlayAnim 0x106b2fa0 stores the channel rate F(fps / numFrames * rate) and the last position "
-  + "F(1 - 1/numFrames) as float32 from the float rate argument, and a one-shot played with tween 0 starts at F(0.001); UpdateAnimation 0x106ba890 runs at most 4 rounds; "
-  + "each adds rate * F(dt) to the normalized position at x87 53-bit precision (q4, control word 0x027f) and stores it as float32 "
-  + "(fadd, fstp dword at 0x106baab0), collects every notify of the clip with old < time <= that stored position (fld dword, fcompp; "
-  + "0x106bab70 to 0x106babca), keeps the first AttackShot of that hit list in list order and removes every later AttackShot (0x10307dd3) and "
-  + "every BoneScale (0x10306e83) from it (0x106babd4 to 0x106bac51, disassembled in rea-deliveries/20261230-cast-timing-rw7 q6.json e0a8729d: at most one AttackShot an update, BoneScale dropped), then fires "
-  + "the rest in list order, each moving the position to its time (0x106bacae), so the position ends at the last kept notify in list order and "
-  + "the rest of that update is dropped; a removed notify neither fires nor moves the position; 1366 of the 3759 client clips with notifies list "
-  + "them out of time order (all 19 E:/Lineage2-client/Animations packages read through ue2.read_animation_events), so the one-shot notify window "
-  + "keeps the highest fired time and never moves back with the position; a loop wraps at 1 and carries the rest into the next round only when no notify fired; a one-shot whose stored "
-  + "position is at or past its last position stops there with AnimEnd (0x106bad1f). ActiveTime does not lose the dropped time. Every "
-  + "positionAfter of the ten notify-end-steps.json cases is F(previousPosition + channelRate * F(dt)).";
-const updateAnimationRoundLimit = 4;
+export function nativeChannelRate(playRate: number, durationSeconds: number): number {
+  return Math.fround(Math.fround(playRate) / durationSeconds);
+}
+
+export const nativeClipStartSource = "PlayAnim 0x106b2fa0 (rea-deliveries/20261231-notify-edges-rw19 q2.json be68de4e): the channel rate F(fps / numFrames * rate) "
+  + "and the last position F(1 - 1/numFrames) are stored as float32 from the float rate argument; with tween 0 a loop starts at the float32 0.0001 at "
+  + "0x108c50a4 (stored at 0x106b35c4) and a one-shot at the float32 0.001 at 0x108d7100 (stored at 0x106b3311); a loop PlayAnim of the clip already "
+  + "looping and animating only sets the rate and keeps the position (0x106b3369 to 0x106b33bd).";
+const tweenZeroLoopStartPosition = Math.fround(0.0001);
 const tweenZeroOneShotStartPosition = Math.fround(0.001);
 
-export type NativeClipNotifyHitListRole = "attack-shot" | "bone-scale" | "other";
-
-export interface NativeClipNotify {
-  readonly normalizedTime: number;
-  readonly hitListRole: NativeClipNotifyHitListRole;
-}
-
-interface NotifyStep {
-  readonly position: number;
-  readonly notifyWindow: number;
-  readonly crossedNotify: boolean;
-}
-
-function hitListWithOneAttackShotAndNoBoneScale(crossed: readonly NativeClipNotify[]): readonly NativeClipNotify[] {
-  let attackShotKept = false;
-  return crossed.filter(notify => {
-    if (notify.hitListRole === "bone-scale") return false;
-    if (notify.hitListRole !== "attack-shot") return true;
-    if (attackShotKept) return false;
-    attackShotKept = true;
-    return true;
-  });
-}
-
-function notifyStep(oldPosition: number, channelStep: number, notifies: readonly NativeClipNotify[]): NotifyStep {
-  const storedPosition = Math.fround(oldPosition + channelStep);
-  const hitList = hitListWithOneAttackShotAndNoBoneScale(notifies.filter(notify => oldPosition < notify.normalizedTime && notify.normalizedTime <= storedPosition));
-  if (hitList.length === 0) return { position: storedPosition, notifyWindow: storedPosition, crossedNotify: false };
-  return { position: hitList.at(-1)!.normalizedTime, notifyWindow: Math.max(...hitList.map(notify => notify.normalizedTime)), crossedNotify: true };
+export function tweenZeroStartPosition(mode: "loop" | "once"): number {
+  return mode === "loop" ? tweenZeroLoopStartPosition : tweenZeroOneShotStartPosition;
 }
 
 function startPositionOf(mode: "loop" | "once", tweenSeconds: number): number {
-  return mode === "once" && tweenSeconds === 0 ? tweenZeroOneShotStartPosition : 0;
+  return tweenSeconds === 0 ? tweenZeroStartPosition(mode) : 0;
 }
 
 function requireNonNegativeSeconds(deltaSeconds: number): void {
@@ -203,7 +172,8 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
   const durationSeconds = timing.durationSeconds, endKeyTimeSeconds = oneShotEndKeyTimeSeconds(timing), lastPosition = nativeLastPosition(timing);
   const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target, tweenSeconds > 0));
   const looping = mode === "loop";
-  let position = startPositionOf(mode, tweenSeconds), oneShotNotifyWindow = position, completedLoops = 0, playing = false, tweenRemainingSeconds = tweenSeconds;
+  let position = startPositionOf(mode, tweenSeconds), completedLoops = 0, playing = false, tweenRemainingSeconds = tweenSeconds;
+  let firedNotifiesOfLastAdvance: readonly FiredClipNotify[] = [];
   const completed = () => !looping && tweenRemainingSeconds <= 0 && position >= lastPosition;
   const timeSeconds = () => position * durationSeconds;
   const elapsedSeconds = () => looping ? completedLoops * durationSeconds + timeSeconds() : timeSeconds();
@@ -214,41 +184,25 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
     const seconds = sampleSeconds();
     for (const writer of writers) writeTrackFrame(writer, seconds * writer.framesPerSecond, durationSeconds * writer.framesPerSecond);
   };
-  const advanceLoopRounds = (channelStep: number) => {
-    let remaining = channelStep;
-    for (let round = 0; round < updateAnimationRoundLimit; round += 1) {
-      const step = notifyStep(position, remaining, notifies);
-      position = step.position;
-      if (position < 1) return;
-      completedLoops += 1;
-      if (step.crossedNotify) { position = Math.fround(position - 1); return; }
-      remaining = position - 1; position = 0;
-    }
-  };
-  const advanceOneShot = (channelStep: number) => {
-    const step = notifyStep(position, channelStep, notifies);
-    position = Math.min(step.position, lastPosition);
-    oneShotNotifyWindow = Math.max(oneShotNotifyWindow, step.notifyWindow);
-  };
   group.stop(); apply();
   return {
     durationSeconds,
     get timeSeconds() { return timeSeconds(); },
     get loopCount() { return looping ? completedLoops : 0; },
     get elapsedSeconds() { return elapsedSeconds(); },
-    get notifyElapsedSeconds() { return looping ? elapsedSeconds() : oneShotNotifyWindow * durationSeconds; },
+    get firedNotifiesOfLastAdvance() { return firedNotifiesOfLastAdvance; },
     get looping() { return looping; },
     get completed() { return completed(); },
     get playing() { return playing; },
     play: () => { if (!completed()) playing = true; },
-    restart: () => { position = 0; oneShotNotifyWindow = 0; completedLoops = 0; playing = true; tweenRemainingSeconds = 0; apply(); },
+    restart: () => { position = 0; completedLoops = 0; firedNotifiesOfLastAdvance = []; playing = true; tweenRemainingSeconds = 0; apply(); },
     pause: () => { playing = false; },
     seek(seekSeconds) {
       requireNonNegativeSeconds(seekSeconds);
       const wrappedSeconds = looping ? seekSeconds % durationSeconds : seekSeconds;
       position = looping ? wrappedSeconds / durationSeconds : Math.min(seekSeconds / durationSeconds, lastPosition);
       completedLoops = looping ? Math.round((seekSeconds - wrappedSeconds) / durationSeconds) : 0;
-      oneShotNotifyWindow = position;
+      firedNotifiesOfLastAdvance = [];
       tweenRemainingSeconds = 0;
       if (completed()) playing = false;
       apply();
@@ -264,9 +218,10 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
     advance(deltaSeconds, playRate = 1) {
       requireNonNegativeSeconds(deltaSeconds);
       if (!(Number.isFinite(playRate) && playRate > 0)) throw new Error("Native play rate must be finite and positive.");
-      if (!playing) return;
-      const channelStep = Math.fround(Math.fround(playRate) / durationSeconds) * Math.fround(deltaSeconds);
-      if (looping) advanceLoopRounds(channelStep); else advanceOneShot(channelStep);
+      if (!playing) { firedNotifiesOfLastAdvance = []; return; }
+      const outcome = runUpdateAnimationRounds({ position, completedLoops },
+        { channelRate: nativeChannelRate(playRate, durationSeconds), lastPosition, looping, notifies }, deltaSeconds);
+      position = outcome.position; completedLoops = outcome.completedLoops; firedNotifiesOfLastAdvance = outcome.fired;
       if (completed()) playing = false;
       apply();
     },

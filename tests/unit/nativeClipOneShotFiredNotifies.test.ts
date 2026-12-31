@@ -4,9 +4,8 @@ import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { createNativeClipPlayback, nativeClipNotifyStepSource, type NativeClipPlayback, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
-import { createClipCueCursor } from "../../src/audio/clipCueCursor";
+import { createNativeClipPlayback, type NativeClipPlayback, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import { nativeUpdateAnimationRoundsSource } from "../../src/assets/package/nativeUpdateAnimationRounds";
 import { otherNotifiesAt } from "./support/nativeClipNotifyFixture";
 
 const clipName = "Synthetic_Once";
@@ -22,30 +21,25 @@ function withOnceClip(timing: NativeClipTiming, tweenSeconds: number, notifyNorm
   } finally { scene.dispose(); engine.dispose(); }
 }
 
-function clockOfPlayback(playback: NativeClipPlayback): NativeActorClock {
-  return { clip: clipName, mode: "once", elapsedSeconds: playback.elapsedSeconds, notifyElapsedSeconds: playback.notifyElapsedSeconds,
-    durationSeconds: playback.durationSeconds, playing: playback.playing, completed: playback.completed };
-}
-
-function notifyFiringsUntilCompleted(playback: NativeClipPlayback, notifyTimeSeconds: number, playRate: number) {
-  const cursor = createClipCueCursor(() => [{ timeSeconds: notifyTimeSeconds }]);
-  const firings: { update: number; completed: boolean }[] = [];
-  playback.play(); cursor.passedCues(clockOfPlayback(playback));
+function notifyFiringsUntilCompleted(playback: NativeClipPlayback, playRate: number) {
+  const firings: { update: number; eventOrdinal: number; normalizedTime: number; completed: boolean }[] = [];
+  playback.play();
   for (let update = 1; !playback.completed; update += 1) {
     playback.advance(sixtyFramesPerSecondStepSeconds, playRate);
-    firings.push(...cursor.passedCues(clockOfPlayback(playback)).map(() => ({ update, completed: playback.completed })));
+    firings.push(...playback.firedNotifiesOfLastAdvance.map(fired =>
+      ({ update, eventOrdinal: fired.eventOrdinal, normalizedTime: fired.normalizedTime, completed: playback.completed })));
   }
   return firings;
 }
 
-describe(`one-shot notify window on the position after the notify step (${nativeClipNotifyStepSource})`, () => {
-  it("fires a notify at normalized 1.0 on the final update at play rate 2 in 60 fps steps, where the notify step stops the position on the clip end", () => {
+const firedOrdinals = (playback: NativeClipPlayback) => playback.firedNotifiesOfLastAdvance.map(fired => fired.eventOrdinal);
+
+describe(`one-shot fired notifies at the clip end (${nativeUpdateAnimationRoundsSource})`, () => {
+  it("fires a notify at normalized 1.0 on the final update at play rate 2 in 60 fps steps, then stops the one-shot at its last position with AnimEnd", () => {
     const timing = { durationSeconds: 48 / 50, frameCount: 48 };
     withOnceClip(timing, 0, [1], playback => {
-      const firings = notifyFiringsUntilCompleted(playback, 1 * timing.durationSeconds, 2);
-      expect(firings).toEqual([{ update: 29, completed: true }]);
-      expect(playback.elapsedSeconds).toBeLessThan(timing.durationSeconds);
-      expect(playback.notifyElapsedSeconds).toBe(timing.durationSeconds);
+      expect(notifyFiringsUntilCompleted(playback, 2)).toEqual([{ update: 29, eventOrdinal: 0, normalizedTime: 1, completed: true }]);
+      expect(playback.elapsedSeconds).toBe(Math.fround(1 - 1 / 48) * timing.durationSeconds);
     });
   });
 
@@ -53,30 +47,36 @@ describe(`one-shot notify window on the position after the notify step (${native
     const timing = { durationSeconds: 28 / 15, frameCount: 28 }, lastKeyTime = Math.fround(27 / 28), lastKeyCueSeconds = lastKeyTime * timing.durationSeconds;
     expect(lastKeyCueSeconds).toBe(1.8000000317891438);
     withOnceClip(timing, 0, [lastKeyTime], playback => {
-      const firings = notifyFiringsUntilCompleted(playback, lastKeyCueSeconds, 1);
+      expect(notifyFiringsUntilCompleted(playback, 1)).toEqual([{ update: 108, eventOrdinal: 0, normalizedTime: lastKeyTime, completed: true }]);
       expect(playback.elapsedSeconds).toBe(lastKeyCueSeconds);
-      expect(firings).toEqual([{ update: 108, completed: true }]);
-      expect(playback.notifyElapsedSeconds).toBe(lastKeyCueSeconds);
     });
   });
 
-  it("holds the notify window once a clip without notifies completes, so a later advance fires nothing", () => {
-    const timing = { durationSeconds: 28 / 15, frameCount: 28 };
-    withOnceClip(timing, 0, [], playback => {
+  it("fires nothing on an advance after the one-shot completed, since AnimEnd stops the channel", () => {
+    const timing = { durationSeconds: 28 / 15, frameCount: 28 }, lastKeyTime = Math.fround(27 / 28);
+    withOnceClip(timing, 0, [lastKeyTime], playback => {
       playback.play(); playback.advance(10);
-      const completedWindowSeconds = playback.notifyElapsedSeconds;
-      expect(completedWindowSeconds).toBe(Math.fround(Math.fround(.001) + Math.fround(1 / timing.durationSeconds) * 10) * timing.durationSeconds);
+      expect([playback.completed, firedOrdinals(playback)]).toEqual([true, [0]]);
       playback.play(); playback.advance(1);
-      expect(playback.notifyElapsedSeconds).toBe(completedWindowSeconds);
+      expect([playback.playing, firedOrdinals(playback), playback.elapsedSeconds]).toEqual([false, [], lastKeyTime * timing.durationSeconds]);
     });
   });
 
-  it("moves the notify window to the clamped elapsed on seek and restart, and to the native last position when a seek completes the clip", () => {
+  it("clears the fired list on seek and restart and fires a notify again whenever the position crosses it after one, since the client keeps no record of fired notifies", () => {
     const timing = { durationSeconds: 28 / 15, frameCount: 28 };
-    withOnceClip(timing, 0, [], playback => {
-      playback.seek(.5); expect(playback.notifyElapsedSeconds).toBe(.5);
-      playback.seek(5); expect(playback.notifyElapsedSeconds).toBe(Math.fround(1 - 1 / 28) * timing.durationSeconds);
-      playback.restart(); expect(playback.notifyElapsedSeconds).toBe(0);
+    withOnceClip(timing, 0, [.5], playback => {
+      playback.play(); playback.advance(1);
+      expect(firedOrdinals(playback)).toEqual([0]);
+      playback.seek(.5);
+      expect([playback.elapsedSeconds, firedOrdinals(playback)]).toEqual([.5, []]);
+      playback.advance(.5);
+      expect(firedOrdinals(playback)).toEqual([0]);
+      playback.seek(5);
+      expect([playback.elapsedSeconds, playback.completed, firedOrdinals(playback)]).toEqual([Math.fround(1 - 1 / 28) * timing.durationSeconds, true, []]);
+      playback.restart();
+      expect([playback.elapsedSeconds, firedOrdinals(playback)]).toEqual([0, []]);
+      playback.advance(1);
+      expect(firedOrdinals(playback)).toEqual([0]);
     });
   });
 

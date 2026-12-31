@@ -23,6 +23,7 @@ describe("NPC attacker AttackItem sounds on a supplied attack", () => {
   it("plays an NPC attacker's AttackItem from its npcgrp attack list at row volume 250 and radius 50 at the attacker, with no chance draw", () => {
     const scene = combatScene({ npcAttacker: true, draws: [0], locations: new Map([["local-player", [0, 1, 0]]]), listener: [0, 1, 0] });
     scene.attack(0x80);
+    scene.advanceTo(.4);
     scene.advanceTo(.45);
     expect(scene.records().map(([role, outcome]) => [role, outcome])).toEqual([["attackVoice", "skipped"], ["attackItem", "played"], ["miss", "skipped"]]);
     const attackItem = scene.combat.inspection().recent.find(record => record.role === "attackItem")!;
@@ -38,6 +39,7 @@ describe("NPC attacker AttackItem sounds on a supplied attack", () => {
     const scene = combatScene({ npcAttacker: true, attackerBundle: greaterMusverenBundle, draws: [7],
       fighter: { kind: "monster", npcId: greaterMusverenNpcId } });
     scene.attack(0x80);
+    scene.advanceTo(.4);
     scene.advanceTo(.45);
     expect(scene.records()).toEqual([["attackVoice", "skipped", "attack-voice-npc-attacker-rejected"],
       ["attackItem", "skipped", "npc-attack-item-list-empty: npcgrp.attack_sound1[1/1] names no sound, so the getter returns null"],
@@ -53,6 +55,7 @@ describe("NPC attacker AttackItem sounds on a supplied attack", () => {
       attackItem: soundSet("gremlin", "npcgrp", "attack_sound1", ["MonSound.gremlin_atk_1"], 1) }, new Map(), gremlinRowNumbers);
     const scene = combatScene({ npcAttacker: true, attackerBundle: withEmptyName, draws: [3] });
     scene.attack(0x80);
+    scene.advanceTo(.4);
     scene.advanceTo(.45);
     expect(scene.records()[1]).toEqual(["attackItem", "skipped", "npc-attack-item-name-none: npcgrp.attack_sound1[2/2] names no sound, so the getter returns null"]);
     expect(scene.voices).toEqual([]);
@@ -69,6 +72,7 @@ describe("NPC attacker AttackItem sounds on a supplied attack", () => {
   it("takes the weapon step first for an NPC attacker, so a hand item whose weapon type is unread lists the AttackItem with no draw and no npcgrp pick", () => {
     const scene = combatScene({ npcAttacker: true, fighter: { equipment: { "body-part:7": 2369 } } });
     scene.attack(0x80);
+    scene.advanceTo(.4);
     scene.advanceTo(.45);
     expect(scene.records()[1]).toEqual(["attackItem", "listed", "attack-item-weapon-type-unread:2369"]);
     expect(scene.voices).toEqual([]);
@@ -78,6 +82,7 @@ describe("NPC attacker AttackItem sounds on a supplied attack", () => {
     const scene = combatScene({ npcAttacker: true, draws: [0] });
     scene.pawnSounds.started("local-player", "MonSound.gremlin_atk_1", "spawned-actor-combat:local-player", 5);
     scene.attack(0x80);
+    scene.advanceTo(.4);
     scene.advanceTo(.45);
     expect(scene.records()[1]).toEqual(["attackItem", "skipped", "npcgrp.attack_sound1[1/1] IsPlaying: MonSound.gremlin_atk_1 still playing on local-player"]);
     expect(scene.voices).toEqual([]);

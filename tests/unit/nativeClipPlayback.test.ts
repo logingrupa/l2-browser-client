@@ -5,8 +5,8 @@ import { AnimationKeyInterpolation } from "@babylonjs/core/Animations/animationK
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { createNativeClipPlayback, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
-import { nativeSoundEventsBetween, type NativeSoundEvent } from "../../src/assets/package/nativeEventAudio";
+import { createNativeClipPlayback, tweenZeroStartPosition, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import { otherNotifiesAt } from "./support/nativeClipNotifyFixture";
 
 function withGroup(name: string, body: (group: AnimationGroup) => void): void {
   const engine = new NullEngine(), scene = new Scene(engine), group = new AnimationGroup(name, scene);
@@ -142,7 +142,9 @@ describe("native UE2 animation playback", () => {
     const animation = new Animation("Position", "position", 60, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: 90, value: new Vector3(6, 0, 0) }]);
     const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
-    const playback = createNativeClipPlayback(group, twoSecondClipTiming); playback.play(); playback.advance(1.75);
+    const playback = createNativeClipPlayback(group, twoSecondClipTiming);
+    expect(playback.timeSeconds).toBe(tweenZeroStartPosition("loop") * twoSecondClipTiming.durationSeconds);
+    playback.seek(0); playback.play(); playback.advance(1.75);
     expect(target.position.x).toBeCloseTo(3); expect(playback.loopCount).toBe(0);
     playback.pause(); playback.advance(10); expect(playback.timeSeconds).toBe(1.75);
     playback.play(); playback.advance(.25); expect(playback.timeSeconds).toBe(0); expect(playback.loopCount).toBe(1); expect(target.position.x).toBe(0);
@@ -169,29 +171,30 @@ describe("native UE2 animation playback", () => {
     expect(() => playback.seek(Number.NaN)).toThrow(); expect(() => playback.advance(-1)).toThrow();
   }));
 
-  function lastKeyClipAdvancedInQuarterSeconds(group: AnimationGroup, mode: "loop" | "once") {
+  function lastKeyClipAdvancedInQuarterSeconds(group: AnimationGroup, mode: "loop" | "once", notifyNormalizedTimes: readonly number[] = []) {
     const animation = new Animation("Position", "position", 60, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: new Vector3(0, 0, 0) }, { frame: 90, value: new Vector3(6, 0, 0) }]);
     const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
-    const playback = createNativeClipPlayback(group, twoSecondClipTiming, mode), steps: { previous: number; elapsed: number; timeSeconds: number; x: number }[] = [];
+    const playback = createNativeClipPlayback(group, twoSecondClipTiming, mode, 0, otherNotifiesAt(notifyNormalizedTimes));
+    const steps: { previous: number; elapsed: number; timeSeconds: number; x: number; fired: readonly { eventOrdinal: number; elapsedSeconds: number }[] }[] = [];
     playback.play();
     for (let step = 0; step < 16; step++) {
       const previous = playback.elapsedSeconds;
       playback.advance(.25);
-      steps.push({ previous, elapsed: playback.elapsedSeconds, timeSeconds: playback.timeSeconds, x: target.position.x });
+      const fired = playback.firedNotifiesOfLastAdvance.map(firedNotify =>
+        ({ eventOrdinal: firedNotify.eventOrdinal, elapsedSeconds: (firedNotify.completedLoops + firedNotify.normalizedTime) * twoSecondClipTiming.durationSeconds }));
+      steps.push({ previous, elapsed: playback.elapsedSeconds, timeSeconds: playback.timeSeconds, x: target.position.x, fired });
     }
     return steps;
   }
 
-  it("crosses loop events at the wrap, the clip end and the last key in source order on the playback clock", () => withGroup("loop", (group) => {
-    const events: NativeSoundEvent[] = [["start", 0], ["last-key", 1.5], ["clip-end", 2]].map(([sound, timeSeconds]) =>
-      ({ clip: "fixture", timeSeconds: timeSeconds as number, sound: sound as string, resolvedFile: `${sound}.wav` }));
-    const steps = lastKeyClipAdvancedInQuarterSeconds(group, "loop");
-    const crossings = steps.flatMap(({ previous, elapsed }, index) => nativeSoundEventsBetween(events, "fixture", previous, elapsed, 2, index === 0)
-      .map(occurrence => [occurrence.event.sound, occurrence.elapsedSeconds]));
-    expect(crossings).toEqual([["start", 0], ["last-key", 1.5], ["start", 2], ["clip-end", 2], ["last-key", 3.5], ["start", 4], ["clip-end", 4]]);
+  it("fires loop notifies at the last key and the clip end on each pass but never one at exactly 0, and a clip-end notify ends its update at 0 (RW-19 q1)", () => withGroup("loop", (group) => {
+    const notifySounds = ["start", "last-key", "clip-end"];
+    const steps = lastKeyClipAdvancedInQuarterSeconds(group, "loop", [0, .75, 1]);
+    const crossings = steps.flatMap(step => step.fired.map(fired => [notifySounds[fired.eventOrdinal], fired.elapsedSeconds]));
+    expect(crossings).toEqual([["last-key", 1.5], ["clip-end", 2], ["last-key", 3.5], ["clip-end", 4]]);
     expect(steps.filter(step => step.timeSeconds === 1.5).map(step => step.x)).toEqual([6, 6]);
-    expect(steps.at(-1)).toEqual({ previous: 3.75, elapsed: 4, timeSeconds: 0, x: 0 });
+    expect(steps.at(-1)).toEqual({ previous: 3.75, elapsed: 4, timeSeconds: 0, x: 0, fired: [{ eventOrdinal: 2, elapsedSeconds: 4 }] });
   }));
 
   it("starts a tween 0 one-shot at F(0.001), steps its float32 position and stops at its last key, position 1 - 1/numFrames, holding that pose (RW-17b q3, q5)", () => withGroup("once", (group) => {

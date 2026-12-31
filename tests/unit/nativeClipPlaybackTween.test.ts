@@ -4,7 +4,7 @@ import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { createNativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
+import { createNativeClipPlayback, nativeClipStartSource, tweenZeroStartPosition } from "../../src/assets/package/nativeClipPlayback";
 
 const drawBlendSource = "rea-deliveries/20261230-cast-timing-rw7 draw-blend.jsonl sha256 99f2a514e20d2122dd0195144827903d7621747b5dc4d46b9df06d9f9a32b19d";
 const typeOneSliceTweenSeconds = 0.20000000298023224;
@@ -69,11 +69,17 @@ describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, 
     expect(playback.advanceTween(.05)).toBe(.05);
   }));
 
-  it("cuts to frame 0 without a blend at tween 0, the tween of every later slice (q5, q10)", () => withClip((group, bone, frameZero) => {
-    const playback = createNativeClipPlayback(group, typeOneSliceClipTiming, "loop", 0);
-    playback.play();
-    expect(bone.position.asArray()).toEqual(frameZero.position.asArray());
-    expect(bone.rotationQuaternion.asArray()).toEqual(frameZero.rotation.asArray());
+  it(`cuts without a blend at tween 0, the tween of every later slice, to the loop start position F(0.0001) (q5, q10, ${nativeClipStartSource})`, () => withClip((group, bone, frameZero) => {
+    const startPosition = tweenZeroStartPosition("loop"), drawnPoses = [bone.rotationQuaternion.clone(), Quaternion.RotationAxis(new Vector3(0, 0, 1), 2.1)];
+    const posesAtTheStart = drawnPoses.map(drawnRotation => {
+      bone.rotationQuaternion.copyFrom(drawnRotation); bone.position.set(-7, 3, 9);
+      const playback = createNativeClipPlayback(group, typeOneSliceClipTiming, "loop", 0);
+      playback.play();
+      expect(playback.timeSeconds).toBe(startPosition * typeOneSliceClipTiming.durationSeconds);
+      return { position: bone.position.asArray(), rotation: bone.rotationQuaternion.asArray() };
+    });
+    expect(posesAtTheStart[1]).toEqual(posesAtTheStart[0]);
+    expectComponentsClose(posesAtTheStart[0]!.position, Vector3.Lerp(frameZero.position, new Vector3(4, 4, 4), startPosition * 47 / 46).asArray());
   }));
 
   it("tweens a one-frame one-shot clip into frame 0 before it completes, since its last position is 0 (RW-7 q5, q6)", () => withClip((group, bone, frameZero) => {

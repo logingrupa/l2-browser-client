@@ -1,4 +1,4 @@
-import type { NativeClipNotify, NativeClipNotifyHitListRole } from "../package/nativeClipPlayback";
+import type { NativeClipNotify, NativeClipNotifyHitListRole } from "../package/nativeUpdateAnimationRounds";
 import { attackShotNotifyType, boneScaleNotifyType } from "./nativeClipNotifies";
 
 export interface ActorClipEvent {
@@ -98,5 +98,6 @@ function hitListRoleOfEvent(event: ActorClipEvent): NativeClipNotifyHitListRole 
 }
 
 export function nativeClipNotifiesOfClip(events: readonly ActorClipEvent[], clip: string): readonly NativeClipNotify[] {
-  return events.filter(event => event.clip === clip).map(event => ({ normalizedTime: event.normalizedTime, hitListRole: hitListRoleOfEvent(event) }));
+  return events.filter(event => event.clip === clip)
+    .map(event => ({ normalizedTime: event.normalizedTime, hitListRole: hitListRoleOfEvent(event), eventOrdinal: event.ordinal }));
 }

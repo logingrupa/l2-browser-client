@@ -29,7 +29,7 @@ function fixture() {
   hand.parent = rig;
   let valid = true;
   const state: NativeInitEffectFrame = { anchor: { root: hand, isValid: () => valid }, sequence: 0, action: null,
-    animation: "idle", alive: true, clock: { clip: "Wait", mode: "loop", elapsedSeconds: 0, notifyElapsedSeconds: 0,
+    animation: "idle", alive: true, clock: { clip: "Wait", mode: "loop", elapsedSeconds: 0, updateSerial: 0, firedNotifies: [],
       durationSeconds: 1, playing: true, completed: false } };
   const bundle: EffectBundle = { manifest: structuredClone(servedPowerStrikeBundle.manifest), manifestSha256: servedPowerStrikeBundle.manifestSha256,
     readResource: vi.fn(async () => { throw new Error("manager must not read resources directly"); }) };
@@ -48,8 +48,10 @@ function fixture() {
   const prepare = vi.fn<typeof loadEmitterActorPlayback>(async () => prepared());
   const preview = createNativeEffectInitPreview(scene, bundle, CLIP, () => state, lifetime.signal, prepare);
   releases.push(preview.dispose);
+  let lastUpdateSerial = 0;
   function clock(seconds: number, changes: Partial<NativeActorClock> = {}) {
-    state.clock = { clip: CLIP, mode: "once", elapsedSeconds: seconds, notifyElapsedSeconds: seconds, durationSeconds: DURATION,
+    lastUpdateSerial += 1;
+    state.clock = { clip: CLIP, mode: "once", elapsedSeconds: seconds, updateSerial: lastUpdateSerial, firedNotifies: [], durationSeconds: DURATION,
       playing: true, completed: false, ...changes };
   }
   function start(seconds = 0) { state.sequence++; state.action = "special-attack"; state.animation = "attack"; clock(seconds); preview.update(); }

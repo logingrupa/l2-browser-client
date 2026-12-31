@@ -1,7 +1,7 @@
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { actorSoundsCatalogKey, describeNativeCatalogLookup, type NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
-import { createClipCueCursor } from "./clipCueCursor";
+import { createFiredNotifyCueReader } from "./firedNotifyCueReader";
 import { generatedActorSoundBundlePrefix } from "./generatedActorSoundBundlePrefix";
 import { groupLessReferenceAgreesWithAdmittedExport, loadNativeCombatAudio, type NativeCombatAudioBundle } from "./loadNativeCombatAudio";
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
@@ -12,6 +12,7 @@ export type SpawnedActorSoundsOutcome =
   | { readonly bundle: null; readonly reason: string };
 
 export interface SpawnedActorBoundNotify {
+  readonly eventOrdinal: number;
   readonly clip: string;
   readonly notify: string | null;
   readonly sound: string;
@@ -71,7 +72,7 @@ function soundCoverage(bundle: NativeCombatAudioBundle, clipEvents: readonly Act
     const sound = event.sound;
     const notify = { clip: event.clip, notify: event.notifyObject, sound, timeSeconds: event.timeSeconds };
     const matches = [...objectsByKey].filter(([, object]) => groupLessReferenceAgreesWithAdmittedExport(sound, object));
-    if (matches.length === 1) bound.push({ ...notify, object: matches[0]![1], key: matches[0]![0] });
+    if (matches.length === 1) bound.push({ ...notify, eventOrdinal: event.ordinal, object: matches[0]![1], key: matches[0]![0] });
     else unbound.push({ ...notify, reason: matches.length ? "notify-sound-matches-several-bundle-sounds" : "notify-sound-has-no-bundle-slot" });
   }
   return { bundleId: bundle.id, bound, unbound };
@@ -94,22 +95,21 @@ export function bindSpawnedActorSoundCues(options: SpawnedActorSoundCueOptions):
     cuesByClip.set(cue.clip, [...cuesByClip.get(cue.clip) ?? [], cue]);
   }
   for (const [key, bytes] of boundBytesByKey) mixer.register(key, bytes);
-  const cursor = createClipCueCursor(clip => cuesByClip.get(clip) ?? []);
+  const reader = createFiredNotifyCueReader(clip => cuesByClip.get(clip) ?? [], clipClock());
   let released = false;
-  const play = (cue: SpawnedActorBoundNotify, offsetSeconds: number) => {
-    const playback = mixer.play(cue.key, owner, offsetSeconds);
+  const play = (cue: SpawnedActorBoundNotify) => {
+    const playback = mixer.play(cue.key, owner);
     if (playback) pawnSounds.started(entityId, cue.object, owner, playback.contextTime + playback.durationSeconds - playback.offsetSeconds);
   };
   return {
     coverage,
     update() {
       if (released) return;
-      for (const passed of cursor.passedCues(clipClock())) play(passed.cue, passed.offsetSeconds);
+      for (const fired of reader.firedCues(clipClock())) play(fired.cue);
     },
     dispose() {
       if (released) return;
       released = true;
-      cursor.reset();
       mixer.stopOwner(owner);
       pawnSounds.release(owner);
       for (const key of boundBytesByKey.keys()) mixer.release(key);

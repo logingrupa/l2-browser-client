@@ -1,7 +1,5 @@
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActorClock } from "../assets/native/NativeActor";
-import { nativeSoundEventsBetween, type NativeSoundEvent } from "../assets/package/nativeEventAudio";
-import { firstLoopPassAfter, lastLoopPassAtOrBefore } from "../assets/package/clipLoopPasses";
 import type { NativeActionCuePlayer } from "./nativeActionCuePreview";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt, WorldAudioVector } from "./WorldAudioMixer";
 import { nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
@@ -64,7 +62,7 @@ export interface NativeFootstepContextSummary {
   readonly bodyVolume: string | null;
 }
 export type NativeFootstepDispatchReason =
-  | "played" | "disabled" | "actor-paused" | "native-silent" | "context-unresolved" | "unresolved-selection" | NativeFootstepPlayReason;
+  | "played" | "disabled" | "native-silent" | "context-unresolved" | "unresolved-selection" | NativeFootstepPlayReason;
 export interface NativeFootstepDispatch {
   readonly owner: string;
   readonly playbackOwner: string;
@@ -79,7 +77,6 @@ export interface NativeFootstepDispatch {
   readonly sourceTimeSeconds: number;
   readonly occurrenceTimeSeconds: number;
   readonly observedTimeSeconds: number;
-  readonly offsetSeconds: number;
   readonly mode: NativeFootstepMode;
   readonly branch: FootstepNotifyBranch | null;
   readonly random: { readonly value: number; readonly source: string } | null;
@@ -104,8 +101,6 @@ export interface NativeFootstepInspection {
   stepSounds: { manifest: string | null; sounds: number; placements: number };
   played: number;
   dropped: number;
-  skippedByCatchup: number;
-  skippedClockGap: number;
   invalidClocks: number;
   activeOwners: number;
   recent: readonly NativeFootstepDispatch[];
@@ -139,8 +134,7 @@ export interface NativeFootstepPreviewOptions {
 }
 
 type Mixer = Pick<WorldAudioMixer, "play" | "startVoice" | "stopOwner">;
-interface TimingEvent extends NativeSoundEvent { source: NativeFootstepEvent }
-interface Definition extends NativeFootstepDefinition { timeline: readonly TimingEvent[] }
+type Definition = NativeFootstepDefinition;
 interface PlayRequest {
   readonly layer: FootstepNotifyPlay["layer"];
   readonly name: string;
@@ -166,15 +160,6 @@ const appRandRange = 0x1_0000_0000;
 const nonempty = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 1024;
 const object = (value: unknown): boolean => value !== null && typeof value === "object" && !Array.isArray(value);
 function requireValue(condition: unknown, message: string): asserts condition { if (!condition) throw new TypeError(`Native footstep preview: ${message}`); }
-
-function crossingCount(events: readonly TimingEvent[], previous: number, elapsed: number, duration: number, includeStart: boolean): number {
-  let count = 0;
-  for (const event of events) {
-    const first = Math.max(0, firstLoopPassAfter(event.timeSeconds, duration, previous, includeStart));
-    count += Math.max(0, lastLoopPassAtOrBefore(event.timeSeconds, duration, elapsed) - first + 1);
-  }
-  return count;
-}
 
 function libraryClips(library: StepSoundLibrary): StepSoundClip[] {
   return [...[...library.surfaces.values()].flatMap(surface => [...surface.walk, ...surface.run]), ...library.boots,
@@ -206,8 +191,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
       ordinals.add(event.ordinal);
       return { ordinal: event.ordinal, notify: event.notify, timeSeconds: event.timeSeconds, notifyRow: admitFootstepNotifyRow(event.notifyRow, `${event.notify} on ${input.clip}`) };
     });
-    const timeline: TimingEvent[] = events.map(source => ({ source, clip: input.clip, timeSeconds: source.timeSeconds, sound: "", resolvedFile: "" }));
-    clips.set(input.clip, { asset: input.asset, clip: input.clip, durationSeconds: input.durationSeconds, gait: input.gait, events, timeline });
+    clips.set(input.clip, { asset: input.asset, clip: input.clip, durationSeconds: input.durationSeconds, gait: input.gait, events });
     byAsset.set(input.asset, clips); available += events.length;
   }
   const library = options.stepSounds ?? null, random = options.random ?? createFootstepRandom();
@@ -219,7 +203,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
   requireValue(options.initialSelection === undefined || validSelection(options.initialSelection), "invalid initial selection");
   let chosen: NativeFootstepSurfaceSelection = options.initialSelection ? { ...options.initialSelection } : { mode: "off", surface: "Default", variation: "random" };
   let bootsLayer = false, disposed = false, nextOwner = 0;
-  let played = 0, dropped = 0, skippedByCatchup = 0, skippedClockGap = 0, invalidClocks = 0;
+  let played = 0, dropped = 0, invalidClocks = 0;
   const stopAll = () => { for (const owner of owners.values()) mixer.stopOwner(owner); };
   const apply = (next: NativeFootstepSurfaceSelection) => {
     if (chosen.mode === next.mode && chosen.surface === next.surface && chosen.variation === next.variation) return;
@@ -248,7 +232,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     ];
     return { ...silentSelection, surface: chosen.surface, variationIndex: picked?.index ?? null, requests, silentReason: "unresolved-selection" };
   };
-  const start = (request: PlayRequest, owner: string, entityId: string, offset: number): NativeFootstepPlayDispatch => {
+  const start = (request: PlayRequest, owner: string, entityId: string): NativeFootstepPlayDispatch => {
     const dispatched = (reason: NativeFootstepPlayReason, playback: WorldAudioPlaybackReceipt | null = null, spatial: NativeFootstepSpatialDispatch | null = null) =>
       ({ layer: request.layer, name: request.name, key: request.key, gain: request.gain, radius: request.radius, accepted: playback !== null, reason, playback, spatial });
     if (request.key === null) return dispatched(request.layer === "explicit" ? "explicit-sound-not-served" : "bank-not-served");
@@ -258,8 +242,8 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
       ? { position, distanceUnits: Math.hypot(position[0] - listener[0], position[1] - listener[1], position[2] - listener[2]) * spatialOptions.sourceUnitsPerMetre } : null;
     const gain = nativePlaySoundGain(request.volumeByte, request.radius, spatial?.distanceUnits ?? null).gain;
     const voice = gain > 0
-      ? mixer.startVoice(request.key, { bus: "effects", owner, gain, offsetSeconds: offset, ...(spatial ? { position: spatial.position } : {}) }) : null;
-    const playback = voice ? { id: voice.id, key: request.key, owner, contextTime: voice.startedAt, offsetSeconds: offset, durationSeconds: voice.durationSeconds } : null;
+      ? mixer.startVoice(request.key, { bus: "effects", owner, gain, ...(spatial ? { position: spatial.position } : {}) }) : null;
+    const playback = voice ? { id: voice.id, key: request.key, owner, contextTime: voice.startedAt, offsetSeconds: 0, durationSeconds: voice.durationSeconds } : null;
     return dispatched(playback ? "played" : "mixer-rejected", playback,
       spatial ? { gain, distanceUnits: spatial.distanceUnits, position: copyVector(spatial.position) } : null);
   };
@@ -267,61 +251,47 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     bindActor(entityId, asset) {
       requireValue(nonempty(entityId), "invalid actor owner");
       const clips = byAsset.get(asset), owner = `native-footstep:${++nextOwner}:${entityId}`;
-      let selected: Definition | undefined, released = disposed, active = false, cursor = 0, includeStart = false, generation = 0;
+      let selected: Definition | undefined, released = disposed, active = false, generation = 0, readUpdateSerial: number | null = null;
       const valid = (clock: NativeActorClock): boolean => {
         if (!selected || clock.clip !== selected.clip || clock.mode !== "loop" || clock.durationSeconds !== selected.durationSeconds ||
           !Number.isFinite(clock.elapsedSeconds) || clock.elapsedSeconds < 0 || typeof clock.playing !== "boolean" || clock.completed !== false) return false;
         const loops = Math.floor(clock.elapsedSeconds / selected.durationSeconds);
         return Number.isSafeInteger(loops) && loops >= 0 && loops <= Math.floor(Number.MAX_SAFE_INTEGER / Math.max(4, selected.events.length * 2));
       };
-      const invalidate = () => { active = false; includeStart = false; invalidClocks++; mixer.stopOwner(owner); };
+      const invalidate = () => { active = false; invalidClocks++; mixer.stopOwner(owner); };
       const player: NativeActionCuePlayer = {
         start(clock) {
           if (released) return;
           mixer.stopOwner(owner); generation++;
           selected = typeof clock.clip === "string" ? clips?.get(clock.clip) : undefined;
-          active = false; includeStart = false;
+          active = false; readUpdateSerial = clock.updateSerial;
           if (!selected) return;
           if (!valid(clock)) { invalidClocks++; return; }
-          cursor = clock.elapsedSeconds; active = true; includeStart = cursor === 0 && clock.playing;
+          active = true;
         },
         advance(previous, current) {
           if (released || !active || !selected) return;
-          if (!valid(previous) || !valid(current) || current.elapsedSeconds < previous.elapsedSeconds || current.elapsedSeconds < cursor) {
-            invalidate(); return;
-          }
-          const paused = !previous.playing || !current.playing;
-          if (paused) mixer.stopOwner(owner);
-          if (current.elapsedSeconds === cursor) {
-            if (paused) includeStart = false;
-            return;
-          }
-          const startTime = Math.max(cursor, previous.elapsedSeconds), end = current.elapsedSeconds;
-          if (previous.elapsedSeconds > cursor) {
-            const missed = crossingCount(selected.timeline, cursor, previous.elapsedSeconds, selected.durationSeconds, includeStart);
-            dropped += missed; skippedClockGap += missed; includeStart = false;
-          }
-          const initial = includeStart && startTime === 0;
-          const occurrences = nativeSoundEventsBetween(selected.timeline, selected.clip, startTime, end, selected.durationSeconds, initial);
-          const omitted = Math.max(0, crossingCount(selected.timeline, startTime, end, selected.durationSeconds, initial) - occurrences.length);
-          dropped += omitted; skippedByCatchup += omitted;
-          cursor = end; includeStart = false;
-          for (const occurrence of occurrences) {
-            const event = (occurrence.event as TimingEvent).source;
-            const stateGait = options.gait?.(entityId) ?? null, gait = stateGait ?? selected.gait;
-            const offset = end - occurrence.elapsedSeconds;
+          if (!valid(previous) || !valid(current) || current.elapsedSeconds < previous.elapsedSeconds) { invalidate(); return; }
+          if (!current.playing) mixer.stopOwner(owner);
+          if (current.updateSerial === readUpdateSerial) return;
+          readUpdateSerial = current.updateSerial;
+          const definition = selected;
+          const firedEvents = current.firedNotifies.filter(fired => fired.clip === definition.clip)
+            .flatMap(fired => definition.events.filter(event => event.ordinal === fired.eventOrdinal).map(event => ({ event, fired })));
+          for (const { event, fired } of firedEvents) {
+            const stateGait = options.gait?.(entityId) ?? null, gait = stateGait ?? definition.gait;
             const explicitSound = event.notifyRow.sound;
-            const selection = paused || chosen.mode === "off" ? silentSelection : explicitSound !== null ? selectExplicit(event, explicitSound)
+            const selection = chosen.mode === "off" ? silentSelection : explicitSound !== null ? selectExplicit(event, explicitSound)
               : chosen.mode === "auto" ? selectAuto(entityId, event, gait) : selectManual(event, gait);
-            const plays = selection.requests.map(request => start(request, owner, entityId, offset));
+            const plays = selection.requests.map(request => start(request, owner, entityId));
             const accepted = plays.some(play => play.accepted);
             if (accepted) played++; else dropped++;
-            const reason: NativeFootstepDispatchReason = chosen.mode === "off" ? "disabled" : paused ? "actor-paused" : accepted ? "played" :
+            const reason: NativeFootstepDispatchReason = chosen.mode === "off" ? "disabled" : accepted ? "played" :
               plays.length === 0 ? selection.silentReason : plays.at(-1)!.reason;
-            recent.push({ owner: entityId, playbackOwner: owner, generation, assetId: asset.manifest.id, clip: selected.clip,
-              gait, gaitSource: stateGait ? "movement-state" : "clip", clipGait: selected.gait,
+            recent.push({ owner: entityId, playbackOwner: owner, generation, assetId: asset.manifest.id, clip: definition.clip,
+              gait, gaitSource: stateGait ? "movement-state" : "clip", clipGait: definition.gait,
               ordinal: event.ordinal, notify: event.notify, sourceTimeSeconds: event.timeSeconds,
-              occurrenceTimeSeconds: occurrence.elapsedSeconds, observedTimeSeconds: end, offsetSeconds: offset,
+              occurrenceTimeSeconds: fired.elapsedSeconds, observedTimeSeconds: current.elapsedSeconds,
               mode: chosen.mode, branch: selection.branch, random: selection.random, context: selection.context, gaps: selection.gaps,
               surface: selection.surface, variationIndex: selection.variationIndex, plays, accepted, reason });
             if (recent.length > maximumRecentDispatches) recent.shift();
@@ -329,7 +299,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
         },
         dispose() {
           if (released) return;
-          released = true; active = false; includeStart = false; mixer.stopOwner(owner); owners.delete(player);
+          released = true; active = false; mixer.stopOwner(owner); owners.delete(player);
         },
       };
       if (!released) owners.set(player, owner);
@@ -356,7 +326,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
       playback: { attenuation: footstepAttenuationLabel,
         listener: options.spatial ? "local pawn Location (native start distance; the native OpenAL listener and per-update gain follow the camera)" : "non-spatial" },
       stepSounds: { manifest: library?.manifestSha256 ?? null, sounds: library?.soundCount ?? 0, placements: library?.placements.size ?? 0 },
-      played, dropped, skippedByCatchup, skippedClockGap, invalidClocks, activeOwners: owners.size, disposed,
+      played, dropped, invalidClocks, activeOwners: owners.size, disposed,
       recent: recent.map(copyDispatch) }),
     dispose() {
       if (disposed) return;

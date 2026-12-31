@@ -1,42 +1,68 @@
 import { describe, expect, it } from "vitest";
-import { createNativeEventAudio, nativeSoundEventsBetween, type NativeSoundEvent } from "../../src/assets/package/nativeEventAudio";
+import { createNativeEventAudio } from "../../src/assets/package/nativeEventAudio";
+import type { FiredClipNotify } from "../../src/assets/package/nativeUpdateAnimationRounds";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 
-const events: NativeSoundEvent[] = [
-  { clip: "Run_Hand_MFighter", timeSeconds: 0, sound: "ChrSound.start", resolvedFile: "audio/start.wav" },
-  { clip: "Run_Hand_MFighter", timeSeconds: .5, sound: "ChrSound.breath", resolvedFile: "audio/breath.wav" },
-  { clip: "Run_Hand_MFighter", timeSeconds: 1, sound: "ChrSound.end", resolvedFile: "audio/end.wav" },
+const runClip = "Run_Hand_MFighter";
+const manifestEvents = [
+  { clip: runClip, timeSeconds: .5, sound: "ChrSound.breath", resolvedFile: "audio/breath.wav" },
+  { clip: runClip, timeSeconds: .5, sound: "ChrSound.step", resolvedFile: "audio/step.wav" },
+  { clip: runClip, timeSeconds: .8, sound: "ChrSound.missing", resolvedFile: "missing.wav" },
 ];
+const servedFiles = new Map([["audio/breath.wav", new Uint8Array([1, 2, 3])], ["audio/step.wav", new Uint8Array([1, 2, 3])]]);
+
+function firedNotifyOfOrdinal(eventOrdinal: number, normalizedTime: number): FiredClipNotify {
+  return { notifyIndex: eventOrdinal, eventOrdinal, normalizedTime, completedLoops: 0 };
+}
+
+function recordingAudioContext() {
+  const startArguments: unknown[][] = [];
+  const counts = { created: 0, stopped: 0, disconnected: 0, closed: 0, decoded: 0 };
+  const createBufferSource = () => ({ buffer: null, onended: null, connect() {}, start(...values: unknown[]) { startArguments.push(values); },
+    stop() { counts.stopped++; }, disconnect() { counts.disconnected++; } });
+  const context = { state: "running", currentTime: 3, destination: {}, resume: async () => {}, close: async () => { counts.closed++; },
+    decodeAudioData: async (bytes: ArrayBuffer) => { expect(new Uint8Array(bytes)).toEqual(new Uint8Array([1, 2, 3])); counts.decoded++; return { duration: 2 }; },
+    createBufferSource };
+  return { startArguments, counts, makeContext: () => { counts.created++; return context as unknown as AudioContext; } };
+}
+
+const servedAsset = { manifest: { animationEvents: manifestEvents, files: [{ path: "audio/breath.wav", mime: "audio/wav" }, { path: "audio/step.wav", mime: "audio/wav" }] },
+  files: servedFiles } as unknown as AssetPackage;
+
 describe("native notification audio", () => {
-  it("keeps zero, end, repeated, and same-time events distinct without retriggering a boundary", () => {
-    expect(nativeSoundEventsBetween(events, events[0]!.clip, 0, .6, 1, true).map(row => row.elapsedSeconds)).toEqual([0, .5]);
-    const crossed = nativeSoundEventsBetween(events, events[0]!.clip, .6, 1, 1);
-    expect(crossed.map(row => row.event.sound)).toEqual(["ChrSound.start", "ChrSound.end"]);
-    expect(nativeSoundEventsBetween(events, events[0]!.clip, 1, 1.1, 1)).toEqual([]);
-    expect(nativeSoundEventsBetween(events, "Other", 0, 1, 1, true)).toEqual([]);
-    expect(() => nativeSoundEventsBetween(events, "Run", 0, Infinity, 1)).toThrow("clock");
+  it("plays exactly the notifies UpdateAnimation fired, by manifest event ordinal, at the update with no catch-up offset", async () => {
+    const context = recordingAudioContext();
+    const audio = createNativeEventAudio(servedAsset, context.makeContext);
+    expect(audio.inspection().available).toBe(2);
+    await audio.setEnabled(true);
+    audio.fire(runClip, [firedNotifyOfOrdinal(1, .5), firedNotifyOfOrdinal(0, .5)]);
+    expect(audio.inspection().played).toBe(2);
+    expect(context.startArguments).toEqual([[3], [3]]);
+    audio.fire(runClip, []);
+    audio.fire("Other", [firedNotifyOfOrdinal(0, .5)]);
+    audio.fire(runClip, [firedNotifyOfOrdinal(2, .8)]);
+    expect(audio.inspection().played).toBe(2);
   });
-  it("bounds catch-up work after long suspension", () => {
-    const crossed = nativeSoundEventsBetween(events, events[0]!.clip, 0, 1000000, 1, true);
-    expect(crossed.length).toBeLessThanOrEqual(6);
-    expect(crossed.every(row => row.elapsedSeconds >= 999998)).toBe(true);
+  it("plays a notify again whenever UpdateAnimation fires it again, because the client keeps no record of fired notifies", async () => {
+    const audio = createNativeEventAudio(servedAsset, recordingAudioContext().makeContext);
+    await audio.setEnabled(true);
+    audio.fire(runClip, [firedNotifyOfOrdinal(0, .5)]);
+    audio.fire(runClip, [firedNotifyOfOrdinal(0, .5)]);
+    expect(audio.inspection().played).toBe(2);
   });
   it("opens audio only on enable, uses exact files, and releases active sound and context", async () => {
-    let created = 0, stopped = 0, disconnected = 0, closed = 0, decoded = 0;
-    const source = { buffer: null, onended: null, connect() {}, start() {}, stop() { stopped++; }, disconnect() { disconnected++; } };
-    const context = { state: "running", currentTime: 0, destination: {}, resume: async () => {}, close: async () => { closed++; },
-      decodeAudioData: async (bytes: ArrayBuffer) => { expect(new Uint8Array(bytes)).toEqual(new Uint8Array([1, 2, 3])); decoded++; return { duration: 2 }; }, createBufferSource: () => source };
-    const asset = { manifest: { animationEvents: [events[0], { ...events[1], resolvedFile: "missing.wav" }], files: [{ path: "audio/start.wav", mime: "audio/wav" }] },
-      files: new Map([["audio/start.wav", new Uint8Array([1, 2, 3])]]) } as unknown as AssetPackage;
-    const audio = createNativeEventAudio(asset, () => { created++; return context as unknown as AudioContext; });
-    expect(created).toBe(0); expect(audio.inspection().available).toBe(1);
+    const context = recordingAudioContext();
+    const asset = { manifest: { animationEvents: [manifestEvents[0], { ...manifestEvents[1], resolvedFile: "missing.wav" }], files: [{ path: "audio/breath.wav", mime: "audio/wav" }] },
+      files: new Map([["audio/breath.wav", new Uint8Array([1, 2, 3])]]) } as unknown as AssetPackage;
+    const audio = createNativeEventAudio(asset, context.makeContext);
+    expect(context.counts.created).toBe(0); expect(audio.inspection().available).toBe(1);
     await audio.setEnabled(true);
-    expect(created).toBe(1); expect(decoded).toBe(1);
-    audio.advance(events[0]!.clip, 0, .01, 1);
+    expect(context.counts.created).toBe(1); expect(context.counts.decoded).toBe(1);
+    audio.fire(runClip, [firedNotifyOfOrdinal(0, .5)]);
     expect(audio.inspection().played).toBe(1);
     await audio.setEnabled(false);
-    expect(stopped).toBe(1); expect(disconnected).toBe(1);
+    expect(context.counts.stopped).toBe(1); expect(context.counts.disconnected).toBe(1);
     audio.dispose(); audio.dispose();
-    expect(closed).toBe(1);
+    expect(context.counts.closed).toBe(1);
   });
 });

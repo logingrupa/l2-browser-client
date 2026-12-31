@@ -47,6 +47,9 @@ const waitTweenSeconds = 0.20000000298023224;
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
 const resolved = (weaponType: number): WeaponAnimTypeRead => ({ status: "resolved", weaponType });
+const fighterAttackEventRecords = fighterAttackEvents.map(event => ({ animationSet: event.animationSet, clip: event.clip, normalizedTime: event.normalizedTime,
+  timeSeconds: event.timeSeconds, type: event.type, object: event.notifyObject, function: event.notifyFunction, sound: event.sound, properties: event.properties,
+  sourceFrames: event.sourceFrames, sourceRate: event.sourceRate, timingBasis: event.timingBasis }));
 
 describe("local player UpdateMovementAnimation ticks on the native character", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation, weaponTypeRead: WeaponAnimTypeRead | null;
@@ -54,8 +57,9 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
   const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ animationRates: undefined,
     families: memoizedAnimationFamilyClipsOrFailure(pawnPackage), weaponType: () => weaponTypeRead, appRand: () => 0 });
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub,
-    meleeAttack: MeleeAttackAnimation = meleeAttackOnCurrentWeaponType(servedFamiliesWithMeleeAttacksPackage)) => {
-    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedLocomotionClips }),
+    meleeAttack: MeleeAttackAnimation = meleeAttackOnCurrentWeaponType(servedFamiliesWithMeleeAttacksPackage), animationEvents: readonly unknown[] = []) => {
+    const fixture = await nativeVisualFixture({ additionalClipNames: servedLocomotionClips });
+    visual = nativeCharacterFactory(new Map([["fixture", { asset: { ...fixture, manifest: { ...fixture.manifest, animationEvents: [...animationEvents] } },
       localPlayerAnimationOwners: { locomotion, meleeAttack } }]]), itemlessEquippedItemSource,
     unlistedActorMaterialPrograms, undefined, undefined, clipPreview, spawnedPawns.inputs)(scene, entity);
     await visual.ready;
@@ -278,9 +282,9 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["Wait_Hand_MFighter"]);
   });
 
-  it("fires the sword AttackShot and none for the WT_THROW action 7, whose channel 0 keeps the run clip", async () => {
+  it("fires the sword AttackShot the actor's own update fires and none for the WT_THROW action 7, whose channel 0 keeps the run clip", async () => {
     const meleeAttack = meleeAttackOnCurrentWeaponType(servedFamiliesWithMeleeAttacksPackage);
-    await create(localPlayer, undefined, meleeAttack);
+    await create(localPlayer, undefined, meleeAttack, fighterAttackEventRecords);
     const attacker: WorldEntity = { ...localPlayer, animation: "attack", animationSequence: 1 };
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice: () => null, stopOwner() {} }, pawnSounds: nativePawnSoundLedger({ stopOwner() {} }),
       appRand: () => 0, actor: entityId => entityId === attacker.id ? { entity: attacker, sounds: null, attackVoice: null, weaponType: weaponTypeRead,
@@ -289,7 +293,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     const attackShotsAfterAttack = () => {
       combat.recordAttack({ type: "attack", attackerId: attacker.id, targetId: "monster-1", flags: 0, soulshot: false });
       visual.animation.setState("attack", true);
-      for (let tick = 0; tick < 10; tick += 1) { combat.update(); visual.animation.update(.1); }
+      for (let tick = 0; tick < 20; tick += 1) { combat.update(); visual.animation.update(.1); }
       combat.update();
       return combat.inspection().recent.filter(record => record.notify.includes("AttackShot")).length;
     };

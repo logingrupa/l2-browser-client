@@ -158,7 +158,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const refusal = playSlice(event, read.schedule, 0);
     if (refusal !== null) return { status: "refused", reason: refusal };
     played += 1;
-    const runner = startSkillCastStages(read.schedule, event.targetId !== undefined, magicType);
+    const runner = startSkillCastStages(read.schedule, event.targetId !== undefined, magicType, context.clips.previewClock(event.casterId));
     const turnAim = skillCastTurnAimOf(magicType, event.targetId);
     const gaps = [...skillCastScheduleGaps, ...skillEffectDispatchPathGaps, ...init.castSpeedRate === null ? [skillCastSpeedRateUnservedGap] : [],
       ...skillCastStopGaps, ...turnAim.gap === null ? [] : [turnAim.gap]];

@@ -16,12 +16,8 @@ export const skillCastScheduleGaps = [
   "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
   "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
   "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
-  "skill-cast-tween-zero-loop-slice-start-position-unported:PlayAnim-loop-tween-0-draws-normalized-0.0001:RW-17b-cast-slice-ticks",
-  "clip-cue-cursor-fires-a-dropped-attack-shot-behind-a-later-kept-notify:UpdateAnimation-hit-list-0x106babd4:time-window-cursor",
-  "unsorted-notify-list-refire-unported:1366-of-3759-client-clips-list-notifies-out-of-time-order:RW-17b-q5-unresolved",
   "skill-cast-slice-zero-plays-before-the-first-tick-animation-update:MagicProcess-ActiveTime-0-PlayAnim-after-UpdateAnimation:RW-17-row-6-ms-2",
-  "clip-cue-at-normalized-time-0-fires:RW-7-q6-a-notify-at-exactly-time-0-never-fires:clipLoopPasses-cue-consumers",
-  "loop-cue-at-or-above-normalized-time-1-counts-one-tick-late:loop-clock-wraps-the-position-before-the-pass-sum",
+  "one-shot-anim-end-leftover-time-unported:RW-17b-q5-the-clip-AnimEnd-starts-gets-the-time-left-after-the-last-position",
 ] as const;
 
 const untargetedCastMagicType = 11;
@@ -32,6 +28,7 @@ const shortestAcceleratedWindowSeconds = 0.0001;
 const slicesThatShortenTheFirstDue = 2;
 
 export interface SkillCastAttackShot {
+  readonly eventOrdinal: number;
   readonly notify: string;
   readonly clipSeconds: number;
 }
@@ -121,7 +118,7 @@ export function bindSkillAnimationSliceToListedClip(slice: SkillAnimationSlice, 
 }
 
 function attackShotsOf(clip: ActorClip): readonly SkillCastAttackShot[] {
-  return attackShotNotifiesInTimeOrder(clip.events).map(shot => ({ notify: `${shot.type} ${shot.notifyObject}`, clipSeconds: shot.timeSeconds }));
+  return attackShotNotifiesInTimeOrder(clip.events).map(shot => ({ eventOrdinal: shot.ordinal, notify: `${shot.type} ${shot.notifyObject}`, clipSeconds: shot.timeSeconds }));
 }
 
 function attackShotProblem(clip: ActorClip): string | null {

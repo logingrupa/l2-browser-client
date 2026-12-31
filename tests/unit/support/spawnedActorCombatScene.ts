@@ -1,6 +1,6 @@
 import type { MeleeAttackActionState } from "../../../src/animation/meleeAttackAction";
-import type { NativeActorClock } from "../../../src/assets/native/NativeActor";
-import { parseActorClipEvents, type ActorClipEvent } from "../../../src/assets/native/actorClipEvents";
+import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/NativeActor";
+import { nativeClipNotifiesOfClip, parseActorClipEvents, type ActorClipEvent } from "../../../src/assets/native/actorClipEvents";
 import type { WeaponAnimTypeRead } from "../../../src/assets/native/skillAnimationSelection";
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSoundSet } from "../../../src/audio/loadNativeCombatAudio";
 import { nativeCombatConfigNumberName } from "../../../src/audio/nativeCombatConfigNumbers";
@@ -8,6 +8,7 @@ import { nativePawnSoundLedger } from "../../../src/audio/nativePawnSounds";
 import { createSpawnedActorCombatSounds, type SpawnedActorCombatActor } from "../../../src/audio/spawnedActorCombatSounds";
 import type { WorldAudioVector, WorldAudioVoice, WorldAudioVoiceOptions } from "../../../src/audio/WorldAudioMixer";
 import type { WorldEntity } from "../../../src/world/worldTypes";
+import { nativeClipClockStepper, type NativeClipClockStepper } from "./nativeActorClockFixture";
 
 const servedCharacterSoundConfig = new Map([[nativeCombatConfigNumberName("CharSound", "Random"), 50],
   [nativeCombatConfigNumberName("CharSound", "Vol"), 250], [nativeCombatConfigNumberName("CharSound", "Radius"), 30]]);
@@ -65,6 +66,31 @@ export const fighterAttackEvents = fighterAttackEventsWithVoice({ Random: 50, Vo
 export const swordAttackPlayingClip = (clip: string): MeleeAttackActionState =>
   ({ process: "SwordAttackProcess", action: 1, attackState: 3, clip, attackShotCount: 1, targetHeld: true });
 
+export function oneShotNotifiesFiredInOneUpdate(events: readonly ActorClipEvent[], clip: string, previousElapsedSeconds: number,
+  elapsedSeconds: number): readonly NativeActorFiredNotify[] {
+  return events.filter(event => event.clip === clip && previousElapsedSeconds < event.timeSeconds && event.timeSeconds <= elapsedSeconds)
+    .map(event => ({ clip, eventOrdinal: event.ordinal, elapsedSeconds: event.timeSeconds }));
+}
+
+function oneShotSteppedClipOfEvents(events: readonly ActorClipEvent[], clip: string) {
+  const clipEvents = events.filter(event => event.clip === clip), timingEvent = clipEvents[0];
+  if (timingEvent === undefined) throw new Error(`No clip event of ${clip} gives its source frames and rate.`);
+  const durationSeconds = timingEvent.sourceFrames / timingEvent.sourceRate;
+  const notifies = nativeClipNotifiesOfClip(clipEvents, clip).map(notify => ({ ...notify,
+    normalizedTime: clipEvents.find(event => event.ordinal === notify.eventOrdinal)!.timeSeconds / durationSeconds }));
+  return { clip, durationSeconds, frameCount: timingEvent.sourceFrames, mode: "once" as const, notifies };
+}
+
+export function oneShotClipClockAdvancedToSeconds(events: () => readonly ActorClipEvent[]) {
+  let stepper: NativeClipClockStepper | null = null;
+  return (clip: string, elapsedSeconds: number): NativeActorClock => {
+    if (stepper === null || stepper.clock.clip !== clip || elapsedSeconds < stepper.clock.elapsedSeconds) {
+      stepper = nativeClipClockStepper(oneShotSteppedClipOfEvents(events(), clip));
+    }
+    return stepper.advance(Math.max(0, elapsedSeconds - stepper.clock.elapsedSeconds));
+  };
+}
+
 interface CombatSceneOptions {
   readonly draws?: number[];
   readonly fighter?: Partial<WorldEntity>;
@@ -110,8 +136,9 @@ export function combatScene(options: CombatSceneOptions = {}) {
     actor: entityId => { const entity = entities.get(entityId); return entity ? { entity, ...bundles.get(entityId)! } : null; },
     clipEvents: () => options.clipEvents ?? fighterAttackEvents, clipClock: entityId => entityId === fighter.id ? clock : null,
     location: entityId => options.locations?.get(entityId) ?? null, listener: () => options.listener ?? null });
+  const clockAdvancedTo = oneShotClipClockAdvancedToSeconds(() => options.clipEvents ?? fighterAttackEvents);
   const advanceTo = (elapsedSeconds: number, clip = options.playingClip ?? attackClip) => {
-    clock = { clip, mode: "once", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false };
+    clock = clockAdvancedTo(clip, elapsedSeconds);
     combat.update();
   };
   const attack = (flags: number, soulshot = false) => {

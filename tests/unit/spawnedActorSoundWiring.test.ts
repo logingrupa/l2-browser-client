@@ -11,7 +11,7 @@ import { actorClipListingEvents, wireSpawnedActorSounds } from "../../src/runtim
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 import { installMiniDom } from "./support/miniDom";
-import { swordAttackPlayingClip } from "./support/spawnedActorCombatScene";
+import { oneShotClipClockAdvancedToSeconds, swordAttackPlayingClip } from "./support/spawnedActorCombatScene";
 import { attachSandboxSheetWithFakes, fakeCatalogIndexOver } from "./support/sandboxCommandSheetFakes";
 
 const servedBundles = vi.hoisted(() => new Map<string, NativeCombatAudioBundle>());
@@ -90,8 +90,11 @@ function wiredWithFakes(initialEntities: readonly WorldEntity[] = [], appRandDra
     meleeAttackActionOf: entityId => { const clip = clocks.get(entityId)?.clip ?? null; return clip === null ? null : swordAttackPlayingClip(clip); },
     location: () => null, listener: () => null });
   const unsubscribeChanges = sounds.subscribe(changes);
+  const clockAdvancersByEntity = new Map<string, ReturnType<typeof oneShotClipClockAdvancedToSeconds>>();
   const clockAt = (entityId: string, elapsedSeconds: number) => {
-    clocks.set(entityId, { clip: "atk01", mode: "once", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: 1, playing: true, completed: false });
+    const clockAdvancedTo = clockAdvancersByEntity.get(entityId) ?? oneShotClipClockAdvancedToSeconds(() => listedClipEvents.get(entityId) ?? []);
+    clockAdvancersByEntity.set(entityId, clockAdvancedTo);
+    clocks.set(entityId, clockAdvancedTo("atk01", elapsedSeconds));
     sounds.update();
   };
   return { sounds, emit, listeners, mixer, lifetime, changes, unsubscribeChanges, listedClipEvents, clockAt };
@@ -321,8 +324,8 @@ describe("local player and combat sounds through the spawned actor sound wiring"
     expect(sounds.entries()[1]?.tone).toBe("info");
   });
 
-  it("follows an attack record: the attacker's attackItem and attackVoice, then the target's defense and gated damage, on the real mixer", async () => {
-    const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [0, 50, 0, 0, 70, 0]);
+  it("follows an attack record: the attacker's attackItem and attackVoice, then the target's defense and gated damage, and the hit again when the stopped position crosses the AttackShot once more", async () => {
+    const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [0, 50, 0, 0, 70, 0, 0, 70, 0]);
     emit({ type: "spawn", entity: gremlin, collision: null });
     await settle();
     listedClipEvents.set("local-player", attackClipEvents);
@@ -340,7 +343,9 @@ describe("local player and combat sounds through the spawned actor sound wiring"
     expect(sounds.combatInspection().recent.map(record => [record.role, record.outcome])).toEqual([
       ["attackItem", "played"], ["attackVoice", "played"], ["defense", "played"], ["damage", "played"]]);
     clockAt("local-player", .9);
-    expect(mixer.voices).toHaveLength(4);
+    expect(mixer.voices.slice(4).map(voice => voice.key)).toEqual([npcDefenseKey, npcDamageKey]);
+    expect(sounds.combatInspection().recent.slice(4).map(record => [record.notify, record.role, record.outcome])).toEqual([
+      ["Fighter.AnimNotify_AttackShot1", "defense", "played"], ["Fighter.AnimNotify_AttackShot1", "damage", "played"]]);
   });
 
   it("passes the attacker's targeted skill-cast event to the combat sounds, which stop its pending attack, so no later AttackShot plays the target's defense or damage", async () => {
@@ -383,8 +388,8 @@ describe("local player and combat sounds through the spawned actor sound wiring"
 
     beforeEach(() => { servedBundles.set(oneHandedVoiceBundle.id, oneHandedVoiceBundle); });
 
-    it("loads attack voice group 1 for a sole handness 1 weapongrp item, plays its voice and lists the unbuilt weapongrp attackItem bundle", async () => {
-      const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [50, 0, 0, 70, 0], new Map(), handnessOneWeapon);
+    it("loads attack voice group 1 for a sole handness 1 weapongrp item, plays its voice, lists the unbuilt weapongrp attackItem bundle and plays the hit on each AttackShot fire", async () => {
+      const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [50, 0, 0, 70, 0, 0, 70, 0], new Map(), handnessOneWeapon);
       emit({ type: "spawn", entity: gremlin, collision: null });
       await settle();
       emit(armed({ "body-part:7": servedHandnessOneItemId }));
@@ -403,6 +408,8 @@ describe("local player and combat sounds through the spawned actor sound wiring"
       expect(sounds.combatInspection().recent.map(record => [record.role, record.outcome, record.outcome === "played" ? record.object : record.detail])).toEqual([
         ["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"], ["attackVoice", "played", oneHandedVoiceObject],
         ["defense", "played", npcDefenseObject], ["damage", "played", npcDamageObject]]);
+      clockAt("local-player", .9);
+      expect(mixer.voices.map(voice => voice.key)).toEqual([oneHandedVoiceKey, npcDefenseKey, npcDamageKey, npcDefenseKey, npcDamageKey]);
     });
 
     it("keeps attack voice group 1 when a head armor is worn beside the handness 1 weapon, reading only the weapon's handness", async () => {
