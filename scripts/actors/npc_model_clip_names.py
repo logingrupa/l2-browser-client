@@ -3,8 +3,8 @@ from typing import NamedTuple
 from actors.animation_clip_name_matching import AnimationClipNameError, archive_animation_clip_names
 from actors.npc_requests import animation_reference_gap_reason, serialized_animation_reference
 from native_actor_profiles import NATIVE_SKELETAL_MESH_EXPORT_KIND
+from native_assets import MESH_ANIMATION_EXPORT_KIND
 
-MESH_ANIMATION_EXPORT_KIND = 'MeshAnimation'
 LISTED_DIFFERING_CLIP_NAME_COUNT = 3
 
 

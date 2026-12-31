@@ -55,6 +55,7 @@ CLASS_NAMES_RESOLVED_BY_FULL_OBJECT_PATH = ('Sound', 'Texture')
 DIAGNOSTIC_MAGENTA_BASE_COLOUR = [1, 0, 1, 1]
 UNSUPPORTED_DIAGNOSTIC_RUNTIME_STATUS = 'unsupported-diagnostic'
 NO_BOUND_TABLES = MappingProxyType({})
+MESH_ANIMATION_EXPORT_KIND = 'MeshAnimation'
 
 
 def write_magenta_diagnostic_material(material, name, extras):
@@ -481,7 +482,7 @@ class Converter:
         if item['className'] == 'SkeletalMesh':
             metadata['nativeMeshTransform'] = apply_native_mesh_transform(document, dump)
             if request.get('animation'):
-                animation = self.select(package, request['animation'], 'MeshAnimation')
+                animation = self.select(package, request['animation'], MESH_ANIMATION_EXPORT_KIND)
                 animation_report = add_animations(document, package, animation)
                 limitations.extend(animation_report['limitations'])
                 events = [event for event in package.notification_sidecar()['animationEvents'] if event['animationSet'] == animation['object']]
