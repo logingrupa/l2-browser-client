@@ -39,7 +39,7 @@ export function syntheticEffectGlb(image: Uint8Array, textureObject: string, opt
       scale: syntheticEffectModelGeometry.rootScale, children: [1] }, { name: "SyntheticMesh", mesh: 0, translation: syntheticEffectModelGeometry.meshTranslation }],
     scenes: [{ nodes: [0] }], scene: 0,
     ...options.skin ? { skins: [{ joints: [0] }] } : {},
-    ...options.animation ? { animations: [{ name: "NotStatic", extras: { nativeDurationSeconds: 1 }, samplers: [], channels: [] }] } : {},
+    ...options.animation ? { animations: [{ name: "NotStatic", extras: { nativeDurationSeconds: 1, nativeFrames: 1 }, samplers: [], channels: [] }] } : {},
   };
   const gltfJsonBytes = new TextEncoder().encode(JSON.stringify(gltfDocument)), paddedJsonLength = Math.ceil(gltfJsonBytes.length / 4) * 4;
   while (binaryChunkBytes.length % 4) binaryChunkBytes.push(0);

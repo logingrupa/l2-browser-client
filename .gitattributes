@@ -9,6 +9,7 @@ recipes/world/struct-property-tag-rules.json text eol=lf
 recipes/world/minimap-radar-route.json text eol=lf
 recipes/world/environment-native-rules.json text eol=lf
 recipes/world/shared-sky-visibility.json text eol=lf
+recipes/animation/native-rotation-blend-constants.json text eol=lf
 recipes/data/table-layouts/*.xml text eol=lf
 tests/fixtures/golden/** -text
 tests/fixtures/lane-store/** -text
@@ -18,6 +19,7 @@ tests/fixtures/material-programs/** -text
 tests/fixtures/environment/** -text
 tests/fixtures/terrain-layers-db13/** -text
 tests/fixtures/terrain-layers-db23/** -text
+tests/fixtures/equipment-rw15/** -text
 tests/fixtures/terrain-runtime-db24/** -text
 tests/fixtures/terrain-layer-mapping-q11/** -text
 tests/fixtures/terrain-blend-rounding-rm46/** -text
@@ -26,6 +28,12 @@ tests/fixtures/world/** -text
 tests/fixtures/db27/** -text
 tests/fixtures/db28/** -text
 tests/fixtures/skeletal-layout-rw17/** -text
+tests/fixtures/track-sampler-rw14/** -text
+tests/fixtures/rw17-addendum/** -text
+tests/fixtures/rw17b-notify-end/** -text
+tests/fixtures/rw18-clip-end-tick/** -text
+tests/fixtures/rw19-notify-edges/** -text
+tests/fixtures/rw20-clip-start-leftover/** -text
 tests/fixtures/movement/sm1-*.json -text
 tests/fixtures/editor-5.5.3-geometry.cjs -text
 recipes/actors/combat-role-route-proof.json -text

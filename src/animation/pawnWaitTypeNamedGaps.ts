@@ -9,8 +9,9 @@ export const sitStandAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn
   + `served profile carries them, so Sit[w] and Stand[w] play at their source rate (${waitPoseAnswers}).` };
 
 const updateMovementAnimTypeTwoUnportedGap: PawnLocomotionNamedGap = { name: "pawn-update-movement-anim-type-two-unported", detail: "A "
-  + "moving pawn skips UpdateMovementAnimation only when UpdateMovementAnimType +0x710 is 2, which was read in code only (q2.json unresolved[1]). "
-  + "Every play-once clip ported here passes update type 1, so a move always breaks the gate." };
+  + "moving pawn skips UpdateMovementAnimation only when UpdateMovementAnimType +0x710 is 2. Live, a type 2 Social_nod_MFighter held a move's run clip "
+  + "back until its AnimEnd cleared +0x710 and the gate, and Run_1HS_MFighter then played in that AnimEnd tick (rea-deliveries/20261231-clip-end-tick-rw18, "
+  + "manifest 8af7a434, clip-end-ticks.json 9b27a8c3). Every play-once clip ported here passes update type 1, so a move always breaks the gate." };
 
 const waitPoseWeaponVariantsUncapturedGap: PawnLocomotionNamedGap = { name: "pawn-wait-pose-weapon-variants-uncaptured", detail: "Only the "
   + "no-weapon sit, stand and death clips were captured live (q2.json unresolved[1]); the port reads every [w] family from the served "
@@ -34,7 +35,7 @@ const nActionStopSkillCastUnportedGap: PawnLocomotionNamedGap = { name: "pawn-na
   + "its same wait type check, and OnDie call NActionStop 0x10630720, whose action 5 call 0x103035b2 jumps to MagicStop 0x10512160. The port ends "
   + "the local player's skill cast there (native-action-stop: no later slice, AttackShot, stage 2 sound or shot effect; the EffectActor list is "
   + "destroyed, which cuts the voices it owns; the caster turn end restores the yaw rate; the handler clip keeps channel 0). Not ported: the "
-  + "+0x370 actors, pawn lights of type 2, the SpelledNEffect lists, User +0x1e0, a waiting equip change applied by NPrimeActionEnd, and the "
+  + "+0x370 actors, pawn lights of type 2, the SpelledNEffect lists, User +0x1e0 and the "
   + "tween 0 wait request MagicStop makes only on a CastShort, CastMid, CastLong, CastEnd or MagicShot clip, which Death or Sit replaces in the "
   + "same call (wait pose blend not measured; none on MagicThrow or SpAtk) "
   + `(${sitDeathRw3Answers} q2.json e3d9cae9; ${nativeActionStopRw6Answers} q1, q2, q5, q9).` };

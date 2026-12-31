@@ -1,6 +1,7 @@
 import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../../src/animation/meleeAttackAnimation";
 import { createPawnLocomotionAnimation, type PawnAnimationFamiliesOrFailure, type PawnLocomotionAnimation } from "../../../src/animation/pawnLocomotionAnimation";
-import type { PawnAnimationOwners, SpawnedPawnAnimationInputs } from "../../../src/assets/native/NativeCharacterVisual";
+import type { PawnAnimationOwners, PawnLocomotionTicks, SpawnedPawnAnimationInputs } from "../../../src/assets/native/NativeCharacterVisual";
+import { createMeleeHeldPawnEquipmentApplyQueue } from "../../../src/assets/native/pawnEquipmentApplyQueue";
 import { animationFamiliesFile, memoizedAnimationFamilyClipsOrFailure } from "../../../src/assets/native/nativeAnimationFamilyClips";
 import type { NativeAnimationRates } from "../../../src/assets/native/nativeProfileAnimationRates";
 import type { AssetPackage } from "../../../src/assets/package/readAssetPackage";
@@ -41,8 +42,12 @@ export function bareHandedMeleeAttack(families: PawnAnimationFamiliesOrFailure, 
   return createMeleeAttackAnimation({ families, weaponType: () => ({ status: "resolved", weaponType: 0 }), appRand: firstAppRandDraw, animationRates });
 }
 
+export function localPlayerAnimationOwnersOf(locomotion: PawnLocomotionTicks, meleeAttack: MeleeAttackAnimation): PawnAnimationOwners {
+  return { locomotion, meleeAttack, equipmentApply: createMeleeHeldPawnEquipmentApplyQueue("user-pawn", meleeAttack) };
+}
+
 export function bareHandedLocalPlayerAnimationOwners(asset: AssetPackage, locomotion: PawnLocomotionAnimation = bareHandedLocalPlayerLocomotion(asset)): PawnAnimationOwners {
-  return { locomotion, meleeAttack: bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(asset)) };
+  return localPlayerAnimationOwnersOf(locomotion, bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(asset)));
 }
 
 const bareHandedSpawnGait: LocomotionMode = "run";
@@ -59,7 +64,7 @@ export function bareHandedSpawnedPawns(): BareHandedSpawnedPawns {
       locomotionOfPawn(entityId, families, animationRates) {
         const locomotion = bareHandedPawnLocomotion(families, animationRates);
         locomotions.set(entityId, locomotion);
-        return { locomotion, meleeAttack: bareHandedMeleeAttack(families, animationRates), gait: () => bareHandedSpawnGait };
+        return { ...localPlayerAnimationOwnersOf(locomotion, bareHandedMeleeAttack(families, animationRates)), gait: () => bareHandedSpawnGait };
       },
     },
     locomotionOf(entityId) {

@@ -14,8 +14,9 @@ import "./nativeSkinWeights";
 import "@babylonjs/core/Materials/imageProcessingConfiguration";
 import { validatePackageModel, type AssetPackage } from "./readAssetPackage";
 import { restoreWorldPrecision } from "./restoreWorldPrecision";
-import { createNativeClipPlayback, validateNativeClipDuration, type NativeClipPlayback } from "./nativeClipPlayback";
+import { createNativeClipPlayback, validateNativeClipTiming, type NativeClipPlayback, type NativeClipTiming } from "./nativeClipPlayback";
 import { createNativeEventAudio, type NativeEventAudio } from "./nativeEventAudio";
+import { nativeClipNotifiesOfClip, parseActorClipEvents } from "../native/actorClipEvents";
 import { samplePackageDeformation } from "./sampleDeformation";
 import { createWebGPUEngine } from "../../engine/createWebGPUEngine";
 
@@ -56,7 +57,6 @@ function waitForMedia(element: HTMLMediaElement | HTMLImageElement, signal: Abor
   });
 }
 
-/** An isolated viewer. Camera framing never changes source geometry or model scale. */
 export async function createPackagePreview(asset: AssetPackage, host: HTMLElement, signal: AbortSignal): Promise<PackagePreview> {
   const { manifest } = asset;
   const element = document.createElement("div");
@@ -72,6 +72,7 @@ export async function createPackagePreview(asset: AssetPackage, host: HTMLElemen
   let lastTimestamp = 0;
   let bounds: number[][] | null = null, summary = "";
   const clips: { name: string; from: number; to: number; durationSeconds: number; nativeTiming: boolean }[] = [];
+  const nativeClipTimings: (NativeClipTiming | null)[] = [];
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -106,8 +107,6 @@ export async function createPackagePreview(asset: AssetPackage, host: HTMLElemen
       const camera = new ArcRotateCamera("Inspector camera", -Math.PI / 2.5, 1.2, 4, Vector3.Zero(), scene);
       camera.attachControl(canvas, true);
       camera.wheelDeltaPercentage = .02;
-      // A ZIP_STORED entry can begin at any byte offset. Align the whole GLB
-      // once; otherwise Babylon must copy every typed accessor separately.
       const loaded = await abortable(LoadAssetContainerAsync(content.slice(), scene, { pluginExtension: ".glb", name: manifest.model!.file,
         pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } } }), signal, late => late.dispose());
       if (signal.aborted) { loaded.dispose(); signal.throwIfAborted(); }
@@ -120,11 +119,12 @@ export async function createPackagePreview(asset: AssetPackage, host: HTMLElemen
         const source = modelInfo.animations[index], fps = animation.targetedAnimations[0]?.animation.framePerSecond ?? 60;
         if (source?.nativeDurationSeconds !== null && source?.nativeDurationSeconds !== undefined && source.name !== null && source.name !== animation.name) throw new Error("Native animation metadata does not match the imported clip order.");
         const duration = source?.nativeDurationSeconds ?? (animation.to - animation.from) / fps;
-        // Reject incompatible timing during import, while a previous good
-        // asset can still be retained, instead of throwing from a Play click.
-        if (source?.nativeDurationSeconds !== null && source?.nativeDurationSeconds !== undefined) validateNativeClipDuration(animation, duration);
+        const nativeTiming = source && source.nativeDurationSeconds !== null && source.nativeFrameCount !== null
+          ? { durationSeconds: source.nativeDurationSeconds, frameCount: source.nativeFrameCount } : null;
+        if (nativeTiming) validateNativeClipTiming(animation, nativeTiming);
+        nativeClipTimings.push(nativeTiming);
         clips.push({ name: animation.name, from: source?.nativeDurationSeconds ? 0 : animation.from, to: source?.nativeDurationSeconds ? duration * fps : animation.to,
-          durationSeconds: duration, nativeTiming: source?.nativeDurationSeconds !== null && source?.nativeDurationSeconds !== undefined });
+          durationSeconds: duration, nativeTiming: nativeTiming !== null });
       });
       const minimum = new Vector3(Infinity, Infinity, Infinity), maximum = new Vector3(-Infinity, -Infinity, -Infinity);
       let meshCount = 0;
@@ -153,10 +153,8 @@ export async function createPackagePreview(asset: AssetPackage, host: HTMLElemen
         if (disposed) return;
         const timestamp = performance.now();
         if (nativePlayback?.playing) {
-          const previous = nativePlayback.loopCount * nativePlayback.durationSeconds + nativePlayback.timeSeconds;
           nativePlayback.advance(Math.max(0, (timestamp - lastTimestamp) / 1000));
-          const elapsed = nativePlayback.loopCount * nativePlayback.durationSeconds + nativePlayback.timeSeconds;
-          if (group) linkedSounds?.advance(group.name, previous, elapsed, nativePlayback.durationSeconds);
+          if (group) linkedSounds?.fire(group.name, nativePlayback.firedNotifiesOfLastAdvance);
         }
         lastTimestamp = timestamp;
         renderScene.render();
@@ -196,7 +194,9 @@ export async function createPackagePreview(asset: AssetPackage, host: HTMLElemen
         if (group !== selected) {
           group?.stop(); nativePlayback?.pause(); nativePlayback = undefined; group = selected;
           linkedSounds?.reset();
-          if (clips[index]?.nativeTiming) nativePlayback = createNativeClipPlayback(group, clips[index]!.durationSeconds);
+          const nativeTiming = nativeClipTimings[index];
+          if (nativeTiming) nativePlayback = createNativeClipPlayback(group, nativeTiming, "loop", 0,
+            nativeClipNotifiesOfClip(parseActorClipEvents(manifest.animationEvents), group.name));
           else group.start(true, 1, group.from, group.to);
         }
         lastTimestamp = performance.now();

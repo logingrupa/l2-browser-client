@@ -121,7 +121,7 @@ describe("NPC UpdateMovementAnimation after a weapon type resend, RW-4 q1 (q1.js
     expect(trader.locomotion.tickStationary(tickOn("Wait_Hand"))).toMatchObject({ kind: "play-once", clip: "Death_Hand" });
     trader.setWeaponType(1);
     expect(trader.locomotion.tickStationary(tickOn("Death_Hand", { elapsedSeconds: .2 }))).toEqual({ kind: "keep" });
-    expect(trader.locomotion.tickStationary(tickOn("Death_Hand", { completed: true }))).toMatchObject({ kind: "play", clip: "deathwait_Hand" });
+    expect(trader.locomotion.tickStationary(tickOn("Death_Hand", { completed: true }))).toMatchObject({ kind: "play-waiting", clip: "deathwait_Hand" });
     expect(trader.locomotion.inspection().playWaiting).toEqual({ status: "play", key: "DeathWaitAnimName[1]", clip: "deathwait_Hand" });
   });
 });
@@ -185,7 +185,7 @@ describe("NPC AutoAttackStart and AutoAttackStop only set and clear the stance, 
     expect(npc.locomotion.tickStationary(tickOn(runClip))).toMatchObject({ kind: "play", clip: clips.startWhileMoving[1] });
     npc.locomotion.die(); npc.locomotion.setCombatStance(true);
     npc.locomotion.tickStationary(tickOn(clips.startWhileMoving[1]));
-    expect(npc.locomotion.tickStationary(tickOn("death", { completed: true }))).toMatchObject({ kind: "play", clip: clips.startWhenDead[0] });
+    expect(npc.locomotion.tickStationary(tickOn("death", { completed: true }))).toMatchObject({ kind: "play-waiting", clip: clips.startWhenDead[0] });
   });
 
   it("plays AtkWait_1HS for the trader with a sword during auto attack", () => {

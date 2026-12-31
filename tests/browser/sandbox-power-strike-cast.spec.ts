@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castPowerStrikeAt, equipServedHandnessOneWeapon, powerStrikeAt } from "./support/powerStrikeDispatchCast";
 import {
@@ -25,7 +26,8 @@ const untargetedInitRefusal = "skill-cast-init-refused:target-null";
 const untargetedPickerCastNotStartedGap = `skill-sound-cast-not-started:${untargetedInitRefusal}`;
 const servedPowerStrikeSoundRow = { key: servedPowerStrikeSoundRowKey, rowLevel: 1, levelFallback: false };
 const targetHitSoundRoles = ["defense", "damage"];
-const endedPowerStrikeSchedule = { status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", pending: 2 },
+const oneHandedSliceZeroStart = { kind: "slice", slice: 0, clip: servedOneHandedSkillClip };
+const endedPowerStrikeSchedule = { status: "scheduled", transitions: [{ kind: "init" }, oneHandedSliceZeroStart, { kind: "shot", pending: 2 },
   { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] };
 const rw6FixtureStopCastSeconds = .5;
 const retiredClipReplacedEffectGap = "skill-cast-clip-replaced-stop-or-cancel-unmapped";
@@ -79,8 +81,10 @@ async function settledSkillAnimationOfCast(page: Page, castCount: number) {
   return page.evaluate(expectedCasts => new Promise<{ selection: unknown; activeClip: string | null }>(resolve => {
     const readWhenSettled = () => {
       const snapshot = window.__nativeSlice!.snapshot();
-      const animation = snapshot.skillCast?.animation;
-      if (animation?.casts !== expectedCasts || animation.selection === null) { setTimeout(readWhenSettled, 25); return; }
+      const animation = snapshot.skillCast?.animation, schedule = animation?.schedule;
+      const sliceZeroStartedOrUnscheduled = schedule?.status === "gap" || (schedule?.status === "scheduled" && schedule.transitions.some(transition => transition.kind === "slice"));
+      const settled = animation?.casts === expectedCasts && animation.selection !== null && (animation.selection.status !== "selected" || sliceZeroStartedOrUnscheduled);
+      if (!settled) { setTimeout(readWhenSettled, 25); return; }
       resolve({ selection: animation.selection, activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null });
     };
     readWhenSettled();
@@ -137,6 +141,12 @@ async function nativeActionStopOutcome(page: Page) {
       waitPoseGapNames: snapshot.pawnLocomotion?.waitPose.namedGaps.map(gap => gap.name) ?? [],
       activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null };
   });
+}
+
+function expectSliceZeroStartedAtTheFirstTickEnd(sliceZeroStart: unknown) {
+  const { atSeconds } = sliceZeroStart as { atSeconds: number };
+  expect(atSeconds).toBeGreaterThan(0);
+  expect(atSeconds).toBeLessThanOrEqual(frameSecondsCap);
 }
 
 function expectInitEffectActorsDestroyedByMagicStop(outcome: Awaited<ReturnType<typeof nativeActionStopOutcome>>) {
@@ -221,8 +231,9 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-stages-${viewportName}.png`) });
         expect(stageTwo.magicSpeed).toBeCloseTo(verifiedMagicSpeed, 7);
         expect(Math.fround(stageTwo.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
-        expect(stageTwo.transitions.slice(0, 2)).toMatchObject([{ kind: "init", atSeconds: 0 }, { kind: "shot", pending: 2 }]);
-        const shotClipSeconds = (stageTwo.transitions[1] as { clipSeconds: number }).clipSeconds;
+        expect(stageTwo.transitions.slice(0, 3)).toMatchObject([{ kind: "init", atSeconds: 0 }, oneHandedSliceZeroStart, { kind: "shot", pending: 2 }]);
+        expectSliceZeroStartedAtTheFirstTickEnd(stageTwo.transitions[1]);
+        const shotClipSeconds = (stageTwo.transitions[2] as { clipSeconds: number }).clipSeconds;
         expect(shotClipSeconds).toBeGreaterThanOrEqual(servedAttackShot167ClipSeconds - 1e-6);
         expect(shotClipSeconds).toBeLessThan(servedAttackShot167ClipSeconds + .1 * verifiedMagicSpeed);
         await powerStrikeScheduleEnded(page);
@@ -240,11 +251,12 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         const pageErrors = await openSandboxTab(page);
         await equipServedHandnessOneWeapon(page);
         const stopped = await stopPowerStrikeHeldAtCastSeconds(page, await servedGreaterMusverenEntityId(page), stopCommand);
-        expect(stopped.transitions).toMatchObject([{ kind: "init" }, { kind: "ended", atSeconds: rw6FixtureStopCastSeconds, reason: "native-action-stop",
-          effectEntries: "destroyed-by-magic-stop" }]);
+        expect(stopped.transitions).toMatchObject([{ kind: "init" }, oneHandedSliceZeroStart, { kind: "ended", atSeconds: rw6FixtureStopCastSeconds,
+          reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" }]);
+        expectSliceZeroStartedAtTheFirstTickEnd(stopped.transitions[1]);
         await castPastLastSliceEnd(page, stopped.lastSliceEndSeconds);
         await expect.poll(() => nativeActionStopOutcome(page), { timeout: sandboxCastNoteTimeout })
-          .toMatchObject({ transitions: ["init", "native-action-stop"], shotEffectActors: 0, lastTrigger: handler });
+          .toMatchObject({ transitions: ["init", "slice", "native-action-stop"], shotEffectActors: 0, lastTrigger: handler });
         const outcome = await nativeActionStopOutcome(page);
         expect(outcome.effectGaps).not.toContain(retiredClipReplacedEffectGap);
         expect(outcome.effectGaps).not.toContain(retiredEffectActorCleanupGap);

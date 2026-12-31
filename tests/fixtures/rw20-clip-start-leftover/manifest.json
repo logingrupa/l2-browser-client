@@ -1,0 +1,10 @@
+{
+  "algorithm": "SHA-256",
+  "files": {
+    "handover-all-ticks.jsonl": "3ef48e3b3594ab9556a7bbb1fe8538950af13732a637165067adff1a416f55e2",
+    "handover-ticks.json": "8fe81bedfda0a85408f1eb1129a90c4d9f004562681e546f17c8e7ec3525f6c1",
+    "one-frame-steps.json": "c12458be2367e2fc719f1d33059efc3bd005919bc25596377b351b2ca0fd395c",
+    "q1.json": "593131bee1982dbb235be10208b4f9f1da1f8c7708c68fca1c95cda69adcfabd",
+    "q2.json": "95174b6caff5b9455883a075078ce6e40e87dcb0951c91157e1a48aec9f3e08f"
+  }
+}

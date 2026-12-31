@@ -48,6 +48,11 @@ const meleeAttackStandingGaps: readonly MeleeAttackNamedGap[] = [
     + "ANProjectile 0x104e2e30 asks the target for GetDefenseItemSound (or the shield, critical or soulshot sound) and GetDamageSound, 0.2 to 0.4 s after "
     + `release live (${npcAttackAnswers} q3.json 9dd21350, q4.json 64a70d7b). No projectile is ported, so a bow or throw attack plays its clip with no `
     + "arrow, spear or arrival hit sounds." },
+  { name: "sword-attack-shot-states-four-and-five-untracked", detail: "AnimNotify_AttackShot sets SwordAttackProcess state 4 once +0x644 reaches "
+    + `+0x640 (0x106bd16d, ${throwAttackEndAnswers} q3.json f2f91222), and state 4 sets state 5 once the frame passes the attack's effect frame `
+    + "(rea-deliveries/20261231-clip-end-tick-rw18, manifest 8af7a434, q1.json ba3ab26d). The port keeps a clip with AttackShots in state 3 and stops "
+    + "it in its clip-end tick, as every RW-18 replay with a shot did from state 5; a clip whose last AttackShot or effect frame falls after its end "
+    + "would natively stop one tick later. The clip-end states 3 and 4 of such a clip were read in code only (q1.json unresolved[3])." },
 ];
 
 const currentAttackNameDrawsUnobservableSource = "GetCurAtkAnimName 0x10616f90 returns the playing attack clip with no draw, else draws appRand() % 3 "

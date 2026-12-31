@@ -11,7 +11,8 @@ import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPr
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld } from "../../src/world/sourceFrame";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualTweenZeroOneShotSecondsAfterOneUpdate,
+  nativeVisualTweenZeroOneShotStartFrame } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { nativeNpcCharacterProfile } from "../../src/runtime/sandboxNpcAppearances";
@@ -251,12 +252,13 @@ describe("native character presentation boundary", () => {
 
   it("plays one attack, returns visually to idle and retriggers only an explicit repeated action", async () => {
     const { visual } = await create(); await vi.waitFor(() => expect(visual.hasNativeModel).toBe(true));
+    const frameAfterHalfSecond = nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(.5) * nativeVisualFixtureFramesPerSecond;
     visual.animation.setState("attack"); visual.animation.update(0); visual.animation.update(.5);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 30, looping: false });
-    visual.animation.setState("attack"); expect(visual.animation.playback?.frame).toBe(30);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: frameAfterHalfSecond, looping: false });
+    visual.animation.setState("attack"); expect(visual.animation.playback?.frame).toBe(frameAfterHalfSecond);
     visual.animation.update(10); visual.animation.update(0); expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
     visual.animation.setState("attack", true); visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: nativeVisualTweenZeroOneShotStartFrame });
   });
 
   it.each([false, true])("does not replay a previous attack on revival (completed: %s)", async completed => {
@@ -267,7 +269,7 @@ describe("native character presentation boundary", () => {
     locomotion.revive(); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     visual.animation.setState("attack", true); visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 0, looping: false });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: nativeVisualTweenZeroOneShotStartFrame, looping: false });
   });
 
   it("disposes a late load after visual removal without resurrecting meshes or sending a loaded status", async () => {

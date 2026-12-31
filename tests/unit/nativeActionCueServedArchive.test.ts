@@ -3,13 +3,26 @@ import { sha256, type AssetPackage } from "../../src/assets/package/readAssetPac
 import { createNativeActionCuePreview, type NativeActionCuePreview, type NativeActionCueProfile } from "../../src/audio/nativeActionCuePreview";
 import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
+import { nativeClipNotifiesOfClip, parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import { copyAssetPackage } from "./support/copyAssetPackage";
+import { nativeActorClockOf, nativeClipClockStepper, type NativeClipClockStepper } from "./support/nativeActorClockFixture";
 import { servedCharacterOnePlayerProfile, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import { readServedModelArchive, servedModelArchivePath } from "../support/servedModelArchive";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
+import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
+import type { NativeActionCuePlayer } from "../../src/audio/nativeActionCuePreview";
+import type { WorldEntity } from "../../src/world/worldTypes";
+import { nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
+import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { bareHandedLocalPlayerAnimationOwners, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 
 const maleDeathClip = "Death_MFighter";
 const maleDeathDurationSeconds = 51 / 15;
+const maleDeathTiming = { durationSeconds: maleDeathDurationSeconds, frameCount: 51 };
 const maleDeathCueTimes = [0.006666667060926557, 0.686666676402092, 1.3866665840148926, 2.4666667222976684];
 
 const recordingMixerContextTimeSeconds = 10;
@@ -18,14 +31,26 @@ function recordingMixer() {
   let accepting = true, serial = 0;
   return { register: vi.fn<(key: string, bytes: Uint8Array) => void>(), release: vi.fn<(key: string) => void>(), stopOwner: vi.fn<(owner: string) => void>(),
     contextTime: () => recordingMixerContextTimeSeconds,
-    play: vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt | null => accepting ?
-      { id: ++serial, key, owner, offsetSeconds, contextTime: recordingMixerContextTimeSeconds, durationSeconds: 4 } : null),
+    play: vi.fn((key: string, owner: string): WorldAudioPlaybackReceipt | null => accepting ?
+      { id: ++serial, key, owner, contextTime: recordingMixerContextTimeSeconds, durationSeconds: 4 } : null),
     accept(value: boolean) { accepting = value; } };
 }
 
-function maleDeathClock(elapsedSeconds: number, overrides: Partial<NativeActorClock> = {}): NativeActorClock {
-  return { clip: maleDeathClip, mode: "once", elapsedSeconds, durationSeconds: maleDeathDurationSeconds,
-    playing: elapsedSeconds < maleDeathDurationSeconds, completed: elapsedSeconds >= maleDeathDurationSeconds, ...overrides };
+interface ServedClipTiming { readonly durationSeconds: number; readonly frameCount: number }
+
+function servedClipStepper(asset: AssetPackage, clip: string, timing: ServedClipTiming, mode: NativeActorClock["mode"] = "once",
+  startPosition?: number): NativeClipClockStepper {
+  return nativeClipClockStepper({ clip, ...timing, mode, notifies: nativeClipNotifiesOfClip(parseActorClipEvents(asset.manifest.animationEvents), clip) },
+    startPosition === undefined ? undefined : { position: startPosition, tweenRate: 0 });
+}
+
+function startedClipUpdates(player: NativeActionCuePlayer, stepper: NativeClipClockStepper) {
+  player.start(stepper.clock);
+  return (elapsedSeconds: number) => {
+    const previous = stepper.clock, current = stepper.advance(elapsedSeconds - previous.elapsedSeconds);
+    player.advance(previous, current);
+    return current;
+  };
 }
 
 const previews: NativeActionCuePreview[] = [];
@@ -65,77 +90,97 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
   let fighter: AssetPackage;
   beforeAll(async () => { fighter = await readServedModelArchive(servedCharacterZeroPlayerProfile.catalogId); });
   const setup = (asset: AssetPackage | null = fighter) => createPreview(servedCharacterZeroPlayerProfile, asset);
+  const maleDeathStepper = (startPosition?: number) => servedClipStepper(fighter, maleDeathClip, maleDeathTiming, "once", startPosition);
+  const maleDeathUpdates = (player: NativeActionCuePlayer) => startedClipUpdates(player, maleDeathStepper());
 
-  it("registers each death payload once and dispatches each cue at its source time", async () => {
+  it("registers each death payload once and dispatches each cue on the update that fires its notify, at the fired time", async () => {
     const { preview, output } = await setup();
     expect(preview.inspection()).toMatchObject({ available: 4, diagnostics: [], nativeBackendVerified: false, policy: "source-cue-preview" });
     expect(output.register).toHaveBeenCalledTimes(4);
-    const player = preview.bindActor("fighter", fighter); player.start(maleDeathClock(0));
-    let prior = 0;
-    for (const time of maleDeathCueTimes) { player.advance(maleDeathClock(prior), maleDeathClock(time)); prior = time; }
+    const updateTo = maleDeathUpdates(preview.bindActor("fighter", fighter));
+    for (const time of maleDeathCueTimes) updateTo(time + .01);
     expect(output.play).toHaveBeenCalledTimes(4);
     expect(preview.inspection().recent.map(cue => cue.sourceTimeSeconds)).toEqual(maleDeathCueTimes);
+    expect(preview.inspection().recent.map(cue => cue.occurrenceTimeSeconds)).toEqual(maleDeathCueTimes);
+    expect(preview.inspection().recent.map(cue => cue.observedTimeSeconds)).toEqual(maleDeathCueTimes);
     expect(preview.inspection().recent[1]?.sound).toBe("MonSound2.heltor_silenos.h_silenos_wait_alt_1");
-    expect(preview.inspection().recent.every(cue => cue.offsetSeconds === 0)).toBe(true);
     preview.bindActor("second-fighter", fighter); expect(output.register).toHaveBeenCalledTimes(4);
   });
 
-  it("dispatches every cue crossed on the final playing tick with its offset even though the new clock is complete", async () => {
-    const { preview, output } = await setup(), player = preview.bindActor("fighter", fighter);
-    player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(maleDeathDurationSeconds));
+  it("dispatches every cue one update fired, from its start with no catch-up offset, and nothing on the update that completes the clip", async () => {
+    const { preview, output } = await setup(), updateTo = maleDeathUpdates(preview.bindActor("fighter", fighter));
+    const crossingUpdate = updateTo(maleDeathDurationSeconds);
+    expect(crossingUpdate).toMatchObject({ completed: false, elapsedSeconds: maleDeathCueTimes.at(-1) });
     expect(output.play).toHaveBeenCalledTimes(4);
-    expect(output.play.mock.calls[0]?.[2]).toBe(maleDeathDurationSeconds - maleDeathCueTimes[0]!);
-    player.advance(maleDeathClock(maleDeathDurationSeconds), maleDeathClock(maleDeathDurationSeconds));
+    expect(output.play.mock.calls.map(call => call.length)).toEqual([2, 2, 2, 2]);
+    expect(preview.inspection().recent.map(cue => [cue.occurrenceTimeSeconds, cue.observedTimeSeconds]))
+      .toEqual(maleDeathCueTimes.map(time => [time, maleDeathCueTimes.at(-1)]));
+    expect(updateTo(maleDeathDurationSeconds)).toMatchObject({ completed: true, firedNotifies: [] });
+    updateTo(maleDeathDurationSeconds);
     expect(output.play).toHaveBeenCalledTimes(4);
   });
 
-  it("consumes cues while output is locked without replaying them on unlock and counts generations", async () => {
+  it("drops a cue fired while output is locked without replaying it on unlock and counts generations", async () => {
     const { preview, output } = await setup(), player = preview.bindActor("fighter", fighter);
-    output.accept(false); player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.05));
+    output.accept(false); const lockedUpdateTo = maleDeathUpdates(player); lockedUpdateTo(.05);
     expect(preview.inspection()).toMatchObject({ played: 0, dropped: 1 });
-    output.accept(true); player.advance(maleDeathClock(.05), maleDeathClock(.1)); expect(output.play).toHaveBeenCalledTimes(1);
-    player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.05));
+    output.accept(true); lockedUpdateTo(.1); expect(output.play).toHaveBeenCalledTimes(1);
+    maleDeathUpdates(player)(.05);
     expect(preview.inspection()).toMatchObject({ played: 1, dropped: 1 });
     expect(preview.inspection().recent.map(cue => cue.generation)).toEqual([1, 2]);
   });
 
-  it("does not dispatch a seek while the actor is paused or replay its missed cues", async () => {
-    const { preview, output } = await setup(), player = preview.bindActor("fighter", fighter);
-    player.start(maleDeathClock(0)); player.advance(maleDeathClock(0, { playing: false }), maleDeathClock(.1, { playing: false }));
-    expect(output.play).not.toHaveBeenCalled(); expect(preview.inspection().dropped).toBe(1);
-    player.advance(maleDeathClock(.1), maleDeathClock(.2)); expect(output.play).not.toHaveBeenCalled();
+  it("plays nothing across a seek of a paused actor, whose updates fire no notify, never replays the cue the seek skipped, and plays every notify fired after it resumes", async () => {
+    const { preview, output } = await setup(), player = preview.bindActor("fighter", fighter), started = maleDeathStepper();
+    player.start(started.clock);
+    const seeked = maleDeathStepper(.1 / maleDeathDurationSeconds), paused = { ...seeked.advance(0), playing: false };
+    player.advance(started.clock, paused);
+    expect(output.play).not.toHaveBeenCalled(); expect(preview.inspection().dropped).toBe(0);
+    const resumed = seeked.advance(.1);
+    player.advance(paused, resumed); expect(output.play).not.toHaveBeenCalled();
+    player.advance(resumed, seeked.advance(.6));
+    expect(preview.inspection().recent.map(cue => cue.notify)).toEqual(["Fighter.AnimNotify_Sound757"]);
   });
 
   it("ends an explicit interruption, retriggers in a new generation and uses independent owners", async () => {
     const { preview, output } = await setup(), first = preview.bindActor("one", fighter), second = preview.bindActor("two", fighter);
-    first.start(maleDeathClock(0)); second.start(maleDeathClock(0));
-    first.advance(maleDeathClock(0), maleDeathClock(.05)); second.advance(maleDeathClock(0), maleDeathClock(.05));
+    const firstUpdateTo = maleDeathUpdates(first), secondUpdateTo = maleDeathUpdates(second);
+    firstUpdateTo(.05); secondUpdateTo(.05);
     const firstOwner = output.play.mock.calls[0]![1], secondOwner = output.play.mock.calls[1]![1];
     expect(firstOwner).not.toBe(secondOwner); output.stopOwner.mockClear();
-    first.start(maleDeathClock(0, { clip: servedCharacterZeroPlayerProfile.clips.idle, mode: "loop" }));
+    first.start(nativeActorClockOf(servedCharacterZeroPlayerProfile.clips.idle, 0, maleDeathDurationSeconds, "loop"));
     expect(output.stopOwner).toHaveBeenCalledExactlyOnceWith(firstOwner);
-    first.start(maleDeathClock(0)); first.advance(maleDeathClock(0), maleDeathClock(.05));
+    maleDeathUpdates(first)(.05);
     expect(preview.inspection().recent.at(-1)?.generation).toBe(3);
     first.dispose(); second.dispose(); expect(preview.inspection().activeOwners).toBe(0);
   });
 
-  it("rejects loop mode, duration changes and silent backward seeks without wrapping at the end", async () => {
+  it("rejects loop mode and duration changes even when their updates fire an admitted notify", async () => {
     const { preview, output } = await setup(), player = preview.bindActor("fighter", fighter);
-    player.start(maleDeathClock(0, { mode: "loop" })); player.advance(maleDeathClock(0, { mode: "loop" }), maleDeathClock(10, { mode: "loop" }));
-    player.start(maleDeathClock(0, { durationSeconds: 4 })); player.advance(maleDeathClock(0), maleDeathClock(.1));
+    const loopUpdateTo = startedClipUpdates(player, servedClipStepper(fighter, maleDeathClip, maleDeathTiming, "loop"));
+    expect(loopUpdateTo(10).firedNotifies).not.toEqual([]);
+    const longerUpdateTo = startedClipUpdates(player, servedClipStepper(fighter, maleDeathClip, { ...maleDeathTiming, durationSeconds: 4 }));
+    expect(longerUpdateTo(.1).firedNotifies).not.toEqual([]);
     expect(output.play).not.toHaveBeenCalled();
-    player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.004)); player.advance(maleDeathClock(.004), maleDeathClock(.002));
-    player.advance(maleDeathClock(.002), maleDeathClock(.1)); expect(output.play).not.toHaveBeenCalled();
+  });
+
+  it("plays a death cue once per play, since its notifies are listed in time order, and again on a replay, because the client keeps no record of fired notifies", async () => {
+    const { preview, output } = await setup(), player = preview.bindActor("fighter", fighter);
+    const firstPlayUpdateTo = maleDeathUpdates(player);
+    firstPlayUpdateTo(.05); firstPlayUpdateTo(.3); firstPlayUpdateTo(.6);
+    maleDeathUpdates(player)(.05);
+    expect(preview.inspection().recent.map(cue => [cue.notify, cue.generation])).toEqual([["Fighter.AnimNotify_Sound756", 1], ["Fighter.AnimNotify_Sound756", 2]]);
+    expect(output.play).toHaveBeenCalledTimes(2);
   });
 
   it("stops all owned voices on disposal and never accepts work afterward", async () => {
     const { preview, output } = await setup(), player = preview.bindActor("fighter", fighter);
-    player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.05)); output.stopOwner.mockClear();
+    maleDeathUpdates(player)(.05); output.stopOwner.mockClear();
     expect(output.release).not.toHaveBeenCalled();
     preview.dispose(); preview.dispose(); expect(output.stopOwner).toHaveBeenCalledTimes(1);
     expect(output.release.mock.calls.map(call => call[0]).sort()).toEqual(output.register.mock.calls.map(call => call[0]).sort());
-    player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.05));
-    const late = preview.bindActor("late", fighter); late.start(maleDeathClock(0)); late.advance(maleDeathClock(0), maleDeathClock(.05));
+    maleDeathUpdates(player)(.05);
+    maleDeathUpdates(preview.bindActor("late", fighter))(.05);
     expect(output.play).toHaveBeenCalledTimes(1); expect(preview.inspection()).toMatchObject({ activeOwners: 0, disposed: true });
   });
 
@@ -190,7 +235,7 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
 
   it("does not bind a different asset instance by copied id, and reports an absent catalog archive", async () => {
     const { preview, output } = await setup(), player = preview.bindActor("unsupported", copyAssetPackage(fighter));
-    player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.1)); expect(output.play).not.toHaveBeenCalled();
+    maleDeathUpdates(player)(.1); expect(output.play).not.toHaveBeenCalled();
     expect(preview.inspection().diagnostics.at(-1)?.reason).toBe("No verified action-cue source for this asset instance");
     const empty = await setup(null);
     expect(empty.preview.inspection().available).toBe(0); expect(empty.preview.inspection().diagnostics).toHaveLength(2);
@@ -208,23 +253,56 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
 });
 
 describe.skipIf(servedModelArchivePath(servedCharacterOnePlayerProfile.catalogId) === null)("special attack cue ledger on the served character-model:1 archive", () => {
-  const femaleSpecialAttackClock = (elapsedSeconds: number): NativeActorClock => ({ clip: "SpAtk01_1HS_FFighter", mode: "once", elapsedSeconds,
-    durationSeconds: 47 / 30, playing: true, completed: false });
+  const femaleSpecialAttackClip = "SpAtk01_1HS_FFighter", femaleSpecialAttackTiming = { durationSeconds: 47 / 30, frameCount: 47 };
+  const femaleSpecialAttackUpdates = (player: NativeActionCuePlayer) =>
+    startedClipUpdates(player, servedClipStepper(female, femaleSpecialAttackClip, femaleSpecialAttackTiming));
   const afterFistTwoCueSeconds = .6;
+  let female: AssetPackage;
+  beforeAll(async () => { female = await readServedModelArchive(servedCharacterOnePlayerProfile.catalogId); });
 
   it("records the played fist_2 cue on its pawn under the casefolded source sound and releases it on restart and disposal", async () => {
-    const female = await readServedModelArchive(servedCharacterOnePlayerProfile.catalogId);
     const { preview, output } = await createPreview(servedCharacterOnePlayerProfile, female, true);
     const ledger = nativePawnSoundLedger(output), player = preview.bindActor("local-player", female);
-    player.start(femaleSpecialAttackClock(0)); player.advance(femaleSpecialAttackClock(0), femaleSpecialAttackClock(afterFistTwoCueSeconds));
+    femaleSpecialAttackUpdates(player)(afterFistTwoCueSeconds);
     expect(preview.inspection().recent.map(cue => cue.sound)).toContain("ItemSound.Weapon_Fist.fist_2");
     expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(true);
     expect(ledger.playing("other-pawn", "ItemSound.Weapon_Fist.fist_2")).toBe(false);
-    player.start(femaleSpecialAttackClock(0));
+    const restartedUpdateTo = femaleSpecialAttackUpdates(player);
     expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(false);
-    player.advance(femaleSpecialAttackClock(0), femaleSpecialAttackClock(afterFistTwoCueSeconds));
+    restartedUpdateTo(afterFistTwoCueSeconds);
     expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(true);
     player.dispose();
     expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(false);
+  });
+});
+
+describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogId) === null)("special attack cues started through the native actor's tween 0 one-shot start at F(0.001) (RW-17b q3)", () => {
+  const specialAttackClip = "SpAtk01_1HS_MFighter", servedSpecialAttackTiming = { durationSeconds: 47 / 30, frameCount: 47 };
+  const entity: WorldEntity = { id: "fixture", kind: "local-player", appearanceId: "fixture", displayName: "Fixture",
+    health: 100, maximumHealth: 100, animation: "idle", position: { x: 0, y: 0, z: 0 }, orientationRadians: 0 };
+  let fighter: AssetPackage;
+  beforeAll(async () => { fighter = await readServedModelArchive(servedCharacterZeroPlayerProfile.catalogId); });
+
+  it("plays all four admitted SpAtk01_1HS_MFighter cues when the visual starts the special attack clip with tween 0", async () => {
+    const { preview, output } = await createPreview(servedCharacterZeroPlayerProfile, fighter, true);
+    const servedPlayer = preview.bindActor("fighter", fighter), startedClocks: NativeActorClock[] = [];
+    const forwardingPlayer: NativeActionCuePlayer = { start: clock => { startedClocks.push(clock); servedPlayer.start(clock); },
+      advance: (previous, current) => servedPlayer.advance(previous, current), dispose: () => servedPlayer.dispose() };
+    const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
+    const asset = copyAssetPackage(withNativeVisualHandFamilies(await nativeVisualFixture({ additionalClipTimings: { [specialAttackClip]: servedSpecialAttackTiming } })));
+    asset.manifest.animationEvents = fighter.manifest.animationEvents!;
+    const visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset), specialAttackClip }]]),
+      itemlessEquippedItemSource, unlistedActorMaterialPrograms, { bindActor: () => forwardingPlayer } as unknown as NativeActionCuePreview)(scene, entity);
+    try {
+      await visual.ready;
+      visual.setEntity({ ...entity, animation: "attack", actionPreview: "special-attack" }); visual.animation.setState("attack", true);
+      const specialAttackStart = startedClocks.find(clock => clock.clip === specialAttackClip)!;
+      expect(specialAttackStart.elapsedSeconds).toBe(Math.fround(.001) * servedSpecialAttackTiming.durationSeconds);
+      expect(specialAttackStart.elapsedSeconds).toBeGreaterThan(0);
+      for (let tick = 0; tick < 20; tick += 1) visual.animation.update(.1);
+      expect(output.play).toHaveBeenCalledTimes(4);
+      expect(preview.inspection().recent.map(cue => cue.notify)).toEqual(["Fighter.AnimNotify_Sound681", "Fighter.AnimNotify_Sound682",
+        "Fighter.AnimNotify_Sound683", "Fighter.AnimNotify_Sound684"]);
+    } finally { visual.dispose(); scene.dispose(); engine.dispose(); }
   });
 });

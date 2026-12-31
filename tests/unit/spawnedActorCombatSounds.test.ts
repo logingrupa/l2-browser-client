@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
@@ -7,21 +8,34 @@ import { createSpawnedActorCombatSounds, type SkillCastEvent } from "../../src/a
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
   servedOneHandedAttackClip, servedOneHandedAttackEvents, servedOneHandedAttackVoiceSeconds, soundSet, swordAttackPlayingClip } from "./support/spawnedActorCombatScene";
+import { firedNotifyOf, nativeActorClockOf } from "./support/nativeActorClockFixture";
 import { servedAttackShot167Record } from "./support/servedSpecialAttackClipFixture";
 import { liveCaptureCitation, liveCaptureManifestPrefix, liveCaptures } from "../fixtures/liveCaptures20261227Fixture";
 
 const servedHandnessOneItemId = 7826;
 
 describe("player combat sounds on a supplied attack", () => {
-  it("plays chargrp attackItem at AttackItem, attackVoice at AttackVoice and the npcgrp defense and gated damage at AttackShot, in notify time order", () => {
+  it("plays chargrp attackItem at AttackItem, attackVoice at AttackVoice and the npcgrp defense and gated damage at AttackShot, each on the update that crosses it", () => {
     const scene = combatScene({ draws: [50, 1, 4, 0, 70, 0] });
     scene.attack(0);
+    scene.advanceTo(.4);
     scene.advanceTo(.5);
     expect(scene.voices.map(voice => [voice.key, voice.options.owner])).toEqual([
       ["key:ChrSound.MHFighter_Atk_2", "spawned-actor-combat:local-player"],
       ["key:ItemSound.fist_2", "spawned-actor-combat:local-player"],
       ["key:MonSound.Hit_Normal_3", "spawned-actor-combat:npc-20001-1"],
       ["key:MonSound.gremlin_dmg_1", "spawned-actor-combat:npc-20001-1"]]);
+    expect(scene.draws).toEqual([]);
+  });
+
+  it("fires one update that crosses the whole notify list in list order, AttackShot first, and fires the AttackShot again once the stopped position crosses it", () => {
+    const scene = combatScene({ draws: [0, 70, 0, 50, 1, 4, 0, 70, 0] });
+    scene.attack(0);
+    scene.advanceTo(.5);
+    expect(scene.voices.map(voice => voice.key)).toEqual(["key:MonSound.Hit_Normal_3", "key:MonSound.gremlin_dmg_1",
+      "key:ChrSound.MHFighter_Atk_2", "key:ItemSound.fist_2"]);
+    scene.advanceTo(.5);
+    expect(scene.records().slice(4).map(([role, outcome]) => [role, outcome])).toEqual([["defense", "played"], ["damage", "played"]]);
     expect(scene.draws).toEqual([]);
   });
 
@@ -39,6 +53,7 @@ describe("player combat sounds on a supplied attack", () => {
   it("attenuates each combat sound by the PlaySound radius curve at the listener distance from the sounding pawn", () => {
     const scene = combatScene({ draws: [0, 0, 0, 0, 0, 0], locations: new Map([["local-player", [0, 1, 0]], ["npc-20001-1", [4, 1, 0]]]), listener: [0, 1, 3] });
     scene.attack(0);
+    scene.advanceTo(.4);
     scene.advanceTo(.5);
     const attacker = nativePlaySoundGain(250, 30, 300), target = nativePlaySoundGain(250, 50, 500);
     expect(attacker.gain).toBeLessThan(attacker.base);
@@ -241,7 +256,7 @@ describe("player combat sounds on a supplied attack", () => {
     armed.advanceTo(servedOneHandedAttackVoiceSeconds + .01);
     expect(armed.records()).toEqual([["attackVoice", "played", expect.any(String)]]);
     expect(armed.combat.inspection().recent[0]).toMatchObject({ notify: "Fighter.AnimNotify_AttackVoice70", object: "ChrSound.MHFighter_Atk_1" });
-    expect(armed.voices[0]!.options.offsetSeconds).toBeCloseTo(.01, 6);
+    expect(armed.voices[0]!.options).not.toHaveProperty("offsetSeconds");
     const bareHanded = combatScene({ draws: [0, 0], fighterWeaponType: { status: "resolved", weaponType: 0 } });
     bareHanded.attack(0x80);
     bareHanded.advanceTo(.32);
@@ -270,15 +285,17 @@ describe("player combat sounds on a supplied attack", () => {
 
   it("picks appRand() % count over the whole original list and leaves an unadmitted original slot silent", () => {
     const scene = combatScene();
+    let clock: NativeActorClock | null = null;
     const withEmptySlot = { ...fighterBundle, selections: [{ ...fighterBundle.selections[0]!, roles: { ...fighterBundle.selections[0]!.roles,
       attackItem: soundSet("fighter", "chargrp", "attack_sound", ["ItemSound.fist_1"], 3) } }] };
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice: () => null, stopOwner() {} }, pawnSounds: scene.pawnSounds, appRand: () => 3,
       actor: entityId => entityId === "local-player" ? { entity: scene.fighter, sounds: { bundleId: withEmptySlot.id, bundle: withEmptySlot, reason: null }, attackVoice: null, weaponType: null,
         meleeAttackAction: swordAttackPlayingClip(attackClip) } : entityId === scene.target.id ? { entity: scene.target, sounds: null, attackVoice: null, weaponType: null,
         meleeAttackAction: null } : null,
-      clipEvents: () => fighterAttackEvents, clipClock: () => ({ clip: attackClip, mode: "once", elapsedSeconds: .37, durationSeconds: 43 / 30, playing: true, completed: false }),
-      location: () => null, listener: () => null });
+      clipEvents: () => fighterAttackEvents, clipClock: () => clock, location: () => null, listener: () => null });
     combat.recordAttack({ type: "attack", attackerId: "local-player", targetId: scene.target.id, flags: 0x80, soulshot: false });
+    const attackItemNotify = fighterAttackEvents.find(event => event.type === "AnimNotify_AttackItem")!;
+    clock = nativeActorClockOf(attackClip, attackItemNotify.timeSeconds, 43 / 30, "once", [firedNotifyOf(attackClip, attackItemNotify.ordinal, attackItemNotify.timeSeconds)]);
     combat.update();
     expect(combat.inspection().recent.find(record => record.role === "attackItem")?.detail).toBe("chargrp.attack_sound[4/4] is an unadmitted original slot");
   });
@@ -287,6 +304,7 @@ describe("player combat sounds on a supplied attack", () => {
     const scene = combatScene({ draws: [0, 0, 0, 0], fighter: { equipment: { "body-part:7": 2369 } },
       target: baseEntity("character-0-2", { characterTemplateIndex: 0, equipment: { "body-part:10": 1101 } }) });
     scene.attack(0);
+    scene.advanceTo(.4);
     scene.advanceTo(.5);
     expect(scene.records().map(([role, outcome, detail]) => [role, outcome, outcome === "played" ? "" : detail])).toEqual([
       ["attackVoice", "played", ""], ["attackItem", "listed", "attack-item-weapon-type-unread:2369"],
@@ -321,6 +339,7 @@ describe("player combat sounds on a supplied attack", () => {
     const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment: { "body-part:10": 1101 } },
       target: baseEntity("character-0-2", { characterTemplateIndex: 0, equipment: { "body-part:7": 2369 } }) });
     scene.attack(0);
+    scene.advanceTo(.4);
     scene.advanceTo(.5);
     expect(scene.records().map(([role, outcome, detail]) => [role, outcome, outcome === "played" ? "" : detail])).toEqual([
       ["attackVoice", "played", ""], ["attackItem", "played", ""],

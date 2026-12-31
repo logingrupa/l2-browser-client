@@ -1,0 +1,4597 @@
+{
+  "function": "0x106bb660 called in the client with (chunk, 0, time, outQuat, outPos, 0, 0)",
+  "object": "LineageMonsters3.Solina_brother_anim",
+  "sequence": "Wait",
+  "track": 0,
+  "note": "dotStoredOnce rounds to float32 only at the fstp of 0x106ae07e, dotStoredEachStep after every operation. The model of rw17 q4 gives the same 128 bits as the client in every row.",
+  "rows": [
+    {
+      "time": 4.5,
+      "key": 4,
+      "next": 5,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02443285845220089,
+        -0.024881631135940552,
+        -0.7214305996894836,
+        -0.691608190536499
+      ],
+      "quatBits": [
+        "0xbcc8276b",
+        "0xbccbd490",
+        "0xbf38afad",
+        "0xbf310d3c"
+      ],
+      "pos": [
+        -1.1864919662475586,
+        0.5474268198013306,
+        27.63805389404297
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 7.5,
+      "key": 7,
+      "next": 8,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023748990148305893,
+        -0.02553928643465042,
+        -0.7209380269050598,
+        -0.6921213865280151
+      ],
+      "quatBits": [
+        "0xbcc28d3e",
+        "0xbcd137c4",
+        "0xbf388f65",
+        "0xbf312ede"
+      ],
+      "pos": [
+        -1.1786755323410034,
+        0.5303492546081543,
+        27.63690757751465
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 22.5,
+      "key": 22,
+      "next": 23,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02213578298687935,
+        -0.027098700404167175,
+        -0.7206685543060303,
+        -0.6923962235450745
+      ],
+      "quatBits": [
+        "0xbcb5561a",
+        "0xbcddfe18",
+        "0xbf387dbc",
+        "0xbf3140e1"
+      ],
+      "pos": [
+        -1.1582993268966675,
+        0.4730769991874695,
+        27.634525299072266
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 24.5,
+      "key": 24,
+      "next": 25,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022358134388923645,
+        -0.026888860389590263,
+        -0.7212598323822021,
+        -0.6917812824249268
+      ],
+      "quatBits": [
+        "0xbcb72868",
+        "0xbcdc4607",
+        "0xbf38a47c",
+        "0xbf311894"
+      ],
+      "pos": [
+        -1.1628971099853516,
+        0.4764348864555359,
+        27.634845733642578
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 76.5,
+      "key": 76,
+      "next": 77,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.028569016605615616,
+        -0.020970843732357025,
+        -0.7324084043502808,
+        -0.6799426078796387
+      ],
+      "quatBits": [
+        "0xbcea0992",
+        "0xbcabcb0c",
+        "0xbf3b7f1e",
+        "0xbf2e10b8"
+      ],
+      "pos": [
+        -1.374572992324829,
+        0.7465722560882568,
+        27.64556884765625
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 4,
+      "key": 4,
+      "next": 5,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "key",
+      "quatXYZW": [
+        -0.02443285845220089,
+        -0.024881631135940552,
+        -0.7214305996894836,
+        -0.691608190536499
+      ],
+      "quatBits": [
+        "0xbcc8276b",
+        "0xbccbd490",
+        "0xbf38afad",
+        "0xbf310d3c"
+      ],
+      "pos": [
+        -1.1877036094665527,
+        0.5501360893249512,
+        27.638240814208984
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 4.25,
+      "key": 4,
+      "next": 5,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02443285845220089,
+        -0.024881631135940552,
+        -0.7214305996894836,
+        -0.691608190536499
+      ],
+      "quatBits": [
+        "0xbcc8276b",
+        "0xbccbd490",
+        "0xbf38afad",
+        "0xbf310d3c"
+      ],
+      "pos": [
+        -1.1870977878570557,
+        0.5487814545631409,
+        27.638147354125977
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 4.5,
+      "key": 4,
+      "next": 5,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02443285845220089,
+        -0.024881631135940552,
+        -0.7214305996894836,
+        -0.691608190536499
+      ],
+      "quatBits": [
+        "0xbcc8276b",
+        "0xbccbd490",
+        "0xbf38afad",
+        "0xbf310d3c"
+      ],
+      "pos": [
+        -1.1864919662475586,
+        0.5474268198013306,
+        27.63805389404297
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 4.75,
+      "key": 4,
+      "next": 5,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02443285845220089,
+        -0.024881631135940552,
+        -0.7214305996894836,
+        -0.691608190536499
+      ],
+      "quatBits": [
+        "0xbcc8276b",
+        "0xbccbd490",
+        "0xbf38afad",
+        "0xbf310d3c"
+      ],
+      "pos": [
+        -1.1858861446380615,
+        0.5460721850395203,
+        27.637962341308594
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 7,
+      "key": 7,
+      "next": 8,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "key",
+      "quatXYZW": [
+        -0.023748990148305893,
+        -0.02553928643465042,
+        -0.7209380269050598,
+        -0.6921213865280151
+      ],
+      "quatBits": [
+        "0xbcc28d3e",
+        "0xbcd137c4",
+        "0xbf388f65",
+        "0xbf312ede"
+      ],
+      "pos": [
+        -1.1800403594970703,
+        0.5332887172698975,
+        27.637100219726562
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 7.25,
+      "key": 7,
+      "next": 8,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023748990148305893,
+        -0.02553928643465042,
+        -0.7209380269050598,
+        -0.6921213865280151
+      ],
+      "quatBits": [
+        "0xbcc28d3e",
+        "0xbcd137c4",
+        "0xbf388f65",
+        "0xbf312ede"
+      ],
+      "pos": [
+        -1.1793580055236816,
+        0.5318189859390259,
+        27.637004852294922
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 7.5,
+      "key": 7,
+      "next": 8,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023748990148305893,
+        -0.02553928643465042,
+        -0.7209380269050598,
+        -0.6921213865280151
+      ],
+      "quatBits": [
+        "0xbcc28d3e",
+        "0xbcd137c4",
+        "0xbf388f65",
+        "0xbf312ede"
+      ],
+      "pos": [
+        -1.1786755323410034,
+        0.5303492546081543,
+        27.63690757751465
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 7.75,
+      "key": 7,
+      "next": 8,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023748990148305893,
+        -0.02553928643465042,
+        -0.7209380269050598,
+        -0.6921213865280151
+      ],
+      "quatBits": [
+        "0xbcc28d3e",
+        "0xbcd137c4",
+        "0xbf388f65",
+        "0xbf312ede"
+      ],
+      "pos": [
+        -1.1779930591583252,
+        0.5288795232772827,
+        27.636810302734375
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 8,
+      "key": 8,
+      "next": 9,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "key",
+      "quatXYZW": [
+        -0.023518895730376244,
+        -0.02576054446399212,
+        -0.720771074295044,
+        -0.6922950148582458
+      ],
+      "quatBits": [
+        "0xbcc0aab3",
+        "0xbcd307c7",
+        "0xbf388474",
+        "0xbf313a3f"
+      ],
+      "pos": [
+        -1.1773107051849365,
+        0.5274097919464111,
+        27.636714935302734
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 8.25,
+      "key": 8,
+      "next": 9,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023518895730376244,
+        -0.02576054446399212,
+        -0.720771074295044,
+        -0.6922950148582458
+      ],
+      "quatBits": [
+        "0xbcc0aab3",
+        "0xbcd307c7",
+        "0xbf388474",
+        "0xbf313a3f"
+      ],
+      "pos": [
+        -1.1766246557235718,
+        0.5259345769882202,
+        27.636621475219727
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 8.5,
+      "key": 8,
+      "next": 9,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023518895730376244,
+        -0.02576054446399212,
+        -0.720771074295044,
+        -0.6922950148582458
+      ],
+      "quatBits": [
+        "0xbcc0aab3",
+        "0xbcd307c7",
+        "0xbf388474",
+        "0xbf313a3f"
+      ],
+      "pos": [
+        -1.175938606262207,
+        0.5244593620300293,
+        27.63652801513672
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 8.75,
+      "key": 8,
+      "next": 9,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023518895730376244,
+        -0.02576054446399212,
+        -0.720771074295044,
+        -0.6922950148582458
+      ],
+      "quatBits": [
+        "0xbcc0aab3",
+        "0xbcd307c7",
+        "0xbf388474",
+        "0xbf313a3f"
+      ],
+      "pos": [
+        -1.1752526760101318,
+        0.5229842066764832,
+        27.636432647705078
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 9,
+      "key": 9,
+      "next": 10,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "key",
+      "quatXYZW": [
+        -0.023293059319257736,
+        -0.025977713987231255,
+        -0.7206090688705444,
+        -0.6924630999565125
+      ],
+      "quatBits": [
+        "0xbcbed116",
+        "0xbcd4cf37",
+        "0xbf3879d6",
+        "0xbf314543"
+      ],
+      "pos": [
+        -1.174566626548767,
+        0.5215089917182922,
+        27.63633918762207
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 9.25,
+      "key": 9,
+      "next": 10,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023293059319257736,
+        -0.025977713987231255,
+        -0.7206090688705444,
+        -0.6924630999565125
+      ],
+      "quatBits": [
+        "0xbcbed116",
+        "0xbcd4cf37",
+        "0xbf3879d6",
+        "0xbf314543"
+      ],
+      "pos": [
+        -1.1738879680633545,
+        0.52004474401474,
+        27.636247634887695
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 9.5,
+      "key": 9,
+      "next": 10,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023293059319257736,
+        -0.025977713987231255,
+        -0.7206090688705444,
+        -0.6924630999565125
+      ],
+      "quatBits": [
+        "0xbcbed116",
+        "0xbcd4cf37",
+        "0xbf3879d6",
+        "0xbf314543"
+      ],
+      "pos": [
+        -1.173209309577942,
+        0.5185805559158325,
+        27.636157989501953
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 9.75,
+      "key": 9,
+      "next": 10,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023293059319257736,
+        -0.025977713987231255,
+        -0.7206090688705444,
+        -0.6924630999565125
+      ],
+      "quatBits": [
+        "0xbcbed116",
+        "0xbcd4cf37",
+        "0xbf3879d6",
+        "0xbf314543"
+      ],
+      "pos": [
+        -1.1725306510925293,
+        0.5171163082122803,
+        27.636066436767578
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 22,
+      "key": 22,
+      "next": 23,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "key",
+      "quatXYZW": [
+        -0.02213578298687935,
+        -0.027098700404167175,
+        -0.7206685543060303,
+        -0.6923962235450745
+      ],
+      "quatBits": [
+        "0xbcb5561a",
+        "0xbcddfe18",
+        "0xbf387dbc",
+        "0xbf3140e1"
+      ],
+      "pos": [
+        -1.1574761867523193,
+        0.47272804379463196,
+        27.63445281982422
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 22.25,
+      "key": 22,
+      "next": 23,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02213578298687935,
+        -0.027098700404167175,
+        -0.7206685543060303,
+        -0.6923962235450745
+      ],
+      "quatBits": [
+        "0xbcb5561a",
+        "0xbcddfe18",
+        "0xbf387dbc",
+        "0xbf3140e1"
+      ],
+      "pos": [
+        -1.1578876972198486,
+        0.4729025065898895,
+        27.634489059448242
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 22.5,
+      "key": 22,
+      "next": 23,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02213578298687935,
+        -0.027098700404167175,
+        -0.7206685543060303,
+        -0.6923962235450745
+      ],
+      "quatBits": [
+        "0xbcb5561a",
+        "0xbcddfe18",
+        "0xbf387dbc",
+        "0xbf3140e1"
+      ],
+      "pos": [
+        -1.1582993268966675,
+        0.4730769991874695,
+        27.634525299072266
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 22.75,
+      "key": 22,
+      "next": 23,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02213578298687935,
+        -0.027098700404167175,
+        -0.7206685543060303,
+        -0.6923962235450745
+      ],
+      "quatBits": [
+        "0xbcb5561a",
+        "0xbcddfe18",
+        "0xbf387dbc",
+        "0xbf3140e1"
+      ],
+      "pos": [
+        -1.1587109565734863,
+        0.47325146198272705,
+        27.63456153869629
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 24,
+      "key": 24,
+      "next": 25,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "key",
+      "quatXYZW": [
+        -0.022307759150862694,
+        -0.02693645842373371,
+        -0.7211318016052246,
+        -0.6919144988059998
+      ],
+      "quatBits": [
+        "0xbcb6bec3",
+        "0xbcdca9d9",
+        "0xbf389c18",
+        "0xbf31214f"
+      ],
+      "pos": [
+        -1.1614103317260742,
+        0.4750884473323822,
+        27.63475799560547
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 24.25,
+      "key": 24,
+      "next": 25,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022332949563860893,
+        -0.026912663131952286,
+        -0.7211958765983582,
+        -0.6918479204177856
+      ],
+      "quatBits": [
+        "0xbcb6f397",
+        "0xbcdc77f2",
+        "0xbf38a04b",
+        "0xbf311cf2"
+      ],
+      "pos": [
+        -1.162153720855713,
+        0.47576168179512024,
+        27.634801864624023
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 24.5,
+      "key": 24,
+      "next": 25,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022358134388923645,
+        -0.026888860389590263,
+        -0.7212598323822021,
+        -0.6917812824249268
+      ],
+      "quatBits": [
+        "0xbcb72868",
+        "0xbcdc4607",
+        "0xbf38a47c",
+        "0xbf311894"
+      ],
+      "pos": [
+        -1.1628971099853516,
+        0.4764348864555359,
+        27.634845733642578
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 24.75,
+      "key": 24,
+      "next": 25,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022383322939276695,
+        -0.02686506137251854,
+        -0.7213238477706909,
+        -0.6917146444320679
+      ],
+      "quatBits": [
+        "0xbcb75d3b",
+        "0xbcdc141e",
+        "0xbf38a8ae",
+        "0xbf311436"
+      ],
+      "pos": [
+        -1.1636404991149902,
+        0.4771081209182739,
+        27.634891510009766
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 25,
+      "key": 25,
+      "next": 26,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "key",
+      "quatXYZW": [
+        -0.022408511489629745,
+        -0.026841262355446815,
+        -0.7213878631591797,
+        -0.691648006439209
+      ],
+      "quatBits": [
+        "0xbcb7920e",
+        "0xbcdbe235",
+        "0xbf38ace0",
+        "0xbf310fd8"
+      ],
+      "pos": [
+        -1.164383888244629,
+        0.47778135538101196,
+        27.63493537902832
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 25.25,
+      "key": 25,
+      "next": 26,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.022408511489629745,
+        -0.026841262355446815,
+        -0.7213878631591797,
+        -0.691648006439209
+      ],
+      "quatBits": [
+        "0xbcb7920e",
+        "0xbcdbe235",
+        "0xbf38ace0",
+        "0xbf310fd8"
+      ],
+      "pos": [
+        -1.165286898612976,
+        0.4786801338195801,
+        27.63498306274414
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 25.5,
+      "key": 25,
+      "next": 26,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.022408511489629745,
+        -0.026841262355446815,
+        -0.7213878631591797,
+        -0.691648006439209
+      ],
+      "quatBits": [
+        "0xbcb7920e",
+        "0xbcdbe235",
+        "0xbf38ace0",
+        "0xbf310fd8"
+      ],
+      "pos": [
+        -1.1661899089813232,
+        0.4795789122581482,
+        27.635032653808594
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 25.75,
+      "key": 25,
+      "next": 26,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.022408511489629745,
+        -0.026841262355446815,
+        -0.7213878631591797,
+        -0.691648006439209
+      ],
+      "quatBits": [
+        "0xbcb7920e",
+        "0xbcdbe235",
+        "0xbf38ace0",
+        "0xbf310fd8"
+      ],
+      "pos": [
+        -1.16709303855896,
+        0.4804776608943939,
+        27.635082244873047
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 26,
+      "key": 26,
+      "next": 27,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "key",
+      "quatXYZW": [
+        -0.02251843921840191,
+        -0.026737308129668236,
+        -0.7216589450836182,
+        -0.6913655996322632
+      ],
+      "quatBits": [
+        "0xbcb87897",
+        "0xbcdb0833",
+        "0xbf38bea4",
+        "0xbf30fd56"
+      ],
+      "pos": [
+        -1.1679960489273071,
+        0.48137643933296204,
+        27.635129928588867
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 26.25,
+      "key": 26,
+      "next": 27,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022548092529177666,
+        -0.02670924924314022,
+        -0.7217302322387695,
+        -0.691291332244873
+      ],
+      "quatBits": [
+        "0xbcb8b6c7",
+        "0xbcdacd5b",
+        "0xbf38c350",
+        "0xbf30f878"
+      ],
+      "pos": [
+        -1.1690343618392944,
+        0.4824511408805847,
+        27.635181427001953
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 26.5,
+      "key": 26,
+      "next": 27,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02257774956524372,
+        -0.026681195944547653,
+        -0.7218015193939209,
+        -0.6912170648574829
+      ],
+      "quatBits": [
+        "0xbcb8f4f9",
+        "0xbcda9286",
+        "0xbf38c7fc",
+        "0xbf30f39a"
+      ],
+      "pos": [
+        -1.1700725555419922,
+        0.483525812625885,
+        27.635234832763672
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 26.75,
+      "key": 26,
+      "next": 27,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022607402876019478,
+        -0.026653137058019638,
+        -0.7218727469444275,
+        -0.691142737865448
+      ],
+      "quatBits": [
+        "0xbcb93329",
+        "0xbcda57ae",
+        "0xbf38cca7",
+        "0xbf30eebb"
+      ],
+      "pos": [
+        -1.1711108684539795,
+        0.4846005141735077,
+        27.635286331176758
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 74,
+      "key": 74,
+      "next": 75,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "key",
+      "quatXYZW": [
+        -0.02875756099820137,
+        -0.020793726667761803,
+        -0.7330878376960754,
+        -0.6792075037956238
+      ],
+      "quatBits": [
+        "0xbceb94fa",
+        "0xbcaa579b",
+        "0xbf3baba5",
+        "0xbf2de08b"
+      ],
+      "pos": [
+        -1.3886487483978271,
+        0.7600511312484741,
+        27.64591407775879
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 74.25,
+      "key": 74,
+      "next": 75,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02875756099820137,
+        -0.020793726667761803,
+        -0.7330878376960754,
+        -0.6792075037956238
+      ],
+      "quatBits": [
+        "0xbceb94fa",
+        "0xbcaa579b",
+        "0xbf3baba5",
+        "0xbf2de08b"
+      ],
+      "pos": [
+        -1.3873257637023926,
+        0.7587955594062805,
+        27.645883560180664
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 74.5,
+      "key": 74,
+      "next": 75,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02875756099820137,
+        -0.020793726667761803,
+        -0.7330878376960754,
+        -0.6792075037956238
+      ],
+      "quatBits": [
+        "0xbceb94fa",
+        "0xbcaa579b",
+        "0xbf3baba5",
+        "0xbf2de08b"
+      ],
+      "pos": [
+        -1.3860026597976685,
+        0.7575399875640869,
+        27.645854949951172
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 74.75,
+      "key": 74,
+      "next": 75,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02875756099820137,
+        -0.020793726667761803,
+        -0.7330878376960754,
+        -0.6792075037956238
+      ],
+      "quatBits": [
+        "0xbceb94fa",
+        "0xbcaa579b",
+        "0xbf3baba5",
+        "0xbf2de08b"
+      ],
+      "pos": [
+        -1.3846795558929443,
+        0.7562844753265381,
+        27.645824432373047
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 76,
+      "key": 76,
+      "next": 77,
+      "alpha": 0.0,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "key",
+      "quatXYZW": [
+        -0.02861407957971096,
+        -0.020928451791405678,
+        -0.7325629591941833,
+        -0.6797754764556885
+      ],
+      "quatBits": [
+        "0xbcea6813",
+        "0xbcab7225",
+        "0xbf3b893f",
+        "0xbf2e05c4"
+      ],
+      "pos": [
+        -1.3776335716247559,
+        0.7495362162590027,
+        27.64565086364746
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 76.25,
+      "key": 76,
+      "next": 77,
+      "alpha": 0.25,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.028591550886631012,
+        -0.020949650555849075,
+        -0.7324857115745544,
+        -0.6798591017723083
+      ],
+      "quatBits": [
+        "0xbcea38d4",
+        "0xbcab9e9a",
+        "0xbf3b842f",
+        "0xbf2e0b3f"
+      ],
+      "pos": [
+        -1.3761032819747925,
+        0.7480542659759521,
+        27.645610809326172
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 76.5,
+      "key": 76,
+      "next": 77,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.028569016605615616,
+        -0.020970843732357025,
+        -0.7324084043502808,
+        -0.6799426078796387
+      ],
+      "quatBits": [
+        "0xbcea0992",
+        "0xbcabcb0c",
+        "0xbf3b7f1e",
+        "0xbf2e10b8"
+      ],
+      "pos": [
+        -1.374572992324829,
+        0.7465722560882568,
+        27.64556884765625
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 76.75,
+      "key": 76,
+      "next": 77,
+      "alpha": 0.75,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02854648418724537,
+        -0.020992040634155273,
+        -0.7323311567306519,
+        -0.680026113986969
+      ],
+      "quatBits": [
+        "0xbce9da51",
+        "0xbcabf780",
+        "0xbf3b7a0e",
+        "0xbf2e1631"
+      ],
+      "pos": [
+        -1.3730427026748657,
+        0.7450902462005615,
+        27.64552879333496
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 0.5,
+      "key": 0,
+      "next": 1,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02521015703678131,
+        -0.024133436381816864,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "quatBits": [
+        "0xbcce8588",
+        "0xbcc5b37c",
+        "0xbf38cffa",
+        "0xbf30eb6d"
+      ],
+      "pos": [
+        -1.1943612098693848,
+        0.5663604736328125,
+        27.639392852783203
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 1.5,
+      "key": 1,
+      "next": 2,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.025039847940206528,
+        -0.024297498166561127,
+        -0.7218292355537415,
+        -0.6911911368370056
+      ],
+      "quatBits": [
+        "0xbccd205e",
+        "0xbcc70b8c",
+        "0xbf38c9cd",
+        "0xbf30f1e7"
+      ],
+      "pos": [
+        -1.1927986145019531,
+        0.5622354745864868,
+        27.639095306396484
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 2.5,
+      "key": 2,
+      "next": 3,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.024851398542523384,
+        -0.024478930979967117,
+        -0.7217132449150085,
+        -0.6913126707077026
+      ],
+      "quatBits": [
+        "0xbccb9529",
+        "0xbcc8880a",
+        "0xbf38c233",
+        "0xbf30f9de"
+      ],
+      "pos": [
+        -1.1909370422363281,
+        0.5576609373092651,
+        27.638769149780273
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 3.5,
+      "key": 3,
+      "next": 4,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.024647999554872513,
+        -0.024674661457538605,
+        -0.7215790748596191,
+        -0.6914530396461487
+      ],
+      "quatBits": [
+        "0xbcc9ea9a",
+        "0xbcca2284",
+        "0xbf38b968",
+        "0xbf310311"
+      ],
+      "pos": [
+        -1.1888203620910645,
+        0.552702784538269,
+        27.63842010498047
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 4.5,
+      "key": 4,
+      "next": 5,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02443285845220089,
+        -0.024881631135940552,
+        -0.7214305996894836,
+        -0.691608190536499
+      ],
+      "quatBits": [
+        "0xbcc8276b",
+        "0xbccbd490",
+        "0xbf38afad",
+        "0xbf310d3c"
+      ],
+      "pos": [
+        -1.1864919662475586,
+        0.5474268198013306,
+        27.63805389404297
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 5.5,
+      "key": 5,
+      "next": 6,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02409467287361622,
+        -0.02520688995718956,
+        -0.7211889624595642,
+        -0.6918602585792542
+      ],
+      "quatBits": [
+        "0xbcc56231",
+        "0xbcce7eae",
+        "0xbf389fd7",
+        "0xbf311dc1"
+      ],
+      "pos": [
+        -1.1839958429336548,
+        0.5418986678123474,
+        27.637676239013672
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 6.5,
+      "key": 6,
+      "next": 7,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998211860657,
+      "dotStoredEachStepBits": "0x3f7ffffd",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02386457659304142,
+        -0.025428149849176407,
+        -0.7210221886634827,
+        -0.6920339465141296
+      ],
+      "quatBits": [
+        "0xbcc37fa5",
+        "0xbcd04eb2",
+        "0xbf3894e9",
+        "0xbf312923"
+      ],
+      "pos": [
+        -1.1813758611679077,
+        0.5361842513084412,
+        27.637292861938477
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 7.5,
+      "key": 7,
+      "next": 8,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023748990148305893,
+        -0.02553928643465042,
+        -0.7209380269050598,
+        -0.6921213865280151
+      ],
+      "quatBits": [
+        "0xbcc28d3e",
+        "0xbcd137c4",
+        "0xbf388f65",
+        "0xbf312ede"
+      ],
+      "pos": [
+        -1.1786755323410034,
+        0.5303492546081543,
+        27.63690757751465
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 8.5,
+      "key": 8,
+      "next": 9,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023518895730376244,
+        -0.02576054446399212,
+        -0.720771074295044,
+        -0.6922950148582458
+      ],
+      "quatBits": [
+        "0xbcc0aab3",
+        "0xbcd307c7",
+        "0xbf388474",
+        "0xbf313a3f"
+      ],
+      "pos": [
+        -1.175938606262207,
+        0.5244593620300293,
+        27.63652801513672
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 9.5,
+      "key": 9,
+      "next": 10,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.023293059319257736,
+        -0.025977713987231255,
+        -0.7206090688705444,
+        -0.6924630999565125
+      ],
+      "quatBits": [
+        "0xbcbed116",
+        "0xbcd4cf37",
+        "0xbf3879d6",
+        "0xbf314543"
+      ],
+      "pos": [
+        -1.173209309577942,
+        0.5185805559158325,
+        27.636157989501953
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 10.5,
+      "key": 10,
+      "next": 11,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.023074695840477943,
+        -0.026187719777226448,
+        -0.7204561829566956,
+        -0.6926215887069702
+      ],
+      "quatBits": [
+        "0xbcbd0725",
+        "0xbcd687a1",
+        "0xbf386fd1",
+        "0xbf314fa6"
+      ],
+      "pos": [
+        -1.1705310344696045,
+        0.5127784013748169,
+        27.635801315307617
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 11.5,
+      "key": 11,
+      "next": 12,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.022867001593112946,
+        -0.026387520134449005,
+        -0.7203159928321838,
+        -0.6927666664123535
+      ],
+      "quatBits": [
+        "0xbcbb5394",
+        "0xbcd82aa4",
+        "0xbf3866a1",
+        "0xbf315928"
+      ],
+      "pos": [
+        -1.1679472923278809,
+        0.5071187019348145,
+        27.635467529296875
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 12.5,
+      "key": 12,
+      "next": 13,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.022673187777400017,
+        -0.0265740305185318,
+        -0.7201926112174988,
+        -0.6928941607475281
+      ],
+      "quatBits": [
+        "0xbcb9bd1f",
+        "0xbcd9b1c8",
+        "0xbf385e8b",
+        "0xbf316183"
+      ],
+      "pos": [
+        -1.1655021905899048,
+        0.5016672611236572,
+        27.63515853881836
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 13.5,
+      "key": 13,
+      "next": 14,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02249644324183464,
+        -0.026744186878204346,
+        -0.720089852809906,
+        -0.6930001974105835
+      ],
+      "quatBits": [
+        "0xbcb84a76",
+        "0xbcdb16a0",
+        "0xbf3857cf",
+        "0xbf316876"
+      ],
+      "pos": [
+        -1.1632394790649414,
+        0.496489942073822,
+        27.6348819732666
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 14.5,
+      "key": 14,
+      "next": 15,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02233997918665409,
+        -0.026894936338067055,
+        -0.7200117111206055,
+        -0.6930806040763855
+      ],
+      "quatBits": [
+        "0xbcb70255",
+        "0xbcdc52c5",
+        "0xbf3852b0",
+        "0xbf316dbb"
+      ],
+      "pos": [
+        -1.1612029075622559,
+        0.49165236949920654,
+        27.6346435546875
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 15.5,
+      "key": 15,
+      "next": 16,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.022207003086805344,
+        -0.02702321670949459,
+        -0.7199620008468628,
+        -0.6931315064430237
+      ],
+      "quatBits": [
+        "0xbcb5eb76",
+        "0xbcdd5fcb",
+        "0xbf384f6e",
+        "0xbf317111"
+      ],
+      "pos": [
+        -1.1594361066818237,
+        0.4872204065322876,
+        27.634445190429688
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 16.5,
+      "key": 16,
+      "next": 17,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.022100722417235374,
+        -0.02712595835328102,
+        -0.7199447154998779,
+        -0.6931488513946533
+      ],
+      "quatBits": [
+        "0xbcb50c93",
+        "0xbcde3742",
+        "0xbf384e4c",
+        "0xbf317234"
+      ],
+      "pos": [
+        -1.1579828262329102,
+        0.48325979709625244,
+        27.634296417236328
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 17.5,
+      "key": 17,
+      "next": 18,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.02202432043850422,
+        -0.02720009535551071,
+        -0.7199636697769165,
+        -0.6931287050247192
+      ],
+      "quatBits": [
+        "0xbcb46c59",
+        "0xbcded2bc",
+        "0xbf384f8a",
+        "0xbf3170e2"
+      ],
+      "pos": [
+        -1.1568870544433594,
+        0.47983622550964355,
+        27.634201049804688
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 18.5,
+      "key": 18,
+      "next": 19,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.021981019526720047,
+        -0.027242569252848625,
+        -0.7200227975845337,
+        -0.6930669546127319
+      ],
+      "quatBits": [
+        "0xbcb4118a",
+        "0xbcdf2bcf",
+        "0xbf38536a",
+        "0xbf316cd6"
+      ],
+      "pos": [
+        -1.1561923027038574,
+        0.47701555490493774,
+        27.634164810180664
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 19.5,
+      "key": 19,
+      "next": 20,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02197401039302349,
+        -0.02725031226873398,
+        -0.7201260328292847,
+        -0.6929596066474915
+      ],
+      "quatBits": [
+        "0xbcb402d7",
+        "0xbcdf3c0c",
+        "0xbf385a2e",
+        "0xbf3165cd"
+      ],
+      "pos": [
+        -1.1559423208236694,
+        0.47486352920532227,
+        27.634191513061523
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 20.5,
+      "key": 20,
+      "next": 21,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.02200649492442608,
+        -0.02722025290131569,
+        -0.7202771902084351,
+        -0.6928026676177979
+      ],
+      "quatBits": [
+        "0xbcb446f7",
+        "0xbcdefd02",
+        "0xbf386416",
+        "0xbf315b84"
+      ],
+      "pos": [
+        -1.1561810970306396,
+        0.47344592213630676,
+        27.634275436401367
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 21.5,
+      "key": 21,
+      "next": 22,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.022065553814172745,
+        -0.027164798229932785,
+        -0.7204633951187134,
+        -0.6926093101501465
+      ],
+      "quatBits": [
+        "0xbcb4c2d2",
+        "0xbcde88b6",
+        "0xbf38704a",
+        "0xbf314ed8"
+      ],
+      "pos": [
+        -1.156952142715454,
+        0.4728285074234009,
+        27.63439178466797
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 22.5,
+      "key": 22,
+      "next": 23,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02213578298687935,
+        -0.027098700404167175,
+        -0.7206685543060303,
+        -0.6923962235450745
+      ],
+      "quatBits": [
+        "0xbcb5561a",
+        "0xbcddfe18",
+        "0xbf387dbc",
+        "0xbf3140e1"
+      ],
+      "pos": [
+        -1.1582993268966675,
+        0.4730769991874695,
+        27.634525299072266
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 23.5,
+      "key": 23,
+      "next": 24,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022262224927544594,
+        -0.02697944827377796,
+        -0.7210118174552917,
+        -0.692039430141449
+      ],
+      "quatBits": [
+        "0xbcb65f45",
+        "0xbcdd0401",
+        "0xbf38943b",
+        "0xbf31297f"
+      ],
+      "pos": [
+        -1.160266399383545,
+        0.4742571711540222,
+        27.63467788696289
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 24.5,
+      "key": 24,
+      "next": 25,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022358134388923645,
+        -0.026888860389590263,
+        -0.7212598323822021,
+        -0.6917812824249268
+      ],
+      "quatBits": [
+        "0xbcb72868",
+        "0xbcdc4607",
+        "0xbf38a47c",
+        "0xbf311894"
+      ],
+      "pos": [
+        -1.1628971099853516,
+        0.4764348864555359,
+        27.634845733642578
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 25.5,
+      "key": 25,
+      "next": 26,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.022408511489629745,
+        -0.026841262355446815,
+        -0.7213878631591797,
+        -0.691648006439209
+      ],
+      "quatBits": [
+        "0xbcb7920e",
+        "0xbcdbe235",
+        "0xbf38ace0",
+        "0xbf310fd8"
+      ],
+      "pos": [
+        -1.1661899089813232,
+        0.4795789122581482,
+        27.635032653808594
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 26.5,
+      "key": 26,
+      "next": 27,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02257774956524372,
+        -0.026681195944547653,
+        -0.7218015193939209,
+        -0.6912170648574829
+      ],
+      "quatBits": [
+        "0xbcb8f4f9",
+        "0xbcda9286",
+        "0xbf38c7fc",
+        "0xbf30f39a"
+      ],
+      "pos": [
+        -1.1700725555419922,
+        0.483525812625885,
+        27.635234832763672
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 27.5,
+      "key": 27,
+      "next": 28,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02270045317709446,
+        -0.026565054431557655,
+        -0.7220931053161621,
+        -0.6909129023551941
+      ],
+      "quatBits": [
+        "0xbcb9f64d",
+        "0xbcd99ef5",
+        "0xbf38db18",
+        "0xbf30dfab"
+      ],
+      "pos": [
+        -1.1744801998138428,
+        0.48815661668777466,
+        27.635448455810547
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 28.5,
+      "key": 28,
+      "next": 29,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022831084206700325,
+        -0.026441337540745735,
+        -0.7223972678184509,
+        -0.6905953288078308
+      ],
+      "quatBits": [
+        "0xbcbb0841",
+        "0xbcd89b81",
+        "0xbf38ef07",
+        "0xbf30cadb"
+      ],
+      "pos": [
+        -1.1793804168701172,
+        0.49343162775039673,
+        27.635677337646484
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 29.5,
+      "key": 29,
+      "next": 30,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.022969147190451622,
+        -0.026310520246624947,
+        -0.7227129340171814,
+        -0.6902653574943542
+      ],
+      "quatBits": [
+        "0xbcbc29cb",
+        "0xbcd78929",
+        "0xbf3903b7",
+        "0xbf30b53b"
+      ],
+      "pos": [
+        -1.1847410202026367,
+        0.49931105971336365,
+        27.63591957092285
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 30.5,
+      "key": 30,
+      "next": 31,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.023114150390028954,
+        -0.026173073798418045,
+        -0.7230390906333923,
+        -0.6899240612983704
+      ],
+      "quatBits": [
+        "0xbcbd59e3",
+        "0xbcd668ea",
+        "0xbf391917",
+        "0xbf309edd"
+      ],
+      "pos": [
+        -1.190529465675354,
+        0.5057553052902222,
+        27.636173248291016
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 31.5,
+      "key": 31,
+      "next": 32,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02326558716595173,
+        -0.026029467582702637,
+        -0.7233749032020569,
+        -0.689572274684906
+      ],
+      "quatBits": [
+        "0xbcbe9779",
+        "0xbcd53bc0",
+        "0xbf392f19",
+        "0xbf3087cf"
+      ],
+      "pos": [
+        -1.1967134475708008,
+        0.5127245187759399,
+        27.636436462402344
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 32.5,
+      "key": 32,
+      "next": 33,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.023422962054610252,
+        -0.025880172848701477,
+        -0.7237193584442139,
+        -0.6892111301422119
+      ],
+      "quatBits": [
+        "0xbcbfe183",
+        "0xbcd402a8",
+        "0xbf3945ac",
+        "0xbf307024"
+      ],
+      "pos": [
+        -1.203260898590088,
+        0.5201792120933533,
+        27.63671112060547
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 33.5,
+      "key": 33,
+      "next": 34,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.023585781455039978,
+        -0.025725670158863068,
+        -0.7240713834762573,
+        -0.6888415217399597
+      ],
+      "quatBits": [
+        "0xbcc136f8",
+        "0xbcd2bea4",
+        "0xbf395cbe",
+        "0xbf3057eb"
+      ],
+      "pos": [
+        -1.210139274597168,
+        0.5280795097351074,
+        27.63699722290039
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 34.5,
+      "key": 34,
+      "next": 35,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.023753542453050613,
+        -0.025566428899765015,
+        -0.7244300246238708,
+        -0.6884644627571106
+      ],
+      "quatBits": [
+        "0xbcc296ca",
+        "0xbcd170b0",
+        "0xbf39743f",
+        "0xbf303f35"
+      ],
+      "pos": [
+        -1.2173162698745728,
+        0.5363858342170715,
+        27.63728904724121
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 35.5,
+      "key": 35,
+      "next": 36,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.023925743997097015,
+        -0.025402918457984924,
+        -0.724794328212738,
+        -0.6880809664726257
+      ],
+      "quatBits": [
+        "0xbcc3ffec",
+        "0xbcd019c8",
+        "0xbf398c1f",
+        "0xbf302613"
+      ],
+      "pos": [
+        -1.224759578704834,
+        0.5450583696365356,
+        27.637588500976562
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 36.5,
+      "key": 36,
+      "next": 37,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997615814209,
+      "dotStoredOnceBits": "0x3f7ffffc",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.024101894348859787,
+        -0.02523561753332615,
+        -0.7251634001731873,
+        -0.6876921057701111
+      ],
+      "quatBits": [
+        "0xbcc57156",
+        "0xbccebaed",
+        "0xbf39a44f",
+        "0xbf300c97"
+      ],
+      "pos": [
+        -1.232437014579773,
+        0.5540574789047241,
+        27.637895584106445
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 37.5,
+      "key": 37,
+      "next": 38,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.024281490594148636,
+        -0.025064993649721146,
+        -0.7255361676216125,
+        -0.6872987151145935
+      ],
+      "quatBits": [
+        "0xbcc6e9fa",
+        "0xbccd551a",
+        "0xbf39bcbd",
+        "0xbf2ff2cf"
+      ],
+      "pos": [
+        -1.2403161525726318,
+        0.5633435249328613,
+        27.638208389282227
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 38.5,
+      "key": 38,
+      "next": 39,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.024464033544063568,
+        -0.02489151805639267,
+        -0.7259116172790527,
+        -0.6869019269943237
+      ],
+      "quatBits": [
+        "0xbcc868cc",
+        "0xbccbe94c",
+        "0xbf39d558",
+        "0xbf2fd8ce"
+      ],
+      "pos": [
+        -1.2483645677566528,
+        0.5728766918182373,
+        27.638526916503906
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 39.5,
+      "key": 39,
+      "next": 40,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.024649035185575485,
+        -0.024715671315789223,
+        -0.726288914680481,
+        -0.6865026950836182
+      ],
+      "quatBits": [
+        "0xbcc9ecc6",
+        "0xbcca7885",
+        "0xbf39ee12",
+        "0xbf2fbea4"
+      ],
+      "pos": [
+        -1.2565500736236572,
+        0.5826173424720764,
+        27.63884735107422
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 40.5,
+      "key": 40,
+      "next": 41,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.024835992604494095,
+        -0.024537932127714157,
+        -0.726667046546936,
+        -0.6861020922660828
+      ],
+      "quatBits": [
+        "0xbccb74da",
+        "0xbcc903c6",
+        "0xbf3a06da",
+        "0xbf2fa463"
+      ],
+      "pos": [
+        -1.2648403644561768,
+        0.5925257205963135,
+        27.639171600341797
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 41.5,
+      "key": 41,
+      "next": 42,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.025024402886629105,
+        -0.024358754977583885,
+        -0.7270449995994568,
+        -0.6857011914253235
+      ],
+      "quatBits": [
+        "0xbcccfffa",
+        "0xbcc78c03",
+        "0xbf3a1f9f",
+        "0xbf2f8a1d"
+      ],
+      "pos": [
+        -1.273202896118164,
+        0.6025622487068176,
+        27.63949966430664
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 42.5,
+      "key": 42,
+      "next": 43,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02521377243101597,
+        -0.024178624153137207,
+        -0.7274218201637268,
+        -0.6853008270263672
+      ],
+      "quatBits": [
+        "0xbcce8d1d",
+        "0xbcc61240",
+        "0xbf3a3851",
+        "0xbf2f6fe0"
+      ],
+      "pos": [
+        -1.2816054821014404,
+        0.6126871109008789,
+        27.639827728271484
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 43.5,
+      "key": 43,
+      "next": 44,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02540360763669014,
+        -0.023998014628887177,
+        -0.7277966737747192,
+        -0.6849020719528198
+      ],
+      "quatBits": [
+        "0xbcd01b3a",
+        "0xbcc4977c",
+        "0xbf3a50e2",
+        "0xbf2f55be"
+      ],
+      "pos": [
+        -1.2900161743164062,
+        0.6228606700897217,
+        27.640159606933594
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 44.5,
+      "key": 44,
+      "next": 45,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.025593407452106476,
+        -0.02381739765405655,
+        -0.7281685471534729,
+        -0.6845059394836426
+      ],
+      "quatBits": [
+        "0xbcd1a944",
+        "0xbcc31cb4",
+        "0xbf3a6941",
+        "0xbf2f3bc8"
+      ],
+      "pos": [
+        -1.2984020709991455,
+        0.6330431699752808,
+        27.640487670898438
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 45.5,
+      "key": 45,
+      "next": 46,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.025782672688364983,
+        -0.02363724634051323,
+        -0.7285364270210266,
+        -0.6841134428977966
+      ],
+      "quatBits": [
+        "0xbcd3362f",
+        "0xbcc1a2e6",
+        "0xbf3a815d",
+        "0xbf2f220f"
+      ],
+      "pos": [
+        -1.3067309856414795,
+        0.6431949734687805,
+        27.64081573486328
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 46.5,
+      "key": 46,
+      "next": 47,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.025970907881855965,
+        -0.02345803752541542,
+        -0.7288994789123535,
+        -0.6837257146835327
+      ],
+      "quatBits": [
+        "0xbcd4c0f1",
+        "0xbcc02b12",
+        "0xbf3a9928",
+        "0xbf2f08a6"
+      ],
+      "pos": [
+        -1.314970850944519,
+        0.6532763242721558,
+        27.641143798828125
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 47.5,
+      "key": 47,
+      "next": 48,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.026157617568969727,
+        -0.023280242457985878,
+        -0.7292566895484924,
+        -0.6833437085151672
+      ],
+      "quatBits": [
+        "0xbcd64880",
+        "0xbcbeb635",
+        "0xbf3ab091",
+        "0xbf2eef9d"
+      ],
+      "pos": [
+        -1.3230891227722168,
+        0.6632475852966309,
+        27.64146614074707
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 48.5,
+      "key": 48,
+      "next": 49,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.026342306286096573,
+        -0.023104334250092506,
+        -0.7296070456504822,
+        -0.6829684376716614
+      ],
+      "quatBits": [
+        "0xbcd7cbd2",
+        "0xbcbd454d",
+        "0xbf3ac787",
+        "0xbf2ed705"
+      ],
+      "pos": [
+        -1.331053614616394,
+        0.6730690002441406,
+        27.64178466796875
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 49.5,
+      "key": 49,
+      "next": 50,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.026524467393755913,
+        -0.022930791601538658,
+        -0.7299497127532959,
+        -0.6826010346412659
+      ],
+      "quatBits": [
+        "0xbcd949d7",
+        "0xbcbbd95b",
+        "0xbf3addfc",
+        "0xbf2ebef1"
+      ],
+      "pos": [
+        -1.338831901550293,
+        0.6827008724212646,
+        27.642101287841797
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 50.5,
+      "key": 50,
+      "next": 51,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.026703614741563797,
+        -0.02276008389890194,
+        -0.730283796787262,
+        -0.6822423338890076
+      ],
+      "quatBits": [
+        "0xbcdac18a",
+        "0xbcba735b",
+        "0xbf3af3e1",
+        "0xbf2ea76f"
+      ],
+      "pos": [
+        -1.3463916778564453,
+        0.6921035051345825,
+        27.642410278320312
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 51.5,
+      "key": 51,
+      "next": 52,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02687924914062023,
+        -0.022592686116695404,
+        -0.7306082248687744,
+        -0.6818934679031372
+      ],
+      "quatBits": [
+        "0xbcdc31df",
+        "0xbcb9144c",
+        "0xbf3b0924",
+        "0xbf2e9092"
+      ],
+      "pos": [
+        -1.3537006378173828,
+        0.7012372016906738,
+        27.642715454101562
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 52.5,
+      "key": 52,
+      "next": 53,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998211860657,
+      "dotStoredEachStepBits": "0x3f7ffffd",
+      "result": "linear",
+      "quatXYZW": [
+        -0.027050873264670372,
+        -0.022429075092077255,
+        -0.7309222221374512,
+        -0.6815555095672607
+      ],
+      "quatBits": [
+        "0xbcdd99cb",
+        "0xbcb7bd2e",
+        "0xbf3b1db8",
+        "0xbf2e7a6c"
+      ],
+      "pos": [
+        -1.3607264757156372,
+        0.7100623846054077,
+        27.64301300048828
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 53.5,
+      "key": 53,
+      "next": 54,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.027135616168379784,
+        -0.022348271682858467,
+        -0.7310764193534851,
+        -0.6813893914222717
+      ],
+      "quatBits": [
+        "0xbcde4b83",
+        "0xbcb713b9",
+        "0xbf3b27d3",
+        "0xbf2e6f89"
+      ],
+      "pos": [
+        -1.3674368858337402,
+        0.7185392379760742,
+        27.64330291748047
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 54.5,
+      "key": 54,
+      "next": 55,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.027300354093313217,
+        -0.02219116874039173,
+        -0.7313729524612427,
+        -0.6810696721076965
+      ],
+      "quatBits": [
+        "0xbcdfa4fe",
+        "0xbcb5ca41",
+        "0xbf3b3b42",
+        "0xbf2e5a95"
+      ],
+      "pos": [
+        -1.3737993240356445,
+        0.7266279458999634,
+        27.64358139038086
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 55.5,
+      "key": 55,
+      "next": 56,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02753671258687973,
+        -0.021965695545077324,
+        -0.731791615486145,
+        -0.68061763048172
+      ],
+      "quatBits": [
+        "0xbce194ac",
+        "0xbcb3f167",
+        "0xbf3b56b2",
+        "0xbf2e3cf5"
+      ],
+      "pos": [
+        -1.3797818422317505,
+        0.7342889904975891,
+        27.64385223388672
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 56.5,
+      "key": 56,
+      "next": 57,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.027687326073646545,
+        -0.021821966394782066,
+        -0.7320542335510254,
+        -0.68033367395401
+      ],
+      "quatBits": [
+        "0xbce2d088",
+        "0xbcb2c3fb",
+        "0xbf3b67e8",
+        "0xbf2e2a59"
+      ],
+      "pos": [
+        -1.3853518962860107,
+        0.7414826154708862,
+        27.64411163330078
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 57.5,
+      "key": 57,
+      "next": 58,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02783144637942314,
+        -0.021684397011995316,
+        -0.7323017120361328,
+        -0.6800657510757446
+      ],
+      "quatBits": [
+        "0xbce3fec6",
+        "0xbcb1a37a",
+        "0xbf3b7820",
+        "0xbf2e18ca"
+      ],
+      "pos": [
+        -1.390477180480957,
+        0.7481690645217896,
+        27.644359588623047
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 58.5,
+      "key": 58,
+      "next": 59,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.027901824563741684,
+        -0.021617213264107704,
+        -0.7324215173721313,
+        -0.6799359321594238
+      ],
+      "quatBits": [
+        "0xbce4925e",
+        "0xbcb11695",
+        "0xbf3b7ffa",
+        "0xbf2e1048"
+      ],
+      "pos": [
+        -1.395125389099121,
+        0.754308819770813,
+        27.644596099853516
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 59.5,
+      "key": 59,
+      "next": 60,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.02803533524274826,
+        -0.0214897058904171,
+        -0.7326446175575256,
+        -0.6796941161155701
+      ],
+      "quatBits": [
+        "0xbce5aa5c",
+        "0xbcb00b2e",
+        "0xbf3b8e99",
+        "0xbf2e006f"
+      ],
+      "pos": [
+        -1.3992640972137451,
+        0.759861946105957,
+        27.644819259643555
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 60.5,
+      "key": 60,
+      "next": 61,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02816111408174038,
+        -0.02136954665184021,
+        -0.7328503131866455,
+        -0.679470956325531
+      ],
+      "quatBits": [
+        "0xbce6b223",
+        "0xbcaf0f30",
+        "0xbf3b9c14",
+        "0xbf2df1cf"
+      ],
+      "pos": [
+        -1.40286123752594,
+        0.7647888660430908,
+        27.645029067993164
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 61.5,
+      "key": 61,
+      "next": 62,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.028278663754463196,
+        -0.021257199347019196,
+        -0.733037531375885,
+        -0.6792675852775574
+      ],
+      "quatBits": [
+        "0xbce7a8a8",
+        "0xbcae2394",
+        "0xbf3ba859",
+        "0xbf2de47b"
+      ],
+      "pos": [
+        -1.4058842658996582,
+        0.769049882888794,
+        27.64522361755371
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 62.5,
+      "key": 62,
+      "next": 63,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.028387488797307014,
+        -0.021153151988983154,
+        -0.7332054972648621,
+        -0.6790850162506104
+      ],
+      "quatBits": [
+        "0xbce88ce1",
+        "0xbcad4960",
+        "0xbf3bb35b",
+        "0xbf2dd884"
+      ],
+      "pos": [
+        -1.4083009958267212,
+        0.772605299949646,
+        27.645401000976562
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 63.5,
+      "key": 63,
+      "next": 64,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.02848709002137184,
+        -0.021057868376374245,
+        -0.7333531975746155,
+        -0.6789242029190063
+      ],
+      "quatBits": [
+        "0xbce95dc2",
+        "0xbcac818d",
+        "0xbf3bbd09",
+        "0xbf2dcdfa"
+      ],
+      "pos": [
+        -1.410079002380371,
+        0.7754153609275818,
+        27.64556312561035
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 64.5,
+      "key": 64,
+      "next": 65,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02857697568833828,
+        -0.02097182907164097,
+        -0.7334797978401184,
+        -0.6787863969802856
+      ],
+      "quatBits": [
+        "0xbcea1a43",
+        "0xbcabcd1d",
+        "0xbf3bc555",
+        "0xbf2dc4f2"
+      ],
+      "pos": [
+        -1.4111859798431396,
+        0.7774404287338257,
+        27.645708084106445
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 65.5,
+      "key": 65,
+      "next": 66,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.028656641021370888,
+        -0.020895494148135185,
+        -0.7335842847824097,
+        -0.6786724328994751
+      ],
+      "quatBits": [
+        "0xbceac155",
+        "0xbcab2d07",
+        "0xbf3bcc2e",
+        "0xbf2dbd7a"
+      ],
+      "pos": [
+        -1.4115865230560303,
+        0.7786522507667542,
+        27.645835876464844
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 66.5,
+      "key": 66,
+      "next": 67,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.028725596144795418,
+        -0.02082935720682144,
+        -0.7336657047271729,
+        -0.6785835027694702
+      ],
+      "quatBits": [
+        "0xbceb51f1",
+        "0xbcaaa254",
+        "0xbf3bd184",
+        "0xbf2db7a6"
+      ],
+      "pos": [
+        -1.4112634658813477,
+        0.7790592908859253,
+        27.64594268798828
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 67.5,
+      "key": 67,
+      "next": 68,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.028783345595002174,
+        -0.020773885771632195,
+        -0.7337232828140259,
+        -0.6785205006599426
+      ],
+      "quatBits": [
+        "0xbcebcb0d",
+        "0xbcaa2dff",
+        "0xbf3bd54a",
+        "0xbf2db385"
+      ],
+      "pos": [
+        -1.410235047340393,
+        0.7786957025527954,
+        27.646028518676758
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 68.5,
+      "key": 68,
+      "next": 69,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.028829380869865417,
+        -0.0207295473664999,
+        -0.733755886554718,
+        -0.6784846782684326
+      ],
+      "quatBits": [
+        "0xbcec2b98",
+        "0xbca9d103",
+        "0xbf3bd76d",
+        "0xbf2db12c"
+      ],
+      "pos": [
+        -1.4085335731506348,
+        0.7775968909263611,
+        27.64609146118164
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 69.5,
+      "key": 69,
+      "next": 70,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02885998971760273,
+        -0.020699862390756607,
+        -0.7337520122528076,
+        -0.6784884929656982
+      ],
+      "quatBits": [
+        "0xbcec6bc9",
+        "0xbca992c2",
+        "0xbf3bd72c",
+        "0xbf2db16c"
+      ],
+      "pos": [
+        -1.4061915874481201,
+        0.7757981419563293,
+        27.64612579345703
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 70.5,
+      "key": 70,
+      "next": 71,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.028872380033135414,
+        -0.020687468349933624,
+        -0.7337021827697754,
+        -0.6785421967506409
+      ],
+      "quatBits": [
+        "0xbcec85c5",
+        "0xbca978c4",
+        "0xbf3bd3e8",
+        "0xbf2db4f1"
+      ],
+      "pos": [
+        -1.4032413959503174,
+        0.7733346819877625,
+        27.646127700805664
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 71.5,
+      "key": 71,
+      "next": 72,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.028867430984973907,
+        -0.020691506564617157,
+        -0.733608603477478,
+        -0.6786434650421143
+      ],
+      "quatBits": [
+        "0xbcec7b64",
+        "0xbca9813c",
+        "0xbf3bcdc6",
+        "0xbf2dbb94"
+      ],
+      "pos": [
+        -1.3997149467468262,
+        0.7702418565750122,
+        27.646099090576172
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 72.5,
+      "key": 72,
+      "next": 73,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.028846051543951035,
+        -0.020711135119199753,
+        -0.733473539352417,
+        -0.6787897348403931
+      ],
+      "quatBits": [
+        "0xbcec4e8e",
+        "0xbca9aa66",
+        "0xbf3bc4ec",
+        "0xbf2dc52a"
+      ],
+      "pos": [
+        -1.3956449031829834,
+        0.7665548920631409,
+        27.64604377746582
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 73.5,
+      "key": 73,
+      "next": 74,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "held",
+      "quatXYZW": [
+        -0.02880912832915783,
+        -0.02074548974633217,
+        -0.7332992553710938,
+        -0.6789785623550415
+      ],
+      "quatBits": [
+        "0xbcec011f",
+        "0xbca9f272",
+        "0xbf3bb980",
+        "0xbf2dd18a"
+      ],
+      "pos": [
+        -1.3910633325576782,
+        0.762309193611145,
+        27.64596176147461
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 74.5,
+      "key": 74,
+      "next": 75,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999999403953552,
+      "dotStoredOnceBits": "0x3f7fffff",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "held",
+      "quatXYZW": [
+        -0.02875756099820137,
+        -0.020793726667761803,
+        -0.7330878376960754,
+        -0.6792075037956238
+      ],
+      "quatBits": [
+        "0xbceb94fa",
+        "0xbcaa579b",
+        "0xbf3baba5",
+        "0xbf2de08b"
+      ],
+      "pos": [
+        -1.3860026597976685,
+        0.7575399875640869,
+        27.645854949951172
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 75.5,
+      "key": 75,
+      "next": 76,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02865316905081272,
+        -0.02089172974228859,
+        -0.732702374458313,
+        -0.6796247959136963
+      ],
+      "quatBits": [
+        "0xbceaba0d",
+        "0xbcab2522",
+        "0xbf3b9262",
+        "0xbf2dfbe4"
+      ],
+      "pos": [
+        -1.3804950714111328,
+        0.7522825598716736,
+        27.645721435546875
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 76.5,
+      "key": 76,
+      "next": 77,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999999403953552,
+      "dotStoredEachStepBits": "0x3f7fffff",
+      "result": "linear",
+      "quatXYZW": [
+        -0.028569016605615616,
+        -0.020970843732357025,
+        -0.7324084043502808,
+        -0.6799426078796387
+      ],
+      "quatBits": [
+        "0xbcea0992",
+        "0xbcabcb0c",
+        "0xbf3b7f1e",
+        "0xbf2e10b8"
+      ],
+      "pos": [
+        -1.374572992324829,
+        0.7465722560882568,
+        27.64556884765625
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 77.5,
+      "key": 77,
+      "next": 78,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998211860657,
+      "dotStoredEachStepBits": "0x3f7ffffd",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02847335860133171,
+        -0.021060869097709656,
+        -0.7320852875709534,
+        -0.6802918314933777
+      ],
+      "quatBits": [
+        "0xbce940f6",
+        "0xbcac87d8",
+        "0xbf3b69f1",
+        "0xbf2e279b"
+      ],
+      "pos": [
+        -1.3682687282562256,
+        0.7404443025588989,
+        27.645397186279297
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 78.5,
+      "key": 78,
+      "next": 79,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02836707979440689,
+        -0.021160943433642387,
+        -0.7317350506782532,
+        -0.6806697845458984
+      ],
+      "quatBits": [
+        "0xbce86214",
+        "0xbcad59b7",
+        "0xbf3b52fd",
+        "0xbf2e4060"
+      ],
+      "pos": [
+        -1.361614465713501,
+        0.7339340448379517,
+        27.645204544067383
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 79.5,
+      "key": 79,
+      "next": 80,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.028251076117157936,
+        -0.02127021737396717,
+        -0.731360137462616,
+        -0.6810740828514099
+      ],
+      "quatBits": [
+        "0xbce76ecd",
+        "0xbcae3ee1",
+        "0xbf3b3a6b",
+        "0xbf2e5adf"
+      ],
+      "pos": [
+        -1.354642629623413,
+        0.7270766496658325,
+        27.644994735717773
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 80.5,
+      "key": 80,
+      "next": 81,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998807907104,
+      "dotStoredOnceBits": "0x3f7ffffe",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.028126247227191925,
+        -0.021387839689850807,
+        -0.7309624552726746,
+        -0.6815023422241211
+      ],
+      "quatBits": [
+        "0xbce66904",
+        "0xbcaf358d",
+        "0xbf3b205b",
+        "0xbf2e76f0"
+      ],
+      "pos": [
+        -1.3473854064941406,
+        0.7199076414108276,
+        27.6447696685791
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 81.5,
+      "key": 81,
+      "next": 82,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999998807907104,
+      "dotStoredEachStepBits": "0x3f7ffffe",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02799348160624504,
+        -0.021512964740395546,
+        -0.7305445075035095,
+        -0.6819518804550171
+      ],
+      "quatBits": [
+        "0xbce55296",
+        "0xbcb03bf5",
+        "0xbf3b04f7",
+        "0xbf2e9466"
+      ],
+      "pos": [
+        -1.3398752212524414,
+        0.7124621272087097,
+        27.64453125
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 82.5,
+      "key": 82,
+      "next": 83,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997615814209,
+      "dotStoredOnceBits": "0x3f7ffffc",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.027853678911924362,
+        -0.02164473757147789,
+        -0.7301084399223328,
+        -0.6824202537536621
+      ],
+      "quatBits": [
+        "0xbce42d66",
+        "0xbcb1504e",
+        "0xbf3ae863",
+        "0xbf2eb318"
+      ],
+      "pos": [
+        -1.3321442604064941,
+        0.7047754526138306,
+        27.64427947998047
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 83.5,
+      "key": 83,
+      "next": 84,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997615814209,
+      "dotStoredOnceBits": "0x3f7ffffc",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.027707736939191818,
+        -0.02178230695426464,
+        -0.729656457901001,
+        -0.6829050183296204
+      ],
+      "quatBits": [
+        "0xbce2fb56",
+        "0xbcb270cf",
+        "0xbf3acac4",
+        "0xbf2ed2dd"
+      ],
+      "pos": [
+        -1.3242249488830566,
+        0.6968828439712524,
+        27.644018173217773
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 84.5,
+      "key": 84,
+      "next": 85,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997019767761,
+      "dotStoredOnceBits": "0x3f7ffffb",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02755654603242874,
+        -0.0219248179346323,
+        -0.7291908264160156,
+        -0.6834037899971008
+      ],
+      "quatBits": [
+        "0xbce1be44",
+        "0xbcb39bad",
+        "0xbf3aac40",
+        "0xbf2ef38d"
+      ],
+      "pos": [
+        -1.316149353981018,
+        0.6888197064399719,
+        27.64374542236328
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 85.5,
+      "key": 85,
+      "next": 86,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997019767761,
+      "dotStoredOnceBits": "0x3f7ffffb",
+      "dotStoredEachStep": 0.9999997019767761,
+      "dotStoredEachStepBits": "0x3f7ffffb",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02740100398659706,
+        -0.02207142673432827,
+        -0.7287138104438782,
+        -0.6839138865470886
+      ],
+      "quatBits": [
+        "0xbce07812",
+        "0xbcb4cf23",
+        "0xbf3a8cfd",
+        "0xbf2f14fb"
+      ],
+      "pos": [
+        -1.3079500198364258,
+        0.6806212663650513,
+        27.64346694946289
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 86.5,
+      "key": 86,
+      "next": 87,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997019767761,
+      "dotStoredOnceBits": "0x3f7ffffb",
+      "dotStoredEachStep": 0.9999996423721313,
+      "dotStoredEachStepBits": "0x3f7ffffa",
+      "result": "linear",
+      "quatXYZW": [
+        -0.027242012321949005,
+        -0.0222212802618742,
+        -0.7282276749610901,
+        -0.6844330430030823
+      ],
+      "quatBits": [
+        "0xbcdf2aa4",
+        "0xbcb60967",
+        "0xbf3a6d21",
+        "0xbf2f3701"
+      ],
+      "pos": [
+        -1.2996591329574585,
+        0.6723228693008423,
+        27.64318084716797
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 87.5,
+      "key": 87,
+      "next": 88,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997019767761,
+      "dotStoredOnceBits": "0x3f7ffffb",
+      "dotStoredEachStep": 0.9999996423721313,
+      "dotStoredEachStepBits": "0x3f7ffffa",
+      "result": "linear",
+      "quatXYZW": [
+        -0.027080459520220757,
+        -0.02237352728843689,
+        -0.7277346253395081,
+        -0.6849586367607117
+      ],
+      "quatBits": [
+        "0xbcddd7d7",
+        "0xbcb748b0",
+        "0xbf3a4cd1",
+        "0xbf2f5973"
+      ],
+      "pos": [
+        -1.291309118270874,
+        0.6639596819877625,
+        27.64289093017578
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 88.5,
+      "key": 88,
+      "next": 89,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999996423721313,
+      "dotStoredOnceBits": "0x3f7ffffa",
+      "dotStoredEachStep": 0.9999996423721313,
+      "dotStoredEachStepBits": "0x3f7ffffa",
+      "result": "linear",
+      "quatXYZW": [
+        -0.026917245239019394,
+        -0.022527320310473442,
+        -0.7272369265556335,
+        -0.6854884028434753
+      ],
+      "quatBits": [
+        "0xbcdc818e",
+        "0xbcb88b37",
+        "0xbf3a2c33",
+        "0xbf2f7c2b"
+      ],
+      "pos": [
+        -1.282932162284851,
+        0.6555671691894531,
+        27.64259910583496
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 89.5,
+      "key": 89,
+      "next": 90,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997019767761,
+      "dotStoredOnceBits": "0x3f7ffffb",
+      "dotStoredEachStep": 0.9999996423721313,
+      "dotStoredEachStepBits": "0x3f7ffffa",
+      "result": "linear",
+      "quatXYZW": [
+        -0.026753269135951996,
+        -0.022681808099150658,
+        -0.7267369627952576,
+        -0.686019778251648
+      ],
+      "quatBits": [
+        "0xbcdb29ac",
+        "0xbcb9cf33",
+        "0xbf3a0b6f",
+        "0xbf2f9efe"
+      ],
+      "pos": [
+        -1.2745604515075684,
+        0.6471804976463318,
+        27.642305374145508
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 90.5,
+      "key": 90,
+      "next": 91,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997615814209,
+      "dotStoredOnceBits": "0x3f7ffffc",
+      "dotStoredEachStep": 0.9999996423721313,
+      "dotStoredEachStepBits": "0x3f7ffffa",
+      "result": "linear",
+      "quatXYZW": [
+        -0.026589427143335342,
+        -0.022836139425635338,
+        -0.7262369990348816,
+        -0.6865503191947937
+      ],
+      "quatBits": [
+        "0xbcd9d212",
+        "0xbcbb12db",
+        "0xbf39eaab",
+        "0xbf2fc1c3"
+      ],
+      "pos": [
+        -1.2662265300750732,
+        0.6388349533081055,
+        27.642011642456055
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 91.5,
+      "key": 91,
+      "next": 92,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997615814209,
+      "dotStoredOnceBits": "0x3f7ffffc",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02642662078142166,
+        -0.022989468649029732,
+        -0.7257393002510071,
+        -0.6870775818824768
+      ],
+      "quatBits": [
+        "0xbcd87ca4",
+        "0xbcbc5469",
+        "0xbf39ca0d",
+        "0xbf2fe451"
+      ],
+      "pos": [
+        -1.257962703704834,
+        0.6305660009384155,
+        27.641719818115234
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 92.5,
+      "key": 92,
+      "next": 93,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997019767761,
+      "dotStoredOnceBits": "0x3f7ffffb",
+      "dotStoredEachStep": 0.9999996423721313,
+      "dotStoredEachStepBits": "0x3f7ffffa",
+      "result": "linear",
+      "quatXYZW": [
+        -0.026265740394592285,
+        -0.02314094640314579,
+        -0.7252460718154907,
+        -0.687599241733551
+      ],
+      "quatBits": [
+        "0xbcd72b40",
+        "0xbcbd9215",
+        "0xbf39a9ba",
+        "0xbf300681"
+      ],
+      "pos": [
+        -1.2498009204864502,
+        0.6224087476730347,
+        27.64143180847168
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 93.5,
+      "key": 93,
+      "next": 94,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997019767761,
+      "dotStoredOnceBits": "0x3f7ffffb",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02610768750309944,
+        -0.023289717733860016,
+        -0.7247597575187683,
+        -0.6881129145622253
+      ],
+      "quatBits": [
+        "0xbcd5dfca",
+        "0xbcbeca14",
+        "0xbf3989db",
+        "0xbf30282b"
+      ],
+      "pos": [
+        -1.2417738437652588,
+        0.6143985986709595,
+        27.64114761352539
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 94.5,
+      "key": 94,
+      "next": 95,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997615814209,
+      "dotStoredOnceBits": "0x3f7ffffc",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02595336362719536,
+        -0.023434938862919807,
+        -0.7242825627326965,
+        -0.6886159777641296
+      ],
+      "quatBits": [
+        "0xbcd49c26",
+        "0xbcbffaa1",
+        "0xbf396a95",
+        "0xbf304923"
+      ],
+      "pos": [
+        -1.233913779258728,
+        0.6065706610679626,
+        27.640871047973633
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 95.5,
+      "key": 95,
+      "next": 96,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997615814209,
+      "dotStoredOnceBits": "0x3f7ffffc",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.025803662836551666,
+        -0.023575766012072563,
+        -0.7238169312477112,
+        -0.689106285572052
+      ],
+      "quatBits": [
+        "0xbcd36234",
+        "0xbcc121f7",
+        "0xbf394c11",
+        "0xbf306945"
+      ],
+      "pos": [
+        -1.226252794265747,
+        0.5989603996276855,
+        27.640602111816406
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 96.5,
+      "key": 96,
+      "next": 97,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999997615814209,
+      "dotStoredOnceBits": "0x3f7ffffc",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.025659482926130295,
+        -0.023711346089839935,
+        -0.7233651280403137,
+        -0.6895812749862671
+      ],
+      "quatBits": [
+        "0xbcd233d6",
+        "0xbcc23e4c",
+        "0xbf392e75",
+        "0xbf308866"
+      ],
+      "pos": [
+        -1.2188233137130737,
+        0.59160315990448,
+        27.640342712402344
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 97.5,
+      "key": 97,
+      "next": 98,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02552173286676407,
+        -0.023840826004743576,
+        -0.7229294776916504,
+        -0.6900386214256287
+      ],
+      "quatBits": [
+        "0xbcd112f4",
+        "0xbcc34dd6",
+        "0xbf3911e8",
+        "0xbf30a65f"
+      ],
+      "pos": [
+        -1.2116576433181763,
+        0.5845340490341187,
+        27.640094757080078
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 98.5,
+      "key": 98,
+      "next": 99,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.02539130300283432,
+        -0.023963365703821182,
+        -0.7225123643875122,
+        -0.6904758810997009
+      ],
+      "quatBits": [
+        "0xbcd0016c",
+        "0xbcc44ed2",
+        "0xbf38f692",
+        "0xbf30c307"
+      ],
+      "pos": [
+        -1.204788088798523,
+        0.5777884721755981,
+        27.639862060546875
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 99.5,
+      "key": 99,
+      "next": 100,
+      "alpha": 0.5,
+      "dotStoredOnce": 0.9999998211860657,
+      "dotStoredOnceBits": "0x3f7ffffd",
+      "dotStoredEachStep": 0.9999997615814209,
+      "dotStoredEachStepBits": "0x3f7ffffc",
+      "result": "linear",
+      "quatXYZW": [
+        -0.025269094854593277,
+        -0.024078119546175003,
+        -0.7221161127090454,
+        -0.6908908486366272
+      ],
+      "quatBits": [
+        "0xbccf0122",
+        "0xbcc53f7a",
+        "0xbf38dc9a",
+        "0xbf30de39"
+      ],
+      "pos": [
+        -1.198246955871582,
+        0.5714017152786255,
+        27.63964080810547
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": false,
+      "maxUlp": 0
+    },
+    {
+      "time": 100.25,
+      "key": 100,
+      "next": 0,
+      "alpha": 0.25,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02521015889942646,
+        -0.024133440107107162,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "quatBits": [
+        "0xbcce8589",
+        "0xbcc5b37e",
+        "0xbf38cffa",
+        "0xbf30eb6d"
+      ],
+      "pos": [
+        -1.1950623989105225,
+        0.5683024525642395,
+        27.639535903930664
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 100.5,
+      "key": 100,
+      "next": 0,
+      "alpha": 0.5,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02521015889942646,
+        -0.024133440107107162,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "quatBits": [
+        "0xbcce8589",
+        "0xbcc5b37e",
+        "0xbf38cffa",
+        "0xbf30eb6d"
+      ],
+      "pos": [
+        -1.1950623989105225,
+        0.5683024525642395,
+        27.639535903930664
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    },
+    {
+      "time": 100.75,
+      "key": 100,
+      "next": 0,
+      "alpha": 0.75,
+      "dotStoredOnce": 1.0,
+      "dotStoredOnceBits": "0x3f800000",
+      "dotStoredEachStep": 1.0,
+      "dotStoredEachStepBits": "0x3f800000",
+      "result": "held",
+      "quatXYZW": [
+        -0.02521015889942646,
+        -0.024133440107107162,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "quatBits": [
+        "0xbcce8589",
+        "0xbcc5b37e",
+        "0xbf38cffa",
+        "0xbf30eb6d"
+      ],
+      "pos": [
+        -1.1950623989105225,
+        0.5683024525642395,
+        27.639535903930664
+      ],
+      "modelBitsEqual": true,
+      "nativeIsKey": true,
+      "maxUlp": 0
+    }
+  ]
+}

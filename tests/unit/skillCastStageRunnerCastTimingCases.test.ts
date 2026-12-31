@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { startSkillCastStages, type SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
-import { nativeActorClockOf } from "./support/nativeActorClockFixture";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
+import { nativeActorClockOf, type NativeClipClockStepper } from "./support/nativeActorClockFixture";
+import { castClipClockStepperOf } from "./support/castClipClock";
 import { rw7CastTimingCases, rw7CastTimingCasesSource, type Rw7CastTimingCaseRow } from "./support/rw7CastTimingCases";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { expectTransitionInTheTickThatStartsPastTheDue, magicProcessDueTestSource } from "./support/magicProcessDueTick";
+import { startSkillCastStagesThroughTheFirstMagicProcessTick } from "./support/skillCastFirstMagicProcessTick";
 import { servedMFighterCastClip, servedMFighterSlicesOf } from "./support/servedMFighterCastClipsFixture";
 
 const frameSeconds = 1 / 60;
@@ -14,25 +17,28 @@ const q6LoopPlayRate = 1.5;
 
 interface ReplacedClip { readonly clip: string; readonly fromSeconds: number }
 
+function sliceClipStepperOf(schedule: SkillCastSchedule, slice: number): NativeClipClockStepper | null {
+  const scheduledSlice = schedule.slices[slice]!;
+  return scheduledSlice.clip === null ? null
+    : castClipClockStepperOf(servedMFighterCastClip(scheduledSlice.clip), scheduledSlice.loop ? "loop" : "once", scheduledSlice.tweenSeconds);
+}
+
 function runCastOnClips(schedule: SkillCastSchedule, magicType: number, replaced: ReplacedClip | null = null) {
   const runner = startSkillCastStages(schedule, true, magicType), frames: { castSeconds: number; fresh: readonly SkillCastStageTransition[] }[] = [];
-  let sliceClip = schedule.slices[0]!.clip, sliceLoop = schedule.slices[0]!.loop, tweenLeftSeconds = schedule.tweenSeconds, clipSeconds = 0;
+  let sliceClip: NativeClipClockStepper | null = null, tweenLeftSeconds = 0;
   let replacedClock: NativeActorClock | null = null, replacementDone = false;
   for (let frame = 1; !runner.ended && frame < 900; frame += 1) {
     const tweenSpentSeconds = Math.min(tweenLeftSeconds, frameSeconds);
     tweenLeftSeconds -= tweenSpentSeconds;
-    clipSeconds += (frameSeconds - tweenSpentSeconds) * schedule.playRate;
     if (replaced !== null && !replacementDone && runner.castSeconds + frameSeconds > replaced.fromSeconds) {
       replacedClock = nativeActorClockOf(replaced.clip, 0, 1, "loop"); replacementDone = true;
     }
-    const durationSeconds = sliceClip === null ? 1 : servedMFighterCastClip(sliceClip).durationSeconds;
-    const clock = replacedClock ?? (sliceClip === null ? null : nativeActorClockOf(sliceClip, sliceLoop ? clipSeconds : Math.min(clipSeconds, durationSeconds),
-      durationSeconds, sliceLoop ? "loop" : "once"));
+    const clock = replacedClock ?? sliceClip?.advance(frameSeconds - tweenSpentSeconds, schedule.playRate) ?? null;
     const fresh = runner.observe(clock, frameSeconds);
     frames.push({ castSeconds: runner.castSeconds, fresh });
     for (const transition of fresh) {
       if (transition.kind !== "slice") continue;
-      sliceClip = transition.clip; sliceLoop = schedule.slices[transition.slice]!.loop; clipSeconds = 0; replacedClock = null;
+      sliceClip = sliceClipStepperOf(schedule, transition.slice); tweenLeftSeconds = schedule.slices[transition.slice]!.tweenSeconds; replacedClock = null;
     }
   }
   return { runner, frames };
@@ -69,32 +75,41 @@ describe(`skill cast stage runner of the RW-7 cases (${rw7CastTimingCasesSource}
     expect(runner.transitions.at(-1)).toMatchObject({ kind: "ended", reason: "slice-end" });
   });
 
-  it("starts each slice in the first tick past the due before it, case row row 1177, hit 4000, cast speed 1.0 (q2 MagicProcess)", () => {
+  it(`starts each slice in the first tick whose starting ActiveTime is past the due before it, case row row 1177, hit 4000, cast speed 1.0 (${magicProcessDueTestSource})`, () => {
     const rowName = "row 1177, hit 4000, cast speed 1.0", { sliceFrames } = sliceFramesOf(rowName), dues = rw7CastTimingCases[rowName].duesSeconds;
-    for (const slice of [1, 2]) {
-      expect(sliceFrames.get(slice)! * frameSeconds).toBeGreaterThan(dues[slice - 1]!);
-      expect((sliceFrames.get(slice)! - 1) * frameSeconds).toBeLessThanOrEqual(dues[slice - 1]! + 1e-6);
-    }
+    for (const slice of [1, 2]) expectTransitionInTheTickThatStartsPastTheDue(sliceFrames.get(slice)! * frameSeconds, dues[slice - 1]!, frameSeconds);
   });
 
   it("keeps a one slice cast running when its channel 0 clip is replaced: no AttackShot, so no shot, stage 2 or Finalize, and the cast ends at its due, case row swap in one slice (q6)", () => {
     const rowName = "swap in one slice", row = rw7CastTimingCases[rowName], schedule = scheduleOfCase(rowName);
     const { runner } = runCastOnClips(schedule, row.magicType, { clip: "Wait_1HS_MFighter", fromSeconds: .3 });
-    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "ended"]);
+    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "slice", "ended"]);
     const [endedAtSeconds] = atSecondsOfKind(runner.transitions, "ended");
-    expect(endedAtSeconds).toBeGreaterThan(row.duesSeconds[0]!);
-    expect(endedAtSeconds! - frameSeconds).toBeLessThanOrEqual(row.duesSeconds[0]! + 1e-6);
+    expectTransitionInTheTickThatStartsPastTheDue(endedAtSeconds!, row.duesSeconds[0]!, frameSeconds);
   });
 
   it("plays the next slice on time and the shot as planned after slice 0 of 3 is replaced at 400 ms, case row swap in slice 0 of 3 (q6)", () => {
     const rowName = "swap in slice 0 of 3", row = rw7CastTimingCases[rowName], schedule = scheduleOfCase(rowName);
     const { runner } = runCastOnClips(schedule, row.magicType, { clip: "Wait_1HS_MFighter", fromSeconds: .4 });
-    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "slice", "slice", "shot", "ended"]);
-    const sliceStarts = atSecondsOfKind(runner.transitions, "slice"), [shotAtSeconds] = atSecondsOfKind(runner.transitions, "shot");
-    sliceStarts.forEach((startSeconds, index) => expect(startSeconds - row.duesSeconds[index]!).toBeGreaterThan(0));
-    sliceStarts.forEach((startSeconds, index) => expect(startSeconds - row.duesSeconds[index]!).toBeLessThanOrEqual(frameSeconds + 1e-6));
+    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "slice", "slice", "slice", "shot", "ended"]);
+    const [firstSliceStart, ...laterSliceStarts] = atSecondsOfKind(runner.transitions, "slice"), [shotAtSeconds] = atSecondsOfKind(runner.transitions, "shot");
+    expect(firstSliceStart).toBe(frameSeconds);
+    laterSliceStarts.forEach((startSeconds, index) => expectTransitionInTheTickThatStartsPastTheDue(startSeconds, row.duesSeconds[index]!, frameSeconds));
+    const ticksTheShotSliceStartsAfterItsDue = 2, tickToTheShotTickEnd = 1;
     expect(shotAtSeconds! - row.shotDueSeconds).toBeGreaterThanOrEqual(-1e-6);
-    expect(shotAtSeconds! - row.shotDueSeconds).toBeLessThanOrEqual(2 * frameSeconds);
+    expect(shotAtSeconds! - row.shotDueSeconds).toBeLessThanOrEqual((ticksTheShotSliceStartsAfterItsDue + tickToTheShotTickEnd) * frameSeconds);
+  });
+
+  it("counts one loop pass to the next AttackShot after every pass on which the loop clock stopped exactly on the shot, where the double floor of that pass fails", () => {
+    const read = scheduledSkillCastOrThrow(servedMFighterSlicesOf(["SpAtk01_1HS_MFighter", "Magicshot_MFighter"], 0), 6, 3, q6LoopPlayRate);
+    const loopSeconds = servedMFighterCastClip("SpAtk01_1HS_MFighter").durationSeconds, shotSeconds = read.slices[0]!.attackShots[0]!.clipSeconds;
+    const runner = startSkillCastStagesThroughTheFirstMagicProcessTick(read, true, 3, frameSeconds), passes = Array.from({ length: 60 }, (_, pass) => pass);
+    const stopsOnTheShot = (pass: number) => pass * loopSeconds + shotSeconds;
+    expect(passes.filter(pass => !(shotSeconds + (Math.floor((stopsOnTheShot(pass) - shotSeconds) / loopSeconds) + 1) * loopSeconds > stopsOnTheShot(pass))).length).toBeGreaterThan(0);
+    for (const pass of passes) {
+      runner.observe(nativeActorClockOf("SpAtk01_1HS_MFighter", stopsOnTheShot(pass), loopSeconds, "loop"), 0);
+      expect(runner.castSecondsUntilNextShot).toBeCloseTo(loopSeconds / read.playRate, 9);
+    }
   });
 
   it(`fires the AttackShot of a looped slice on every pass, one pass of SpAtk01 at rate 1.5 apart (${q6Source} loopShotsMs)`, () => {

@@ -1,0 +1,2758 @@
+{
+ "delivery": "rea-deliveries/20261231-equipment-meshes-rw15",
+ "claim": "RW15-1",
+ "manifestSha256": "de9ddae2ef7b12239ccd0d5523b2d56cc580fe8ac69d78b4229f469d08d95586",
+ "eventsSha256": "492a83adeda7d579b967f8dfdb91f85b9ad0cd7d4e8c1aba92eda89605a3fa38",
+ "q1Sha256": "1e6f8131fc60da712e405dbdb6fdec277ee2958e48c21f43cdd0f63aa9c6ab7c",
+ "copied": "events.json rows of the 13 player cases, unchanged",
+ "cases": {
+  "local, a melee attack": [
+   {
+    "ms": 5028,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.4491,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 5232,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x104979ca",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.5048,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 5232,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.5048,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 5624,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.1597,
+    "action62c": 1,
+    "queue": []
+   },
+   {
+    "ms": 5625,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.1597,
+    "action62c": 1,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 5625,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.1597,
+    "action62c": 1,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 5625,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 1,
+    "returned": 1,
+    "repeatedTicks": 234,
+    "lastMs": 6993
+   },
+   {
+    "ms": 6998,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.9783,
+    "action62c": 1,
+    "caller": "0x106bae4a",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 6998,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 6998,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10631c49",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.099,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 6998,
+    "event": "AttackStop",
+    "va": "0x1062f880",
+    "caller": "0x1063078a",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.099,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 6998,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.099,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 6998,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.099,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 6998,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.099,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 7000,
+    "event": "+0x62c became 0, was",
+    "value": 1
+   },
+   {
+    "ms": 7012,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 7012,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   }
+  ],
+  "local, a2 melee attack, chest and gloves": [
+   {
+    "ms": 10230,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.8169,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 10431,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x104979ca",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.9378,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 10432,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.9378,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 10810,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "188": 2446,
+     "192": 22
+    },
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.1519,
+    "action62c": 1,
+    "queue": []
+   },
+   {
+    "ms": 10812,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.1519,
+    "action62c": 1,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 10812,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.1519,
+    "action62c": 1,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 10812,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 1,
+    "returned": 1,
+    "repeatedTicks": 243,
+    "lastMs": 12195
+   },
+   {
+    "ms": 12200,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.9783,
+    "action62c": 1,
+    "caller": "0x106bae4a",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 12200,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 12200,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10631c49",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0985,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 12200,
+    "event": "AttackStop",
+    "va": "0x1062f880",
+    "caller": "0x1063078a",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0985,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 12201,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0985,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 12201,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0985,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 12201,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0985,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 12202,
+    "event": "+0x62c became 0, was",
+    "value": 1
+   },
+   {
+    "ms": 12202,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 12202,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   }
+  ],
+  "local, b bow attack": [
+   {
+    "ms": 15429,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "AtkWait_Bow_MFighter",
+    "frame": 0.9013,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 15632,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x104979ca",
+    "clip": "AtkWait_Bow_MFighter",
+    "frame": 0.0145,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 15632,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_Bow_MFighter",
+    "frame": 0.0145,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 15903,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "184": 17,
+     "188": 2446,
+     "192": 22,
+     "208": 13
+    },
+    "clip": "Atk01_Bow_MFighter",
+    "frame": 0.0622,
+    "action62c": 2,
+    "queue": []
+   },
+   {
+    "ms": 15903,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Atk01_Bow_MFighter",
+    "frame": 0.0622,
+    "action62c": 2,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 15903,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Atk01_Bow_MFighter",
+    "frame": 0.0622,
+    "action62c": 2,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 15903,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 2,
+    "returned": 1,
+    "repeatedTicks": 17,
+    "lastMs": 15986
+   },
+   {
+    "ms": 15992,
+    "event": "projectile spawned",
+    "actor": "NArrow 20_20.NArrow0",
+    "chain": [
+     "NArrow",
+     "NProjectile",
+     "Emitter",
+     "Actor"
+    ],
+    "caller": "0x10629a15"
+   },
+   {
+    "ms": 15992,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 2,
+    "returned": 1,
+    "repeatedTicks": 200,
+    "lastMs": 17173
+   },
+   {
+    "ms": 17178,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Atk01_Bow_MFighter",
+    "frame": 0.9783,
+    "action62c": 2,
+    "caller": "0x106bae4a",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 17178,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 17179,
+    "event": "+0x62c became 0, was",
+    "value": 2
+   },
+   {
+    "ms": 17179,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "AtkWait_Bow_MFighter",
+    "frame": -0.0978,
+    "action62c": 0,
+    "caller": "0x104baa1f",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 17179,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 17179,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   },
+   {
+    "ms": 17184,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10631e34",
+    "clip": "AtkWait_Bow_MFighter",
+    "frame": -0.0949,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 17184,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_Bow_MFighter",
+    "frame": -0.0949,
+    "action62c": 0,
+    "queueLength": 0
+   }
+  ],
+  "local, c Power Strike": [
+   {
+    "ms": 21316,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.8999,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 21516,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049c84d",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.0202,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 21517,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.0202,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 21518,
+    "event": "skill cast",
+    "value": 3,
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.0202,
+    "action62c": 5,
+    "queue": []
+   },
+   {
+    "ms": 21916,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1279,
+    "action62c": 5,
+    "queue": []
+   },
+   {
+    "ms": 21916,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1279,
+    "action62c": 5,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 21916,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1279,
+    "action62c": 5,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 21917,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 5,
+    "returned": 1,
+    "repeatedTicks": 193,
+    "lastMs": 23192
+   },
+   {
+    "ms": 23195,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.9787,
+    "action62c": 5,
+    "caller": "0x106bae4a",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 23195,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 23196,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 5,
+    "returned": 1,
+    "repeatedTicks": 3,
+    "lastMs": 23207
+   },
+   {
+    "ms": 23212,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x10511efd",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0899,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 23212,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0899,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 23212,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0899,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 23214,
+    "event": "+0x62c became 0, was",
+    "value": 5
+   },
+   {
+    "ms": 23214,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 23214,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   }
+  ],
+  "local, c2 Power Strike, MagicStop by the sit packet": [
+   {
+    "ms": 26544,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.8874,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 26750,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049c84d",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.0106,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 26750,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.0106,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 26751,
+    "event": "skill cast",
+    "value": 3,
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.0106,
+    "action62c": 5,
+    "queue": []
+   },
+   {
+    "ms": 27156,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1333,
+    "action62c": 5,
+    "queue": []
+   },
+   {
+    "ms": 27156,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1333,
+    "action62c": 5,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 27156,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1333,
+    "action62c": 5,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 27157,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 5,
+    "returned": 1,
+    "repeatedTicks": 25,
+    "lastMs": 27302
+   },
+   {
+    "ms": 27306,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049bc3d",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.236,
+    "action62c": 5,
+    "queueLength": 1
+   },
+   {
+    "ms": 27306,
+    "event": "MagicStop",
+    "va": "0x10512160",
+    "caller": "0x10630781",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.236,
+    "action62c": 5,
+    "queueLength": 1
+   },
+   {
+    "ms": 27307,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x1051255a",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.236,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 27307,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.236,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 27307,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.236,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 27308,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.236,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 27308,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.236,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 27308,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.236,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 27309,
+    "event": "+0x62c became 0, was",
+    "value": 5
+   },
+   {
+    "ms": 27321,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 27321,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   },
+   {
+    "ms": 29929,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049bc3d",
+    "clip": "Sit_MFighter",
+    "frame": 0.9316,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 29929,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "Sit_MFighter",
+    "frame": 0.9316,
+    "action62c": 0,
+    "queueLength": 0
+   }
+  ],
+  "local, c3 Power Strike, OnDie": [
+   {
+    "ms": 34533,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.0072,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 34737,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049c84d",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.1293,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 34737,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.1293,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 34738,
+    "event": "skill cast",
+    "value": 3,
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.1293,
+    "action62c": 5,
+    "queue": []
+   },
+   {
+    "ms": 35137,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1296,
+    "action62c": 5,
+    "queue": []
+   },
+   {
+    "ms": 35137,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1296,
+    "action62c": 5,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 35137,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.1296,
+    "action62c": 5,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 35138,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 5,
+    "returned": 1,
+    "repeatedTicks": 26,
+    "lastMs": 35286
+   },
+   {
+    "ms": 35291,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10490c18",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.2329,
+    "action62c": 5,
+    "queueLength": 1
+   },
+   {
+    "ms": 35291,
+    "event": "MagicStop",
+    "va": "0x10512160",
+    "caller": "0x10630781",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.2329,
+    "action62c": 5,
+    "queueLength": 1
+   },
+   {
+    "ms": 35291,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x1051255a",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.2329,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 35291,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.2329,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 35292,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.2329,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 1
+   },
+   {
+    "ms": 35292,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.2329,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 35292,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.2329,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 35292,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "SpAtk01_1HS_MFighter",
+    "frame": 0.2329,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 35293,
+    "event": "+0x62c became 0, was",
+    "value": 5
+   },
+   {
+    "ms": 35305,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 35305,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   }
+  ],
+  "local, d sitting": [
+   {
+    "ms": 42301,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.5041,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 42506,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049bc3d",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.5654,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 42506,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.5654,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 45230,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Sit_MFighter",
+    "frame": 0.9756,
+    "action62c": 0,
+    "caller": "0x106bae4a",
+    "queue": []
+   },
+   {
+    "ms": 45230,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 45505,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "SitWait_MFighter",
+    "frame": 0.0296,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 45506,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "SitWait_MFighter",
+    "frame": 0.0296,
+    "action62c": 0,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 45506,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "SitWait_MFighter",
+    "frame": 0.0296,
+    "action62c": 0,
+    "caller": "0x1049163b",
+    "queue": [],
+    "msAfterActionEnd": null
+   },
+   {
+    "ms": 45507,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "SitWait_MFighter",
+    "frame": 0.0296,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 46710,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049bc3d",
+    "clip": "SitWait_MFighter",
+    "frame": 0.5405,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 46711,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "SitWait_MFighter",
+    "frame": 0.5405,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 49441,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Stand_MFighter",
+    "frame": 0.9756,
+    "action62c": 0,
+    "caller": "0x106bae4a",
+    "queue": []
+   },
+   {
+    "ms": 49441,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   }
+  ],
+  "local, d2 during the sit clip and during the stand clip": [
+   {
+    "ms": 51921,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.6835,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 52124,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049bc3d",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.7445,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 52124,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.7445,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 52524,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "Sit_MFighter",
+    "frame": 0.1126,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 52525,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Sit_MFighter",
+    "frame": 0.1126,
+    "action62c": 0,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 52525,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "Sit_MFighter",
+    "frame": 0.1126,
+    "action62c": 0,
+    "caller": "0x1049163b",
+    "queue": [],
+    "msAfterActionEnd": null
+   },
+   {
+    "ms": 52526,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Sit_MFighter",
+    "frame": 0.1126,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 54868,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Sit_MFighter",
+    "frame": 0.9756,
+    "action62c": 0,
+    "caller": "0x106bae4a",
+    "queue": []
+   },
+   {
+    "ms": 54868,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 55331,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049bc3d",
+    "clip": "SitWait_MFighter",
+    "frame": 0.1066,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 55332,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "SitWait_MFighter",
+    "frame": 0.1066,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 55837,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "188": 2446,
+     "192": 22
+    },
+    "clip": "Stand_MFighter",
+    "frame": 0.15,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 55838,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Stand_MFighter",
+    "frame": 0.15,
+    "action62c": 0,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 55838,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "Stand_MFighter",
+    "frame": 0.15,
+    "action62c": 0,
+    "caller": "0x1049163b",
+    "queue": [],
+    "msAfterActionEnd": null
+   },
+   {
+    "ms": 55839,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Stand_MFighter",
+    "frame": 0.15,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 58069,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Stand_MFighter",
+    "frame": 0.9756,
+    "action62c": 0,
+    "caller": "0x106bae4a",
+    "queue": []
+   },
+   {
+    "ms": 58070,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   }
+  ],
+  "local, e two packets in one attack": [
+   {
+    "ms": 60645,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.7121,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 60845,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x104979ca",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.7722,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 60845,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.7722,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 61224,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.1519,
+    "action62c": 1,
+    "queue": []
+   },
+   {
+    "ms": 61224,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.1519,
+    "action62c": 1,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 61224,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.1519,
+    "action62c": 1,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 61224,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 1,
+    "returned": 1,
+    "repeatedTicks": 17,
+    "lastMs": 61318
+   },
+   {
+    "ms": 61324,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "188": 2446,
+     "192": 22
+    },
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.2112,
+    "action62c": 1,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 61324,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.2112,
+    "action62c": 1,
+    "caller": "0x10435778",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 61324,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.2112,
+    "action62c": 1,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     },
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 61325,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 1,
+    "returned": 1,
+    "repeatedTicks": 452,
+    "lastMs": 62611
+   },
+   {
+    "ms": 62616,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Atk02_1HS_MFighter",
+    "frame": 0.9783,
+    "action62c": 1,
+    "caller": "0x106bae4a",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     },
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 62616,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 62616,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10631c49",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0999,
+    "action62c": 1,
+    "queueLength": 2
+   },
+   {
+    "ms": 62616,
+    "event": "AttackStop",
+    "va": "0x1062f880",
+    "caller": "0x1063078a",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0999,
+    "action62c": 1,
+    "queueLength": 2
+   },
+   {
+    "ms": 62616,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0999,
+    "action62c": 0,
+    "queueLength": 2
+   },
+   {
+    "ms": 62616,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0999,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     },
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 62616,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0999,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     },
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 62617,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0999,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     },
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 62617,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0999,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     },
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 1
+   },
+   {
+    "ms": 62618,
+    "event": "+0x62c became 0, was",
+    "value": 1
+   },
+   {
+    "ms": 62618,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 62618,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 1
+   },
+   {
+    "ms": 62618,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 62618,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   }
+  ],
+  "local, f queued, then OnDie, then revive": [
+   {
+    "ms": 65932,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.8669,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 66134,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x104979ca",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.9885,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 66134,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.9885,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 66514,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.1502,
+    "action62c": 1,
+    "queue": []
+   },
+   {
+    "ms": 66514,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.1502,
+    "action62c": 1,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 66514,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.1502,
+    "action62c": 1,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 66515,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 1,
+    "returned": 1,
+    "repeatedTicks": 11,
+    "lastMs": 66569
+   },
+   {
+    "ms": 66575,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10490c18",
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.188,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 66575,
+    "event": "AttackStop",
+    "va": "0x1062f880",
+    "caller": "0x1063078a",
+    "clip": "Atk03_1HS_MFighter",
+    "frame": 0.188,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 66576,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "DeathWait_MFighter",
+    "frame": -0.5,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 66576,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "DeathWait_MFighter",
+    "frame": -0.5,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 66576,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "DeathWait_MFighter",
+    "frame": -0.5,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 66577,
+    "event": "+0x62c became 0, was",
+    "value": 1
+   },
+   {
+    "ms": 66589,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 66589,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   },
+   {
+    "ms": 69779,
+    "event": "equip packet",
+    "value": "UserInfo",
+    "equip": {
+     "180": 1,
+     "188": 2446,
+     "192": 22
+    },
+    "clip": "Death_MFighter",
+    "frame": 0.9064,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 69779,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Death_MFighter",
+    "frame": 0.9064,
+    "action62c": 0,
+    "caller": "0x10435778",
+    "queue": []
+   },
+   {
+    "ms": 69779,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "Death_MFighter",
+    "frame": 0.9064,
+    "action62c": 0,
+    "caller": "0x1049163b",
+    "queue": [],
+    "msAfterActionEnd": null
+   },
+   {
+    "ms": 69780,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Death_MFighter",
+    "frame": 0.9064,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 70028,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Death_MFighter",
+    "frame": 0.9804,
+    "action62c": 0,
+    "caller": "0x106bae4a",
+    "queue": []
+   },
+   {
+    "ms": 70028,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 72701,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Rebirth_MFighter",
+    "frame": 0.9677,
+    "action62c": 0,
+    "caller": "0x106bae4a",
+    "queue": []
+   },
+   {
+    "ms": 72701,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   }
+  ],
+  "remote, a melee attack": [
+   {
+    "ms": 5437,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter2",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.7211,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 5644,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x104979ca",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.7799,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 5644,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.7799,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 6020,
+    "event": "equip packet",
+    "value": "CharInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "Atk01_1HS_MFighter",
+    "frame": 0.1502,
+    "action62c": 1,
+    "queue": []
+   },
+   {
+    "ms": 6020,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Atk01_1HS_MFighter",
+    "frame": 0.1502,
+    "action62c": 1,
+    "caller": "0x1043749e",
+    "queue": []
+   },
+   {
+    "ms": 6020,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Atk01_1HS_MFighter",
+    "frame": 0.1502,
+    "action62c": 1,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 6021,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 1,
+    "returned": 1,
+    "repeatedTicks": 274,
+    "lastMs": 7408
+   },
+   {
+    "ms": 7412,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Atk01_1HS_MFighter",
+    "frame": 0.9783,
+    "action62c": 1,
+    "caller": "0x106bae4a",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 7412,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 7412,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10631c49",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0993,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 7412,
+    "event": "AttackStop",
+    "va": "0x1062f880",
+    "caller": "0x1063078a",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0993,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 7412,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0993,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 7412,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0993,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 7413,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0993,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 1
+   },
+   {
+    "ms": 7414,
+    "event": "+0x62c became 0, was",
+    "value": 1
+   },
+   {
+    "ms": 7424,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 7424,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   }
+  ],
+  "remote, a2 melee attack, chest and gloves": [
+   {
+    "ms": 10627,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter2",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.8075,
+    "action62c": 0,
+    "queue": []
+   },
+   {
+    "ms": 10832,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x104979ca",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.9287,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 10833,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": 0.9287,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 11208,
+    "event": "equip packet",
+    "value": "CharInfo",
+    "equip": {
+     "180": 1,
+     "188": 2446,
+     "192": 22
+    },
+    "clip": "Atk01_1HS_MFighter",
+    "frame": 0.1503,
+    "action62c": 1,
+    "queue": []
+   },
+   {
+    "ms": 11208,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "Atk01_1HS_MFighter",
+    "frame": 0.1503,
+    "action62c": 1,
+    "caller": "0x1043749e",
+    "queue": []
+   },
+   {
+    "ms": 11208,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "Atk01_1HS_MFighter",
+    "frame": 0.1503,
+    "action62c": 1,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 11221,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 1,
+    "returned": 1,
+    "repeatedTicks": 282,
+    "lastMs": 12591
+   },
+   {
+    "ms": 12595,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Atk01_1HS_MFighter",
+    "frame": 0.9783,
+    "action62c": 1,
+    "caller": "0x106bae4a",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 12595,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   },
+   {
+    "ms": 12595,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10631c49",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0989,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 12595,
+    "event": "AttackStop",
+    "va": "0x1062f880",
+    "caller": "0x1063078a",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0989,
+    "action62c": 1,
+    "queueLength": 1
+   },
+   {
+    "ms": 12596,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0989,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 12596,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0989,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 12596,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "AtkWait_1HS_MFighter",
+    "frame": -0.0989,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 12597,
+    "event": "+0x62c became 0, was",
+    "value": 1
+   },
+   {
+    "ms": 12597,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 12597,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   }
+  ],
+  "remote, d3 private store, record 9": [
+   {
+    "ms": 14111,
+    "event": "begin",
+    "value": "MFighter 20_20.MFighter3",
+    "clip": "Wait_1HS_MFighter",
+    "frame": 0.0001,
+    "action62c": 9,
+    "queue": []
+   },
+   {
+    "ms": 16720,
+    "event": "equip packet",
+    "value": "CharInfo",
+    "equip": {
+     "180": 1,
+     "192": 351
+    },
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 9,
+    "queue": []
+   },
+   {
+    "ms": 16720,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x10437343",
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 9,
+    "queueLength": 0
+   },
+   {
+    "ms": 16720,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 0,
+    "queueLength": 0
+   },
+   {
+    "ms": 16720,
+    "event": "OnEquipItem",
+    "value": {
+     "item": 0,
+     "third": 0
+    },
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 9,
+    "caller": "0x1043749e",
+    "queue": []
+   },
+   {
+    "ms": 16720,
+    "event": "equip packet handled",
+    "value": 1,
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 9,
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 16721,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 0,
+    "action62cBefore": 9,
+    "returned": 1,
+    "repeatedTicks": 311,
+    "lastMs": 18217
+   },
+   {
+    "ms": 18221,
+    "event": "NActionStop",
+    "va": "0x10630720",
+    "caller": "0x1049bc3d",
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 9,
+    "queueLength": 1
+   },
+   {
+    "ms": 18221,
+    "event": "NPrimeActionEnd",
+    "va": "0x1061c700",
+    "caller": "0x106307d4",
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 0,
+    "queueLength": 1
+   },
+   {
+    "ms": 18221,
+    "event": "ChangeItemAction action end",
+    "value": "0x104baa40",
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 0,
+    "caller": "0x1061c751",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 0,
+      "user10": 0
+     }
+    ]
+   },
+   {
+    "ms": 18221,
+    "event": "SetPawnResource",
+    "value": "0x104872f0",
+    "clip": "SitWait_MFighter",
+    "frame": 0.4286,
+    "action62c": 0,
+    "caller": "0x104baa76",
+    "queue": [
+     {
+      "vtable": "0x1089ddf8",
+      "class": "ChangeItemAction",
+      "type4": 4,
+      "done8": 1,
+      "user10": 0
+     }
+    ],
+    "msAfterActionEnd": 0
+   },
+   {
+    "ms": 18222,
+    "event": "+0x62c became 0, was",
+    "value": 9
+   },
+   {
+    "ms": 18222,
+    "event": "ChangeItemAction update",
+    "value": "0x104ba9e0",
+    "doneBefore": 1,
+    "action62cBefore": 0,
+    "returned": 0
+   },
+   {
+    "ms": 18222,
+    "event": "entry removed from +0x658",
+    "value": "0x105d435a",
+    "index": 0
+   },
+   {
+    "ms": 20967,
+    "event": "NotifyAnimEnd, channel",
+    "value": 0,
+    "clip": "Stand_MFighter",
+    "frame": 0.9756,
+    "action62c": 0,
+    "caller": "0x106bae4a",
+    "queue": []
+   },
+   {
+    "ms": 20967,
+    "event": "script AnimEnd on",
+    "value": "pawn",
+    "channel": 0,
+    "hide5cBefore": 0,
+    "hide5cAfter": 0
+   }
+  ]
+ }
+}

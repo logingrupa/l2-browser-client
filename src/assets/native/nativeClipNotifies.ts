@@ -1,11 +1,13 @@
 import type { ActorClipEvent } from "./actorClipEvents";
 
 export const attackShotNotifyType = "AnimNotify_AttackShot";
+export const boneScaleNotifyType = "AnimNotify_BoneScale";
 export type AttackNotifyType = "AnimNotify_AttackVoice" | "AnimNotify_AttackItem" | typeof attackShotNotifyType;
 
 const attackNotifyTypes: ReadonlySet<string> = new Set<AttackNotifyType>(["AnimNotify_AttackVoice", "AnimNotify_AttackItem", attackShotNotifyType]);
 
 export interface AttackNotify {
+  readonly eventOrdinal: number;
   readonly type: AttackNotifyType;
   readonly notify: string;
   readonly time: number;
@@ -25,7 +27,7 @@ function finiteProperty(properties: ActorClipEvent["properties"], name: string):
 }
 
 function attackNotifyWithoutShotOrdinal(event: ActorClipEvent, type: AttackNotifyType): Omit<AttackNotify, "shot"> {
-  return { type, notify: event.notifyObject ?? type, time: event.timeSeconds, random: finiteProperty(event.properties, "Random"),
+  return { eventOrdinal: event.ordinal, type, notify: event.notifyObject ?? type, time: event.timeSeconds, random: finiteProperty(event.properties, "Random"),
     volume: finiteProperty(event.properties, "Volume"), radius: finiteProperty(event.properties, "Radius") };
 }
 

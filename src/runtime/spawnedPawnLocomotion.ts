@@ -12,6 +12,7 @@ import {
 } from "../animation/pawnLocomotionNamedGaps";
 import type { PawnMovementInputs, SpawnedPawnAnimationInputs } from "../assets/native/NativeCharacterVisual";
 import type { NpcSpeedOfNpc, NpcSpeedRead } from "../assets/native/npcgrpNpcSpeed";
+import { createMeleeHeldPawnEquipmentApplyQueue, type PawnEquipmentApplyQueue } from "../assets/native/pawnEquipmentApplyQueue";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
@@ -76,10 +77,11 @@ interface SpawnedPawn {
   families: PawnAnimationFamiliesOrFailure | null;
   locomotion: PawnLocomotionAnimation | null;
   meleeAttack: MeleeAttackAnimation | null;
+  equipmentApply: PawnEquipmentApplyQueue | null;
 }
 
 function spawnedPawnHandlerStops(spawned: SpawnedPawn): PawnHandlerStops {
-  return { stopMove() {}, stopNativeAction() { spawned.meleeAttack?.stopNativeAction(); } };
+  return { stopMove() {}, stopNativeAction() { spawned.meleeAttack?.stopNativeAction(); spawned.equipmentApply?.primeActionEnd(); } };
 }
 
 function pawnKindNamedGaps(spawned: SpawnedPawn): readonly PawnLocomotionNamedGap[] {
@@ -126,7 +128,8 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     const releases: (() => void)[] = [];
     const spawned: SpawnedPawn = { pawn, weaponType, releases, waitPoseInputsBeforeModelLoad: [], gait: entity.locomotion ?? null,
       gaitSource: entity.locomotion === undefined ? null : "spawn-move-type", npcSpeed: pawn === "npc" ? { status: "unread" } : { status: "player-pawn" },
-      combatStance: false, moveMultiplier: null, attackSpeedRate: null, families: null, locomotion: null, meleeAttack: null };
+      combatStance: false, moveMultiplier: null, attackSpeedRate: null, families: null, locomotion: null, meleeAttack: null,
+      equipmentApply: null };
     if (pawn === "npc") readNpcSpeed(entity.id, spawned, entity.npcId);
     releases.push(followEntityEquippedWeaponAnimType(options.adapter, [spawnEvent], entity.id, weaponType));
     releases.push(followPawnLocomotionServerInputs(options.adapter, [spawnEvent], entity.id, {
@@ -184,10 +187,12 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       locomotion.setServedMoveMultiplier(spawned.moveMultiplier);
       const meleeAttack = createMeleeAttackAnimation({ families, weaponType: () => spawned.weaponType.current(), appRand: options.appRand, animationRates });
       meleeAttack.setServedAttackSpeedRate(spawned.attackSpeedRate);
+      const equipmentApply = createMeleeHeldPawnEquipmentApplyQueue(spawned.pawn === "npc" ? "npc-pawn" : "user-pawn", meleeAttack);
       spawned.families = families;
       spawned.locomotion = locomotion;
       spawned.meleeAttack = meleeAttack;
-      return { locomotion, meleeAttack, gait: () => spawned.gait };
+      spawned.equipmentApply = equipmentApply;
+      return { locomotion, meleeAttack, equipmentApply, gait: () => spawned.gait };
     },
     inspection: () => [...spawnedPawns].map(([entityId, spawned]) => inspectSpawnedPawn(entityId, spawned)),
     meleeAttackActionOf: entityId => spawnedPawns.get(entityId)?.meleeAttack?.action() ?? null,

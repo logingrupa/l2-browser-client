@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import { createSpawnedActorCombatSounds, type SpawnedActorCombatActor } from "../../src/audio/spawnedActorCombatSounds";
 import type { WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import { meleeAttackActionOfPawns } from "../../src/runtime/meleeAttackActionOfPawns";
 import { wireSpawnedPawnLocomotion, type SpawnedPawnLocomotion } from "../../src/runtime/spawnedPawnLocomotion";
 import type { WorldEntity } from "../../src/world/worldTypes";
+import { nativeActorClockOf } from "./support/nativeActorClockFixture";
 import { fakeSpawnedPawnAdapter, npcSpeedOfNoNpc, settleWeaponTypeReads } from "./support/spawnedPawnLocomotionHarness";
 import {
-  actorBundle, attackClip, baseEntity, fighterAttackEvents, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
+  actorBundle, attackClip, baseEntity, fighterAttackEvents, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers, oneShotNotifiesFiredInOneUpdate,
 } from "./support/spawnedActorCombatScene";
 import { everyRateRowAbsentAnimationRates, syntheticNpcFamilyClips } from "./support/syntheticNpcAnimationFamilies";
 
@@ -41,19 +43,19 @@ describe("melee attack action reader of the local player and the spawned pawns",
       [gremlin.id, { entity: gremlin, sounds: { bundleId: gremlinBundle.id, bundle: gremlinBundle, reason: null }, attackVoice: null, weaponType: null }]]);
     const startVoice = (key: string, voiceOptions: WorldAudioVoiceOptions): WorldAudioVoice => ({ id: 1, key, owner: voiceOptions.owner, bus: voiceOptions.bus,
       loop: false, durationSeconds: 0, startedAt: 0, active: () => false, setGain() {}, setPosition() {}, stop() {} });
-    const clocks = new Map<string, number>();
+    const clocks = new Map<string, NativeActorClock>();
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice, stopOwner() {} }, pawnSounds: nativePawnSoundLedger({ stopOwner() {} }), appRand: () => 0,
       actor: entityId => { const actor = actors.get(entityId); return actor ? { ...actor, meleeAttackAction: meleeAttackActionOf(entityId) } : null; },
       clipEvents: () => fighterAttackEvents, location: () => null, listener: () => null,
-      clipClock: entityId => { const elapsedSeconds = clocks.get(entityId); return elapsedSeconds === undefined ? null
-        : { clip: attackClip, mode: "once", elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false }; } });
+      clipClock: entityId => clocks.get(entityId) ?? null });
     for (const [attacker, target, meleeAttack] of [[localPlayer, gremlin, localPlayerMeleeAttack], [gremlin, localPlayer, gremlinMeleeAttack]] as const) {
       combat.recordAttack({ type: "attack", attackerId: attacker.id, targetId: target.id, flags: 0, soulshot: false });
       meleeAttack.runOnAttack();
       expect(meleeAttack.tickNativeActionProcess(channelZeroOnWait).clipToPlay?.clip).toBe(attackClip);
       expect(meleeAttackActionOf(attacker.id)).toMatchObject({ process: "SwordAttackProcess", action: 1, attackState: 3, attackShotCount: 1 });
-      clocks.set(attacker.id, 0); combat.update();
-      clocks.set(attacker.id, .5); combat.update();
+      clocks.set(attacker.id, nativeActorClockOf(attackClip, 0, 43 / 30)); combat.update();
+      clocks.set(attacker.id, nativeActorClockOf(attackClip, .5, 43 / 30, "once", oneShotNotifiesFiredInOneUpdate(fighterAttackEvents, attackClip, 0, .5)));
+      combat.update();
       clocks.delete(attacker.id);
     }
     const hitRecords = combat.inspection().recent.filter(record => record.role === "defense" || record.role === "damage")

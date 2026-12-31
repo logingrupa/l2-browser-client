@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { armorMeshTypeUnservedReason, type NativeArmorMeshTypeCell, type NativeArmorMeshTypeRead } from "../../src/assets/native/nativeArmorMeshType";
-import { armorChestFieldTwoItemsReason, armorEquipApplyActionEndQueueUnportedGap, armorTextureExportTableUnservedReasonPrefix, confirmArmorCellPackage,
+import { armorChestFieldTwoItemsReason, armorTextureExportTableUnservedReasonPrefix, confirmArmorCellPackage,
   elfGloveSwapChestUnresolvedReasonPrefix,
   getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, readArmorMeshTypeOfProfile, resolveArmorRenderSlots, type ArmorMeshTypeOfProfile, type ArmorRenderSlotCell,
   type ArmorRenderSlotRead,
@@ -8,6 +8,7 @@ import { armorChestFieldTwoItemsReason, armorEquipApplyActionEndQueueUnportedGap
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { materialFindMostRecentInMemoryUnportedGap } from "../../src/assets/native/nativeMaterialLoadOfName";
 import { playerMeshTypeOfClass } from "../../src/assets/native/playerMeshTypeOfClass";
+import { pawnEquipmentApplyNamedGaps, pawnEquipmentApplyQueueRule } from "../../src/assets/native/pawnEquipmentApplyRule";
 import type { BodyPartEquipmentSlot } from "../../src/world/worldTypes";
 
 const integrationCatalogPath = "C:/Users/rolan/.t3/worktrees/l2-browser-client/autonomous-roadmap/artifacts/lane-store/integration/l2/catalog.json";
@@ -225,19 +226,22 @@ describe("armor render slots", () => {
       { status: "gap", bodyPart: 6, itemId: 26, reason: "equipment-slot-meaning-undecoded:6" },
       { status: "gap", bodyPart: 17, itemId: 1, reason: "equipment-slot-meaning-undecoded:17" },
       { status: "gap", bodyPart: 0, itemId: 2, reason: "equipment-slot-meaning-undecoded:0" }]);
-    expect(resolution.namedGaps).toEqual([getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, armorEquipApplyActionEndQueueUnportedGap,
+    expect(resolution.namedGaps).toEqual([getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, ...pawnEquipmentApplyNamedGaps,
       materialFindMostRecentInMemoryUnportedGap]);
+    expect(resolution.namedGaps).not.toContain("armor-equip-apply-action-end-queue-unported");
     expect(resolution.namedGaps).not.toContain("user-item-field-writer-unverified");
     expect(resolution.rule).toContain("verified-equipment.md Q6, EQ-1 q4 f84691ad, EQ-2 q6 c9d2fdc5");
   });
 
-  it("cites EQ-3 q4 for the User field writers, names the action end queue, the _add list route and the EQ-3 limits in the rule", () => {
+  it("cites EQ-3 q4 for the User field writers, the RW15-1 action end queue, the _add list route and the EQ-3 limits in the rule", () => {
     const { rule } = resolveArmorRenderSlots({}, maleFighter, lookupsOf({}));
     expect(rule).toContain("9 gloves +0xbc slot 3, 10 chest, 15 onepiece and 16 alldress +0xc0 slot 2 and the covered slots, 11 legs +0xc4 slot 1,"
       + " 12 feet +0xc8 slot 0");
     expect(rule).toContain("UserInfo writes all four as object IDs and CharInfo as class IDs, NpcInfo, PetInfo and MonRaceInfo write only +0xc0,"
       + " OnPreviewInfo writes class IDs, and this owner resolves player pawns (EQ-3 q4 c6da6140)");
-    expect(rule).toContain(`queues a ChangeItemAction that calls it when the running action ends (${armorEquipApplyActionEndQueueUnportedGap})`);
+    expect(rule).toContain(`(EQ-3 q4 c6da6140); ${pawnEquipmentApplyQueueRule};`);
+    expect(rule).toContain("only the UserInfo writer and the idle OnEquipItem branch run (RW15-1 replays the busy branch)");
+    expect(rule).not.toContain("armor-equip-apply-action-end-queue-unported");
     expect(rule).toContain("armor-add-mesh-route-unported:<item>:<q>: SetPawnResource calls SetExMeshesNTexes 0x1062c880");
     expect(rule).toContain("so callers send None first");
     expect(rule).toContain("copying Bip01_Spine into skirt bone 0 (EQ-3 q5 63557abb)");

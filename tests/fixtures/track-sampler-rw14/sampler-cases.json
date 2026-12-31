@@ -1,0 +1,1032 @@
+{
+  "function": "0x106bb660 called in the client with (chunk, track, time, outQuat, outPos, 0, 0)",
+  "tolerance": 1.5e-06,
+  "cases": [
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 0,
+      "quatXYZW": [
+        -0.02521015703678131,
+        -0.024133436381816864,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "pos": [
+        -1.1950623989105225,
+        0.5683024525642395,
+        27.639535903930664
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 0.25,
+      "quatXYZW": [
+        -0.02521015703678131,
+        -0.024133436381816864,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "pos": [
+        -1.1947118043899536,
+        0.5673314332962036,
+        27.63946533203125
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 0.5,
+      "quatXYZW": [
+        -0.02521015703678131,
+        -0.024133436381816864,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "pos": [
+        -1.1943612098693848,
+        0.5663604736328125,
+        27.639392852783203
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 1,
+      "quatXYZW": [
+        -0.025039847940206528,
+        -0.024297498166561127,
+        -0.7218292355537415,
+        -0.6911911368370056
+      ],
+      "pos": [
+        -1.1936601400375366,
+        0.5644184947013855,
+        27.639251708984375
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 1.75,
+      "quatXYZW": [
+        -0.025039847940206528,
+        -0.024297498166561127,
+        -0.7218292355537415,
+        -0.6911911368370056
+      ],
+      "pos": [
+        -1.1923679113388062,
+        0.5611439347267151,
+        27.63901710510254
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 50.5,
+      "quatXYZW": [
+        -0.026703614741563797,
+        -0.02276008389890194,
+        -0.730283796787262,
+        -0.6822423338890076
+      ],
+      "pos": [
+        -1.3463916778564453,
+        0.6921035051345825,
+        27.642410278320312
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 100,
+      "quatXYZW": [
+        -0.02521015889942646,
+        -0.024133440107107162,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "pos": [
+        -1.1950623989105225,
+        0.5683024525642395,
+        27.639535903930664
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 100.5,
+      "quatXYZW": [
+        -0.02521015889942646,
+        -0.024133440107107162,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "pos": [
+        -1.1950623989105225,
+        0.5683024525642395,
+        27.639535903930664
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 101,
+      "track": 0,
+      "time": 101,
+      "quatXYZW": [
+        -0.02521015889942646,
+        -0.024133440107107162,
+        -0.7219234704971313,
+        -0.691092312335968
+      ],
+      "pos": [
+        -1.1950623989105225,
+        0.5683024525642395,
+        27.639535903930664
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 0,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 0.25,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 0.5,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 1,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 1.75,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 50.5,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 100,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 100.5,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 1,
+      "track": 1,
+      "time": 101,
+      "quatXYZW": [
+        -0.5192437171936035,
+        0.5192444920539856,
+        -0.4799846112728119,
+        0.4799853265285492
+      ],
+      "pos": [
+        -0.5865639448165894,
+        1.176898400956361e-08,
+        3.015260858774127e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 0,
+      "quatXYZW": [
+        -4.992797286718087e-09,
+        -1.008840968097502e-06,
+        -0.36650124192237854,
+        -0.9304175972938538
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 0.25,
+      "quatXYZW": [
+        0.00020983295689802617,
+        3.511926479404792e-05,
+        -0.3665405213832855,
+        -0.9304021596908569
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 0.5,
+      "quatXYZW": [
+        0.00041967089055106044,
+        7.124737021513283e-05,
+        -0.36657974123954773,
+        -0.9303865432739258
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 1,
+      "quatXYZW": [
+        0.0008393466705456376,
+        0.00014350356650538743,
+        -0.36665821075439453,
+        -0.9303553104400635
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 1.75,
+      "quatXYZW": [
+        0.0014722056221216917,
+        0.00026307758525945246,
+        -0.36679384112358093,
+        -0.9303010702133179
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 50.5,
+      "quatXYZW": [
+        0.045476075261831284,
+        -0.0016546716215088964,
+        -0.35909929871559143,
+        -0.9321893453598022
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 100,
+      "quatXYZW": [
+        3.5123088881761078e-09,
+        -1.0391660225650412e-06,
+        -0.36650124192237854,
+        -0.9304175972938538
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 100.5,
+      "quatXYZW": [
+        3.5123088881761078e-09,
+        -1.0391660225650412e-06,
+        -0.36650124192237854,
+        -0.9304175972938538
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "LineageMonsters3.Solina_brother_anim",
+      "sequence": "Wait",
+      "trackTime": 101.0,
+      "keyCount": 96,
+      "track": 5,
+      "time": 101,
+      "quatXYZW": [
+        3.5123088881761078e-09,
+        -1.0391660225650412e-06,
+        -0.36650124192237854,
+        -0.9304175972938538
+      ],
+      "pos": [
+        6.257016181945801,
+        0.0014376005856320262,
+        -1.8455462225119845e-07
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 0,
+      "quatXYZW": [
+        0.06876686215400696,
+        -0.030040457844734192,
+        0.8068364858627319,
+        -0.5859894156455994
+      ],
+      "pos": [
+        -0.4371529817581177,
+        -0.16820216178894043,
+        25.38741111755371
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 0.25,
+      "quatXYZW": [
+        0.06910914182662964,
+        -0.06526897102594376,
+        0.7906941771507263,
+        -0.6047863364219666
+      ],
+      "pos": [
+        -0.6687567830085754,
+        -1.4293198585510254,
+        25.26087188720703
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 0.5,
+      "quatXYZW": [
+        0.06932378560304642,
+        -0.10050735622644424,
+        0.773016631603241,
+        -0.6225253939628601
+      ],
+      "pos": [
+        -0.9003605842590332,
+        -2.6904375553131104,
+        25.134334564208984
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 1,
+      "quatXYZW": [
+        0.06936460733413696,
+        -0.17022600769996643,
+        0.733441948890686,
+        -0.6544268727302551
+      ],
+      "pos": [
+        -1.3635681867599487,
+        -5.212673187255859,
+        24.881256103515625
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 1.75,
+      "quatXYZW": [
+        0.0764390081167221,
+        -0.17385552823543549,
+        0.7255361676216125,
+        -0.6614595055580139
+      ],
+      "pos": [
+        -2.1597137451171875,
+        -6.072957992553711,
+        24.38660430908203
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 30.5,
+      "quatXYZW": [
+        -0.09562265872955322,
+        0.044392433017492294,
+        -0.2745217978954315,
+        -0.9557842016220093
+      ],
+      "pos": [
+        -10.466367721557617,
+        -4.8744378089904785,
+        24.143939971923828
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 60,
+      "quatXYZW": [
+        -0.7026443481445312,
+        -0.15001308917999268,
+        -0.6801149249076843,
+        -0.14570754766464233
+      ],
+      "pos": [
+        -6.421433925628662,
+        -0.06760222464799881,
+        3.490985870361328
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 60.5,
+      "quatXYZW": [
+        -0.44431376457214355,
+        -0.06910126656293869,
+        -0.8564472198486328,
+        0.2535914480686188
+      ],
+      "pos": [
+        -3.429293394088745,
+        -0.11790218949317932,
+        14.43919849395752
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 3,
+      "time": 61,
+      "quatXYZW": [
+        -0.06876686215400696,
+        0.030040457844734192,
+        -0.8068364858627319,
+        0.5859894156455994
+      ],
+      "pos": [
+        -0.4371528625488281,
+        -0.16820216178894043,
+        25.38741111755371
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 0,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 0.25,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 0.5,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 1,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 1.75,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 30.5,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 60,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 60.5,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 1,
+      "track": 0,
+      "time": 61,
+      "quatXYZW": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "pos": [
+        -6.258487701416016e-07,
+        1.1920928955078125e-07,
+        -0.4114112854003906
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 0,
+      "quatXYZW": [
+        0.0024028364568948746,
+        0.026783937588334084,
+        -0.013927717693150043,
+        -0.9995413422584534
+      ],
+      "pos": [
+        2.2730751037597656,
+        0.0048770904541015625,
+        2.3484230041503906e-05
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 0.25,
+      "quatXYZW": [
+        -0.06108371913433075,
+        0.014119910076260567,
+        -0.05391589552164078,
+        -0.9965753555297852
+      ],
+      "pos": [
+        2.2734551429748535,
+        0.004653811454772949,
+        -0.0005511343479156494
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 0.5,
+      "quatXYZW": [
+        -0.12496251612901688,
+        0.0012223791563883424,
+        -0.09405999630689621,
+        -0.9876920580863953
+      ],
+      "pos": [
+        2.2738351821899414,
+        0.004430532455444336,
+        -0.0011257529258728027
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 1,
+      "quatXYZW": [
+        -0.24939914047718048,
+        -0.02436782792210579,
+        -0.17198780179023743,
+        -0.952694296836853
+      ],
+      "pos": [
+        2.274595260620117,
+        0.003983974456787109,
+        -0.0022749900817871094
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 1.75,
+      "quatXYZW": [
+        -0.26667073369026184,
+        0.0065155597403645515,
+        -0.1397007554769516,
+        -0.9535869359970093
+      ],
+      "pos": [
+        2.274219036102295,
+        0.003991484642028809,
+        -0.002482593059539795
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 30.5,
+      "quatXYZW": [
+        -0.1311146765947342,
+        -0.014063697308301926,
+        0.06828881800174713,
+        -0.9889125227928162
+      ],
+      "pos": [
+        2.27230167388916,
+        0.004666805267333984,
+        -0.0012731552124023438
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 60,
+      "quatXYZW": [
+        -0.011848476715385914,
+        -0.0521974042057991,
+        0.027310429140925407,
+        -0.9981929659843445
+      ],
+      "pos": [
+        2.2726802825927734,
+        0.0048711299896240234,
+        -0.00012612342834472656
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 60.5,
+      "quatXYZW": [
+        -0.004727635066956282,
+        -0.012719688005745411,
+        0.006698177196085453,
+        -0.9998854994773865
+      ],
+      "pos": [
+        2.2728776931762695,
+        0.004874110221862793,
+        -5.131959915161133e-05
+      ]
+    },
+    {
+      "object": "improved_model_npc_01.a_traderB_MHuman_anim",
+      "sequence": "death",
+      "trackTime": 61.0,
+      "keyCount": 61,
+      "track": 5,
+      "time": 61,
+      "quatXYZW": [
+        0.0024028364568948746,
+        0.026783937588334084,
+        -0.013927717693150043,
+        -0.9995413422584534
+      ],
+      "pos": [
+        2.2730751037597656,
+        0.0048770904541015625,
+        2.3484230041503906e-05
+      ]
+    }
+  ]
+}

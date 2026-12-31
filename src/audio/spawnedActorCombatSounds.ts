@@ -1,12 +1,12 @@
 import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify } from "../assets/native/nativeClipNotifies";
 import { sortedEquippedBodyPartItemIds } from "../assets/native/equippedBodyPartItemIds";
 import { sortedEquippedHandSlotItemIds } from "../assets/native/nativeWeaponAnimType";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
-import { createClipCueCursor, type ClipCueCursor } from "./clipCueCursor";
+import { createFiredNotifyCueReader, type FiredNotifyCueReader } from "./firedNotifyCueReader";
 import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
@@ -84,19 +84,16 @@ export interface SpawnedActorCombatSoundsOptions {
   readonly listener: () => WorldAudioVector | null;
 }
 
-interface TimedAttackNotify { readonly timeSeconds: number; readonly notify: AttackNotify }
-
 interface PendingAttack {
   readonly attack: AttackEvent;
   readonly animationSequence: number;
-  readonly cursor: ClipCueCursor<TimedAttackNotify>;
-  notifiesByClip: ReadonlyMap<string, readonly TimedAttackNotify[]> | null;
+  readonly reader: FiredNotifyCueReader<AttackNotify>;
+  notifiesByClip: ReadonlyMap<string, readonly AttackNotify[]> | null;
 }
 
 interface CombatSoundAttempt {
   readonly attack: AttackEvent;
   readonly notify: string;
-  readonly offsetSeconds: number;
 }
 
 type RecordFields = Pick<SpawnedActorCombatSoundRecord, "role" | "pawnId" | "outcome" | "detail">
@@ -104,10 +101,6 @@ type RecordFields = Pick<SpawnedActorCombatSoundRecord, "role" | "pawnId" | "out
 
 const recentRecordLimit = 32;
 const combatOwnerPrefix = "spawned-actor-combat:";
-
-function timedNotifiesByClip(clipEvents: readonly ActorClipEvent[]): ReadonlyMap<string, readonly TimedAttackNotify[]> {
-  return new Map([...attackNotifiesByClip(clipEvents)].map(([clip, notifies]) => [clip, notifies.map(notify => ({ timeSeconds: notify.time, notify }))]));
-}
 
 function loadedBundleOrReason(sounds: CombatActorBundle | null, missingReason: string): NativeCombatAudioBundle | { readonly reason: string } {
   if (!sounds) return { reason: missingReason };
@@ -167,12 +160,12 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     }
     const position = options.location(pawnId), distanceUnits = distanceUnitsBetween(position, options.listener());
     const gain = nativePlaySoundGain(settings.volume, settings.radiusUnits, distanceUnits).gain, owner = combatOwnerPrefix + pawnId;
-    const voice = mixer.startVoice(slot.key, { bus: "effects", owner, gain, offsetSeconds: attempt.offsetSeconds,
+    const voice = mixer.startVoice(slot.key, { bus: "effects", owner, gain,
       ...(distanceUnits === null || position === null ? {} : { position }) });
     if (voice) {
       played += 1;
       soundingPawnIds.add(pawnId);
-      pawnSounds.started(pawnId, slot.object, owner, voice.startedAt + voice.durationSeconds - attempt.offsetSeconds, () => voice.active());
+      pawnSounds.started(pawnId, slot.object, owner, voice.startedAt + voice.durationSeconds, () => voice.active());
     } else dropped += 1;
     remember(attempt, { role, pawnId, outcome: voice ? "played" : "dropped", detail: `${where} ${slot.reference}; ${settingsDetail(settings)}`,
       object: slot.object, playSoundVolume: playSoundVolumeArgument(settings.volume), gain, radiusUnits: settings.radiusUnits, distanceUnits });
@@ -269,8 +262,8 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
       detail: `${attackShotOutsideSwordActionRoute.name}: ${meleeAttackActionReadText(attacker.meleeAttackAction)}` });
   };
 
-  const fire = (pending: PendingAttack, attacker: SpawnedActorCombatActor, notify: AttackNotify, offsetSeconds: number) => {
-    const attempt: CombatSoundAttempt = { attack: pending.attack, notify: notify.notify, offsetSeconds };
+  const fire = (pending: PendingAttack, attacker: SpawnedActorCombatActor, notify: AttackNotify) => {
+    const attempt: CombatSoundAttempt = { attack: pending.attack, notify: notify.notify };
     if (notify.type === "AnimNotify_AttackItem") attackItemSound(attempt, attacker);
     else if (notify.type === "AnimNotify_AttackVoice") attackVoiceSound(attempt, attacker, notify);
     else if (notify.type === attackShotNotifyType) attackShotSounds(attempt, attacker);
@@ -288,7 +281,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
       if (disposed) return;
       const animationSequence = options.actor(attack.attackerId)?.entity.animationSequence ?? 0;
       const pending: PendingAttack = { attack, animationSequence, notifiesByClip: null,
-        cursor: createClipCueCursor(clip => pending.notifiesByClip?.get(clip) ?? []) };
+        reader: createFiredNotifyCueReader(clip => pending.notifiesByClip?.get(clip) ?? [], options.clipClock(attack.attackerId)) };
       pendingByAttacker.set(attack.attackerId, pending);
     },
     recordSkillCast(cast) {
@@ -296,7 +289,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
       if (disposed || !pending) return;
       pendingByAttacker.delete(cast.casterId);
       const route = skillCastDroppedAttackRoute(cast);
-      remember({ attack: pending.attack, notify: "no notify", offsetSeconds: 0 },
+      remember({ attack: pending.attack, notify: "no notify" },
         { role: "attack", pawnId: cast.casterId, outcome: route.verifiedSilent ? "skipped" : "listed", detail: route.detail });
     },
     update() {
@@ -305,7 +298,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
         const attacker = options.actor(attackerId);
         if (!attacker) {
           pendingByAttacker.delete(attackerId);
-          remember({ attack: pending.attack, notify: "no notify", offsetSeconds: 0 },
+          remember({ attack: pending.attack, notify: "no notify" },
             { role: "attack", pawnId: attackerId, outcome: "listed", detail: `attack-attacker-absent:${attackerId}` });
           continue;
         }
@@ -313,9 +306,9 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
         if (pending.notifiesByClip === null) {
           const clipEvents = options.clipEvents(attackerId);
           if (clipEvents === null) continue;
-          pending.notifiesByClip = timedNotifiesByClip(clipEvents);
+          pending.notifiesByClip = attackNotifiesByClip(clipEvents);
         }
-        for (const passed of pending.cursor.passedCues(options.clipClock(attackerId))) fire(pending, attacker, passed.cue.notify, passed.offsetSeconds);
+        for (const fired of pending.reader.firedCues(options.clipClock(attackerId))) fire(pending, attacker, fired.cue);
       }
     },
     release,

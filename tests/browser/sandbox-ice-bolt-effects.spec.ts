@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
+import { magicProcessDueTestSource, transitionWindowOfTheTickThatStartsPastTheDue } from "../support/magicProcessDueTickWindow";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castAndCaptureHeldFrames, pngBytesOf, type CapturedCastFrame, type CastSliceStart } from "./support/castFrameCapture";
 import {
@@ -39,13 +40,17 @@ async function latestIceBoltCast(page: Page) {
   });
 }
 
-function expectEachSliceToStartOnTheFirstTickPastItsDueAndTheEarlierSliceStart(sliceStarts: readonly CastSliceStart[], aniDuesSeconds: readonly number[]) {
-  expect(sliceStarts.map(start => start.slice)).toEqual(aniDuesSeconds.slice(1).map((_, index) => index + 1));
-  let earlierSliceStartSeconds = 0;
-  for (const { slice, atSeconds } of sliceStarts) {
-    const earliestStartSeconds = Math.max(aniDuesSeconds[slice - 1]!, earlierSliceStartSeconds);
-    expect(atSeconds).toBeGreaterThan(earliestStartSeconds);
-    expect(atSeconds).toBeLessThanOrEqual(earliestStartSeconds + frameSecondsCap);
+function expectSliceZeroAtTheFirstTickEndAndEachLaterSliceInTheTickThatStartsPastItsDueAndTheEarlierSliceStart(sliceStarts: readonly CastSliceStart[],
+  aniDuesSeconds: readonly number[]) {
+  expect(sliceStarts.map(start => start.slice)).toEqual(aniDuesSeconds.map((_, index) => index));
+  const [sliceZeroStart, ...laterSliceStarts] = sliceStarts;
+  expect(sliceZeroStart!.atSeconds).toBeGreaterThan(0);
+  expect(sliceZeroStart!.atSeconds).toBeLessThanOrEqual(frameSecondsCap);
+  let earlierSliceStartSeconds = sliceZeroStart!.atSeconds;
+  for (const { slice, atSeconds } of laterSliceStarts) {
+    const window = transitionWindowOfTheTickThatStartsPastTheDue(Math.max(aniDuesSeconds[slice - 1]!, earlierSliceStartSeconds), 0, frameSecondsCap);
+    expect(atSeconds).toBeGreaterThan(window.afterSeconds);
+    expect(atSeconds).toBeLessThanOrEqual(window.atMostSeconds);
     earlierSliceStartSeconds = atSeconds;
   }
 }
@@ -62,7 +67,7 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`resolves 1184:1, draws el_ice_bolt_ca on the caster before the shot and el_ice_bolt_ta on the Greater Musveren after it, with each slice started on the first tick past its due and after the earlier slice start as RW-7 q10, and lists the named gaps, or names the agent FlyingTime the store does not serve, at ${label}`,
+    test(`resolves 1184:1, draws el_ice_bolt_ca on the caster before the shot and el_ice_bolt_ta on the Greater Musveren after it, with slice 0 started at the first tick end and each later slice in the tick that starts past its due and after the earlier slice start (${magicProcessDueTestSource}, RW-7 q10), and lists the named gaps, or names the agent FlyingTime the store does not serve, at ${label}`,
       async ({ browser }) => {
         test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
         await withContext(browser, contextOptions, async page => {
@@ -85,7 +90,7 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           expect(drawnActorFrame(castingFrame!, castingActorObject)?.pixelsDrawnByActor).toBeGreaterThan(0);
           expect(drawnActorFrame(castingFrame!, shotActorObject)).toBeNull();
           const { shotTimeSeconds: expectedShotTimeSeconds, aniDuesSeconds } = await expectedIceBoltTimingAtServedCastSpeed(page, servedAgent);
-          expectEachSliceToStartOnTheFirstTickPastItsDueAndTheEarlierSliceStart(shotFrame!.sliceStarts, aniDuesSeconds);
+          expectSliceZeroAtTheFirstTickEndAndEachLaterSliceInTheTickThatStartsPastItsDueAndTheEarlierSliceStart(shotFrame!.sliceStarts, aniDuesSeconds);
           const shotPastNotifyCastSeconds = shotFrame!.shotPastNotifyCastSeconds!;
           const shotNotifyCastSeconds = shotFrame!.shotTransitionCastSeconds! - shotPastNotifyCastSeconds;
           expect(shotPastNotifyCastSeconds).toBeGreaterThanOrEqual(0);

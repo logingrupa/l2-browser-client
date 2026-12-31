@@ -6,10 +6,10 @@ import { CharacterAnimator, motionlessCharacterAnimationDriver, type CharacterAn
 import { bindPoseActiveClip } from "../../animation/bindPoseActiveClip";
 import type { CharacterBounds, CharacterVisual, CharacterVisualFactory } from "../CharacterVisual";
 import type { AssetPackage } from "../package/readAssetPackage";
-import { NativeActor, type NativeActorClock, type NativeBoneAnchor } from "./NativeActor";
+import { NativeActor, type NativeBoneAnchor } from "./NativeActor";
+import type { NativeActorClock } from "./nativeActorChannelZero";
 import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/nativeActionCuePreview";
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
-import { parseActorClipEvents } from "./actorClipEvents";
 import {
   listActorClips, sourcePacedClipPlay, type ActorClipListing, type ActorClipPacing, type ActorClipPlayRequest,
 } from "../../animation/actorClipPlayback";
@@ -26,6 +26,7 @@ import type { WeaponAttachIdMode } from "./nativeWeaponAttachSlot";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
 import type { ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { convertedActorForwardAxis } from "./convertedActorForwardAxis";
+import type { PawnEquipmentApplyQueue } from "./pawnEquipmentApplyQueue";
 
 export type NativeCharacterAssetLoader = (signal: AbortSignal) => Promise<AssetPackage>;
 
@@ -58,6 +59,7 @@ export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary"
 export interface PawnAnimationOwners {
   readonly locomotion: PawnLocomotionTicks;
   readonly meleeAttack: PawnMeleeAttack;
+  readonly equipmentApply: PawnEquipmentApplyQueue;
 }
 
 export interface PawnMovementInputs extends PawnAnimationOwners {
@@ -121,6 +123,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     else this.runOnAttack();
   }
   private runOnAttack(): void {
+    this.pawnMovement.equipmentApply.primeActionEnd();
     this.pawnMovement.meleeAttack.runOnAttack();
     this.keepShowingCurrentSequence("attackWithoutClip");
     this.channelZeroClipStartsAtAttackEvent = this.channelZeroClipStarts;
@@ -164,8 +167,16 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private applyPawnChannelRequest(request: PawnChannelRequest, displayed: PawnMovementState): void {
     if (request.kind === "play") this.playOnChannelZero(displayed, request.clip, "loop", request.pacing);
+    else if (request.kind === "play-waiting") this.playWaitingOnAnimEndLeftover(displayed, request.clip, request.pacing, request.rateOfMovementUpdate);
     else if (request.kind === "play-once") this.startShowing(displayed, request.clip, "once", request.pacing);
     else if (request.kind === "set-rate") this.actor.setPlayRate(request.rate);
+  }
+  private playWaitingOnAnimEndLeftover(displayed: PawnMovementState, clip: string, pacing: ActorClipPacing, rateOfMovementUpdate: number | null): void {
+    this.playOnChannelZero(displayed, clip, "loop", pacing);
+    const started = this.actor.clock();
+    this.actor.runClipStartedAtAnimEndOnLeftover();
+    for (const cues of this.cuePlayers) cues.advance(started, this.actor.clock());
+    if (rateOfMovementUpdate !== null) this.actor.setPlayRate(rateOfMovementUpdate);
   }
   private startShowing(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): void {
     this.previewClip = null; this.completedPreviewClock = null;
@@ -173,11 +184,13 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.playOnChannelZero(displayed, clip, mode, pacing);
   }
   private playOnChannelZero(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
-    this.showing = displayed; this.startChannelZeroClip(clip, mode, pacing);
-    this.startCuesOnCurrentClip();
+    this.showing = displayed;
+    if (this.startChannelZeroClip(clip, mode, pacing)) this.startCuesOnCurrentClip();
   }
-  private startChannelZeroClip(clip: string, mode: "loop" | "once", pacing: ActorClipPacing): void {
-    this.channelZeroClipStarts += 1; this.actor.play(clip, mode, true, pacing);
+  private startChannelZeroClip(clip: string, mode: "loop" | "once", pacing: ActorClipPacing): boolean {
+    const started = this.actor.play(clip, mode, pacing);
+    if (started) this.channelZeroClipStarts += 1;
+    return started;
   }
   private startCuesOnCurrentClip(): void { for (const cues of this.cuePlayers) cues.start(this.actor.clock()); }
   get previewing(): string | null { return this.previewClip; }
@@ -185,15 +198,16 @@ class NativeActorDriver implements CharacterAnimationDriver {
   playClipKeepingRequestedState(clip: string, request: ActorClipPlayRequest): void {
     if (this.dead) throw new Error("Revive the character to preview its clips.");
     this.pawnMovement.locomotion.noteNonLocomotionClipTookChannelZero();
-    this.startChannelZeroClip(clip, request.loop ? "loop" : "once", request);
+    const started = this.startChannelZeroClip(clip, request.loop ? "loop" : "once", request);
     this.previewClip = clip; this.completedPreviewClock = null; this.showing = "clipPreview";
-    this.startCuesOnCurrentClip();
+    if (started) this.startCuesOnCurrentClip();
   }
   magicCancel(): void {
     const displayed = this.movementStateOfRequestedState();
     const request = this.pawnMovement.locomotion.playMagicCancelWait(this.channelZero());
     if (!isPawnMovementState(this.showing)) this.keepShowingCurrentSequence(displayed);
     this.pawnMovement.meleeAttack.runMagicCancel();
+    this.pawnMovement.equipmentApply.primeActionEnd();
     this.applyPawnChannelRequest(request, displayed);
   }
   private finishClipPreview(completed: NativeActorClock): void {
@@ -218,11 +232,11 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.actor.update(seconds);
     const advanced = this.actor.clock();
     for (const cues of this.cuePlayers) cues.advance(previous, advanced);
+    if (advanced.completed) this.handBackCompletedChannelZeroClip(advanced);
     if (this.pawnMovement.locomotion.takePendingStopMove()) this.endMovingStateAtHandlerStopMove();
     this.tickPawnMovement(seconds);
     this.tickMeleeAttackAction();
-    const current = this.actor.clock();
-    if (current.completed) this.handBackCompletedChannelZeroClip(current);
+    this.pawnMovement.equipmentApply.updateWaitingChange();
   }
   private handBackCompletedChannelZeroClip(completed: NativeActorClock): void {
     if (this.showing === "attack" || this.showing === "specialAttack") this.show("idle");
@@ -248,6 +262,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     let current = initial, actor: NativeActor | undefined, driver: NativeActorDriver | undefined, disposed = false;
     let characterAsset: AssetPackage | undefined;
     let unpublishedDriverOwningCleanup: NativeActorDriver | undefined;
+    let equipmentApply: PawnEquipmentApplyQueue | undefined, unsubscribeSetPawnResource: (() => void) | undefined;
     const anchors: { id: string; handle: NativeBoneAnchor }[] = [];
     let placement: TransformNode | undefined, initialized = false, readySettled = false, loadFailureDiagnostic: string | null = null;
     let resolveReady!: () => void, rejectReady!: (error: unknown) => void;
@@ -274,6 +289,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       disposed = true; lifetime.abort();
       if (!readySettled) { readySettled = true; rejectReady(new DOMException("Native character loading was cancelled.", "AbortError")); }
       unregisterPreview?.(); unregisterPreview = undefined;
+      unsubscribeSetPawnResource?.(); unsubscribeSetPawnResource = undefined; equipmentApply = undefined;
       animation.dispose(); unpublishedDriverOwningCleanup?.dispose();
       bodyPartItems.dispose();
       for (const anchor of anchors) anchor.handle.dispose();
@@ -306,11 +322,13 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       const pawnMovement = initial.kind === "local-player" ? localPlayerPawnMovement(profile, () => current)
         : spawnedPawns?.locomotionOfPawn(initial.id, animationFamiliesOfProfile(profile, asset), profile.animationRates);
       if (!pawnMovement) throw new Error(`${initial.displayName}: no pawn locomotion owner drives its native model.`);
+      equipmentApply = pawnMovement.equipmentApply;
+      unsubscribeSetPawnResource = equipmentApply.subscribeSetPawnResource(updateBodyPartItems);
       const specialAttackClip = profile.specialAttackClip;
       if (specialAttackClip && !loaded.clips.some(clip => clip.name === specialAttackClip)) throw new Error(`Native profile clip ${specialAttackClip} is missing.`);
       const cuePlayers = [actionCuePreview?.bindActor(initial.id, asset), footstepPreview?.bindActor(initial.id, asset)]
         .filter((player): player is NativeActionCuePlayer => player !== undefined);
-      const listing = listActorClips(loaded.clips, parseActorClipEvents(asset.manifest.animationEvents));
+      const listing = listActorClips(loaded.clips, loaded.clipEvents);
       const candidateDriver = new NativeActorDriver(loaded, profile.specialAttackClip, listing, { ...pawnMovement, yawRadians: () => root.rotation.y },
         cuePlayers);
       unpublishedDriverOwningCleanup = candidateDriver;
@@ -369,7 +387,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       setEntity(entity) {
         current = entity;
         driver?.selectActionPreviewWithoutRestartingClip(entity.actionPreview);
-        updateBodyPartItems();
+        equipmentApply?.onEquipItem();
       }, dispose };
   };
 }

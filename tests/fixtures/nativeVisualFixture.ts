@@ -1,18 +1,59 @@
 import { readAssetPackage, sha256, type AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
-import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { pawnStateChangeTweenSeconds, playWaitingTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import { nativeClipStartOf, nativeUpdateAnimationClipOf, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import { runUpdateAnimationRounds, updateAnimationRoundLimit } from "../../src/assets/package/nativeUpdateAnimationRounds";
 import { storedPackage } from "./assetPackageFixture";
+import { channelPositionAfterUpdate, tweenZeroOneShotStartPosition } from "./rw17bChannelPosition";
 
 export const nativeVisualFixtureFramesPerSecond = 60;
-export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualFixtureFramesPerSecond * (0.5 - pawnStateChangeTweenSeconds);
 export const nativeVisualClips = { idle: "Native_Wait", run: "Native_Run", attack: "Native_Attack", death: "Native_Death" } as const;
+export const nativeVisualClipTiming = { durationSeconds: 2, frameCount: 2 } as const;
+export const nativeVisualTweenZeroOneShotStartSeconds = tweenZeroOneShotStartPosition * nativeVisualClipTiming.durationSeconds;
+export const nativeVisualTweenZeroOneShotStartFrame = nativeVisualTweenZeroOneShotStartSeconds * nativeVisualFixtureFramesPerSecond;
+
+export function nativeVisualSecondsAfterOneUpdate(startPosition: number, deltaSeconds: number, playRate = 1): number {
+  return channelPositionAfterUpdate(startPosition, nativeVisualClipTiming.durationSeconds, deltaSeconds, playRate) * nativeVisualClipTiming.durationSeconds;
+}
+
+export function nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(deltaSeconds: number): number {
+  return nativeVisualSecondsAfterOneUpdate(tweenZeroOneShotStartPosition, deltaSeconds);
+}
+
+export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualSecondsAfterOneUpdate(0, 0.5 - pawnStateChangeTweenSeconds) * nativeVisualFixtureFramesPerSecond;
+export interface NativeVisualEndingClipPlay {
+  readonly playRate: number;
+  readonly tweenSeconds: number;
+  readonly updateSeconds: readonly number[];
+}
+
+export function nativeVisualWaitFrameOnAnimEndLeftover(ending: NativeVisualEndingClipPlay): number {
+  const endingStart = nativeClipStartOf("once", nativeVisualClipTiming.frameCount, ending.tweenSeconds);
+  const endingClip = nativeUpdateAnimationClipOf(nativeVisualClipTiming, "once", endingStart, ending.playRate, []);
+  let channel = { position: endingStart.position, completedLoops: 0 };
+  for (const [index, seconds] of ending.updateSeconds.entries()) {
+    const outcome = runUpdateAnimationRounds(channel, endingClip, seconds);
+    if (outcome.animEnd !== (index === ending.updateSeconds.length - 1)) throw new Error("The fixture clip must end in the last listed update.");
+    if (!outcome.animEnd) { channel = outcome; continue; }
+    const waitStart = nativeClipStartOf("loop", nativeVisualClipTiming.frameCount, playWaitingTweenSeconds);
+    const wait = runUpdateAnimationRounds({ position: waitStart.position, completedLoops: 0 },
+      nativeUpdateAnimationClipOf(nativeVisualClipTiming, "loop", waitStart, 1, []), outcome.leftAtAnimEnd, updateAnimationRoundLimit - outcome.rounds.length);
+    return Math.max(wait.position, 0) * nativeVisualClipTiming.durationSeconds * nativeVisualFixtureFramesPerSecond;
+  }
+  throw new Error("No update listed for the ending fixture clip.");
+}
+
+export const nativeVisualOneShotEndSeconds = nativeVisualClipTiming.durationSeconds * (nativeVisualClipTiming.frameCount - 1) / nativeVisualClipTiming.frameCount;
 
 export async function nativeVisualFixture(options: {
   material?: string; parts?: string[]; height?: number; minimumY?: number; skinned?: boolean; nativeSkinWeights?: boolean;
   verticalMotion?: Partial<Record<keyof typeof nativeVisualClips, readonly [number, number]>>;
   nativeParentTranslation?: readonly [number, number, number];
   additionalClipNames?: readonly string[];
+  additionalClipTimings?: Readonly<Record<string, NativeClipTiming>>;
   provenanceMetadata?: Readonly<Record<string, unknown>>;
+  clipTiming?: NativeClipTiming;
 } = {}) {
+  const clipTiming = options.clipTiming ?? nativeVisualClipTiming;
   const parts = options.parts ?? ["Upper", "Lower"], material = options.material ?? "base", height = options.height ?? 2;
   const minimumY = options.minimumY ?? 0, maximumY = minimumY + height;
   const bytes: number[] = [], bufferViews: Record<string, unknown>[] = [], accessors: Record<string, unknown>[] = [];
@@ -26,7 +67,11 @@ export async function nativeVisualFixture(options: {
   }
   const position = accessor(new Float32Array([-.5, minimumY, 0, .5, minimumY, 0, 0, maximumY, 0]), "VEC3", 3,
     { min: [-.5, minimumY, 0], max: [.5, maximumY, 0] });
-  const times = accessor(new Float32Array([0, 1]), "SCALAR", 1, { min: [0], max: [1] });
+  const keyTimesOf = (timing: NativeClipTiming) => {
+    const lastKeySeconds = Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount);
+    return accessor(new Float32Array([0, lastKeySeconds]), "SCALAR", 1, { min: [0], max: [lastKeySeconds] });
+  };
+  const times = keyTimesOf(clipTiming);
   const skinAttributes = options.skinned ? {
     JOINTS_0: accessor(new Uint16Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "VEC4", 4),
     WEIGHTS_0: accessor(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "VEC4", 4),
@@ -44,13 +89,17 @@ export async function nativeVisualFixture(options: {
       roots.push(node + 1); targets.push(node + 2); skins.push({ joints: [node + 1, node + 2], skeleton: node + 1 });
     } else targets.push(node);
   }
-  const clipAnimation = (name: string, output: number) => ({ name, extras: { nativeDurationSeconds: 2 },
-    samplers: [{ input: times, output, interpolation: "LINEAR" }], channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) });
+  const clipAnimation = (name: string, output: number, timing = clipTiming, input = times) => ({ name,
+    extras: { nativeDurationSeconds: timing.durationSeconds, nativeFrames: timing.frameCount },
+    samplers: [{ input, output, interpolation: "LINEAR" }], channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) });
   const animations = (Object.entries(nativeVisualClips) as [keyof typeof nativeVisualClips, string][]).map(([state, name]) => {
       const vertical = options.verticalMotion?.[state];
       return clipAnimation(name, accessor(new Float32Array(vertical ? [0, vertical[0], 0, 0, vertical[1], 0] : [0, 0, 0, 0, .1, 0]), "VEC3", 3));
     });
   for (const name of options.additionalClipNames ?? []) animations.push(clipAnimation(name, accessor(new Float32Array([0, 0, 0, 0, .1, 0]), "VEC3", 3)));
+  for (const [name, timing] of Object.entries(options.additionalClipTimings ?? {})) {
+    animations.push(clipAnimation(name, accessor(new Float32Array([0, 0, 0, 0, .1, 0]), "VEC3", 3), timing, keyTimesOf(timing)));
+  }
   const binary = new Uint8Array(bytes);
   if (options.nativeParentTranslation) {
     const parent = nodes.length;

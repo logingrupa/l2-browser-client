@@ -26,6 +26,7 @@ const shortestAcceleratedWindowSeconds = 0.0001;
 const slicesThatShortenTheFirstDue = 2;
 
 export interface SkillCastAttackShot {
+  readonly eventOrdinal: number;
   readonly notify: string;
   readonly clipSeconds: number;
 }
@@ -115,7 +116,7 @@ export function bindSkillAnimationSliceToListedClip(slice: SkillAnimationSlice, 
 }
 
 function attackShotsOf(clip: ActorClip): readonly SkillCastAttackShot[] {
-  return attackShotNotifiesInTimeOrder(clip.events).map(shot => ({ notify: `${shot.type} ${shot.notifyObject}`, clipSeconds: shot.timeSeconds }));
+  return attackShotNotifiesInTimeOrder(clip.events).map(shot => ({ eventOrdinal: shot.ordinal, notify: `${shot.type} ${shot.notifyObject}`, clipSeconds: shot.timeSeconds }));
 }
 
 function attackShotProblem(clip: ActorClip): string | null {

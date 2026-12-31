@@ -3,7 +3,6 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Skeleton } from "@babylonjs/core/Bones/skeleton";
 import type { AssetPackage } from "../package/readAssetPackage";
-import { createNativeClipPlayback } from "../package/nativeClipPlayback";
 import { FOG_DISABLED, type FogState } from "../../materials/ue2/babylon/material";
 import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
 import { readGlbSkinUsage, readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
@@ -14,15 +13,8 @@ import { resolveSkinnedActorLightingProfile } from "../../scene/world/lighting/s
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
 import { worldPositionToSource } from "../../world/sourceFrame";
 import { sourcePacedClipPlay, type ActorClipPacing } from "../../animation/actorClipPlayback";
-
-export interface NativeActorClock {
-  readonly clip: string | null;
-  readonly mode: "loop" | "once";
-  readonly elapsedSeconds: number;
-  readonly durationSeconds: number;
-  readonly playing: boolean;
-  readonly completed: boolean;
-}
+import { parseActorClipEvents, type ActorClipEvent } from "./actorClipEvents";
+import { NativeActorChannelZero, type NativeActorClock } from "./nativeActorChannelZero";
 
 export interface NativeBoneAnchorInspection {
   readonly sourceObject: string;
@@ -85,14 +77,13 @@ const withoutViewFog = () => {};
 
 export class NativeActor {
   readonly root: TransformNode;
+  readonly clipEvents: readonly ActorClipEvent[];
   private readonly lifetime = new AbortController();
   private readonly armorParts = new Map<string, BoundArmorPart>();
   private readonly pendingArmorParts = new Map<string, AbortController>();
   private bodySkinZero: BodySkinZero | undefined;
   private readonly boneAnchors = new Set<NativeBoneAnchor>();
-  private currentClip: string | undefined;
-  private currentMode: "loop" | "once" = "loop";
-  private currentPacing: ActorClipPacing = sourcePacedClipPlay;
+  private readonly channelZero: NativeActorChannelZero;
   private disposed = false;
   private fog: FogState = FOG_DISABLED;
   private releaseViewFog: () => void = withoutViewFog;
@@ -100,6 +91,8 @@ export class NativeActor {
   private constructor(private readonly scene: Scene, private readonly asset: AssetPackage, private readonly materialPrograms: ActorMaterialPrograms,
     private readonly lighting: SkinnedActorLightingDrive, private readonly base: NativeModel, root: TransformNode) {
     this.root = root;
+    this.clipEvents = parseActorClipEvents(asset.manifest.animationEvents);
+    this.channelZero = new NativeActorChannelZero(base, this.clipEvents);
     base.root.setEnabled(true);
   }
 
@@ -128,7 +121,7 @@ export class NativeActor {
   }
 
   get clips(): readonly { name: string; durationSeconds: number }[] {
-    return [...this.base.clips].map(([name, clip]) => ({ name, durationSeconds: clip.duration }));
+    return [...this.base.clips].map(([name, clip]) => ({ name, durationSeconds: clip.timing.durationSeconds }));
   }
 
   private models(): NativeModel[] {
@@ -139,51 +132,24 @@ export class NativeActor {
     return this.disposed ? [] : this.models().flatMap(model => model.nodes.meshes);
   }
 
-  private start(name: string, mode: "loop" | "once", tweenSeconds: number): void {
-    const base = this.base, clip = base.clips.get(name);
-    if (!clip) throw new Error(`Native part has no exact clip ${name}.`);
-    base.playback?.pause();
-    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.duration, mode, tweenSeconds);
-    base.playback.play();
+  play(name: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): boolean {
+    return this.channelZero.play(name, mode, pacing);
   }
 
-  play(name: string, mode: "loop" | "once", restart = true, pacing: ActorClipPacing = sourcePacedClipPlay): void {
-    if (this.disposed) return;
-    if (!(Number.isFinite(pacing.rate) && pacing.rate > 0 && Number.isFinite(pacing.tweenSeconds) && pacing.tweenSeconds >= 0)) {
-      throw new Error("Native clip rate must be finite and positive and its tween finite and non-negative.");
-    }
-    if (!this.base.clips.has(name)) throw new Error(`Native part has no exact clip ${name}.`);
-    if (restart || this.currentClip !== name || this.currentMode !== mode) {
-      this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing;
-      this.start(name, mode, pacing.tweenSeconds);
-    } else this.base.playback?.play();
-  }
+  get playRate(): number { return this.channelZero.playRate; }
 
-  get playRate(): number { return this.currentPacing.rate; }
-
-  setPlayRate(rate: number): void {
-    if (!(Number.isFinite(rate) && rate > 0)) throw new Error("Native clip rate must be finite and positive.");
-    this.currentPacing = { ...this.currentPacing, rate };
-  }
+  setPlayRate(rate: number): void { this.channelZero.setPlayRate(rate); }
 
   setFog(fog: FogState): void {
     this.fog = fog;
     for (const model of this.models()) model.slotMaterials.setFog(fog);
   }
 
-  pause(): void { this.base.playback?.pause(); }
-  seek(timeSeconds: number): void { this.base.playback?.seek(timeSeconds); }
-  update(deltaSeconds: number): void {
-    const playback = this.base.playback;
-    if (this.disposed || playback === undefined) return;
-    playback.advance(playback.advanceTween(deltaSeconds) * this.currentPacing.rate);
-  }
-
-  clock(): NativeActorClock {
-    const playback = this.base.playback;
-    return { clip: this.currentClip ?? null, mode: this.currentMode, elapsedSeconds: playback?.elapsedSeconds ?? 0,
-      durationSeconds: playback?.durationSeconds ?? 0, playing: playback?.playing ?? false, completed: playback?.completed ?? false };
-  }
+  pause(): void { this.channelZero.pause(); }
+  seek(timeSeconds: number): void { this.channelZero.seek(timeSeconds); }
+  update(deltaSeconds: number): void { this.channelZero.update(deltaSeconds); }
+  runClipStartedAtAnimEndOnLeftover(): void { this.channelZero.runClipStartedAtAnimEndOnLeftover(); }
+  clock(): NativeActorClock { return this.channelZero.clock(); }
 
   private sourcePose(): SkinnedActorPose | null {
     const rootBone = this.base.nodes.skeletons[0]?.bones[0]?.getTransformNode();
@@ -252,7 +218,7 @@ export class NativeActor {
           linkedJointWorldMatrix: ownershipIntact ? Array.from(linked.getWorldMatrix().asArray()) : null,
           baseModelRootWorldMatrix: ownershipIntact ? Array.from(this.base.root.getWorldMatrix().asArray()) : null,
           attachedMeshNames: ownershipIntact ? root.getChildMeshes(false).filter(mesh => mesh.getTotalVertices() > 0).map(mesh => mesh.name) : [],
-          clock: { ...this.clock(), timeSeconds: this.base.playback?.timeSeconds ?? 0 } };
+          clock: { ...this.clock(), timeSeconds: this.channelZero.snapshot().timeSeconds } };
       },
       dispose: () => {
         if (disposed) return;
@@ -360,10 +326,7 @@ export class NativeActor {
   }
 
   snapshot() {
-    const clock = this.base.playback;
-    return { id: this.asset.manifest.id, clip: this.currentClip ?? null, mode: this.currentMode,
-      timeSeconds: clock?.timeSeconds ?? 0, durationSeconds: clock?.durationSeconds ?? 0,
-      playing: clock?.playing ?? false, completed: clock?.completed ?? false, unitScale: this.root.scaling.asArray(),
+    return { id: this.asset.manifest.id, ...this.channelZero.snapshot(), unitScale: this.root.scaling.asArray(),
       armorParts: [...this.armorParts].map(([defaultSourceObject, part]) => ({ defaultSourceObject, armorSourceObject: part.armorSourceObject })),
       parts: this.models().flatMap(model => model.nodes.meshes.filter(mesh => mesh.getTotalVertices()).map(mesh => ({
         name: mesh.name, enabled: mesh.isEnabled(), material: mesh.material?.name ?? null,
@@ -380,7 +343,7 @@ export class NativeActor {
     this.disposed = true; this.lifetime.abort(); this.releaseViewFog();
     for (const anchor of [...this.boneAnchors]) anchor.dispose();
     for (const request of this.pendingArmorParts.values()) request.abort();
-    this.pause(); for (const model of this.models()) model.dispose();
+    this.channelZero.release(); for (const model of this.models()) model.dispose();
     this.armorParts.clear(); this.pendingArmorParts.clear(); this.root.dispose();
   }
 }

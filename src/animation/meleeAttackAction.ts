@@ -10,6 +10,7 @@ export type MeleeAttackActionState =
   | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 1; readonly targetHeld: true }
   | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 3; readonly clip: string; readonly attackShotCount: number;
     readonly targetHeld: true }
+  | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 5; readonly clip: string; readonly targetHeld: true }
   | { readonly process: "BowAttackProcess"; readonly action: 2; readonly attackState: 1; readonly targetHeld: true }
   | { readonly process: "BowAttackProcess"; readonly action: 2; readonly attackState: 4; readonly clip: string; readonly targetHeld: true }
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 1; readonly targetHeld: true }
@@ -44,9 +45,12 @@ export const meleeAttackActionSource = "The action is pawn +0x62c, the attack st
   + "(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7), so the port reads the weapon type again in that update rather than keeping the attack "
   + "event's read. When another clip takes channel 0 between the event and that update (a targeted "
   + "skill cast, whose NActionStop 0x1049c848 sets attack state 0 in SS-2 q1, a preview or death), the port stops the action there without a draw. "
-  + "SwordAttackProcess state 5 calls NActionStop at 0x10631c44 once channel 0 no longer plays its "
-  + "clip, so a sword attack clears action and target together; the port runs that stop on the first tick channel 0 no longer holds the drawn clip and "
-  + "does not separate sword states 3 and 5. "
+  + "SwordAttackProcess state 3 sets state 5 when channel 0 no longer plays CurAtkAnimName, and state 5 calls NActionStop at 0x10631c44 on the "
+  + "same test, so a sword attack clears action and target together (rea-deliveries/20261231-clip-end-tick-rw18, manifest 8af7a434, q1.json "
+  + "ba3ab26d). A clip without AttackShot notifies (+0x640 0 or -1) never leaves state 3, so it sets state 5 in its clip-end tick, after the wait "
+  + "took channel 0, and stops one tick later, as NPC 30001 did live at ms 5232, 5238 and 5244 (" + npcAttackAnswers + " attack-ticks.jsonl). A clip "
+  + "with AttackShots is in state 5 by its end in every RW-18 replay, so it stops in the clip-end tick after that tick's animation update, physics "
+  + "and UpdateMovementAnimation; the port does not track its states 4 and 5 and stops it on the first tick channel 0 no longer holds the drawn clip. "
   + `(${throwAttackEndAnswers} q1.json 02fd00aa, q2.json 15df3598, q3.json f2f91222.) Live in the offline viewer with the MFighter weapon type byte `
   + "+0x71d forced to 6 and no WT_THROW item, two runs (dec27-throw.jsonl a2cf466d) read action 7, state 1 at OnAttack and after each native tick: action 7, "
   + "state 4, target set; action 7, state 6; action 0, state 0, target set; target cleared and +0x640 0, while channel 0 kept Wait_1HS_MFighter throughout. The +0x640 value -1 is "
@@ -58,6 +62,10 @@ export const meleeAttackNActionStopSource = "OnDie 0x10490b50, and OnChangeWaitT
   + "(0x1030bef6 to 0x10630720), which stops a running attack or cast and clears the action state, not movement; when an attack clip plays it first "
   + "requests the wait clip, which the handler's own clip replaces at once (rea-deliveries/20261229-sit-death-rw3, manifest 5184585a, q2.json "
   + "e3d9cae9). The port clears the action and the target, so no attack plays after death or a wait type change.";
+
+export function meleeAttackHoldsNativeAction(state: MeleeAttackActionState): boolean {
+  return state.process !== "none" && state.process !== "untraced";
+}
 
 export function meleeAttackActionAfterNActionStop(): MeleeAttackActionState {
   return idleMeleeAttackAction;
@@ -95,6 +103,14 @@ function actionAfterStateOne(choice: MeleeAttackAnimationChoice, attackShotCount
   }
 }
 
+type SwordAttackActionPastStateOne = Exclude<Extract<MeleeAttackActionState, { process: "SwordAttackProcess" }>, { attackState: 1 }>;
+
+function swordAttackActionAfterNativeTick(state: SwordAttackActionPastStateOne, channelZeroClip: string | null): MeleeAttackActionState {
+  if (channelZeroClip === state.clip) return state;
+  if (state.attackState === 3 && state.attackShotCount <= 0) return { process: "SwordAttackProcess", action: 1, attackState: 5, clip: state.clip, targetHeld: true };
+  return idleMeleeAttackAction;
+}
+
 type ThrowAttackActionPastStateOne = Exclude<Extract<MeleeAttackActionState, { process: "ThrowAttackProcess" }>, { attackState: 1 }>;
 
 function throwAttackActionAfterNativeTick(state: ThrowAttackActionPastStateOne, channelZeroClip: string | null): MeleeAttackActionState {
@@ -117,7 +133,7 @@ export function meleeAttackActionAfterNativeTick(state: MeleeAttackActionState, 
     return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction : actionAfterStateOne(selectAttackInStateOne(), channelZero.attackShotCountOfClip);
   }
   switch (state.process) {
-    case "SwordAttackProcess": return channelZero.clip === state.clip ? state : idleMeleeAttackAction;
+    case "SwordAttackProcess": return swordAttackActionAfterNativeTick(state, channelZero.clip);
     case "BowAttackProcess": return channelZero.clip === state.clip ? state : actionClearedWithTargetHeld;
     case "ThrowAttackProcess": return throwAttackActionAfterNativeTick(state, channelZero.clip);
   }

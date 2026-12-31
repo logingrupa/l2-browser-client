@@ -1,11 +1,24 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { readAssetPackage, sha256, type AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
 import { storedPackage } from "./assetPackageFixture";
+import { channelPositionAfterUpdate, tweenZeroOneShotStartPosition } from "./rw17bChannelPosition";
 
 export const attack = "Native_Attack", wait = "Native_Wait", upper = "Fixture.Upper";
+export const nativeFixtureClipTiming = { durationSeconds: 2, frameCount: 4 } as const;
+export const nativeFixtureOneShotEndSeconds = nativeFixtureClipTiming.durationSeconds * (nativeFixtureClipTiming.frameCount - 1) / nativeFixtureClipTiming.frameCount;
+export const nativeFixtureTweenZeroOneShotStartSeconds = tweenZeroOneShotStartPosition * nativeFixtureClipTiming.durationSeconds;
+const nativeFixtureAttackLastKeySeconds = 1.5, nativeFixtureAttackLastKeyBoneX = 6;
+
+export function nativeFixtureTweenZeroOneShotSecondsAfterOneUpdate(deltaSeconds: number): number {
+  return channelPositionAfterUpdate(tweenZeroOneShotStartPosition, nativeFixtureClipTiming.durationSeconds, deltaSeconds) * nativeFixtureClipTiming.durationSeconds;
+}
+
+export function nativeFixtureAttackBoneXAtSeconds(seconds: number): number {
+  return nativeFixtureAttackLastKeyBoneX * seconds / nativeFixtureAttackLastKeySeconds;
+}
 
 export async function nativeFixture(options: {
-  parts?: string[]; material?: string; omitAttack?: boolean; duration?: number; invalidJoint?: boolean; primitives?: number;
+  parts?: string[]; material?: string; omitAttack?: boolean; invalidJoint?: boolean; primitives?: number;
   sectionKinds?: Readonly<Record<string, "softSections" | "rigidSections">>;
   provenanceMetadata?: Readonly<Record<string, unknown>>; meshOriginTranslation?: readonly [number, number, number];
 } = {}) {
@@ -24,8 +37,8 @@ export async function nativeFixture(options: {
   const weights = accessor(new Float32Array([.6, .4, 0, 0, .6, .4, 0, 0, .6, .4, 0, 0]), "VEC4", 4);
   const nativeWeights = accessor(new Float32Array([.600001, .39997, 0, 0, .2, .3, .5, 0, .6, .39997, 0, 0]), "VEC4", 4);
   const nativeJoints = accessor(new Uint16Array([0, 1, 0, 0, 0, 0, 1, 0, options.invalidJoint ? 9 : 0, 1, 0, 0]), "VEC4", 4);
-  const times = accessor(new Float32Array([0, 1.5]), "SCALAR", 1, { min: [0], max: [1.5] });
-  const attackValues = accessor(new Float32Array([0, 0, 0, 6, 0, 0]), "VEC3", 3);
+  const times = accessor(new Float32Array([0, nativeFixtureAttackLastKeySeconds]), "SCALAR", 1, { min: [0], max: [nativeFixtureAttackLastKeySeconds] });
+  const attackValues = accessor(new Float32Array([0, 0, 0, nativeFixtureAttackLastKeyBoneX, 0, 0]), "VEC3", 3);
   const waitValues = accessor(new Float32Array([0, 0, 0, 0, 0, 0]), "VEC3", 3);
   const nodes: Record<string, unknown>[] = [], meshes: Record<string, unknown>[] = [], skins: Record<string, unknown>[] = [];
   const roots: number[] = [], targets: number[] = [];
@@ -47,7 +60,7 @@ export async function nativeFixture(options: {
   const doc = { asset: { version: "2.0", generator: "NativeActor integration fixture" }, buffers: [{ byteLength: bytes.length }], bufferViews, accessors,
     nodes, meshes, skins, scenes: [{ nodes: roots }], scene: 0,
     materials: parts.map(part => ({ name: `${material}:${part}`, pbrMetallicRoughness: { baseColorFactor: [.5, .6, .7, 1], metallicFactor: 0, roughnessFactor: 1 } })),
-    animations: clips.map(clip => ({ name: clip.name, extras: { nativeDurationSeconds: options.duration ?? 2 },
+    animations: clips.map(clip => ({ name: clip.name, extras: { nativeDurationSeconds: nativeFixtureClipTiming.durationSeconds, nativeFrames: nativeFixtureClipTiming.frameCount },
       samplers: [{ input: times, output: clip.output, interpolation: "LINEAR" }],
       channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) })),
   };

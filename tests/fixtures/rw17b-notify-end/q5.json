@@ -1,0 +1,736 @@
+{
+  "item": 5,
+  "request": "RW-17b question 5",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notifies-near-the-end.json": "a7cc2c8ce8376e4ed7ee37dc65602b809de9b7245536459796e67338187ea98e"
+  },
+  "pseudocode": "UpdateAnimation 0x106ba890(dt), per channel, position >= 0:                        // left = time left in this update, starts as dt\n  repeat while the channel animates, left > 0, at most 4 rounds:                   // 0x106baa3c to 0x106baa82\n    old = position                                                                 // 0x106baa88\n    position = old + channelRate * left                                            // 0x106baaa8 to 0x106baab0, not clamped\n    if the clip has notifies(+0x34) and the actor has a mesh and +0x44 == 0:       // 0x106bab0b to 0x106bab36\n       hit = [i for each notify, in list order, if old < time[i] <= position]      // 0x106bab95 to 0x106babb0, position is the unclamped one\n       keep one AttackShot, drop BoneScale notifies                                // 0x106babd4 to 0x106bac51, see RW-7 q6\n       for i in hit:                                                               // 0x106bac63\n          left = left * (position - time[i]) / (position - old)                    // 0x106bac6c to 0x106bac94\n          position = time[i]                                                       // 0x106bacae\n          fire notify i                                                            // 0x106bacf6\n    last = channel +0x14 = 1 - 1/N                                                 // set in PlayAnim 0x106b2fa0\n    if position < last:  leave this channel                                        // 0x106bad1f to 0x106bad2c. left is dropped, also when a notify moved position back\n    if looping:  the wrap at 1.0, see RW-7 q6                                      // 0x106bad32\n    else:                                                                          // 0x106bad8f\n       left = left * (position - last) / (position - old)                          // position is here the time of the last fired notify, or the unclamped value\n       position = last                                                             // 0x106bada4\n       if rate > 0:  rate = 0;  actor.NotifyAnimEnd(channel)                       // 0x106badbd, 0x106bae37 to 0x106bae48\n       next round: the clip that AnimEnd started gets what is in left",
+  "claims": [
+    {
+      "id": "RW17b-5",
+      "question": "Notifies fire against the unclamped position, before the clamp and AnimEnd",
+      "answer": "Yes. The notifies are tested against the unclamped new position, previous < time <= new. They fire first. Then the position is clamped to 1 - 1/N, the rate is set to 0, and AnimEnd fires, all in the same update. One detail matters for a port. A notify that fires puts the position back to its own time, and the end test uses that value. Three cases follow:\n- The last fired notify is at or behind 1 - 1/N: AnimEnd comes in the same update.\n- The last fired notify is before 1 - 1/N: no AnimEnd in this update, even if the unclamped position was past the end. The clip goes on from the notify's time in the next update.\n- A notify behind the unclamped position never fires. AnimEnd has stopped the clip.\nReplay: Magicshot_MFighter, 46 frames, 1 - 1/N = 0.978261, played at rate 2 on the remote MFighter. I called the client's UpdateAnimation with a fixed dt, so that one update overshoots. The update that ends the clip:\n- notify on the last key, dt 1/60: 0.97391 to 0.99565, fired 0.97826, then AnimEnd at 0.97826\n- notify on the last key, dt 1/30: 0.97391 to 1.01739, fired 0.97826, then AnimEnd at 0.97826\n- notify on the last key, dt 1/20: 0.95217 to 1.01739, fired 0.97826, then AnimEnd at 0.97826\n- notify at 1.0, dt 1/60: 0.97391 to 0.99565, fired nothing, then AnimEnd at 0.97826. The notify at 1 never fires\n- notify at 1.0, dt 1/30: 0.97391 to 1.01739, fired 1.00000, then AnimEnd at 0.97826\n- notify at 1.0, dt 1/20: 0.95217 to 1.01739, fired 1.00000, then AnimEnd at 0.97826\n- notify at 0.97, before the last key, dt 1/60: 0.97000 to 0.99174, fired nothing, then AnimEnd at 0.97826. The update before went from 0.95217 to 0.97391, fired 0.97000 and stayed there\n- notify at 0.97, before the last key, dt 1/30: 0.97000 to 1.01348, fired nothing, then AnimEnd at 0.97826. The update before went from 0.93043 to 0.97391, fired 0.97000 and stayed there\n- notify at 0.97, before the last key, dt 1/20: 0.97000 to 1.03522, fired nothing, then AnimEnd at 0.97826. The update before went from 0.95217 to 1.01739, fired 0.97000 and stayed there\n- notifies at 0.98 and 1.0, dt 1/20: 0.97826 to 1.04348, fired 0.98000, 1.00000, then AnimEnd at 0.97826\nThe notify on the last key is the shipped one: the third notify of this clip is at 0.978261, the same float32 as 1 - 1/N. No shipped clip has a notify at exactly 1.0. I read all 21114 notifies in 6863 clips: 40 are on the last key, always as the same float32, 13 are between the last key and 1.0, and 22 are above 1. So for the 1.0 case the fixture wrote 1.0 over the time of the third notify in memory, and put it back afterwards. The 0.97 and 0.98 cases were made the same way. The time that is left after AnimEnd goes to the clip that AnimEnd started. With the notify at 1.0 and dt 1/30 the wait clip got 0.0111 s and stood at -0.0944 instead of -0.1. With a notify exactly on the last key nothing is left. The skill 3169 cast in q3 shows the last-key case in a normal tick: the Sound notify, then AnimEnd, at about 250 ticks a second. notify-end-steps.json has every update of all ten cases with previous and new position, notifies and AnimEnd.",
+      "pseudocode": "UpdateAnimation 0x106ba890(dt), per channel, position >= 0:                        // left = time left in this update, starts as dt\n  repeat while the channel animates, left > 0, at most 4 rounds:                   // 0x106baa3c to 0x106baa82\n    old = position                                                                 // 0x106baa88\n    position = old + channelRate * left                                            // 0x106baaa8 to 0x106baab0, not clamped\n    if the clip has notifies(+0x34) and the actor has a mesh and +0x44 == 0:       // 0x106bab0b to 0x106bab36\n       hit = [i for each notify, in list order, if old < time[i] <= position]      // 0x106bab95 to 0x106babb0, position is the unclamped one\n       keep one AttackShot, drop BoneScale notifies                                // 0x106babd4 to 0x106bac51, see RW-7 q6\n       for i in hit:                                                               // 0x106bac63\n          left = left * (position - time[i]) / (position - old)                    // 0x106bac6c to 0x106bac94\n          position = time[i]                                                       // 0x106bacae\n          fire notify i                                                            // 0x106bacf6\n    last = channel +0x14 = 1 - 1/N                                                 // set in PlayAnim 0x106b2fa0\n    if position < last:  leave this channel                                        // 0x106bad1f to 0x106bad2c. left is dropped, also when a notify moved position back\n    if looping:  the wrap at 1.0, see RW-7 q6                                      // 0x106bad32\n    else:                                                                          // 0x106bad8f\n       left = left * (position - last) / (position - old)                          // position is here the time of the last fired notify, or the unclamped value\n       position = last                                                             // 0x106bada4\n       if rate > 0:  rate = 0;  actor.NotifyAnimEnd(channel)                       // 0x106badbd, 0x106bae37 to 0x106bae48\n       next round: the clip that AnimEnd started gets what is in left",
+      "addresses": [
+        "0x106ba890",
+        "0x106ba8ee",
+        "0x106ba94b",
+        "0x106b2fa0",
+        "0x106b2ff8",
+        "0x106b304f",
+        "0x106b30aa",
+        "0x106b3108",
+        "0x106b3156",
+        "0x106b31a9",
+        "0x106b31f8",
+        "0x106b324e",
+        "0x106b32a9",
+        "0x106b3306",
+        "0x106b3353",
+        "0x106b33aa",
+        "0x106b33fd",
+        "0x106b344a",
+        "0x106b349c",
+        "0x106b34f6",
+        "0x106b354f",
+        "0x106b35ad",
+        "0x106b35fc",
+        "0x106b364f",
+        "0x106b369d",
+        "0x1061ff90"
+      ],
+      "fixture": {
+        "inputs": [
+          "clip",
+          "rate",
+          "dt",
+          "notify times",
+          "Offline viewer, no server session. The caster is a remote MFighter with a one-handed sword. The fixture sent the MagicSkillUse packet to the client's own reader."
+        ],
+        "outputs": [
+          "notifies fired",
+          "AnimEnd",
+          "position"
+        ]
+      },
+      "replayCount": 45,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ba890",
+          "bytesHex": "558bec6aff687882821064a100000000506489250000000083ec485356578965f08bf133ff897dfc9b8b068b908c000000ffd2f780e4020000008000000f84800000008b068bce8b908c000000ffd239783c746f8b068bce8b908c000000",
+          "disasm": "push ebp; mov ebp, esp; push -1; push 0x10828278; mov eax, dword ptr fs:[0]; push eax; mov dword ptr fs:[0], esp; sub esp, 0x48; push ebx; push esi; push edi; mov dword ptr [ebp - 0x10], esp; mov esi, ecx; xor edi, edi; mov dword ptr [ebp - 4], edi; wait ; mov eax, dword ptr [esi]; mov edx, dword ptr [eax + 0x8c]; call edx; test dword ptr [eax + 0x2e4], 0x8000; je 0x106ba953; mov eax, dword ptr [esi]; mov ecx, esi; mov edx, dword ptr [eax + 0x8c]; call edx; cmp dword ptr [eax + 0x3c], edi; je 0x106ba953; mov eax, dword ptr [esi]; mov ecx, esi; mov edx, dword ptr [eax + 0x8c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ba8ee",
+          "bytesHex": "ffd28b403c39b804010000745868702ddd108b168bce8b828c000000ffd08b483c8b8904010000ff1550d7d81185c074348b168bce8b82a4000000ffd0a802740b8b166a018bce8b420cffd0b8010000009b8b4df464890d000000005f",
+          "disasm": "call edx; mov eax, dword ptr [eax + 0x3c]; cmp dword ptr [eax + 0x104], edi; je 0x106ba953; push 0x10dd2d70; mov edx, dword ptr [esi]; mov ecx, esi; mov eax, dword ptr [edx + 0x8c]; call eax; mov ecx, dword ptr [eax + 0x3c]; mov ecx, dword ptr [ecx + 0x104]; call dword ptr [0x11d8d750]; test eax, eax; je 0x106ba953; mov edx, dword ptr [esi]; mov ecx, esi; mov eax, dword ptr [edx + 0xa4]; call eax; test al, 2; je 0x106ba93a; mov edx, dword ptr [esi]; push 1; mov ecx, esi; mov eax, dword ptr [edx + 0xc]; call eax; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ba94b",
+          "bytesHex": "5e5b8be55dc20400",
+          "disasm": "pop esi; pop ebx; mov esp, ebp; pop ebp; ret 4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b2fa0",
+          "bytesHex": "558bec6aff68307b821064a100000000506489250000000083ec105356578965f08bf9c745fc000000009b8b750885f60f8cda06000056e8bf07c6ff85c00f84cc0600008b078b4d0c518bcf8b90b8000000ffd28bd885db",
+          "disasm": "push ebp; mov ebp, esp; push -1; push 0x10827b30; mov eax, dword ptr fs:[0]; push eax; mov dword ptr fs:[0], esp; sub esp, 0x10; push ebx; push esi; push edi; mov dword ptr [ebp - 0x10], esp; mov edi, ecx; mov dword ptr [ebp - 4], 0; wait ; mov esi, dword ptr [ebp + 8]; test esi, esi; jl 0x106b36b0; push esi; call 0x1031379b; test eax, eax; je 0x106b36b0; mov eax, dword ptr [edi]; mov ecx, dword ptr [ebp + 0xc]; push ecx; mov ecx, edi; mov edx, dword ptr [eax + 0xb8]; call edx; mov ebx, eax; test ebx, ebx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b2ff8",
+          "bytesHex": "7555a1d0d6d811391874368b178bcf8b8294000000ffd08bc8ff15e8d8d811508d4d0cff156cdbd8115068f8308e108b0dd0d6d8118b1152ff15ccd6d81183c41033c09b8b4df464890d000000005f5e5b8be55dc21400",
+          "disasm": "jne 0x106b304f; mov eax, dword ptr [0x11d8d6d0]; cmp dword ptr [eax], ebx; je 0x106b3039; mov edx, dword ptr [edi]; mov ecx, edi; mov eax, dword ptr [edx + 0x94]; call eax; mov ecx, eax; call dword ptr [0x11d8d8e8]; push eax; lea ecx, [ebp + 0xc]; call dword ptr [0x11d8db6c]; push eax; push 0x108e30f8; mov ecx, dword ptr [0x11d8d6d0]; mov edx, dword ptr [ecx]; push edx; call dword ptr [0x11d8d6cc]; add esp, 0x10; xor eax, eax; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b304f",
+          "bytesHex": "8b078bcf8b908c000000ffd285c074da6bf67003b7840100008b078b4d0c518bcf8b9060010000ffd285c0752da1d0d6d81183380074b38d4d0cff156cdbd811506870308e108b0dd0d6d8118b1152ff15ccd6d81183c40ceb9050",
+          "disasm": "mov eax, dword ptr [edi]; mov ecx, edi; mov edx, dword ptr [eax + 0x8c]; call edx; test eax, eax; je 0x106b3039; imul esi, esi, 0x70; add esi, dword ptr [edi + 0x184]; mov eax, dword ptr [edi]; mov ecx, dword ptr [ebp + 0xc]; push ecx; mov ecx, edi; mov edx, dword ptr [eax + 0x160]; call edx; test eax, eax; jne 0x106b30a9; mov eax, dword ptr [0x11d8d6d0]; cmp dword ptr [eax], 0; je 0x106b3039; lea ecx, [ebp + 0xc]; call dword ptr [0x11d8db6c]; push eax; push 0x108e3070; mov ecx, dword ptr [0x11d8d6d0]; mov edx, dword ptr [ecx]; push edx; call dword ptr [0x11d8d6cc]; add esp, 0xc; jmp 0x106b3039; push eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b30aa",
+          "bytesHex": "8d874401000050e8a005c6ff83c408894604837d18000f8573020000d9eed94510d8d1dfe0f6c4410f8514050000ddd9ddd86a008d4d08ff154cd7d8118d4e088d550852ff1548dad81185c07405d9eed95d148b07538bcf8b90c8000000",
+          "disasm": "lea eax, [edi + 0x144]; push eax; call 0x10313656; add esp, 8; mov dword ptr [esi + 4], eax; cmp dword ptr [ebp + 0x18], 0; jne 0x106b3339; fldz ; fld dword ptr [ebp + 0x10]; fcom st(1); fnstsw ax; test ah, 0x41; jne 0x106b35ec; fstp st(1); fstp st(0); push 0; lea ecx, [ebp + 8]; call dword ptr [0x11d8d74c]; lea ecx, [esi + 8]; lea edx, [ebp + 8]; push edx; call dword ptr [0x11d8da48]; test eax, eax; je 0x106b30fd; fldz ; fstp dword ptr [ebp + 0x14]; mov eax, dword ptr [edi]; push ebx; mov ecx, edi; mov edx, dword ptr [eax + 0xc8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b3108",
+          "bytesHex": "ffd2d95d08d9eed85d08dfe0f6c4010f841cffffff8b450c8946088b17538bcf8b82cc000000ffd0d94508d9c0defad9c9d95d18d94518d95620d84d10d95e0cd9e8d9c0def2dee1d95e148b1753",
+          "disasm": "call edx; fstp dword ptr [ebp + 8]; fldz ; fcomp dword ptr [ebp + 8]; fnstsw ax; test ah, 1; je 0x106b3039; mov eax, dword ptr [ebp + 0xc]; mov dword ptr [esi + 8], eax; mov edx, dword ptr [edi]; push ebx; mov ecx, edi; mov eax, dword ptr [edx + 0xcc]; call eax; fld dword ptr [ebp + 8]; fld st(0); fdivp st(2); fxch st(1); fstp dword ptr [ebp + 0x18]; fld dword ptr [ebp + 0x18]; fst dword ptr [esi + 0x20]; fmul dword ptr [ebp + 0x10]; fstp dword ptr [esi + 0xc]; fld1 ; fld st(0); fdivrp st(2); fsubrp st(1); fstp dword ptr [esi + 0x14]; mov edx, dword ptr [edi]; push ebx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b3156",
+          "bytesHex": "8bcf8b82d0000000ffd0f7d81bc0f7d889463433c9894e2c894e30d9eed85614dfe0f6c4447a51894e34d9561cd94514d8d1dfe0f6c4417506d9e8def1eb08ddd8d905dcf98910d95e18d94508dc3d60068a10",
+          "disasm": "mov ecx, edi; mov eax, dword ptr [edx + 0xd0]; call eax; neg eax; sbb eax, eax; neg eax; mov dword ptr [esi + 0x34], eax; xor ecx, ecx; mov dword ptr [esi + 0x2c], ecx; mov dword ptr [esi + 0x30], ecx; fldz ; fcom dword ptr [esi + 0x14]; fnstsw ax; test ah, 0x44; jp 0x106b31ce; mov dword ptr [esi + 0x34], ecx; fst dword ptr [esi + 0x1c]; fld dword ptr [ebp + 0x14]; fcom st(1); fnstsw ax; test ah, 0x41; jne 0x106b3195; fld1 ; fdivrp st(1); jmp 0x106b319d; fstp st(0); fld dword ptr [0x1089f9dc]; fstp dword ptr [esi + 0x18]; fld dword ptr [ebp + 8]; fdivr qword ptr [0x108a0660]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b31a9",
+          "bytesHex": "d95e10d95e0cd9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400d94514d8d1dfe0f6c441753addd9d94508d9c0decad9e8def2d9c9d95e18dc3d60068a10d95e10d9460c",
+          "disasm": "fstp dword ptr [esi + 0x10]; fstp dword ptr [esi + 0xc]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fld dword ptr [ebp + 0x14]; fcom st(1); fnstsw ax; test ah, 0x41; jne 0x106b3214; fstp st(1); fld dword ptr [ebp + 8]; fld st(0); fmulp st(2); fld1 ; fdivrp st(2); fxch st(1); fstp dword ptr [esi + 0x18]; fdivr qword ptr [0x108a0660]; fstp dword ptr [esi + 0x10]; fld dword ptr [esi + 0xc]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b31f8",
+          "bytesHex": "d95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400d90558438510dae9dfe0f6c4440f8ae7000000d94508d9c0dc3d60068a10d95e10d9c9d8561cdfe0f6c4057a29ddd8ddd8d9461cd95e18d9460c",
+          "disasm": "fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fld dword ptr [0x10854358]; fucompp ; fnstsw ax; test ah, 0x44; jp 0x106b330e; fld dword ptr [ebp + 8]; fld st(0); fdivr qword ptr [0x108a0660]; fstp dword ptr [esi + 0x10]; fxch st(1); fcom dword ptr [esi + 0x1c]; fnstsw ax; test ah, 5; jp 0x106b326a; fstp st(0); fstp st(0); fld dword ptr [esi + 0x1c]; fstp dword ptr [esi + 0x18]; fld dword ptr [esi + 0xc]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b324e",
+          "bytesHex": "d95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400d85e1cdfe0f6c441756eddd88b178bcf8b828c000000ffd08bc881c1d4010000ff15dcdad811dc0d60068a10d84e1cd95d14d9451483ec08d95c2404d9460c",
+          "disasm": "fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fcomp dword ptr [esi + 0x1c]; fnstsw ax; test ah, 0x41; jne 0x106b32e2; fstp st(0); mov edx, dword ptr [edi]; mov ecx, edi; mov eax, dword ptr [edx + 0x8c]; call eax; mov ecx, eax; add ecx, 0x1d4; call dword ptr [0x11d8dadc]; fmul qword ptr [0x108a0660]; fmul dword ptr [esi + 0x1c]; fstp dword ptr [ebp + 0x14]; fld dword ptr [ebp + 0x14]; sub esp, 8; fstp dword ptr [esp + 4]; fld dword ptr [esi + 0xc]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b32a9",
+          "bytesHex": "dc0d38908510d95d14d94514d91c24e81c2cc5ff83c408d95e18d9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400dc0d60308e10d9e8def1d95e18d9460cd95e1cb8010000009b8b4df464890d000000005f",
+          "disasm": "fmul qword ptr [0x10859038]; fstp dword ptr [ebp + 0x14]; fld dword ptr [ebp + 0x14]; fstp dword ptr [esp]; call 0x10305ed9; add esp, 8; fstp dword ptr [esi + 0x18]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fmul qword ptr [0x108e3060]; fld1 ; fdivrp st(1); fstp dword ptr [esi + 0x18]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b3306",
+          "bytesHex": "5e5b8be55dc21400d95e18d90500718d10d95e10d9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc214008b17538bcf8b82c8000000ffd0d95d18d9eed85d18dfe0f6c401",
+          "disasm": "pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fstp dword ptr [esi + 0x18]; fld dword ptr [0x108d7100]; fstp dword ptr [esi + 0x10]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; mov edx, dword ptr [edi]; push ebx; mov ecx, edi; mov eax, dword ptr [edx + 0xc8]; call eax; fstp dword ptr [ebp + 0x18]; fldz ; fcomp dword ptr [ebp + 0x18]; fnstsw ax; test ah, 1"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b3353",
+          "bytesHex": "0f84e0fcffff8b17538bcf8b82cc000000ffd0d95dec8d4e088d550c52ff1548dad81185c0745c837e300074568b4508508b178bcf8b828c000000ffd08bc8e8c70ac5ff85c0743bd945ecd87518d95d08d94508d95620",
+          "disasm": "je 0x106b3039; mov edx, dword ptr [edi]; push ebx; mov ecx, edi; mov eax, dword ptr [edx + 0xcc]; call eax; fstp dword ptr [ebp - 0x14]; lea ecx, [esi + 8]; lea edx, [ebp + 0xc]; push edx; call dword ptr [0x11d8da48]; test eax, eax; je 0x106b33d6; cmp dword ptr [esi + 0x30], 0; je 0x106b33d6; mov eax, dword ptr [ebp + 8]; push eax; mov edx, dword ptr [edi]; mov ecx, edi; mov eax, dword ptr [edx + 0x8c]; call eax; mov ecx, eax; call 0x10303e5e; test eax, eax; je 0x106b33d6; fld dword ptr [ebp - 0x14]; fdiv dword ptr [ebp + 0x18]; fstp dword ptr [ebp + 8]; fld dword ptr [ebp + 8]; fst dword ptr [esi + 0x20]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b33aa",
+          "bytesHex": "d84d10d95e0cc7462c00000000d9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc214008b4d0c894e08d945ecd94518d9c0defad9c9d95d08d94508d95620d84d10d95e0cd9e8d9c0def2",
+          "disasm": "fmul dword ptr [ebp + 0x10]; fstp dword ptr [esi + 0xc]; mov dword ptr [esi + 0x2c], 0; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; mov ecx, dword ptr [ebp + 0xc]; mov dword ptr [esi + 8], ecx; fld dword ptr [ebp - 0x14]; fld dword ptr [ebp + 0x18]; fld st(0); fdivp st(2); fxch st(1); fstp dword ptr [ebp + 8]; fld dword ptr [ebp + 8]; fst dword ptr [esi + 0x20]; fmul dword ptr [ebp + 0x10]; fstp dword ptr [esi + 0xc]; fld1 ; fld st(0); fdivrp st(2)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b33fd",
+          "bytesHex": "dee1d95e148b17538bcf8b82d0000000ffd0f7d81bc0f7d889463433c9894e2cc7463001000000d9eed85614dfe0f6c4447a51894e34d9561cd94514d8d1dfe0f6c4417506d9e8def1eb08ddd8",
+          "disasm": "fsubrp st(1); fstp dword ptr [esi + 0x14]; mov edx, dword ptr [edi]; push ebx; mov ecx, edi; mov eax, dword ptr [edx + 0xd0]; call eax; neg eax; sbb eax, eax; neg eax; mov dword ptr [esi + 0x34], eax; xor ecx, ecx; mov dword ptr [esi + 0x2c], ecx; mov dword ptr [esi + 0x30], 1; fldz ; fcom dword ptr [esi + 0x14]; fnstsw ax; test ah, 0x44; jp 0x106b3481; mov dword ptr [esi + 0x34], ecx; fst dword ptr [esi + 0x1c]; fld dword ptr [ebp + 0x14]; fcom st(1); fnstsw ax; test ah, 0x41; jne 0x106b3448; fld1 ; fdivrp st(1); jmp 0x106b3450; fstp st(0)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b344a",
+          "bytesHex": "d905dcf98910d95e18d94518dc3d60068a10d95e10d95e0cd9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400d94514d8d1dfe0f6c441753addd9d94518d9c0decad9e8def2d9c9",
+          "disasm": "fld dword ptr [0x1089f9dc]; fstp dword ptr [esi + 0x18]; fld dword ptr [ebp + 0x18]; fdivr qword ptr [0x108a0660]; fstp dword ptr [esi + 0x10]; fstp dword ptr [esi + 0xc]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fld dword ptr [ebp + 0x14]; fcom st(1); fnstsw ax; test ah, 0x41; jne 0x106b34c7; fstp st(1); fld dword ptr [ebp + 0x18]; fld st(0); fmulp st(2); fld1 ; fdivrp st(2); fxch st(1)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b349c",
+          "bytesHex": "d95e18dc3d60068a10d95e10d9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400d90558438510dae9dfe0f6c4440f8ae7000000d94518d9c0dc3d60068a10d95e10d9c9d8561cdfe0f6c4057a29ddd8",
+          "disasm": "fstp dword ptr [esi + 0x18]; fdivr qword ptr [0x108a0660]; fstp dword ptr [esi + 0x10]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fld dword ptr [0x10854358]; fucompp ; fnstsw ax; test ah, 0x44; jp 0x106b35c1; fld dword ptr [ebp + 0x18]; fld st(0); fdivr qword ptr [0x108a0660]; fstp dword ptr [esi + 0x10]; fxch st(1); fcom dword ptr [esi + 0x1c]; fnstsw ax; test ah, 5; jp 0x106b351d; fstp st(0)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b34f6",
+          "bytesHex": "ddd8d9461cd95e18d9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400d85e1cdfe0f6c441756eddd88b178bcf8b828c000000ffd08bc881c1d4010000ff15dcdad811dc0d60068a10d84e1cd95d14",
+          "disasm": "fstp st(0); fld dword ptr [esi + 0x1c]; fstp dword ptr [esi + 0x18]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fcomp dword ptr [esi + 0x1c]; fnstsw ax; test ah, 0x41; jne 0x106b3595; fstp st(0); mov edx, dword ptr [edi]; mov ecx, edi; mov eax, dword ptr [edx + 0x8c]; call eax; mov ecx, eax; add ecx, 0x1d4; call dword ptr [0x11d8dadc]; fmul qword ptr [0x108a0660]; fmul dword ptr [esi + 0x1c]; fstp dword ptr [ebp + 0x14]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b354f",
+          "bytesHex": "d9451483ec08d95c2404d9460cdc0d38908510d95d14d94514d91c24e86929c5ff83c408d95e18d9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400dc0d60308e10d9e8def1d95e18d9460cd95e1cb801000000",
+          "disasm": "fld dword ptr [ebp + 0x14]; sub esp, 8; fstp dword ptr [esp + 4]; fld dword ptr [esi + 0xc]; fmul qword ptr [0x10859038]; fstp dword ptr [ebp + 0x14]; fld dword ptr [ebp + 0x14]; fstp dword ptr [esp]; call 0x10305ed9; add esp, 8; fstp dword ptr [esi + 0x18]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fmul qword ptr [0x108e3060]; fld1 ; fdivrp st(1); fstp dword ptr [esi + 0x18]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b35ad",
+          "bytesHex": "9b8b4df464890d000000005f5e5b8be55dc21400d95e18d905a4508c10d95e10d9460cd95e1cb8010000009b8b4df464890d000000005f5e5b8be55dc21400dae9dfe0f6c4440f8a40faffff8b1753",
+          "disasm": "wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fstp dword ptr [esi + 0x18]; fld dword ptr [0x108c50a4]; fstp dword ptr [esi + 0x10]; fld dword ptr [esi + 0xc]; fstp dword ptr [esi + 0x1c]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fucompp ; fnstsw ax; test ah, 0x44; jp 0x106b3039; mov edx, dword ptr [edi]; push ebx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b35fc",
+          "bytesHex": "8bcf8b82c8000000ffd0d95d108b17538bcf8b82cc000000ffd0d95d08d9eed94510d8d1dfe0f6c4417a09ddd9ddd8e909faffff8b4d0c894e08d9c9d9561433c089463489462c894630d9560cd9561cd94508",
+          "disasm": "mov ecx, edi; mov eax, dword ptr [edx + 0xc8]; call eax; fstp dword ptr [ebp + 0x10]; mov edx, dword ptr [edi]; push ebx; mov ecx, edi; mov eax, dword ptr [edx + 0xcc]; call eax; fstp dword ptr [ebp + 8]; fldz ; fld dword ptr [ebp + 0x10]; fcom st(1); fnstsw ax; test ah, 0x41; jp 0x106b3630; fstp st(1); fstp st(0); jmp 0x106b3039; mov ecx, dword ptr [ebp + 0xc]; mov dword ptr [esi + 8], ecx; fxch st(1); fst dword ptr [esi + 0x14]; xor eax, eax; mov dword ptr [esi + 0x34], eax; mov dword ptr [esi + 0x2c], eax; mov dword ptr [esi + 0x30], eax; fst dword ptr [esi + 0xc]; fst dword ptr [esi + 0x1c]; fld dword ptr [ebp + 8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b364f",
+          "bytesHex": "d8f2d95e20d94514d8d1dfe0f6c441752dddd9d8c9d9e8def1d95e18dc3d60068a10d95e10b8010000009b8b4df464890d000000005f5e5b8be55dc21400dddaddd9d95618d95e10b8010000009b",
+          "disasm": "fdiv st(2); fstp dword ptr [esi + 0x20]; fld dword ptr [ebp + 0x14]; fcom st(1); fnstsw ax; test ah, 0x41; jne 0x106b368d; fstp st(1); fmul st(1); fld1 ; fdivrp st(1); fstp dword ptr [esi + 0x18]; fdivr qword ptr [0x108a0660]; fstp dword ptr [esi + 0x10]; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; fstp st(2); fstp st(1); fst dword ptr [esi + 0x18]; fstp dword ptr [esi + 0x10]; mov eax, 1; wait "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106b369d",
+          "bytesHex": "8b4df464890d000000005f5e5b8be55dc21400",
+          "disasm": "mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1061ff90",
+          "bytesHex": "568bf1e8481bcfff83bed8140000007432518bcc6844010000ff154cd7d8118b8ed8140000ff1548d9d81185c074148b4424088b8ed814000050e89d99ceff5ec204008b4c2408518bcee88d99ceff5ec20400",
+          "disasm": "push esi; mov esi, ecx; call 0x10311ae0; cmp dword ptr [esi + 0x14d8], 0; je 0x1061ffd3; push ecx; mov ecx, esp; push 0x144; call dword ptr [0x11d8d74c]; mov ecx, dword ptr [esi + 0x14d8]; call dword ptr [0x11d8d948]; test eax, eax; je 0x1061ffd3; mov eax, dword ptr [esp + 8]; mov ecx, dword ptr [esi + 0x14d8]; push eax; call 0x1030996c; pop esi; ret 4; mov ecx, dword ptr [esp + 8]; push ecx; mov ecx, esi; call 0x1030996c; pop esi; ret 4"
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 0,
+          "decodedValues": {
+            "case": "notify on the last key, dt 1/60",
+            "update": 45,
+            "dt": 0.016666666666666666,
+            "previousPosition": 0.9739129543304443,
+            "unclampedPosition": 0.9956520855426788,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              0.97826087474823
+            ],
+            "notifiesFired": [
+              0.97826087474823
+            ],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.10000000149011612,
+            "secondsLeftForTheWaitClip": 0.0,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [],
+            "updateBefore": {
+              "previousPosition": 0.9521738290786743,
+              "unclampedPosition": 0.9739129602909088,
+              "positionAfter": 0.9739129543304443
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 1,
+          "decodedValues": {
+            "case": "notify on the last key, dt 1/30",
+            "update": 23,
+            "dt": 0.03333333333333333,
+            "previousPosition": 0.9739129543304443,
+            "unclampedPosition": 1.0173912167549133,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              0.97826087474823
+            ],
+            "notifiesFired": [
+              0.97826087474823
+            ],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.10000000149011612,
+            "secondsLeftForTheWaitClip": 0.0,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [],
+            "updateBefore": {
+              "previousPosition": 0.9304347038269043,
+              "unclampedPosition": 0.9739129662513732,
+              "positionAfter": 0.9739129543304443
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 2,
+          "decodedValues": {
+            "case": "notify on the last key, dt 1/20",
+            "update": 15,
+            "dt": 0.05,
+            "previousPosition": 0.9521738290786743,
+            "unclampedPosition": 1.0173912227153779,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              0.97826087474823
+            ],
+            "notifiesFired": [
+              0.97826087474823
+            ],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.10000000149011612,
+            "secondsLeftForTheWaitClip": 0.0,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [],
+            "updateBefore": {
+              "previousPosition": 0.8869564533233643,
+              "unclampedPosition": 0.9521738469600678,
+              "positionAfter": 0.9521738290786743
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 3,
+          "decodedValues": {
+            "case": "notify at 1.0, dt 1/60",
+            "update": 45,
+            "dt": 0.016666666666666666,
+            "previousPosition": 0.9739129543304443,
+            "unclampedPosition": 0.9956520855426788,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              1
+            ],
+            "notifiesFired": [],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.09333337098360062,
+            "secondsLeftForTheWaitClip": 0.013333261132242874,
+            "notifiesNeverFired": [
+              1
+            ],
+            "notifyInTheUpdateBefore": [],
+            "updateBefore": {
+              "previousPosition": 0.9521738290786743,
+              "unclampedPosition": 0.9739129602909088,
+              "positionAfter": 0.9739129543304443
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 4,
+          "decodedValues": {
+            "case": "notify at 1.0, dt 1/30",
+            "update": 23,
+            "dt": 0.03333333333333333,
+            "previousPosition": 0.9739129543304443,
+            "unclampedPosition": 1.0173912167549133,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              1
+            ],
+            "notifiesFired": [
+              1
+            ],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.09444449841976166,
+            "secondsLeftForTheWaitClip": 0.011111014132493328,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [],
+            "updateBefore": {
+              "previousPosition": 0.9304347038269043,
+              "unclampedPosition": 0.9739129662513732,
+              "positionAfter": 0.9739129543304443
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 5,
+          "decodedValues": {
+            "case": "notify at 1.0, dt 1/20",
+            "update": 15,
+            "dt": 0.05,
+            "previousPosition": 0.9521738290786743,
+            "unclampedPosition": 1.0173912227153779,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              1
+            ],
+            "notifiesFired": [
+              1
+            ],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.09696972370147705,
+            "secondsLeftForTheWaitClip": 0.006060565311140861,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [],
+            "updateBefore": {
+              "previousPosition": 0.8869564533233643,
+              "unclampedPosition": 0.9521738469600678,
+              "positionAfter": 0.9521738290786743
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 6,
+          "decodedValues": {
+            "case": "notify at 0.97, before the last key, dt 1/60",
+            "update": 45,
+            "dt": 0.016666666666666666,
+            "previousPosition": 0.9700000286102295,
+            "unclampedPosition": 0.991739159822464,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              0.9700000286102295
+            ],
+            "notifiesFired": [],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.09483332931995392,
+            "secondsLeftForTheWaitClip": 0.010333351520696619,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [
+              0.9700000286102295
+            ],
+            "updateBefore": {
+              "previousPosition": 0.9521738290786743,
+              "unclampedPosition": 0.9739129602909088,
+              "positionAfter": 0.9700000286102295
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 7,
+          "decodedValues": {
+            "case": "notify at 0.97, before the last key, dt 1/30",
+            "update": 23,
+            "dt": 0.03333333333333333,
+            "previousPosition": 0.9700000286102295,
+            "unclampedPosition": 1.0134782910346984,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              0.9700000286102295
+            ],
+            "notifiesFired": [],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.08649998903274536,
+            "secondsLeftForTheWaitClip": 0.027000018187363282,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [
+              0.9700000286102295
+            ],
+            "updateBefore": {
+              "previousPosition": 0.9304347038269043,
+              "unclampedPosition": 0.9739129662513732,
+              "positionAfter": 0.9700000286102295
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 8,
+          "decodedValues": {
+            "case": "notify at 0.97, before the last key, dt 1/20",
+            "update": 16,
+            "dt": 0.05,
+            "previousPosition": 0.9700000286102295,
+            "unclampedPosition": 1.035217422246933,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.7565217018127441,
+              0.9700000286102295
+            ],
+            "notifiesFired": [],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.078166663646698,
+            "secondsLeftForTheWaitClip": 0.04366668485402997,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [
+              0.9700000286102295
+            ],
+            "updateBefore": {
+              "previousPosition": 0.9521738290786743,
+              "unclampedPosition": 1.0173912227153779,
+              "positionAfter": 0.9700000286102295
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notify-end-steps.json",
+          "fileSha256": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+          "rowIndex": 9,
+          "decodedValues": {
+            "case": "notifies at 0.98 and 1.0, dt 1/20",
+            "update": 15,
+            "dt": 0.05,
+            "previousPosition": 0.9782608151435852,
+            "unclampedPosition": 1.0434782087802887,
+            "last": 0.97826087474823,
+            "notifyTimes": [
+              0.32608696818351746,
+              0.9800000190734863,
+              1
+            ],
+            "notifiesFired": [
+              0.9800000190734863,
+              1
+            ],
+            "animEnd": true,
+            "positionInAnimEnd": 0.97826087474823,
+            "clipAfter": "Wait_1HS_MFighter",
+            "positionAfter": -0.10000000149011612,
+            "secondsLeftForTheWaitClip": 0,
+            "notifiesNeverFired": [],
+            "notifyInTheUpdateBefore": [],
+            "updateBefore": {
+              "previousPosition": 0.9130434393882751,
+              "unclampedPosition": 0.9782608330249787,
+              "positionAfter": 0.9782608151435852
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl",
+          "fileSha256": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+          "rowIndex": 10090,
+          "decodedValues": {
+            "case": "row 3169, type 3",
+            "ms": 4997,
+            "row": "tick",
+            "dt": 0.0038,
+            "clip": "Magicshot_MFighter",
+            "frame": 0.9742,
+            "channelRate": 0.6521739363670349,
+            "slice500": 2,
+            "activeTime51c": 5.0005,
+            "dueOfSlice": 5.033332824707031,
+            "action62c": 5
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl",
+          "fileSha256": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+          "rowIndex": 10094,
+          "decodedValues": {
+            "case": "row 3169, type 3",
+            "ms": 5002,
+            "row": "tick",
+            "dt": 0.0047,
+            "clip": "Magicshot_MFighter",
+            "frame": 0.9772,
+            "channelRate": 0.6521739363670349,
+            "slice500": 2,
+            "activeTime51c": 5.0052,
+            "dueOfSlice": 5.033332824707031,
+            "action62c": 5
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl",
+          "fileSha256": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+          "rowIndex": 10098,
+          "decodedValues": {
+            "case": "row 3169, type 3",
+            "ms": 5006,
+            "row": "event",
+            "event": "notify",
+            "notify6": "Sound",
+            "action62c": 5,
+            "shotState59c": 0,
+            "clip": "Magicshot_MFighter"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl",
+          "fileSha256": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+          "rowIndex": 10099,
+          "decodedValues": {
+            "case": "row 3169, type 3",
+            "ms": 5007,
+            "row": "event",
+            "event": "NotifyAnimEnd entered",
+            "animEnd17": 0,
+            "caller": "Engine.dll!0x106bae4a",
+            "action62c": 5,
+            "slice500": 2,
+            "activeTime51c": 5.005160331726074,
+            "gate70c": 1,
+            "clip": "Magicshot_MFighter"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl",
+          "fileSha256": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+          "rowIndex": 10100,
+          "decodedValues": {
+            "case": "row 3169, type 3",
+            "ms": 5007,
+            "row": "event",
+            "event": "mesh PlayAnim",
+            "instanceCall": {
+              "fn": "PlayAnim@USkeletalMeshInstance",
+              "channel": 0,
+              "name": "Wait_1HS_MFighter",
+              "rate": 1,
+              "tween": 0.2
+            },
+            "caller": "Engine.dll!0x1069d16c"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl",
+          "fileSha256": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+          "rowIndex": 10101,
+          "decodedValues": {
+            "case": "row 3169, type 3",
+            "ms": 5007,
+            "row": "event",
+            "event": "NotifyAnimEnd left",
+            "animEndDone17": 0,
+            "action62c": 5,
+            "slice500": 2,
+            "activeTime51c": 5.005160331726074,
+            "gate70c": 0,
+            "clip": "Wait_1HS_MFighter"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl",
+          "fileSha256": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+          "rowIndex": 10102,
+          "decodedValues": {
+            "case": "row 3169, type 3",
+            "ms": 5007,
+            "row": "tick",
+            "dt": 0.0042,
+            "clip": "Wait_1HS_MFighter",
+            "frame": -0.1,
+            "channelRate": 0.30000001192092896,
+            "slice500": 2,
+            "activeTime51c": 5.0094,
+            "dueOfSlice": 5.033332824707031,
+            "action62c": 5
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\cast-slice-ticks.jsonl",
+          "fileSha256": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+          "rowIndex": 10106,
+          "decodedValues": {
+            "case": "row 3169, type 3",
+            "ms": 5010,
+            "row": "tick",
+            "dt": 0.004,
+            "clip": "Wait_1HS_MFighter",
+            "frame": -0.098,
+            "channelRate": 0.30000001192092896,
+            "slice500": 2,
+            "activeTime51c": 5.0133,
+            "dueOfSlice": 5.033332824707031,
+            "action62c": 5
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-skeletal-layout-rw17b\\notifies-near-the-end.json",
+          "fileSha256": "a7cc2c8ce8376e4ed7ee37dc65602b809de9b7245536459796e67338187ea98e",
+          "rowIndex": 0,
+          "decodedValues": {
+            "sequences": 6863,
+            "notifies": 21114,
+            "before the last key": 21039,
+            "between": 13,
+            "above 1": 22,
+            "on the last key, same float": 40
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "The stepped updates were called by the fixture between two normal ticks, with no other actor updated.",
+    "A notify list that is not sorted by time was not tested. The client goes through it in list order.",
+    "The wait clip was started by the player's script. NPC scripts were not tested here."
+  ]
+}

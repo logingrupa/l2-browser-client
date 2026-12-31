@@ -1,0 +1,3664 @@
+{
+  "note": "Tick 0 is the tick in which the clip ends. before is the state at the start of the pawn tick, after the state at its end. Each entry in calls has the state at that call.",
+  "cases": {
+    "sword attack": {
+      "fixture": null,
+      "ticks": [
+        {
+          "tickFromEnd": -1,
+          "dt": 0.004621000029146671,
+          "before": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.9742948412895203,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess",
+            "SwordAttackProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9742948412895203,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9770572781562805,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004621000029146671,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9770572781562805,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9770572781562805,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9770572781562805,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "SwordAttackProcess 0x106317b0",
+              "caller": "Engine.dll!0x10631f40",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9770572781562805,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.9770572781562805,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 0,
+          "dt": 0.005820999853312969,
+          "before": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.9770572781562805,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "NotifyAnimEnd",
+            "script AnimEnd",
+            "PlayWaiting's PlayAnim (AtkWait_1HS_MFighter, rate 1, tween 0.2, loop 1)",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess",
+            "SwordAttackProcess",
+            "NActionStop",
+            "AttackStop"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9770572781562805,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NotifyAnimEnd 0x1061ff90",
+              "channel": 0,
+              "caller": "Engine.dll!0x106bae4a",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "script AnimEnd 0x1033e4a0",
+              "channel": 0,
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "AActor::PlayAnim 0x1069d0d0",
+              "name": "AtkWait_1HS_MFighter",
+              "rate": 1,
+              "tween": 0.20000000298023224,
+              "loop": 1,
+              "caller": "Engine.dll!0x1069d5b6",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "script AnimEnd returned",
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.10000000149011612,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09809619188308716,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.005820999853312969,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09809619188308716,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09809619188308716,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09809619188308716,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "SwordAttackProcess 0x106317b0",
+              "caller": "Engine.dll!0x10631f40",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09809619188308716,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionStop 0x10630720",
+              "caller": "Engine.dll!0x10631c49",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09809619188308716,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "AttackStop 0x1062f880",
+              "caller": "Engine.dll!0x1063078a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09809619188308716,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09809619188308716,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 1,
+          "dt": 0.006362599786370993,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09809619188308716,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09809619188308716,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09491489082574844,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.006362599786370993,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09491489082574844,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09491489082574844,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09491489082574844,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09491489082574844,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 2,
+          "dt": 0.0045692999847233295,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09491489082574844,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09491489082574844,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09263023734092712,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.0045692999847233295,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09263023734092712,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09263023734092712,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09263023734092712,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09263023734092712,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 3,
+          "dt": 0.004451400134712458,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09263023734092712,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09263023734092712,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09040454030036926,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004451400134712458,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09040454030036926,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09040454030036926,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09040454030036926,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09040454030036926,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        }
+      ]
+    },
+    "sword attack, yaw + 90 degrees at mid clip": {
+      "fixture": {
+        "what": "pawn yaw + 16384",
+        "tick": 212,
+        "frame": 0.5021180510520935
+      },
+      "ticks": [
+        {
+          "tickFromEnd": -1,
+          "dt": 0.005370100028812885,
+          "before": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.972374439239502,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess",
+            "SwordAttackProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.972374439239502,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9755846858024597,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.005370100028812885,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9755846858024597,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9755846858024597,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9755846858024597,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "SwordAttackProcess 0x106317b0",
+              "caller": "Engine.dll!0x10631f40",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9755846858024597,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.9755846858024597,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 0,
+          "dt": 0.004836699925363064,
+          "before": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.9755846858024597,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "NotifyAnimEnd",
+            "script AnimEnd",
+            "PlayWaiting's PlayAnim (AtkWait_1HS_MFighter, rate 1, tween 0.2, loop 1)",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess",
+            "SwordAttackProcess",
+            "NActionStop",
+            "AttackStop"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9755846858024597,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NotifyAnimEnd 0x1061ff90",
+              "channel": 0,
+              "caller": "Engine.dll!0x106bae4a",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "script AnimEnd 0x1033e4a0",
+              "channel": 0,
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "AActor::PlayAnim 0x1069d0d0",
+              "name": "AtkWait_1HS_MFighter",
+              "rate": 1,
+              "tween": 0.20000000298023224,
+              "loop": 1,
+              "caller": "Engine.dll!0x1069d5b6",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "script AnimEnd returned",
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.10000000149011612,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09982003271579742,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004836699925363064,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09982003271579742,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09982003271579742,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09982003271579742,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "SwordAttackProcess 0x106317b0",
+              "caller": "Engine.dll!0x10631f40",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09982003271579742,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionStop 0x10630720",
+              "caller": "Engine.dll!0x10631c49",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09982003271579742,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "AttackStop 0x1062f880",
+              "caller": "Engine.dll!0x1063078a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09982003271579742,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09982003271579742,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 1,
+          "dt": 0.005162199959158897,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09982003271579742,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09982003271579742,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.0972389355301857,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.005162199959158897,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.0972389355301857,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.0972389355301857,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.0972389355301857,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.0972389355301857,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 2,
+          "dt": 0.004289799835532904,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.0972389355301857,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.0972389355301857,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09509403258562088,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004289799835532904,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09509403258562088,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09509403258562088,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09509403258562088,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09509403258562088,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 3,
+          "dt": 0.004260600078850985,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09509403258562088,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09509403258562088,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09296373277902603,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004260600078850985,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09296373277902603,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09296373277902603,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09296373277902603,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09296373277902603,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        }
+      ]
+    },
+    "sword attack, still turning at the clip end": {
+      "fixture": {
+        "what": "target moved a quarter circle around the pawn",
+        "tick": 365,
+        "frame": 0.9324537515640259
+      },
+      "ticks": [
+        {
+          "tickFromEnd": -1,
+          "dt": 0.004453000146895647,
+          "before": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.972720205783844,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 4068,
+            "oldYaw173c": 4068,
+            "desiredYaw330": 16383
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess",
+            "SwordAttackProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.972720205783844,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4068,
+                "oldYaw173c": 4068,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9753822088241577,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4068,
+                "oldYaw173c": 4068,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004453000146895647,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9753822088241577,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4068,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9753822088241577,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9753822088241577,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "SwordAttackProcess 0x106317b0",
+              "caller": "Engine.dll!0x10631f40",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9753822088241577,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            }
+          ],
+          "after": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.9753822088241577,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 4357,
+            "oldYaw173c": 4357,
+            "desiredYaw330": 16383
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 0,
+          "dt": 0.006095199845731258,
+          "before": {
+            "clip": "Atk01_1HS_MFighter",
+            "frame": 0.9753822088241577,
+            "rate": 0.5978022217750549,
+            "gate70c": 1,
+            "type710": 1,
+            "action62c": 1,
+            "attackState394": 5,
+            "yaw1cc": 4357,
+            "oldYaw173c": 4357,
+            "desiredYaw330": 16383
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "NotifyAnimEnd",
+            "script AnimEnd",
+            "PlayWaiting's PlayAnim (AtkWait_1HS_MFighter, rate 1, tween 0.2, loop 1)",
+            "physics",
+            "UpdateMovementAnimation",
+            "UpdateMovementAnimation's PlayAnim (Walk_1HS_MFighter, rate 1, tween 0.1, loop 1, type 0)",
+            "NActionProcess",
+            "SwordAttackProcess",
+            "NActionStop",
+            "AttackStop"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.9753822088241577,
+                "rate": 0.5978022217750549,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "NotifyAnimEnd 0x1061ff90",
+              "channel": 0,
+              "caller": "Engine.dll!0x106bae4a",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "script AnimEnd 0x1033e4a0",
+              "channel": 0,
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "AActor::PlayAnim 0x1069d0d0",
+              "name": "AtkWait_1HS_MFighter",
+              "rate": 1,
+              "tween": 0.20000000298023224,
+              "loop": 1,
+              "caller": "Engine.dll!0x1069d5b6",
+              "at": {
+                "clip": "Atk01_1HS_MFighter",
+                "frame": 0.97826087474823,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 1,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "script AnimEnd returned",
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.10000000149011612,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09936009347438812,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4357,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.006095199845731258,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09936009347438812,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "APawn::PlayAnim 0x106a7c40",
+              "name": "Walk_1HS_MFighter",
+              "rate": 1,
+              "tween": 0.10000000149011612,
+              "loop": 1,
+              "updateType": 0,
+              "caller": "Engine.dll!0x106250f1",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09936009347438812,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4357,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.0833333358168602,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4753,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.0833333358168602,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4753,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "SwordAttackProcess 0x106317b0",
+              "caller": "Engine.dll!0x10631f40",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.0833333358168602,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4753,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "NActionStop 0x10630720",
+              "caller": "Engine.dll!0x10631c49",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.0833333358168602,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4753,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "AttackStop 0x1062f880",
+              "caller": "Engine.dll!0x1063078a",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.0833333358168602,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 1,
+                "attackState394": 5,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4753,
+                "desiredYaw330": 16383
+              }
+            }
+          ],
+          "after": {
+            "clip": "Walk_1HS_MFighter",
+            "frame": -0.0833333358168602,
+            "rate": 1.25,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 4753,
+            "oldYaw173c": 4753,
+            "desiredYaw330": 16383
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 1,
+          "dt": 0.005133199971169233,
+          "before": {
+            "clip": "Walk_1HS_MFighter",
+            "frame": -0.0833333358168602,
+            "rate": 1.25,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 4753,
+            "oldYaw173c": 4753,
+            "desiredYaw330": 16383
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.0833333358168602,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4753,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07905566692352295,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 4753,
+                "oldYaw173c": 4753,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.005133199971169233,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07905566692352295,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5086,
+                "oldYaw173c": 4753,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07905566692352295,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5086,
+                "oldYaw173c": 5086,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07905566692352295,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5086,
+                "oldYaw173c": 5086,
+                "desiredYaw330": 16383
+              }
+            }
+          ],
+          "after": {
+            "clip": "Walk_1HS_MFighter",
+            "frame": -0.07905566692352295,
+            "rate": 1.25,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 5086,
+            "oldYaw173c": 5086,
+            "desiredYaw330": 16383
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 2,
+          "dt": 0.004795100074261427,
+          "before": {
+            "clip": "Walk_1HS_MFighter",
+            "frame": -0.07905566692352295,
+            "rate": 1.25,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 5086,
+            "oldYaw173c": 5086,
+            "desiredYaw330": 16383
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07905566692352295,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5086,
+                "oldYaw173c": 5086,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07505974918603897,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5086,
+                "oldYaw173c": 5086,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004795100074261427,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07505974918603897,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5397,
+                "oldYaw173c": 5086,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07505974918603897,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5397,
+                "oldYaw173c": 5397,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07505974918603897,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5397,
+                "oldYaw173c": 5397,
+                "desiredYaw330": 16383
+              }
+            }
+          ],
+          "after": {
+            "clip": "Walk_1HS_MFighter",
+            "frame": -0.07505974918603897,
+            "rate": 1.25,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 5397,
+            "oldYaw173c": 5397,
+            "desiredYaw330": 16383
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 3,
+          "dt": 0.004961200058460236,
+          "before": {
+            "clip": "Walk_1HS_MFighter",
+            "frame": -0.07505974918603897,
+            "rate": 1.25,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 5397,
+            "oldYaw173c": 5397,
+            "desiredYaw330": 16383
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07505974918603897,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5397,
+                "oldYaw173c": 5397,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07092541456222534,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5397,
+                "oldYaw173c": 5397,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004961200058460236,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07092541456222534,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5719,
+                "oldYaw173c": 5397,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07092541456222534,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5719,
+                "oldYaw173c": 5719,
+                "desiredYaw330": 16383
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Walk_1HS_MFighter",
+                "frame": -0.07092541456222534,
+                "rate": 1.25,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 5719,
+                "oldYaw173c": 5719,
+                "desiredYaw330": 16383
+              }
+            }
+          ],
+          "after": {
+            "clip": "Walk_1HS_MFighter",
+            "frame": -0.07092541456222534,
+            "rate": 1.25,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 5719,
+            "oldYaw173c": 5719,
+            "desiredYaw330": 16383
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        }
+      ],
+      "whenTheTurnEnds": {
+        "ticksAfterTheEnd": 31,
+        "seconds": 0.18811380164697766,
+        "play": [
+          {
+            "name": "AtkWait_1HS_MFighter",
+            "rate": 1,
+            "tween": 0.20000000298023224,
+            "updateType": 0
+          }
+        ],
+        "yaw": 16383
+      }
+    },
+    "type 2 nod, standing": {
+      "fixture": null,
+      "ticks": [
+        {
+          "tickFromEnd": -1,
+          "dt": 0.004726000130176544,
+          "before": {
+            "clip": "Social_nod_MFighter",
+            "frame": 0.9683499336242676,
+            "rate": 0.4166666567325592,
+            "gate70c": 1,
+            "type710": 2,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9683499336242676,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9703190922737122,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.004726000130176544,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9703190922737122,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9703190922737122,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9703190922737122,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "Social_nod_MFighter",
+            "frame": 0.9703190922737122,
+            "rate": 0.4166666567325592,
+            "gate70c": 1,
+            "type710": 2,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 0,
+          "dt": 0.005499700084328651,
+          "before": {
+            "clip": "Social_nod_MFighter",
+            "frame": 0.9703190922737122,
+            "rate": 0.4166666567325592,
+            "gate70c": 1,
+            "type710": 2,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "NotifyAnimEnd",
+            "script AnimEnd",
+            "PlayWaiting's PlayAnim (AtkWait_1HS_MFighter, rate 1, tween 0.2, loop 1)",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9703190922737122,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NotifyAnimEnd 0x1061ff90",
+              "channel": 0,
+              "caller": "Engine.dll!0x106bae4a",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9722222089767456,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "script AnimEnd 0x1033e4a0",
+              "channel": 0,
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9722222089767456,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "AActor::PlayAnim 0x1069d0d0",
+              "name": "AtkWait_1HS_MFighter",
+              "rate": 1,
+              "tween": 0.20000000298023224,
+              "loop": 1,
+              "caller": "Engine.dll!0x1069d5b6",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9722222089767456,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "script AnimEnd returned",
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.10000000149011612,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09953387081623077,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.005499700084328651,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09953387081623077,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09953387081623077,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09953387081623077,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09953387081623077,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 1,
+          "dt": 0.007096400018781424,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09953387081623077,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09953387081623077,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09598567336797714,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.007096400018781424,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09598567336797714,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09598567336797714,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09598567336797714,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09598567336797714,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 2,
+          "dt": 0.005966499913483858,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09598567336797714,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09598567336797714,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09300242364406586,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.005966499913483858,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09300242364406586,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09300242364406586,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09300242364406586,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09300242364406586,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 3,
+          "dt": 0.010103399865329266,
+          "before": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.09300242364406586,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09300242364406586,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.08795072138309479,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.010103399865329266,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.08795072138309479,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.08795072138309479,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.08795072138309479,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 0,
+                "oldYaw173c": 0,
+                "desiredYaw330": 0
+              }
+            }
+          ],
+          "after": {
+            "clip": "AtkWait_1HS_MFighter",
+            "frame": -0.08795072138309479,
+            "rate": 0.6000000238418579,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 0,
+            "oldYaw173c": 0,
+            "desiredYaw330": 0
+          },
+          "speed": 0,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        }
+      ]
+    },
+    "type 2 nod, then a move": {
+      "fixture": null,
+      "ticks": [
+        {
+          "tickFromEnd": -1,
+          "dt": 0.0070119998417794704,
+          "before": {
+            "clip": "Social_nod_MFighter",
+            "frame": 0.9665982127189636,
+            "rate": 0.4166666567325592,
+            "gate70c": 1,
+            "type710": 2,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9665982127189636,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.969519853591919,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.0070119998417794704,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.969519853591919,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.969519853591919,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.969519853591919,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            }
+          ],
+          "after": {
+            "clip": "Social_nod_MFighter",
+            "frame": 0.969519853591919,
+            "rate": 0.4166666567325592,
+            "gate70c": 1,
+            "type710": 2,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "speed": 39.970542907714844,
+          "moveTimer6c0": 0,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 0,
+          "dt": 0.00753659987822175,
+          "before": {
+            "clip": "Social_nod_MFighter",
+            "frame": 0.969519853591919,
+            "rate": 0.4166666567325592,
+            "gate70c": 1,
+            "type710": 2,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "NotifyAnimEnd",
+            "script AnimEnd",
+            "PlayWaiting's PlayAnim (AtkWait_1HS_MFighter, rate 1, tween 0.2, loop 1)",
+            "physics",
+            "UpdateMovementAnimation",
+            "UpdateMovementAnimation's PlayAnim (Run_1HS_MFighter, rate 0.8, tween 0.1, loop 1, type 0)",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.969519853591919,
+                "rate": 0.4166666567325592,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "NotifyAnimEnd 0x1061ff90",
+              "channel": 0,
+              "caller": "Engine.dll!0x106bae4a",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9722222089767456,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "script AnimEnd 0x1033e4a0",
+              "channel": 0,
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9722222089767456,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "AActor::PlayAnim 0x1069d0d0",
+              "name": "AtkWait_1HS_MFighter",
+              "rate": 1,
+              "tween": 0.20000000298023224,
+              "loop": 1,
+              "caller": "Engine.dll!0x1069d5b6",
+              "at": {
+                "clip": "Social_nod_MFighter",
+                "frame": 0.9722222089767456,
+                "rate": 0,
+                "gate70c": 1,
+                "type710": 2,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "script AnimEnd returned",
+              "caller": "Engine.dll!0x1061ffdf",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.10000000149011612,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09947450459003448,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.00753659987822175,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09947450459003448,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "APawn::PlayAnim 0x106a7c40",
+              "name": "Run_1HS_MFighter",
+              "rate": 0.800000011920929,
+              "tween": 0.10000000149011612,
+              "loop": 1,
+              "updateType": 0,
+              "caller": "Engine.dll!0x1062557d",
+              "at": {
+                "clip": "AtkWait_1HS_MFighter",
+                "frame": -0.09947450459003448,
+                "rate": 0.6000000238418579,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.07692307978868484,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.07692307978868484,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            }
+          ],
+          "after": {
+            "clip": "Run_1HS_MFighter",
+            "frame": -0.07692307978868484,
+            "rate": 0.9230769276618958,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "speed": 40.03898239135742,
+          "moveTimer6c0": 0.00753659987822175,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 1,
+          "dt": 0.007949599996209145,
+          "before": {
+            "clip": "Run_1HS_MFighter",
+            "frame": -0.07692307978868484,
+            "rate": 0.9230769276618958,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.07692307978868484,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.07080800086259842,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.007949599996209145,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.07080800086259842,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.07080800086259842,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.07080800086259842,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            }
+          ],
+          "after": {
+            "clip": "Run_1HS_MFighter",
+            "frame": -0.07080800086259842,
+            "rate": 0.9230769276618958,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "speed": 40.04722213745117,
+          "moveTimer6c0": 0.015486199408769608,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 2,
+          "dt": 0.005896599963307381,
+          "before": {
+            "clip": "Run_1HS_MFighter",
+            "frame": -0.07080800086259842,
+            "rate": 0.9230769276618958,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.07080800086259842,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06627215445041656,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.005896599963307381,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06627215445041656,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06627215445041656,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06627215445041656,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            }
+          ],
+          "after": {
+            "clip": "Run_1HS_MFighter",
+            "frame": -0.06627215445041656,
+            "rate": 0.9230769276618958,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "speed": 40.07870864868164,
+          "moveTimer6c0": 0.021382799372076988,
+          "reservedMovePoints424": 0
+        },
+        {
+          "tickFromEnd": 3,
+          "dt": 0.00708639994263649,
+          "before": {
+            "clip": "Run_1HS_MFighter",
+            "frame": -0.06627215445041656,
+            "rate": 0.9230769276618958,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "callOrder": [
+            "CheckSameAnim",
+            "physics",
+            "UpdateMovementAnimation",
+            "NActionProcess"
+          ],
+          "calls": [
+            {
+              "call": "CheckSameAnim 0x1062a250",
+              "caller": "Engine.dll!0x105d3608",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06627215445041656,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "walking physics 0x1063f750",
+              "caller": "Engine.dll!0x1064135a",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06082107871770859,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation 0x10624cc0",
+              "dt": 0.00708639994263649,
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06082107871770859,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "UpdateMovementAnimation returned",
+              "caller": "Engine.dll!0x105d2fc2",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06082107871770859,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            },
+            {
+              "call": "NActionProcess 0x10631df0",
+              "caller": "Engine.dll!0x105d2fd0",
+              "at": {
+                "clip": "Run_1HS_MFighter",
+                "frame": -0.06082107871770859,
+                "rate": 0.9230769276618958,
+                "gate70c": 0,
+                "type710": 0,
+                "action62c": 0,
+                "attackState394": 0,
+                "yaw1cc": 32767,
+                "oldYaw173c": 32767,
+                "desiredYaw330": 32767
+              }
+            }
+          ],
+          "after": {
+            "clip": "Run_1HS_MFighter",
+            "frame": -0.06082107871770859,
+            "rate": 0.9230769276618958,
+            "gate70c": 0,
+            "type710": 0,
+            "action62c": 0,
+            "attackState394": 0,
+            "yaw1cc": 32767,
+            "oldYaw173c": 32767,
+            "desiredYaw330": 32767
+          },
+          "speed": 39.96431350708008,
+          "moveTimer6c0": 0.028469199314713478,
+          "reservedMovePoints424": 0
+        }
+      ]
+    }
+  }
+}

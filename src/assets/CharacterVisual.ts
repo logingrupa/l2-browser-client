@@ -3,7 +3,8 @@ import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { CharacterAnimator } from "../animation/CharacterAnimator";
 import type { WorldEntity } from "../world/worldTypes";
-import type { NativeActorClock, NativeBoneAnchorView } from "./native/NativeActor";
+import type { NativeBoneAnchorView } from "./native/NativeActor";
+import type { NativeActorClock } from "./native/nativeActorChannelZero";
 import type { EquippedBodyPartItemAnchorSnapshot } from "./native/nativeEquippedBodyPartItems";
 import type { ArmorRenderSlotInspection } from "./native/nativeEquippedArmorRenderSlots";
 

@@ -50,6 +50,17 @@ describe("local asset package integrity", () => {
     expect(() => validatePackageModel(fixtureGlb({ images: [{ uri: "https://example.com/texture.png" }] }))).toThrow("external content");
     expect(() => validatePackageModel(new Uint8Array(50))).toThrow("glTF 2");
   });
+
+  it("reads each clip's native duration with its native frame count and refuses one without the other", () => {
+    const clip = (extras: Record<string, unknown>) => fixtureGlb({ animations: [{ name: "Wait_Native", extras,
+      samplers: [{ input: 2, output: 3, interpolation: "LINEAR" }], channels: [{ sampler: 0, target: { node: 0, path: "translation" } }] }] });
+    expect(validatePackageModel(clip({ nativeDurationSeconds: 101 / 30, nativeFrames: 101 })).animations)
+      .toEqual([{ name: "Wait_Native", nativeDurationSeconds: 101 / 30, nativeFrameCount: 101 }]);
+    expect(validatePackageModel(fixtureGlb()).animations).toEqual([{ name: "Wait_Native", nativeDurationSeconds: null, nativeFrameCount: null }]);
+    expect(() => validatePackageModel(clip({ nativeDurationSeconds: 2 }))).toThrow("both its native duration and its native frame count");
+    expect(() => validatePackageModel(clip({ nativeFrames: 4 }))).toThrow("both its native duration and its native frame count");
+    for (const nativeFrames of [0, 2.5, -1, "4"]) expect(() => validatePackageModel(clip({ nativeDurationSeconds: 2, nativeFrames }))).toThrow("native clip frame count");
+  });
 });
 
 describe("inspector disposal precision", () => {

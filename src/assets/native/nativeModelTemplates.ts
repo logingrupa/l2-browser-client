@@ -9,12 +9,12 @@ import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLo
 import "@babylonjs/loaders/glTF";
 import "../package/nativeSkinWeights";
 import { validatePackageModel, type AssetPackage, type PackageModelInfo } from "../package/readAssetPackage";
-import { validateNativeClipDuration } from "../package/nativeClipPlayback";
+import { validateNativeClipTiming, type NativeClipTiming } from "../package/nativeClipPlayback";
 
 export interface NativeModelTemplate {
   readonly container: AssetContainer;
   readonly info: PackageModelInfo;
-  readonly clips: ReadonlyMap<string, { index: number; duration: number }>;
+  readonly clips: ReadonlyMap<string, { index: number; timing: NativeClipTiming }>;
 }
 
 export interface NativeModelTemplateLease {
@@ -58,12 +58,15 @@ async function loadNativeModelTemplate(scene: Scene, bytes: Uint8Array): Promise
     pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } } });
   try {
     if (scene.isDisposed) throw new Error("Native actor scene was disposed during loading.");
-    const clips = new Map<string, { index: number; duration: number }>();
+    const clips = new Map<string, { index: number; timing: NativeClipTiming }>();
     container.animationGroups.forEach((group, index) => {
       const source = info.animations[index];
-      if (source?.name !== group.name || source.nativeDurationSeconds === null || clips.has(group.name)) throw new Error("Native animation names or durations are missing or ambiguous.");
-      validateNativeClipDuration(group, source.nativeDurationSeconds);
-      clips.set(group.name, { index, duration: source.nativeDurationSeconds });
+      if (source?.name !== group.name || source.nativeDurationSeconds === null || source.nativeFrameCount === null || clips.has(group.name)) {
+        throw new Error("Native animation names, durations or frame counts are missing or ambiguous.");
+      }
+      const timing = { durationSeconds: source.nativeDurationSeconds, frameCount: source.nativeFrameCount };
+      validateNativeClipTiming(group, timing);
+      clips.set(group.name, { index, timing });
       group.stop();
     });
     return { container, info, clips };

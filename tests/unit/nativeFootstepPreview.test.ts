@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
-import { NativeActor, type NativeActorClock } from "../../src/assets/native/NativeActor";
+import { NativeActor } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock, NativeActorFiredNotify } from "../../src/assets/native/nativeActorChannelZero";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT, type NativeFootstepDefinition, type NativeFootstepEvent,
   type NativeFootstepPreview, type NativeFootstepPreviewOptions } from "../../src/audio/nativeFootstepPreview";
@@ -12,24 +13,35 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 import { moveByteOfTestGait, syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
 import { FootstepNotifyRowError } from "../../src/audio/nativeFootstepNotifyRule";
+import { firedNotifyOf, nativeActorClockOf, nativeClipClockStepper, type NativeClipClockStepper } from "./support/nativeActorClockFixture";
+import { withFootstepNotifyEvents } from "./support/footstepNotifyEventRecords";
+import type { NativeActionCuePlayer } from "../../src/audio/nativeActionCuePreview";
 
 const asset = { manifest: { id: "synthetic:human", kind: "model" }, files: new Map() } as unknown as AssetPackage;
 const banks = { ...syntheticFootstepBanks(), DefaultRunSound: ["def-run0", "def-run1", "def-run1"], DefaultWalkSound: ["def-walk0", "def-walk1", "def-walk2"],
   GrassRunSound: ["grass0", "grass1", "grass2"] };
 const notifyRow = syntheticFootstepNotifyRow(banks);
+const runDurationSeconds = 1, runFrameCount = 30;
 const event = (ordinal: number, timeSeconds: number, notify = `Fixture.Footstep${ordinal}`): NativeFootstepEvent => ({ ordinal, timeSeconds, notify, notifyRow });
 const definition = (events: readonly NativeFootstepEvent[] = [event(4, .25), event(7, .75)], patch: Partial<NativeFootstepDefinition> = {}): NativeFootstepDefinition =>
-  ({ asset, clip: "Run", durationSeconds: 1, gait: "run", events, ...patch });
-const clock = (elapsedSeconds: number, patch: Partial<NativeActorClock> = {}): NativeActorClock =>
-  ({ clip: "Run", mode: "loop", elapsedSeconds, durationSeconds: 1, playing: true, completed: false, ...patch });
-function mixer(maxOffset = Infinity) {
+  ({ asset, clip: "Run", durationSeconds: runDurationSeconds, gait: "run", events, ...patch });
+const steppedRun = (listedEvents: readonly NativeFootstepEvent[]): NativeClipClockStepper => nativeClipClockStepper({ clip: "Run", durationSeconds: runDurationSeconds,
+  frameCount: runFrameCount, mode: "loop",
+  notifies: listedEvents.map(listed => ({ normalizedTime: listed.timeSeconds / runDurationSeconds, hitListRole: "other" as const, eventOrdinal: listed.ordinal })) });
+const stepPlayer = (player: NativeActionCuePlayer, stepper: NativeClipClockStepper, deltaSeconds: number) => {
+  const previous = stepper.clock;
+  player.advance(previous, stepper.advance(deltaSeconds));
+};
+const fired = (eventOrdinal: number, elapsedSeconds: number, clipName = "Run") => firedNotifyOf(clipName, eventOrdinal, elapsedSeconds);
+const clock = (elapsedSeconds: number, firedNotifies: readonly NativeActorFiredNotify[] = [], patch: Partial<NativeActorClock> = {}): NativeActorClock =>
+  ({ ...nativeActorClockOf("Run", elapsedSeconds, 1, "loop", firedNotifies), ...patch });
+function mixer() {
   let state: "running" | "locked" | "muted" | "paused" = "running";
-  return { ...footstepVoiceMixer((_key, _owner, offsetSeconds) => state === "running" && offsetSeconds <= maxOffset),
-    setState(value: typeof state) { state = value; } };
+  return { ...footstepVoiceMixer(() => state === "running"), setState(value: typeof state) { state = value; } };
 }
 const previews: NativeFootstepPreview[] = [];
-function setup(definitions = [definition()], maxOffset = Infinity, options: NativeFootstepPreviewOptions = {}) {
-  const output = mixer(maxOffset), preview = createNativeFootstepPreview(definitions, output, { random: () => 0,
+function setup(definitions = [definition()], options: NativeFootstepPreviewOptions = {}) {
+  const output = mixer(), preview = createNativeFootstepPreview(definitions, output, { random: () => 0,
     notifyContext: (_owner, gait) => terrainFootstepContext({ moveByte: moveByteOfTestGait(gait) }), soundKey: name => name, ...options });
   previews.push(preview);
   return { output, preview, player: preview.bindActor("human", definitions[0]!.asset) };
@@ -39,75 +51,82 @@ const off = (preview: NativeFootstepPreview) => preview.setSurfaceSelection({ ..
 afterEach(() => { for (const preview of previews.splice(0)) preview.dispose(); vi.restoreAllMocks(); });
 
 describe("original-notify footstep timing", () => {
-  it("starts disabled and consumes off events without replay when enabled", () => {
+  it("starts disabled, records the notifies an off update fired and does not replay them once enabled", () => {
     const { output, preview, player } = setup();
     expect(preview.inspection()).toMatchObject({ enabled: false, available: 2, played: 0, dropped: 0,
       policy: "native-footstep-notify-rule", attenuationStatus: "linear gain confirmed live in the offline viewer (fs3-q8 025d5475), OpenAL distance-model level calculated", surfaceSelection: { mode: "off" } });
-    player.start(clock(0)); player.advance(clock(0), clock(.5));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)]));
     expect(output.startVoice).not.toHaveBeenCalled(); expect(preview.inspection().dropped).toBe(1);
-    select(preview); player.advance(clock(0), clock(.6)); expect(output.startVoice).not.toHaveBeenCalled();
-    player.advance(clock(.6), clock(.8)); expect(output.startVoice).toHaveBeenCalledTimes(1);
+    select(preview); player.advance(clock(.25), clock(.6)); expect(output.startVoice).not.toHaveBeenCalled();
+    player.advance(clock(.6), clock(.75, [fired(7, .75)])); expect(output.startVoice).toHaveBeenCalledTimes(1);
     expect(preview.inspection().recent.map(row => [row.ordinal, row.reason])).toEqual([[4, "disabled"], [7, "played"]]);
   });
 
-  it("preserves exact source times, repeated notify ordinals and offsets", () => {
+  it("plays each fired notify by event ordinal at its own source time with no start offset and nothing for a frozen clock", () => {
     const { output, preview, player } = setup([definition([event(3, .25, "Fixture.SameNotify"), event(8, .25, "Fixture.SameNotify")])]);
     select(preview); player.start(clock(0)); player.advance(clock(0), clock(.24)); expect(output.startVoice).not.toHaveBeenCalled();
-    player.advance(clock(.24), clock(.3));
+    const fireUpdate = clock(.25, [fired(3, .25), fired(8, .25)]);
+    player.advance(clock(.24), fireUpdate);
     expect(output.startVoice).toHaveBeenCalledTimes(2);
     expect(preview.inspection().recent.map(row => [row.ordinal, row.sourceTimeSeconds, row.occurrenceTimeSeconds, row.observedTimeSeconds]))
-      .toEqual([[3, .25, .25, .3], [8, .25, .25, .3]]);
-    for (const row of preview.inspection().recent) expect(row.offsetSeconds).toBeCloseTo(.05, 12);
-    player.advance(clock(.24), clock(.3)); player.advance(clock(.3), clock(.3));
+      .toEqual([[3, .25, .25, .25], [8, .25, .25, .25]]);
+    expect(output.startVoice.mock.calls.map(call => call[1].offsetSeconds)).toEqual([undefined, undefined]);
+    player.advance(fireUpdate, fireUpdate);
+    player.advance(fireUpdate, clock(.35, [fired(5, .35), fired(3, .35, "Walk")]));
     expect(output.startVoice).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps zero/end boundary events distinct over loops and rejects overlapping duplicate intervals", () => {
-    const { output, preview, player } = setup([definition([event(0, 0), event(1, .25), event(2, .75), event(3, 1)])]);
-    select(preview); player.start(clock(0)); player.advance(clock(0), clock(0)); expect(output.startVoice).not.toHaveBeenCalled();
-    player.advance(clock(0), clock(.1)); player.advance(clock(.1), clock(1));
-    expect(preview.inspection().recent.map(row => [row.ordinal, row.occurrenceTimeSeconds])).toEqual([[0, 0], [1, .25], [2, .75], [0, 1], [3, 1]]);
-    player.advance(clock(0), clock(1)); player.advance(clock(1), clock(1)); expect(output.startVoice).toHaveBeenCalledTimes(5);
-    player.advance(clock(.75), clock(2)); expect(output.startVoice).toHaveBeenCalledTimes(9);
-    expect(preview.inspection().recent.slice(5).map(row => [row.ordinal, row.occurrenceTimeSeconds])).toEqual([[1, 1.25], [2, 1.75], [0, 2], [3, 2]]);
+  it("plays every notify one update fired in time order up to one on the clip end, which ends the update, and the first again in the next loop", () => {
+    const listedEvents = [event(1, .25), event(2, .75), event(3, 1)];
+    const { output, preview, player } = setup([definition(listedEvents)]), run = steppedRun(listedEvents);
+    select(preview); player.start(run.clock);
+    stepPlayer(player, run, 1.25);
+    expect(output.startVoice).toHaveBeenCalledTimes(3); expect(run.clock.elapsedSeconds).toBe(1);
+    stepPlayer(player, run, .25);
+    expect(preview.inspection().recent.map(row => [row.ordinal, row.occurrenceTimeSeconds])).toEqual([[1, .25], [2, .75], [3, 1], [1, 1.25]]);
   });
 
-  it("bounds long-gap dispatch work while counting omitted/stale occurrences and retaining only recent receipts", () => {
-    const { output, preview, player } = setup([definition([event(4, .25)])], .25);
-    select(preview); player.start(clock(0)); player.advance(clock(0), clock(1_000_000.3));
-    expect(output.startVoice).toHaveBeenCalledTimes(2);
-    expect(preview.inspection()).toMatchObject({ played: 1, dropped: 1_000_000, skippedByCatchup: 999_999 });
-    expect(preview.inspection().recent.map(row => row.occurrenceTimeSeconds)).toEqual([999_999.25, 1_000_000.25]);
-    for (let i = 0; i < 70; i++) player.advance(clock(1_000_000.3 + i), clock(1_000_001.3 + i));
+  it("plays one update's fired notifies in notify list order and the earlier-listed later notify again from where that update stopped", () => {
+    const listedEvents = [event(7, .75), event(4, .25)];
+    const { output, preview, player } = setup([definition(listedEvents)]), run = steppedRun(listedEvents);
+    select(preview); player.start(run.clock);
+    stepPlayer(player, run, .8);
+    expect(output.startVoice).toHaveBeenCalledTimes(2); expect(run.clock.elapsedSeconds).toBe(.25);
+    stepPlayer(player, run, .6);
+    expect(preview.inspection().recent.map(row => [row.ordinal, row.occurrenceTimeSeconds])).toEqual([[7, .75], [4, .25], [7, .75]]);
+  });
+
+  it("plays a notify once on a long gap and drops the rest of that update, and keeps only the 64 most recent receipts while counting every play", () => {
+    const listedEvents = [event(4, .25)];
+    const { output, preview, player } = setup([definition(listedEvents)]), run = steppedRun(listedEvents);
+    select(preview); player.start(run.clock);
+    stepPlayer(player, run, 1_000_000);
+    expect(output.startVoice).toHaveBeenCalledTimes(1); expect(run.clock.elapsedSeconds).toBe(.25);
+    for (let loop = 1; loop <= 70; loop++) stepPlayer(player, run, 1);
     expect(preview.inspection().recent).toHaveLength(64);
-    expect(preview.inspection().played).toBe(71);
+    expect(preview.inspection().recent.at(-1)?.occurrenceTimeSeconds).toBe(70.25);
+    expect(preview.inspection()).toMatchObject({ played: 71, dropped: 0 });
   });
 
-  it.each(["locked", "muted", "paused"] as const)("consumes mixer-%s events without delayed replay", state => {
+  it.each(["locked", "muted", "paused"] as const)("drops a fired notify the mixer-%s rejects without delayed replay", state => {
     const { output, preview, player } = setup(); select(preview); output.setState(state);
-    player.start(clock(0)); player.advance(clock(0), clock(.5)); expect(preview.inspection()).toMatchObject({ played: 0, dropped: 1 });
-    output.setState("running"); player.advance(clock(0), clock(.6)); expect(output.startVoice).toHaveBeenCalledTimes(1);
-    player.advance(clock(.6), clock(.8)); expect(preview.inspection()).toMatchObject({ played: 1, dropped: 1 });
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)])); expect(preview.inspection()).toMatchObject({ played: 0, dropped: 1 });
+    output.setState("running"); player.advance(clock(.25), clock(.6)); expect(output.startVoice).toHaveBeenCalledTimes(1);
+    player.advance(clock(.6), clock(.75, [fired(7, .75)])); expect(preview.inspection()).toMatchObject({ played: 1, dropped: 1 });
     expect(preview.inspection().recent.map(row => row.reason)).toEqual(["mixer-rejected", "played"]);
   });
 
-  it("stops paused actors, consumes advancing paused clocks and keeps a frozen resume from duplicating events", () => {
+  it("stops a paused actor's sounds on each paused update, which fires nothing, and replays nothing on resume", () => {
     const { output, preview, player } = setup(); select(preview); player.start(clock(0));
-    player.advance(clock(0), clock(.25)); expect(output.startVoice).toHaveBeenCalledTimes(1);
+    player.advance(clock(0), clock(.25, [fired(4, .25)])); expect(output.startVoice).toHaveBeenCalledTimes(1);
     const owner = output.startVoice.mock.calls[0]![1].owner; output.stopOwner.mockClear();
-    player.advance(clock(.25), clock(.25, { playing: false })); expect(output.stopOwner).toHaveBeenCalledWith(owner);
-    player.advance(clock(.25, { playing: false }), clock(.25)); expect(output.startVoice).toHaveBeenCalledTimes(1);
-    player.advance(clock(.25), clock(.8, { playing: false })); expect(preview.inspection().recent.at(-1)?.reason).toBe("actor-paused");
-    player.advance(clock(.8, { playing: false }), clock(.8)); player.advance(clock(.8), clock(1.25));
-    expect(output.startVoice).toHaveBeenCalledTimes(2); expect(preview.inspection()).toMatchObject({ played: 2, dropped: 1 });
-  });
-
-  it("does not resurrect a zero-time onset paused at initial time zero", () => {
-    const { output, preview, player } = setup([definition([event(0, 0)])]); select(preview); player.start(clock(0));
-    player.advance(clock(0), clock(0, { playing: false })); player.advance(clock(0, { playing: false }), clock(0));
-    player.advance(clock(0), clock(.1)); expect(output.startVoice).not.toHaveBeenCalled();
-    player.advance(clock(.1), clock(1)); expect(output.startVoice).toHaveBeenCalledTimes(1);
-    expect(preview.inspection().recent[0]?.occurrenceTimeSeconds).toBe(1);
+    const pausedUpdate = clock(.25, [], { playing: false }), nextPausedUpdate = clock(.25, [], { playing: false });
+    player.advance(clock(.25), pausedUpdate); player.advance(pausedUpdate, nextPausedUpdate);
+    expect(output.stopOwner.mock.calls).toEqual([[owner], [owner]]);
+    player.advance(nextPausedUpdate, clock(.25)); expect(output.startVoice).toHaveBeenCalledTimes(1);
+    player.advance(clock(.25), clock(.75, [fired(7, .75)])); player.advance(clock(.75), clock(1.25, [fired(4, 1.25)]));
+    expect(output.startVoice).toHaveBeenCalledTimes(3); expect(preview.inspection()).toMatchObject({ played: 3, dropped: 0 });
+    expect(preview.inspection().recent.map(row => [row.ordinal, row.reason])).toEqual([[4, "played"], [7, "played"], [4, "played"]]);
   });
 
   it.each([
@@ -116,63 +135,62 @@ describe("original-notify footstep timing", () => {
   ])("invalidates corrupt or mismatched clocks %j until explicit restart", patch => {
     const { output, preview, player } = setup(); select(preview); player.start(clock(0));
     player.advance(clock(0), clock(.1)); output.stopOwner.mockClear();
-    player.advance(clock(.1), clock(.5, patch)); player.advance(clock(.5), clock(.8));
+    player.advance(clock(.1), clock(.25, [fired(4, .25)], patch)); player.advance(clock(.25), clock(.75, [fired(7, .75)]));
     expect(output.startVoice).not.toHaveBeenCalled(); expect(output.stopOwner).toHaveBeenCalledTimes(1); expect(preview.inspection().invalidClocks).toBe(1);
-    player.start(clock(0)); player.advance(clock(0), clock(.25)); expect(output.startVoice).toHaveBeenCalledTimes(1);
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)])); expect(output.startVoice).toHaveBeenCalledTimes(1);
   });
 
   it("rejects a backwards seek, reversed interval and nonfinite previous clock without replay", () => {
     for (const previous of [clock(.5), clock(2), clock(NaN)]) {
-      const { output, preview, player } = setup(); select(preview); player.start(clock(0)); player.advance(clock(0), clock(.5));
-      player.advance(previous, clock(.1)); player.advance(clock(.1), clock(.8));
+      const { output, preview, player } = setup(); select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)]));
+      player.advance(previous, clock(.1)); player.advance(clock(.1), clock(.75, [fired(7, .75)]));
       expect(output.startVoice).toHaveBeenCalledTimes(1); expect(preview.inspection().invalidClocks).toBe(1);
     }
   });
 
-  it("consumes omitted callback gaps instead of replaying their cues and can bind mid-loop", () => {
-    const { output, preview, player } = setup(); select(preview); player.start(clock(0)); player.advance(clock(.5), clock(.8));
-    expect(preview.inspection()).toMatchObject({ skippedClockGap: 1, dropped: 1, played: 1 });
-    expect(preview.inspection().recent[0]?.ordinal).toBe(7);
-    player.start(clock(2.5)); player.advance(clock(2.5), clock(2.8));
+  it("neither plays nor counts the notifies of an update it never received and can bind mid-loop", () => {
+    const { output, preview, player } = setup(); select(preview); player.start(clock(0)); player.advance(clock(.5), clock(.75, [fired(7, .75)]));
+    expect(preview.inspection()).toMatchObject({ dropped: 0, played: 1 });
+    expect(preview.inspection().recent.map(row => row.ordinal)).toEqual([7]);
+    player.start(clock(2.5)); player.advance(clock(2.5), clock(2.75, [fired(7, 2.75)]));
     expect(output.startVoice).toHaveBeenCalledTimes(2); expect(preview.inspection().recent.at(-1)?.occurrenceTimeSeconds).toBe(2.75);
   });
 
   it("runs the notify rule with injected appRand draws and changes mode without resetting the clock", () => {
     const draws = [0, 1, 0, 2];
-    const { output, preview, player } = setup([definition()], Infinity, { appRand: () => draws.shift() ?? 0 });
-    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25));
+    const { output, preview, player } = setup([definition()], { appRand: () => draws.shift() ?? 0 });
+    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)]));
     expect(output.startVoice.mock.calls[0]![0]).toBe("def-run1");
     const owner = output.startVoice.mock.calls[0]![1].owner; output.stopOwner.mockClear();
     preview.setSurfaceSelection({ mode: "manual", surface: "Grass", variation: 0 }); expect(output.stopOwner).toHaveBeenCalledExactlyOnceWith(owner);
-    player.advance(clock(.25), clock(.75)); expect(preview.inspection().recent.at(-1)).toMatchObject({ mode: "manual", reason: "unresolved-selection" });
-    select(preview); player.advance(clock(.75), clock(1.25));
+    player.advance(clock(.25), clock(.75, [fired(7, .75)])); expect(preview.inspection().recent.at(-1)).toMatchObject({ mode: "manual", reason: "unresolved-selection" });
+    select(preview); player.advance(clock(.75), clock(1.25, [fired(4, 1.25)]));
     expect(output.startVoice.mock.calls[1]![0]).toBe("def-run1");
     expect(preview.inspection().recent.map(row => row.branch)).toEqual(["terrain-default", null, "terrain-default"]);
     expect(preview.inspection().recent.at(-1)).toMatchObject({ generation: 1, occurrenceTimeSeconds: 1.25, random: { value: 100 },
       context: { moveByte: 1, base: "TerrainInfo0", footVolume: "DefaultPhysicsVolume" } });
-    off(preview); player.advance(clock(1.25), clock(1.75)); expect(preview.inspection().recent.at(-1)?.reason).toBe("disabled");
+    off(preview); player.advance(clock(1.25), clock(1.75, [fired(7, 1.75)])); expect(preview.inspection().recent.at(-1)?.reason).toBe("disabled");
   });
 
   it("selects walk/run properties by the admitted clip and stops old sources on transitions/restarts", () => {
     const { output, preview, player } = setup([definition(), definition([event(12, .5)], { clip: "Walk", gait: "walk" })]);
-    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25));
+    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)]));
     const owner = output.startVoice.mock.calls[0]![1].owner; output.stopOwner.mockClear();
-    player.start(clock(0, { clip: "Walk" })); player.advance(clock(0, { clip: "Walk" }), clock(.5, { clip: "Walk" }));
+    player.start(clock(0, [], { clip: "Walk" })); player.advance(clock(0, [], { clip: "Walk" }), clock(.5, [fired(12, .5, "Walk")], { clip: "Walk" }));
     expect(output.startVoice.mock.calls[1]![0]).toBe("def-walk0");
-    player.start(clock(0, { clip: "Idle" })); player.advance(clock(0, { clip: "Idle" }), clock(.5, { clip: "Idle" }));
-    player.start(clock(0)); player.advance(clock(0), clock(.25));
+    player.start(clock(0, [], { clip: "Idle" })); player.advance(clock(0, [], { clip: "Idle" }), clock(.25, [fired(4, .25, "Idle")], { clip: "Idle" }));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)]));
     expect(output.stopOwner.mock.calls).toEqual([[owner], [owner], [owner]]);
     expect(preview.inspection().recent.map(row => row.generation)).toEqual([1, 2, 4]);
   });
 
-
   it("keeps a resolved name the store does not serve silent as bank-not-served and names an absent context", () => {
-    const { output, preview, player } = setup([definition()], Infinity, { soundKey: name => name === "def-run0" ? null : name });
-    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25));
+    const { output, preview, player } = setup([definition()], { soundKey: name => name === "def-run0" ? null : name });
+    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)]));
     expect(output.startVoice).not.toHaveBeenCalled();
     expect(preview.latest()).toMatchObject({ reason: "bank-not-served", accepted: false, plays: [{ name: "def-run0", key: null, reason: "bank-not-served" }] });
-    const absent = setup([definition()], Infinity, { notifyContext: () => null });
-    select(absent.preview); absent.player.start(clock(0)); absent.player.advance(clock(0), clock(.25));
+    const absent = setup([definition()], { notifyContext: () => null });
+    select(absent.preview); absent.player.start(clock(0)); absent.player.advance(clock(0), clock(.25, [fired(4, .25)]));
     expect(absent.preview.latest()).toMatchObject({ reason: "context-unresolved", branch: null, plays: [] });
   });
 
@@ -180,38 +198,38 @@ describe("original-notify footstep timing", () => {
     const breath = "ChrSound.MHFighter_Basic_Action.MHFighter_Breath_1";
     const explicitEvent = { ...event(2, .25, "Fixture.AnimNotify_Sound741"), notifyRow: { ...notifyRow, random: 5, sound: breath } };
     const definitions = [definition([explicitEvent, event(3, .25, "Fixture.AnimNotify_Sound740")])];
-    const { output, preview, player } = setup(definitions, Infinity, { appRand: () => 0, notifyContext: () => null });
-    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.3));
+    const { output, preview, player } = setup(definitions, { appRand: () => 0, notifyContext: () => null });
+    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(2, .25), fired(3, .25)]));
     expect(output.startVoice.mock.calls.map(call => call[0])).toEqual([breath]);
     expect(preview.inspection().recent.map(row => [row.notify, row.branch, row.reason, row.context])).toEqual([
       ["Fixture.AnimNotify_Sound741", "explicit-sound", "played", null], ["Fixture.AnimNotify_Sound740", null, "context-unresolved", null]]);
     expect(preview.inspection().recent[0]!.plays).toMatchObject([{ layer: "explicit", name: breath, gain: Math.fround(250 / 255), radius: 30 }]);
-    preview.setSurfaceSelection({ mode: "manual", surface: "Grass", variation: 0 }); player.advance(clock(.3), clock(1.3));
+    preview.setSurfaceSelection({ mode: "manual", surface: "Grass", variation: 0 }); player.advance(clock(.25), clock(1.25, [fired(2, 1.25), fired(3, 1.25)]));
     expect(preview.inspection().recent.at(-2)).toMatchObject({ mode: "manual", branch: "explicit-sound", plays: [{ layer: "explicit", name: breath }] });
-    const unserved = setup(definitions, Infinity, { appRand: () => 0, soundKey: name => name === breath ? null : name });
-    select(unserved.preview); unserved.player.start(clock(0)); unserved.player.advance(clock(0), clock(.3));
+    const unserved = setup(definitions, { appRand: () => 0, soundKey: name => name === breath ? null : name });
+    select(unserved.preview); unserved.player.start(clock(0)); unserved.player.advance(clock(0), clock(.25, [fired(2, .25), fired(3, .25)]));
     expect(unserved.preview.inspection().recent[0]).toMatchObject({ branch: "explicit-sound", reason: "explicit-sound-not-served", plays: [{ key: null }] });
   });
 
   it("isolates actor playback owners and makes disposal idempotent without touching other mixer owners", () => {
     const { output, preview, player } = setup(); const second = preview.bindActor("human", asset); select(preview);
-    player.start(clock(0)); second.start(clock(0)); player.advance(clock(0), clock(.25)); second.advance(clock(0), clock(.25));
+    player.start(clock(0)); second.start(clock(0));
+    player.advance(clock(0), clock(.25, [fired(4, .25)])); second.advance(clock(0), clock(.25, [fired(4, .25)]));
     const owners = output.startVoice.mock.calls.map(row => row[1].owner); expect(new Set(owners).size).toBe(2);
     output.stopOwner.mockClear(); player.dispose(); player.dispose(); expect(output.stopOwner.mock.calls).toEqual([[owners[0]]]);
-    player.advance(clock(.25), clock(.75)); second.advance(clock(.25), clock(.75)); expect(output.startVoice).toHaveBeenCalledTimes(3);
+    player.advance(clock(.25), clock(.75, [fired(7, .75)])); second.advance(clock(.25), clock(.75, [fired(7, .75)])); expect(output.startVoice).toHaveBeenCalledTimes(3);
     preview.dispose(); preview.dispose(); expect(output.stopOwner.mock.calls).toEqual([[owners[0]], [owners[1]]]);
-    const late = preview.bindActor("late", asset); late.start(clock(0)); late.advance(clock(0), clock(1)); late.dispose();
+    const late = preview.bindActor("late", asset); late.start(clock(0)); late.advance(clock(0), clock(.75, [fired(4, .25), fired(7, .75)])); late.dispose();
     expect(output.startVoice).toHaveBeenCalledTimes(3); expect(preview.inspection()).toMatchObject({ disposed: true, enabled: false, activeOwners: 0 });
   });
 
-
   it("copies notify rows and dispatch receipts and never binds equipment by matching an asset id", () => {
     const source = { ...structuredClone(definition()), asset };
-    const { output, preview, player } = setup([source], Infinity, { notifyContext: () => terrainFootstepContext({ decoGrassCount: 4 }) }); select(preview);
+    const { output, preview, player } = setup([source], { notifyContext: () => terrainFootstepContext({ decoGrassCount: 4 }) }); select(preview);
     (source.events[0]!.notifyRow.banks.GrassRunSound as string[])[0] = "corrupt-after-admission";
-    player.start(clock(0)); player.advance(clock(0), clock(.25)); expect(output.startVoice.mock.calls[0]![0]).toBe("grass0");
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [fired(4, .25)])); expect(output.startVoice.mock.calls[0]![0]).toBe("grass0");
     const copy = { ...asset, manifest: { ...asset.manifest } }, equipment = preview.bindActor("equipment", copy);
-    equipment.start(clock(0)); equipment.advance(clock(0), clock(1)); expect(output.startVoice).toHaveBeenCalledTimes(1);
+    equipment.start(clock(0)); equipment.advance(clock(0), clock(.75, [fired(4, .25), fired(7, .75)])); expect(output.startVoice).toHaveBeenCalledTimes(1);
     const inspection = preview.inspection(); (inspection.recent[0]!.plays[0] as { name: string }).name = "Water";
     (inspection.recent[0]!.context as { base: string }).base = "none";
     expect(preview.inspection().recent[0]).toMatchObject({ branch: "grass", plays: [{ name: "grass0" }], context: { base: "TerrainInfo0" } });
@@ -246,9 +264,11 @@ describe("original-notify footstep timing", () => {
 
   it("uses one real NativeActor base clock across an armor bind, its restore and loop boundaries", async () => {
     const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
-    const body = await armorCharacterFixture(), shirt = await armorChestPartFixture("shirt");
+    const body = withFootstepNotifyEvents(await armorCharacterFixture(), [{ clip: nativeVisualClips.run, durationSeconds: 2, timeSeconds: .5, notify: "Fixture.Footstep0" },
+      { clip: nativeVisualClips.run, durationSeconds: 2, timeSeconds: 1.5, notify: "Fixture.Footstep1" }]);
+    const shirt = await armorChestPartFixture("shirt");
     const actor = await NativeActor.create(scene, body, unlistedActorMaterialPrograms, new AbortController().signal);
-    const { preview, player, output } = setup([definition([event(1, .5), event(2, 1.5)], { asset: body, clip: nativeVisualClips.run, durationSeconds: 2 })]);
+    const { preview, player, output } = setup([definition([event(0, .5), event(1, 1.5)], { asset: body, clip: nativeVisualClips.run, durationSeconds: 2 })]);
     try {
       select(preview); actor.play(nativeVisualClips.run, "loop"); player.start(actor.clock());
       let previous = actor.clock(); actor.update(.6); player.advance(previous, actor.clock()); expect(output.startVoice).toHaveBeenCalledTimes(1);
@@ -259,6 +279,19 @@ describe("original-notify footstep timing", () => {
       expect(output.startVoice).toHaveBeenCalledTimes(3);
       expect(preview.inspection().recent.map(row => row.occurrenceTimeSeconds)).toEqual([.5, 1.5, 2.5]);
       expect(new Set(output.startVoice.mock.calls.map(row => row[1].owner)).size).toBe(1);
+    } finally { player.dispose(); actor.dispose(); scene.dispose(); engine.dispose(); }
+  });
+
+  it("never plays a footstep at clip time 0 and plays the one at the clip end once per loop on a real NativeActor", async () => {
+    const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
+    const body = withFootstepNotifyEvents(await armorCharacterFixture(), [{ clip: nativeVisualClips.run, durationSeconds: 2, timeSeconds: 0, notify: "Fixture.Footstep0" },
+      { clip: nativeVisualClips.run, durationSeconds: 2, timeSeconds: 2, notify: "Fixture.Footstep1" }]);
+    const actor = await NativeActor.create(scene, body, unlistedActorMaterialPrograms, new AbortController().signal);
+    const { preview, player } = setup([definition([event(0, 0), event(1, 2)], { asset: body, clip: nativeVisualClips.run, durationSeconds: 2 })]);
+    try {
+      select(preview); actor.play(nativeVisualClips.run, "loop"); player.start(actor.clock());
+      for (const seconds of [.5, 1.5, .5, 1.5, .5]) { const previous = actor.clock(); actor.update(seconds); player.advance(previous, actor.clock()); }
+      expect(preview.inspection().recent.map(row => [row.ordinal, row.occurrenceTimeSeconds])).toEqual([[1, 2], [1, 4]]);
     } finally { player.dispose(); actor.dispose(); scene.dispose(); engine.dispose(); }
   });
 });

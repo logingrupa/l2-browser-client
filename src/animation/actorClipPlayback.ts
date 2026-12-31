@@ -1,5 +1,5 @@
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 
 export interface ActorClip {
   readonly name: string;

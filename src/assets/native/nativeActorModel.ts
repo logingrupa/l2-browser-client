@@ -5,7 +5,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Matrix } from "@babylonjs/core/Maths/math.vector";
 import type { Node } from "@babylonjs/core/node";
 import type { AssetPackage } from "../package/readAssetPackage";
-import type { NativeClipPlayback } from "../package/nativeClipPlayback";
+import type { NativeClipPlayback, NativeClipTiming } from "../package/nativeClipPlayback";
 import { instantiateNativeModel, leaseNativeModelTemplate, type NativeModelNodes } from "./nativeModelTemplates";
 import { loadNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./actorMaterialPrograms";
@@ -15,7 +15,7 @@ import { readMeshSectionKinds } from "./nativeSectionKinds";
 export interface NativeModel {
   readonly nodes: NativeModelNodes;
   readonly root: TransformNode;
-  readonly clips: ReadonlyMap<string, { index: number; duration: number }>;
+  readonly clips: ReadonlyMap<string, { index: number; timing: NativeClipTiming }>;
   readonly parts: ReadonlyMap<string, readonly AbstractMesh[]>;
   readonly slotMaterials: SkeletalSlotMaterialBinding;
   playback?: NativeClipPlayback;

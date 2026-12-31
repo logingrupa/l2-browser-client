@@ -7,6 +7,7 @@ import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfi
 import { resolveNativeCharacterBoneAnchor } from "../assets/native/nativeCharacterBoneAnchor";
 import { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import { resolveNativeSpecialAttackPreview } from "../assets/native/nativeSpecialAttackPreview";
+import { createMeleeHeldPawnEquipmentApplyQueue, type PawnEquipmentApplyQueue } from "../assets/native/pawnEquipmentApplyQueue";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActionCueCoverage } from "../audio/nativeActionCuePreview";
@@ -37,6 +38,7 @@ export interface LocalPlayerAnimationInputs {
 export interface LocalPlayerAnimation {
   readonly locomotion: PawnLocomotionAnimation;
   readonly meleeAttack: MeleeAttackAnimation;
+  readonly equipmentApply: PawnEquipmentApplyQueue;
   readonly footstepDefinitions: readonly NativeFootstepDefinition[];
   readonly locomotionClips: ReturnType<typeof resolveNativeLocomotionClips>;
   readonly specialAttackPreview: ReturnType<typeof resolveNativeSpecialAttackPreview>;
@@ -60,15 +62,16 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
   const rightHandBoneAnchor = resolveNativeCharacterBoneAnchor(playerProfile, fighter, "RightHandBone");
   const meleeAttack = createMeleeAttackAnimation({ families, appRand: inputs.appRand, weaponType: () => weaponAnimType.current(),
     animationRates: playerProfile.animationRates });
+  const equipmentApply = createMeleeHeldPawnEquipmentApplyQueue("user-pawn", meleeAttack);
   const profile: NativeCharacterProfile = { ...configuredPlayer, ...(specialAttackPreview.clip ? { specialAttackClip: specialAttackPreview.clip } : {}),
     boneAnchors: rightHandBoneAnchor.binding ? [{ id: casterRightHandAnchorId, sourceObject: rightHandBoneAnchor.binding.sourceObject,
-    boneName: rightHandBoneAnchor.binding.boneName }] : [], localPlayerAnimationOwners: { locomotion, meleeAttack } };
+    boneName: rightHandBoneAnchor.binding.boneName }] : [], localPlayerAnimationOwners: { locomotion, meleeAttack, equipmentApply } };
   return {
-    locomotion, meleeAttack, footstepDefinitions, locomotionClips, specialAttackPreview, rightHandBoneAnchor, profile,
+    locomotion, meleeAttack, equipmentApply, footstepDefinitions, locomotionClips, specialAttackPreview, rightHandBoneAnchor, profile,
     followServerInputs(adapter, initialSpawns, stopLocalMove, skillCast) {
       const releaseWeaponAnimType = followEntityEquippedWeaponAnimType(adapter, initialSpawns, localPlayerId, weaponAnimType);
       const releaseLocomotionInputs = followPawnLocomotionServerInputs(adapter, initialSpawns, localPlayerId, locomotion,
-        { stopMove: stopLocalMove, stopNativeAction: () => { meleeAttack.stopNativeAction(); skillCast.stopNativeAction(); } });
+        { stopMove: stopLocalMove, stopNativeAction: () => { meleeAttack.stopNativeAction(); skillCast.stopNativeAction(); equipmentApply.primeActionEnd(); } });
       const releaseAttackSpeedRate = followServedAttackSpeedRate(adapter, initialSpawns, localPlayerId, meleeAttack);
       const releaseCastSpeedRate = followServedCastSpeedRate(adapter, initialSpawns, localPlayerId, skillCast);
       return () => { releaseCastSpeedRate(); releaseAttackSpeedRate(); releaseLocomotionInputs(); releaseWeaponAnimType(); };

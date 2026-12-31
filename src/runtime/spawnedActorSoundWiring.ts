@@ -1,6 +1,6 @@
 import type { ActorClipListing } from "../animation/actorClipPlayback";
 import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import {
   actorSoundsCatalogKey, characterAttackVoiceCatalogKey, characterCatalogKey, npcCatalogKey, type NativeCatalogIndex,
@@ -13,7 +13,7 @@ import { nativePawnSoundLedger } from "../audio/nativePawnSounds";
 import {
   createSpawnedActorCombatSounds, type CombatActorBundle, type SpawnedActorCombatActor, type SpawnedActorCombatSoundsInspection,
 } from "../audio/spawnedActorCombatSounds";
-import { bindSpawnedActorSoundCues, loadSpawnedActorSounds, type SpawnedActorSoundCueBinding } from "../audio/spawnedActorSoundCues";
+import { bindSpawnedActorSoundCues, loadSpawnedActorSounds, type SpawnedActorBoundNotify, type SpawnedActorSoundCueBinding } from "../audio/spawnedActorSoundCues";
 import type { WorldAudioMixer, WorldAudioVector } from "../audio/WorldAudioMixer";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
@@ -222,19 +222,10 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     if (sounds) followAttackVoiceGroup(sounds, entity);
   };
 
-  const countingMixer = (sounds: EntityActorSounds): Pick<WorldAudioMixer, "register" | "release" | "play" | "stopOwner"> => ({
-    register: (key, bytes) => mixer.register(key, bytes),
-    release: key => mixer.release(key),
-    stopOwner: owner => mixer.stopOwner(owner),
-    play: (key, owner, offsetSeconds) => {
-      const receipt = mixer.play(key, owner, offsetSeconds);
-      const clip = options.clipClock(sounds.entityId)?.clip ?? "no clip";
-      const cue = sounds.binding?.coverage.bound.find(bound => bound.key === key && bound.clip === clip);
-      if (receipt) { sounds.played += 1; sounds.lastPlayed = { object: cue?.object ?? key, clip }; } else sounds.dropped += 1;
-      notify();
-      return receipt;
-    },
-  });
+  const countPlayedCue = (sounds: EntityActorSounds) => (cue: SpawnedActorBoundNotify, accepted: boolean) => {
+    if (accepted) { sounds.played += 1; sounds.lastPlayed = { object: cue.object, clip: cue.clip }; } else sounds.dropped += 1;
+    notify();
+  };
 
   const bindNotifyCues = (sounds: EntityActorSounds) => {
     const bundle = sounds.sounds.bundle;
@@ -245,8 +236,8 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     sounds.actionCueClips = [...actionCueClips];
     const binderClipEvents = clipEvents.filter(event => !actionCueClips.has(event.clip));
     try {
-      sounds.binding = bindSpawnedActorSoundCues({ entityId: sounds.entityId, clipEvents: binderClipEvents, bundle, mixer: countingMixer(sounds), pawnSounds,
-        clipClock: () => options.clipClock(sounds.entityId) });
+      sounds.binding = bindSpawnedActorSoundCues({ entityId: sounds.entityId, clipEvents: binderClipEvents, bundle, mixer, pawnSounds,
+        clipClock: () => options.clipClock(sounds.entityId), cuePlayed: countPlayedCue(sounds) });
     } catch (error) {
       sounds.sounds.reason = `${sounds.sounds.bundleId} could not bind: ${failureText(error, "the clip cues could not be bound")}`;
     }

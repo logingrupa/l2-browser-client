@@ -7,7 +7,8 @@ import type { WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worl
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { resolveNativeSpecialAttackPreview } from "../../src/assets/native/nativeSpecialAttackPreview";
 import type { NativeActionCueCoverage } from "../../src/audio/nativeActionCuePreview";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualTweenZeroOneShotSecondsAfterOneUpdate,
+  nativeVisualTweenZeroOneShotStartFrame } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
@@ -131,13 +132,14 @@ describe("native visual source-action selection and lifetime", () => {
     const keys = () => scene.animationGroups.map(group => group.targetedAnimations.map(channel => channel.animation.serialize()));
     const beforeKeys = keys();
     const action = { ...entity, animation: "attack", actionPreview: "special-attack" } as const;
+    const frameAfterHalfSecond = nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(.5) * nativeVisualFixtureFramesPerSecond;
     update(action, true); visual.animation.update(.5);
-    expect(visual.animation.playback).toMatchObject({ activeClip: specialAttackClip, looping: false, frame: 30 });
-    update(action); expect(visual.animation.playback?.frame).toBe(30);
+    expect(visual.animation.playback).toMatchObject({ activeClip: specialAttackClip, looping: false, frame: frameAfterHalfSecond });
+    update(action); expect(visual.animation.playback?.frame).toBe(frameAfterHalfSecond);
     visual.animation.update(2); visual.animation.update(0); expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
     update({ ...action, equipment: {} });
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
-    update(action, true); expect(visual.animation.playback).toMatchObject({ activeClip: specialAttackClip, frame: 0 });
+    update(action, true); expect(visual.animation.playback).toMatchObject({ activeClip: specialAttackClip, frame: nativeVisualTweenZeroOneShotStartFrame });
     update({ ...entity, animation: "attack" }, true); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: false });
     expect(keys()).toEqual(beforeKeys);
@@ -151,7 +153,7 @@ describe("native visual source-action selection and lifetime", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, looping: false });
     visual.animation.update(3); update(action); locomotion.revive(); visual.animation.update(0);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
-    update(action, true); expect(visual.animation.playback).toMatchObject({ activeClip: specialAttackClip, frame: 0 });
+    update(action, true); expect(visual.animation.playback).toMatchObject({ activeClip: specialAttackClip, frame: nativeVisualTweenZeroOneShotStartFrame });
     visual.dispose(); expect(visual.root.isDisposed()).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipListing } from "../../src/animation/actorClipPlayback";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
-import { nativeActorClockOf } from "./support/nativeActorClockFixture";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
+import { onceClipUpdatesToStoredPositions } from "./support/castClipClock";
 import { wireSkillCastAnimation } from "../../src/animation/skillCastAnimationWiring";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
 import { wireSkillCast } from "../../src/runtime/skillCastWiring";
@@ -41,19 +41,27 @@ describe("skill sound stages", () => {
         casterLocation: () => ({ x: 1, y: 2, z: 3 }), casterMeshClass: reviewedFighterMeshClass, listener: () => [1, 2, 3], nowSeconds: () => 0 },
     });
     const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
-    const showClip = (elapsedSeconds: number) => { clockState.clock = nativeActorClockOf("SpAtk01_1HS_MFighter", elapsedSeconds, 47 / 30); wiring.update(0); };
+    const updateCasterClipTo = onceClipUpdatesToStoredPositions();
+    const showClip = (elapsedSeconds: number) => {
+      clockState.clock = updateCasterClipTo(listing.clips[0]!, elapsedSeconds);
+      wiring.update(0);
+    };
     const passLastAniDues = () => {
       const schedule = wiring.animation.inspection().schedule;
       if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
       wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
+      wiring.update(frameSeconds);
     };
-    return { wiring, voices, listeners, play, emit, showClip, passLastAniDues };
+    const runFirstMagicProcessTick = () => { wiring.update(frameSeconds); };
+    return { wiring, voices, listeners, play, emit, showClip, passLastAniDues, runFirstMagicProcessTick };
   }
 
   it("plays the cast sound at cast start and the shot sound when the caster clip crosses AttackShot167 through the skill cast wiring", async () => {
-    const { wiring, voices, listeners, emit, showClip } = wireCastWithSounds(servedPowerStrikeMagicType);
+    const { wiring, voices, listeners, emit, showClip, runFirstMagicProcessTick } = wireCastWithSounds(servedPowerStrikeMagicType);
     emit(powerStrikeCast);
     await settle();
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
+    runFirstMagicProcessTick();
     expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
     showClip(servedAttackShot167Record.timeSeconds - .01);
     expect(voices).toHaveLength(1);
@@ -80,15 +88,16 @@ describe("skill sound stages", () => {
   });
 
   it("plays only the stage 1 sound for an untargeted MagicType 11 cast: its AttackShot keeps LastShotName, so no shot follows", async () => {
-    const { wiring, voices, play, emit, showClip, passLastAniDues } = wireCastWithSounds(11);
+    const { wiring, voices, play, emit, showClip, passLastAniDues, runFirstMagicProcessTick } = wireCastWithSounds(11);
     emit(untargetedPowerStrikeCast);
     await settle();
+    runFirstMagicProcessTick();
     showClip(servedAttackShot167Record.timeSeconds);
     showClip(47 / 30);
     passLastAniDues();
     expect(play).toHaveBeenCalledOnce();
     expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
     const schedule = wiring.animation.inspection().schedule;
-    expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind)).toEqual(["init", "ended"]);
+    expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind)).toEqual(["init", "slice", "ended"]);
   });
 });
