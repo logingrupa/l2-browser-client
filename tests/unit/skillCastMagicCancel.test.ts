@@ -271,6 +271,14 @@ function agentRowBundle(stageOneKey: string, stageTwoKey: string | null) {
       skillSoundCasterMeshTypeSelection("shot", 0, reviewedFighterMeshClass, rw6SoundKeys.shotVoice, liveVoiceNumeric)]]);
 }
 
+const fourStageOneMemberKeys = [0, 1, 2, 3].map(member => `native-combat:fixture-stage-1-member-${member}`);
+const stopSpellSoundKeptMemberThreeGap = "skill-sound-stop-spell-sound-stage-1-slots-beyond-3-unmapped:0x104eecbf:RW-9.4:kept-members-3";
+
+function fourMemberStageOneBundleWithRaceVoice() {
+  return skillSoundRowBundle([...fourStageOneMemberKeys.map((key, member) => skillSoundMemberSelection("cast", member, key, liveMemberNumeric)),
+    skillSoundCasterMeshTypeSelection("cast", 0, reviewedFighterMeshClass, rw6SoundKeys.element, liveVoiceNumeric)]);
+}
+
 function wireAgentSounds(bundle: ReturnType<typeof agentRowBundle>) {
   return wireSounds({ effectDispatchPath: () => agentDispatchPath, loadRowBundle: () => Promise.resolve({ bundle, reason: null }) });
 }
@@ -312,16 +320,17 @@ describe("skill sound StopSpellSound 0x104eec60 at a magic cancel (q5 replay 0x1
     expect(activeVoiceKeys(voices)).toEqual([rw6SoundKeys.element, rw6SoundKeys.windStrikeShot, rw6SoundKeys.shotVoice]);
   });
 
-  it("starts no stage 1 member but the race voice when the row bundle settles after the cancel, under the named wait gap", async () => {
+  it("starts only stage 1 members past slot 2 and the race voice when the row bundle settles after the cancel, under the named wait and slot gaps", async () => {
     const deferred = deferredRowBundleOutcome();
     const { sounds, voices, cast, stage } = wireSounds({ effectDispatchPath: () => agentDispatchPath, loadRowBundle: () => deferred.promise });
     cast();
     stage(initTransition);
     stage(magicCanceled);
     expect(sounds.inspection().lastCast?.gaps).toEqual([stopSpellSoundAwaitingRowBundleGap]);
-    deferred.resolve({ bundle: agentRowBundle(rw6SoundKeys.iceBoltCast, null), reason: null });
+    deferred.resolve({ bundle: fourMemberStageOneBundleWithRaceVoice(), reason: null });
     await settle();
-    expect(voices.map(voice => voice.key)).toEqual([rw6SoundKeys.element]);
+    expect(voices.map(voice => voice.key)).toEqual([fourStageOneMemberKeys[3], rw6SoundKeys.element]);
+    expect(sounds.inspection().lastCast?.gaps).toContain(stopSpellSoundKeptMemberThreeGap);
   });
 
   it("stops the stage 1 voice an earlier cast of the same skill still plays on the caster when the row bundle settles after the cancel", async () => {
@@ -340,14 +349,12 @@ describe("skill sound StopSpellSound 0x104eec60 at a magic cancel (q5 replay 0x1
   });
 
   it("stops only stage 1 members 0, 1 and 2 (cmp esi, 3) and keeps member 3 playing under the RW-9.4 slot gap", async () => {
-    const stageOneKeys = [0, 1, 2, 3].map(member => `native-combat:fixture-stage-1-member-${member}`);
-    const bundle = skillSoundRowBundle(stageOneKeys.map((key, member) => skillSoundMemberSelection("cast", member, key, liveMemberNumeric)));
-    const { sounds, voices, cast, stage } = wireAgentSounds(bundle);
+    const { sounds, voices, cast, stage } = wireAgentSounds(fourMemberStageOneBundleWithRaceVoice());
     cast();
     await settle();
     stage(initTransition);
     stage(magicCanceled);
-    expect(activeVoiceKeys(voices)).toEqual([stageOneKeys[3]]);
-    expect(sounds.inspection().lastCast?.gaps).toContain("skill-sound-stop-spell-sound-stage-1-slots-beyond-3-unmapped:0x104eecbf:RW-9.4:kept-members-3");
+    expect(activeVoiceKeys(voices)).toEqual([fourStageOneMemberKeys[3], rw6SoundKeys.element]);
+    expect(sounds.inspection().lastCast?.gaps).toContain(stopSpellSoundKeptMemberThreeGap);
   });
 });

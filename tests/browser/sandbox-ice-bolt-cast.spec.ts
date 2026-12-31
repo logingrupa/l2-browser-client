@@ -62,6 +62,15 @@ async function iceBoltCancelOutcome(page: Page) {
   }, skillSoundOwner);
 }
 
+async function warmUpIceBoltCastUntilItsSoundsEnd(page: Page, targetId: string) {
+  await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId }), targetId);
+  await transitionsOnceEnded(page);
+  await expect.poll(async () => {
+    const warmedUp = await iceBoltCancelOutcome(page);
+    return warmedUp.soundStatus !== "loading" && warmedUp.skillSoundVoiceKeys.length === 0;
+  }, { timeout: sandboxCastNoteTimeout }).toBe(true);
+}
+
 async function runFramesForAnimationSeconds(page: Page, animationSeconds: number) {
   await page.evaluate(({ animationSeconds, frameSecondsCap, millisecondsPerSecond }) => new Promise<void>(resolve => {
     let ranSeconds = 0, previousFrameMilliseconds: number | null = null;
@@ -192,7 +201,7 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
     });
   }
 
-  test("cancels Ice Bolt held in CastMid at 1.503 s through MagicCancel: the cast ends as magic-cancel with no CastEnd slice or shot, Wait_Hand_MFighter takes channel 0 before CastEnd's due, el_ice_bolt_ca ends as magic-cancel, ice_bolt_cast stops and the race voice plays on (rea-deliveries/20261230-cast-stop-rw6 cases.json Ice Bolt cancel at 1500 ms) at 1440 x 900", async ({ browser }) => {
+  test("after one warm-up cast whose sounds end, cancels Ice Bolt held in CastMid at 1.503 s through MagicCancel: the cast ends as magic-cancel with no CastEnd slice or shot, Wait_Hand_MFighter takes channel 0 before CastEnd's due, el_ice_bolt_ca ends as magic-cancel, ice_bolt_cast stops and the race voice plays on (rea-deliveries/20261230-cast-stop-rw6 cases.json Ice Bolt cancel at 1500 ms) at 1440 x 900", async ({ browser }) => {
     test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
     await withContext(browser, { viewport: desktopViewport }, async page => {
       const pageErrors = await openSandboxTab(page);
@@ -201,7 +210,9 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
       if (castWaitsOnUnservedFlyingTime(servedAgent)) {
         throw new Error(`${skillCastAgentFlyingTimeUnservedGap}: the store serves no Ice Bolt FlyingTime, so the cast cannot be held in CastMid to cancel it`);
       }
-      await holdIceBoltAtCastSeconds(page, await servedGreaterMusverenEntityId(page), rw6IceBoltCancelCastSeconds);
+      const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
+      await warmUpIceBoltCastUntilItsSoundsEnd(page, greaterMusverenEntityId);
+      await holdIceBoltAtCastSeconds(page, greaterMusverenEntityId, rw6IceBoltCancelCastSeconds);
       const held = await iceBoltCancelOutcome(page);
       expect(held.transitions).toEqual(["init"]);
       expect(held.activeClip).toBe(servedBareHandedSliceClips[0]);
@@ -226,7 +237,7 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
           expect(held.skillSoundVoiceKeys).toContain(stoppedMember.key);
           expect(canceled.skillSoundVoiceKeys).not.toContain(stoppedMember.key);
           const raceVoice = held.raceVoice;
-          if (raceVoice?.status !== "played" || raceVoice.voiceId === null) throw new Error(`M_HFighter_Element did not start: ${JSON.stringify(raceVoice)}`);
+          if (raceVoice?.status !== "played" || raceVoice.voiceId === null) throw new Error(`M_HFighter_Element did not start: ${held.lastDropReason ?? "no drop"} ${JSON.stringify(raceVoice)}`);
           expect(held.skillSoundVoiceKeys).toContain(raceVoice.key);
           expect(canceled.skillSoundVoiceKeys).toContain(raceVoice.key);
         } else expect(canceled.soundStatus).toBe("gap");

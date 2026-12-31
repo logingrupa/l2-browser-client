@@ -295,7 +295,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   };
 
   const playableMembersOf = (cast: CastSound, fired: FiredStage): readonly StageMember[] => cast.sounds.members.filter(member => member.stage === fired.stage
-    && !(cast.stageOneCasterMembersStopped && fired.stage === 1 && fired.nativeActor === "caster"));
+    && !(cast.stageOneCasterMembersStopped && fired.stage === 1 && fired.nativeActor === "caster" && member.member < stopSpellSoundSlotCount));
 
   const stopStageOneSlotSoundsOnCaster = (cast: CastSound) => {
     const stageOneMembers = cast.sounds.members.filter(member => member.stage === 1);
