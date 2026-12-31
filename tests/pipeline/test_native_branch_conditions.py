@@ -64,6 +64,32 @@ class BranchConditionWalkTests(unittest.TestCase):
         self.assertEqual(predicates_of_routes(walk(code, 0x1b)),
                          [[(kind, True), (attacker, False), (action, True)], [(kind, True), (attacker, True)]])
 
+    def test_a_compare_of_two_registers_is_one_predicate_whichever_register_comes_first(self):
+        same_branch = '3bc1' '7470' '3bc8' '7470'
+        self.assertEqual(predicates(walk(same_branch, 0x08)), [('eax-set-before-replay == ecx-set-before-replay', False)])
+        self.assertEqual(walk(same_branch, 0x08)[0][0]['jumpSites'], ['0x10002002', '0x10002006'])
+        with self.assertRaisesRegex(BranchConditionError, '^no decoded path leads from 0x10002000 to 0x10002008$'):
+            walk('3bc1' '7470' '3bc8' '7570', 0x08)
+
+    def test_a_compare_of_a_register_with_itself_always_holds_and_serves_only_the_equal_branch(self):
+        immediate_compared_with_itself = 'b901000000' '3bc9' '7402' 'eb7f'
+        self.assertEqual(predicates_of_routes(walk(immediate_compared_with_itself + '90', 0x0b)), [[]])
+        with self.assertRaisesRegex(BranchConditionError, '^no decoded path leads from 0x10002000 to 0x10002009$'):
+            walk(immediate_compared_with_itself, 0x09)
+        self.assertEqual(predicates_of_routes(walk('3bd2' '7402' 'eb7f' '90', 0x06)), [[]])
+
+    def test_a_compare_of_two_different_immediates_never_holds_and_serves_only_the_unequal_branch(self):
+        different_immediates = 'b801000000' 'b902000000' '3bc1' '7402' 'eb7f'
+        self.assertEqual(predicates_of_routes(walk(different_immediates, 0x0e)), [[]])
+        with self.assertRaisesRegex(BranchConditionError, '^no decoded path leads from 0x10002000 to 0x10002010$'):
+            walk(different_immediates + '90', 0x10)
+
+    def test_a_bit_test_of_an_immediate_is_decided_by_the_immediate(self):
+        bit_set = 'b905000000' 'f6c104' '7402' 'eb7f'
+        self.assertEqual(predicates_of_routes(walk(bit_set, 0x0a)), [[]])
+        with self.assertRaisesRegex(BranchConditionError, '^no decoded path leads from 0x10002000 to 0x1000200c$'):
+            walk(bit_set + '90', 0x0c)
+
     def test_a_compare_of_a_masked_flag_and_a_memory_read_through_an_immediate_are_refused(self):
         with self.assertRaisesRegex(BranchConditionError, '0x10002006 compares eax, which holds a shifted or masked flag value'):
             walk('c1e802' '83e001' '3bc1' '7400', 0x0a)

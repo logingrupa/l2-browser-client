@@ -21,7 +21,8 @@ from ue2_package_fixture import compact, package_bytes
 
 CONVERSION_CLIENT_ROOT = Path('E:/Lineage2-client')
 REA_ATTACK_FRAMES_PATH = ROOT / 'tests/fixtures/attack-projectile-rw10b/attack-frames.json'
-REA_ATTACK_FRAMES_MANIFEST_SHA256 = '4f9a50ce83deaf148b297e2b90d50b4b759be2a2391579774bbf6f1d560cf10d'
+REA_DELIVERY_MANIFEST_PATH = ROOT / 'tests/fixtures/attack-projectile-rw10b/manifest.json'
+REA_ATTACK_FRAMES_MANIFEST_SHA256 ='4f9a50ce83deaf148b297e2b90d50b4b759be2a2391579774bbf6f1d560cf10d'
 LINEAGE_EXTENSION_LICENSEE_VERSION = 28
 RATE_ENDED_LICENSEE_VERSION = 0
 RW14_LICENSEE_EVIDENCE = {0: TRACK_LAYOUT_RW14_LICENSEE_0_EVIDENCE, 31: TRACK_LAYOUT_RW14_LICENSEE_31_EVIDENCE}
@@ -170,6 +171,11 @@ class SyntheticSequenceAttackEffFrameTests(unittest.TestCase):
         self.assertEqual(report['attackEffFrameSource'], ATTACK_EFF_FRAME_EVIDENCE)
         self.assertEqual(report['attackEffFrameSource']['licenseeVersionDeliverySha256'],
                          '54e82d2dc58c7e7c4492680216ae1f099c6069b8eeea813fd3688a0361a3805f')
+
+    def test_the_licensee_version_answer_cites_the_rw10b_delivery_manifest_that_lists_it(self):
+        manifest_bytes = REA_DELIVERY_MANIFEST_PATH.read_bytes()
+        self.assertEqual(ATTACK_EFF_FRAME_EVIDENCE['licenseeVersionManifestSha256'], hashlib.sha256(manifest_bytes).hexdigest())
+        self.assertEqual(json.loads(manifest_bytes)['files']['q0.json'], ATTACK_EFF_FRAME_EVIDENCE['licenseeVersionDeliverySha256'])
 
     def test_a_licensee_version_0_sequence_serves_the_values_absent_not_zero(self):
         package, item = synthetic_animation_package(SYNTHETIC_SEQUENCES, RATE_ENDED_LICENSEE_VERSION)

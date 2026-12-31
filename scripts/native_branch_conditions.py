@@ -11,6 +11,7 @@ FLAG_SETTING_KINDS = frozenset({'compare-memory-immediate', 'compare-registers',
 FLAG_NEUTRAL_KINDS = frozenset({'load-register', 'load-register-immediate', 'copy-register', 'store-register', 'fpu-literal-load',
                                 'fpu-store-and-pop', 'jump', 'conditional-jump'})
 SET_BEFORE_REPLAY_SUFFIX = '-set-before-replay'
+MEMORY_VALUE_ORDER, REGISTER_AT_START_ORDER, IMMEDIATE_VALUE_ORDER = range(3)
 
 
 class BranchConditionError(ValueError):
@@ -27,6 +28,9 @@ class RegisterAtStart:
     def address_base_text(self):
         return self.name
 
+    def order_key(self):
+        return REGISTER_AT_START_ORDER, self.text(), 0
+
 
 @dataclass(frozen=True)
 class MemoryValue:
@@ -41,6 +45,9 @@ class MemoryValue:
     def address_base_text(self):
         return self.text()
 
+    def order_key(self):
+        return MEMORY_VALUE_ORDER, self.text(), self.load_site
+
 
 @dataclass(frozen=True)
 class ImmediateValue:
@@ -48,6 +55,9 @@ class ImmediateValue:
 
     def text(self):
         return str(self.value)
+
+    def order_key(self):
+        return IMMEDIATE_VALUE_ORDER, self.text(), 0
 
 
 @dataclass(frozen=True)
@@ -77,6 +87,13 @@ class EqualsPredicate:
     def holds_when_zero(self):
         return True
 
+    def constant_holds(self):
+        if self.operand == self.compared:
+            return True
+        if isinstance(self.operand, ImmediateValue) and isinstance(self.compared, ImmediateValue):
+            return False
+        return None
+
 
 @dataclass(frozen=True)
 class BitPredicate:
@@ -88,6 +105,16 @@ class BitPredicate:
 
     def holds_when_zero(self):
         return False
+
+    def constant_holds(self):
+        if isinstance(self.operand, ImmediateValue):
+            return self.operand.value & self.bit != 0
+        return None
+
+
+def equals_predicate(first, second):
+    operand, compared = sorted((first, second), key=lambda value: value.order_key())
+    return EqualsPredicate(operand, compared)
 
 
 def is_single_bit(mask):
@@ -126,10 +153,10 @@ def register_effect(instruction, registers):
 
 def flag_predicate(instruction, registers):
     if instruction.kind == 'compare-memory-immediate':
-        return EqualsPredicate(memory_value(registers, instruction), ImmediateValue(instruction.immediate))
+        return equals_predicate(memory_value(registers, instruction), ImmediateValue(instruction.immediate))
     if instruction.kind == 'compare-registers':
-        return EqualsPredicate(compared_register_value(registers, instruction, instruction.register),
-                               compared_register_value(registers, instruction, instruction.source_register))
+        return equals_predicate(compared_register_value(registers, instruction, instruction.register),
+                                compared_register_value(registers, instruction, instruction.source_register))
     if instruction.kind == 'test-low-byte-immediate':
         if not is_single_bit(instruction.immediate):
             raise BranchConditionError(f'{hex_address(instruction.va)} tests the mask 0x{instruction.immediate:x}, not one bit')
@@ -167,9 +194,12 @@ def following_states(instruction, state):
         raise BranchConditionError(f'{hex_address(instruction.va)} branches on flags no decoded compare or test set')
     zero_when_taken = instruction.condition == 'equal'
     branches = ((instruction.target, zero_when_taken), (instruction.next_va, not zero_when_taken))
+    branch_holds = tuple((va, predicate.holds_when_zero() == zero_flag) for va, zero_flag in branches)
+    constant = predicate.constant_holds()
+    if constant is not None:
+        return tuple(WalkState(va, registers, predicate, state.conditions, steps) for va, holds in branch_holds if holds == constant)
     return tuple(WalkState(va, registers, predicate, state.conditions + ((predicate, holds, instruction.va),), steps)
-                 for va, holds in ((va, predicate.holds_when_zero() == zero_flag) for va, zero_flag in branches)
-                 if not contradicts_path(state.conditions, predicate, holds))
+                 for va, holds in branch_holds if not contradicts_path(state.conditions, predicate, holds))
 
 
 def contradicts_path(conditions, predicate, holds):
