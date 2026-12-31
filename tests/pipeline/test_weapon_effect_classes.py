@@ -36,6 +36,11 @@ class WeaponEffectClassListTests(unittest.TestCase):
         rows = [weapon_row(9002, 'Fixture.MeshlessThrow', ''), weapon_row(9001, 'Fixture.MeshlessThrow', '')]
         self.assertEqual(weapon_effect_classes(weapongrp_table(rows)), {'Fixture.MeshlessThrow': [9001, 9002]})
 
+    def test_two_spellings_of_one_class_group_into_one_class_under_the_spelling_of_its_first_row(self):
+        rows = [weapon_row(9002, 'FIXTURE.MeshlessThrow', ''), weapon_row(9001, 'Fixture.MeshlessThrow', ''),
+                weapon_row(9003, 'fixture.meshlessthrow', '')]
+        self.assertEqual(weapon_effect_classes(weapongrp_table(rows)), {'FIXTURE.MeshlessThrow': [9001, 9002, 9003]})
+
     def test_an_unqualified_effect_reference_is_refused(self):
         for effect in ('e_u034_p', 'LineageEffect.', 'LineageEffect e_u034_p'):
             with self.subTest(effect=effect), self.assertRaisesRegex(WeaponEffectClassError, 'names the unqualified effect class'):
@@ -43,6 +48,11 @@ class WeaponEffectClassListTests(unittest.TestCase):
 
     def test_a_class_named_on_a_mesh_row_and_on_a_mesh_less_row_is_refused(self):
         rows = [weapon_row(9001, 'Fixture.MixedThrow', ''), weapon_row(9002, 'Fixture.MixedThrow', 'Fixture.mesh_m00_wp')]
+        with self.assertRaisesRegex(WeaponEffectClassError, r"\['Fixture.MixedThrow'\] on rows with a mesh and on rows without one"):
+            weapon_effect_classes(weapongrp_table(rows))
+
+    def test_a_mesh_row_and_a_mesh_less_row_naming_one_class_in_two_spellings_are_refused_under_the_first_spelling(self):
+        rows = [weapon_row(9001, 'Fixture.MixedThrow', ''), weapon_row(9002, 'fixture.MIXEDTHROW', 'Fixture.mesh_m00_wp')]
         with self.assertRaisesRegex(WeaponEffectClassError, r"\['Fixture.MixedThrow'\] on rows with a mesh and on rows without one"):
             weapon_effect_classes(weapongrp_table(rows))
 

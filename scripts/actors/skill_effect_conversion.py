@@ -212,6 +212,12 @@ class SkillEffectConversionRun:
                   'level': representative['level']}
         return self.migrated_bundle_outcome(recipe, visual_root, lambda root: skill_root_class_closure(self.packages, root), step_directory)
 
+    def refused_bundle_outcome(self, error, step_directory):
+        message = str(error)
+        if DEFAULT_READER_CLASS_LIMIT_MESSAGE in message:
+            return self.gap_outcome(f'{EFFECT_BUNDLE_CLASS_LIMIT_REASON_PREFIX}{MAX_CLASSES + 1}')
+        return self.gap_outcome(CONVERTER_REFUSED_REASON_PREFIX + path_free_reason(message, self.client_access.root, step_directory))
+
     def migrated_bundle_outcome(self, recipe, closure_item, closure_of, step_directory):
         try:
             limit_reason = class_limit_reason(closure_item, closure_of)
@@ -222,10 +228,7 @@ class SkillEffectConversionRun:
             manifest_sha256 = stage_effect_bundle(self.project_root, step_directory / SOURCE_BUNDLE_FOLDER,
                                                   step_directory / STAGED_EFFECTS_FOLDER)
         except (FormatError, SkillEffectConversionError) as error:
-            message = str(error)
-            if DEFAULT_READER_CLASS_LIMIT_MESSAGE in message:
-                return self.gap_outcome(f'{EFFECT_BUNDLE_CLASS_LIMIT_REASON_PREFIX}{MAX_CLASSES + 1}')
-            return self.gap_outcome(CONVERTER_REFUSED_REASON_PREFIX + path_free_reason(message, self.client_access.root, step_directory))
+            return self.refused_bundle_outcome(error, step_directory)
         manifest = read_staged_manifest(step_directory, manifest_sha256)
         return {'status': CONVERTED_ROOT_STATUS, 'reason': None, 'emitterClasses': staged_emitter_classes(manifest),
                 'manifestSha256': manifest_sha256}
