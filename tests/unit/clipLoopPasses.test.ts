@@ -9,6 +9,7 @@ import { createNativeClipPlayback } from "../../src/assets/package/nativeClipPla
 import { nativeSoundEventsBetween } from "../../src/assets/package/nativeEventAudio";
 import { createClipCueCursor } from "../../src/audio/clipCueCursor";
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import { otherNotifiesAt } from "./support/nativeClipNotifyFixture";
 
 const frameCount = 20, framesPerSecond = 30, loopSeconds = frameCount / framesPerSecond, passCount = 59, clip = "Fixture_Loop";
 
@@ -20,7 +21,7 @@ function loopUpdatesStoppingOnNotify(notifyPosition: number): readonly LoopUpdat
     const animation = new Animation("Position", "position", framesPerSecond, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: frameCount - 1, value: Vector3.One() }]);
     group.addTargetedAnimation(animation, { position: Vector3.Zero() });
-    const playback = createNativeClipPlayback(group, { durationSeconds: loopSeconds, frameCount }, "loop", 0, [notifyPosition]);
+    const playback = createNativeClipPlayback(group, { durationSeconds: loopSeconds, frameCount }, "loop", 0, otherNotifiesAt([notifyPosition]));
     const clock = (): NativeActorClock => ({ clip, mode: "loop", elapsedSeconds: playback.elapsedSeconds, notifyElapsedSeconds: playback.notifyElapsedSeconds,
       durationSeconds: loopSeconds, playing: playback.playing, completed: playback.completed });
     playback.play(); playback.advance(notifyPosition * loopSeconds * 2);

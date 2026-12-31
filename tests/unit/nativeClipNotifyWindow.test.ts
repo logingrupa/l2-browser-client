@@ -7,6 +7,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { createNativeClipPlayback, nativeClipNotifyStepSource, type NativeClipPlayback, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { createClipCueCursor } from "../../src/audio/clipCueCursor";
+import { otherNotifiesAt } from "./support/nativeClipNotifyFixture";
 
 const clipName = "Synthetic_Once";
 const sixtyFramesPerSecondStepSeconds = 1 / 60;
@@ -17,7 +18,7 @@ function withOnceClip(timing: NativeClipTiming, tweenSeconds: number, notifyNorm
     const animation = new Animation("Position", "position", 1, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount), value: Vector3.One() }]);
     group.addTargetedAnimation(animation, { position: Vector3.Zero() });
-    body(createNativeClipPlayback(group, timing, "once", tweenSeconds, notifyNormalizedTimes));
+    body(createNativeClipPlayback(group, timing, "once", tweenSeconds, otherNotifiesAt(notifyNormalizedTimes)));
   } finally { scene.dispose(); engine.dispose(); }
 }
 

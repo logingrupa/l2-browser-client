@@ -8,6 +8,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { createNativeClipPlayback, type NativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
 import { createClipCueCursor } from "../../src/audio/clipCueCursor";
+import { otherNotifiesAt } from "./support/nativeClipNotifyFixture";
 
 const rw17bManifestSha256 = "e166455c1170959f68a275048045711220643b8623c22388d9c050ecb3073af2";
 const rw17bSource = "rea-deliveries/20261231-skeletal-layout-rw17b manifest e166455c, q3.json 68f12a5b, q5.json 2f3d90ad";
@@ -42,7 +43,7 @@ function withNotifiedOneShot(endCase: NotifyEndCase, body: (playback: NativeClip
     const animation = new Animation("Position", "position", framesPerSecond, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: frameCount - 1, value: Vector3.One() }]);
     group.addTargetedAnimation(animation, { position: Vector3.Zero() });
-    body(createNativeClipPlayback(group, { durationSeconds, frameCount }, "once", 0, endCase.notifyTimesUsed), durationSeconds);
+    body(createNativeClipPlayback(group, { durationSeconds, frameCount }, "once", 0, otherNotifiesAt(endCase.notifyTimesUsed)), durationSeconds);
   } finally { scene.dispose(); engine.dispose(); }
 }
 

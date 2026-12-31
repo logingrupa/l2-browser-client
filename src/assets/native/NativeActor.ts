@@ -14,7 +14,7 @@ import { resolveSkinnedActorLightingProfile } from "../../scene/world/lighting/s
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
 import { worldPositionToSource } from "../../world/sourceFrame";
 import { sourcePacedClipPlay, type ActorClipPacing } from "../../animation/actorClipPlayback";
-import { notifyNormalizedTimesOfClip, parseActorClipEvents, type ActorClipEvent } from "./actorClipEvents";
+import { nativeClipNotifiesOfClip, parseActorClipEvents, type ActorClipEvent } from "./actorClipEvents";
 
 export interface NativeActorClock {
   readonly clip: string | null;
@@ -147,7 +147,7 @@ export class NativeActor {
     const base = this.base, clip = base.clips.get(name);
     if (!clip) throw new Error(`Native part has no exact clip ${name}.`);
     base.playback?.pause();
-    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.timing, mode, tweenSeconds, notifyNormalizedTimesOfClip(this.clipEvents, name));
+    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.timing, mode, tweenSeconds, nativeClipNotifiesOfClip(this.clipEvents, name));
     base.playback.play();
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ActorClipEventsError, notifyNormalizedTimesOfClip, parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
+import { ActorClipEventsError, nativeClipNotifiesOfClip, parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 
 function sourceEvent(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return { animationSet: "Fixture.FixtureAnimations", clip: "Fixture_Clip", timeSeconds: .5, normalizedTime: .25, type: "FixtureNotifyClass",
@@ -35,11 +35,13 @@ describe("actor clip events parsed from asset.json", () => {
     expect(event?.properties).toEqual({ Volume: [1] });
   });
 
-  it("lists the normalized notify times of one clip in its source list order, the order UpdateAnimation walks on the normalized position (RW-17b q3, q5)", () => {
+  it("lists the notifies of one clip in its source list order, the order UpdateAnimation walks, with the AttackShot and BoneScale roles its hit list filter reads (RW-17b q3, q5)", () => {
     const events = parseActorClipEvents([sourceEvent({ normalizedTime: .45, timeSeconds: .9 }), sourceEvent({ clip: "Fixture_Other", normalizedTime: .05, timeSeconds: .1 }),
-      sourceEvent({ normalizedTime: .15, timeSeconds: .3 }), sourceEvent({ type: "unresolved-native-notify", object: null, normalizedTime: .15, timeSeconds: .3 })]);
-    expect(notifyNormalizedTimesOfClip(events, "Fixture_Clip")).toEqual([.45, .15, .15]);
-    expect(notifyNormalizedTimesOfClip(events, "Fixture_Missing")).toEqual([]);
+      sourceEvent({ normalizedTime: .15, timeSeconds: .3, type: "AnimNotify_AttackShot" }), sourceEvent({ type: "unresolved-native-notify", object: null, normalizedTime: .15, timeSeconds: .3 }),
+      sourceEvent({ normalizedTime: .2, timeSeconds: .4, type: "AnimNotify_BoneScale" })]);
+    expect(nativeClipNotifiesOfClip(events, "Fixture_Clip")).toEqual([{ normalizedTime: .45, hitListRole: "other" }, { normalizedTime: .15, hitListRole: "attack-shot" },
+      { normalizedTime: .15, hitListRole: "other" }, { normalizedTime: .2, hitListRole: "bone-scale" }]);
+    expect(nativeClipNotifiesOfClip(events, "Fixture_Missing")).toEqual([]);
   });
 
   it("returns an empty list when the asset has no animationEvents", () => {

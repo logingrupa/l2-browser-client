@@ -1,6 +1,7 @@
 import type { ActorClipEvent } from "./actorClipEvents";
 
 export const attackShotNotifyType = "AnimNotify_AttackShot";
+export const boneScaleNotifyType = "AnimNotify_BoneScale";
 export type AttackNotifyType = "AnimNotify_AttackVoice" | "AnimNotify_AttackItem" | typeof attackShotNotifyType;
 
 const attackNotifyTypes: ReadonlySet<string> = new Set<AttackNotifyType>(["AnimNotify_AttackVoice", "AnimNotify_AttackItem", attackShotNotifyType]);

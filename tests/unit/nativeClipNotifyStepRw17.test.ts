@@ -8,6 +8,7 @@ import { createNativeClipPlayback, nativeClipNotifyStepSource, type NativeClipPl
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { createClipCueCursor } from "../../src/audio/clipCueCursor";
 import { castGaps, castSlicePlans, clipSecondsOfSequence, exactTicksOfCase, sequenceOfPlan, type ExactCastTick } from "./support/rw17CastSliceFixture";
+import { otherNotifiesAt } from "./support/nativeClipNotifyFixture";
 
 const clipName = "Synthetic_Notified";
 
@@ -17,7 +18,7 @@ function withClip(timing: NativeClipTiming, mode: "loop" | "once", notifyNormali
     const animation = new Animation("Position", "position", 1, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount), value: Vector3.One() }]);
     group.addTargetedAnimation(animation, { position: Vector3.Zero() });
-    body(createNativeClipPlayback(group, timing, mode, 0, notifyNormalizedTimes));
+    body(createNativeClipPlayback(group, timing, mode, 0, otherNotifiesAt(notifyNormalizedTimes)));
   } finally { scene.dispose(); engine.dispose(); }
 }
 
