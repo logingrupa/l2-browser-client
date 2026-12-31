@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Quaternion } from "@babylonjs/core/Maths/math.vector";
-import { blendNativeRotationToRef, nativeOrderRotationDot, nativeTrackSamplerSource } from "../../src/assets/package/nativeRotationBlend";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { blendNativeRotationToRef, nativeOrderRotationDot, nativeTrackSamplerSource, nativeWrapRotationTarget } from "../../src/assets/package/nativeRotationBlend";
 import { rw14CaseTracks as caseTracks, withCaseTrack, type CaseTrack } from "./support/rw14CaseTrackPlayback";
 
 const tolerance = caseTracks.source.tolerance;
@@ -9,20 +9,32 @@ function largestComponentError(actual: readonly number[], expected: readonly num
   return Math.max(...actual.map((value, index) => Math.abs(value - expected[index]!)));
 }
 
-function largestRotationError(actual: readonly number[], expected: readonly number[]): number {
-  return Math.min(largestComponentError(actual, expected), largestComponentError(actual, expected.map(value => -value)));
+const quaternionOf = ([x, y, z, w]: readonly number[]) => new Quaternion(x, y, z, w);
+const vectorOf = ([x, y, z]: readonly number[]) => new Vector3(x, y, z);
+
+function wrapStepSampleAtTrackTime(track: CaseTrack): { rotation: number[]; translation: number[] } {
+  const lastRotation = quaternionOf(track.rotations.at(-1)!), firstRotation = quaternionOf(track.rotations[0]!);
+  const rotation = blendNativeRotationToRef(lastRotation, nativeWrapRotationTarget(lastRotation, firstRotation), 1, new Quaternion());
+  const lastTranslation = vectorOf(track.translations.at(-1)!), translation = Vector3.Lerp(lastTranslation, vectorOf(track.translations[0]!), 1);
+  return { rotation: rotation.asArray(), translation: translation.asArray() };
 }
 
 describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
-  it("replays all 54 client sampler results within the RW-14 tolerance", () => {
+  it("replays all 54 client sampler results within the RW-14 tolerance, the rotation sign included, and samples TrackTime through the wrap step from the last key", () => {
     expect(caseTracks.cases).toHaveLength(54);
     const tracks = new Map(caseTracks.tracks.map(track => [track.key, track]));
     const failures: string[] = [];
     for (const samplerCase of caseTracks.cases) {
       const track = tracks.get(samplerCase.track)!;
+      if (samplerCase.time === track.trackTime) {
+        const sample = wrapStepSampleAtTrackTime(track);
+        const rotationError = largestComponentError(sample.rotation, samplerCase.rotation), translationError = largestComponentError(sample.translation, samplerCase.translation);
+        if (rotationError > tolerance || translationError > tolerance) failures.push(`${samplerCase.track} at TrackTime ${samplerCase.time}: ${rotationError}, ${translationError}`);
+        continue;
+      }
       withCaseTrack(track, "loop", (playback, target) => {
         playback.seek(samplerCase.time / track.rate);
-        const rotationError = largestRotationError(target.rotationQuaternion.asArray(), samplerCase.rotation);
+        const rotationError = largestComponentError(target.rotationQuaternion.asArray(), samplerCase.rotation);
         const translationError = largestComponentError(target.position.asArray(), samplerCase.translation);
         if (rotationError > tolerance || translationError > tolerance) failures.push(`${samplerCase.track} at ${samplerCase.time}: ${rotationError}, ${translationError}`);
       });
@@ -37,7 +49,7 @@ describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
     const blended = blendNativeRotationToRef(from!, to!, .5, new Quaternion());
     expect(blended.equalsWithEpsilon(from!, 1e-9)).toBe(false);
     const client = caseTracks.cases.find(row => row.track === track.key && row.time === 50.5)!;
-    expect(largestRotationError(blended.asArray(), client.rotation)).toBeLessThanOrEqual(tolerance);
+    expect(largestComponentError(blended.asArray(), client.rotation)).toBeLessThanOrEqual(tolerance);
   });
 
   it("holds key i when the float32 dot is above the hold threshold, as at Solina_brother Wait track 0 time 0.25", () => {
