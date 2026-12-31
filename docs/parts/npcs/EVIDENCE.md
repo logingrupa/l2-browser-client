@@ -166,17 +166,16 @@ The npcname path is the single language file the decoder resolves; 02-22 and 02-
 
 ### Package headers
 
-The census lists 47 packages (`packages` in the committed census, with version, licensee, wrapper and both gates). Since 02-73 every texture gate is accepted. Since RW-17 (manifest 6566b809) the skeletal gate also accepts `animations/LineageAccessory.ukx`, `animations/LineageMonsters3.ukx` (123/31) and `animations/improved_model_npc_01.ukx` (123/0); the committed census refuses them until its rewrite moves 1,097 units (1,081 at 31, 16 at 0) to convertible. LODs without LineageWedges use SkinningData (RW17-2); 28/30 keep the exporter path. Named: `rw17-lineagewedges-weight-differences` (18 vertex uses outside LOD0).
+The census lists 47 packages (`packages` in the committed census, with version, licensee, wrapper and both gates). Since 02-73 every texture gate is accepted. Since RW-17 (manifest 6566b809) the skeletal gate also accepts `animations/LineageAccessory.ukx`, `animations/LineageMonsters3.ukx` (123/31) and `animations/improved_model_npc_01.ukx` (123/0); the census rewrite (d4f91de7) moved their 1,097 units (1,003 armor meshes and 78 NPC models at 31, 16 NPC models at 0) to convertible, with the 6 arrow etcitem meshes: 7,743 convertible, 1 gap. LODs without LineageWedges use SkinningData (RW17-2); 28/30 keep the exporter path. Named: `rw17-lineagewedges-weight-differences` (18 vertex uses outside LOD0).
 
 ### Units by kind
 
 | Unit kind | Convertible | Gap | Gap reasons |
 |---|---|---|---|
-| armor-mesh | 3685 | 1003 | `skeletal-licensee-unsupported:123/31` |
-| chargrp-hair | 0 | 15 | `hair-layout-undecoded` |
-| chargrp-helmet | 0 | 15 | `helmet-layout-undecoded` |
+| armor-mesh | 4688 | 0 | |
 | chargrp-row | 14 | 1 | `no-mesh-in-row` |
-| npc-model | 539 | 94 | `skeletal-licensee-unsupported:123/0` 16, `123/31` 78 |
+| etcitem-mesh | 6 | 0 | |
+| npc-model | 633 | 0 | |
 | skill-dispatch-class | 236 | 0 | |
 | skill-root | 245 | 0 | |
 | skill-sound-row | 1398 | 0 | |
@@ -190,13 +189,10 @@ The census lists 47 packages (`packages` in the committed census, with version, 
 |---|---|---|
 | character | `conversion-pending` | 14 |
 | character | `no-mesh-in-row` | 1 |
-| item | `conversion-pending` | 1899 |
+| item | `conversion-pending` | 2020 |
 | item | `no-mesh-in-row` | 307 |
-| item | `skeletal-licensee-unsupported:123/31` | 121 |
-| npc | `conversion-pending` | 5940 |
+| npc | `conversion-pending` | 6425 |
 | npc | `no-mesh-in-row` | 94 |
-| npc | `skeletal-licensee-unsupported:123/0` | 246 |
-| npc | `skeletal-licensee-unsupported:123/31` | 239 |
 | skill | `conversion-pending` | 12236 |
 | skill | `native-skill-dispatch-required` | 6361 |
 | skill | `skill-dispatch-candidate-runtime-unresolved` | 11215 |
