@@ -2,6 +2,12 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Animation } from "@babylonjs/core/Animations/animation";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { AnimationKeyInterpolation, type IAnimationKey } from "@babylonjs/core/Animations/animationKey";
+import { blendNativeRotationToRef, nativeWrapRotationTarget } from "./nativeRotationBlend";
+
+export interface NativeClipTiming {
+  readonly durationSeconds: number;
+  readonly frameCount: number;
+}
 
 export interface NativeClipPlayback {
   readonly durationSeconds: number;
@@ -27,11 +33,14 @@ interface NativeChannelWriter {
   readonly owner: Record<string, unknown>;
   readonly property: string;
   readonly drawnValue: NativeKeyValue | null;
+  readonly wrapTarget: NativeKeyValue;
   keyCursor: number;
 }
 
-export function validateNativeClipDuration(group: AnimationGroup, durationSeconds: number): void {
+export function validateNativeClipTiming(group: AnimationGroup, timing: NativeClipTiming): void {
+  const durationSeconds = timing.durationSeconds;
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) throw new Error("Invalid native clip duration.");
+  if (!Number.isInteger(timing.frameCount) || timing.frameCount < 1) throw new Error("Invalid native clip frame count.");
   if (!group.targetedAnimations.length) throw new Error("The native clip has no animated channels.");
   for (const { animation } of group.targetedAnimations) {
     const last = animation.getKeys().at(-1);
@@ -75,9 +84,11 @@ function createNativeChannelWriter(animation: Animation, target: unknown, tweens
   const property = path.at(-1);
   if (!property) throw new Error("The native animation has an empty target property.");
   const keys = requireLinearNativeKeys(animation), firstValue = keys[0]!.value as NativeKeyValue;
+  const lastValue = keys.at(-1)!.value as NativeKeyValue;
   const drawnValue = drawnValueToTweenFrom(owner[property], firstValue, tweensFromDrawnPose);
+  const wrapTarget = firstValue instanceof Quaternion ? nativeWrapRotationTarget(lastValue as Quaternion, firstValue) : firstValue;
   owner[property] = cloneKeyValue(firstValue);
-  return { framesPerSecond: animation.framePerSecond, keys, owner, property, drawnValue, keyCursor: 0 };
+  return { framesPerSecond: animation.framePerSecond, keys, owner, property, drawnValue, wrapTarget, keyCursor: 0 };
 }
 
 function writeKeyValue(writer: NativeChannelWriter, value: NativeKeyValue): void {
@@ -85,69 +96,65 @@ function writeKeyValue(writer: NativeChannelWriter, value: NativeKeyValue): void
   else (writer.owner[writer.property] as Vector3 & Quaternion).copyFrom(value as Vector3 & Quaternion);
 }
 
-function writeBlendedValue(writer: NativeChannelWriter, from: NativeKeyValue, to: NativeKeyValue, amount: number): void {
+function writeKeyBlend(writer: NativeChannelWriter, from: NativeKeyValue, to: NativeKeyValue, amount: number): void {
+  if (amount === 0) return writeKeyValue(writer, from);
   const current = writer.owner[writer.property];
-  if (from instanceof Quaternion) Quaternion.SlerpToRef(from, to as Quaternion, amount, current as Quaternion);
+  if (from instanceof Quaternion) blendNativeRotationToRef(from, to as Quaternion, amount, current as Quaternion);
   else if (from instanceof Vector3) Vector3.LerpToRef(from, to as Vector3, amount, current as Vector3);
   else writer.owner[writer.property] = from + ((to as number) - from) * amount;
 }
 
 function writeTweenFrame(writer: NativeChannelWriter, weight: number): void {
-  const firstValue = writer.keys[0]!.value as NativeKeyValue;
-  if (writer.drawnValue === null) return writeKeyValue(writer, firstValue);
-  writeBlendedValue(writer, writer.drawnValue, firstValue, weight);
+  const firstValue = writer.keys[0]!.value as NativeKeyValue, drawnValue = writer.drawnValue;
+  if (drawnValue === null) return writeKeyValue(writer, firstValue);
   const current = writer.owner[writer.property];
-  if (current instanceof Quaternion) current.normalize();
+  if (drawnValue instanceof Quaternion) Quaternion.SlerpToRef(drawnValue, firstValue as Quaternion, weight, current as Quaternion).normalize();
+  else if (drawnValue instanceof Vector3) Vector3.LerpToRef(drawnValue, firstValue as Vector3, weight, current as Vector3);
+  else writer.owner[writer.property] = drawnValue + ((firstValue as number) - drawnValue) * weight;
 }
 
 function writeFrameBetweenKeys(writer: NativeChannelWriter, frame: number): void {
   const keys = writer.keys, lastIndex = keys.length - 1;
   let key = writer.keyCursor;
-  while (key >= 0 && frame < keys[key]!.frame) --key;
-  while (key + 1 <= lastIndex && frame >= keys[key + 1]!.frame) ++key;
+  while (key > 0 && frame < keys[key]!.frame) --key;
+  while (key + 1 < lastIndex && frame >= keys[key + 1]!.frame) ++key;
   writer.keyCursor = key;
-  if (key < 0) return writeKeyValue(writer, keys[0]!.value as NativeKeyValue);
-  if (key + 1 > lastIndex) return writeKeyValue(writer, keys[lastIndex]!.value as NativeKeyValue);
   const start = keys[key]!, end = keys[key + 1]!;
-  writeBlendedValue(writer, start.value as NativeKeyValue, end.value as NativeKeyValue, (frame - start.frame) / (end.frame - start.frame));
+  writeKeyBlend(writer, start.value as NativeKeyValue, end.value as NativeKeyValue, (frame - start.frame) / (end.frame - start.frame));
 }
 
-function writeLoopingFrame(writer: NativeChannelWriter, timeSeconds: number, durationSeconds: number): void {
+function writeTrackFrame(writer: NativeChannelWriter, frame: number, wrapEndFrame: number): void {
   const keys = writer.keys, first = keys[0]!, last = keys.at(-1)!;
-  const frame = ((timeSeconds % durationSeconds) + durationSeconds) % durationSeconds * writer.framesPerSecond;
   if (keys.length === 1 || frame <= first.frame) return writeKeyValue(writer, first.value as NativeKeyValue);
-  if (frame <= last.frame) return writeFrameBetweenKeys(writer, frame);
-  const wrapEndFrame = durationSeconds * writer.framesPerSecond;
+  if (frame < last.frame) return writeFrameBetweenKeys(writer, frame);
   if (wrapEndFrame <= last.frame) return writeKeyValue(writer, last.value as NativeKeyValue);
-  writeBlendedValue(writer, last.value as NativeKeyValue, first.value as NativeKeyValue, (frame - last.frame) / (wrapEndFrame - last.frame));
+  writeKeyBlend(writer, last.value as NativeKeyValue, writer.wrapTarget, (frame - last.frame) / (wrapEndFrame - last.frame));
 }
 
-function writeOneShotFrame(writer: NativeChannelWriter, timeSeconds: number, durationSeconds: number): void {
-  const keys = writer.keys, first = keys[0]!, last = keys.at(-1)!;
-  const frame = Math.max(0, Math.min(timeSeconds, durationSeconds)) * writer.framesPerSecond;
-  if (keys.length === 1 || frame <= first.frame) return writeKeyValue(writer, first.value as NativeKeyValue);
-  if (frame >= last.frame) return writeKeyValue(writer, last.value as NativeKeyValue);
-  writeFrameBetweenKeys(writer, frame);
+function oneShotEndSeconds(timing: NativeClipTiming): number {
+  return timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount;
 }
 
-export function createNativeClipPlayback(group: AnimationGroup, durationSeconds: number, mode: "loop" | "once" = "loop", tweenSeconds = 0): NativeClipPlayback {
-  validateNativeClipDuration(group, durationSeconds);
+export function createNativeClipPlayback(group: AnimationGroup, timing: NativeClipTiming, mode: "loop" | "once" = "loop", tweenSeconds = 0): NativeClipPlayback {
+  validateNativeClipTiming(group, timing);
+  const durationSeconds = timing.durationSeconds, endSeconds = mode === "loop" ? durationSeconds : oneShotEndSeconds(timing);
   if (!(Number.isFinite(tweenSeconds) && tweenSeconds >= 0)) throw new Error("Native clip tween must be finite and non-negative.");
   const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target, tweenSeconds > 0));
   let elapsed = 0, playing = false, tweenRemainingSeconds = tweenSeconds;
   const looping = mode === "loop";
-  const completed = () => !looping && elapsed >= durationSeconds;
+  const completed = () => !looping && elapsed >= endSeconds;
   const tweenWeight = () => tweenRemainingSeconds > 0 ? 1 - tweenRemainingSeconds / tweenSeconds : 1;
-  const writeFrame = looping ? writeLoopingFrame : writeOneShotFrame;
+  const clipTimeSeconds = () => looping ? elapsed % durationSeconds : elapsed;
   const apply = () => {
     if (tweenRemainingSeconds > 0) { const weight = tweenWeight(); for (const writer of writers) writeTweenFrame(writer, weight); return; }
-    for (const writer of writers) writeFrame(writer, elapsed, durationSeconds);
+    const timeSeconds = clipTimeSeconds();
+    for (const writer of writers) writeTrackFrame(writer, timeSeconds * writer.framesPerSecond, durationSeconds * writer.framesPerSecond);
   };
   const endTween = () => { tweenRemainingSeconds = 0; };
   group.stop(); apply();
   return {
     durationSeconds,
-    get timeSeconds() { return looping ? elapsed % durationSeconds : elapsed; },
+    get timeSeconds() { return clipTimeSeconds(); },
     get loopCount() { return looping ? Math.floor(elapsed / durationSeconds) : 0; },
     get elapsedSeconds() { return elapsed; },
     get looping() { return looping; },
@@ -158,7 +165,7 @@ export function createNativeClipPlayback(group: AnimationGroup, durationSeconds:
     pause: () => { playing = false; },
     seek(timeSeconds) {
       if (!Number.isFinite(timeSeconds) || timeSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
-      elapsed = looping ? timeSeconds : Math.min(timeSeconds, durationSeconds);
+      elapsed = looping ? timeSeconds : Math.min(timeSeconds, endSeconds);
       if (completed()) playing = false;
       endTween(); apply();
     },
@@ -173,7 +180,7 @@ export function createNativeClipPlayback(group: AnimationGroup, durationSeconds:
     advance(deltaSeconds) {
       if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
       if (!playing) return;
-      elapsed = looping ? elapsed + deltaSeconds : Math.min(elapsed + deltaSeconds, durationSeconds);
+      elapsed = looping ? elapsed + deltaSeconds : Math.min(elapsed + deltaSeconds, endSeconds);
       if (completed()) playing = false;
       apply();
     },

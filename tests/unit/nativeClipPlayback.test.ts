@@ -5,7 +5,8 @@ import { AnimationKeyInterpolation } from "@babylonjs/core/Animations/animationK
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { createNativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
+import { createNativeClipPlayback, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import { blendNativeRotationToRef, nativeWrapRotationTarget } from "../../src/assets/package/nativeRotationBlend";
 import { nativeSoundEventsBetween, type NativeSoundEvent } from "../../src/assets/package/nativeEventAudio";
 
 function withGroup(name: string, body: (group: AnimationGroup) => void): void {
@@ -13,28 +14,46 @@ function withGroup(name: string, body: (group: AnimationGroup) => void): void {
   try { body(group); } finally { scene.dispose(); engine.dispose(); }
 }
 
-function evaluatedLoopValue(animation: Animation, timeSeconds: number, durationSeconds: number): unknown {
-  const keys = animation.getKeys(), first = keys[0]!, last = keys.at(-1)!;
-  const frame = ((timeSeconds % durationSeconds) + durationSeconds) % durationSeconds * animation.framePerSecond;
-  if (keys.length === 1 || frame <= first.frame) return first.value;
-  if (frame <= last.frame) return animation.evaluate(frame);
-  const end = durationSeconds * animation.framePerSecond;
-  if (end <= last.frame) return last.value;
-  const fraction = (frame - last.frame) / (end - last.frame);
-  if (last.value instanceof Quaternion) return Quaternion.Slerp(last.value, first.value, fraction);
-  if (last.value instanceof Vector3) return Vector3.Lerp(last.value, first.value, fraction);
-  return last.value + (first.value - last.value) * fraction;
+function blendedKeyValue(from: unknown, to: unknown, amount: number): unknown {
+  if (amount === 0) return from;
+  if (from instanceof Quaternion) return blendNativeRotationToRef(from, to as Quaternion, amount, new Quaternion());
+  if (from instanceof Vector3) return Vector3.Lerp(from, to as Vector3, amount);
+  return (from as number) + ((to as number) - (from as number)) * amount;
 }
 
-function evaluatedOnceValue(animation: Animation, timeSeconds: number, durationSeconds: number): unknown {
-  const keys = animation.getKeys(), first = keys[0]!, last = keys.at(-1)!;
-  const frame = Math.max(0, Math.min(timeSeconds, durationSeconds)) * animation.framePerSecond;
+function nativeTrackValue(animation: Animation, timeSeconds: number, durationSeconds: number): unknown {
+  const keys = animation.getKeys(), first = keys[0]!, last = keys.at(-1)!, frame = timeSeconds * animation.framePerSecond;
   if (keys.length === 1 || frame <= first.frame) return first.value;
-  return frame >= last.frame ? last.value : animation.evaluate(frame);
+  if (frame < last.frame) {
+    const index = keys.findIndex(key => key.frame > frame) - 1, start = keys[index]!, end = keys[index + 1]!;
+    return blendedKeyValue(start.value, end.value, (frame - start.frame) / (end.frame - start.frame));
+  }
+  const wrapEnd = durationSeconds * animation.framePerSecond;
+  if (wrapEnd <= last.frame) return last.value;
+  const wrapTarget = last.value instanceof Quaternion ? nativeWrapRotationTarget(last.value, first.value as Quaternion) : first.value;
+  return blendedKeyValue(last.value, wrapTarget, (frame - last.frame) / (wrapEnd - last.frame));
 }
 
-function comparable(value: unknown): unknown {
-  return value instanceof Vector3 || value instanceof Quaternion ? value.asArray() : value;
+function evaluatedLoopValue(animation: Animation, timeSeconds: number, timing: NativeClipTiming): unknown {
+  const durationSeconds = timing.durationSeconds;
+  return nativeTrackValue(animation, ((timeSeconds % durationSeconds) + durationSeconds) % durationSeconds, durationSeconds);
+}
+
+function evaluatedOnceValue(animation: Animation, timeSeconds: number, timing: NativeClipTiming): unknown {
+  const endSeconds = timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount;
+  return nativeTrackValue(animation, Math.max(0, Math.min(timeSeconds, endSeconds)), timing.durationSeconds);
+}
+
+function components(value: unknown): number[] {
+  return value instanceof Vector3 || value instanceof Quaternion ? value.asArray() : [value as number];
+}
+
+const samplerDigits = 12;
+
+function expectSameComponents(actual: unknown, expected: unknown): void {
+  const actualComponents = components(actual), expectedComponents = components(expected);
+  expect(actualComponents).toHaveLength(expectedComponents.length);
+  actualComponents.forEach((component, index) => expect(component).toBeCloseTo(expectedComponents[index]!, samplerDigits));
 }
 
 function sparseNativeChannels() {
@@ -49,19 +68,20 @@ function sparseNativeChannels() {
   return [position, rotation, weight, held];
 }
 
+const twoSecondClipTiming = { durationSeconds: 2, frameCount: 4 };
 const sampleTimes = [0, .01, .2333, .2667, .7, 1.4666, 1.47, 1.49, 1.5, 3.2, .1, 2.9, 1.0001, 0, 4.4, .05];
 
 describe("native UE2 animation playback", () => {
   for (const mode of ["loop", "once"] as const) {
-    it(`writes exactly the values Babylon evaluate gives, forwards and backwards, in ${mode} mode`, () => withGroup(mode, (group) => {
+    it(`writes the native sampler values of each key pair, forwards and backwards, in ${mode} mode`, () => withGroup(mode, (group) => {
       const channels = sparseNativeChannels(), targets = channels.map(() => ({ position: Vector3.Zero(), rotationQuaternion: Quaternion.Identity(), influence: 0, scaling: Vector3.One() }));
       channels.forEach((animation, index) => group.addTargetedAnimation(animation, targets[index]));
-      const durationSeconds = 1.5, playback = createNativeClipPlayback(group, durationSeconds, mode);
+      const timing = { durationSeconds: 1.5, frameCount: 45 }, playback = createNativeClipPlayback(group, timing, mode);
       for (const timeSeconds of sampleTimes) {
         playback.seek(timeSeconds);
         channels.forEach((animation, index) => {
-          const expected = (mode === "loop" ? evaluatedLoopValue : evaluatedOnceValue)(animation, mode === "loop" ? timeSeconds : Math.min(timeSeconds, durationSeconds), durationSeconds);
-          expect(comparable((targets[index] as Record<string, unknown>)[animation.targetProperty])).toEqual(comparable(expected));
+          const expected = (mode === "loop" ? evaluatedLoopValue : evaluatedOnceValue)(animation, timeSeconds, timing);
+          expectSameComponents((targets[index] as Record<string, unknown>)[animation.targetProperty], expected);
         });
       }
     }));
@@ -71,7 +91,7 @@ describe("native UE2 animation playback", () => {
     const animation = new Animation("Position", "position", 60, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: new Vector3(0, 0, 0) }, { frame: 90, value: new Vector3(6, 0, 0) }]);
     const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
-    const playback = createNativeClipPlayback(group, 2);
+    const playback = createNativeClipPlayback(group, twoSecondClipTiming);
     const owned = target.position;
     expect(animation.getKeys().some(key => key.value === owned)).toBe(false);
     playback.play();
@@ -80,7 +100,7 @@ describe("native UE2 animation playback", () => {
     expect(animation.getKeys().map(key => key.value.x)).toEqual([0, 6]);
   }));
 
-  it("interpolates the last sparse key back to key zero over the source duration, with quaternion slerp", () => withGroup("wrap", (group) => {
+  it("blends the last sparse key back to key zero over the source duration with the native rotation blend", () => withGroup("wrap", (group) => {
     const position = new Animation("Position", "position", 60, Animation.ANIMATIONTYPE_VECTOR3);
     position.setKeys([{ frame: 0, value: new Vector3(0, 0, 0) }, { frame: 90, value: new Vector3(6, 0, 0) }]);
     const rotation = new Animation("Rotation", "rotationQuaternion", 60, Animation.ANIMATIONTYPE_QUATERNION);
@@ -88,10 +108,10 @@ describe("native UE2 animation playback", () => {
     rotation.setKeys([{ frame: 0, value: first }, { frame: 90, value: last }]);
     const target = { position: Vector3.Zero(), rotationQuaternion: Quaternion.Identity() };
     group.addTargetedAnimation(position, target); group.addTargetedAnimation(rotation, target);
-    const playback = createNativeClipPlayback(group, 2);
+    const playback = createNativeClipPlayback(group, twoSecondClipTiming);
     playback.seek(1); expect(target.position.x).toBeCloseTo(4);
     playback.seek(1.75); expect(target.position.x).toBeCloseTo(3);
-    expect(target.rotationQuaternion.asArray()).toEqual(Quaternion.Slerp(last, first, .5).asArray());
+    expect(target.rotationQuaternion.asArray()).toEqual(blendNativeRotationToRef(last, nativeWrapRotationTarget(last, first), .5, new Quaternion()).asArray());
     playback.seek(2); expect(target.position.x).toBe(0);
   }));
 
@@ -99,21 +119,22 @@ describe("native UE2 animation playback", () => {
     const animation = new Animation("Position", "position", 60, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: 90, value: new Vector3(6, 0, 0) }]);
     const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
-    const playback = createNativeClipPlayback(group, 2); playback.play(); playback.advance(1.75);
+    const playback = createNativeClipPlayback(group, twoSecondClipTiming); playback.play(); playback.advance(1.75);
     expect(target.position.x).toBeCloseTo(3); expect(playback.loopCount).toBe(0);
     playback.pause(); playback.advance(10); expect(playback.timeSeconds).toBe(1.75);
     playback.play(); playback.advance(.25); expect(playback.timeSeconds).toBe(0); expect(playback.loopCount).toBe(1); expect(target.position.x).toBe(0);
     expect(group.targetedAnimations[0]!.animation.getKeys()).toHaveLength(2);
   }));
 
-  it("plays death once, holds its final pose after a stall and restarts only explicitly", () => withGroup("death", (group) => {
+  it("plays death once to its last key at 1 - 1/numFrames, holds that pose after a stall and restarts only explicitly", () => withGroup("death", (group) => {
     const animation = new Animation("Death", "position", 30, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: new Vector3(0, 1, 0) }, { frame: 90, value: new Vector3(0, .1, 0) }]);
     const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
-    const duration = 91 / 30, playback = createNativeClipPlayback(group, duration, "once");
+    const timing = { durationSeconds: 91 / 30, frameCount: 91 }, endSeconds = timing.durationSeconds * 90 / 91;
+    const playback = createNativeClipPlayback(group, timing, "once");
     playback.seek(90.5 / 30); expect(target.position.y).toBe(.1); playback.seek(0);
     playback.play(); playback.advance(10);
-    expect(playback.timeSeconds).toBe(duration); expect(playback.elapsedSeconds).toBe(duration);
+    expect(playback.timeSeconds).toBe(endSeconds); expect(playback.elapsedSeconds).toBe(endSeconds);
     expect(playback.loopCount).toBe(0); expect(playback.completed).toBe(true); expect(playback.playing).toBe(false);
     expect(target.position.y).toBe(.1);
     playback.play(); playback.advance(1); expect(target.position.y).toBe(.1);
@@ -129,7 +150,7 @@ describe("native UE2 animation playback", () => {
     const animation = new Animation("Position", "position", 60, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: new Vector3(0, 0, 0) }, { frame: 90, value: new Vector3(6, 0, 0) }]);
     const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
-    const playback = createNativeClipPlayback(group, 2, mode), steps: { previous: number; elapsed: number; timeSeconds: number; x: number }[] = [];
+    const playback = createNativeClipPlayback(group, twoSecondClipTiming, mode), steps: { previous: number; elapsed: number; timeSeconds: number; x: number }[] = [];
     playback.play();
     for (let step = 0; step < 16; step++) {
       const previous = playback.elapsedSeconds;
@@ -150,9 +171,9 @@ describe("native UE2 animation playback", () => {
     expect(steps.at(-1)).toEqual({ previous: 3.75, elapsed: 4, timeSeconds: 0, x: 0 });
   }));
 
-  it("stops a one-shot clock at the source duration and holds the last key pose from the last key time on", () => withGroup("once", (group) => {
+  it("stops a one-shot clock at its last key, position 1 - 1/numFrames, and holds that pose", () => withGroup("once", (group) => {
     const steps = lastKeyClipAdvancedInQuarterSeconds(group, "once");
-    expect(steps.map(step => step.elapsed)).toEqual([.25, .5, .75, 1, 1.25, 1.5, 1.75, 2, 2, 2, 2, 2, 2, 2, 2, 2]);
+    expect(steps.map(step => step.elapsed)).toEqual([.25, .5, .75, 1, 1.25, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]);
     expect(steps.slice(5).map(step => step.x)).toEqual(Array(11).fill(6));
   }));
 
@@ -166,7 +187,7 @@ describe("native UE2 animation playback", () => {
     for (const animation of [step, tangent, mixed]) {
       withGroup(animation.name, (group) => {
         group.addTargetedAnimation(animation, { position: Vector3.Zero() });
-        expect(() => createNativeClipPlayback(group, 1)).toThrow(/Unsupported native animation/);
+        expect(() => createNativeClipPlayback(group, { durationSeconds: 1, frameCount: 30 })).toThrow(/Unsupported native animation/);
       });
     }
   });

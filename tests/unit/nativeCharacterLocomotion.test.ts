@@ -13,7 +13,7 @@ import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationS
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import {
-  nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, runFrameAfterHalfSecondTweenedInAtTenthOfSecond,
+  nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualOneShotEndSeconds, runFrameAfterHalfSecondTweenedInAtTenthOfSecond,
 } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
@@ -315,10 +315,10 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: false })).toBeNull();
     locomotion.setCombatStance(true);
     const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
-    visual.animation.update(1);
+    visual.animation.update(nativeVisualOneShotEndSeconds / 2);
     expect(channelZeroPlays).not.toHaveBeenCalled();
     expect(locomotion.inspection().elapsedMoveSeconds).toBe(0);
-    visual.animation.update(1.1);
+    visual.animation.update(nativeVisualOneShotEndSeconds / 2 + .1);
     expect(channelZeroPlays).not.toHaveBeenCalled();
     visual.animation.update(0);
     expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["AtkWait_Hand_MFighter"]);

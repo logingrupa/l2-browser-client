@@ -164,7 +164,7 @@ export async function readAssetPackage(input: ArrayBuffer | Uint8Array): Promise
 }
 
 export interface PackageModelInfo {
-  animations: { name: string | null; nativeDurationSeconds: number | null }[];
+  animations: { name: string | null; nativeDurationSeconds: number | null; nativeFrameCount: number | null }[];
   meshes: { name: string | null; primitives: number }[];
 }
 export function validatePackageModel(bytes: Uint8Array): PackageModelInfo {
@@ -190,8 +190,12 @@ export function validatePackageModel(bytes: Uint8Array): PackageModelInfo {
   for (const animation of (json.animations ?? []) as unknown[]) {
     if (!record(animation)) fail("The model contains an invalid animation.");
     const duration = record(animation.extras) ? animation.extras.nativeDurationSeconds : undefined;
+    const frameCount = record(animation.extras) ? animation.extras.nativeFrames : undefined;
     if (duration !== undefined && (typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0)) fail("The model contains an invalid native clip duration.");
-    animations.push({ name: typeof animation.name === "string" ? animation.name : null, nativeDurationSeconds: typeof duration === "number" ? duration : null });
+    if ((duration === undefined) !== (frameCount === undefined)) fail("The model clip needs both its native duration and its native frame count.");
+    if (frameCount !== undefined && (typeof frameCount !== "number" || !Number.isInteger(frameCount) || frameCount < 1)) fail("The model contains an invalid native clip frame count.");
+    animations.push({ name: typeof animation.name === "string" ? animation.name : null, nativeDurationSeconds: typeof duration === "number" ? duration : null,
+      nativeFrameCount: typeof frameCount === "number" ? frameCount : null });
   }
   if (json.meshes !== undefined && !Array.isArray(json.meshes)) fail("The model mesh list is invalid.");
   const meshes = ((json.meshes ?? []) as unknown[]).map(mesh => {

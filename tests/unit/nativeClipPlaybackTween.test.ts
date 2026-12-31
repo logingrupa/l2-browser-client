@@ -15,6 +15,7 @@ const typeOneSliceDraws = [
   { ms: 22, activeTime51c: 0.026020098477602005, tweenWeight60: 0.111862912774086 },
   { ms: 48, activeTime51c: 0.05147769674658775, tweenWeight60: 0.2391507774591446 },
 ];
+const typeOneSliceClipTiming = { durationSeconds: 47 / 30, frameCount: 47 };
 const exactDigits = 12;
 const measuredWeightDigits = 6;
 
@@ -41,7 +42,7 @@ function withClip(body: (group: AnimationGroup, bone: BoneTarget, frameZero: { p
 describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, () => {
   it("draws the last pose at weight 0, then blends to frame 0 with the linear weight of the type 1, one slice draws, slerp on rotation and lerp on position", () => withClip((group, bone, frameZero) => {
     const drawnPosition = bone.position.clone(), drawnRotation = bone.rotationQuaternion.clone();
-    const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
+    const playback = createNativeClipPlayback(group, typeOneSliceClipTiming, "once", typeOneSliceTweenSeconds);
     playback.play();
     expectComponentsClose(bone.position.asArray(), drawnPosition.asArray());
     expectComponentsClose(bone.rotationQuaternion.asArray(), drawnRotation.asArray());
@@ -58,7 +59,7 @@ describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, 
   }));
 
   it("hands the time past the tween back to run the clip, which starts at frame 0 once the tween ends", () => withClip((group, bone, frameZero) => {
-    const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
+    const playback = createNativeClipPlayback(group, typeOneSliceClipTiming, "once", typeOneSliceTweenSeconds);
     playback.play();
     const leftSeconds = playback.advanceTween(typeOneSliceTweenSeconds + .1);
     expect(leftSeconds).toBeCloseTo(.1, exactDigits);
@@ -69,7 +70,7 @@ describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, 
   }));
 
   it("cuts to frame 0 without a blend at tween 0, the tween of every later slice (q5, q10)", () => withClip((group, bone, frameZero) => {
-    const playback = createNativeClipPlayback(group, 47 / 30, "loop", 0);
+    const playback = createNativeClipPlayback(group, typeOneSliceClipTiming, "loop", 0);
     playback.play();
     expect(bone.position.asArray()).toEqual(frameZero.position.asArray());
     expect(bone.rotationQuaternion.asArray()).toEqual(frameZero.rotation.asArray());
@@ -77,9 +78,9 @@ describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, 
 
   it("spends no tween while paused and refuses a negative tween", () => withClip((group, bone) => {
     const drawnPosition = bone.position.clone();
-    const playback = createNativeClipPlayback(group, 47 / 30, "once", typeOneSliceTweenSeconds);
+    const playback = createNativeClipPlayback(group, typeOneSliceClipTiming, "once", typeOneSliceTweenSeconds);
     expect(playback.advanceTween(.1)).toBe(.1);
     expectComponentsClose(bone.position.asArray(), drawnPosition.asArray());
-    expect(() => createNativeClipPlayback(group, 47 / 30, "once", -1)).toThrow("tween");
+    expect(() => createNativeClipPlayback(group, typeOneSliceClipTiming, "once", -1)).toThrow("tween");
   }));
 });

@@ -92,10 +92,10 @@ describe("skill cast stages driven by a native character", () => {
     expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice-end"]);
   });
 
-  it("plays the f token slices in order on the native actor, loops the flexible slice and returns to the wait clip after the last slice", async () => {
+  it("plays the f token slices in order, shows the wait from a fixed slice's AnimEnd at 1 - 1/N to its due time (RW-7 q2, q6), loops the flexible slice and returns to the wait clip after the last slice", async () => {
     token = "f"; magicType = servedIceBoltMagicType;
     const shownClips: string[] = [], transitions = await castAndRunFrames(fixtureSlicedCast, 180, shownClips);
-    expect(shownClips).toEqual([nativeVisualClips.run, nativeVisualClips.death, nativeVisualClips.attack, nativeVisualClips.idle]);
+    expect(shownClips).toEqual([nativeVisualClips.run, nativeVisualClips.idle, nativeVisualClips.death, nativeVisualClips.attack, nativeVisualClips.idle]);
     expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "slice", "shot", "slice-end"]);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
   });

@@ -7,7 +7,7 @@ import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/n
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, nativeVisualOneShotEndSeconds } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import type { PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
@@ -47,7 +47,7 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     expect(visual.sourceClock()?.elapsedSeconds).toBeCloseTo(.5);
     visual.animation.update(.75);
     expect(hub.previewing(initial.id)).toBeNull();
-    expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: 2, completed: true });
+    expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: nativeVisualOneShotEndSeconds, completed: true });
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: 0 });
   });

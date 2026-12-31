@@ -5,7 +5,7 @@ import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools
 import type { NativeActionCuePreview } from "../../src/audio/nativeActionCuePreview";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, nativeVisualOneShotEndSeconds } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
@@ -29,7 +29,7 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
       visual.animation.setState("attack", true); visual.animation.update(2);
       expect(cues.advance.mock.calls.at(-1)).toEqual([
         expect.objectContaining({ clip: nativeVisualClips.attack, elapsedSeconds: 0, playing: true }),
-        expect.objectContaining({ clip: nativeVisualClips.attack, elapsedSeconds: 2, completed: true }),
+        expect.objectContaining({ clip: nativeVisualClips.attack, elapsedSeconds: nativeVisualOneShotEndSeconds, completed: true }),
       ]);
       visual.animation.update(2); visual.animation.update(0);
       expect(cues.start.mock.calls.map(([state]) => state.clip)).toEqual([nativeVisualClips.attack, nativeVisualClips.attack, nativeVisualClips.idle]);
@@ -55,7 +55,7 @@ describe("native visual audio lifecycle (original synthetic geometry)", () => {
       expect(cues.start.mock.calls.at(-1)?.[0]).toMatchObject({ clip: nativeVisualClips.death, elapsedSeconds: 0, mode: "once" });
       visual.animation.update(2 + pawnStateChangeTweenSeconds);
       expect(cues.advance.mock.calls.at(-1)).toEqual([
-        expect.objectContaining({ elapsedSeconds: 0, playing: true }), expect.objectContaining({ elapsedSeconds: 2, completed: true, playing: false }),
+        expect.objectContaining({ elapsedSeconds: 0, playing: true }), expect.objectContaining({ elapsedSeconds: nativeVisualOneShotEndSeconds, completed: true, playing: false }),
       ]);
       expect(cues.start.mock.calls.at(-1)?.[0].clip).toBe(nativeVisualClips.death);
       visual.setEntity({ ...entity, equipment: { "body-part:10": 22 } });

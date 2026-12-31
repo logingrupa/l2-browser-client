@@ -17,7 +17,7 @@ import { frameInZone } from "../support/fogWorkedCaseFixture";
 import { tileLightingModel } from "../support/tileLightingFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
-import { attack, nativeBoneX, nativeFixture, sceneResourceCounts, upper } from "../fixtures/nativeActorModelFixture";
+import { attack, nativeBoneX, nativeFixture, nativeFixtureOneShotEndSeconds, sceneResourceCounts, upper } from "../fixtures/nativeActorModelFixture";
 import { gatedModelLoad, openModelLoadGates, resetModelLoadGate } from "../fixtures/nativeModelLoadGate";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", async importOriginal =>
@@ -181,12 +181,12 @@ describe("native actor part assembly", () => {
 
   it("holds one-shot final keys across a stall and an armor bind, then retriggers the character clock explicitly", async () => {
     const actor = await create(); actor.play(attack, "once"); actor.update(10);
-    expect(actor.snapshot()).toMatchObject({ timeSeconds: 2, completed: true, playing: false });
+    expect(actor.snapshot()).toMatchObject({ timeSeconds: nativeFixtureOneShotEndSeconds, completed: true, playing: false });
     expect(boneX("base:Upper")).toBe(6); expect(boneX("base:Lower")).toBe(6);
     await actor.bindArmorPartByRawIndex(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
     expect(boneX("leather:Upper")).toBe(6);
     actor.play(attack, "once", false); actor.update(1);
-    expect(actor.snapshot()).toMatchObject({ timeSeconds: 2, completed: true, playing: false });
+    expect(actor.snapshot()).toMatchObject({ timeSeconds: nativeFixtureOneShotEndSeconds, completed: true, playing: false });
     actor.play(attack, "once", true);
     expect(actor.snapshot()).toMatchObject({ timeSeconds: 0, completed: false, playing: true });
     expect(boneX("base:Lower")).toBe(0); expect(boneX("leather:Upper")).toBe(0);

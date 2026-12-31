@@ -128,7 +128,7 @@ export class NativeActor {
   }
 
   get clips(): readonly { name: string; durationSeconds: number }[] {
-    return [...this.base.clips].map(([name, clip]) => ({ name, durationSeconds: clip.duration }));
+    return [...this.base.clips].map(([name, clip]) => ({ name, durationSeconds: clip.timing.durationSeconds }));
   }
 
   private models(): NativeModel[] {
@@ -143,7 +143,7 @@ export class NativeActor {
     const base = this.base, clip = base.clips.get(name);
     if (!clip) throw new Error(`Native part has no exact clip ${name}.`);
     base.playback?.pause();
-    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.duration, mode, tweenSeconds);
+    base.playback = createNativeClipPlayback(base.nodes.animationGroups[clip.index]!, clip.timing, mode, tweenSeconds);
     base.playback.play();
   }
 

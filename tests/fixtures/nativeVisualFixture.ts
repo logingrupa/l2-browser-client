@@ -5,6 +5,8 @@ import { storedPackage } from "./assetPackageFixture";
 export const nativeVisualFixtureFramesPerSecond = 60;
 export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualFixtureFramesPerSecond * (0.5 - pawnStateChangeTweenSeconds);
 export const nativeVisualClips = { idle: "Native_Wait", run: "Native_Run", attack: "Native_Attack", death: "Native_Death" } as const;
+export const nativeVisualClipTiming = { durationSeconds: 2, frameCount: 2 } as const;
+export const nativeVisualOneShotEndSeconds = nativeVisualClipTiming.durationSeconds * (nativeVisualClipTiming.frameCount - 1) / nativeVisualClipTiming.frameCount;
 
 export async function nativeVisualFixture(options: {
   material?: string; parts?: string[]; height?: number; minimumY?: number; skinned?: boolean; nativeSkinWeights?: boolean;
@@ -44,7 +46,7 @@ export async function nativeVisualFixture(options: {
       roots.push(node + 1); targets.push(node + 2); skins.push({ joints: [node + 1, node + 2], skeleton: node + 1 });
     } else targets.push(node);
   }
-  const clipAnimation = (name: string, output: number) => ({ name, extras: { nativeDurationSeconds: 2 },
+  const clipAnimation = (name: string, output: number) => ({ name, extras: { nativeDurationSeconds: nativeVisualClipTiming.durationSeconds, nativeFrames: nativeVisualClipTiming.frameCount },
     samplers: [{ input: times, output, interpolation: "LINEAR" }], channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) });
   const animations = (Object.entries(nativeVisualClips) as [keyof typeof nativeVisualClips, string][]).map(([state, name]) => {
       const vertical = options.verticalMotion?.[state];

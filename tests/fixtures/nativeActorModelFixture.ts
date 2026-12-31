@@ -3,9 +3,11 @@ import { readAssetPackage, sha256, type AssetPackageManifest } from "../../src/a
 import { storedPackage } from "./assetPackageFixture";
 
 export const attack = "Native_Attack", wait = "Native_Wait", upper = "Fixture.Upper";
+export const nativeFixtureClipTiming = { durationSeconds: 2, frameCount: 4 } as const;
+export const nativeFixtureOneShotEndSeconds = nativeFixtureClipTiming.durationSeconds * (nativeFixtureClipTiming.frameCount - 1) / nativeFixtureClipTiming.frameCount;
 
 export async function nativeFixture(options: {
-  parts?: string[]; material?: string; omitAttack?: boolean; duration?: number; invalidJoint?: boolean; primitives?: number;
+  parts?: string[]; material?: string; omitAttack?: boolean; invalidJoint?: boolean; primitives?: number;
   sectionKinds?: Readonly<Record<string, "softSections" | "rigidSections">>;
   provenanceMetadata?: Readonly<Record<string, unknown>>; meshOriginTranslation?: readonly [number, number, number];
 } = {}) {
@@ -47,7 +49,7 @@ export async function nativeFixture(options: {
   const doc = { asset: { version: "2.0", generator: "NativeActor integration fixture" }, buffers: [{ byteLength: bytes.length }], bufferViews, accessors,
     nodes, meshes, skins, scenes: [{ nodes: roots }], scene: 0,
     materials: parts.map(part => ({ name: `${material}:${part}`, pbrMetallicRoughness: { baseColorFactor: [.5, .6, .7, 1], metallicFactor: 0, roughnessFactor: 1 } })),
-    animations: clips.map(clip => ({ name: clip.name, extras: { nativeDurationSeconds: options.duration ?? 2 },
+    animations: clips.map(clip => ({ name: clip.name, extras: { nativeDurationSeconds: nativeFixtureClipTiming.durationSeconds, nativeFrames: nativeFixtureClipTiming.frameCount },
       samplers: [{ input: times, output: clip.output, interpolation: "LINEAR" }],
       channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) })),
   };
