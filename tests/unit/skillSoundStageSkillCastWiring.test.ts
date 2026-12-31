@@ -46,6 +46,7 @@ describe("skill sound stages", () => {
       const schedule = wiring.animation.inspection().schedule;
       if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
       wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
+      wiring.update(frameSeconds);
     };
     return { wiring, voices, listeners, play, emit, showClip, passLastAniDues };
   }

@@ -66,6 +66,7 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
     const schedule = wiring.inspection().schedule;
     if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
     wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
+    wiring.update(frameSeconds);
   };
   return { wiring, play, emit, listeners, unfollowSkillCasts, stages, showClip, playClipFrame, passLastAniDues };
 }

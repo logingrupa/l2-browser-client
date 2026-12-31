@@ -29,7 +29,7 @@ function notifyRecordsOfPlan(plan: CastSlicePlan) {
 }
 
 interface CastTickRecord {
-  readonly castSeconds: number; readonly deltaSeconds: number; readonly clip: string; readonly clipFrame: number; readonly clipSeconds: number | null;
+  readonly clientMs: number; readonly castSecondsAtTickStart: number; readonly castSeconds: number; readonly deltaSeconds: number; readonly clip: string; readonly clipFrame: number; readonly clipSeconds: number | null;
   readonly clipCompleted: boolean; readonly slice: number;
 }
 
@@ -56,22 +56,21 @@ describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd t
       const { clip, tweenSeconds, loop } = schedule.slices[slice]!;
       expect(hub.play(initial.id, clip!, { rate: schedule.playRate, tweenSeconds, loop })).toBeNull();
     };
-    playSlice(0);
     const caseTicks = exactTicksOfCase(gap.case);
     const castEnd = caseTicks.findIndex((tick, index) => index > 0 && tick.draw.activeTime51c <= caseTicks[index - 1]!.draw.activeTime51c);
     const ticks = caseTicks.slice(0, castEnd), records: CastTickRecord[] = [];
-    let slice = 0, recordedSeconds = 0;
-    for (let index = 1; index < ticks.length && !runner.ended; index += 1) {
-      const deltaSeconds = ticks[index]!.draw.activeTime51c - ticks[index - 1]!.draw.activeTime51c;
-      recordedSeconds += deltaSeconds;
+    let slice = 0;
+    for (let index = 0; index < ticks.length && !runner.ended; index += 1) {
+      const castSecondsAtTickStart = runner.castSeconds, deltaSeconds = ticks[index]!.draw.activeTime51c - castSecondsAtTickStart;
       caster.animation.update(deltaSeconds);
+      if (index === 0) playSlice(0);
       for (const transition of runner.observe(hub.previewClock(initial.id), deltaSeconds)) if (transition.kind === "slice") { slice = transition.slice; playSlice(slice); }
       const playback = caster.animation.playback;
       if (playback === undefined) throw new Error("The native caster shows no playback.");
-      records.push({ castSeconds: runner.castSeconds, deltaSeconds, clip: playback.activeClip, clipFrame: playback.frame,
+      records.push({ clientMs: ticks[index]!.tick.ms, castSecondsAtTickStart, castSeconds: runner.castSeconds, deltaSeconds, clip: playback.activeClip, clipFrame: playback.frame,
         clipSeconds: hub.previewing(initial.id) === null ? null : hub.previewClock(initial.id)!.elapsedSeconds,
         clipCompleted: hub.previewClock(initial.id)?.completed ?? false, slice });
-      expect(runner.castSeconds).toBe(recordedSeconds);
+      expect(runner.castSeconds).toBe(ticks[index]!.draw.activeTime51c);
     }
     return { plan, schedule, records };
   }
@@ -83,9 +82,9 @@ describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd t
     expect(sliceRecords.slice(0, waitStart).every(record => record.clip === gap.clip)).toBe(true);
     expect(sliceRecords.slice(waitStart).every(record => record.clip === nativeVisualClips.idle)).toBe(true);
     expect(sliceRecords[waitStart]!.castSeconds).toBeLessThanOrEqual(gap.due);
-    expect(sliceRecords.at(-1)!.castSeconds).toBeLessThanOrEqual(gap.due);
-    expect(nextRecords[0]!.castSeconds).toBeGreaterThan(gap.due);
-    expect(nextRecords[0]).toMatchObject({ clip: gap.nextClip });
+    expect(nextRecords[0]).toMatchObject({ clientMs: gap.nextSliceMs, castSecondsAtTickStart: gap.activeTimeAtSliceTest, clip: gap.nextClip });
+    expect(nextRecords[0]!.castSecondsAtTickStart).toBeGreaterThan(gap.due);
+    expect(sliceRecords.at(-1)!.castSecondsAtTickStart).toBeLessThanOrEqual(gap.due);
     expect(schedule.slices[gap.nextSlice]!.tweenSeconds).toBe(0);
     expect(nextRecords[1]!.clipFrame).toBeGreaterThan(nextRecords[0]!.clipFrame);
     const animEnd = sliceRecords.find(record => record.clipCompleted && record.clip === gap.clip)!;

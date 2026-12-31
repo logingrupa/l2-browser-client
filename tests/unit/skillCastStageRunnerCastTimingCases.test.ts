@@ -5,6 +5,7 @@ import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { nativeActorClockOf } from "./support/nativeActorClockFixture";
 import { rw7CastTimingCases, rw7CastTimingCasesSource, type Rw7CastTimingCaseRow } from "./support/rw7CastTimingCases";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { expectTransitionInTheTickThatStartsPastTheDue, magicProcessDueTestSource } from "./support/magicProcessDueTick";
 import { servedMFighterCastClip, servedMFighterSlicesOf } from "./support/servedMFighterCastClipsFixture";
 
 const frameSeconds = 1 / 60;
@@ -69,12 +70,9 @@ describe(`skill cast stage runner of the RW-7 cases (${rw7CastTimingCasesSource}
     expect(runner.transitions.at(-1)).toMatchObject({ kind: "ended", reason: "slice-end" });
   });
 
-  it("starts each slice in the first tick past the due before it, case row row 1177, hit 4000, cast speed 1.0 (q2 MagicProcess)", () => {
+  it(`starts each slice in the first tick whose starting ActiveTime is past the due before it, case row row 1177, hit 4000, cast speed 1.0 (${magicProcessDueTestSource})`, () => {
     const rowName = "row 1177, hit 4000, cast speed 1.0", { sliceFrames } = sliceFramesOf(rowName), dues = rw7CastTimingCases[rowName].duesSeconds;
-    for (const slice of [1, 2]) {
-      expect(sliceFrames.get(slice)! * frameSeconds).toBeGreaterThan(dues[slice - 1]!);
-      expect((sliceFrames.get(slice)! - 1) * frameSeconds).toBeLessThanOrEqual(dues[slice - 1]! + 1e-6);
-    }
+    for (const slice of [1, 2]) expectTransitionInTheTickThatStartsPastTheDue(sliceFrames.get(slice)! * frameSeconds, dues[slice - 1]!, frameSeconds);
   });
 
   it("keeps a one slice cast running when its channel 0 clip is replaced: no AttackShot, so no shot, stage 2 or Finalize, and the cast ends at its due, case row swap in one slice (q6)", () => {
@@ -82,8 +80,7 @@ describe(`skill cast stage runner of the RW-7 cases (${rw7CastTimingCasesSource}
     const { runner } = runCastOnClips(schedule, row.magicType, { clip: "Wait_1HS_MFighter", fromSeconds: .3 });
     expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "ended"]);
     const [endedAtSeconds] = atSecondsOfKind(runner.transitions, "ended");
-    expect(endedAtSeconds).toBeGreaterThan(row.duesSeconds[0]!);
-    expect(endedAtSeconds! - frameSeconds).toBeLessThanOrEqual(row.duesSeconds[0]! + 1e-6);
+    expectTransitionInTheTickThatStartsPastTheDue(endedAtSeconds!, row.duesSeconds[0]!, frameSeconds);
   });
 
   it("plays the next slice on time and the shot as planned after slice 0 of 3 is replaced at 400 ms, case row swap in slice 0 of 3 (q6)", () => {
@@ -91,10 +88,10 @@ describe(`skill cast stage runner of the RW-7 cases (${rw7CastTimingCasesSource}
     const { runner } = runCastOnClips(schedule, row.magicType, { clip: "Wait_1HS_MFighter", fromSeconds: .4 });
     expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "slice", "slice", "shot", "ended"]);
     const sliceStarts = atSecondsOfKind(runner.transitions, "slice"), [shotAtSeconds] = atSecondsOfKind(runner.transitions, "shot");
-    sliceStarts.forEach((startSeconds, index) => expect(startSeconds - row.duesSeconds[index]!).toBeGreaterThan(0));
-    sliceStarts.forEach((startSeconds, index) => expect(startSeconds - row.duesSeconds[index]!).toBeLessThanOrEqual(frameSeconds + 1e-6));
+    sliceStarts.forEach((startSeconds, index) => expectTransitionInTheTickThatStartsPastTheDue(startSeconds, row.duesSeconds[index]!, frameSeconds));
+    const ticksTheShotSliceStartsAfterItsDue = 2, tickToTheShotTickEnd = 1;
     expect(shotAtSeconds! - row.shotDueSeconds).toBeGreaterThanOrEqual(-1e-6);
-    expect(shotAtSeconds! - row.shotDueSeconds).toBeLessThanOrEqual(2 * frameSeconds);
+    expect(shotAtSeconds! - row.shotDueSeconds).toBeLessThanOrEqual((ticksTheShotSliceStartsAfterItsDue + tickToTheShotTickEnd) * frameSeconds);
   });
 
   it(`fires the AttackShot of a looped slice on every pass, one pass of SpAtk01 at rate 1.5 apart (${q6Source} loopShotsMs)`, () => {

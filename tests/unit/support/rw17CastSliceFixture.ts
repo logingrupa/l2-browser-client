@@ -1,7 +1,7 @@
 import { pinnedRw17AddendumText } from "./rw17AddendumFixture";
 
 export interface CastSliceTickRow {
-  readonly case: string; readonly row: "tick"; readonly dt: number; readonly clip: string; readonly frame: number; readonly channelRate: number;
+  readonly case: string; readonly row: "tick"; readonly ms: number; readonly dt: number; readonly clip: string; readonly frame: number; readonly channelRate: number;
   readonly slice500: number; readonly activeTime51c: number;
 }
 export interface CastSliceDrawRow { readonly case: string; readonly row: "draw"; readonly clip: string; readonly frame: number; readonly activeTime51c: number }
@@ -15,7 +15,8 @@ export interface CastSlicePlan {
 }
 export interface CastGapRow {
   readonly case: string; readonly slice: number; readonly clip: string; readonly frames: number; readonly playRate: number; readonly due: number;
-  readonly activeTimeAtAnimEnd: number; readonly activeTimeAtSliceTest: number; readonly nextSlice: number; readonly nextClip: string;
+  readonly activeTimeAtAnimEnd: number; readonly activeTimeAtSliceTest: number; readonly nextSliceMs: number; readonly nextSlice: number; readonly nextClip: string;
+  readonly ticksWithWaitClip: number;
   readonly waitPlay: { readonly name: string; readonly rate: number; readonly tween: number };
 }
 export interface NotifyStopRow { readonly case: string; readonly clip: string; readonly notifyTimes: readonly number[]; readonly after: number }

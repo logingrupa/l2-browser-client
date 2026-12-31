@@ -7,6 +7,7 @@ import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCas
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import { servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicCastClips, servedMMagicIceBoltSlices } from "./support/servedIceBoltClipsFixture";
 import { nativeActorClockOf } from "./support/nativeActorClockFixture";
+import { expectTransitionInTheTickThatStartsPastTheDue } from "./support/magicProcessDueTick";
 import {
   servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedPowerStrikeMagicType, servedSpecialAttackClip,
 } from "./support/servedSpecialAttackClipFixture";
@@ -81,8 +82,7 @@ describe("skill cast stage runner of one slice", () => {
     expect(shot!.atSeconds).toBeGreaterThanOrEqual(schedule.shotTimeSeconds - 1e-6);
     expect(shot!.atSeconds).toBeLessThan(schedule.shotTimeSeconds + frameSeconds);
     expect(ended).toMatchObject({ kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" });
-    expect(ended!.atSeconds).toBeGreaterThanOrEqual(schedule.aniDuesSeconds[0]! - 1e-6);
-    expect(ended!.atSeconds).toBeLessThan(schedule.aniDuesSeconds[0]! + frameSeconds);
+    expectTransitionInTheTickThatStartsPastTheDue(ended!.atSeconds, schedule.aniDuesSeconds[0]!, frameSeconds);
     expect(runner.transitions).toHaveLength(3);
   });
 
@@ -143,8 +143,7 @@ describe("skill cast stage runner of one slice", () => {
     expect(kindsOf(runner.transitions)).toEqual(["init", "shot", "ended"]);
     expect(atSecondsOf(runner.transitions, "shot")).toBeGreaterThanOrEqual(clipShotSeconds - 1e-6);
     expect(atSecondsOf(runner.transitions, "shot")).toBeLessThan(clipShotSeconds + frameSeconds);
-    expect(atSecondsOf(runner.transitions, "ended")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
-    expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
+    expectTransitionInTheTickThatStartsPastTheDue(atSecondsOf(runner.transitions, "ended"), schedule.aniDuesSeconds[0]!, frameSeconds);
   });
 
   it("keeps a MagicType 13 cast without a flexible slice whose MagicSpeed is below 1 open after its rate 1.0 clip completes, until AniDues passes", () => {
@@ -154,16 +153,14 @@ describe("skill cast stage runner of one slice", () => {
     expect(clipCompletedSeconds).toBeLessThan(schedule.aniDuesSeconds[0]!);
     expect(frames.some(({ clock }) => clock!.completed)).toBe(true);
     expect(kindsOf(runner.transitions)).toEqual(["init", "shot", "ended"]);
-    expect(atSecondsOf(runner.transitions, "ended")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
-    expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
+    expectTransitionInTheTickThatStartsPastTheDue(atSecondsOf(runner.transitions, "ended"), schedule.aniDuesSeconds[0]!, frameSeconds);
   });
 
   it("ends a MagicType 13 cast without a flexible slice at AniDues with no shot when its rate 1.0 clip reaches the AttackShot only after AniDues", () => {
     const schedule = scheduledPowerStrike(servedSpecialAttackClip(), fixedRateMagicType, .4), { runner } = runFrames(schedule, true);
-    expect(schedule.tweenSeconds + servedAttackShot167Record.timeSeconds / schedule.playRate).toBeGreaterThan(schedule.aniDuesSeconds[0]! + frameSeconds);
+    expect(schedule.tweenSeconds + servedAttackShot167Record.timeSeconds / schedule.playRate).toBeGreaterThan(schedule.aniDuesSeconds[0]! + 2 * frameSeconds);
     expect(kindsOf(runner.transitions)).toEqual(["init", "ended"]);
-    expect(atSecondsOf(runner.transitions, "ended")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
-    expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
+    expectTransitionInTheTickThatStartsPastTheDue(atSecondsOf(runner.transitions, "ended"), schedule.aniDuesSeconds[0]!, frameSeconds);
   });
 
   it("ends a running cast once at its cast seconds on a stop, then fires no shot and admits no second stop", () => {
@@ -185,21 +182,18 @@ describe("skill cast stage runner of the f token slices", () => {
     const schedule = scheduledIceBolt(), { runner } = runFrames(schedule, true, frameSeconds, servedIceBoltMagicType), transitions = runner.transitions;
     expect(kindsOf(transitions)).toEqual(["init", "slice:CastEnd_MMagic", "slice:MagicThrow_MMagic", "shot", "ended"]);
     const [firstDue, secondDue, lastDue] = schedule.aniDuesSeconds as [number, number, number];
-    expect(atSecondsOf(transitions, "slice:CastEnd_MMagic")).toBeGreaterThan(firstDue);
-    expect(atSecondsOf(transitions, "slice:CastEnd_MMagic")).toBeLessThanOrEqual(firstDue + frameSeconds);
-    expect(atSecondsOf(transitions, "slice:MagicThrow_MMagic")).toBeGreaterThan(secondDue);
-    expect(atSecondsOf(transitions, "slice:MagicThrow_MMagic")).toBeLessThanOrEqual(secondDue + frameSeconds);
+    expectTransitionInTheTickThatStartsPastTheDue(atSecondsOf(transitions, "slice:CastEnd_MMagic"), firstDue, frameSeconds);
+    expectTransitionInTheTickThatStartsPastTheDue(atSecondsOf(transitions, "slice:MagicThrow_MMagic"), secondDue, frameSeconds);
     expect(atSecondsOf(transitions, "shot")).toBeGreaterThanOrEqual(schedule.shotTimeSeconds - 1e-6);
-    expect(atSecondsOf(transitions, "shot")).toBeLessThan(schedule.shotTimeSeconds + 2 * frameSeconds);
+    const ticksTheShotSliceStartsAfterItsDue = 2, tickToTheShotTickEnd = 1;
+    expect(atSecondsOf(transitions, "shot")).toBeLessThan(schedule.shotTimeSeconds + (ticksTheShotSliceStartsAfterItsDue + tickToTheShotTickEnd) * frameSeconds);
     expect(transitions[3]).toMatchObject({ pending: 2 });
-    expect(atSecondsOf(transitions, "ended")).toBeGreaterThan(lastDue);
-    expect(atSecondsOf(transitions, "ended")).toBeLessThanOrEqual(lastDue + frameSeconds);
+    expectTransitionInTheTickThatStartsPastTheDue(atSecondsOf(transitions, "ended"), lastDue, frameSeconds);
   });
 
   it("plays nothing during a zeroed first slice and starts CastEnd once its AniDues passes", () => {
     const schedule = scheduledIceBolt(0), { runner } = runFrames(schedule, true, frameSeconds, servedIceBoltMagicType);
     expect(kindsOf(runner.transitions)).toEqual(["init", "slice:CastEnd_MMagic", "slice:MagicThrow_MMagic", "shot", "ended"]);
-    expect(atSecondsOf(runner.transitions, "slice:CastEnd_MMagic")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
-    expect(atSecondsOf(runner.transitions, "slice:CastEnd_MMagic")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
+    expectTransitionInTheTickThatStartsPastTheDue(atSecondsOf(runner.transitions, "slice:CastEnd_MMagic"), schedule.aniDuesSeconds[0]!, frameSeconds);
   });
 });
