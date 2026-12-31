@@ -3,7 +3,9 @@ import type { Animation } from "@babylonjs/core/Animations/animation";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { AnimationKeyInterpolation, type IAnimationKey } from "@babylonjs/core/Animations/animationKey";
 import { blendNativeRotationToRef, nativeWrapRotationTarget } from "./nativeRotationBlend";
-import { runUpdateAnimationRounds, type FiredClipNotify, type NativeClipNotify, type UpdateAnimationClip } from "./nativeUpdateAnimationRounds";
+import {
+  runUpdateAnimationRounds, updateAnimationRoundLimit, type FiredClipNotify, type NativeClipNotify, type UpdateAnimationClip, type UpdateAnimationLeftover,
+} from "./nativeUpdateAnimationRounds";
 
 export interface NativeClipTiming {
   readonly durationSeconds: number;
@@ -16,13 +18,14 @@ export interface NativeClipPlayback {
   readonly loopCount: number;
   readonly elapsedSeconds: number;
   readonly firedNotifiesOfLastAdvance: readonly FiredClipNotify[];
+  readonly animEndLeftoverOfLastAdvance: UpdateAnimationLeftover | null;
   readonly looping: boolean;
   readonly completed: boolean;
   readonly playing: boolean;
   play(): void;
   pause(): void;
   seek(timeSeconds: number): void;
-  advance(deltaSeconds: number, playRate?: number): void;
+  advance(deltaSeconds: number, playRate?: number, roundBudget?: number): void;
 }
 
 type NativeKeyValue = Vector3 | Quaternion | number;
@@ -191,7 +194,7 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
   const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target, tweenSeconds > 0));
   const looping = mode === "loop";
   let position = start.position, completedLoops = 0, playing = false, animEnded = false;
-  let firedNotifiesOfLastAdvance: readonly FiredClipNotify[] = [];
+  let firedNotifiesOfLastAdvance: readonly FiredClipNotify[] = [], animEndLeftoverOfLastAdvance: UpdateAnimationLeftover | null = null;
   const completed = () => animEnded;
   const timeSeconds = () => Math.max(position, 0) * durationSeconds;
   const elapsedSeconds = () => looping ? completedLoops * durationSeconds + timeSeconds() : timeSeconds();
@@ -208,6 +211,7 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
     get loopCount() { return looping ? completedLoops : 0; },
     get elapsedSeconds() { return elapsedSeconds(); },
     get firedNotifiesOfLastAdvance() { return firedNotifiesOfLastAdvance; },
+    get animEndLeftoverOfLastAdvance() { return animEndLeftoverOfLastAdvance; },
     get looping() { return looping; },
     get completed() { return completed(); },
     get playing() { return playing; },
@@ -219,16 +223,18 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
       position = looping ? wrappedSeconds / durationSeconds : Math.min(seekSeconds / durationSeconds, lastPosition);
       completedLoops = looping ? Math.round((seekSeconds - wrappedSeconds) / durationSeconds) : 0;
       animEnded = !looping && position >= lastPosition;
-      firedNotifiesOfLastAdvance = [];
+      firedNotifiesOfLastAdvance = []; animEndLeftoverOfLastAdvance = null;
       if (completed()) playing = false;
       apply();
     },
-    advance(deltaSeconds, playRate = 1) {
+    advance(deltaSeconds, playRate = 1, roundBudget = updateAnimationRoundLimit) {
       requireNonNegativeSeconds(deltaSeconds);
       if (!(Number.isFinite(playRate) && playRate > 0)) throw new Error("Native play rate must be finite and positive.");
-      if (!playing) { firedNotifiesOfLastAdvance = []; return; }
-      const outcome = runUpdateAnimationRounds({ position, completedLoops }, nativeUpdateAnimationClipOf(timing, mode, start, playRate, notifies), deltaSeconds);
+      if (!playing) { firedNotifiesOfLastAdvance = []; animEndLeftoverOfLastAdvance = null; return; }
+      const outcome = runUpdateAnimationRounds({ position, completedLoops }, nativeUpdateAnimationClipOf(timing, mode, start, playRate, notifies), deltaSeconds,
+        roundBudget);
       position = outcome.position; completedLoops = outcome.completedLoops; firedNotifiesOfLastAdvance = outcome.fired;
+      animEndLeftoverOfLastAdvance = outcome.animEnd ? { leftSeconds: outcome.leftAtAnimEnd, roundBudget: roundBudget - outcome.rounds.length } : null;
       if (outcome.animEnd) { animEnded = true; playing = false; }
       apply();
     },

@@ -78,9 +78,13 @@ export interface PawnActionClipTick {
 }
 
 type PawnLoopPlayRequest = { readonly kind: "play"; readonly clip: string; readonly pacing: ActorClipPacing };
+type PawnPlayWaitingRequest = {
+  readonly kind: "play-waiting"; readonly clip: string; readonly pacing: ActorClipPacing; readonly rateOfMovementUpdate: number | null;
+};
 
 export type PawnChannelRequest =
   | PawnLoopPlayRequest
+  | PawnPlayWaitingRequest
   | PawnPlayOnceRequest
   | { readonly kind: "set-rate"; readonly rate: number }
   | { readonly kind: "keep" };
@@ -172,13 +176,13 @@ function requestLoopWhenDifferent(choice: PawnLocomotionAnimationChoice, tick: P
   return requestRateChange(rate, tick.channel.rate);
 }
 
-function playWaitingThenMovementUpdate(waiting: PawnLoopPlayRequest | null, movement: PawnChannelRequest): PawnChannelRequest {
-  if (waiting === null || movement.kind === "play" || movement.kind === "play-once") return movement;
-  if (movement.kind === "set-rate") return { ...waiting, pacing: { ...waiting.pacing, rate: movement.rate } };
+function playWaitingThenMovementUpdate(waiting: PawnPlayWaitingRequest | null, movement: PawnChannelRequest): PawnChannelRequest {
+  if (waiting === null || movement.kind === "play" || movement.kind === "play-once" || movement.kind === "play-waiting") return movement;
+  if (movement.kind === "set-rate") return { ...waiting, rateOfMovementUpdate: movement.rate };
   return waiting;
 }
 
-function channelAfterPlayWaiting(channel: PawnChannelZero, waiting: PawnLoopPlayRequest | null): PawnChannelZero {
+function channelAfterPlayWaiting(channel: PawnChannelZero, waiting: PawnPlayWaitingRequest | null): PawnChannelZero {
   return waiting === null ? channel : { ...channel, clip: waiting.clip, rate: waiting.pacing.rate, elapsedSeconds: 0, completed: false };
 }
 
@@ -254,12 +258,12 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
       tick.channel.clip), tick.channel.isLoadedClip, runAnimationReasonPrefix));
     return requestLoopWhenDifferent(run, tick, rates().run, pawnStateChangeTweenSeconds);
   };
-  const runAnimEndOnChannelZero = (channel: PawnChannelZero): PawnLoopPlayRequest | null => {
+  const runAnimEndOnChannelZero = (channel: PawnChannelZero): PawnPlayWaitingRequest | null => {
     waitPose.clearUpdateMovementAnimGate();
     playWaiting = noteChannelZeroSelection("playWaiting", refuseUnlistedLocomotionClip(selectCurrentWaitAnimation(options.weaponType(), waitFamilies(),
       waitPose.currentWaitInputs(combatStance)), channel.isLoadedClip, standingWaitAnimationReasonPrefix));
     if (playWaiting.status !== "play") return null;
-    return { kind: "play", clip: playWaiting.clip, pacing: pacingAtRate(playWaitingRate, playWaitingTweenSeconds) };
+    return { kind: "play-waiting", clip: playWaiting.clip, pacing: pacingAtRate(playWaitingRate, playWaitingTweenSeconds), rateOfMovementUpdate: null };
   };
   const takeWaitTypeTransition = (channel: PawnChannelZero): PawnPlayOnceRequest | null => {
     const transition = waitPose.takePendingTransition(channel.isLoadedClip);

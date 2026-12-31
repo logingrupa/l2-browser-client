@@ -12,7 +12,7 @@ export const nativeUpdateAnimationRoundsSource = "UpdateAnimation 0x106ba890 (re
   + "clip rate is 0, else the next round runs the clip from 0; a round runs only while the channel animates (IsAnimating 0x106b2730: tween rate below "
   + "0, clip rate at or above 0), and AnimEnd leaves the time left for the clip it starts (q2.json 95174b6c).";
 
-const updateAnimationRoundLimit = 4;
+export const updateAnimationRoundLimit = 4;
 
 export type NativeClipNotifyHitListRole = "attack-shot" | "bone-scale" | "other";
 
@@ -46,6 +46,11 @@ export interface FiredClipNotify {
   readonly eventOrdinal: number;
   readonly normalizedTime: number;
   readonly completedLoops: number;
+}
+
+export interface UpdateAnimationLeftover {
+  readonly leftSeconds: number;
+  readonly roundBudget: number;
 }
 
 export interface UpdateAnimationOutcome extends UpdateAnimationChannel {

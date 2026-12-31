@@ -15,6 +15,7 @@ import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import {
   nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualOneShotEndSeconds, nativeVisualTweenZeroOneShotStartFrame,
   runFrameAfterHalfSecondTweenedInAtTenthOfSecond,
+  nativeVisualWaitFrameOnAnimEndLeftover,
 } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
@@ -132,7 +133,8 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", looping: false });
     visual.animation.update(2.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", frame: 0, looping: true });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", looping: true,
+      frame: nativeVisualWaitFrameOnAnimEndLeftover({ playRate: 1, tweenSeconds: 0, updateSeconds: [2.1] }) });
     visual.animation.update(.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter" });
     emit({ type: "auto-attack-stop", entityId: localPlayer.id });
@@ -151,7 +153,8 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     visual.animation.update(.1);
     visual.animation.update(2);
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", frame: 0, looping: true });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", looping: true,
+      frame: nativeVisualWaitFrameOnAnimEndLeftover({ playRate: 1, tweenSeconds: 0, updateSeconds: [2] }) });
     expect(locomotion.inspection().turn).toBeNull();
   });
 

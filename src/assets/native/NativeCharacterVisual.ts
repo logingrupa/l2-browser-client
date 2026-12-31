@@ -166,8 +166,16 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private applyPawnChannelRequest(request: PawnChannelRequest, displayed: PawnMovementState): void {
     if (request.kind === "play") this.playOnChannelZero(displayed, request.clip, "loop", request.pacing);
+    else if (request.kind === "play-waiting") this.playWaitingOnAnimEndLeftover(displayed, request.clip, request.pacing, request.rateOfMovementUpdate);
     else if (request.kind === "play-once") this.startShowing(displayed, request.clip, "once", request.pacing);
     else if (request.kind === "set-rate") this.actor.setPlayRate(request.rate);
+  }
+  private playWaitingOnAnimEndLeftover(displayed: PawnMovementState, clip: string, pacing: ActorClipPacing, rateOfMovementUpdate: number | null): void {
+    this.playOnChannelZero(displayed, clip, "loop", pacing);
+    const started = this.actor.clock();
+    this.actor.runClipStartedAtAnimEndOnLeftover();
+    for (const cues of this.cuePlayers) cues.advance(started, this.actor.clock());
+    if (rateOfMovementUpdate !== null) this.actor.setPlayRate(rateOfMovementUpdate);
   }
   private startShowing(displayed: ShownState, clip: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): void {
     this.previewClip = null; this.completedPreviewClock = null;

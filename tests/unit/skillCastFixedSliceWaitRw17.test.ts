@@ -5,10 +5,11 @@ import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools
 import { startSkillCastStages } from "../../src/animation/skillCastStageRunner";
 import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
+import { nativeClipStartOf } from "../../src/assets/package/nativeClipPlayback";
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { bareHandedLocalPlayerAnimationOwners, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
@@ -75,7 +76,7 @@ describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd t
     return { plan, schedule, records };
   }
 
-  function expectWaitFillsTheGap(gap: CastGapRow, schedule: SkillCastSchedule, records: readonly CastTickRecord[]) {
+  function expectWaitFillsTheGap(gap: CastGapRow, plan: CastSlicePlan, schedule: SkillCastSchedule, records: readonly CastTickRecord[]) {
     const sliceRecords = records.filter(record => record.slice === gap.slice), nextRecords = records.filter(record => record.slice === gap.nextSlice);
     const waitStart = sliceRecords.findIndex(record => record.clip === nativeVisualClips.idle);
     expect(waitStart).toBeGreaterThan(0);
@@ -87,6 +88,9 @@ describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd t
     expect(sliceRecords.at(-1)!.castSecondsAtTickStart).toBeLessThanOrEqual(gap.due);
     expect(schedule.slices[gap.nextSlice]!.tweenSeconds).toBe(0);
     expect(nextRecords[1]!.clipFrame).toBeGreaterThan(nextRecords[0]!.clipFrame);
+    const nextSequence = plan.sequences.find(sequence => sequence.name === gap.nextClip)!, nextSlice = schedule.slices[gap.nextSlice]!;
+    const nextSliceStart = nativeClipStartOf(nextSlice.loop ? "loop" : "once", nextSequence.frames, nextSlice.tweenSeconds);
+    expect(nextRecords[0]!.clipFrame).toBe(nextSliceStart.position * clipSecondsOfSequence(nextSequence) * nativeVisualFixtureFramesPerSecond);
     const animEnd = sliceRecords[waitStart]!;
     expect(animEnd.clipCompleted).toBe(true);
     expect(sliceRecords[waitStart - 1]!.clipCompleted).toBe(false);
@@ -100,7 +104,7 @@ describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd t
     expect(gap.activeTimeAtAnimEnd).toBeLessThan(gap.due);
     const { plan, schedule, records } = await castOnNativeCharacter(gap);
     expect(schedule.aniDuesSeconds).toEqual(plan.due58c);
-    expectWaitFillsTheGap(gap, schedule, records);
+    expectWaitFillsTheGap(gap, plan, schedule, records);
   });
 
   it("stops the SpAtk11 slice clip of case row 6 on its notify while the cast clock keeps the whole tick", async () => {

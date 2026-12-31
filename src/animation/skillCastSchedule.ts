@@ -17,7 +17,6 @@ export const skillCastScheduleGaps = [
   "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
   "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
   "skill-cast-slice-zero-plays-before-the-first-tick-animation-update:MagicProcess-ActiveTime-0-PlayAnim-after-UpdateAnimation:RW-17-row-6-ms-2",
-  "one-shot-anim-end-leftover-time-unported:RW-17b-q5-the-clip-AnimEnd-starts-gets-the-time-left-after-the-last-position",
 ] as const;
 
 const untargetedCastMagicType = 11;
