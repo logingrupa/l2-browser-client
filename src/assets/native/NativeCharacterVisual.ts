@@ -11,7 +11,7 @@ import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
 import { parseActorClipEvents } from "./actorClipEvents";
 import {
-  listActorClips, sourcePacedClipPlay, type ActorClipListing, type ActorClipPacing, type ActorClipPlayRequest, type ClipPreviewHandBack,
+  listActorClips, sourcePacedClipPlay, type ActorClipListing, type ActorClipPacing, type ActorClipPlayRequest,
 } from "../../animation/actorClipPlayback";
 import { attackShotCountOfClip } from "./nativeClipNotifies";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
@@ -50,9 +50,9 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
   "local-player": "object-id", "remote-player": "direct-class-id",
 };
 
-export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess">;
+export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess" | "runMagicCancel">;
 
-export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicStopWait"
+export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicCancelWait"
   | "noteNonLocomotionClipTookChannelZero" | "isDead" | "takePendingStopMove">;
 
 export interface PawnAnimationOwners {
@@ -189,11 +189,12 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.previewClip = clip; this.completedPreviewClock = null; this.showing = "clipPreview";
     this.startCuesOnCurrentClip();
   }
-  endClipPreview(handBack: ClipPreviewHandBack): void {
-    if (this.previewClip === null) return;
+  magicCancel(): void {
     const displayed = this.movementStateOfRequestedState();
-    this.keepShowingCurrentSequence(displayed);
-    if (handBack === "magic-stop-wait") this.applyPawnChannelRequest(this.pawnMovement.locomotion.playMagicStopWait(this.channelZero()), displayed);
+    const request = this.pawnMovement.locomotion.playMagicCancelWait(this.channelZero());
+    if (!isPawnMovementState(this.showing)) this.keepShowingCurrentSequence(displayed);
+    this.pawnMovement.meleeAttack.runMagicCancel();
+    this.applyPawnChannelRequest(request, displayed);
   }
   private finishClipPreview(completed: NativeActorClock): void {
     this.show(stateToResumeWithoutReplayingAttack(this.requested));
@@ -330,7 +331,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
             if (disposed || driver !== previewDriver) throw new Error("The native model was replaced.");
             previewDriver.playClipKeepingRequestedState(clip, request);
           },
-          endPreview: handBack => { if (!disposed && driver === previewDriver) previewDriver.endClipPreview(handBack); },
+          magicCancel: () => { if (!disposed && driver === previewDriver) previewDriver.magicCancel(); },
           get previewing() { return driver === previewDriver ? previewDriver.previewing : null; },
           get previewClock() { return driver === previewDriver ? previewDriver.previewClock : null; },
           listing,

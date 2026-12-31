@@ -63,6 +63,17 @@ export function meleeAttackActionAfterNActionStop(): MeleeAttackActionState {
   return idleMeleeAttackAction;
 }
 
+export const magicCancelRw9Answers = "rea-deliveries/20261231-magic-cancel-rw9 (manifest 1af7fcfc, Engine.dll 4dd2f63c)";
+
+export const meleeAttackMagicCancelSource = "MagicCancel 0x10512760, which OnReceiveMagicSkillCanceled 0x10489ae0 calls for any character the 0x49 "
+  + "object id names, tests no action: it sets action +0x62c and target +0x63c to 0 and leaves the attack state +0x394, the shot counters +0x640 and "
+  + "+0x644 and the projectile list +0x38c, so a sword attack cut before its AttackShot plays no hit and the next UpdateMovementAnimation starts "
+  + `AtkWait at tween 0.2 (${magicCancelRw9Answers} q3.json, cases.json melee before and after the hit). The port clears the action and the target.`;
+
+export function meleeAttackActionAfterMagicCancel(): MeleeAttackActionState {
+  return idleMeleeAttackAction;
+}
+
 export function meleeAttackActionAfterOnAttack(onAttack: MeleeAttackOnAttackRead): MeleeAttackActionState {
   if (onAttack.status === "gap") return { process: "untraced", reason: onAttack.reason };
   switch (onAttack.process) {

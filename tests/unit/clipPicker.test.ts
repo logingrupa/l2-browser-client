@@ -11,7 +11,7 @@ function fakeClipPlayer(clips: readonly ActorClip[], eventsWithoutClip: readonly
   let previewing: string | null = null;
   return {
     play: clipName => { previewing = clipName; },
-    get previewing() { return previewing; }, previewClock: null, endPreview: () => undefined,
+    get previewing() { return previewing; }, previewClock: null, magicCancel: () => undefined,
     listing: { clips, eventsWithoutClip },
   };
 }

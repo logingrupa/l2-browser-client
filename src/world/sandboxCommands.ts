@@ -127,7 +127,7 @@ export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, deadE
 }
 
 export function skillCastCanceledEvent(entities: ReadonlyMap<string, WorldEntity>, command: CancelSkillCastCommand): WorldEvent {
-  const caster = entities.get(localPlayerEntityId);
+  const caster = entities.get(command.casterId ?? localPlayerEntityId);
   if (!caster) return commandRejectedEvent(command.type, skillCastCancelCasterUnknownReason);
   return { type: "skill-cast-canceled", casterId: caster.id };
 }

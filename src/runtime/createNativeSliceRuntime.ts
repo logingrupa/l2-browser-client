@@ -7,7 +7,7 @@ import type { AssetPackage } from "../assets/package/readAssetPackage";
 import { nativeCharacterFactory, type NativeCharacterProfile } from "../assets/native/NativeCharacterVisual";
 import { actorMaterialProgramsOfCatalog } from "../assets/native/actorMaterialPrograms";
 import { catalogEquippedItemSource } from "../assets/native/nativeEquippedItemSource";
-import { createNativeClipPreviewHub } from "../assets/native/nativeClipPreview";
+import { createNativeClipPreviewHub, followMagicCancelsOnPawns } from "../assets/native/nativeClipPreview";
 import { NativeSliceAdapter } from "../world/NativeSliceAdapter";
 import { nativeSliceSpeedProfile } from "../world/nativeSliceSpeedProfile";
 import { readSandboxWorldEntry } from "../world/sandboxWorldEntry";
@@ -184,6 +184,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       signal: movementLifetime.signal });
     boundaryReleases.push(() => movement.release());
     const clipPreview = createNativeClipPreviewHub();
+    boundaryReleases.push(followMagicCancelsOnPawns(adapter, clipPreview));
     let registry: EntityRegistry;
     const skillCastAnimation = wireSkillCastAnimation({ casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
       casterEquipment: () => registry.entity(localPlayerId)?.equipment, casterTurn: movement.skillCastTurn(localPlayerId),

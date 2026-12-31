@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   idleMeleeAttackAction, meleeAttackActionAfterNActionStop, meleeAttackActionAfterNativeTick, meleeAttackActionAfterOnAttack, meleeAttackActionSource,
-  meleeAttackNActionStopSource, type MeleeAttackActionState,
+  meleeAttackMagicCancelSource, meleeAttackNActionStopSource, type MeleeAttackActionState,
 } from "../../src/animation/meleeAttackAction";
 import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
@@ -146,5 +146,24 @@ describe("native melee attack action process", () => {
       .toEqual({ action: idleMeleeAttackAction, clipToPlay: null });
     expect(appRand).not.toHaveBeenCalled();
     expect(melee.inspection().source).toContain(meleeAttackNActionStopSource);
+  });
+
+  it("cuts a sword attack in state 3 through MagicCancel with no draw and no NActionStop, clearing the action and the target (RW-9 q3)", () => {
+    const appRand = vi.fn(() => 0);
+    const melee = createMeleeAttackAnimation({ animationRates: undefined, appRand,
+      families: memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences))),
+      weaponType: () => ({ status: "resolved", weaponType: servedMFighterWeaponTypes.WT_1HS }) });
+    melee.runOnAttack();
+    melee.tickNativeActionProcess({ ...keptChannelZero("AtkWait_1HS_MFighter"), isLoadedClip: () => true });
+    expect(melee.action()).toMatchObject({ process: "SwordAttackProcess", attackState: 3 });
+    melee.runMagicCancel();
+    expect(melee.action()).toEqual(idleMeleeAttackAction);
+    melee.runMagicCancel();
+    expect(melee.action()).toEqual(idleMeleeAttackAction);
+    expect(appRand).toHaveBeenCalledTimes(1);
+    for (const pin of ["MagicCancel 0x10512760", "OnReceiveMagicSkillCanceled 0x10489ae0", "+0x62c", "+0x63c", "+0x394", "manifest 1af7fcfc"]) {
+      expect(meleeAttackMagicCancelSource).toContain(pin);
+    }
+    expect(melee.inspection().source).toContain(meleeAttackMagicCancelSource);
   });
 });

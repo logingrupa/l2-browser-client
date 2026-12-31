@@ -34,7 +34,7 @@ describe("local player melee attack on the native character", () => {
   const cueStarts = vi.fn((_clock: NativeActorClock) => undefined);
   const cueAdvances = vi.fn((_previous: NativeActorClock, _current: NativeActorClock) => undefined);
   const cuePlayer: NativeActionCuePlayer = { start: cueStarts, advance: cueAdvances, dispose() {} };
-  const meleeAttack: PawnMeleeAttack = { runOnAttack, tickNativeActionProcess };
+  const meleeAttack: PawnMeleeAttack = { runOnAttack, tickNativeActionProcess, runMagicCancel: vi.fn() };
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub) => {
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture());
     const bareHanded = bareHandedSpawnedPawns().inputs;

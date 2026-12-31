@@ -46,7 +46,7 @@ async function inspectIceBoltCancelInPage(inspection: IceBoltCancelInspection) {
       castSeconds: schedule?.status === "scheduled" ? schedule.castSeconds : null,
       castEndDueSeconds: schedule?.status === "scheduled" ? schedule.aniDuesSeconds[0] ?? null : null,
       activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null,
-      magicStopWait: snapshot.pawnLocomotion?.lastPlayed.magicStopWait ?? null, standingWait: snapshot.pawnLocomotion?.lastPlayed.standingWait ?? null,
+      magicCancelWait: snapshot.pawnLocomotion?.lastPlayed.magicCancelWait ?? null, standingWait: snapshot.pawnLocomotion?.lastPlayed.standingWait ?? null,
       initActors: (dispatchCast?.actors ?? []).filter(actor => actor.stage === "init").map(actor => ({ actorObject: actor.actorObject, status: actor.status, end: actor.end })),
       soundStatus: sound?.status ?? null, stageOneMembers: stageOne?.members.map(member => ({ reference: member.reference, key: member.key, voiceId: member.voiceId })) ?? [],
       raceVoice: stageOne?.raceVoice ?? null, lastDropReason: snapshot.nativeAudio?.lastDropReason ?? null,
@@ -238,12 +238,12 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
       const { held, canceledSkillSoundVoiceKeys } = await castIceBoltThenCancelWhileStageOneVoicesPlay(page, greaterMusverenEntityId);
       expect(held.transitions).toEqual(["init"]);
       expect(held.activeClip).toBe(servedBareHandedSliceClips[0]);
-      expect(held.magicStopWait).toBeNull();
+      expect(held.magicCancelWait).toBeNull();
       await expect.poll(async () => (await iceBoltCancelOutcome(page)).transitions, { timeout: sandboxCastNoteTimeout }).toEqual(["init", "ended:magic-cancel"]);
       const canceled = await iceBoltCancelOutcome(page);
       expect(canceled.castEndDueSeconds).not.toBeNull();
       expect(canceled.activeClip).toBe(servedBareHandedWaitClip);
-      expect(canceled.magicStopWait?.clip).toBe(servedBareHandedWaitClip);
+      expect(canceled.magicCancelWait?.clip).toBe(servedBareHandedWaitClip);
       expect(canceled.standingWait).toEqual(held.standingWait);
       const cancelledInitActors = canceled.initActors.filter(actor => actor.actorObject.includes(rw6IceBoltCancelledInitActor));
       expect(cancelledInitActors.length).toBeGreaterThan(0);

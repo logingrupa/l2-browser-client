@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ActorClipListing, ActorClipPlayRequest, ClipPreviewHandBack } from "../../src/animation/actorClipPlayback";
+import type { ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
 import { createPawnLocomotionAnimation, type PawnChannelRequest, type PawnChannelZero } from "../../src/animation/pawnLocomotionAnimation";
 import { wireSkillCastAnimation, type SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
 import { loadingSelectionDroppedAtMagicCancelGap, skillCastMagicCancelGaps } from "../../src/animation/skillCastNativeActionStopGaps";
@@ -85,9 +85,10 @@ function waitRequestOfCaseRow([clip, rate, tweenSeconds]: readonly [string, numb
   return { kind: "play", clip, pacing: { rate, tweenSeconds } };
 }
 
+const keepChannelRequest: PawnChannelRequest = { kind: "keep" };
+
 function wireSwordCaster(cast: SwordCast) {
-  const listeners: ((event: WorldEvent) => void)[] = [], notices: SkillCastStageNotice[] = [], magicStopWaitRequests: PawnChannelRequest[] = [];
-  const handBacks: ClipPreviewHandBack[] = [];
+  const listeners: ((event: WorldEvent) => void)[] = [], notices: SkillCastStageNotice[] = [], magicCancelRequests: PawnChannelRequest[] = [];
   let clock: NativeActorClock | null = null, clockRate = 1, channelClip: string | null = null;
   const locomotion = createPawnLocomotionAnimation({ families: memoizedAnimationFamilyClipsOrFailure(swordCasterPackage),
     weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick, animationRates: undefined });
@@ -99,12 +100,10 @@ function wireSwordCaster(cast: SwordCast) {
     channelClip = clip; clockRate = request?.rate ?? 1;
     return null;
   });
-  const endClipPreview = (_entityId: string, handBack: ClipPreviewHandBack) => {
-    handBacks.push(handBack);
+  const runPawnMagicCancel = () => {
     clock = null;
-    if (handBack !== "magic-stop-wait") return;
-    const request = locomotion.playMagicStopWait(channel());
-    magicStopWaitRequests.push(request);
+    const request = locomotion.playMagicCancelWait(channel());
+    magicCancelRequests.push(request);
     if (request.kind === "play") channelClip = request.clip;
   };
   const { calls: turnCalls, casterTurn } = recordedCasterTurn();
@@ -112,12 +111,15 @@ function wireSwordCaster(cast: SwordCast) {
     tables: { animationTokenOfSkill: cast.animationToken ?? (() => Promise.resolve({ status: "resolved", token: cast.token })),
       magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: cast.magicType }), hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
       handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
-    clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => clock, endClipPreview },
+    clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => clock },
     casterTurn, casterLastSliceOverride: cast.lastSliceOverride ?? localPlayerLastSliceOverrideFlagClear });
   wiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);
   wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   wiring.subscribeStages(notice => { notices.push(notice); });
-  const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
+  const emit = (event: WorldEvent) => {
+    for (const listener of [...listeners]) listener(event);
+    if (event.type === "skill-cast-canceled" && event.casterId === casterId) runPawnMagicCancel();
+  };
   const cancel = () => emit({ type: "skill-cast-canceled", casterId });
   const transitions = (): readonly SkillCastStageTransition[] => {
     const schedule = wiring.inspection().schedule;
@@ -134,7 +136,7 @@ function wireSwordCaster(cast: SwordCast) {
   const runUntil = (reached: () => boolean) => { for (let frame = 0; !reached() && frame < 600; frame += 1) step(); };
   const runFor = (seconds: number) => { for (let elapsed = 0; elapsed < seconds; elapsed += frameSeconds) step(); };
   const nextMovementTick = () => locomotion.tickStationary({ deltaSeconds: frameSeconds, yawRadians: 0, channel: channel() });
-  return { wiring, play, emit, cancel, notices, handBacks, magicStopWaitRequests, turnCalls, transitions, castSeconds, runUntil, runFor, nextMovementTick,
+  return { wiring, play, emit, cancel, notices, magicCancelRequests, turnCalls, transitions, castSeconds, runUntil, runFor, nextMovementTick,
     channelClip: () => channelClip };
 }
 
@@ -161,8 +163,7 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
     const cancelCase = rw6CancelCases["cast: Ice Bolt: cancel at 1500 ms"], caster = await castUntilCaseStop(iceBolt, cancelCase);
     const playsBeforeCancel = caster.play.mock.calls.length;
     caster.cancel();
-    expect(caster.handBacks).toEqual(["magic-stop-wait"]);
-    expect(caster.magicStopWaitRequests).toEqual(cancelCase.playsInStop.map(waitRequestOfCaseRow));
+    expect(caster.magicCancelRequests).toEqual(cancelCase.playsInStop.map(waitRequestOfCaseRow));
     expect(endedOf(caster.transitions())).toEqual([{ kind: "ended", atSeconds: caster.castSeconds(), reason: "magic-cancel", effectEntries: "destroyed-by-magic-cancel" }]);
     expect(caster.turnCalls).toEqual([`start:${rw6Gremlin}`, "end"]);
     caster.runFor(5);
@@ -173,8 +174,7 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
   it("plays nothing at the cancel of Power Strike's SpAtk01 at 700 ms and lets the next movement update play the 0.2 tween wait", async () => {
     const cancelCase = rw6CancelCases["cast: Power Strike: cancel at 700 ms"], caster = await castUntilCaseStop(powerStrike, cancelCase);
     caster.cancel();
-    expect(caster.handBacks).toEqual(["next-movement-update"]);
-    expect(caster.magicStopWaitRequests).toEqual(cancelCase.playsInStop);
+    expect([cancelCase.playsInStop, caster.magicCancelRequests]).toEqual([[], [keepChannelRequest]]);
     expect(caster.nextMovementTick()).toEqual({ kind: "play", clip: rw6NextTickWaitPlay.name,
       pacing: { rate: rw6NextTickWaitPlay.rate, tweenSeconds: rw6NextTickWaitPlay.tween } });
     expect(endedOf(caster.transitions())).toMatchObject([{ reason: "magic-cancel" }]);
@@ -184,7 +184,7 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
     const cancelCase = rw6CancelCases["cast: Ice Bolt: cancel 60 ms after the AttackShot"], caster = await castUntilCaseStop(iceBolt, cancelCase);
     const playsBeforeCancel = caster.play.mock.calls.length, transitionsBeforeCancel = caster.transitions().length;
     caster.cancel();
-    expect([caster.handBacks, caster.magicStopWaitRequests]).toEqual([["next-movement-update"], cancelCase.playsInStop]);
+    expect([cancelCase.playsInStop, caster.magicCancelRequests]).toEqual([[], [keepChannelRequest]]);
     caster.runFor(5);
     expect(caster.play.mock.calls.length).toBe(playsBeforeCancel);
     expect(caster.transitions().slice(transitionsBeforeCancel).map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
@@ -195,8 +195,7 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
   it("snaps Magicshot 60 ms after the AttackShot of a CastMid, CastEnd, Magicshot cast as skill 1177 plays it to the tween 0 wait, keeping its shot", async () => {
     const cancelCase = rw6CancelCases["flight: Skill 1177: cancel 60 ms after the AttackShot"], caster = await castUntilCaseStop(skill1177, cancelCase);
     caster.cancel();
-    expect(caster.handBacks).toEqual(["magic-stop-wait"]);
-    expect(caster.magicStopWaitRequests).toEqual(cancelCase.playsInStop.map(waitRequestOfCaseRow));
+    expect(caster.magicCancelRequests).toEqual(cancelCase.playsInStop.map(waitRequestOfCaseRow));
     expect(caster.transitions().map(transition => transition.kind).slice(-2)).toEqual(["shot", "ended"]);
   });
 
@@ -210,7 +209,7 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
     resolveToken({ status: "resolved", token: iceBolt.token });
     await settle();
     expect(caster.play).not.toHaveBeenCalled();
-    expect(caster.handBacks).toEqual([]);
+    expect(caster.magicCancelRequests).toEqual([keepChannelRequest]);
     expect(caster.notices).toEqual([{ event: cast, stagesUnavailable: loadingSelectionDroppedAtMagicCancelGap }]);
     expect(caster.wiring.inspection()).toMatchObject({ casts: 1, played: 0, schedule: { status: "gap", reason: loadingSelectionDroppedAtMagicCancelGap } });
   });
@@ -218,7 +217,7 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
   it("does nothing for an idle caster, after a cast ended at its slice end, for a second cancel after Clear(1), or for another caster", async () => {
     const caster = wireSwordCaster(powerStrike);
     caster.cancel();
-    expect([caster.notices, caster.handBacks, caster.turnCalls]).toEqual([[], [], []]);
+    expect([caster.notices, caster.magicCancelRequests, caster.turnCalls]).toEqual([[], [keepChannelRequest], []]);
     caster.emit(castEventOf(rw6CancelCases["cast: Power Strike: cancel at 700 ms"]));
     await settle();
     caster.runUntil(() => caster.castSeconds() >= .7);
@@ -227,13 +226,13 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
     caster.cancel();
     caster.cancel();
     expect(endedOf(caster.transitions()).map(ended => ended.reason)).toEqual(["magic-cancel"]);
-    expect(caster.handBacks).toEqual(["next-movement-update"]);
+    expect(caster.magicCancelRequests).toEqual([keepChannelRequest, keepChannelRequest, keepChannelRequest]);
     const finished = wireSwordCaster(powerStrike);
     finished.emit(castEventOf(rw6CancelCases["cast: Power Strike: cancel at 700 ms"]));
     await settle();
     finished.runUntil(() => endedOf(finished.transitions()).length > 0);
     finished.cancel();
-    expect([endedOf(finished.transitions()).map(ended => ended.reason), finished.handBacks]).toEqual([["slice-end"], []]);
+    expect([endedOf(finished.transitions()).map(ended => ended.reason), finished.magicCancelRequests]).toEqual([["slice-end"], [keepChannelRequest]]);
   });
 
   it("names the cancel-only parts it does not port on every scheduled cast", async () => {
@@ -241,10 +240,10 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
     const schedule = caster.wiring.inspection().schedule;
     expect(schedule?.status === "scheduled" ? schedule.gaps : []).toEqual(expect.arrayContaining([...skillCastMagicCancelGaps]));
     expect(skillCastMagicCancelGaps).toEqual([loadingSelectionDroppedAtMagicCancelGap,
-      "skill-cast-magic-cancel-controller-call-unported:[[engine+0x68]]+0x450(0,1)-when-[pawn+0x14d8]+0x438-bit-0:RW-9.2",
+      "skill-cast-magic-cancel-macro-wait-unported:bMyController-console+0x450-MacroSetUpHitTime-0x101adf20(0,1):no-macros:RW-9.2",
       "skill-cast-magic-cancel-rotation-rate-saved-zero-skip-unported:SetRotationRate-only-when-+0x538-nonzero",
       "skill-cast-magic-cancel-packet-decode-unported:MagicSkillCanceld-0x49:NET-04",
-      "skill-cast-magic-cancel-outside-action-5-unported:melee,throw,idle:RW-9.3"]);
+      "skill-cast-magic-cancel-non-local-caster-cast-unpresented:skill-cast-names-the-local-player-only:RW-9.5"]);
   });
 });
 
@@ -271,11 +270,10 @@ function agentRowBundle(stageOneKey: string, stageTwoKey: string | null) {
       skillSoundCasterMeshTypeSelection("shot", 0, reviewedFighterMeshClass, rw6SoundKeys.shotVoice, liveVoiceNumeric)]]);
 }
 
-const fourStageOneMemberKeys = [0, 1, 2, 3].map(member => `native-combat:fixture-stage-1-member-${member}`);
-const stopSpellSoundKeptMemberThreeGap = "skill-sound-stop-spell-sound-stage-1-slots-beyond-3-unmapped:0x104eecbf:RW-9.4:kept-members-3";
+const skill5015StageOneMemberKeys = ["antaras_breath_shot", "antaras_fear", "antaras_fear"].map((sound, member) => `native-combat:skill-5015-stage-1-member-${member}-${sound}`);
 
-function fourMemberStageOneBundleWithRaceVoice() {
-  return skillSoundRowBundle([...fourStageOneMemberKeys.map((key, member) => skillSoundMemberSelection("cast", member, key, liveMemberNumeric)),
+function threeMemberStageOneBundleWithRaceVoice() {
+  return skillSoundRowBundle([...skill5015StageOneMemberKeys.map((key, member) => skillSoundMemberSelection("cast", member, key, liveMemberNumeric)),
     skillSoundCasterMeshTypeSelection("cast", 0, reviewedFighterMeshClass, rw6SoundKeys.element, liveVoiceNumeric)]);
 }
 
@@ -320,17 +318,16 @@ describe("skill sound StopSpellSound 0x104eec60 at a magic cancel (q5 replay 0x1
     expect(activeVoiceKeys(voices)).toEqual([rw6SoundKeys.element, rw6SoundKeys.windStrikeShot, rw6SoundKeys.shotVoice]);
   });
 
-  it("starts only stage 1 members past slot 2 and the race voice when the row bundle settles after the cancel, under the named wait and slot gaps", async () => {
+  it("starts no stage 1 member but the race voice when the row bundle settles after the cancel, under the named wait gap", async () => {
     const deferred = deferredRowBundleOutcome();
     const { sounds, voices, cast, stage } = wireSounds({ effectDispatchPath: () => agentDispatchPath, loadRowBundle: () => deferred.promise });
     cast();
     stage(initTransition);
     stage(magicCanceled);
     expect(sounds.inspection().lastCast?.gaps).toEqual([stopSpellSoundAwaitingRowBundleGap]);
-    deferred.resolve({ bundle: fourMemberStageOneBundleWithRaceVoice(), reason: null });
+    deferred.resolve({ bundle: threeMemberStageOneBundleWithRaceVoice(), reason: null });
     await settle();
-    expect(voices.map(voice => voice.key)).toEqual([fourStageOneMemberKeys[3], rw6SoundKeys.element]);
-    expect(sounds.inspection().lastCast?.gaps).toContain(stopSpellSoundKeptMemberThreeGap);
+    expect(voices.map(voice => voice.key)).toEqual([rw6SoundKeys.element]);
   });
 
   it("stops the stage 1 voice an earlier cast of the same skill still plays on the caster when the row bundle settles after the cancel", async () => {
@@ -348,13 +345,13 @@ describe("skill sound StopSpellSound 0x104eec60 at a magic cancel (q5 replay 0x1
     expect(activeVoiceKeys(voices)).toEqual([rw6SoundKeys.element, rw6SoundKeys.element]);
   });
 
-  it("stops only stage 1 members 0, 1 and 2 (cmp esi, 3) and keeps member 3 playing under the RW-9.4 slot gap", async () => {
-    const { sounds, voices, cast, stage } = wireAgentSounds(fourMemberStageOneBundleWithRaceVoice());
+  it("stops all three stage 1 members, names 1, 4 and 7 of the nine, as StopSpellSound does for skill 5015, and keeps the race voice (RW-9 q4)", async () => {
+    const { voices, cast, stage } = wireAgentSounds(threeMemberStageOneBundleWithRaceVoice());
     cast();
     await settle();
     stage(initTransition);
+    expect(activeVoiceKeys(voices)).toEqual([...skill5015StageOneMemberKeys, rw6SoundKeys.element]);
     stage(magicCanceled);
-    expect(activeVoiceKeys(voices)).toEqual([fourStageOneMemberKeys[3], rw6SoundKeys.element]);
-    expect(sounds.inspection().lastCast?.gaps).toContain(stopSpellSoundKeptMemberThreeGap);
+    expect(activeVoiceKeys(voices)).toEqual([rw6SoundKeys.element]);
   });
 });

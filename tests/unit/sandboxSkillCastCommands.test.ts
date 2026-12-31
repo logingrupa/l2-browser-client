@@ -242,6 +242,18 @@ describe("cancel-skill-cast on NativeSliceAdapter", () => {
     adapter.dispose();
   });
 
+  it("emits skill-cast-canceled for the named caster, an NPC or another player, as the 0x49 reader 0x10429170 finds any character by object id (RW-9 q1)", () => {
+    const adapter = createCastingAdapter();
+    const receivedEvents = recordAdapterEvents(adapter);
+    adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
+    const npc = spawnedEntitiesOfEvents(receivedEvents)[0]!;
+    adapter.dispatch({ type: "cancel-skill-cast", casterId: npc.id });
+    adapter.dispatch({ type: "cancel-skill-cast", casterId: "no-such-entity" });
+    expect(receivedEvents.slice(1)).toEqual([{ type: "skill-cast-canceled", casterId: npc.id },
+      { type: "command-rejected", commandType: "cancel-skill-cast", reason: skillCastCancelCasterUnknownReason }]);
+    adapter.dispose();
+  });
+
   it("rejects a cancel by name when the caster is unknown", () => {
     expect(skillCastCanceledEvent(new Map(), { type: "cancel-skill-cast" }))
       .toEqual({ type: "command-rejected", commandType: "cancel-skill-cast", reason: skillCastCancelCasterUnknownReason });
