@@ -138,12 +138,14 @@ describe("melee attack animation selection", () => {
     expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" },
       action: { process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true } });
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["attack-anim-rate-unserved", "attack-speed-rate-unserved",
-      "melee-attack-linked-pawn-unported", "melee-attack-stop-wait-unported", "melee-attack-current-name-draws-unported", "bow-attack-arrow-item-unread",
+      "melee-attack-linked-pawn-unported", "melee-attack-stop-wait-unported", "bow-attack-arrow-item-unread",
       "attack-projectile-arrival-unported"]);
     for (const retired of ["melee-attack-bow-action-unported", "melee-attack-spawned-pawns-unported", "throw-attack-forced-weapon-type-only",
-      "throw-attack-playable-clip-code-only"]) expect(inspection.namedGaps.map(gap => gap.name)).not.toContain(retired);
+      "throw-attack-playable-clip-code-only", "melee-attack-current-name-draws-unported"]) expect(inspection.namedGaps.map(gap => gap.name)).not.toContain(retired);
     expect(inspection.namedGaps.find(gap => gap.name === "attack-projectile-arrival-unported")?.detail).toContain("ANProjectile 0x104e2e30");
-    expect(inspection.namedGaps.find(gap => gap.name === "melee-attack-current-name-draws-unported")?.detail).toContain("GetCurAtkAnimName 0x10616f90");
+    for (const pin of ["GetCurAtkAnimName 0x10616f90", "never matches and is never played", "seeded by rdtsc", "manifest 151e1fa9", "q6.json ee72280a"]) {
+      expect(inspection.source).toContain(pin);
+    }
     const stopWaitGap = inspection.namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail;
     expect(stopWaitGap).toContain("q1.json cea2cd37");
     expect(stopWaitGap).toContain("NActionStop at 0x1049c848");
