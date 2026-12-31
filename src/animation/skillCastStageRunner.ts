@@ -89,7 +89,7 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
       const fresh: SkillCastStageTransition[] = [];
       castSecondsAtTickEnd = castSeconds + elapsedSeconds;
       if (!ended) observeActiveSliceClip(fresh, clock);
-      if (!ended && castSeconds > schedule.aniDuesSeconds[activeSlice]!) advanceOneSlice(fresh);
+      if (!ended && elapsedSeconds > 0 && castSeconds > schedule.aniDuesSeconds[activeSlice]!) advanceOneSlice(fresh);
       castSeconds = castSecondsAtTickEnd;
       return fresh;
     },

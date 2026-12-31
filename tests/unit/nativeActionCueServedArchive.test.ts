@@ -260,7 +260,7 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
       const specialAttackStart = startedClocks.find(clock => clock.clip === specialAttackClip)!;
       expect(specialAttackStart.elapsedSeconds).toBe(Math.fround(.001) * servedSpecialAttackTiming.durationSeconds);
       expect(specialAttackStart.elapsedSeconds).toBeGreaterThan(0);
-      for (let tick = 0; tick < 120; tick += 1) visual.animation.update(1 / 60);
+      for (let tick = 0; tick < 20; tick += 1) visual.animation.update(.1);
       expect(output.play).toHaveBeenCalledTimes(4);
       expect(preview.inspection().recent.map(cue => cue.notify)).toEqual(["Fighter.AnimNotify_Sound681", "Fighter.AnimNotify_Sound682",
         "Fighter.AnimNotify_Sound683", "Fighter.AnimNotify_Sound684"]);

@@ -94,6 +94,18 @@ describe(`skill cast stage runner of the RW-7 cases (${rw7CastTimingCasesSource}
     expect(shotAtSeconds! - row.shotDueSeconds).toBeLessThanOrEqual((ticksTheShotSliceStartsAfterItsDue + tickToTheShotTickEnd) * frameSeconds);
   });
 
+  it("counts one loop pass to the next AttackShot after every pass on which the loop clock stopped exactly on the shot, where the double floor of that pass fails", () => {
+    const read = scheduledSkillCastOrThrow(servedMFighterSlicesOf(["SpAtk01_1HS_MFighter", "Magicshot_MFighter"], 0), 6, 3, q6LoopPlayRate);
+    const loopSeconds = servedMFighterCastClip("SpAtk01_1HS_MFighter").durationSeconds, shotSeconds = read.slices[0]!.attackShots[0]!.clipSeconds;
+    const runner = startSkillCastStages(read, true, 3), passes = Array.from({ length: 60 }, (_, pass) => pass);
+    const stopsOnTheShot = (pass: number) => pass * loopSeconds + shotSeconds;
+    expect(passes.filter(pass => !(shotSeconds + (Math.floor((stopsOnTheShot(pass) - shotSeconds) / loopSeconds) + 1) * loopSeconds > stopsOnTheShot(pass))).length).toBeGreaterThan(0);
+    for (const pass of passes) {
+      runner.observe(nativeActorClockOf("SpAtk01_1HS_MFighter", stopsOnTheShot(pass), loopSeconds, "loop"), 0);
+      expect(runner.castSecondsUntilNextShot).toBeCloseTo(loopSeconds / read.playRate, 9);
+    }
+  });
+
   it(`fires the AttackShot of a looped slice on every pass, one pass of SpAtk01 at rate 1.5 apart (${q6Source} loopShotsMs)`, () => {
     const read = scheduledSkillCastOrThrow(servedMFighterSlicesOf(["SpAtk01_1HS_MFighter", "Magicshot_MFighter"], 0), 6, 3, q6LoopPlayRate);
     expect(read.playRate).toBe(q6LoopPlayRate);

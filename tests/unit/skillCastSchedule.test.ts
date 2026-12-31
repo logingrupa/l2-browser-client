@@ -80,7 +80,10 @@ describe("skill cast schedule of one slice", () => {
       "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
       "skill-cast-tween-zero-loop-slice-start-position-unported:PlayAnim-loop-tween-0-draws-normalized-0.0001:RW-17b-cast-slice-ticks",
       "clip-cue-cursor-fires-a-dropped-attack-shot-behind-a-later-kept-notify:UpdateAnimation-hit-list-0x106babd4:time-window-cursor",
-      "unsorted-notify-list-refire-unported:1366-of-3759-client-clips-list-notifies-out-of-time-order:RW-17b-q5-unresolved"]);
+      "unsorted-notify-list-refire-unported:1366-of-3759-client-clips-list-notifies-out-of-time-order:RW-17b-q5-unresolved",
+      "skill-cast-slice-zero-plays-before-the-first-tick-animation-update:MagicProcess-ActiveTime-0-PlayAnim-after-UpdateAnimation:RW-17-row-6-ms-2",
+      "clip-cue-at-normalized-time-0-fires:RW-7-q6-a-notify-at-exactly-time-0-never-fires:clipLoopPasses-cue-consumers",
+      "loop-cue-at-or-above-normalized-time-1-counts-one-tick-late:loop-clock-wraps-the-position-before-the-pass-sum"]);
   });
 
   it("plays a MagicType 13 slice without a flexible slice at PlayAnim rate 1.0 and keeps ShotTime and AniDues on the MagicSpeed divisor of the untraced flexIndex<0 path", () => {

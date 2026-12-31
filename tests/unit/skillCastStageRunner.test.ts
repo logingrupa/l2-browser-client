@@ -7,7 +7,7 @@ import { castSpeedRateOfCaseRow1177CastSpeed1 } from "./support/rw7CastTimingCas
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import { servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicCastClips, servedMMagicIceBoltSlices } from "./support/servedIceBoltClipsFixture";
 import { nativeActorClockOf } from "./support/nativeActorClockFixture";
-import { expectTransitionInTheTickThatStartsPastTheDue } from "./support/magicProcessDueTick";
+import { expectTransitionInTheTickThatStartsPastTheDue, magicProcessDueTestSource } from "./support/magicProcessDueTick";
 import {
   servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedPowerStrikeMagicType, servedSpecialAttackClip,
 } from "./support/servedSpecialAttackClipFixture";
@@ -100,6 +100,16 @@ describe("skill cast stage runner of one slice", () => {
     expect(shot!.atSeconds).toBeCloseTo(schedule.tweenSeconds + notifySeconds / schedule.playRate, 12);
     expect(runner.castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
     expect(startSkillCastStages(schedule, false, servedPowerStrikeMagicType).castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it(`changes no slice on a zero-length frame, a paused or held cast clock, since only a MagicProcess tick tests the due (${magicProcessDueTestSource})`, () => {
+    const schedule = scheduledIceBolt(), runner = startSkillCastStages(schedule, true, servedIceBoltMagicType), firstDue = schedule.aniDuesSeconds[0]!;
+    let ticks = 0;
+    while (runner.castSeconds <= firstDue) { runner.observe(null, frameSeconds); ticks += 1; }
+    expect(kindsOf(runner.transitions)).toEqual(["init"]);
+    for (let frame = 0; frame < 3; frame += 1) expect(runner.observe(null, 0)).toEqual([]);
+    expect(kindsOf(runner.observe(null, frameSeconds))).toEqual(["slice:CastEnd_MMagic"]);
+    expect(ticks).toBeGreaterThan(0);
   });
 
   it("keeps counting the cast clock after the slice end without recording another transition", () => {

@@ -146,7 +146,7 @@ export const nativeClipNotifyStepSource = "RW-17b q3 68f12a5b, q4 911b30c4 and q
   + "each adds rate * F(dt) to the normalized position at x87 53-bit precision (q4, control word 0x027f) and stores it as float32 "
   + "(fadd, fstp dword at 0x106baab0), collects every notify of the clip with old < time <= that stored position (fld dword, fcompp; "
   + "0x106bab70 to 0x106babca), keeps the first AttackShot of that hit list in list order and removes every later AttackShot (0x10307dd3) and "
-  + "every BoneScale (0x10306e83) from it (0x106babd4 to 0x106bac51, RW-7 q6: at most one AttackShot an update, BoneScale dropped), then fires "
+  + "every BoneScale (0x10306e83) from it (0x106babd4 to 0x106bac51, disassembled in rea-deliveries/20261230-cast-timing-rw7 q6.json e0a8729d: at most one AttackShot an update, BoneScale dropped), then fires "
   + "the rest in list order, each moving the position to its time (0x106bacae), so the position ends at the last kept notify in list order and "
   + "the rest of that update is dropped; a removed notify neither fires nor moves the position; 1366 of the 3759 client clips with notifies list "
   + "them out of time order (all 19 E:/Lineage2-client/Animations packages read through ue2.read_animation_events), so the one-shot notify window "

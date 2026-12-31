@@ -1,4 +1,4 @@
-import type { NativeClipNotify } from "../package/nativeClipPlayback";
+import type { NativeClipNotify, NativeClipNotifyHitListRole } from "../package/nativeClipPlayback";
 import { attackShotNotifyType, boneScaleNotifyType } from "./nativeClipNotifies";
 
 export interface ActorClipEvent {
@@ -92,7 +92,7 @@ export function parseActorClipEvents(animationEvents: readonly unknown[] | undef
   return animationEvents.map(parseActorClipEvent);
 }
 
-function hitListRoleOfEvent(event: ActorClipEvent): NativeClipNotify["hitListRole"] {
+function hitListRoleOfEvent(event: ActorClipEvent): NativeClipNotifyHitListRole {
   if (event.type === attackShotNotifyType) return "attack-shot";
   return event.type === boneScaleNotifyType ? "bone-scale" : "other";
 }
