@@ -527,45 +527,45 @@ describe("native catalog tile records", () => {
   });
 });
 
-const stagedCatalogPath = "public/l2/catalog.json";
-describe.skipIf(!existsSync(stagedCatalogPath))("native catalog L2-ID index on the staged store", () => {
-  it("resolves the staged NPC, item, skill and tile through the one catalog reader", async () => {
-    const readStagedFile = vi.fn(async (url: string) => {
-      if (!url.startsWith("/l2/")) throw new Error(`Unexpected request ${url}`);
-      if (!existsSync(`public${url}`)) return new Response("missing", { status: 404 });
-      return new Response(await readFile(`public${url}`));
-    });
-    vi.stubGlobal("fetch", readStagedFile);
-    const signal = new AbortController().signal;
-    const index = await buildNativeCatalogIndex(await readNativeCatalog(signal), signal);
-    for (const key of [npcCatalogKey(21622), itemCatalogKey(22), skillCatalogKey(3, 1), tileCatalogKey("20_20")]) {
-      expect(index.lookup(key), key).toMatchObject({ status: "converted", key });
-    }
-    expect(index.lookup(npcCatalogKey(21622))).toMatchObject({ record: { modelCatalogId: expect.stringMatching(/^npc-model:[0-9a-f]{64}$/), join: "model-catalog-id" } });
-    const stagedWindowIds = (JSON.parse(await readFile(stagedCatalogPath, "utf8")) as { windows?: readonly { id: string }[] }).windows?.map(record => record.id) ?? [];
-    expect(index.lookup(windowCatalogKey("StatusWnd")).status).toBe(stagedWindowIds.includes("StatusWnd") ? "converted" : "not-in-catalog");
-    expect(readStagedFile.mock.calls.filter(([url]) => url === "/l2/catalog.json")).toHaveLength(1);
-  });
-});
-
+const stagedStoreRoot = "public/l2";
+const stagedCatalogPath = `${stagedStoreRoot}/catalog.json`;
 const laneStoreRoot = "artifacts/lane-store/actors/l2";
 
-async function buildActorsLaneStoreIndex() {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (url === nativeCoveragePath) return new Response("missing", { status: 404 });
-    const path = `${laneStoreRoot}${url.replace(/^\/l2/, "")}`;
-    if (!url.startsWith("/l2/") || !existsSync(path)) return new Response("missing", { status: 404 });
+async function buildCatalogIndexOverStore(storeRoot: string, unservedPaths: readonly string[]) {
+  const readStoreFile = vi.fn(async (url: string) => {
+    if (!url.startsWith("/l2/")) throw new Error(`Unexpected request ${url}`);
+    const path = `${storeRoot}${url.slice("/l2".length)}`;
+    if (unservedPaths.includes(url) || !existsSync(path)) return new Response("missing", { status: 404 });
     return new Response(await readFile(path));
-  }));
+  });
+  vi.stubGlobal("fetch", readStoreFile);
   try {
     const signal = new AbortController().signal;
-    return await buildNativeCatalogIndex(await readNativeCatalog(signal), signal);
+    const index = await buildNativeCatalogIndex(await readNativeCatalog(signal), signal);
+    return { index, catalogReads: readStoreFile.mock.calls.filter(([url]) => url === "/l2/catalog.json").length };
   } finally {
     vi.unstubAllGlobals();
   }
 }
 
-const actorsLaneStoreIndex = existsSync(`${laneStoreRoot}/catalog.json`) ? await buildActorsLaneStoreIndex() : null;
+const stagedStore = existsSync(stagedCatalogPath) ? {
+  ...await buildCatalogIndexOverStore(stagedStoreRoot, []),
+  windowIds: (JSON.parse(await readFile(stagedCatalogPath, "utf8")) as { windows?: readonly { id: string }[] }).windows?.map(record => record.id) ?? [],
+} : null;
+
+describe.skipIf(stagedStore === null)("native catalog L2-ID index on the staged store, built once at collection", () => {
+  it("resolves the staged NPC, item, skill and tile through the one catalog reader", () => {
+    const { index, catalogReads, windowIds } = stagedStore!;
+    for (const key of [npcCatalogKey(21622), itemCatalogKey(22), skillCatalogKey(3, 1), tileCatalogKey("20_20")]) {
+      expect(index.lookup(key), key).toMatchObject({ status: "converted", key });
+    }
+    expect(index.lookup(npcCatalogKey(21622))).toMatchObject({ record: { modelCatalogId: expect.stringMatching(/^npc-model:[0-9a-f]{64}$/), join: "model-catalog-id" } });
+    expect(index.lookup(windowCatalogKey("StatusWnd")).status).toBe(windowIds.includes("StatusWnd") ? "converted" : "not-in-catalog");
+    expect(catalogReads).toBe(1);
+  });
+});
+
+const actorsLaneStoreIndex = existsSync(`${laneStoreRoot}/catalog.json`) ? (await buildCatalogIndexOverStore(laneStoreRoot, [nativeCoveragePath])).index : null;
 
 describe.skipIf(actorsLaneStoreIndex === null)("native catalog L2-ID index on the actors lane store, built once at collection and skipped while that store is absent", () => {
   it("resolves npc:20001 through its modelCatalogId", () => {

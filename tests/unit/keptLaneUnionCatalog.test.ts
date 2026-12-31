@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { NATIVE_STORE_LANE_CATALOG_SHA256_HEADER } from "../../src/assets/native/nativeStoreLaneCatalogHeader";
 import {
 	NATIVE_STORE_SOURCE_HEADER,
@@ -23,7 +23,6 @@ const sharedStoreFolder = "public/l2";
 const sharedCatalogText = "{\"models\":[{\"id\":\"shared:model\"}],\"schemaVersion\":1}\n";
 const fixedModificationTime = new Date("2001-02-03T04:05:06Z");
 const temporaryFolders: string[] = [];
-const listeningServers: Server[] = [];
 
 function temporaryFolder(): string {
 	const folder = mkdtempSync(join(tmpdir(), "kept-lane-union-catalog-"));
@@ -84,12 +83,16 @@ function laneStoreProject(laneCatalog: string): string {
 	return projectRoot;
 }
 
-async function catalogUrlOfLaneStoreServer(projectRoot: string): Promise<string> {
+async function answersOfLaneStoreServer<Answers>(projectRoot: string, requestAnswers: (catalogUrl: string) => Promise<Answers>): Promise<Answers> {
 	const handler = createNativeStoreRequestHandler(resolveNativeStoreRoot(projectRoot, "world"));
 	const server = createServer((request, response) => handler(request, response, () => response.end()));
-	listeningServers.push(server);
 	await new Promise<void>((resolveListening) => server.listen(0, "127.0.0.1", resolveListening));
-	return `http://127.0.0.1:${(server.address() as AddressInfo).port}${catalogRequestPath}`;
+	try {
+		return await requestAnswers(`http://127.0.0.1:${(server.address() as AddressInfo).port}${catalogRequestPath}`);
+	} finally {
+		server.closeAllConnections();
+		await new Promise<void>((resolveClosed) => server.close(() => resolveClosed()));
+	}
 }
 
 interface CatalogAnswer {
@@ -116,13 +119,6 @@ async function requestCatalog(catalogUrl: string, method: "GET" | "HEAD"): Promi
 		contentLength: answer.headers.get("Content-Length"),
 	};
 }
-
-afterEach(async () => {
-	for (const server of listeningServers.splice(0)) {
-		server.closeAllConnections();
-		await new Promise<void>((resolveClosed) => server.close(() => resolveClosed()));
-	}
-});
 
 afterAll(() => {
 	for (const folder of temporaryFolders) rmSync(folder, { recursive: true, force: true });
@@ -237,49 +233,58 @@ describe("kept lane union catalog reader", () => {
 	});
 });
 
-describe("kept lane union catalog of the native store request handler", () => {
-	it("answers a kept catalog request with the status, body and headers of the building request", async () => {
-		const laneCatalog = laneCatalogText(["lane:model"]);
-		const catalogUrl = await catalogUrlOfLaneStoreServer(laneStoreProject(laneCatalog));
-		const buildingAnswer = await requestCatalog(catalogUrl, "GET");
-		const keptAnswer = await requestCatalog(catalogUrl, "GET");
-		const headAnswer = await requestCatalog(catalogUrl, "HEAD");
-		expect(buildingAnswer).toEqual({
+const keptRequestLaneCatalog = laneCatalogText(["lane:model"]);
+const keptRequestAnswers = await answersOfLaneStoreServer(laneStoreProject(keptRequestLaneCatalog), async (catalogUrl) => ({
+	building: await requestCatalog(catalogUrl, "GET"),
+	kept: await requestCatalog(catalogUrl, "GET"),
+	head: await requestCatalog(catalogUrl, "HEAD"),
+}));
+
+const sameIdentityProjectRoot = laneStoreProject(laneCatalogText(["lane:first"]));
+const sameIdentityLaneCatalogFilePath = resolve(sameIdentityProjectRoot, laneStoreFolder, catalogFileName);
+utimesSync(sameIdentityLaneCatalogFilePath, fixedModificationTime, fixedModificationTime);
+const sameIdentityAnswers = await answersOfLaneStoreServer(sameIdentityProjectRoot, async (catalogUrl) => {
+	const building = await requestCatalog(catalogUrl, "GET");
+	writeCatalogFile(resolve(sameIdentityProjectRoot, laneStoreFolder), laneCatalogText(["lane:other"]));
+	utimesSync(sameIdentityLaneCatalogFilePath, fixedModificationTime, fixedModificationTime);
+	return { building, afterSameIdentityRewrite: await requestCatalog(catalogUrl, "GET") };
+});
+
+const replacedLaneCatalog = laneCatalogText(["lane:model", "lane:second"]);
+const replacementProjectRoot = laneStoreProject(laneCatalogText(["lane:model"]));
+const replacementAnswers = await answersOfLaneStoreServer(replacementProjectRoot, async (catalogUrl) => {
+	const first = await requestCatalog(catalogUrl, "GET");
+	writeCatalogFile(resolve(replacementProjectRoot, laneStoreFolder), replacedLaneCatalog);
+	return { first, afterReplacement: await requestCatalog(catalogUrl, "GET") };
+});
+
+describe("kept lane union catalog of the native store request handler, requested once at collection", () => {
+	it("answers a kept catalog request with the status, body and headers of the building request", () => {
+		const { building, kept, head } = keptRequestAnswers;
+		expect(building).toEqual({
 			status: 200,
 			body: "{\"models\":[{\"id\":\"shared:model\"},{\"id\":\"lane:model\"}],\"schemaVersion\":1}",
 			cacheControl: "no-store",
 			source: "union",
-			laneCatalogSha256: sha256Hex(laneCatalog),
+			laneCatalogSha256: sha256Hex(keptRequestLaneCatalog),
 			contentType: "application/json",
 			acceptRanges: "bytes",
-			contentLength: String(Buffer.byteLength(buildingAnswer.body, "utf8")),
+			contentLength: String(Buffer.byteLength(building.body, "utf8")),
 		});
-		expect(keptAnswer).toEqual(buildingAnswer);
-		expect(headAnswer).toEqual({ ...buildingAnswer, body: "" });
+		expect(kept).toEqual(building);
+		expect(head).toEqual({ ...building, body: "" });
 	});
 
-	it("answers from the kept catalog, without a new build, while both catalog files keep their identity", async () => {
-		const projectRoot = laneStoreProject(laneCatalogText(["lane:first"]));
-		const laneCatalogFilePath = resolve(projectRoot, laneStoreFolder, catalogFileName);
-		utimesSync(laneCatalogFilePath, fixedModificationTime, fixedModificationTime);
-		const catalogUrl = await catalogUrlOfLaneStoreServer(projectRoot);
-		const buildingAnswer = await requestCatalog(catalogUrl, "GET");
-		writeCatalogFile(resolve(projectRoot, laneStoreFolder), laneCatalogText(["lane:other"]));
-		utimesSync(laneCatalogFilePath, fixedModificationTime, fixedModificationTime);
-		expect(buildingAnswer.body).toContain("lane:first");
-		expect(await requestCatalog(catalogUrl, "GET")).toEqual(buildingAnswer);
+	it("answers from the kept catalog, without a new build, while both catalog files keep their identity", () => {
+		expect(sameIdentityAnswers.building.body).toContain("lane:first");
+		expect(sameIdentityAnswers.afterSameIdentityRewrite).toEqual(sameIdentityAnswers.building);
 	});
 
-	it("serves the new lane catalog SHA-256 after the lane catalog file is replaced", async () => {
-		const projectRoot = laneStoreProject(laneCatalogText(["lane:model"]));
-		const catalogUrl = await catalogUrlOfLaneStoreServer(projectRoot);
-		const firstAnswer = await requestCatalog(catalogUrl, "GET");
-		const replacedLaneCatalog = laneCatalogText(["lane:model", "lane:second"]);
-		writeCatalogFile(resolve(projectRoot, laneStoreFolder), replacedLaneCatalog);
-		const answerAfterReplacement = await requestCatalog(catalogUrl, "GET");
-		expect(firstAnswer.laneCatalogSha256).toBe(sha256Hex(laneCatalogText(["lane:model"])));
-		expect(firstAnswer.body).not.toContain("lane:second");
-		expect([answerAfterReplacement.status, answerAfterReplacement.laneCatalogSha256]).toEqual([200, sha256Hex(replacedLaneCatalog)]);
-		expect(answerAfterReplacement.body).toContain("lane:second");
+	it("serves the new lane catalog SHA-256 after the lane catalog file is replaced", () => {
+		const { first, afterReplacement } = replacementAnswers;
+		expect(first.laneCatalogSha256).toBe(sha256Hex(laneCatalogText(["lane:model"])));
+		expect(first.body).not.toContain("lane:second");
+		expect([afterReplacement.status, afterReplacement.laneCatalogSha256]).toEqual([200, sha256Hex(replacedLaneCatalog)]);
+		expect(afterReplacement.body).toContain("lane:second");
 	});
 });
