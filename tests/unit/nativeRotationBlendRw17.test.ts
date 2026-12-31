@@ -70,8 +70,14 @@ describe(`native rotation blend at x87 53-bit precision (${rw17AddendumSource} q
 
   it("reads its thresholds from the committed Engine.dll recipe and refuses a row whose value differs from its bytes", () => {
     expect(parseNativeRotationBlendConstants(committedRecipe)).toEqual({ heldDotThreshold: 0.9999998807907104, linearDotThreshold: 0.550000011920929,
-      normalizeLengthSquaredMinimum: 9.999999747378752e-6 });
+      normalizeLengthSquaredMinimum: 9.999999747378752e-6, degenerateResultNativeZ: 0.10000000149011612 });
     const tampered = { ...committedRecipe, constants: committedRecipe.constants.map((row, index) => index === 1 ? { ...row, value: .55 } : row) };
     expect(() => parseNativeRotationBlendConstants(tampered)).toThrow("value differs from its bytes");
+  });
+
+  it("writes native (0, 0, the f32 at 0x1089df54, 0) when the blended squared length is below the minimum or unordered (0x106ae23b)", () => {
+    const degenerate = new Quaternion(0, Math.fround(.1), 0, 0).asArray();
+    expect(blendNativeRotationToRef(new Quaternion(0, 0, 0, 1), new Quaternion(0, 0, 0, -1), .5, new Quaternion()).asArray()).toEqual(degenerate);
+    expect(blendNativeRotationToRef(new Quaternion(0, 0, 0, 1), new Quaternion(Number.NaN, 0, 0, 0), .5, new Quaternion()).asArray()).toEqual(degenerate);
   });
 });

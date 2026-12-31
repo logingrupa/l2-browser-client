@@ -32,9 +32,11 @@ BLEND_CONSTANTS = [
      'use': 'fld dword at 0x106ae0b5: linear blend when c is above it, spherical otherwise'},
     {'name': 'normalizeLengthSquaredMinimum', 'virtualAddress': 0x108a7494, 'type': 'float32',
      'use': 'fld dword at 0x106ae1dc: normalize the result when its float32 squared length n is at least it'},
+    {'name': 'degenerateResultNativeZ', 'virtualAddress': 0x1089df54, 'type': 'float32',
+     'use': 'fld dword at 0x106ae245: when n is below the minimum or unordered (jne 0x106ae23b) out is native (0, 0, it, 0)'},
 ]
 STRUCT_FORMAT_OF_TYPE = {'float64': '<d', 'float32': '<f'}
-NATIVE_ROTATION_BLEND_CONSTANTS_DESCRIPTION = ('Write recipes/animation/native-rotation-blend-constants.json: the three constants of Blend 0x106ae050 read '
+NATIVE_ROTATION_BLEND_CONSTANTS_DESCRIPTION = ('Write recipes/animation/native-rotation-blend-constants.json: the four constants of Blend 0x106ae050 read '
                                                'from the reference client Engine.dll at the virtual addresses RW-17 q4 names. --check compares and '
                                                'writes nothing.')
 

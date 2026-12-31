@@ -141,16 +141,23 @@ function nativeLastPositionSeconds(timing: NativeClipTiming): number {
 }
 
 export const nativeClipNotifyStepSource = "RW-17 q3 35f23d46 (rea-deliveries/20261231-skeletal-layout-rw17, manifest 6566b809), correcting RW-7 q6: "
-  + "UpdateAnimation 0x106ba890 runs at most 4 rounds; each adds rate * dt to the position, and each notify of the clip in list order with "
-  + "old < time <= position moves the position to its time and fires (0x106bacae), dropping the rest of that update; a loop wraps at the clip "
+  + "UpdateAnimation 0x106ba890 runs at most 4 rounds; each adds rate * dt to the position, collects every notify of the clip with "
+  + "old < time <= that advanced position (0x106bab70 to 0x106babca), then fires them in list order, each moving the position to its time "
+  + "(0x106bacae), so the position ends at the last collected notify in list order and the rest of that update is dropped; a loop wraps at the clip "
   + "end and carries the rest into the next round only when no notify fired; a one-shot at or past its last position 1 - 1/N stops there with "
   + "AnimEnd (0x106bad1f). ActiveTime does not lose the dropped time.";
 const updateAnimationRoundLimit = 4;
 
-function positionAfterNotifies(oldSeconds: number, advancedSeconds: number, notifyTimesSeconds: readonly number[]): number {
-  let positionSeconds = advancedSeconds;
-  for (const notifySeconds of notifyTimesSeconds) if (oldSeconds < notifySeconds && notifySeconds <= positionSeconds) positionSeconds = notifySeconds;
-  return positionSeconds;
+interface NotifyStep {
+  readonly positionSeconds: number;
+  readonly notifyWindowSeconds: number;
+  readonly crossedNotify: boolean;
+}
+
+function notifyStep(oldSeconds: number, advancedSeconds: number, notifyTimesSeconds: readonly number[]): NotifyStep {
+  const crossed = notifyTimesSeconds.filter(notifySeconds => oldSeconds < notifySeconds && notifySeconds <= advancedSeconds);
+  if (crossed.length === 0) return { positionSeconds: advancedSeconds, notifyWindowSeconds: advancedSeconds, crossedNotify: false };
+  return { positionSeconds: crossed.at(-1)!, notifyWindowSeconds: Math.max(...crossed), crossedNotify: true };
 }
 
 export function createNativeClipPlayback(group: AnimationGroup, timing: NativeClipTiming, mode: "loop" | "once" = "loop", tweenSeconds = 0,
@@ -177,18 +184,18 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
   const advanceLoopRounds = (deltaSeconds: number) => {
     let remainingSeconds = deltaSeconds;
     for (let round = 0; round < updateAnimationRoundLimit; round += 1) {
-      const advancedSeconds = positionSeconds + remainingSeconds;
-      positionSeconds = positionAfterNotifies(positionSeconds, advancedSeconds, notifyTimesSeconds);
+      const advancedSeconds = positionSeconds + remainingSeconds, step = notifyStep(positionSeconds, advancedSeconds, notifyTimesSeconds);
+      positionSeconds = step.positionSeconds;
       if (positionSeconds < durationSeconds) return;
       completedLoops += 1;
-      if (positionSeconds !== advancedSeconds) { positionSeconds -= durationSeconds; return; }
+      if (step.crossedNotify) { positionSeconds -= durationSeconds; return; }
       remainingSeconds = positionSeconds - durationSeconds; positionSeconds = 0;
     }
   };
   const advanceOneShot = (deltaSeconds: number) => {
-    const notifiedPositionSeconds = positionAfterNotifies(positionSeconds, positionSeconds + deltaSeconds, notifyTimesSeconds);
-    positionSeconds = Math.min(notifiedPositionSeconds, endSeconds);
-    moveOneShotNotifyWindowTo(notifiedPositionSeconds);
+    const step = notifyStep(positionSeconds, positionSeconds + deltaSeconds, notifyTimesSeconds);
+    positionSeconds = Math.min(step.positionSeconds, endSeconds);
+    moveOneShotNotifyWindowTo(step.notifyWindowSeconds);
   };
   group.stop(); apply();
   return {

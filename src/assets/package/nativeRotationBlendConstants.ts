@@ -8,10 +8,11 @@ export interface NativeRotationBlendConstants {
   readonly heldDotThreshold: number;
   readonly linearDotThreshold: number;
   readonly normalizeLengthSquaredMinimum: number;
+  readonly degenerateResultNativeZ: number;
 }
 
 const expectedConstantTypes: Readonly<Record<keyof NativeRotationBlendConstants, BlendConstantType>> = {
-  heldDotThreshold: "float64", linearDotThreshold: "float32", normalizeLengthSquaredMinimum: "float32",
+  heldDotThreshold: "float64", linearDotThreshold: "float32", normalizeLengthSquaredMinimum: "float32", degenerateResultNativeZ: "float32",
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -35,10 +36,11 @@ function constantValueOfRow(row: unknown, name: keyof NativeRotationBlendConstan
 
 export function parseNativeRotationBlendConstants(document: unknown): NativeRotationBlendConstants {
   if (!isRecord(document) || document.schemaVersion !== 1 || document.kind !== "native-rotation-blend-constants" || !Array.isArray(document.constants)
-    || document.constants.length !== Object.keys(expectedConstantTypes).length) throw new Error(`${recipeLabel} must hold schemaVersion 1 and three constants.`);
-  const [held, linear, normalize] = document.constants;
+    || document.constants.length !== Object.keys(expectedConstantTypes).length) throw new Error(`${recipeLabel} must hold schemaVersion 1 and four constants.`);
+  const [held, linear, normalize, degenerate] = document.constants;
   return { heldDotThreshold: constantValueOfRow(held, "heldDotThreshold"), linearDotThreshold: constantValueOfRow(linear, "linearDotThreshold"),
-    normalizeLengthSquaredMinimum: constantValueOfRow(normalize, "normalizeLengthSquaredMinimum") };
+    normalizeLengthSquaredMinimum: constantValueOfRow(normalize, "normalizeLengthSquaredMinimum"),
+    degenerateResultNativeZ: constantValueOfRow(degenerate, "degenerateResultNativeZ") };
 }
 
 export const committedNativeRotationBlendConstants = parseNativeRotationBlendConstants(JSON.parse(committedBlendConstantsText));

@@ -28,7 +28,10 @@ function notifyRecordsOfPlan(plan: CastSlicePlan) {
   }));
 }
 
-interface CastTickRecord { readonly castSeconds: number; readonly deltaSeconds: number; readonly clip: string; readonly clipFrame: number; readonly clipSeconds: number | null; readonly slice: number }
+interface CastTickRecord {
+  readonly castSeconds: number; readonly deltaSeconds: number; readonly clip: string; readonly clipFrame: number; readonly clipSeconds: number | null;
+  readonly clipCompleted: boolean; readonly slice: number;
+}
 
 describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd to the next slice (${rw17AddendumSource} q3 35f23d46 claim RW17-3)`, () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual | null;
@@ -66,7 +69,8 @@ describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd t
       const playback = caster.animation.playback;
       if (playback === undefined) throw new Error("The native caster shows no playback.");
       records.push({ castSeconds: runner.castSeconds, deltaSeconds, clip: playback.activeClip, clipFrame: playback.frame,
-        clipSeconds: hub.previewing(initial.id) === null ? null : hub.previewClock(initial.id)!.elapsedSeconds, slice });
+        clipSeconds: hub.previewing(initial.id) === null ? null : hub.previewClock(initial.id)!.elapsedSeconds,
+        clipCompleted: hub.previewClock(initial.id)?.completed ?? false, slice });
       expect(runner.castSeconds).toBe(recordedSeconds);
     }
     return { plan, schedule, records };
@@ -83,8 +87,9 @@ describe(`a fixed cast slice hands channel 0 to the wait clip from its AnimEnd t
     expect(nextRecords[0]!.castSeconds).toBeGreaterThan(gap.due);
     expect(nextRecords[0]).toMatchObject({ clip: gap.nextClip });
     expect(schedule.slices[gap.nextSlice]!.tweenSeconds).toBe(0);
-    expect(nextRecords[0]!.clipFrame).toBe(0);
-    expect(nextRecords[1]!.clipFrame).toBeGreaterThan(0);
+    expect(nextRecords[1]!.clipFrame).toBeGreaterThan(nextRecords[0]!.clipFrame);
+    const animEnd = sliceRecords.find(record => record.clipCompleted && record.clip === gap.clip)!;
+    expect(Math.abs(animEnd.castSeconds - gap.activeTimeAtAnimEnd)).toBeLessThanOrEqual(animEnd.deltaSeconds);
   }
 
   it.each([["row 6", 1], ["row 3169, type 3", 0]] as const)("plays the wait clip on channel 0 between the AnimEnd and the next slice of case %s slice %i, which then starts at tween 0", async (caseName, sliceIndex) => {

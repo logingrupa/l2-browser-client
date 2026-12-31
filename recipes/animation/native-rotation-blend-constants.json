@@ -29,6 +29,16 @@
       "use": "fld dword at 0x106ae1dc: normalize the result when its float32 squared length n is at least it",
       "value": 9.999999747378752e-06,
       "virtualAddress": "0x108a7494"
+    },
+    {
+      "bytesHex": "cdcccc3d",
+      "fileOffset": 5886804,
+      "name": "degenerateResultNativeZ",
+      "section": ".code",
+      "type": "float32",
+      "use": "fld dword at 0x106ae245: when n is below the minimum or unordered (jne 0x106ae23b) out is native (0, 0, it, 0)",
+      "value": 0.10000000149011612,
+      "virtualAddress": "0x1089df54"
     }
   ],
   "kind": "native-rotation-blend-constants",

@@ -52,11 +52,13 @@ def q4_decoded_constants():
 
 class NativeRotationBlendConstantsRecipeTests(unittest.TestCase):
     def test_reads_each_constant_at_its_virtual_address_with_its_width(self):
-        payloads = {0x108e2140: struct.pack('<d', 0.75), 0x108e213c: struct.pack('<f', 0.5), 0x108a7494: struct.pack('<f', 0.25)}
+        payloads = {0x108e2140: struct.pack('<d', 0.75), 0x108e213c: struct.pack('<f', 0.5), 0x108a7494: struct.pack('<f', 0.25),
+                    0x1089df54: struct.pack('<f', 0.125)}
         document = native_rotation_blend_constants_document(synthetic_engine_image(payloads), ENGINE_LIBRARY_SHA256)
         self.assertEqual([(row['name'], row['virtualAddress'], row['type'], row['value'], row['section']) for row in document['constants']],
                          [('heldDotThreshold', '0x108e2140', 'float64', 0.75, '.code'), ('linearDotThreshold', '0x108e213c', 'float32', 0.5, '.code'),
-                          ('normalizeLengthSquaredMinimum', '0x108a7494', 'float32', 0.25, '.code')])
+                          ('normalizeLengthSquaredMinimum', '0x108a7494', 'float32', 0.25, '.code'),
+                          ('degenerateResultNativeZ', '0x1089df54', 'float32', 0.125, '.code')])
         self.assertEqual(document['source']['engine']['imageBase'], '0x10300000')
 
     def test_refuses_an_engine_library_other_than_the_rw17_q4_input(self):
@@ -75,9 +77,17 @@ class NativeRotationBlendConstantsRecipeTests(unittest.TestCase):
         recipe = json.loads((REPOSITORY_ROOT / NATIVE_ROTATION_BLEND_CONSTANTS_RECIPE_PATH).read_bytes())
         decoded = q4_decoded_constants()
         self.assertEqual([row['name'] for row in recipe['constants']], [constant['name'] for constant in BLEND_CONSTANTS])
-        for row in recipe['constants']:
+        decoded_rows = [row for row in recipe['constants'] if int(row['virtualAddress'], 16) in decoded]
+        self.assertEqual([row['name'] for row in decoded_rows], ['heldDotThreshold', 'linearDotThreshold', 'normalizeLengthSquaredMinimum'])
+        for row in decoded_rows:
             answer = decoded[int(row['virtualAddress'], 16)]
             self.assertEqual((row['bytesHex'], row['value']), (answer['bytesHex'], answer[row['type']]))
+
+    def test_the_degenerate_result_constant_is_the_one_the_q4_replay_loads_at_0x106ae245(self):
+        q4 = require_pinned_rw17_q4(REPOSITORY_ROOT / RW17_ADDENDUM_FIXTURE_FOLDER)
+        replay = next(row for row in q4['claims'][0]['replay'] if row.get('va') == '0x106ae236')
+        self.assertIn('fld dword ptr [0x1089df54]; fstp dword ptr [esi + 8]', replay['disasm'])
+        self.assertIn('fldz ; fst dword ptr [esi]; fst dword ptr [esi + 4]', replay['disasm'])
 
     @unittest.skipUnless(REFERENCE_CLIENT.is_dir(), 'needs the reference client on E:')
     def test_committed_recipe_equals_the_constants_read_from_the_reference_client(self):

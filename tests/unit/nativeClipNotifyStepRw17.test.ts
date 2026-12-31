@@ -79,6 +79,22 @@ describe(`native clip notify step (${nativeClipNotifyStepSource})`, () => {
     });
   });
 
+  it("collects every notify the update crosses against the advanced position, fires them all and stops at the last one in list order (0x106bab70 to 0x106babca, 0x106bacae)", () => {
+    const timing = { durationSeconds: .8, frameCount: 24 }, soundSeconds = .39667, attackItemSeconds = .41;
+    withClip(timing, "once", [soundSeconds, attackItemSeconds], playback => {
+      const cursor = createClipCueCursor(() => [{ timeSeconds: soundSeconds }, { timeSeconds: attackItemSeconds }]);
+      playback.seek(.395); playback.play(); cursor.passedCues(clockOfPlayback(playback, "once"));
+      playback.advance(.41393 - .395);
+      expect(playback.timeSeconds).toBe(attackItemSeconds);
+      expect(cursor.passedCues(clockOfPlayback(playback, "once")).map(passed => passed.cue.timeSeconds)).toEqual([soundSeconds, attackItemSeconds]);
+    });
+    withClip(timing, "once", [attackItemSeconds, soundSeconds], playback => {
+      playback.seek(.395); playback.play();
+      playback.advance(.41393 - .395);
+      expect(playback.timeSeconds).toBe(soundSeconds);
+    });
+  });
+
   it("wraps a loop and carries the rest into the next round when no notify fired, where a notify of the next pass stops it", () => {
     const timing = { durationSeconds: 20 / 30, frameCount: 20 }, notifySeconds = .005 * timing.durationSeconds;
     withClip(timing, "loop", [notifySeconds], playback => {
