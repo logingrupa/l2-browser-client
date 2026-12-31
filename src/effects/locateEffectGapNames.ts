@@ -1,6 +1,6 @@
 export const locateEffectCastingEffectScaleUnresolvedGap = "locate-effect-casting-effect-scale-unresolved";
 export const locateEffectSizeScaleRadiusUnresolvedGap = "locate-effect-size-scale-radius-unresolved";
-export const locateEffectTrailFollowUnportedGap = "locate-effect-trail-follow-unported";
+export const locateEffectTrailSelfRotationUnreadGap = "locate-effect-trail-self-rotation-unread:Actor.bSelfRotation";
 export const locateEffectShotPendingGateUnverifiedGap = "locate-effect-shot-pending-gate-unverified";
 export const locateEffectPawnPitchRollUnheldGap = "locate-effect-pawn-pitch-roll-unheld";
 export const skillEffectShotAssociatedTargetsUnportedGap = "skill-effect-shot-associated-targets-unported";

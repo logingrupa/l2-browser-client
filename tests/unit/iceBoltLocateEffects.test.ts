@@ -15,7 +15,7 @@ import { verifiedLocateEffectMeshOriginZ } from "../../src/effects/skillEffectAc
 
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
-import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const servedIceBoltManifestSha256 = "e6ccf433fb6234b13ba3f365ed6425da8f8bfd5bc812aea7a3ceba4ee98a78cc";
 const servedIceBoltManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedIceBoltManifestSha256}/manifest.json`, "utf8")));
@@ -109,7 +109,7 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     expect(casting).toMatchObject({ stage: "init", status: "playing", spawnLocation: [100, 200, 300], spawnRotation: reaFacingAwaySpawnRotation,
       attachBone: null, lifeSpan: null, failure: null,
       adjustLife: { status: "adjusted", lifeSeconds: Math.fround(verifiedIceBoltShotTimeSeconds + locateEffectCastingLifeRule.shotTimeOffsetSeconds) } });
-    expect(casting.gaps).toEqual(expect.arrayContaining([locateEffectTrailFollowUnportedGap, locateEffectCastingEffectScaleUnresolvedGap,
+    expect(casting.gaps).toEqual(expect.arrayContaining([locateEffectCastingEffectScaleUnresolvedGap,
       locateEffectSizeScaleRadiusUnresolvedGap, locateEffectOriginZUnresolvedGap(fighterCaster.meshIdentity)]));
     expect(actorOf(shotActorObject)).toBeUndefined();
     expect(lastCast().effectActorReferences).toEqual([castingActorObject]);
@@ -132,7 +132,7 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     expect(pendingOne.lastCast().effectActorReferences).toEqual([castingActorObject, shotActorObject]);
     const shot = pendingOne.actorOf(shotActorObject)!;
     expect(shot).toMatchObject({ stage: "shot", spawnLocation: [100, 240, 300], spawnRotation: reaFacingAwaySpawnRotation, adjustLife: { status: "not-applicable" } });
-    expect(shot.gaps).toEqual(expect.arrayContaining([locateEffectTrailFollowUnportedGap, locateEffectShotPendingGateUnverifiedGap,
+    expect(shot.gaps).toEqual(expect.arrayContaining([locateEffectShotPendingGateUnverifiedGap,
       skillEffectShotAssociatedTargetsUnportedGap]));
     expect(shot.gaps).not.toContain(locateEffectCastingEffectScaleUnresolvedGap);
     const pendingTwo = presentedIceBolt(fighterCaster);

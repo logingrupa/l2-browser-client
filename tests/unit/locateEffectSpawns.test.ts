@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { vectorRotation } from "../../src/environment/model/lightmapRebuild/rotatorVector";
 import { locateEffectActorSpawn, locateEffectAttachUnportedReason, type LocateEffectPawn, type LocateEffectStageMoment } from "../../src/effects/locateEffectSpawns";
 import { locateEffectAttachMethods, type LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
+import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
+import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import { rotatorAxes } from "../../src/shared/math/rotator";
-import { locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap } from "../../src/effects/locateEffectGapNames";
+import { locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailSelfRotationUnreadGap } from "../../src/effects/locateEffectGapNames";
 
 const reaFacingAwayCasterYawUnits = 49152;
 const reaFacingAwaySpawnRotation = { pitch: 0, yaw: 16383, roll: 0 };
@@ -18,7 +20,14 @@ function placementOf(patch: Partial<LocateEffectPlacement> = {}): LocateEffectPl
 }
 
 function momentOf(patch: Partial<LocateEffectStageMoment> = {}): LocateEffectStageMoment {
-  return { caster: reaCaster, targetId: reaTarget.entityId, target: reaTarget, castingLifeSeconds: null, elapsedSeconds: 0, ...patch };
+  const pawns = new Map([reaCaster, reaTarget].map(pawn => [pawn.entityId, pawn]));
+  return { caster: reaCaster, targetId: reaTarget.entityId, target: reaTarget, castingLifeSeconds: null, elapsedSeconds: 0,
+    pawnNow: entityId => pawns.get(entityId) ?? null, ...patch };
+}
+
+function worldPoint(location: { readonly x: number; readonly y: number; readonly z: number }): number[] {
+  const world = sourcePositionToWorld(location);
+  return [world.x, world.y, world.z];
 }
 
 function spawnOf(placement: LocateEffectPlacement, moment: LocateEffectStageMoment) {
@@ -73,7 +82,25 @@ describe("LocateEffect spawn rotation and attach", () => {
     const spawn = spawnOf(placementOf({ side: "target", stage: "shot", useCharacterRotation: true, attachMethod: "trail" }), momentOf());
     expect(spawn.spawnRotation).toEqual({ pitch: 0, yaw: reaTarget.yawUnits, roll: 0 });
     expect(spawn.spawnLocation).toEqual(reaTarget.location);
-    expect(spawn.gaps).toEqual(expect.arrayContaining([locateEffectTrailFollowUnportedGap, locateEffectPawnPitchRollUnheldGap]));
+    expect(spawn.gaps).toEqual(expect.arrayContaining([locateEffectTrailSelfRotationUnreadGap, locateEffectPawnPitchRollUnheldGap]));
+  });
+
+  it("follows a Trail owner every update, turning a bUseCharacterRotation offset with it, and stays put once the owner is gone (RW-11 q4 trail physics)", () => {
+    const pawns = new Map<string, LocateEffectPawn>([[reaCaster.entityId, reaCaster], [reaTarget.entityId, reaTarget]]);
+    const moment = momentOf({ pawnNow: entityId => pawns.get(entityId) ?? null });
+    const prePivot = spawnOf(placementOf({ attachMethod: "trail", offset: { x: 1, y: 0, z: 0 } }), moment);
+    const relative = spawnOf(placementOf({ attachMethod: "trail", useCharacterRotation: true, offset: { x: 1, y: 0, z: 0 } }), moment);
+    const prePivotActor = spawnSkillDispatchEffectActor(prePivot), relativeActor = spawnSkillDispatchEffectActor(relative);
+    const startOffset = { x: prePivot.spawnLocation.x - reaCaster.location.x, y: prePivot.spawnLocation.y - reaCaster.location.y };
+    pawns.set(reaCaster.entityId, { ...reaCaster, location: { x: 150, y: 260, z: 300 }, yawUnits: 0 });
+    prePivotActor.update(.1); relativeActor.update(.1);
+    const prePivotFollowed = worldPoint({ x: Math.fround(150 + startOffset.x), y: Math.fround(260 + startOffset.y), z: 300 });
+    expect(prePivotActor.inspection().location).toEqual(prePivotFollowed);
+    expect(relativeActor.inspection().location).toEqual(worldPoint({ x: 150 + reaCaster.collisionRadiusUnits, y: 260, z: 300 }));
+    pawns.delete(reaCaster.entityId);
+    prePivotActor.update(.1);
+    expect(prePivotActor.inspection()).toMatchObject({ trailOwnerLost: true, location: prePivotFollowed });
+    expect(spawnSkillDispatchEffectActor(spawnOf(placementOf(), moment)).inspection().trailOwnerLost).toBeNull();
   });
 
   it("lists no projectile branch gap for a spawn whose notify actor is the casting pawn", () => {

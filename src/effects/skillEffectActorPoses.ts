@@ -59,15 +59,25 @@ function skeletalHeightScale(owner: NativePawnSkeletalOwner): { readonly scale: 
   return { gaps: [...verified === undefined ? [locateEffectOriginZUnresolvedGap(meshIdentity)] : [], ...drawScale === null ? [locateEffectOwnerDrawScaleUnresolvedGap] : []] };
 }
 
-export function locateEffectWorldOffset(input: LocateEffectOffsetInput): LocateEffectWorldOffset {
+export function locateEffectScaledOffset(input: Omit<LocateEffectOffsetInput, "rotation">): LocateEffectWorldOffset {
   const { offset, owner } = input;
   if (!input.relativeToCylinder) return { offset, gaps: [] };
   if (offset.x === 0 && offset.y === 0 && offset.z === 0) return { offset: zeroOffset, gaps: [] };
   const height = skeletalHeightScale(owner.skeletalOwner);
-  const local = { x: Math.fround(owner.collisionRadiusUnits * offset.x), y: offset.y, z: "scale" in height ? Math.fround(offset.z * height.scale) : 0 };
-  const axes = rotatorAxes(input.rotation);
+  return { offset: { x: Math.fround(owner.collisionRadiusUnits * offset.x), y: offset.y, z: "scale" in height ? Math.fround(offset.z * height.scale) : 0 },
+    gaps: "gaps" in height ? height.gaps : [] };
+}
+
+export function rotatedLocateEffectOffset(local: SourceVector3, rotation: RotatorUnits): SourceVector3 {
+  const axes = rotatorAxes(rotation);
   const rotatedAlong = (axis: "x" | "y" | "z") => Math.fround(local.x * axes.forward[axis] + local.y * axes.right[axis] + local.z * axes.up[axis]);
-  return { offset: { x: rotatedAlong("x"), y: rotatedAlong("y"), z: rotatedAlong("z") }, gaps: "gaps" in height ? height.gaps : [] };
+  return { x: rotatedAlong("x"), y: rotatedAlong("y"), z: rotatedAlong("z") };
+}
+
+export function locateEffectWorldOffset(input: LocateEffectOffsetInput): LocateEffectWorldOffset {
+  const scaled = locateEffectScaledOffset(input);
+  if (!input.relativeToCylinder || scaled.offset === zeroOffset) return scaled;
+  return { offset: rotatedLocateEffectOffset(scaled.offset, input.rotation), gaps: scaled.gaps };
 }
 
 export function boneOrthoPose(anchor: NativeBoneAnchorView): SkillEffectActorPose | null {
