@@ -1,4 +1,4 @@
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { actorSoundsCatalogKey, describeNativeCatalogLookup, type NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
 import { createFiredNotifyCueReader } from "./firedNotifyCueReader";

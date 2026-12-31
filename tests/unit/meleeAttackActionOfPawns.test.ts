@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import { createSpawnedActorCombatSounds, type SpawnedActorCombatActor } from "../../src/audio/spawnedActorCombatSounds";
 import type { WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";

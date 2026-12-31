@@ -3,7 +3,7 @@ import { sha256, type AssetPackage } from "../../src/assets/package/readAssetPac
 import { createNativeActionCuePreview, type NativeActionCuePreview, type NativeActionCueProfile } from "../../src/audio/nativeActionCuePreview";
 import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { nativeClipNotifiesOfClip, parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import { copyAssetPackage } from "./support/copyAssetPackage";
 import { nativeActorClockOf, nativeClipClockStepper, type NativeClipClockStepper } from "./support/nativeActorClockFixture";

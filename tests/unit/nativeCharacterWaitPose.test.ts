@@ -5,7 +5,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { createNativeClipPreviewHub, type NativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";

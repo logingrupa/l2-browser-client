@@ -1,5 +1,5 @@
 import type { MeleeAttackActionState } from "../../../src/animation/meleeAttackAction";
-import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/NativeActor";
+import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/nativeActorChannelZero";
 import { nativeClipNotifiesOfClip, parseActorClipEvents, type ActorClipEvent } from "../../../src/assets/native/actorClipEvents";
 import type { WeaponAnimTypeRead } from "../../../src/assets/native/skillAnimationSelection";
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSoundSet } from "../../../src/audio/loadNativeCombatAudio";

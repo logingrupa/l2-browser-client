@@ -1,5 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import { dispatchStageActor, type EffectBundle } from "./nativeEffectComponents";
 import type { EffectAnchorView } from "./nativeEffectComponentPreview";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";

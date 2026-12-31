@@ -1,4 +1,4 @@
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 
 export interface FiredNotifyCue {
   readonly eventOrdinal: number;

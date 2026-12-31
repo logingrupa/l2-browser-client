@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
-import { NativeActor, type NativeActorClock, type NativeActorFiredNotify } from "../../src/assets/native/NativeActor";
+import { NativeActor } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock, NativeActorFiredNotify } from "../../src/assets/native/nativeActorChannelZero";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT, type NativeFootstepDefinition, type NativeFootstepEvent,
   type NativeFootstepPreview, type NativeFootstepPreviewOptions } from "../../src/audio/nativeFootstepPreview";

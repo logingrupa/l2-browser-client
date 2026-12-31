@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { startSkillCastStages, type SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { nativeActorClockOf, type NativeClipClockStepper } from "./support/nativeActorClockFixture";
 import { castClipClockStepperOf } from "./support/castClipClock";
 import { rw7CastTimingCases, rw7CastTimingCasesSource, type Rw7CastTimingCaseRow } from "./support/rw7CastTimingCases";

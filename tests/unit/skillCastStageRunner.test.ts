@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { nativeClipNotifiesOfClip, parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import type { ActorClip } from "../../src/animation/actorClipPlayback";
 import { nativeChannelRate, nativeLastPosition } from "../../src/assets/package/nativeClipPlayback";

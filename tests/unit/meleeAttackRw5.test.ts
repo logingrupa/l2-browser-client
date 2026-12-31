@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
 import type { MeleeAttackActionState } from "../../src/animation/meleeAttackAction";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { parseNativeAnimationRates, servedAnimationRateArrayNames, type NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";

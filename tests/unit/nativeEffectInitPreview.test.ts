@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { createNativeEffectInitPreview, type NativeInitEffectFrame } from "../../src/effects/nativeEffectInitPreview";
 import { createEffectResourceCache, loadCastSkillEffectBundle, type EffectBundle } from "../../src/effects/nativeEffectComponents";
 import type { EmitterActorPlayback, loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";

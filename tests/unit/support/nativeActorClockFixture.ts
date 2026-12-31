@@ -1,4 +1,4 @@
-import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/NativeActor";
+import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/nativeActorChannelZero";
 import { nativeClipStartOf, nativeUpdateAnimationClipOf, type NativeClipStart } from "../../../src/assets/package/nativeClipPlayback";
 import { runUpdateAnimationRounds, type NativeClipNotify } from "../../../src/assets/package/nativeUpdateAnimationRounds";
 

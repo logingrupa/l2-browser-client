@@ -1,6 +1,6 @@
 import type { ActorClipListing } from "../animation/actorClipPlayback";
 import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import {
   actorSoundsCatalogKey, characterAttackVoiceCatalogKey, characterCatalogKey, npcCatalogKey, type NativeCatalogIndex,

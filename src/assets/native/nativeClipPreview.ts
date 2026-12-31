@@ -2,7 +2,7 @@ import {
   playActorClip, type ActorClipListingSource, type ActorClipPlayer, type ActorClipPlayRequest, type PlayRefusalReasonOrNullWhenPlaying,
 } from "../../animation/actorClipPlayback";
 import type { GameWorldAdapter } from "../../world/GameWorldAdapter";
-import type { NativeActorClock } from "./NativeActor";
+import type { NativeActorClock } from "./nativeActorChannelZero";
 
 type UnregisterPreviewPlayer = () => void;
 

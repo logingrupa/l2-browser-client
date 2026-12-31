@@ -6,7 +6,8 @@ import { CharacterAnimator, motionlessCharacterAnimationDriver, type CharacterAn
 import { bindPoseActiveClip } from "../../animation/bindPoseActiveClip";
 import type { CharacterBounds, CharacterVisual, CharacterVisualFactory } from "../CharacterVisual";
 import type { AssetPackage } from "../package/readAssetPackage";
-import { NativeActor, type NativeActorClock, type NativeBoneAnchor } from "./NativeActor";
+import { NativeActor, type NativeBoneAnchor } from "./NativeActor";
+import type { NativeActorClock } from "./nativeActorChannelZero";
 import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/nativeActionCuePreview";
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
 import {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { parseActorClipEvents, type ActorClipEvent } from "../../src/assets/native/actorClipEvents";
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import type { WeaponHandnessOfItem } from "../../src/assets/native/weapongrpHandness";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";

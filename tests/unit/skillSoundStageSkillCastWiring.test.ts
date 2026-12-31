@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipListing } from "../../src/animation/actorClipPlayback";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { onceClipUpdatesToStoredPositions } from "./support/castClipClock";
 import { wireSkillCastAnimation } from "../../src/animation/skillCastAnimationWiring";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";

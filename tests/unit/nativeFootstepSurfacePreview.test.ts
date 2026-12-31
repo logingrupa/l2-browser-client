@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
-import type { NativeActorClock, NativeActorFiredNotify } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock, NativeActorFiredNotify } from "../../src/assets/native/nativeActorChannelZero";
 import type { WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import {
   FOOTSTEP_SURFACES, type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary, type StepSoundSurface,

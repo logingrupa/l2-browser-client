@@ -1,6 +1,6 @@
 import { createFiredNotifyCueReader, type FiredNotifyCueReader } from "./firedNotifyCueReader";
 import { sha256, validatePackageModel, type AssetPackage } from "../assets/package/readAssetPackage";
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import { readActorModelProvenanceMetadata } from "../assets/native/actorModelProvenanceMetadata";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt } from "./WorldAudioMixer";
 import { nativePawnSoundLedger } from "./nativePawnSounds";

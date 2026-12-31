@@ -1,4 +1,4 @@
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import { createFiredNotifyCueReader } from "../audio/firedNotifyCueReader";
 import { firstLoopPassAfter, loopOccurrenceSeconds } from "../assets/package/clipLoopPasses";
 import type { SkillCastAttackShot, SkillCastSchedule } from "./skillCastSchedule";

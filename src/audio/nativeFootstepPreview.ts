@@ -1,6 +1,6 @@
 import { createFiredNotifyCueReader, type FiredNotifyCueReader } from "./firedNotifyCueReader";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
-import type { NativeActorClock } from "../assets/native/NativeActor";
+import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import type { NativeActionCuePlayer } from "./nativeActionCuePreview";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt, WorldAudioVector } from "./WorldAudioMixer";
 import { nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
