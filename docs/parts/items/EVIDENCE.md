@@ -22,22 +22,18 @@ ACT-03 breadth started (plan 02-42, 2026-11-10). Items convert from their decode
 
 ### Census
 
-`docs/parts/items/item-census.json` after the item batch of plan 02-79 (74 slices of 50 units, 2026-11-12 07:22 to 12:06 Riga, all exit 0; the run stopped by a server restart after slice 66 resumed from the ledger at slice 67), denominator 9,238 itemname-e ids:
+`docs/parts/items/item-census.json` after the plan 93 reseal (integration union 550e5035, 2026-12-31; committed 78b8f61b), denominator 9,238 itemname-e ids:
 
 | Status | Items |
 |--------|------:|
-| converted | 1,585 |
+| converted | 1,755 |
 | pending | 0 |
 | gap `etcitem-presentation-unplanned` | 6,911 |
 | gap `no-mesh-in-row` | 307 |
-| gap `mesh-texture-pairing-undecoded:2/2` and `:4/4` | 276 |
-| gap `skeletal-licensee-unsupported:123/31` | 121 |
-| gap `animation-reference-missing` | 17 |
-| gap `converter-refused` (object missing or ambiguous 15, non-finite `Points` 4, unmapped section vertices 1, missing material slot 1) | 21 |
+| gap `mesh-texture-pairing-undecoded:2/2` | 257 |
+| gap `converter-refused` (non-finite `Points` 4, object missing or ambiguous 2, unmapped section vertices 1, missing material slot 1) | 8 |
 
-Units, all 3,684 sealed under the current converter: weapon 375 convertible, 368 pass, 7 `converter-refused`; armor 3,309 convertible, 2,097 pass, 1,202 `animation-reference-missing`, 2 `animation-outside-mesh-package:Dwarf`, 8 `converter-refused`. An item with one passing unit is converted, so most armor units with a missing animation reference do not make an item a gap. The census and the item gap rows count only units sealed under their current fingerprint (55ff726). A unit that reconverts into a gap drops the model record of each of its items (4fee86f).
-
-Disk projection (G5) before slices 1, 2, 7 and every 5 slices after: at most 4,753,189 bytes per sealed unit times the pending rows, 7,258,119,603 bytes at most, against at least 9,495,957,504 free and the 4 GiB floor; 19,606,921,216 bytes free after the batch.
+Units, all 4,693 sealed under the current converter: weapon 375 convertible, 370 pass, 5 `converter-refused`; armor 4,312 convertible, 4,280 pass, 32 `converter-refused` (31 accessory meshes `<Race>_scar_m000_a`, `_butterfly_hearpin_m000_a`, `_flower_cap_m002_a` and `_goddess_circlet_m001_a` that are missing or ambiguous in their package, 1 material name absent `MShaman.MShaman_m007_t83_b`); etcitem 6 convertible, 6 pass (items 17 and 1341 to 1345, the arrow etcitem rows). The 123/31 skeletal and missing animation reference gaps of the 02-79 batch are gone (RW-14, RW-17 accepts). An item with one passing unit is converted. The census and the item gap rows count only units sealed under their current fingerprint (55ff726). A unit that reconverts into a gap drops the model record of each of its items (4fee86f).
 
 Final actors lane catalog `469805d3...8add` (20,416,796 bytes: 6,095 models of which 5,642 item records for 1,585 items, 10,649 effect components, 5,175 combatAudio, 23 npcProfiles); `write_lane_catalog.py --lane actors --plan` exits 0 and prints its merge command. Lane coverage: items 0 pass, 9,238 gap (1,585 of them converted with `equipment-slot-meaning-undecoded:<bodyPart>`), 0 pending.
 
@@ -84,7 +80,7 @@ Check after the batch: the integration union catalog 1,810,934 plus the final ac
 
 ## Open
 
-- Breadth: no item is pending. 21 items are `converter-refused` and 17 `animation-reference-missing`; their reasons are in the item gap rows.
+- Breadth: no item is pending. 8 items are `converter-refused` and none `animation-reference-missing` (plan 93 reseal); their reasons are in the item gap rows.
 - Items reseal under algorithm 2 done 2026-12-28 (items fingerprint f55589b2, union 23615c2d): the 1,202 `animation-reference-missing` and 2 `animation-outside-mesh-package:Dwarf` armor units convert mesh-only, the 2,097 passing armor units reconverted without clips, and no item model record holds inline `limitations` (DEC-PIPE-4); actors catalog 18,544,637 B (55.3% of the cap). FFighter_m001_u body-part:10 GLBs carry one 76-joint skin
 - Armor browser check: `tests/browser/sandbox-armor.spec.ts` (item 22 on MFighter and FFighter through body-part:10, boots 1124 through body-part:12; on a store without `armorMeshType` it asserts `armor-mesh-type-unserved` with the default drawn, on 2bd3bd82 item 22 MFighter binds `interlude:item:22:body-part:10:armor:0` with t04_u, proven by the drawn part: the hidden part keeps the material the default drew before the equip and the drawn one carries another material naming slot 0 `materialZeroObject`, FFighter names `armor-column-record-absent:22:2` until items/armor-mesh-only, 1124 binds its cell mesh with the texture export `loadMaterialOfName` returns and the default boots hidden) is listed only; it runs after the merge in the roadmap worktree with DEV_PORT=5177. Bounds are measured once at init, before armor binds. The converter still writes `upperItems: []` and the legacy stage recipes `recipes/native-player-*-stage.json` still list item 22 there (converter follow-up).
 - Armor mesh type: `nativeArmorMeshType.ts` reads the `armorMeshType` the A2 converter (items/armor-mesh-type 92070a96, EQ-2 q6) writes on each armor item record and refuses a malformed one, one whose meshType and matrix disagree with its race column ordinal (30 is npc, else ordinal/2 with add on odd), or cells not numbered 0 upward in order; a store without it gives `armor-mesh-type-unserved` on every armor slot (`tests/unit/nativeCatalogIndex.test.ts`).
