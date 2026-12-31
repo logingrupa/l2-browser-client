@@ -1,22 +1,21 @@
+import { firstLoopPassAfter, lastLoopPassAtOrBefore, loopOccurrenceSeconds } from "./clipLoopPasses";
 import type { AssetPackage } from "./readAssetPackage";
 
 export interface NativeSoundEvent { clip: string; timeSeconds: number; sound: string; resolvedFile: string }
 export interface SoundOccurrence { event: NativeSoundEvent; elapsedSeconds: number }
 
-/** Authored notifications crossed by a source-duration clock. A boundary event
- * belongs to the ending loop; a zero-time event belongs to the next loop. */
+const latestPassesPerEventAndUpdate = 2;
+const staleOnsetSeconds = .25;
+const maximumActiveSources = 16;
+
 export function nativeSoundEventsBetween(events: readonly NativeSoundEvent[], clip: string, previous: number, elapsed: number, duration: number, includeStart = false): SoundOccurrence[] {
   if (![previous, elapsed, duration].every(Number.isFinite) || previous < 0 || elapsed < previous || duration <= 0) throw new Error("Invalid native notification clock.");
   const result: SoundOccurrence[] = [];
   for (const event of events) {
     if (event.clip !== clip || event.timeSeconds < 0 || event.timeSeconds > duration) continue;
-    const first = Math.max(0, Math.ceil((previous - event.timeSeconds) / duration));
-    const last = Math.floor((elapsed - event.timeSeconds) / duration);
-    // A background tab must not produce an unbounded sound burst on return.
-    for (let loop = Math.max(first, last - 1); loop <= last; loop++) {
-      const time = loop * duration + event.timeSeconds;
-      if (time > previous || (includeStart && time === previous)) result.push({ event, elapsedSeconds: time });
-    }
+    const first = Math.max(0, firstLoopPassAfter(event.timeSeconds, duration, previous, includeStart));
+    const last = lastLoopPassAtOrBefore(event.timeSeconds, duration, elapsed);
+    for (let pass = Math.max(first, last - latestPassesPerEventAndUpdate + 1); pass <= last; pass++) result.push({ event, elapsedSeconds: loopOccurrenceSeconds(event.timeSeconds, duration, pass) });
   }
   return result.sort((a, b) => a.elapsedSeconds - b.elapsedSeconds);
 }
@@ -29,9 +28,6 @@ export interface NativeEventAudio {
   dispose(): void;
 }
 
-/** Optional diagnostic playback of exact linked files. This deliberately does
- * not interpret UE2 volume, radius, random, surface, or conditional dispatch.
- * AudioContext is created only from the user's enable gesture. */
 export function createNativeEventAudio(asset: AssetPackage, makeContext: () => AudioContext = () => new AudioContext()): NativeEventAudio {
   const events: NativeSoundEvent[] = [];
   for (const value of asset.manifest.animationEvents ?? []) {
@@ -54,7 +50,6 @@ export function createNativeEventAudio(asset: AssetPackage, makeContext: () => A
       try {
         context ??= makeContext();
         const ownedContext = context;
-        // Call resume synchronously within the trusted click before awaiting.
         const resume = ownedContext.resume();
         decoding ??= (async () => {
           for (const file of new Set(events.map(event => event.resolvedFile))) {
@@ -75,9 +70,7 @@ export function createNativeEventAudio(asset: AssetPackage, makeContext: () => A
       if (!enabled || disposed || !context || context.state !== "running") return;
       for (const occurrence of nativeSoundEventsBetween(events, clip, previous, elapsed, duration, start && previous === 0)) {
         const buffer = buffers.get(occurrence.event.resolvedFile), offset = elapsed - occurrence.elapsedSeconds;
-        // Seek past a missed onset, keeping the preview aligned after a slow
-        // frame. Do not replay stale sounds after a long background-tab gap.
-        if (!buffer || offset >= buffer.duration || offset > .25 || active.size >= 16) { skipped++; continue; }
+        if (!buffer || offset >= buffer.duration || offset > staleOnsetSeconds || active.size >= maximumActiveSources) { skipped++; continue; }
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(context.destination);

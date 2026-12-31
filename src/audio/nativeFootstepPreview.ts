@@ -1,6 +1,7 @@
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import { nativeSoundEventsBetween, type NativeSoundEvent } from "../assets/package/nativeEventAudio";
+import { firstLoopPassAfter, lastLoopPassAtOrBefore } from "../assets/package/clipLoopPasses";
 import type { NativeActionCuePlayer } from "./nativeActionCuePreview";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt, WorldAudioVector } from "./WorldAudioMixer";
 import { nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
@@ -169,11 +170,8 @@ function requireValue(condition: unknown, message: string): asserts condition { 
 function crossingCount(events: readonly TimingEvent[], previous: number, elapsed: number, duration: number, includeStart: boolean): number {
   let count = 0;
   for (const event of events) {
-    let first = Math.max(0, Math.ceil((previous - event.timeSeconds) / duration));
-    const last = Math.floor((elapsed - event.timeSeconds) / duration);
-    const firstTime = first * duration + event.timeSeconds;
-    if (firstTime < previous || firstTime === previous && !includeStart) first++;
-    count += Math.max(0, last - first + 1);
+    const first = Math.max(0, firstLoopPassAfter(event.timeSeconds, duration, previous, includeStart));
+    count += Math.max(0, lastLoopPassAtOrBefore(event.timeSeconds, duration, elapsed) - first + 1);
   }
   return count;
 }

@@ -1,4 +1,5 @@
 import type { NativeActorClock } from "../assets/native/NativeActor";
+import { lastLoopPassAtOrBefore, loopOccurrenceSeconds } from "../assets/package/clipLoopPasses";
 
 export interface ClipTimedCue {
   readonly timeSeconds: number;
@@ -24,10 +25,7 @@ interface ClipGeneration {
 function latestOccurrenceSeconds(cueSeconds: number, clock: NativeActorClock, endSeconds: number): number | null {
   if (cueSeconds > endSeconds) return null;
   if (clock.mode === "once") return cueSeconds;
-  const occurrenceOfPass = (pass: number) => cueSeconds + pass * clock.durationSeconds;
-  const estimatedPass = Math.floor((endSeconds - cueSeconds) / clock.durationSeconds);
-  if (occurrenceOfPass(estimatedPass + 1) <= endSeconds) return occurrenceOfPass(estimatedPass + 1);
-  return occurrenceOfPass(estimatedPass) <= endSeconds ? occurrenceOfPass(estimatedPass) : occurrenceOfPass(estimatedPass - 1);
+  return loopOccurrenceSeconds(cueSeconds, clock.durationSeconds, lastLoopPassAtOrBefore(cueSeconds, clock.durationSeconds, endSeconds));
 }
 
 function continuesGeneration(generation: ClipGeneration | null, clip: string, clock: NativeActorClock): generation is ClipGeneration {

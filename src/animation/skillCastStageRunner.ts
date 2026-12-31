@@ -1,5 +1,6 @@
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import { createClipCueCursor } from "../audio/clipCueCursor";
+import { firstLoopPassAfter, loopOccurrenceSeconds } from "../assets/package/clipLoopPasses";
 import type { SkillCastAttackShot, SkillCastSchedule } from "./skillCastSchedule";
 
 export type SkillCastStopReason = "superseded" | "native-action-stop" | "magic-cancel";
@@ -37,7 +38,7 @@ function nextShotClipSecondsAfter(attackShots: readonly SkillCastAttackShot[], c
   let nextShotSeconds = Number.POSITIVE_INFINITY;
   for (const { clipSeconds: shotSeconds } of attackShots) {
     const occurrence = shotSeconds > clipSeconds || loopSeconds === null ? shotSeconds
-      : shotSeconds + (Math.floor((clipSeconds - shotSeconds) / loopSeconds) + 1) * loopSeconds;
+      : loopOccurrenceSeconds(shotSeconds, loopSeconds, firstLoopPassAfter(shotSeconds, loopSeconds, clipSeconds, false));
     if (occurrence > clipSeconds) nextShotSeconds = Math.min(nextShotSeconds, occurrence);
   }
   return nextShotSeconds;
