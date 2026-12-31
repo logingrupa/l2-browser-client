@@ -1,24 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { remotePawnWeaponAttachUnwiredReason } from "../../src/assets/native/remotePawnWeaponAttachGap";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { pickNpcWithDistinctMeleeAttackClips, type DistinctMeleeAttackNpc } from "./support/distinctMeleeAttackNpc";
-import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
+import { pressNpcLocomotion, spawnedNpc, spawnNpcFromPicker } from "./support/npcLocomotionPicker";
 import { sandboxWorldReadyTimeout, showSandboxTab } from "./support/sandboxCastPicker";
 import { expectKeySelection, npcLocomotionRow, type DecidedSelection, type ObservedSelection } from "./support/servedNpcFamilyKeyExpectations";
-import { boundReferenceStatuses, expectedSelectionOfKey, familyKey, servesAnimationFamilyClips, type ServedNpcProfile } from "./support/servedNpcFamilyKeys";
-import { despawnEntity, despawnServedGreaterMusveren, framePawn, withNativeWorldPage, type FramedPawn } from "./support/spawnedPawnPage";
-
-interface ServedCatalog {
-  readonly models: readonly { readonly id: string }[];
-  readonly npcProfiles?: readonly { readonly manifest: string }[];
-}
-
-interface SpawnedNpc extends FramedPawn {
-  readonly modelId: string | null;
-  readonly missingAssetDiagnostic: string | null;
-}
+import { boundReferenceStatuses, expectedSelectionOfKey, familyKey, type ServedNpcProfile } from "./support/servedNpcFamilyKeys";
+import { servedNpcProfilesWithModelsOfStore } from "./support/servedNpcProfilesOfStore";
+import { despawnEntity, despawnServedGreaterMusveren, framePawn, withNativeWorldPage } from "./support/spawnedPawnPage";
 
 const laneName = "integration";
 const storeRoot = resolve("artifacts/lane-store", laneName, "l2");
@@ -32,14 +23,7 @@ const assertedFamilies = ["WaitAnimName", "WalkAnimName", "RunAnimName", "DeathA
 const meleePlayRateScale = Math.fround(1.1);
 const meleeTweenSecondsTimesRate = Math.fround(0.1);
 
-function servedNpcProfiles(): readonly ServedNpcProfile[] {
-  const catalog = JSON.parse(readFileSync(resolve(storeRoot, "catalog.json"), "utf8")) as ServedCatalog;
-  const modelIds = new Set(catalog.models.map(model => model.id));
-  return (catalog.npcProfiles ?? [])
-    .flatMap(pack => (JSON.parse(readFileSync(resolve(storeRoot, pack.manifest.slice("/l2/".length)), "utf8")) as { profiles: ServedNpcProfile[] }).profiles)
-    .filter(profile => servesAnimationFamilyClips(profile) && profile.modelCatalogId !== undefined && modelIds.has(profile.modelCatalogId))
-    .sort((first, second) => first.npcId - second.npcId);
-}
+const servedNpcProfiles = () => servedNpcProfilesWithModelsOfStore(storeRoot);
 
 const everyAssertedKeyBound = (profile: ServedNpcProfile) => assertedWeaponTypes.every(weaponType => assertedFamilies
   .every(family => expectedSelectionOfKey(profile, familyKey(family, weaponType)).kind === "play"));
@@ -49,36 +33,11 @@ function chosenNpcProfile(): ServedNpcProfile | null {
   return profiles.find(everyAssertedKeyBound) ?? profiles.find(profile => profile.npcId === traderNpcId) ?? null;
 }
 
-const spawnedNpc = (page: Page, entityId: string) => page.evaluate(id => {
-  const entity = window.__nativeSlice!.snapshot().entities.find(candidate => candidate.id === id);
-  if (entity === undefined) throw new Error(`${id} is not in the snapshot`);
-  return entity as unknown as SpawnedNpc;
-}, entityId);
-
 const localPlayer = (page: Page) => page.evaluate(() => {
   const entity = window.__nativeSlice!.snapshot().entities.find(candidate => candidate.id === "local-player");
   if (entity === undefined) throw new Error("local-player is not in the snapshot");
   return { position: entity.position, animationSequence: entity.animationSequence };
 });
-
-async function spawnNpcFromPicker(page: Page, npcId: number, rightHandItemId: number): Promise<string> {
-  await page.getByTestId("sandbox-spawn-npc-move-type-option-walk").click();
-  await page.getByTestId("sandbox-spawn-npc-npcId").fill(String(npcId));
-  await page.getByTestId("sandbox-spawn-npc-rightHandItemId").fill(String(rightHandItemId));
-  await page.getByTestId("sandbox-spawn-npc-leftHandItemId").fill("0");
-  await page.getByTestId("sandbox-spawn-npc-submit").click();
-  await expect(page.getByTestId("sandbox-spawn-note")).toHaveText(`npc:${npcId} converted`);
-  const entityId = await newestSpawnedNpcEntityId(page, npcId);
-  await expect.poll(async () => (await spawnedNpc(page, entityId)).modelId, { timeout: modelLoadTimeout }).not.toBeNull();
-  await page.getByTestId("sandbox-npc-locomotion-reread").click();
-  await page.getByTestId("sandbox-npc-locomotion-npc").locator("select").selectOption(entityId);
-  return entityId;
-}
-
-async function pressNpcLocomotion(page: Page, action: string, entityId: string): Promise<void> {
-  await page.getByTestId(`sandbox-npc-locomotion-${action}`).click();
-  await expect(page.getByTestId("sandbox-npc-locomotion-note")).toHaveText(new RegExp(` sent for ${entityId}$`));
-}
 
 async function screenshotNpc(page: Page, entityId: string, name: string): Promise<void> {
   await page.getByTestId("dev-sheet-toggle").click();
@@ -127,7 +86,7 @@ function servedAttackRate(profile: ServedNpcProfile, key: string, attackSpeedRat
 
 async function attackLocalPlayerWithDistinctMeleeClips(page: Page, pick: DistinctMeleeAttackNpc<ServedNpcProfile>): Promise<void> {
   const { profile, weaponType, drawnClips } = pick;
-  const entityId = await spawnNpcFromPicker(page, profile.npcId, weaponType === 0 ? 0 : capturedSwordItemId);
+  const entityId = await spawnNpcFromPicker(page, profile.npcId, weaponType === 0 ? 0 : capturedSwordItemId, modelLoadTimeout);
   await expect.poll(async () => (await npcLocomotionRow(page, entityId))?.weaponType, { timeout: modelLoadTimeout })
     .toEqual({ status: "resolved", weaponType });
   await selectLocalPlayer(page);
@@ -156,7 +115,7 @@ async function attackLocalPlayerWithDistinctMeleeClips(page: Page, pick: Distinc
 }
 
 async function runNpcLocomotionSequence(page: Page, profile: ServedNpcProfile, weaponType: number, screenshotSuffix: string | null): Promise<void> {
-  const entityId = await spawnNpcFromPicker(page, profile.npcId, weaponType === 0 ? 0 : capturedSwordItemId);
+  const entityId = await spawnNpcFromPicker(page, profile.npcId, weaponType === 0 ? 0 : capturedSwordItemId, modelLoadTimeout);
   await expect.poll(async () => (await npcLocomotionRow(page, entityId))?.weaponType, { timeout: modelLoadTimeout })
     .toEqual({ status: "resolved", weaponType });
   if (weaponType !== 0) {
