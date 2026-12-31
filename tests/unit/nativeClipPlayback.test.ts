@@ -6,7 +6,6 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { createNativeClipPlayback, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
-import { blendNativeRotationToRef, nativeWrapRotationTarget } from "../../src/assets/package/nativeRotationBlend";
 import { nativeSoundEventsBetween, type NativeSoundEvent } from "../../src/assets/package/nativeEventAudio";
 
 function withGroup(name: string, body: (group: AnimationGroup) => void): void {
@@ -14,9 +13,23 @@ function withGroup(name: string, body: (group: AnimationGroup) => void): void {
   try { body(group); } finally { scene.dispose(); engine.dispose(); }
 }
 
+function blendOracleOfRw14Pseudocode(from: Quaternion, to: Quaternion, amount: number): Quaternion {
+  const float32 = Math.fround;
+  const dot = float32(float32(float32(float32(from.x * to.x) + float32(from.z * to.z)) + float32(from.y * to.y)) + float32(from.w * to.w));
+  if (dot > float32(0.99999988079071)) return from.clone();
+  const angle = Math.acos(dot), weights = dot > float32(0.55) ? [1 - amount, amount] : [Math.sin((1 - amount) * angle) / Math.sin(angle), Math.sin(amount * angle) / Math.sin(angle)];
+  return new Quaternion(weights[0]! * from.x + weights[1]! * to.x, weights[0]! * from.y + weights[1]! * to.y,
+    weights[0]! * from.z + weights[1]! * to.z, weights[0]! * from.w + weights[1]! * to.w).normalize();
+}
+
+function wrapTargetOracleOfRw14Pseudocode(last: Quaternion, first: Quaternion): Quaternion {
+  const squaredLength = (quaternion: Quaternion) => quaternion.x ** 2 + quaternion.y ** 2 + quaternion.z ** 2 + quaternion.w ** 2;
+  return squaredLength(first.add(last)) < squaredLength(first.subtract(last)) ? first.scale(-1) : first;
+}
+
 function blendedKeyValue(from: unknown, to: unknown, amount: number): unknown {
   if (amount === 0) return from;
-  if (from instanceof Quaternion) return blendNativeRotationToRef(from, to as Quaternion, amount, new Quaternion());
+  if (from instanceof Quaternion) return blendOracleOfRw14Pseudocode(from, to as Quaternion, amount);
   if (from instanceof Vector3) return Vector3.Lerp(from, to as Vector3, amount);
   return (from as number) + ((to as number) - (from as number)) * amount;
 }
@@ -30,7 +43,7 @@ function nativeTrackValue(animation: Animation, timeSeconds: number, durationSec
   }
   const wrapEnd = durationSeconds * animation.framePerSecond;
   if (wrapEnd <= last.frame) return last.value;
-  const wrapTarget = last.value instanceof Quaternion ? nativeWrapRotationTarget(last.value, first.value as Quaternion) : first.value;
+  const wrapTarget = last.value instanceof Quaternion ? wrapTargetOracleOfRw14Pseudocode(last.value, first.value as Quaternion) : first.value;
   return blendedKeyValue(last.value, wrapTarget, (frame - last.frame) / (wrapEnd - last.frame));
 }
 
@@ -40,7 +53,7 @@ function evaluatedLoopValue(animation: Animation, timeSeconds: number, timing: N
 }
 
 function evaluatedOnceValue(animation: Animation, timeSeconds: number, timing: NativeClipTiming): unknown {
-  const endSeconds = timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount;
+  const endSeconds = Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount);
   return nativeTrackValue(animation, Math.max(0, Math.min(timeSeconds, endSeconds)), timing.durationSeconds);
 }
 
@@ -111,7 +124,7 @@ describe("native UE2 animation playback", () => {
     const playback = createNativeClipPlayback(group, twoSecondClipTiming);
     playback.seek(1); expect(target.position.x).toBeCloseTo(4);
     playback.seek(1.75); expect(target.position.x).toBeCloseTo(3);
-    expect(target.rotationQuaternion.asArray()).toEqual(blendNativeRotationToRef(last, nativeWrapRotationTarget(last, first), .5, new Quaternion()).asArray());
+    expect(target.rotationQuaternion.asArray()).toEqual(blendOracleOfRw14Pseudocode(last, wrapTargetOracleOfRw14Pseudocode(last, first), .5).asArray());
     playback.seek(2); expect(target.position.x).toBe(0);
   }));
 
@@ -130,7 +143,7 @@ describe("native UE2 animation playback", () => {
     const animation = new Animation("Death", "position", 30, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: new Vector3(0, 1, 0) }, { frame: 90, value: new Vector3(0, .1, 0) }]);
     const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
-    const timing = { durationSeconds: 91 / 30, frameCount: 91 }, endSeconds = timing.durationSeconds * 90 / 91;
+    const timing = { durationSeconds: 91 / 30, frameCount: 91 }, endSeconds = Math.fround(timing.durationSeconds * 90 / 91);
     const playback = createNativeClipPlayback(group, timing, "once");
     playback.seek(90.5 / 30); expect(target.position.y).toBe(.1); playback.seek(0);
     playback.play(); playback.advance(10);

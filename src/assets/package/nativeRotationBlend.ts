@@ -4,7 +4,9 @@ export const nativeTrackSamplerSource = "RW-14 q1 a3eb4b99 and q2 87d1a8d5 (rea-
   + "Sample 0x106bb660 takes the last key at or before the time and blends to the next key; from the last key to TrackTime it blends to key 0, "
   + "negating key 0 only for that step when |B + A|^2 < |B - A|^2 (0x106b5690). Blend 0x106ae050 holds key i while the float32 dot exceeds "
   + "0.99999988079071, blends linearly and normalizes above 0.55, and blends spherically otherwise. PlayAnim 0x106b2fa0 ends a one-shot clip "
-  + "at position 1 - 1/numFrames, the last key; sampler-cases.json holds 54 client results at tolerance 1.5e-6.";
+  + "at position 1 - 1/numFrames, the last key, on the float32 key time grid the converter writes; sampler-cases.json holds 54 client results at "
+  + "tolerance 1.5e-6. The dot rounds to float32 after every multiply and add, which only the 24-bit x87 precision mode gives; the mode is "
+  + "unverified (RW-17), and no RW-14 case samples a key pair where the two readings differ.";
 
 const heldRotationDotThreshold = Math.fround(0.99999988079071);
 const linearRotationDotThreshold = Math.fround(0.55);

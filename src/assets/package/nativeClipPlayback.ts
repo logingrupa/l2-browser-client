@@ -131,18 +131,18 @@ function writeTrackFrame(writer: NativeChannelWriter, frame: number, wrapEndFram
   writeKeyBlend(writer, last.value as NativeKeyValue, writer.wrapTarget, (frame - last.frame) / (wrapEndFrame - last.frame));
 }
 
-function oneShotEndSeconds(timing: NativeClipTiming): number {
-  return timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount;
+function oneShotEndKeyTimeSeconds(timing: NativeClipTiming): number {
+  return Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount);
 }
 
 export function createNativeClipPlayback(group: AnimationGroup, timing: NativeClipTiming, mode: "loop" | "once" = "loop", tweenSeconds = 0): NativeClipPlayback {
   validateNativeClipTiming(group, timing);
-  const durationSeconds = timing.durationSeconds, endSeconds = mode === "loop" ? durationSeconds : oneShotEndSeconds(timing);
+  const durationSeconds = timing.durationSeconds, endSeconds = mode === "loop" ? durationSeconds : oneShotEndKeyTimeSeconds(timing);
   if (!(Number.isFinite(tweenSeconds) && tweenSeconds >= 0)) throw new Error("Native clip tween must be finite and non-negative.");
   const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target, tweenSeconds > 0));
   let elapsed = 0, playing = false, tweenRemainingSeconds = tweenSeconds;
   const looping = mode === "loop";
-  const completed = () => !looping && elapsed >= endSeconds;
+  const completed = () => !looping && tweenRemainingSeconds <= 0 && elapsed >= endSeconds;
   const tweenWeight = () => tweenRemainingSeconds > 0 ? 1 - tweenRemainingSeconds / tweenSeconds : 1;
   const clipTimeSeconds = () => looping ? elapsed % durationSeconds : elapsed;
   const apply = () => {

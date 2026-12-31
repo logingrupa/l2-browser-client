@@ -9,6 +9,7 @@ export const skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap = "ski
 export const skillHitTimeNegativeRefusal = "skill-cast-packet-refused:MagicSkillUse-hit-time-negative";
 export const skillCastSpeedRateUnservedGap = "skill-cast-speed-rate-unserved";
 export const skillCastSpeedRateZeroRefusal = "skill-cast-init-refused:cast-speed-rate-0:MagicStop-next-tick";
+export const skillCastFixedInnerSliceAnimEndBeforeDueUnverifiedGap = "skill-cast-fixed-inner-slice-anim-end-before-due-unverified:PlayWaiting-from-AnimEnd-at-1-1/N-to-due-len-frames/rate:RW-7-q2-q6:RW-17";
 export const skillCastScheduleGaps = [
   skillCastStyleZeroRouteUnportedGap,
   skillCastTypeZeroWithoutAgentSpawnTransientEffectUnportedGap,
@@ -16,6 +17,7 @@ export const skillCastScheduleGaps = [
   "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
   "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
   "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
+  skillCastFixedInnerSliceAnimEndBeforeDueUnverifiedGap,
 ] as const;
 
 const untargetedCastMagicType = 11;

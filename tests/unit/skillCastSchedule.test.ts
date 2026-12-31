@@ -77,7 +77,8 @@ describe("skill cast schedule of one slice", () => {
     expect(skillCastScheduleGaps).toEqual(["skill-cast-cast-style-0-route-unported:row+0x44", "skill-cast-type-0-without-agent-spawn-transient-effect-unported",
       "skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0", "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
       "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
-      "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat"]);
+      "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
+      "skill-cast-fixed-inner-slice-anim-end-before-due-unverified:PlayWaiting-from-AnimEnd-at-1-1/N-to-due-len-frames/rate:RW-7-q2-q6:RW-17"]);
   });
 
   it("plays a MagicType 13 slice without a flexible slice at PlayAnim rate 1.0 and keeps ShotTime and AniDues on the MagicSpeed divisor of the untraced flexIndex<0 path", () => {

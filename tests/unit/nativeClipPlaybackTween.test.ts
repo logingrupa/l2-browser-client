@@ -76,6 +76,16 @@ describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, 
     expect(bone.rotationQuaternion.asArray()).toEqual(frameZero.rotation.asArray());
   }));
 
+  it("tweens a one-frame one-shot clip into frame 0 before it completes, since its last position is 0 (RW-7 q5, q6)", () => withClip((group, bone, frameZero) => {
+    const playback = createNativeClipPlayback(group, { durationSeconds: 46 / 30, frameCount: 1 }, "once", typeOneSliceTweenSeconds);
+    playback.play();
+    expect(playback.completed).toBe(false);
+    expect(playback.playing).toBe(true);
+    expect(playback.advanceTween(typeOneSliceTweenSeconds)).toBe(0);
+    expect(bone.position.asArray()).toEqual(frameZero.position.asArray());
+    expect(playback.completed).toBe(true);
+  }));
+
   it("spends no tween while paused and refuses a negative tween", () => withClip((group, bone) => {
     const drawnPosition = bone.position.clone();
     const playback = createNativeClipPlayback(group, typeOneSliceClipTiming, "once", typeOneSliceTweenSeconds);

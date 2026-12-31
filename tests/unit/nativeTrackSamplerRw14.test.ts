@@ -24,15 +24,21 @@ function keyFrames(track: CaseTrack, valueCount: number): number[] {
   return valueCount === 1 ? [0] : track.keyTimes;
 }
 
-function withCaseTrack(track: CaseTrack, mode: "loop" | "once", body: (playback: NativeClipPlayback, target: TrackTarget) => void): void {
+const servedGltfFramesPerSecond = 60;
+
+const keyFramesOfEncoding = (track: CaseTrack, valueCount: number, gltfKeyTimes: boolean) => keyFrames(track, valueCount)
+  .map(keyTime => gltfKeyTimes ? Math.fround(keyTime / track.rate) * servedGltfFramesPerSecond : keyTime);
+
+function withCaseTrack(track: CaseTrack, mode: "loop" | "once", body: (playback: NativeClipPlayback, target: TrackTarget) => void, gltfKeyTimes = false): void {
   const engine = new NullEngine(), scene = new Scene(engine), group = new AnimationGroup(track.key, scene);
   try {
     const target: TrackTarget = { position: Vector3.Zero(), rotationQuaternion: Quaternion.Identity() };
-    const rotation = new Animation("rotation", "rotationQuaternion", track.rate, Animation.ANIMATIONTYPE_QUATERNION);
-    const rotationFrames = keyFrames(track, track.rotations.length);
+    const framesPerSecond = gltfKeyTimes ? servedGltfFramesPerSecond : track.rate;
+    const rotation = new Animation("rotation", "rotationQuaternion", framesPerSecond, Animation.ANIMATIONTYPE_QUATERNION);
+    const rotationFrames = keyFramesOfEncoding(track, track.rotations.length, gltfKeyTimes);
     rotation.setKeys(track.rotations.map(([x, y, z, w], index) => ({ frame: rotationFrames[index]!, value: new Quaternion(x, y, z, w) })));
-    const position = new Animation("position", "position", track.rate, Animation.ANIMATIONTYPE_VECTOR3);
-    const positionFrames = keyFrames(track, track.translations.length);
+    const position = new Animation("position", "position", framesPerSecond, Animation.ANIMATIONTYPE_VECTOR3);
+    const positionFrames = keyFramesOfEncoding(track, track.translations.length, gltfKeyTimes);
     position.setKeys(track.translations.map(([x, y, z], index) => ({ frame: positionFrames[index]!, value: new Vector3(x, y, z) })));
     group.addTargetedAnimation(rotation, target); group.addTargetedAnimation(position, target);
     body(createNativeClipPlayback(group, { durationSeconds: track.numFrames / track.rate, frameCount: track.numFrames }, mode), target);
@@ -40,9 +46,11 @@ function withCaseTrack(track: CaseTrack, mode: "loop" | "once", body: (playback:
 }
 
 function largestComponentError(actual: readonly number[], expected: readonly number[]): number {
-  const same = Math.max(...actual.map((value, index) => Math.abs(value - expected[index]!)));
-  const flipped = Math.max(...actual.map((value, index) => Math.abs(value + expected[index]!)));
-  return Math.min(same, flipped);
+  return Math.max(...actual.map((value, index) => Math.abs(value - expected[index]!)));
+}
+
+function largestRotationError(actual: readonly number[], expected: readonly number[]): number {
+  return Math.min(largestComponentError(actual, expected), largestComponentError(actual, expected.map(value => -value)));
 }
 
 describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
@@ -54,7 +62,7 @@ describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
       const track = tracks.get(samplerCase.track)!;
       withCaseTrack(track, "loop", (playback, target) => {
         playback.seek(samplerCase.time / track.rate);
-        const rotationError = largestComponentError(target.rotationQuaternion.asArray(), samplerCase.rotation);
+        const rotationError = largestRotationError(target.rotationQuaternion.asArray(), samplerCase.rotation);
         const translationError = largestComponentError(target.position.asArray(), samplerCase.translation);
         if (rotationError > tolerance || translationError > tolerance) failures.push(`${samplerCase.track} at ${samplerCase.time}: ${rotationError}, ${translationError}`);
       });
@@ -69,7 +77,7 @@ describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
     const blended = blendNativeRotationToRef(from!, to!, .5, new Quaternion());
     expect(blended.equalsWithEpsilon(from!, 1e-9)).toBe(false);
     const client = caseTracks.cases.find(row => row.track === track.key && row.time === 50.5)!;
-    expect(largestComponentError(blended.asArray(), client.rotation)).toBeLessThanOrEqual(tolerance);
+    expect(largestRotationError(blended.asArray(), client.rotation)).toBeLessThanOrEqual(tolerance);
   });
 
   it("holds key i when the float32 dot is above the hold threshold, as at Solina_brother Wait track 0 time 0.25", () => {
@@ -91,5 +99,21 @@ describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
       expect(target.rotationQuaternion.asArray()).toEqual(track.rotations.at(-1));
       expect(target.position.asArray()).toEqual(track.translations.at(-1));
     });
+  });
+
+  it("ends a one-shot clip exactly on its last key on the served glTF float32 seconds grid, where 55 frames at rate 12 put (N - 1) / N of the duration below the last key in double", () => {
+    const deathTrack = caseTracks.tracks.find(row => row.key === "improved_model_npc_01.a_traderB_MHuman_anim / death / 3")!;
+    const heldLastPairKeyCount = 55, firstKept = deathTrack.rotations.length - heldLastPairKeyCount;
+    const track: CaseTrack = { ...deathTrack, numFrames: heldLastPairKeyCount, rate: 12, keyTimes: Array.from({ length: heldLastPairKeyCount }, (_, index) => index),
+      rotations: deathTrack.rotations.slice(firstKept), translations: deathTrack.translations.slice(firstKept) };
+    const [beforeLast, last] = track.rotations.slice(-2).map(([x, y, z, w]) => new Quaternion(x, y, z, w));
+    expect(nativeOrderFloat32Dot(beforeLast!, last!)).toBeGreaterThan(Math.fround(0.99999988079071));
+    expect(track.numFrames / track.rate * (track.numFrames - 1) / track.numFrames * 60).toBeLessThan(Math.fround((track.numFrames - 1) / track.rate) * 60);
+    withCaseTrack(track, "once", (playback, target) => {
+      playback.play(); playback.advance(track.numFrames / track.rate);
+      expect(playback.completed).toBe(true);
+      expect(target.rotationQuaternion.asArray()).toEqual(track.rotations.at(-1));
+      expect(target.position.asArray()).toEqual(track.translations.at(-1));
+    }, true);
   });
 });
