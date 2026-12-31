@@ -10,10 +10,11 @@ MESH_TEXTURE_COMPOUND_READER = 'MTX'
 ETCITEM_MESH_UNIT_KIND = 'etcitem-mesh'
 ETCITEM_MESH_TEXTURE_COLUMN = 'mesh_tex_pair'
 ARROW_ETCITEM_IDS = (17, 1341, 1342, 1343, 1344, 1345)
-ARROW_ETCITEM_IDS_SOURCE = ('REA RW-10 q3 635299ae and q0 925c3f07 (delivery manifest 151e1fa9, arrow-item-fills.json 647b9409): '
-                            'User::GetArrowItemID 0x104818a0 picks the arrow item +0x668 from the bow grade (weapongrp +0x134) as item 17, '
-                            '1341, 1342, 1343, 1344 or 1345, and SetAtkArrow 0x10629940 replaces the NArrow mesh and texture with the '
-                            'mesh_tex_pair of that etcitemgrp row')
+ARROW_ETCITEM_IDS_SOURCE = ('REA RW-10 q0 925c3f07 (delivery manifest 151e1fa9): User::GetArrowItemID 0x104818a0 writes the arrow item '
+                            '+0x668 as item 17 or, through its jump table at 0x10481960 on the bow grade (weapongrp +0x134), as item 1341, '
+                            '1342, 1343, 1344 or 1345; which grade gives which arrow is pending REA RW-10b q8.json, not yet delivered. '
+                            'REA RW-10 q3 635299ae (delivery manifest 151e1fa9): SetAtkArrow 0x10629940 replaces the NArrow mesh and texture '
+                            'with the mesh_tex_pair of that etcitemgrp row')
 
 
 def armorgrp_mtx_column_names(armorgrp):

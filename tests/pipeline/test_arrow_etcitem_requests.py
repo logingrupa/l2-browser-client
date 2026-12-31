@@ -9,7 +9,7 @@ from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_unit_inventory import conversion_unit_key
 from actors.item_conversion import ItemConversionError, ItemSources, arrow_etcitem_entries, conversion_units, grouped_item_entries, model_item_entries
 from actors.item_requests import ItemRequestError, build_arrow_etcitem_unit_request, etcitem_model_record_id, item_gap_rows
-from actors.item_unit_inventory import ARROW_ETCITEM_IDS, mesh_texture_compound_selection, weapon_selection
+from actors.item_unit_inventory import ARROW_ETCITEM_IDS, ARROW_ETCITEM_IDS_SOURCE, mesh_texture_compound_selection, weapon_selection
 from test_item_requests import (ARROW_ETCITEM_ROWS, ARROW_MESH_AND_TEXTURE_BY_ITEM_ID, REFERENCE_CLIENT, SYNTHETIC_ETCITEMGRP_SHA256, TABLE_IDENTITIES,
                                 arrow_census_selections, convertible_census_units, item_sources, synthetic_etcitem_row, synthetic_etcitemgrp,
                                 synthetic_weapon_row)
@@ -32,8 +32,15 @@ class ArrowEtcitemUnitRequestTests(unittest.TestCase):
             'meshPath': ['item', 1, 'mesh_tex_pair', 'var_0_', 'for_mtx_size_1_', 0, 'mtx_mesh_'],
             'texturePath': ['item', 1, 'mesh_tex_pair', 'var_0_', 'for_mtx_size_2_', 0, 'mtx_text_']})
         self.assertNotIn('animation', request)
-        self.assertIn('GetArrowItemID 0x104818a0', request['limitations'][1])
+        self.assertIn(ARROW_ETCITEM_IDS_SOURCE, request['limitations'][1])
         self.assertFalse(any('body part' in limitation for limitation in request['limitations']))
+
+    def test_the_arrow_item_source_cites_rw10_q0_for_get_arrow_item_id_and_its_table_and_leaves_the_grade_rule_pending_rw10b_q8(self):
+        self.assertTrue(ARROW_ETCITEM_IDS_SOURCE.startswith('REA RW-10 q0 925c3f07 (delivery manifest 151e1fa9): User::GetArrowItemID 0x104818a0 '))
+        self.assertIn('jump table at 0x10481960', ARROW_ETCITEM_IDS_SOURCE)
+        self.assertIn('which grade gives which arrow is pending REA RW-10b q8.json, not yet delivered', ARROW_ETCITEM_IDS_SOURCE)
+        for stale_cite in ('54e82d2d', '90d1f86d', 'RW-10b q0', 'arrow-item-fills'):
+            self.assertNotIn(stale_cite, ARROW_ETCITEM_IDS_SOURCE)
 
     def test_an_arrow_entry_names_its_etcitem_record_and_no_body_part_race_column_or_served_fields(self):
         entry = self.arrow_entries_by_item_id()[17]
@@ -44,7 +51,7 @@ class ArrowEtcitemUnitRequestTests(unittest.TestCase):
             with self.assertRaises(ItemRequestError, msg=repr(item_id)):
                 etcitem_model_record_id(item_id)
 
-    def test_the_six_arrow_items_the_bow_grade_picks_are_six_units_split_by_texture(self):
+    def test_the_six_arrow_items_get_arrow_item_id_writes_are_six_units_split_by_texture(self):
         entries = self.arrow_entries_by_item_id()
         self.assertEqual(list(entries), [17, 1341, 1342, 1343, 1344, 1345])
         self.assertEqual({item_id: entry['unitKey'] for item_id, entry in entries.items()},
