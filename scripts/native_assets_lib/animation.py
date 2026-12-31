@@ -1,7 +1,6 @@
-import math
-import struct
 from collections import Counter
-from native_catalog.ue2 import ATTACK_EFF_FRAME_EVIDENCE, Reader, FormatError, animation_layout
+from native_catalog.mesh_animation_evidence import ATTACK_EFF_FRAME_EVIDENCE, ATTACK_EFF_FRAME_FIELDS, MOTION_CHUNK_HEADER_BYTES
+from native_catalog.ue2 import Reader, FormatError, animation_layout, read_motion_chunk_body
 
 GLTF_METRES_PER_NATIVE_UNIT = .01
 
@@ -16,35 +15,19 @@ def gltf_rotation_from_native(quaternion, is_root_bone):
     return (-x, -z, -y, w) if is_root_bone else (x, z, y, w)
 
 
-def read_track(reader):
-    flags = reader.number('I')
-    def array(width):
-        count = reader.count(1_000_000)
-        rows = list(struct.iter_unpack('<' + 'f' * width, reader.take(count * width * 4)))
-        if not all(math.isfinite(value) for row in rows for value in row):
-            raise FormatError('Non-finite native animation key')
-        return rows
-    rotations, translations, times = array(4), array(3), array(1)
-    times = [row[0] for row in times]
-    if any(right <= left for left, right in zip(times, times[1:])):
-        raise FormatError('Native key times are not strictly increasing')
-    for keys in (rotations, translations):
-        if times and len(keys) not in (0, 1, len(times)):
-            raise FormatError('Native key/time counts do not match')
-    return {'flags': flags, 'rotations': rotations, 'translations': translations, 'times': times}
+def stored_attack_eff_frames(sequence):
+    return {field: sequence[field] for field in ATTACK_EFF_FRAME_FIELDS if field in sequence}
 
 
 def decode_tracks(package, animation):
     animation_layout(package.summary)
     results = []
     for motion in animation['motionMetadata']:
-        reader = Reader(package.data, motion['offset'] + 24, motion['offset'] + motion['bytes'])
-        indices = [reader.number('i') for _ in range(reader.count(4096))]
-        tracks = [read_track(reader) for _ in range(reader.count(4096))]
-        root = read_track(reader)
-        if reader.position != reader.end or len(tracks) != len(animation['bones']):
+        reader = Reader(package.data, motion['offset'] + MOTION_CHUNK_HEADER_BYTES, motion['offset'] + motion['bytes'])
+        motion_chunk_body = read_motion_chunk_body(reader)
+        if reader.position != reader.end or len(motion_chunk_body['tracks']) != len(animation['bones']):
             raise FormatError('Native motion is not fully consumed or has a different bone count')
-        results.append({'boneIndices': indices, 'tracks': tracks, 'rootTrack': root})
+        results.append(motion_chunk_body)
     return results
 
 
@@ -79,7 +62,7 @@ def add_animations(document, package, item):
         mapping.append((index, joint, candidates[0]))
     output, report = [], []
     for sequence, metadata, motion in zip(animation['sequences'], animation['motionMetadata'], motions):
-        clip = {'name': sequence['name'], 'channels': [], 'samplers': [], 'extras': {'nativeFrames': sequence['numFrames'], 'nativeRate': sequence['rate'], 'nativeDurationSeconds': sequence['sourceDurationSeconds'], 'attackEffFrameStart': sequence['attackEffFrameStart'], 'attackEffFrameEnd': sequence['attackEffFrameEnd']}}
+        clip = {'name': sequence['name'], 'channels': [], 'samplers': [], 'extras': {'nativeFrames': sequence['numFrames'], 'nativeRate': sequence['rate'], 'nativeDurationSeconds': sequence['sourceDurationSeconds'], **stored_attack_eff_frames(sequence)}}
         for mesh_bone, node, animation_bone in mapping:
             track = motion['tracks'][animation_bone]
             for kind, width, keys in [('translation', 3, track['translations']), ('rotation', 4, track['rotations'])]:
@@ -99,6 +82,6 @@ def add_animations(document, package, item):
         if not clip['channels']:
             raise FormatError('Native animation has no mapped channels')
         output.append(clip)
-        report.append({'name': sequence['name'], 'frames': sequence['numFrames'], 'rate': sequence['rate'], 'attackEffFrameStart': sequence['attackEffFrameStart'], 'attackEffFrameEnd': sequence['attackEffFrameEnd'], 'sourceDurationSeconds': sequence['sourceDurationSeconds'], 'sourceMotionSha256': metadata['sha256'], 'sourceTrackTime': metadata['trackTime'], 'boneIndices': motion['boneIndices'], 'rootSpeed3D': metadata['rootSpeed3D'], 'startBone': metadata['startBone'], 'flags': metadata['flags'], 'auxiliaryRootTrack': motion['rootTrack']})
+        report.append({'name': sequence['name'], 'frames': sequence['numFrames'], 'rate': sequence['rate'], **stored_attack_eff_frames(sequence), 'sourceDurationSeconds': sequence['sourceDurationSeconds'], 'sourceMotionSha256': metadata['sha256'], 'sourceTrackTime': metadata['trackTime'], 'boneIndices': motion['boneIndices'], 'rootSpeed3D': metadata['rootSpeed3D'], 'startBone': metadata['startBone'], 'flags': metadata['flags'], 'auxiliaryRootTrack': motion['rootTrack']})
     document.data['animations'] = output
     return {'animationSet': animation['object'], 'nativeAnimationLayout': animation_layout(package.summary), 'clips': report, 'attackEffFrameSource': dict(ATTACK_EFF_FRAME_EVIDENCE), 'boneCount': len(joints), 'boneMapping': [{'meshIndex': mesh, 'animationIndex': native} for mesh, _, native in mapping], 'sourceDuplicateNameCorrections': corrections, 'method': 'original-native-AnalogTrack-keys', 'coordinateTransform': '(x,y,z) -> (.01*x,.01*z,.01*y); quaternion (x,y,z,w) -> (x,z,y,w), root conjugated', 'limitations': ['Auxiliary cutscene RootTrack and RootSpeed3D are preserved as metadata; they are not automatically applied as actor movement.', 'Native source duration is retained in clip extras. No synthetic end or loop-seam keys are inserted. Runtime playback must account for native clip duration.']}

@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from native_assets import archive_bytes, verify_archive, sha, apply_native_mesh_transform, Converter
 from native_assets_lib.gltf import Document
-from native_assets_lib.animation import read_track, decode_tracks, add_animations
+from native_assets_lib.animation import decode_tracks, add_animations
 from native_assets_lib.rigid import is_root_rigid
-from native_catalog.ue2 import Package, Reader, FormatError
+from native_catalog.ue2 import Package, Reader, FormatError, read_analog_track
 from reference_client_lock_fixture import lock_client_as_reference_root
 from rigid_skin_gltf_fixture import rigid_skin_gltf_document
 
@@ -213,12 +213,12 @@ class CacheTests(unittest.TestCase):
 class TrackTests(unittest.TestCase):
     def test_native_track_count_and_time_validation(self):
         empty_track_with_single_byte_compact_counts = struct.pack('<I', 0) + b'\0\0\0'
-        self.assertEqual(read_track(Reader(empty_track_with_single_byte_compact_counts))['times'], [])
+        self.assertEqual(read_analog_track(Reader(empty_track_with_single_byte_compact_counts))['times'], [])
         track_with_two_times_and_no_keys = struct.pack('<I', 0) + b'\0\0\2' + struct.pack('<2f', 1, 0)
         with self.assertRaises(FormatError):
-            read_track(Reader(track_with_two_times_and_no_keys))
+            read_analog_track(Reader(track_with_two_times_and_no_keys))
         with self.assertRaises(FormatError):
-            read_track(Reader(empty_track_with_single_byte_compact_counts[:-1]))
+            read_analog_track(Reader(empty_track_with_single_byte_compact_counts[:-1]))
 
     def test_native_positive_x_quarter_turn_maps_gltf_y_toward_positive_z_without_a_w_flip(self):
         q = 2 ** -.5
