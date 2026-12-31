@@ -7,8 +7,8 @@ import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequenc
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import {
-  attackProjectileArrivalUnportedReason, idleMeleeAttackAction, meleeAttackActionAfterNActionStop, meleeAttackActionAfterNativeTick, meleeAttackActionAfterOnAttack, meleeAttackActionSource,
-  meleeAttackNActionStopSource, npcAttackAnswers, throwAttackEndAnswers, type MeleeAttackActionState, type MeleeAttackChannelZeroRead,
+  attackProjectileArrivalUnportedReason, idleMeleeAttackAction, meleeAttackActionAfterMagicCancel, meleeAttackActionAfterNActionStop, meleeAttackActionAfterNativeTick, meleeAttackActionAfterOnAttack, meleeAttackActionSource,
+  meleeAttackMagicCancelSource, meleeAttackNActionStopSource, npcAttackAnswers, throwAttackEndAnswers, type MeleeAttackActionState, type MeleeAttackChannelZeroRead,
 } from "./meleeAttackAction";
 import {
   attackAnimRateUnservedGap, attackPlayAnimPacing, attackPlayRateSource, attackRateAnswers, attackSpeedRateUnservedGap,
@@ -64,7 +64,7 @@ const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack
   + `(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7, q2.json 6d5485fa, manifest 61f0b2c9). ${pawnPlayAnimNoneNameSource} Confirmed ${liveOfflineViewerCaptures}: `
   + "six sword attacks played Atk01, Atk01, Atk03, Atk01, Atk02, Atk01_1HS_MFighter, so the clip is drawn again on every attack and can repeat (q2b-q1 42dba21d); "
   + "with the weapon type forced to 6 OnAttack set action 7, no attack clip started, AtkWait_1HS_MFighter kept playing and the action ended with no AttackShot "
-  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${meleeAttackNActionStopSource} ${attackPlayRateSource} ${attackShotCountSource}`;
+  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${meleeAttackNActionStopSource} ${meleeAttackMagicCancelSource} ${attackPlayRateSource} ${attackShotCountSource}`;
 
 export interface MeleeAttackClipPlay {
   readonly clip: string;
@@ -95,6 +95,7 @@ export interface MeleeAttackAnimation {
   action(): MeleeAttackActionState;
   tickNativeActionProcess(tick: MeleeAttackNativeTick): MeleeAttackChannelZeroStep;
   stopNativeAction(): void;
+  runMagicCancel(): void;
   setServedAttackSpeedRate(served: unknown): void;
   inspection(): MeleeAttackAnimationInspection;
 }
@@ -150,6 +151,7 @@ export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions)
       return { action, clipToPlay };
     },
     stopNativeAction() { action = meleeAttackActionAfterNActionStop(); },
+    runMagicCancel() { action = meleeAttackActionAfterMagicCancel(); },
     setServedAttackSpeedRate(served) { attackSpeedRate = requireServedPawnSpeedRate("attackSpeedRate", served); },
     inspection: () => ({ attacks, last, lastPlayAnim, attackSpeedRate, action, namedGaps: namedGaps(), source: meleeAttackSelectionSource }),
   };

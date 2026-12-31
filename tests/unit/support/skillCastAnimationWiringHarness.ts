@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ActorClipListing, ActorClipPlayRequest, ClipPreviewHandBack } from "../../../src/animation/actorClipPlayback";
+import type { ActorClipListing, ActorClipPlayRequest } from "../../../src/animation/actorClipPlayback";
 import type { NativeActorClock } from "../../../src/assets/native/NativeActor";
 import { nativeActorClockOf } from "./nativeActorClockFixture";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../../src/animation/skillCastAnimationWiring";
@@ -42,14 +42,13 @@ export function servedTables(magicType: SkillMagicTypeRead = { status: "resolved
 export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch: Partial<SkillCastAnimationContext> = {}) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   const play = vi.fn((_entityId: string, _clip: string, _request?: ActorClipPlayRequest): string | null => null);
-  const endClipPreview = vi.fn((_entityId: string, _handBack: ClipPreviewHandBack) => undefined);
   let clock: NativeActorClock | null = null;
   const wiring = wireSkillCastAnimation({
     casterId: localPlayerId,
     casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()),
     casterEquipment: () => equipment,
     tables: { ...servedTables(), animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }) },
-    clips: { play, actorClipListing: () => casterListing, previewClock: () => clock, endClipPreview },
+    clips: { play, actorClipListing: () => casterListing, previewClock: () => clock },
     ...sandboxCasterContext(),
     ...patch,
   });
@@ -68,5 +67,5 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
     if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
     wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
   };
-  return { wiring, play, endClipPreview, emit, listeners, unfollowSkillCasts, stages, showClip, playClipFrame, passLastAniDues };
+  return { wiring, play, emit, listeners, unfollowSkillCasts, stages, showClip, playClipFrame, passLastAniDues };
 }

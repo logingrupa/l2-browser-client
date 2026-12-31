@@ -218,7 +218,7 @@ describe("spawn-character presentation through the catalog index", () => {
       const played: string[] = [];
       const player: ActorClipPlayer = {
         play: clipName => { played.push(clipName); },
-        previewing: null, previewClock: null, endPreview: () => undefined,
+        previewing: null, previewClock: null, magicCancel: () => undefined,
         listing: { clips: clipNames.map(name => ({ name, durationSeconds: 1, events: [] })), eventsWithoutClip: [] },
       };
       return { player, played };

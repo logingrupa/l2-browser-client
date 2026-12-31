@@ -28,13 +28,9 @@ const skillSoundRaceVoiceCasterMeshClassUnresolvedGap = "skill-sound-race-voice-
 const skillSoundRaceVoiceMeshTypeFallbackUnportedGap = "skill-sound-race-voice-mesh-type-fallback-unported:GetMeshType-5";
 const initEffectActorNotSpawnedSkip = "skill-sound-stage-skipped:init-effect-actor-not-spawned";
 const initEffectActorDestroyedSkip = "skill-sound-stage-skipped:init-effect-actor-destroyed";
-const stopSpellSoundSlotCount = 3;
-const stopSpellSoundSlotsBeyondThreeUnmappedGap = "skill-sound-stop-spell-sound-stage-1-slots-beyond-3-unmapped:0x104eecbf:RW-9.4";
 const voiceOutlastedByClientLoadGap = "skill-sound-voice-dropped-client-load-outlasted-it:native-starts-the-stage-at-its-call";
 const voiceStartedLateAfterClientLoadGap = "skill-sound-voice-started-late-after-client-load:native-starts-the-stage-at-its-call";
 const stopSpellSoundAwaitingRowBundleGap = "skill-sound-stop-spell-sound-waits-for-row-bundle:native-StopSpellSound-0x104eec60-stops-at-the-cancel";
-
-const isStopSpellSoundSlotMember = (member: { readonly member: number }) => member.member < stopSpellSoundSlotCount;
 
 type SkillSoundCastStatus = "loading" | "ready" | "gap" | "released";
 
@@ -306,20 +302,16 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   };
 
   const playableMembersOf = (cast: CastSound, fired: FiredStage): readonly StageMember[] => cast.sounds.members.filter(member => member.stage === fired.stage
-    && !(cast.stageOneCasterMembersStopped && fired.stage === 1 && fired.nativeActor === "caster" && isStopSpellSoundSlotMember(member)));
+    && !(cast.stageOneCasterMembersStopped && fired.stage === 1 && fired.nativeActor === "caster"));
 
-  const stopStageOneSlotSoundsOnCaster = (cast: CastSound) => {
-    const stageOneMembers = cast.sounds.members.filter(member => member.stage === 1);
-    const slotMembers = stageOneMembers.filter(isStopSpellSoundSlotMember);
-    const membersBeyondSlots = [...new Set(stageOneMembers.filter(member => !isStopSpellSoundSlotMember(member)).map(member => member.member))];
-    if (membersBeyondSlots.length > 0) addGapOnce(cast.gaps, `${stopSpellSoundSlotsBeyondThreeUnmappedGap}:kept-members-${membersBeyondSlots.join(",")}`);
-    followedVoices.stopCasterVoicesOfKeys(new Set(slotMembers.map(member => member.key)));
+  const stopStageOneSoundsOnCaster = (cast: CastSound) => {
+    followedVoices.stopCasterVoicesOfKeys(new Set(cast.sounds.members.filter(member => member.stage === 1).map(member => member.key)));
   };
 
   const stopSpellSound = (cast: CastSound) => {
     cast.stageOneCasterMembersStopped = true;
     if (cast.status === "loading") { addGapOnce(cast.gaps, stopSpellSoundAwaitingRowBundleGap); return; }
-    stopStageOneSlotSoundsOnCaster(cast);
+    stopStageOneSoundsOnCaster(cast);
   };
 
   const settleBundle = (cast: CastSound, row: SkillSoundRowCandidate, outcome: SpawnedActorSoundsOutcome) => {
@@ -327,7 +319,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
     if (outcome.bundle === null) { cast.status = "gap"; cast.gaps.push(outcome.reason); return; }
     cast.sounds = stageSoundsOf(outcome.bundle, row.join, cast.gaps);
     cast.status = "ready";
-    if (cast.stageOneCasterMembersStopped) stopStageOneSlotSoundsOnCaster(cast);
+    if (cast.stageOneCasterMembersStopped) stopStageOneSoundsOnCaster(cast);
     for (const fired of cast.firedStages) playOnceInitEffectActorSpawned(cast, fired);
   };
 

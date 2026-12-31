@@ -21,7 +21,7 @@ import {
 } from "./skillCastSchedule";
 import { skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type SkillCastClockStop } from "./skillCastClockStop";
 import {
-  magicStopWaitPoseBlendGapOf, magicStopWaitRequestClipsOf, magicStopWaitRequestSlotOf, type MagicStopWaitRequestClip,
+  magicStopWaitPoseBlendGapOf, magicStopWaitRequestClipsOf, type MagicStopWaitRequestClip,
 } from "./skillCastMagicStopWaitRequest";
 import { loadingSelectionDroppedAtMagicCancelGap, loadingSelectionDroppedAtNativeActionStopGap, skillCastStopGaps } from "./skillCastNativeActionStopGaps";
 import { startSkillCastStages, type SkillCastStageRunner, type SkillCastStageTransition, type SkillCastStopReason } from "./skillCastStageRunner";
@@ -31,7 +31,7 @@ export interface SkillCastAnimationContext {
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
   readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "hitOffsetAgentOfSkill" | "handnessOfItem">;
-  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock" | "endClipPreview">;
+  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
   readonly casterTurn: SkillCastCasterTurn;
   readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
 }
@@ -192,16 +192,8 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     latestSchedule = { status: "gap", reason: droppedGap };
     announce({ event, stagesUnavailable: droppedGap });
   };
-  const castClipOnChannelZero = (): string | null => {
-    const clock = context.clips.previewClock(context.casterId);
-    return clock === null || clock.completed ? null : clock.clip;
-  };
   const cancelSkillCast = () => {
-    if (active !== null && !active.runner.ended) {
-      const waitRequestSlot = magicStopWaitRequestSlotOf(castClipOnChannelZero(), active.magicStopWaitRequestClips);
-      context.clips.endClipPreview(context.casterId, waitRequestSlot === null ? "next-movement-update" : "magic-stop-wait");
-      stopActiveCast("magic-cancel");
-    }
+    if (active !== null && !active.runner.ended) stopActiveCast("magic-cancel");
     dropLoadingSelection(loadingSelectionDroppedAtMagicCancelGap);
   };
   const refuseInit = (reason: string): SkillCastPlayOutcome => {

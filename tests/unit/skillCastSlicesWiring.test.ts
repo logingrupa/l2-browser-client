@@ -62,7 +62,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
       hitOffsetAgentOfSkill: servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "resolved", description: caster.description }),
         readCastSkillIndex(caster.effectComponentRecords)),
       handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
-    clips: { play, actorClipListing: () => listing, previewClock: () => clock, endClipPreview: () => undefined },
+    clips: { play, actorClipListing: () => listing, previewClock: () => clock },
     ...sandboxCasterContext(),
   };
   const wiring = wireSkillCastAnimation(context);
