@@ -11,13 +11,13 @@ import { createClipCueCursor } from "../../src/audio/clipCueCursor";
 const clipName = "Synthetic_Once";
 const sixtyFramesPerSecondStepSeconds = 1 / 60;
 
-function withOnceClip(timing: NativeClipTiming, tweenSeconds: number, notifyTimesSeconds: readonly number[], body: (playback: NativeClipPlayback) => void): void {
+function withOnceClip(timing: NativeClipTiming, tweenSeconds: number, notifyNormalizedTimes: readonly number[], body: (playback: NativeClipPlayback) => void): void {
   const engine = new NullEngine(), scene = new Scene(engine), group = new AnimationGroup(clipName, scene);
   try {
     const animation = new Animation("Position", "position", 1, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount), value: Vector3.One() }]);
     group.addTargetedAnimation(animation, { position: Vector3.Zero() });
-    body(createNativeClipPlayback(group, timing, "once", tweenSeconds, notifyTimesSeconds));
+    body(createNativeClipPlayback(group, timing, "once", tweenSeconds, notifyNormalizedTimes));
   } finally { scene.dispose(); engine.dispose(); }
 }
 
@@ -31,7 +31,7 @@ function notifyFiringsUntilCompleted(playback: NativeClipPlayback, notifyTimeSec
   const firings: { update: number; completed: boolean }[] = [];
   playback.play(); cursor.passedCues(clockOfPlayback(playback));
   for (let update = 1; !playback.completed; update += 1) {
-    playback.advance(sixtyFramesPerSecondStepSeconds * playRate);
+    playback.advance(sixtyFramesPerSecondStepSeconds, playRate);
     firings.push(...cursor.passedCues(clockOfPlayback(playback)).map(() => ({ update, completed: playback.completed })));
   }
   return firings;
@@ -40,7 +40,7 @@ function notifyFiringsUntilCompleted(playback: NativeClipPlayback, notifyTimeSec
 describe(`one-shot notify window on the position after the notify step (${nativeClipNotifyStepSource})`, () => {
   it("fires a notify at normalized 1.0 on the final update at play rate 2 in 60 fps steps, where the notify step stops the position on the clip end", () => {
     const timing = { durationSeconds: 48 / 50, frameCount: 48 };
-    withOnceClip(timing, 0, [timing.durationSeconds], playback => {
+    withOnceClip(timing, 0, [1], playback => {
       const firings = notifyFiringsUntilCompleted(playback, 1 * timing.durationSeconds, 2);
       expect(firings).toEqual([{ update: 29, completed: true }]);
       expect(playback.elapsedSeconds).toBeLessThan(timing.durationSeconds);
@@ -48,13 +48,12 @@ describe(`one-shot notify window on the position after the notify step (${native
     });
   });
 
-  it("fires the last-key notify of 28 frames at rate 15 on completion, though the float32 pose end lies below the converter's double cue time", () => {
-    const timing = { durationSeconds: 28 / 15, frameCount: 28 }, lastKeyCueSeconds = Math.fround(27 / 28) * timing.durationSeconds;
+  it("fires the last-key notify of 28 frames at rate 15 on completion, where the clock ends on the notify's own float32 position 1 - 1/N (RW-17b q5)", () => {
+    const timing = { durationSeconds: 28 / 15, frameCount: 28 }, lastKeyTime = Math.fround(27 / 28), lastKeyCueSeconds = lastKeyTime * timing.durationSeconds;
     expect(lastKeyCueSeconds).toBe(1.8000000317891438);
-    withOnceClip(timing, 0, [lastKeyCueSeconds], playback => {
+    withOnceClip(timing, 0, [lastKeyTime], playback => {
       const firings = notifyFiringsUntilCompleted(playback, lastKeyCueSeconds, 1);
-      expect(playback.elapsedSeconds).toBe(1.7999999523162842);
-      expect(playback.elapsedSeconds).toBeLessThan(lastKeyCueSeconds);
+      expect(playback.elapsedSeconds).toBe(lastKeyCueSeconds);
       expect(firings).toEqual([{ update: 108, completed: true }]);
       expect(playback.notifyElapsedSeconds).toBe(lastKeyCueSeconds);
     });
@@ -65,7 +64,7 @@ describe(`one-shot notify window on the position after the notify step (${native
     withOnceClip(timing, 0, [], playback => {
       playback.play(); playback.advance(10);
       const completedWindowSeconds = playback.notifyElapsedSeconds;
-      expect(completedWindowSeconds).toBe(10);
+      expect(completedWindowSeconds).toBe((Math.fround(.001) + Math.fround(1 / timing.durationSeconds) * 10) * timing.durationSeconds);
       playback.play(); playback.advance(1);
       expect(playback.notifyElapsedSeconds).toBe(completedWindowSeconds);
     });
@@ -75,7 +74,7 @@ describe(`one-shot notify window on the position after the notify step (${native
     const timing = { durationSeconds: 28 / 15, frameCount: 28 };
     withOnceClip(timing, 0, [], playback => {
       playback.seek(.5); expect(playback.notifyElapsedSeconds).toBe(.5);
-      playback.seek(5); expect(playback.notifyElapsedSeconds).toBe(Math.fround(1 - Math.fround(1 / 28)) * timing.durationSeconds);
+      playback.seek(5); expect(playback.notifyElapsedSeconds).toBe(Math.fround(1 - 1 / 28) * timing.durationSeconds);
       playback.restart(); expect(playback.notifyElapsedSeconds).toBe(0);
     });
   });

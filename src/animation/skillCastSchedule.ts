@@ -16,7 +16,7 @@ export const skillCastScheduleGaps = [
   "skill-cast-magic-type-13-with-flexible-slice-code-only:rate-1-unscaled-lengths",
   "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
   "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
-  "skill-cast-tween-zero-slice-start-position-unported:PlayAnim-tween-0-starts-at-normalized-0.001:RW-17b-q3",
+  "skill-cast-tween-zero-loop-slice-start-position-unported:PlayAnim-loop-tween-0-draws-normalized-0.0001:RW-17b-cast-slice-ticks",
 ] as const;
 
 const untargetedCastMagicType = 11;

@@ -11,7 +11,8 @@ import type { AttackPlayAnimPacing } from "../../src/animation/meleeAttackPlayRa
 import type { NativeActionCuePlayer } from "../../src/audio/nativeActionCuePreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualTweenZeroOneShotSecondsAfterOneUpdate, nativeVisualTweenZeroOneShotStartFrame,
+  nativeVisualTweenZeroOneShotStartSeconds } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { ordinaryGroundWaitTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
@@ -63,7 +64,7 @@ describe("local player melee attack on the native character", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, frame: 30, looping: true });
     visual.animation.update(.1);
     expect(ticksSeen().at(-1)).toEqual({ clip: nativeVisualClips.idle, replacedSinceAttackEvent: false });
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0, looping: false });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotStartFrame, looping: false });
     visual.animation.update(10); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     visual.animation.setState("attack", true);
@@ -78,10 +79,11 @@ describe("local player melee attack on the native character", () => {
     visual.animation.update(.1);
     visual.animation.update(.5);
     visual.animation.setState("attack", true);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 30, looping: false });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(.5) * nativeVisualFixtureFramesPerSecond,
+      looping: false });
     tickSteps.push(swordStateThreeStep(nativeVisualClips.run));
     visual.animation.update(.6);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0, looping: false, playing: true });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotStartFrame, looping: false, playing: true });
   });
 
   it("plays the drawn clip at the served PlayAnim rate after its tween, and at the source rate with no tween while the rate is unserved", async () => {
@@ -97,7 +99,7 @@ describe("local player melee attack on the native character", () => {
     visual.animation.setState("attack", true);
     visual.animation.update(.1);
     visual.animation.update(.1);
-    expect(visual.animation.playback?.frame).toBeCloseTo(.1 * 60, 6);
+    expect(visual.animation.playback?.frame).toBe(nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(.1) * nativeVisualFixtureFramesPerSecond);
   });
 
   it("reads GetAtkShotNum from the loaded model's served clip listing: 0 for a listed clip without AttackShot notifies and -1 for a clip it lacks", async () => {
@@ -117,11 +119,11 @@ describe("local player melee attack on the native character", () => {
     expect(cueStarts).not.toHaveBeenCalled();
     visual.animation.update(.1);
     expect(cueAdvances.mock.calls.at(-1)?.map(clock => clock.clip)).toEqual([nativeVisualClips.idle, nativeVisualClips.idle]);
-    expect(cueStarts.mock.calls.map(([clock]) => ({ clip: clock.clip, elapsedSeconds: clock.elapsedSeconds }))).toEqual([{ clip: nativeVisualClips.run, elapsedSeconds: 0 }]);
+    expect(cueStarts.mock.calls.map(([clock]) => ({ clip: clock.clip, elapsedSeconds: clock.elapsedSeconds }))).toEqual([{ clip: nativeVisualClips.run, elapsedSeconds: nativeVisualTweenZeroOneShotStartSeconds }]);
     visual.animation.update(.1);
     const [previous, current] = cueAdvances.mock.calls.at(-1)!;
-    expect([previous.clip, previous.elapsedSeconds, current.clip]).toEqual([nativeVisualClips.run, 0, nativeVisualClips.run]);
-    expect(current.elapsedSeconds).toBeCloseTo(.1, 6);
+    expect([previous.clip, previous.elapsedSeconds, current.clip]).toEqual([nativeVisualClips.run, nativeVisualTweenZeroOneShotStartSeconds, nativeVisualClips.run]);
+    expect(current.elapsedSeconds).toBe(nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(.1));
   });
 
   it("tells the action process when a skill clip took channel 0 between the attack event and the first update, so state 1 plays nothing", async () => {
@@ -137,7 +139,7 @@ describe("local player melee attack on the native character", () => {
     visual.animation.setState("attack", true);
     visual.animation.update(.1);
     expect(ticksSeen().at(-1)).toEqual({ clip: nativeVisualClips.attack, replacedSinceAttackEvent: false });
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotStartFrame });
   });
 
   it("keeps the current sequence at the attack event and while the attack plays nothing", async () => {
@@ -155,6 +157,6 @@ describe("local player melee attack on the native character", () => {
     expect(runOnAttack).toHaveBeenCalledTimes(1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     visual.animation.update(.1);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0, looping: false });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotStartFrame, looping: false });
   });
 });

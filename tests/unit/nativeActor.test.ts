@@ -17,7 +17,8 @@ import { frameInZone } from "../support/fogWorkedCaseFixture";
 import { tileLightingModel } from "../support/tileLightingFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
-import { attack, nativeBoneX, nativeFixture, nativeFixtureOneShotEndSeconds, sceneResourceCounts, upper } from "../fixtures/nativeActorModelFixture";
+import { attack, nativeBoneX, nativeFixture, nativeFixtureAttackBoneXAtSeconds, nativeFixtureOneShotEndSeconds, nativeFixtureTweenZeroOneShotSecondsAfterOneUpdate,
+  nativeFixtureTweenZeroOneShotStartSeconds, sceneResourceCounts, upper } from "../fixtures/nativeActorModelFixture";
 import { gatedModelLoad, openModelLoadGates, resetModelLoadGate } from "../fixtures/nativeModelLoadGate";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", async importOriginal =>
@@ -188,9 +189,11 @@ describe("native actor part assembly", () => {
     actor.play(attack, "once", false); actor.update(1);
     expect(actor.snapshot()).toMatchObject({ timeSeconds: nativeFixtureOneShotEndSeconds, completed: true, playing: false });
     actor.play(attack, "once", true);
-    expect(actor.snapshot()).toMatchObject({ timeSeconds: 0, completed: false, playing: true });
-    expect(boneX("base:Lower")).toBe(0); expect(boneX("leather:Upper")).toBe(0);
-    actor.update(.75); expect(boneX("base:Lower")).toBe(3); expect(boneX("leather:Upper")).toBe(3);
+    expect(actor.snapshot()).toMatchObject({ timeSeconds: nativeFixtureTweenZeroOneShotStartSeconds, completed: false, playing: true });
+    const startBoneX = nativeFixtureAttackBoneXAtSeconds(nativeFixtureTweenZeroOneShotStartSeconds);
+    expect(boneX("base:Lower")).toBeCloseTo(startBoneX, 12); expect(boneX("leather:Upper")).toBeCloseTo(startBoneX, 12);
+    const boneXAfterUpdate = nativeFixtureAttackBoneXAtSeconds(nativeFixtureTweenZeroOneShotSecondsAfterOneUpdate(.75));
+    actor.update(.75); expect(boneX("base:Lower")).toBeCloseTo(boneXAfterUpdate, 12); expect(boneX("leather:Upper")).toBeCloseTo(boneXAfterUpdate, 12);
   });
 
   it("holds the first frame through the tween, then advances the clip at the requested rate, and refuses a non-positive rate", async () => {
@@ -314,7 +317,7 @@ describe("native actor part assembly", () => {
     expect(anchor.root.isDisposed()).toBe(true); expect(linked.isDisposed()).toBe(false);
     expect(anchor.inspection()).toMatchObject({ status: "disposed", ownershipIntact: false, anchorWorldMatrix: null });
     expect(resources()).toEqual(before);
-    actor.play(attack, "once"); actor.update(.5); expect(linked.position.x).toBeCloseTo(2);
+    actor.play(attack, "once"); actor.update(.5); expect(linked.position.x).toBeCloseTo(nativeFixtureAttackBoneXAtSeconds(nativeFixtureTweenZeroOneShotSecondsAfterOneUpdate(.5)));
     const remaining = actor.createBoneAnchor(upper, "NativeBone"); actor.dispose();
     expect(remaining.root.isDisposed()).toBe(true); expect(remaining.inspection().status).toBe("disposed");
     expect(() => actor.createBoneAnchor(upper, "NativeBone")).toThrow("disposed native actor");

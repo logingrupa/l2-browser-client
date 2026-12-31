@@ -153,11 +153,11 @@ describe("native UE2 animation playback", () => {
     const animation = new Animation("Death", "position", 30, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: new Vector3(0, 1, 0) }, { frame: 90, value: new Vector3(0, .1, 0) }]);
     const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
-    const timing = { durationSeconds: 91 / 30, frameCount: 91 }, endSeconds = Math.fround(timing.durationSeconds * 90 / 91);
+    const timing = { durationSeconds: 91 / 30, frameCount: 91 }, lastPositionSeconds = Math.fround(1 - 1 / 91) * timing.durationSeconds;
     const playback = createNativeClipPlayback(group, timing, "once");
     playback.seek(90.5 / 30); expect(target.position.y).toBe(.1); playback.seek(0);
     playback.play(); playback.advance(10);
-    expect(playback.timeSeconds).toBe(endSeconds); expect(playback.elapsedSeconds).toBe(endSeconds);
+    expect(playback.timeSeconds).toBe(lastPositionSeconds); expect(playback.elapsedSeconds).toBe(lastPositionSeconds);
     expect(playback.loopCount).toBe(0); expect(playback.completed).toBe(true); expect(playback.playing).toBe(false);
     expect(target.position.y).toBe(.1);
     playback.play(); playback.advance(1); expect(target.position.y).toBe(.1);
@@ -194,10 +194,25 @@ describe("native UE2 animation playback", () => {
     expect(steps.at(-1)).toEqual({ previous: 3.75, elapsed: 4, timeSeconds: 0, x: 0 });
   }));
 
-  it("stops a one-shot clock at its last key, position 1 - 1/numFrames, and holds that pose", () => withGroup("once", (group) => {
+  it("starts a tween 0 one-shot at F(0.001), steps its float32 position and stops at its last key, position 1 - 1/numFrames, holding that pose (RW-17b q3, q5)", () => withGroup("once", (group) => {
     const steps = lastKeyClipAdvancedInQuarterSeconds(group, "once");
-    expect(steps.map(step => step.elapsed)).toEqual([.25, .5, .75, 1, 1.25, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]);
+    const channelStep = Math.fround(1 / twoSecondClipTiming.durationSeconds) * Math.fround(.25);
+    let position = Math.fround(.001);
+    const positionsBeforeTheEnd = Array.from({ length: 5 }, () => (position = Math.fround(position + channelStep)) * twoSecondClipTiming.durationSeconds);
+    expect(steps.map(step => step.elapsed)).toEqual([...positionsBeforeTheEnd, ...Array(11).fill(Math.fround(1 - 1 / 4) * twoSecondClipTiming.durationSeconds)]);
     expect(steps.slice(5).map(step => step.x)).toEqual(Array(11).fill(6));
+  }));
+
+  it("stops a 31-frame one-shot at the client's last position F(1 - 1/31) 0.9677419066429138, which F(1 - F(1/31)) misses (RW-17b notifies-near-the-end.json a7cc2c8c, Rebirth_FFighter)", () => withGroup("rebirth", (group) => {
+    const clientLastPosition = 0.9677419066429138, timing = { durationSeconds: 31 / 15, frameCount: 31 };
+    expect(Math.fround(1 - Math.fround(1 / 31))).not.toBe(clientLastPosition);
+    const animation = new Animation("Position", "position", 15, Animation.ANIMATIONTYPE_VECTOR3);
+    animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: 30, value: Vector3.One() }]);
+    group.addTargetedAnimation(animation, { position: Vector3.Zero() });
+    const playback = createNativeClipPlayback(group, timing, "once");
+    playback.play(); playback.advance(10);
+    expect(playback.completed).toBe(true);
+    expect(Math.fround(playback.timeSeconds / timing.durationSeconds)).toBe(clientLastPosition);
   }));
 
   it("refuses step, tangent and mixed-type keys instead of sampling them differently from glTF LINEAR", () => {

@@ -2,11 +2,23 @@ import { readAssetPackage, sha256, type AssetPackageManifest } from "../../src/a
 import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import type { NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
 import { storedPackage } from "./assetPackageFixture";
+import { channelPositionAfterUpdate, tweenZeroOneShotStartPosition } from "./rw17bChannelPosition";
 
 export const nativeVisualFixtureFramesPerSecond = 60;
-export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualFixtureFramesPerSecond * (0.5 - pawnStateChangeTweenSeconds);
 export const nativeVisualClips = { idle: "Native_Wait", run: "Native_Run", attack: "Native_Attack", death: "Native_Death" } as const;
 export const nativeVisualClipTiming = { durationSeconds: 2, frameCount: 2 } as const;
+export const nativeVisualTweenZeroOneShotStartSeconds = tweenZeroOneShotStartPosition * nativeVisualClipTiming.durationSeconds;
+export const nativeVisualTweenZeroOneShotStartFrame = nativeVisualTweenZeroOneShotStartSeconds * nativeVisualFixtureFramesPerSecond;
+
+export function nativeVisualSecondsAfterOneUpdate(startPosition: number, deltaSeconds: number, playRate = 1): number {
+  return channelPositionAfterUpdate(startPosition, nativeVisualClipTiming.durationSeconds, deltaSeconds, playRate) * nativeVisualClipTiming.durationSeconds;
+}
+
+export function nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(deltaSeconds: number): number {
+  return nativeVisualSecondsAfterOneUpdate(tweenZeroOneShotStartPosition, deltaSeconds);
+}
+
+export const runFrameAfterHalfSecondTweenedInAtTenthOfSecond = nativeVisualSecondsAfterOneUpdate(0, 0.5 - pawnStateChangeTweenSeconds) * nativeVisualFixtureFramesPerSecond;
 export const nativeVisualOneShotEndSeconds = nativeVisualClipTiming.durationSeconds * (nativeVisualClipTiming.frameCount - 1) / nativeVisualClipTiming.frameCount;
 
 export async function nativeVisualFixture(options: {

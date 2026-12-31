@@ -47,15 +47,15 @@ describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
     expect(blendNativeRotationToRef(from!, to!, .25, new Quaternion()).asArray()).toEqual(from!.asArray());
   });
 
-  it("ends a one-shot clip at position 1 - 1/numFrames, the last key, and completes there", () => {
+  it("ends a one-shot clip at position 1 - 1/numFrames, the last key, and completes there, counting from the tween 0 start at F(0.001) (RW-17b q3)", () => {
     const track = caseTracks.tracks.find(row => row.key === "improved_model_npc_01.a_traderB_MHuman_anim / death / 3")!;
     withCaseTrack(track, "once", (playback, target) => {
-      const endSeconds = (track.numFrames - 1) / track.rate;
-      playback.play(); playback.advance(endSeconds - 1e-6);
+      const durationSeconds = track.numFrames / track.rate, startSeconds = Math.fround(.001) * durationSeconds;
+      playback.play(); playback.advance((track.numFrames - 1) / track.rate - startSeconds - .5 / track.rate);
       expect(playback.completed).toBe(false);
       playback.advance(1);
       expect(playback.completed).toBe(true);
-      expect(playback.elapsedSeconds).toBeCloseTo(endSeconds, 12);
+      expect(playback.elapsedSeconds).toBe(Math.fround(1 - 1 / track.numFrames) * durationSeconds);
       expect(target.rotationQuaternion.asArray()).toEqual(track.rotations.at(-1));
       expect(target.position.asArray()).toEqual(track.translations.at(-1));
     });

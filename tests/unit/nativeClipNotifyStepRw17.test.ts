@@ -11,13 +11,13 @@ import { castGaps, castSlicePlans, clipSecondsOfSequence, exactTicksOfCase, sequ
 
 const clipName = "Synthetic_Notified";
 
-function withClip(timing: NativeClipTiming, mode: "loop" | "once", notifyTimesSeconds: readonly number[], body: (playback: NativeClipPlayback) => void): void {
+function withClip(timing: NativeClipTiming, mode: "loop" | "once", notifyNormalizedTimes: readonly number[], body: (playback: NativeClipPlayback) => void): void {
   const engine = new NullEngine(), scene = new Scene(engine), group = new AnimationGroup(clipName, scene);
   try {
     const animation = new Animation("Position", "position", 1, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount), value: Vector3.One() }]);
     group.addTargetedAnimation(animation, { position: Vector3.Zero() });
-    body(createNativeClipPlayback(group, timing, mode, 0, notifyTimesSeconds));
+    body(createNativeClipPlayback(group, timing, mode, 0, notifyNormalizedTimes));
   } finally { scene.dispose(); engine.dispose(); }
 }
 
@@ -48,16 +48,18 @@ describe(`native clip notify step (${nativeClipNotifyStepSource})`, () => {
     expect(replays).toHaveLength(17);
     for (const { caseName, clip, before, notify, next } of replays) {
       const sequence = sequenceOfPlan(castSlicePlans[caseName]!, clip), durationSeconds = clipSecondsOfSequence(sequence);
-      const notifyTimesSeconds = sequence.notifies.map(([normalizedTime]) => normalizedTime * durationSeconds);
-      const advanceSecondsOf = (tick: ExactCastTick, previous: ExactCastTick) => tick.tick.channelRate * (tick.draw.activeTime51c - previous.draw.activeTime51c) * durationSeconds;
-      withClip({ durationSeconds, frameCount: sequence.frames }, "once", notifyTimesSeconds, playback => {
+      const notifyNormalizedTimes = sequence.notifies.map(([normalizedTime]) => normalizedTime);
+      const deltaSecondsOf = (tick: ExactCastTick, previous: ExactCastTick) => tick.draw.activeTime51c - previous.draw.activeTime51c;
+      const advanceTick = (playback: NativeClipPlayback, tick: ExactCastTick, previous: ExactCastTick) =>
+        playback.advance(deltaSecondsOf(tick, previous), tick.tick.channelRate * durationSeconds);
+      withClip({ durationSeconds, frameCount: sequence.frames }, "once", notifyNormalizedTimes, playback => {
         playback.seek(before.draw.frame * durationSeconds); playback.play();
-        const unstoppedFrame = before.draw.frame + advanceSecondsOf(notify, before) / durationSeconds;
-        playback.advance(advanceSecondsOf(notify, before));
+        const unstoppedFrame = before.draw.frame + notify.tick.channelRate * deltaSecondsOf(notify, before);
+        advanceTick(playback, notify, before);
         expect(unstoppedFrame, `${caseName} ${clip}`).toBeGreaterThan(notify.draw.frame);
         expect(Math.fround(playback.timeSeconds / durationSeconds), `${caseName} ${clip}`).toBe(notify.draw.frame);
         expect(playback.notifyElapsedSeconds).toBe(playback.timeSeconds);
-        playback.advance(advanceSecondsOf(next, notify));
+        advanceTick(playback, next, notify);
         const recordedResolution = next.tick.channelRate * float32Resolution(next.draw.activeTime51c) + float32Resolution(next.draw.frame);
         expect(Math.abs(playback.timeSeconds / durationSeconds - next.draw.frame), `${caseName} ${clip}`).toBeLessThanOrEqual(recordedResolution);
       });
@@ -65,8 +67,8 @@ describe(`native clip notify step (${nativeClipNotifyStepSource})`, () => {
   });
 
   it("stops a one-shot at a notify before its end in the update that would pass the end, and only a later update reaches the end", () => {
-    const timing = { durationSeconds: 24 / 30, frameCount: 24 }, endSeconds = Math.fround(timing.durationSeconds * 23 / 24), notifySeconds = endSeconds - .01;
-    withClip(timing, "once", [notifySeconds], playback => {
+    const timing = { durationSeconds: 24 / 30, frameCount: 24 }, notifyTime = Math.fround(1 - 1 / 24) - .0125, notifySeconds = notifyTime * timing.durationSeconds;
+    withClip(timing, "once", [notifyTime], playback => {
       const cursor = createClipCueCursor(() => [{ timeSeconds: notifySeconds }]);
       playback.seek(notifySeconds - .005); playback.play(); cursor.passedCues(clockOfPlayback(playback, "once"));
       playback.advance(.1);
@@ -80,36 +82,39 @@ describe(`native clip notify step (${nativeClipNotifyStepSource})`, () => {
   });
 
   it("collects every notify the update crosses against the advanced position, fires them all and stops at the last one in list order (0x106bab70 to 0x106babca, 0x106bacae)", () => {
-    const timing = { durationSeconds: .8, frameCount: 24 }, soundSeconds = .39667, attackItemSeconds = .41;
-    withClip(timing, "once", [soundSeconds, attackItemSeconds], playback => {
+    const timing = { durationSeconds: .8, frameCount: 24 }, soundTime = .39667 / timing.durationSeconds, attackItemTime = .41 / timing.durationSeconds;
+    const soundSeconds = soundTime * timing.durationSeconds, attackItemSeconds = attackItemTime * timing.durationSeconds;
+    withClip(timing, "once", [soundTime, attackItemTime], playback => {
       const cursor = createClipCueCursor(() => [{ timeSeconds: soundSeconds }, { timeSeconds: attackItemSeconds }]);
       playback.seek(.395); playback.play(); cursor.passedCues(clockOfPlayback(playback, "once"));
       playback.advance(.41393 - .395);
       expect(playback.timeSeconds).toBe(attackItemSeconds);
       expect(cursor.passedCues(clockOfPlayback(playback, "once")).map(passed => passed.cue.timeSeconds)).toEqual([soundSeconds, attackItemSeconds]);
     });
-    withClip(timing, "once", [attackItemSeconds, soundSeconds], playback => {
+    withClip(timing, "once", [attackItemTime, soundTime], playback => {
       playback.seek(.395); playback.play();
       playback.advance(.41393 - .395);
       expect(playback.timeSeconds).toBe(soundSeconds);
     });
   });
 
-  it("wraps a loop and carries the rest into the next round when no notify fired, where a notify of the next pass stops it", () => {
-    const timing = { durationSeconds: 20 / 30, frameCount: 20 }, notifySeconds = .005 * timing.durationSeconds;
-    withClip(timing, "loop", [notifySeconds], playback => {
+  it("wraps a loop and carries the rest of its float32 position into the next round when no notify fired, where a notify of the next pass stops it (RW-17b q5)", () => {
+    const timing = { durationSeconds: 20 / 30, frameCount: 20 }, notifyTime = .005;
+    withClip(timing, "loop", [notifyTime], playback => {
       playback.play(); playback.seek(timing.durationSeconds - .001);
+      const seekPosition = (timing.durationSeconds - .001) / timing.durationSeconds, channelRate = Math.fround(1 / timing.durationSeconds);
       playback.advance(.002);
-      expect([playback.loopCount, playback.timeSeconds]).toEqual([1, timing.durationSeconds - .001 + .002 - timing.durationSeconds]);
+      const carriedPosition = Math.fround(Math.fround(Math.fround(seekPosition + channelRate * Math.fround(.002)) - 1));
+      expect([playback.loopCount, playback.timeSeconds]).toEqual([1, carriedPosition * timing.durationSeconds]);
       playback.seek(timing.durationSeconds - .001);
       playback.advance(.01);
-      expect([playback.loopCount, playback.timeSeconds]).toEqual([1, notifySeconds]);
+      expect([playback.loopCount, playback.timeSeconds]).toEqual([1, notifyTime * timing.durationSeconds]);
     });
   });
 
   it("wraps a loop to its start with nothing carried when a notify at the clip end fires", () => {
     const timing = { durationSeconds: 20 / 30, frameCount: 20 };
-    withClip(timing, "loop", [timing.durationSeconds], playback => {
+    withClip(timing, "loop", [1], playback => {
       playback.play(); playback.seek(timing.durationSeconds - .001);
       playback.advance(.01);
       expect([playback.loopCount, playback.timeSeconds]).toEqual([1, 0]);
@@ -117,12 +122,12 @@ describe(`native clip notify step (${nativeClipNotifyStepSource})`, () => {
   });
 
   it("fires a looped notify exactly once on every pass, where each pass stops the loop on the notify time", () => {
-    const timing = { durationSeconds: 20 / 30, frameCount: 20 }, notifySeconds = .005 * timing.durationSeconds, stepSeconds = 1 / 60;
-    withClip(timing, "loop", [notifySeconds], playback => {
+    const timing = { durationSeconds: 20 / 30, frameCount: 20 }, notifyTime = .005, notifySeconds = notifyTime * timing.durationSeconds, stepSeconds = 1 / 60;
+    withClip(timing, "loop", [notifyTime], playback => {
       const cursor = createClipCueCursor(() => [{ timeSeconds: notifySeconds }]);
       playback.play(); cursor.passedCues(clockOfPlayback(playback, "loop"));
       const firingLoops: number[] = [];
-      while (playback.loopCount < 12) {
+      while (firingLoops.length < 13 && playback.loopCount <= 12) {
         playback.advance(stepSeconds);
         const fired = cursor.passedCues(clockOfPlayback(playback, "loop"));
         if (fired.length > 0) { firingLoops.push(playback.loopCount); expect(playback.timeSeconds).toBe(notifySeconds); }

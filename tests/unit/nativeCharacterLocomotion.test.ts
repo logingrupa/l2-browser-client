@@ -13,7 +13,8 @@ import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationS
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import {
-  nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualOneShotEndSeconds, runFrameAfterHalfSecondTweenedInAtTenthOfSecond,
+  nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualOneShotEndSeconds, nativeVisualTweenZeroOneShotStartFrame,
+  runFrameAfterHalfSecondTweenedInAtTenthOfSecond,
 } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
@@ -251,7 +252,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(meleeAttack.inspection().action).toEqual({ process: "SwordAttackProcess", action: 1, attackState: 3, clip: "Atk01_Hand_MFighter", attackShotCount: 0,
       targetHeld: true });
     expect(channelZeroPlays.mock.calls.map(([clip]) => clip)).toEqual(["Atk01_Hand_MFighter"]);
-    expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", frame: 0, looping: false });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Atk01_Hand_MFighter", frame: nativeVisualTweenZeroOneShotStartFrame, looping: false });
     visual.animation.update(2.1);
     expect(meleeAttack.inspection().action).toMatchObject({ action: 1, targetHeld: true });
     visual.animation.update(0);

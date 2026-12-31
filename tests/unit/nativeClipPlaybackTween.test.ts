@@ -58,14 +58,14 @@ describe(`native clip tween from the last drawn pose (q5, ${drawBlendSource})`, 
     }
   }));
 
-  it("hands the time past the tween back to run the clip, which starts at frame 0 once the tween ends", () => withClip((group, bone, frameZero) => {
+  it("hands the time past the tween back to run the clip, which starts at frame 0 once the tween ends and steps its float32 position (RW-17b q5)", () => withClip((group, bone, frameZero) => {
     const playback = createNativeClipPlayback(group, typeOneSliceClipTiming, "once", typeOneSliceTweenSeconds);
     playback.play();
     const leftSeconds = playback.advanceTween(typeOneSliceTweenSeconds + .1);
     expect(leftSeconds).toBeCloseTo(.1, exactDigits);
     expect(bone.position.asArray()).toEqual(frameZero.position.asArray());
     playback.advance(leftSeconds);
-    expect(playback.elapsedSeconds).toBeCloseTo(.1, exactDigits);
+    expect(playback.elapsedSeconds).toBe(Math.fround(Math.fround(1 / typeOneSliceClipTiming.durationSeconds) * Math.fround(leftSeconds)) * typeOneSliceClipTiming.durationSeconds);
     expect(playback.advanceTween(.05)).toBe(.05);
   }));
 

@@ -7,7 +7,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { resolveNativeCharacterBoneAnchor } from "../../src/assets/native/nativeCharacterBoneAnchor";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, nativeVisualTweenZeroOneShotSecondsAfterOneUpdate } from "../fixtures/nativeVisualFixture";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { armorCharacterFixture, armorChestPartFixture, armorEquippedItemSource, chestCell, chestItemLookup, fixtureChestCatalogId, maleFighterArmorProfile }
@@ -81,7 +81,7 @@ describe("rig anchors cross the character presentation boundary", () => {
     expect(first.anchorWorldMatrix).toEqual(first.linkedJointWorldMatrix);
     visual.animation.setState("attack"); visual.animation.update(0); visual.animation.update(.5);
     const moved = inspect();
-    expect(visual.sourceClock()).toMatchObject({ clip: nativeVisualClips.attack, mode: "once", elapsedSeconds: .5 });
+    expect(visual.sourceClock()).toMatchObject({ clip: nativeVisualClips.attack, mode: "once", elapsedSeconds: nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(.5) });
     expect(moved.anchorWorldMatrix).toEqual(moved.linkedJointWorldMatrix);
     expect(moved.anchorWorldMatrix).not.toEqual(first.anchorWorldMatrix);
     visual.setEntity({ ...initial, animation: "attack", equipment: { "body-part:10": 22 } });

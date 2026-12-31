@@ -10,8 +10,7 @@ import { createNativeClipPlayback, type NativeClipPlayback } from "../../src/ass
 import { createClipCueCursor } from "../../src/audio/clipCueCursor";
 
 const rw17bManifestSha256 = "e166455c1170959f68a275048045711220643b8623c22388d9c050ecb3073af2";
-const rw17bSource = "rea-deliveries/20261231-skeletal-layout-rw17b manifest e166455c, q5.json 2f3d90ad";
-const positionTolerance = 1e-6;
+const rw17bSource = "rea-deliveries/20261231-skeletal-layout-rw17b manifest e166455c, q3.json 68f12a5b, q5.json 2f3d90ad";
 
 interface NotifyEndEvent { readonly event: string; readonly channelPosition: number }
 interface NotifyEndRow { readonly update: number; readonly dt: number; readonly clipAfter: string; readonly positionAfter: number; readonly events: readonly NotifyEndEvent[] }
@@ -43,7 +42,7 @@ function withNotifiedOneShot(endCase: NotifyEndCase, body: (playback: NativeClip
     const animation = new Animation("Position", "position", framesPerSecond, Animation.ANIMATIONTYPE_VECTOR3);
     animation.setKeys([{ frame: 0, value: Vector3.Zero() }, { frame: frameCount - 1, value: Vector3.One() }]);
     group.addTargetedAnimation(animation, { position: Vector3.Zero() });
-    body(createNativeClipPlayback(group, { durationSeconds, frameCount }, "once", 0, endCase.notifyTimesUsed.map(time => time * durationSeconds)), durationSeconds);
+    body(createNativeClipPlayback(group, { durationSeconds, frameCount }, "once", 0, endCase.notifyTimesUsed), durationSeconds);
   } finally { scene.dispose(); engine.dispose(); }
 }
 
@@ -52,22 +51,26 @@ describe(`one-shot clip end with notifies, replaying every update of the ten not
     expect(notifyEndCases.map(endCase => endCase.label)).toHaveLength(10);
   });
 
-  it.each(notifyEndCases.map(endCase => [endCase.label, endCase] as const))("%s: every update's position, fired notifies and AnimEnd match the client", (_label, endCase) => {
+  it.each(notifyEndCases.map(endCase => [endCase.label, endCase] as const))("%s: a tween 0 play starts at the client's position and every update's float32 position, fired notifies and AnimEnd match it bit for bit", (_label, endCase) => {
     withNotifiedOneShot(endCase, (playback, durationSeconds) => {
+      const channelPosition = (seconds: number) => Math.fround(seconds / durationSeconds);
       const cursor = createClipCueCursor(() => endCase.notifyTimesUsed.map(time => ({ timeSeconds: time * durationSeconds })));
       const clock = () => ({ clip: endCase.clip, mode: "once" as const, elapsedSeconds: playback.elapsedSeconds, notifyElapsedSeconds: playback.notifyElapsedSeconds,
         durationSeconds: playback.durationSeconds, playing: playback.playing, completed: playback.completed });
-      playback.seek(endCase.start.position * durationSeconds); playback.play(); cursor.passedCues(clock());
+      expect(channelPosition(playback.timeSeconds)).toBe(endCase.start.position);
+      playback.play(); cursor.passedCues(clock());
       for (const row of endCase.rows) {
-        playback.advance(row.dt * endCase.playRate);
-        const fired = cursor.passedCues(clock()).map(passed => passed.cue.timeSeconds / durationSeconds);
+        playback.advance(row.dt, endCase.playRate);
+        const fired = cursor.passedCues(clock()).map(passed => channelPosition(passed.cue.timeSeconds));
         const clientNotifies = row.events.filter(event => event.event.startsWith("notify ")).map(event => event.channelPosition);
-        expect(fired.length, `update ${row.update} notifies`).toBe(clientNotifies.length);
-        fired.forEach((position, index) => expect(Math.abs(position - clientNotifies[index]!), `update ${row.update} notify ${index}`).toBeLessThanOrEqual(positionTolerance));
+        expect(fired, `update ${row.update} notifies`).toEqual(clientNotifies);
         const clientAnimEnd = row.events.some(event => event.event === "NotifyAnimEnd");
         expect(playback.completed, `update ${row.update} AnimEnd`).toBe(clientAnimEnd);
-        if (!clientAnimEnd) expect(Math.abs(playback.timeSeconds / durationSeconds - row.positionAfter), `update ${row.update} position`).toBeLessThanOrEqual(positionTolerance);
-        if (clientAnimEnd) break;
+        if (clientAnimEnd) {
+          expect(channelPosition(playback.timeSeconds), `update ${row.update} AnimEnd position`).toBe(endCase.start.last14);
+          break;
+        }
+        expect(channelPosition(playback.timeSeconds), `update ${row.update} position`).toBe(row.positionAfter);
       }
       expect(playback.completed).toBe(true);
     });

@@ -23,7 +23,7 @@ export interface NativeClipPlayback {
   pause(): void;
   seek(timeSeconds: number): void;
   advanceTween(deltaSeconds: number): number;
-  advance(deltaSeconds: number): void;
+  advance(deltaSeconds: number, playRate?: number): void;
 }
 
 type NativeKeyValue = Vector3 | Quaternion | number;
@@ -136,101 +136,114 @@ function oneShotEndKeyTimeSeconds(timing: NativeClipTiming): number {
   return Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount);
 }
 
-function nativeLastPositionSeconds(timing: NativeClipTiming): number {
-  return Math.fround(1 - Math.fround(1 / timing.frameCount)) * timing.durationSeconds;
+function nativeLastPosition(timing: NativeClipTiming): number {
+  return Math.fround(1 - 1 / timing.frameCount);
 }
 
-export const nativeClipNotifyStepSource = "RW-17 q3 35f23d46 (rea-deliveries/20261231-skeletal-layout-rw17, manifest 6566b809), correcting RW-7 q6: "
-  + "UpdateAnimation 0x106ba890 runs at most 4 rounds; each adds rate * dt to the position, collects every notify of the clip with "
-  + "old < time <= that advanced position (0x106bab70 to 0x106babca), then fires them in list order, each moving the position to its time "
-  + "(0x106bacae), so the position ends at the last collected notify in list order and the rest of that update is dropped; a loop wraps at the clip "
-  + "end and carries the rest into the next round only when no notify fired; a one-shot at or past its last position 1 - 1/N stops there with "
-  + "AnimEnd (0x106bad1f). ActiveTime does not lose the dropped time.";
+export const nativeClipNotifyStepSource = "RW-17b q3 68f12a5b, q4 911b30c4 and q5 2f3d90ad (rea-deliveries/20261231-skeletal-layout-rw17b, "
+  + "manifest e166455c), correcting RW-7 q6: PlayAnim 0x106b2fa0 stores the channel rate F(fps / numFrames * rate) and the last position "
+  + "F(1 - 1/numFrames) as float32, and a one-shot played with tween 0 starts at F(0.001); UpdateAnimation 0x106ba890 runs at most 4 rounds; "
+  + "each adds rate * F(dt) to the normalized position at x87 53-bit precision (q4, control word 0x027f), collects every notify of the clip "
+  + "with old < time <= that unclamped position (0x106bab70 to 0x106babca), then fires them in list order, each moving the position to its "
+  + "time (0x106bacae), so the position ends at the last collected notify in list order and the rest of that update is dropped; the position "
+  + "is stored as float32; a loop wraps at 1 and carries the rest into the next round only when no notify fired; a one-shot whose stored "
+  + "position is at or past its last position stops there with AnimEnd (0x106bad1f). ActiveTime does not lose the dropped time. Every "
+  + "positionAfter of the ten notify-end-steps.json cases is F(previousPosition + channelRate * F(dt)).";
 const updateAnimationRoundLimit = 4;
+const tweenZeroOneShotStartPosition = Math.fround(0.001);
 
 interface NotifyStep {
-  readonly positionSeconds: number;
-  readonly notifyWindowSeconds: number;
+  readonly position: number;
+  readonly notifyWindow: number;
   readonly crossedNotify: boolean;
 }
 
-function notifyStep(oldSeconds: number, advancedSeconds: number, notifyTimesSeconds: readonly number[]): NotifyStep {
-  const crossed = notifyTimesSeconds.filter(notifySeconds => oldSeconds < notifySeconds && notifySeconds <= advancedSeconds);
-  if (crossed.length === 0) return { positionSeconds: advancedSeconds, notifyWindowSeconds: advancedSeconds, crossedNotify: false };
-  return { positionSeconds: crossed.at(-1)!, notifyWindowSeconds: Math.max(...crossed), crossedNotify: true };
+function notifyStep(oldPosition: number, advancedPosition: number, notifyNormalizedTimes: readonly number[]): NotifyStep {
+  const crossed = notifyNormalizedTimes.filter(notifyTime => oldPosition < notifyTime && notifyTime <= advancedPosition);
+  if (crossed.length === 0) return { position: Math.fround(advancedPosition), notifyWindow: advancedPosition, crossedNotify: false };
+  return { position: crossed.at(-1)!, notifyWindow: Math.max(...crossed), crossedNotify: true };
+}
+
+function startPositionOf(mode: "loop" | "once", tweenSeconds: number): number {
+  return mode === "once" && tweenSeconds === 0 ? tweenZeroOneShotStartPosition : 0;
+}
+
+function requireNonNegativeSeconds(deltaSeconds: number): void {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
 }
 
 export function createNativeClipPlayback(group: AnimationGroup, timing: NativeClipTiming, mode: "loop" | "once" = "loop", tweenSeconds = 0,
-  notifyTimesSeconds: readonly number[] = []): NativeClipPlayback {
+  notifyNormalizedTimes: readonly number[] = []): NativeClipPlayback {
   validateNativeClipTiming(group, timing);
-  const durationSeconds = timing.durationSeconds, endSeconds = mode === "loop" ? durationSeconds : oneShotEndKeyTimeSeconds(timing);
   if (!(Number.isFinite(tweenSeconds) && tweenSeconds >= 0)) throw new Error("Native clip tween must be finite and non-negative.");
-  if (!notifyTimesSeconds.every(Number.isFinite)) throw new Error("Native clip notify times must be finite.");
+  if (!notifyNormalizedTimes.every(Number.isFinite)) throw new Error("Native clip notify times must be finite.");
+  const durationSeconds = timing.durationSeconds, endKeyTimeSeconds = oneShotEndKeyTimeSeconds(timing), lastPosition = nativeLastPosition(timing);
   const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target, tweenSeconds > 0));
-  const lastPositionSeconds = nativeLastPositionSeconds(timing);
-  let positionSeconds = 0, completedLoops = 0, oneShotNotifyElapsed = 0, playing = false, tweenRemainingSeconds = tweenSeconds;
   const looping = mode === "loop";
-  const completed = () => !looping && tweenRemainingSeconds <= 0 && positionSeconds >= endSeconds;
-  const elapsedSeconds = () => looping ? completedLoops * durationSeconds + positionSeconds : positionSeconds;
-  const moveOneShotNotifyWindowTo = (notifiedPositionSeconds: number) => {
-    oneShotNotifyElapsed = completed() ? Math.max(notifiedPositionSeconds, lastPositionSeconds) : notifiedPositionSeconds;
-  };
+  let position = startPositionOf(mode, tweenSeconds), oneShotNotifyWindow = position, completedLoops = 0, playing = false, tweenRemainingSeconds = tweenSeconds;
+  const completed = () => !looping && tweenRemainingSeconds <= 0 && position >= lastPosition;
+  const timeSeconds = () => position * durationSeconds;
+  const elapsedSeconds = () => looping ? completedLoops * durationSeconds + timeSeconds() : timeSeconds();
+  const sampleSeconds = () => completed() ? endKeyTimeSeconds : timeSeconds();
   const tweenWeight = () => tweenRemainingSeconds > 0 ? 1 - tweenRemainingSeconds / tweenSeconds : 1;
   const apply = () => {
     if (tweenRemainingSeconds > 0) { const weight = tweenWeight(); for (const writer of writers) writeTweenFrame(writer, weight); return; }
-    for (const writer of writers) writeTrackFrame(writer, positionSeconds * writer.framesPerSecond, durationSeconds * writer.framesPerSecond);
+    const seconds = sampleSeconds();
+    for (const writer of writers) writeTrackFrame(writer, seconds * writer.framesPerSecond, durationSeconds * writer.framesPerSecond);
   };
-  const endTween = () => { tweenRemainingSeconds = 0; };
-  const advanceLoopRounds = (deltaSeconds: number) => {
-    let remainingSeconds = deltaSeconds;
+  const advanceLoopRounds = (channelStep: number) => {
+    let remaining = channelStep;
     for (let round = 0; round < updateAnimationRoundLimit; round += 1) {
-      const advancedSeconds = positionSeconds + remainingSeconds, step = notifyStep(positionSeconds, advancedSeconds, notifyTimesSeconds);
-      positionSeconds = step.positionSeconds;
-      if (positionSeconds < durationSeconds) return;
+      const step = notifyStep(position, position + remaining, notifyNormalizedTimes);
+      position = step.position;
+      if (position < 1) return;
       completedLoops += 1;
-      if (step.crossedNotify) { positionSeconds -= durationSeconds; return; }
-      remainingSeconds = positionSeconds - durationSeconds; positionSeconds = 0;
+      if (step.crossedNotify) { position = Math.fround(position - 1); return; }
+      remaining = position - 1; position = 0;
     }
   };
-  const advanceOneShot = (deltaSeconds: number) => {
-    const step = notifyStep(positionSeconds, positionSeconds + deltaSeconds, notifyTimesSeconds);
-    positionSeconds = Math.min(step.positionSeconds, endSeconds);
-    moveOneShotNotifyWindowTo(step.notifyWindowSeconds);
+  const advanceOneShot = (channelStep: number) => {
+    const step = notifyStep(position, position + channelStep, notifyNormalizedTimes);
+    position = Math.min(step.position, lastPosition);
+    oneShotNotifyWindow = step.notifyWindow;
   };
   group.stop(); apply();
   return {
     durationSeconds,
-    get timeSeconds() { return positionSeconds; },
+    get timeSeconds() { return timeSeconds(); },
     get loopCount() { return looping ? completedLoops : 0; },
     get elapsedSeconds() { return elapsedSeconds(); },
-    get notifyElapsedSeconds() { return looping ? elapsedSeconds() : oneShotNotifyElapsed; },
+    get notifyElapsedSeconds() { return looping ? elapsedSeconds() : oneShotNotifyWindow * durationSeconds; },
     get looping() { return looping; },
     get completed() { return completed(); },
     get playing() { return playing; },
     play: () => { if (!completed()) playing = true; },
-    restart: () => { positionSeconds = 0; completedLoops = 0; playing = true; endTween(); moveOneShotNotifyWindowTo(positionSeconds); apply(); },
+    restart: () => { position = 0; oneShotNotifyWindow = 0; completedLoops = 0; playing = true; tweenRemainingSeconds = 0; apply(); },
     pause: () => { playing = false; },
-    seek(timeSeconds) {
-      if (!Number.isFinite(timeSeconds) || timeSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
-      positionSeconds = looping ? timeSeconds % durationSeconds : Math.min(timeSeconds, endSeconds);
-      completedLoops = looping ? Math.round((timeSeconds - positionSeconds) / durationSeconds) : 0;
-      endTween();
-      moveOneShotNotifyWindowTo(positionSeconds);
+    seek(seekSeconds) {
+      requireNonNegativeSeconds(seekSeconds);
+      const wrappedSeconds = looping ? seekSeconds % durationSeconds : seekSeconds;
+      position = looping ? wrappedSeconds / durationSeconds : Math.min(seekSeconds / durationSeconds, lastPosition);
+      completedLoops = looping ? Math.round((seekSeconds - wrappedSeconds) / durationSeconds) : 0;
+      oneShotNotifyWindow = position;
+      tweenRemainingSeconds = 0;
       if (completed()) playing = false;
       apply();
     },
     advanceTween(deltaSeconds) {
-      if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
+      requireNonNegativeSeconds(deltaSeconds);
       if (!playing || tweenRemainingSeconds <= 0) return deltaSeconds;
       const spentSeconds = Math.min(tweenRemainingSeconds, deltaSeconds);
       tweenRemainingSeconds -= spentSeconds;
       apply();
       return deltaSeconds - spentSeconds;
     },
-    advance(deltaSeconds) {
-      if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
+    advance(deltaSeconds, playRate = 1) {
+      requireNonNegativeSeconds(deltaSeconds);
+      if (!(Number.isFinite(playRate) && playRate > 0)) throw new Error("Native play rate must be finite and positive.");
       if (!playing) return;
-      if (looping) advanceLoopRounds(deltaSeconds); else advanceOneShot(deltaSeconds);
+      const channelStep = Math.fround(playRate / durationSeconds) * Math.fround(deltaSeconds);
+      if (looping) advanceLoopRounds(channelStep); else advanceOneShot(channelStep);
       if (completed()) playing = false;
       apply();
     },

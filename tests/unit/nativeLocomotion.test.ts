@@ -12,7 +12,8 @@ import { moveByteOfTestGait, syntheticFootstepBanks, syntheticFootstepNotifyRow,
 import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
 import { readAssetPackage, sha256, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { storedPackage } from "../fixtures/assetPackageFixture";
-import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClips, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualSecondsAfterOneUpdate,
+  nativeVisualTweenZeroOneShotSecondsAfterOneUpdate } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import type { NativeEquippedItemSource } from "../../src/assets/native/nativeEquippedItemSource";
 import { armorCharacterFixtureOptions, armorChestPartFixtureOptions, armorEquippedItemSource, chestCell, chestItemLookup, fixtureChestCatalogId,
@@ -239,14 +240,16 @@ describe("native moving gait presentation and source-clock boundary", () => {
     const { visual, locomotion } = await createVisual();
     update(visual, { ...initial, animation: "attack" }); visual.animation.update(0); visual.animation.update(.3);
     update(visual, { ...initial, animation: "attack", locomotion: "walk" });
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: 18, looping: false });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, frame: nativeVisualTweenZeroOneShotSecondsAfterOneUpdate(.3) * nativeVisualFixtureFramesPerSecond, looping: false });
     visual.animation.update(2); visual.animation.update(0); expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle);
     const walking: WorldEntity = { ...initial, animation: "run", locomotion: "walk" };
     update(visual, walking); visual.animation.update(.3);
     expect(visual.animation.playback!.activeClip).toBe(walkClip);
     locomotion.die(); visual.animation.update(0);
+    const deathSecondsLeftAfterTween = .2 + pawnStateChangeTweenSeconds - pawnStateChangeTweenSeconds;
     update(visual, { ...initial, locomotion: "run" }); visual.animation.update(.2 + pawnStateChangeTweenSeconds);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death, frame: 12, looping: false });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.death,
+      frame: nativeVisualSecondsAfterOneUpdate(0, deathSecondsLeftAfterTween) * nativeVisualFixtureFramesPerSecond, looping: false });
     visual.animation.update(3); expect(visual.animation.playback!.playing).toBe(false);
     locomotion.revive(); update(visual, { ...initial, animation: "run", locomotion: "run" }); visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true, playing: true });
