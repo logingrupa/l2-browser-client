@@ -1,5 +1,6 @@
 import hashlib
 import json
+import ntpath
 import os
 from pathlib import Path
 import sys
@@ -106,6 +107,26 @@ class ConfinedChildPathTests(StorePathTestCase):
         for relative in ('../x', 'a/../../x'):
             with self.subTest(relative=relative), self.assertRaisesRegex(StorePathError, '^Unsafe relative path: '):
                 confined_child_path(root, relative)
+
+    @unittest.skipUnless(os.name == 'nt', 'ntpath.realpath keeps the \\\\?\\ prefix only on Windows')
+    def test_child_whose_parent_another_process_creates_during_its_realpath_stays_inside_the_root(self):
+        root = self.temporary_root / 'root'
+        root.mkdir()
+        final_path_name = ntpath._getfinalpathname
+        concurrent_unit_folder, final_path_name_calls = root / 'unit', []
+
+        def final_path_name_while_another_process_creates_the_unit_folder(path):
+            final_path_name_calls.append(path)
+            try:
+                return final_path_name(path)
+            finally:
+                if path == str(root / 'unit' / 'items'):
+                    concurrent_unit_folder.mkdir(exist_ok=True)
+
+        with patch('ntpath._getfinalpathname', final_path_name_while_another_process_creates_the_unit_folder):
+            self.assertTrue(str(Path(os.path.realpath(root / 'unit' / 'items'))).startswith('\\\\?\\'))
+            concurrent_unit_folder.rmdir()
+            self.assertEqual(confined_child_path(root, 'unit/items'), root.resolve() / 'unit' / 'items')
 
     def test_child_reached_through_a_junction_inside_the_root_is_refused(self):
         self.require_junctions()
