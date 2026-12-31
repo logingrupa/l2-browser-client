@@ -11,7 +11,9 @@ import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../src
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
-import { nativeVisualFixture, nativeVisualOneShotEndSeconds, nativeVisualTweenZeroOneShotStartSeconds } from "../fixtures/nativeVisualFixture";
+import { nativeVisualClipTiming, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
+import { tweenZeroOneShotStartPosition } from "../fixtures/rw17bChannelPosition";
+import { attackShotNotifyType } from "../../src/assets/native/nativeClipNotifies";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { localPlayerAnimationOwnersOf } from "./support/nativeVisualPawnLocomotionFixture";
@@ -26,7 +28,7 @@ interface PawnTickState { readonly clip: string; readonly action62c: number; rea
 interface PawnTickCall { readonly call: string; readonly at: PawnTickState }
 interface ClipEndTick { readonly tickFromEnd: number; readonly dt: number; readonly before: PawnTickState; readonly after: PawnTickState;
   readonly callOrder: readonly string[]; readonly calls: readonly PawnTickCall[] }
-interface ClipEndCase { readonly ticks: readonly ClipEndTick[] }
+interface ClipEndCase { readonly fixture: { readonly what: string } | null; readonly ticks: readonly ClipEndTick[] }
 interface SameTickRow { readonly tick13?: number; readonly animEnd?: unknown; readonly instanceCall?: { readonly name: string };
   readonly update13?: string; readonly playAnim?: { readonly name: string; readonly updateType: number } }
 
@@ -92,43 +94,77 @@ describe("the port's clip-end tick on the WT_HAND family, replaying the RW-18 sw
   const servedFamiliesWithMeleeAttacksPackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedLocomotionReferences,
     ...servedMFighterMeleeAttackReferences]));
   const servedClips = ["Wait_Hand_MFighter", "AtkWait_Hand_MFighter", "Walk_Hand_MFighter", "Run_Hand_MFighter", "Atk01_Hand_MFighter"];
+  const attackClip = "Atk01_Hand_MFighter", attackShotPosition = Math.fround(.2), channelStepPerSecond = Math.fround(1 / nativeVisualClipTiming.durationSeconds);
+  const attackShotRecord = { animationSet: "Fixture.Fixture_anim", clip: attackClip, function: "None", normalizedTime: attackShotPosition,
+    object: "Fixture.AnimNotify_AttackShot0", properties: {}, sound: null, sourceFrames: nativeVisualClipTiming.frameCount,
+    sourceRate: nativeVisualClipTiming.frameCount / nativeVisualClipTiming.durationSeconds, timeSeconds: attackShotPosition * nativeVisualClipTiming.durationSeconds,
+    timingBasis: "source normalized notification time * (NumFrames / Rate)", type: attackShotNotifyType };
   const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
     health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
   let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation, meleeAttack: MeleeAttackAnimation;
-  beforeEach(async () => {
-    engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
+  beforeEach(() => { engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); });
+  afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
+
+  async function attackingPawn(withAttackShot: boolean) {
     const handWeaponType = () => ({ status: "resolved" as const, weaponType: 0 });
     locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage),
       weaponType: handWeaponType, runStart: () => npcRunsFromFirstTick });
     meleeAttack = createMeleeAttackAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesWithMeleeAttacksPackage),
       weaponType: handWeaponType, appRand: () => 0 });
-    visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedClips }),
-      localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, meleeAttack) }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, localPlayer);
+    const fixture = await nativeVisualFixture({ additionalClipNames: servedClips });
+    const asset = withAttackShot ? { ...fixture, manifest: { ...fixture.manifest, animationEvents: [attackShotRecord] } } : fixture;
+    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, meleeAttack) }]]),
+      itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, localPlayer);
     await visual.ready;
-  });
-  afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
-
+    visual.animation.update(0); visual.animation.update(.3);
+    locomotion.setCombatStance(true);
+    visual.animation.setState("attack");
+    visual.animation.update(.1);
+    expect(visual.animation.playback?.activeClip).toBe(attackClip);
+    expect(meleeAttack.inspection().action).toMatchObject({ attackState: 3, attackShotCount: withAttackShot ? 1 : 0 });
+  }
   const setNativeYaw = (yaw: number) => { visual.root.rotation.y = yaw * 2 * Math.PI / nativeYawUnitsPerTurn; };
-  const actionAfterTick = () => meleeAttack.inspection().action;
+  const midClipYawOf = (endCase: ClipEndCase) => endCase.fixture?.what.startsWith("pawn yaw + ") ? Number(endCase.fixture.what.slice("pawn yaw + ".length)) : null;
+  const secondsToLastPositionFrom = (position: number) => (nativeLastPositionOfFixtureClip - position) / channelStepPerSecond;
+  const nativeLastPositionOfFixtureClip = Math.fround(1 - 1 / nativeVisualClipTiming.frameCount);
+  const advanceToJustBeforeTheEndTicks = (endCase: ClipEndCase, fromPosition: number) => {
+    const [beforeEnd, clipEnd] = [clipEndTickOf(endCase, -1), clipEndTickOf(endCase, 0)];
+    setNativeYaw(beforeEnd.before.yaw1cc);
+    visual.animation.update(secondsToLastPositionFrom(fromPosition) - beforeEnd.dt - clipEnd.dt / 2);
+  };
 
   for (const name of swordCaseNames) {
-    it(`ends the action and hands channel 0 on in the clip-end tick: ${name}`, () => {
+    it(`stops an attack whose AttackShot set state 5 in the clip-end tick, after the wait or turn takes channel 0: ${name}`, async () => {
       const endCase = clipEndCases[name]!;
-      const [beforeEnd, clipEnd] = [clipEndTickOf(endCase, -1), clipEndTickOf(endCase, 0)];
-      visual.animation.update(0); visual.animation.update(.3);
-      locomotion.setCombatStance(true);
-      visual.animation.setState("attack");
-      visual.animation.update(.1);
-      expect(visual.animation.playback?.activeClip).toBe("Atk01_Hand_MFighter");
-      setNativeYaw(beforeEnd.before.yaw1cc);
-      const secondsLeftAfterTickBeforeEnd = clipEnd.dt / 2;
-      visual.animation.update(nativeVisualOneShotEndSeconds - nativeVisualTweenZeroOneShotStartSeconds - beforeEnd.dt - secondsLeftAfterTickBeforeEnd);
+      await attackingPawn(true);
+      visual.animation.update(1);
+      expect(visual.sourceClock()).toMatchObject({ clip: attackClip, elapsedSeconds: attackShotPosition * nativeVisualClipTiming.durationSeconds });
+      const midClipYaw = midClipYawOf(endCase);
+      if (midClipYaw !== null) { setNativeYaw(midClipYaw); visual.animation.update(0); }
+      advanceToJustBeforeTheEndTicks(endCase, attackShotPosition);
       for (const tick of endCase.ticks) {
         setNativeYaw(tick.after.yaw1cc);
         visual.animation.update(tick.dt);
         expect(visual.animation.playback?.activeClip).toBe(handClipOfNativeSwordClip[tick.after.clip]);
-        expect(actionAfterTick()).toMatchObject(tick.after.action62c === 0 ? { process: "none", action: 0, targetHeld: false } : { action: 1, targetHeld: true });
+        expect(meleeAttack.inspection().action).toMatchObject(tick.after.action62c === 0 ? { process: "none", action: 0, targetHeld: false } : { action: 1, targetHeld: true });
       }
     });
   }
+
+  it("sets state 5 in the clip-end tick of an attack clip without AttackShot and stops it one tick later, as NPC 30001 did at ms 5232, 5238 and 5244 (RW-5)", async () => {
+    const endCase = clipEndCases["sword attack"]!;
+    await attackingPawn(false);
+    advanceToJustBeforeTheEndTicks(endCase, tweenZeroOneShotStartPosition);
+    const [beforeEnd, clipEnd, ...afterEnd] = endCase.ticks;
+    visual.animation.update(beforeEnd!.dt);
+    expect(meleeAttack.inspection().action).toMatchObject({ attackState: 3, clip: attackClip });
+    visual.animation.update(clipEnd!.dt);
+    expect(visual.animation.playback?.activeClip).toBe("AtkWait_Hand_MFighter");
+    expect(meleeAttack.inspection().action).toEqual({ process: "SwordAttackProcess", action: 1, attackState: 5, clip: attackClip, targetHeld: true });
+    for (const tick of afterEnd) {
+      visual.animation.update(tick.dt);
+      expect(visual.animation.playback?.activeClip).toBe("AtkWait_Hand_MFighter");
+      expect(meleeAttack.inspection().action).toEqual({ process: "none", action: 0, targetHeld: false });
+    }
+  });
 });

@@ -230,7 +230,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", looping: true });
   });
 
-  it("starts the drawn sword clip in the first update's state 1 after that update's UpdateMovementAnimation, as tick 1261 does, and clears action and target together in the clip-end tick, after the wait plays (RW-18)", async () => {
+  it("starts the drawn sword clip in the first update's state 1 after that update's UpdateMovementAnimation, as tick 1261 does, and sets state 5 in the clip-end tick of that clip without AttackShot, after the wait plays, and clears action and target together one tick later (RW-5, RW-18)", async () => {
     const meleeAttack = meleeAttackOnCurrentWeaponType(servedFamiliesWithMeleeAttacksPackage);
     await create(localPlayer, undefined, meleeAttack);
     weaponTypeRead = resolved(0);
@@ -253,6 +253,8 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(meleeAttack.inspection().action).toMatchObject({ action: 1, targetHeld: true });
     visual.animation.update(.3);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", looping: true });
+    expect(meleeAttack.inspection().action).toEqual({ process: "SwordAttackProcess", action: 1, attackState: 5, clip: "Atk01_Hand_MFighter", targetHeld: true });
+    visual.animation.update(0);
     expect(nativeActionFields(meleeAttack)).toEqual(throwEndTa1.swordActionStop.after);
   });
 
