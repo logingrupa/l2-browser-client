@@ -16,11 +16,18 @@ import { worldPositionToSource } from "../../world/sourceFrame";
 import { sourcePacedClipPlay, type ActorClipPacing } from "../../animation/actorClipPlayback";
 import { nativeClipNotifiesOfClip, parseActorClipEvents, type ActorClipEvent } from "./actorClipEvents";
 
+export interface NativeActorFiredNotify {
+  readonly clip: string;
+  readonly eventOrdinal: number;
+  readonly elapsedSeconds: number;
+}
+
 export interface NativeActorClock {
   readonly clip: string | null;
   readonly mode: "loop" | "once";
   readonly elapsedSeconds: number;
-  readonly notifyElapsedSeconds: number;
+  readonly updateSerial: number;
+  readonly firedNotifies: readonly NativeActorFiredNotify[];
   readonly durationSeconds: number;
   readonly playing: boolean;
   readonly completed: boolean;
@@ -94,6 +101,8 @@ export class NativeActor {
   private bodySkinZero: BodySkinZero | undefined;
   private readonly boneAnchors = new Set<NativeBoneAnchor>();
   private currentClip: string | undefined;
+  private updateSerial = 0;
+  private firedNotifiesOfLastUpdate: readonly NativeActorFiredNotify[] = [];
   private currentMode: "loop" | "once" = "loop";
   private currentPacing: ActorClipPacing = sourcePacedClipPlay;
   private disposed = false;
@@ -151,16 +160,19 @@ export class NativeActor {
     base.playback.play();
   }
 
-  play(name: string, mode: "loop" | "once", restart = true, pacing: ActorClipPacing = sourcePacedClipPlay): void {
-    if (this.disposed) return;
+  play(name: string, mode: "loop" | "once", pacing: ActorClipPacing = sourcePacedClipPlay): boolean {
+    if (this.disposed) return false;
     if (!(Number.isFinite(pacing.rate) && pacing.rate > 0 && Number.isFinite(pacing.tweenSeconds) && pacing.tweenSeconds >= 0)) {
       throw new Error("Native clip rate must be finite and positive and its tween finite and non-negative.");
     }
     if (!this.base.clips.has(name)) throw new Error(`Native part has no exact clip ${name}.`);
-    if (restart || this.currentClip !== name || this.currentMode !== mode) {
-      this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing;
-      this.start(name, mode, pacing.tweenSeconds);
-    } else this.base.playback?.play();
+    if (mode === "loop" && this.currentClip === name && this.currentMode === "loop" && this.base.playback?.playing === true) {
+      this.currentPacing = pacing;
+      return false;
+    }
+    this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing;
+    this.start(name, mode, pacing.tweenSeconds);
+    return true;
   }
 
   get playRate(): number { return this.currentPacing.rate; }
@@ -181,12 +193,17 @@ export class NativeActor {
     const playback = this.base.playback;
     if (this.disposed || playback === undefined) return;
     playback.advance(playback.advanceTween(deltaSeconds), this.currentPacing.rate);
+    const clip = this.currentClip!, durationSeconds = playback.durationSeconds, looping = playback.looping;
+    this.updateSerial += 1;
+    this.firedNotifiesOfLastUpdate = playback.firedNotifiesOfLastAdvance.map(fired => ({ clip, eventOrdinal: fired.eventOrdinal,
+      elapsedSeconds: looping ? fired.completedLoops * durationSeconds + fired.normalizedTime * durationSeconds : fired.normalizedTime * durationSeconds }));
   }
 
   clock(): NativeActorClock {
     const playback = this.base.playback;
-    return { clip: this.currentClip ?? null, mode: this.currentMode, elapsedSeconds: playback?.elapsedSeconds ?? 0,
-      notifyElapsedSeconds: playback?.notifyElapsedSeconds ?? 0, durationSeconds: playback?.durationSeconds ?? 0, playing: playback?.playing ?? false, completed: playback?.completed ?? false };
+    return { clip: this.currentClip ?? null, mode: this.currentMode, elapsedSeconds: playback?.elapsedSeconds ?? 0, updateSerial: this.updateSerial,
+      firedNotifies: this.firedNotifiesOfLastUpdate, durationSeconds: playback?.durationSeconds ?? 0, playing: playback?.playing ?? false,
+      completed: playback?.completed ?? false };
   }
 
   private sourcePose(): SkinnedActorPose | null {

@@ -9,6 +9,7 @@ import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT } from "../.
 import { syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
 import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
+import { firedNotifyOf, nativeActorClockOf } from "./support/nativeActorClockFixture";
 
 class FakeElement extends EventTarget {
   children: FakeElement[] = []; parent: FakeElement | null = null; dataset: Record<string, string> = {};
@@ -42,7 +43,6 @@ function library(): StepSoundLibrary {
 const notifyRow = syntheticFootstepNotifyRow({ ...syntheticFootstepBanks(), GrassRunSound: ["StepSound.Grass.grass_run_01", "StepSound.Grass.grass_run_02", "StepSound.Grass.grass_run_02"] });
 const definitions = [{ asset, clip: "Run", durationSeconds: 1, gait: "run" as const, events: [{ ordinal: 1, notify: "N", timeSeconds: .25, notifyRow }] }];
 const grass = terrainFootstepContext({ decoGrassCount: 3 });
-const clock = (elapsedSeconds: number) => ({ clip: "Run", mode: "loop" as const, elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: 1, playing: true, completed: false });
 let host: FakeElement;
 beforeEach(() => {
   vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) });
@@ -58,7 +58,10 @@ function setup(withLibrary = true, options: Parameters<typeof attachNativeFootst
   return { preview, controls, play, root: controls.element as unknown as FakeElement };
 }
 const checked = (element: FakeElement) => element.getAttribute("aria-checked") === "true";
-const step = (preview: ReturnType<typeof setup>["preview"]) => { const player = preview.bindActor("local-player", asset); player.start(clock(0)); player.advance(clock(0), clock(.5)); };
+const step = (preview: ReturnType<typeof setup>["preview"]) => {
+  const player = preview.bindActor("local-player", asset), start = nativeActorClockOf("Run", 0, 1, "loop");
+  player.start(start); player.advance(start, nativeActorClockOf("Run", .25, 1, "loop", [firedNotifyOf("Run", 1, .25)]));
+};
 
 describe("footstep dev controls", () => {
   it("renders every small choice as a chip radiogroup with the world default Auto and boots off", () => {
@@ -98,7 +101,7 @@ describe("footstep dev controls", () => {
     const { root, preview, play } = setup();
     root.find("native-footstep-boots-on").click(); expect(preview.inspection().bootsLayer).toBe(true);
     root.find("native-footstep-water-in").click();
-    expect(play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_In", "native-footstep:test-action", 0);
+    expect(play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_In", "native-footstep:test-action");
   });
 
   it("shows compact live readouts of the rule branch and Base, with details only in live hover-card rows", () => {

@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { ActorClipListing, ActorClipPlayRequest } from "../../../src/animation/actorClipPlayback";
 import type { NativeActorClock } from "../../../src/assets/native/NativeActor";
-import { nativeActorClockOf } from "./nativeActorClockFixture";
+import { onceClipUpdatesToStoredPositions } from "./castClipClock";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../../src/animation/skillCastAnimationWiring";
 import type { SkillAnimationTokenRead, SkillMagicTypeRead } from "../../../src/assets/native/skillgrpCastColumns";
 import type { WeaponHandnessRead } from "../../../src/assets/native/weapongrpHandness";
@@ -17,10 +17,10 @@ export const powerStrikeCast: WorldEvent = { ...untargetedPowerStrikeCast, targe
 export const casterListing: ActorClipListing = { clips: [servedSpecialAttackClip(), { name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] };
 export const frameSeconds = 1 / 60;
 
-function listedDurationSeconds(clip: string): number {
+function listedClip(clip: string) {
   const listed = casterListing.clips.find(candidate => candidate.name === clip);
   if (listed === undefined) throw new Error(`The caster listing fixture has no clip ${clip}.`);
-  return listed.durationSeconds;
+  return listed;
 }
 
 export async function settle() {
@@ -43,6 +43,7 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
   const listeners: ((event: WorldEvent) => void)[] = [];
   const play = vi.fn((_entityId: string, _clip: string, _request?: ActorClipPlayRequest): string | null => null);
   let clock: NativeActorClock | null = null;
+  const updateCasterClipTo = onceClipUpdatesToStoredPositions();
   const wiring = wireSkillCastAnimation({
     casterId: localPlayerId,
     casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()),
@@ -58,15 +59,17 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
     return schedule?.status === "scheduled" ? schedule.transitions : [];
   };
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
-  const playClipFrame = (elapsedSeconds: number, castStepSeconds: number) => {
-    clock = nativeActorClockOf("SpAtk01_1HS_MFighter", elapsedSeconds, listedDurationSeconds("SpAtk01_1HS_MFighter")); wiring.update(castStepSeconds);
+  const updateClipTo = (clip: string, elapsedSeconds: number) => { clock = updateCasterClipTo(listedClip(clip), elapsedSeconds); };
+  const playClipFrame = (elapsedSeconds: number, castStepSeconds: number) => { updateClipTo("SpAtk01_1HS_MFighter", elapsedSeconds); wiring.update(castStepSeconds); };
+  const advanceClipFrame = (clipStepSeconds: number, castStepSeconds: number) => {
+    playClipFrame((clock?.clip === "SpAtk01_1HS_MFighter" ? clock.elapsedSeconds : 0) + clipStepSeconds, castStepSeconds);
   };
-  const showClip = (elapsedSeconds: number, clip = "SpAtk01_1HS_MFighter") => { clock = nativeActorClockOf(clip, elapsedSeconds, listedDurationSeconds(clip)); wiring.update(0); };
+  const showClip = (elapsedSeconds: number, clip = "SpAtk01_1HS_MFighter") => { updateClipTo(clip, elapsedSeconds); wiring.update(0); };
   const passLastAniDues = () => {
     const schedule = wiring.inspection().schedule;
     if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
     wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
     wiring.update(frameSeconds);
   };
-  return { wiring, play, emit, listeners, unfollowSkillCasts, stages, showClip, playClipFrame, passLastAniDues };
+  return { wiring, play, emit, listeners, unfollowSkillCasts, stages, showClip, playClipFrame, advanceClipFrame, passLastAniDues };
 }

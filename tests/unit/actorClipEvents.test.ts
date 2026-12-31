@@ -35,12 +35,13 @@ describe("actor clip events parsed from asset.json", () => {
     expect(event?.properties).toEqual({ Volume: [1] });
   });
 
-  it("lists the notifies of one clip in its source list order, the order UpdateAnimation walks, with the AttackShot and BoneScale roles its hit list filter reads (RW-17b q3, q5)", () => {
+  it("lists the notifies of one clip in its source list order, the order UpdateAnimation walks, with the AttackShot and BoneScale roles its hit list filter reads and the manifest ordinal its fired list names (RW-17b q3, q5)", () => {
     const events = parseActorClipEvents([sourceEvent({ normalizedTime: .45, timeSeconds: .9 }), sourceEvent({ clip: "Fixture_Other", normalizedTime: .05, timeSeconds: .1 }),
       sourceEvent({ normalizedTime: .15, timeSeconds: .3, type: "AnimNotify_AttackShot" }), sourceEvent({ type: "unresolved-native-notify", object: null, normalizedTime: .15, timeSeconds: .3 }),
       sourceEvent({ normalizedTime: .2, timeSeconds: .4, type: "AnimNotify_BoneScale" })]);
-    expect(nativeClipNotifiesOfClip(events, "Fixture_Clip")).toEqual([{ normalizedTime: .45, hitListRole: "other" }, { normalizedTime: .15, hitListRole: "attack-shot" },
-      { normalizedTime: .15, hitListRole: "other" }, { normalizedTime: .2, hitListRole: "bone-scale" }]);
+    expect(nativeClipNotifiesOfClip(events, "Fixture_Clip")).toEqual([{ normalizedTime: .45, hitListRole: "other", eventOrdinal: 0 },
+      { normalizedTime: .15, hitListRole: "attack-shot", eventOrdinal: 2 }, { normalizedTime: .15, hitListRole: "other", eventOrdinal: 3 },
+      { normalizedTime: .2, hitListRole: "bone-scale", eventOrdinal: 4 }]);
     expect(nativeClipNotifiesOfClip(events, "Fixture_Missing")).toEqual([]);
   });
 

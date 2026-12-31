@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
 import type { MeleeAttackActionState } from "../../src/animation/meleeAttackAction";
+import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { parseNativeAnimationRates, servedAnimationRateArrayNames, type NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";
@@ -11,7 +12,8 @@ import { servedMFighterAnimationRates } from "../fixtures/servedAnimationRatesFi
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterBowReferences, servedMFighterMeleeAttackReferences, servedMFighterWeaponTypes,
 } from "./support/nativeAnimationFamiliesFixture";
-import { attackClip, baseEntity, combatScene, fighterAttackEvents, fighterBundle } from "./support/spawnedActorCombatScene";
+import { nativeActorClockOf } from "./support/nativeActorClockFixture";
+import { attackClip, baseEntity, combatScene, fighterAttackEvents, fighterBundle, oneShotNotifiesFiredInOneUpdate } from "./support/spawnedActorCombatScene";
 import { everyRateRowAbsentAnimationRates, syntheticNpcFamilyClips } from "./support/syntheticNpcAnimationFamilies";
 
 const weaponTypeSlots = 8;
@@ -128,18 +130,18 @@ describe("one melee owner for every pawn against the RW-5 live attacks", () => {
     const fighter = baseEntity("local-player", { kind: "local-player", characterTemplateIndex: 0, animation: "attack", animationSequence: 1 });
     const target = baseEntity("npc-20001-1", { kind: "monster", npcId: 20001 });
     const melee = servedMelee(npcFamilies("Atk01_Wait", attackClip, "Atk03_Wait", 0), 0, () => drawFromSharedStream("melee"), everyRateRowAbsentAnimationRates);
-    let clock: { clip: string; elapsedSeconds: number } | null = null;
+    let clock: NativeActorClock | null = null;
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice: () => null, stopOwner() {} }, pawnSounds: nativePawnSoundLedger({ stopOwner() {} }),
       appRand: () => drawFromSharedStream("attackItem"),
       actor: entityId => entityId === fighter.id ? { entity: fighter, sounds: { bundleId: fighterBundle.id, bundle: fighterBundle, reason: null }, attackVoice: null,
         weaponType: null, meleeAttackAction: melee.action() } : entityId === target.id ? { entity: target, sounds: null, attackVoice: null, weaponType: null,
         meleeAttackAction: null } : null,
       clipEvents: () => fighterAttackEvents, location: () => null, listener: () => null,
-      clipClock: () => clock && { ...clock, notifyElapsedSeconds: clock.elapsedSeconds, mode: "once", durationSeconds: 43 / 30, playing: true, completed: false } });
+      clipClock: () => clock });
     combat.recordAttack({ type: "attack", attackerId: fighter.id, targetId: target.id, flags: 0x80, soulshot: false });
     expect(attackAndFirstTick(melee).clipToPlay?.clip).toBe(attackClip);
-    clock = { clip: attackClip, elapsedSeconds: 0 }; combat.update();
-    clock = { clip: attackClip, elapsedSeconds: .4 }; combat.update();
+    clock = nativeActorClockOf(attackClip, 0, 43 / 30); combat.update();
+    clock = nativeActorClockOf(attackClip, .4, 43 / 30, "once", oneShotNotifiesFiredInOneUpdate(fighterAttackEvents, attackClip, 0, .4)); combat.update();
     expect(draws).toEqual(["melee", "attackItem"]);
     expect(combat.inspection().recent.find(record => record.role === "attackItem")?.detail).toMatch(/^chargrp\.attack_sound\[3\/3\]/);
   });

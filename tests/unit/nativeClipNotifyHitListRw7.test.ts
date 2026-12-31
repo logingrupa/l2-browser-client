@@ -4,15 +4,19 @@ import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { createNativeClipPlayback, type NativeClipNotify, type NativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
-import { createClipCueCursor } from "../../src/audio/clipCueCursor";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import { createNativeClipPlayback, type NativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
+import type { NativeClipNotify } from "../../src/assets/package/nativeUpdateAnimationRounds";
 
 const clip = "Fixture_Shots", timing = { durationSeconds: 1, frameCount: 30 }, tweenZeroStart = Math.fround(.001);
-const notifyAt = (normalizedTime: number, hitListRole: NativeClipNotify["hitListRole"]): NativeClipNotify => ({ normalizedTime: Math.fround(normalizedTime), hitListRole });
 const storedPositionAfter = (position: number, deltaSeconds: number) => Math.fround(position + Math.fround(1 / timing.durationSeconds) * Math.fround(deltaSeconds));
 
-function withOneShot(notifies: readonly NativeClipNotify[], body: (playback: NativeClipPlayback, clock: () => NativeActorClock) => void): void {
+function notifiesOf(roles: readonly (readonly [number, NativeClipNotify["hitListRole"]])[]): readonly NativeClipNotify[] {
+  return roles.map(([normalizedTime, hitListRole], eventOrdinal) => ({ normalizedTime: Math.fround(normalizedTime), hitListRole, eventOrdinal }));
+}
+
+const firedOrdinals = (playback: NativeClipPlayback) => playback.firedNotifiesOfLastAdvance.map(fired => fired.eventOrdinal);
+
+function withOneShot(notifies: readonly NativeClipNotify[], body: (playback: NativeClipPlayback) => void): void {
   const engine = new NullEngine(), scene = new Scene(engine), group = new AnimationGroup(clip, scene);
   try {
     const animation = new Animation("Position", "position", timing.frameCount, Animation.ANIMATIONTYPE_VECTOR3);
@@ -20,66 +24,62 @@ function withOneShot(notifies: readonly NativeClipNotify[], body: (playback: Nat
     group.addTargetedAnimation(animation, { position: Vector3.Zero() });
     const playback = createNativeClipPlayback(group, timing, "once", 0, notifies);
     playback.play();
-    body(playback, () => ({ clip, mode: "once", elapsedSeconds: playback.elapsedSeconds, notifyElapsedSeconds: playback.notifyElapsedSeconds,
-      durationSeconds: playback.durationSeconds, playing: playback.playing, completed: playback.completed }));
+    body(playback);
   } finally { scene.dispose(); engine.dispose(); }
 }
 
 describe("the UpdateAnimation hit list keeps one AttackShot and drops BoneScale notifies (0x106babd4 to 0x106bac51, RW-7 q6)", () => {
-  it("does not stop on a crossed BoneScale notify or drop the rest of the update", () => {
-    withOneShot([notifyAt(.3, "bone-scale")], playback => {
+  it("does not stop on a crossed BoneScale notify, fire it or drop the rest of the update", () => {
+    withOneShot(notifiesOf([[.3, "bone-scale"]]), playback => {
       playback.advance(.5);
       expect(playback.timeSeconds).toBe(storedPositionAfter(tweenZeroStart, .5) * timing.durationSeconds);
+      expect(firedOrdinals(playback)).toEqual([]);
     });
-    withOneShot([notifyAt(.3, "other")], playback => {
+    withOneShot(notifiesOf([[.3, "other"]]), playback => {
       playback.advance(.5);
       expect(playback.timeSeconds).toBe(Math.fround(.3) * timing.durationSeconds);
+      expect(firedOrdinals(playback)).toEqual([0]);
     });
   });
 
   it("ends the update on the last kept notify in list order when a BoneScale is listed after it", () => {
-    withOneShot([notifyAt(.2, "other"), notifyAt(.4, "bone-scale")], playback => {
+    withOneShot(notifiesOf([[.2, "other"], [.4, "bone-scale"]]), playback => {
       playback.advance(.5);
       expect(playback.timeSeconds).toBe(Math.fround(.2) * timing.durationSeconds);
-      expect(playback.notifyElapsedSeconds).toBe(Math.fround(.2) * timing.durationSeconds);
+      expect(firedOrdinals(playback)).toEqual([0]);
     });
   });
 
   it("fires only the first of two AttackShots an update crosses and stops there, so the second fires on a later update", () => {
-    const [firstShot, secondShot] = [notifyAt(.2, "attack-shot"), notifyAt(.3, "attack-shot")];
-    withOneShot([firstShot, secondShot], (playback, clock) => {
-      const cursor = createClipCueCursor(() => [firstShot, secondShot].map(shot => ({ timeSeconds: shot.normalizedTime * timing.durationSeconds })));
-      cursor.passedCues(clock());
+    withOneShot(notifiesOf([[.2, "attack-shot"], [.3, "attack-shot"]]), playback => {
       playback.advance(.5);
-      expect(playback.timeSeconds).toBe(firstShot.normalizedTime * timing.durationSeconds);
-      expect(cursor.passedCues(clock()).map(passed => passed.cue.timeSeconds)).toEqual([firstShot.normalizedTime * timing.durationSeconds]);
+      expect([playback.timeSeconds, firedOrdinals(playback)]).toEqual([Math.fround(.2) * timing.durationSeconds, [0]]);
       playback.advance(.5);
-      expect(playback.timeSeconds).toBe(secondShot.normalizedTime * timing.durationSeconds);
-      expect(cursor.passedCues(clock()).map(passed => passed.cue.timeSeconds)).toEqual([secondShot.normalizedTime * timing.durationSeconds]);
+      expect([playback.timeSeconds, firedOrdinals(playback)]).toEqual([Math.fround(.3) * timing.durationSeconds, [1]]);
     });
   });
 
   it("drops a second AttackShot in list order from the hit list, so the position moves past it to a later kept notify", () => {
-    withOneShot([notifyAt(.2, "attack-shot"), notifyAt(.3, "attack-shot"), notifyAt(.4, "other")], playback => {
+    withOneShot(notifiesOf([[.2, "attack-shot"], [.3, "attack-shot"], [.4, "other"]]), playback => {
       playback.advance(.5);
-      expect(playback.timeSeconds).toBe(Math.fround(.4) * timing.durationSeconds);
+      expect([playback.timeSeconds, firedOrdinals(playback)]).toEqual([Math.fround(.4) * timing.durationSeconds, [0, 2]]);
     });
   });
 });
 
-describe("a notify list out of time order, as 1366 of the 3759 client clips with notifies have (SpAtk01_1HS_FDarkElf lists 0.6067 before 0.5933)", () => {
-  it("moves the position back to the last listed notify but keeps the one-shot notify window at the highest fired time, so a cue cursor fires each cue once", () => {
-    const [listedFirst, listedSecond] = [notifyAt(.606666624546051, "other"), notifyAt(.59333336353302, "other")];
-    withOneShot([listedFirst, listedSecond], (playback, clock) => {
-      const cursor = createClipCueCursor(() => [listedFirst, listedSecond].map(notify => ({ timeSeconds: notify.normalizedTime * timing.durationSeconds })));
-      cursor.passedCues(clock());
-      playback.advance(.5); playback.advance(.2);
-      expect(playback.timeSeconds).toBe(listedSecond.normalizedTime * timing.durationSeconds);
-      expect(playback.notifyElapsedSeconds).toBe(listedFirst.normalizedTime * timing.durationSeconds);
-      expect(cursor.passedCues(clock())).toHaveLength(2);
+describe("a notify list out of time order, as 1724 of the 4418 client clips with notifies have (RW-19 q1 f7ab1e4c, out-of-order-clips.json) (SpAtk01_1HS_FDarkElf lists 0.6067 before 0.5933)", () => {
+  it("moves the position back to the last listed notify and fires the earlier-listed later notify again once the position crosses it, since the client keeps no record of fired notifies (RW-19 q1)", () => {
+    const notifies = notifiesOf([[.606666624546051, "other"], [.59333336353302, "other"]]);
+    const [listedFirst, listedSecond] = notifies.map(notify => notify.normalizedTime * timing.durationSeconds);
+    withOneShot(notifies, playback => {
+      playback.advance(.5);
+      expect(firedOrdinals(playback)).toEqual([]);
+      playback.advance(.2);
+      expect([playback.timeSeconds, firedOrdinals(playback)]).toEqual([listedSecond, [0, 1]]);
       playback.advance(.005);
-      expect(playback.notifyElapsedSeconds).toBe(listedFirst.normalizedTime * timing.durationSeconds);
-      expect(cursor.passedCues(clock())).toEqual([]);
+      expect([playback.timeSeconds, firedOrdinals(playback)]).toEqual([storedPositionAfter(notifies[1]!.normalizedTime, .005) * timing.durationSeconds, []]);
+      playback.advance(.01);
+      expect([playback.timeSeconds, firedOrdinals(playback)]).toEqual([listedFirst, [0]]);
     });
   });
 });

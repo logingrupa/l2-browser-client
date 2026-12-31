@@ -20,7 +20,7 @@ function wrapStepSampleAtTrackTime(track: CaseTrack): { rotation: number[]; tran
 }
 
 describe(`native track sampler (${nativeTrackSamplerSource})`, () => {
-  it("replays all 54 client sampler results within the RW-14 tolerance, the rotation sign included, and samples TrackTime through the wrap step from the last key", () => {
+  it("replays the 48 client sampler results below TrackTime through the playback, and checks the 6 TrackTime rows against the wrap-step blend Blend(last key, wrap target of key 0, 1), which the playback never samples because a loop wraps to 0 at 1.0, all within the RW-14 tolerance with the rotation sign", () => {
     expect(caseTracks.cases).toHaveLength(54);
     const tracks = new Map(caseTracks.tracks.map(track => [track.key, track]));
     const failures: string[] = [];

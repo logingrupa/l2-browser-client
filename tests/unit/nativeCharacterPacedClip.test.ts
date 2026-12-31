@@ -7,7 +7,10 @@ import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/n
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
-import { nativeVisualClips, nativeVisualFixture, nativeVisualOneShotEndSeconds } from "../fixtures/nativeVisualFixture";
+import { tweenZeroStartPosition } from "../../src/assets/package/nativeClipPlayback";
+import {
+  nativeVisualClips, nativeVisualClipTiming, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualOneShotEndSeconds,
+} from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import type { PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
@@ -22,6 +25,7 @@ const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displ
 const pacedAttack = { rate: 2, tweenSeconds: .5, loop: false };
 const loopedCastClip = { rate: 1, tweenSeconds: 0, loop: true };
 const castMidClip = nativeVisualClips.death;
+const tweenZeroLoopStartSeconds = tweenZeroStartPosition("loop") * nativeVisualClipTiming.durationSeconds;
 const castMidReference = { key: "CastMidAnimName[0]", line: 7, reference: castMidClip, selectionPath: "base-class-direct-getter", status: "exact",
   matchingExportedClips: [{ name: castMidClip }] };
 
@@ -52,12 +56,13 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: 0 });
   });
 
-  it("keeps a looped preview clip playing past its duration as the preview", () => {
+  it(`keeps a looped preview clip playing past its duration as the preview, counted from the tween 0 loop start of PlayAnim 0x106b2fa0 (rea-deliveries/20261231-notify-edges-rw19 q2.json)`, () => {
     expect(hub.play(initial.id, nativeVisualClips.attack, { ...pacedAttack, tweenSeconds: 0, loop: true })).toBeNull();
     visual.animation.update(1.5);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: true, playing: true });
     expect(hub.previewing(initial.id)).toBe(nativeVisualClips.attack);
-    expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: 3, completed: false });
+    expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, completed: false,
+      elapsedSeconds: expect.closeTo(3 + tweenZeroLoopStartSeconds, 6) });
   });
 
   it("resumes the requested run through the pawn owner and refuses an unlisted clip", () => {
@@ -82,14 +87,15 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     expect(locomotion.inspection().lastPlayed).toMatchObject({ standingWait: { clip: nativeVisualClips.idle }, magicCancelWait: null });
   });
 
-  it("plays the current wait at once with tween 0 when channel 0 plays the CastMid name of the current weapon type, and nothing when idle", () => {
+  it("plays the current wait at once with tween 0, from the tween 0 loop start of PlayAnim 0x106b2fa0, when channel 0 plays the CastMid name of the current weapon type, and nothing when idle", () => {
     hub.magicCancel(initial.id);
     expect(locomotion.inspection().lastPlayed.magicCancelWait).toBeNull();
     expect(hub.play(initial.id, castMidClip, loopedCastClip)).toBeNull();
     visual.animation.update(.1);
     hub.magicCancel(initial.id);
     expect(hub.previewing(initial.id)).toBeNull();
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: 0 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true,
+      frame: tweenZeroLoopStartSeconds * nativeVisualFixtureFramesPerSecond });
     expect(locomotion.inspection().lastPlayed.magicCancelWait).toEqual({ key: "WaitAnimName[0]", clip: nativeVisualClips.idle });
     visual.animation.update(.1);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);

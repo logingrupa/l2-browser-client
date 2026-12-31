@@ -26,19 +26,15 @@ export class WorldAudioBufferVoices {
     private readonly graph: WorldAudioOutputGraph,
     private readonly status: WorldAudioStatus,
     private readonly busLimits: Readonly<Record<WorldAudioBus, number>>,
-    private readonly maxCatchupOffsetSeconds: number,
   ) {}
 
-  play(key: string, owner: string, offsetSeconds: number): WorldAudioPlaybackReceipt | null {
-    if (!isNonEmptyIdentifier(key) || !isNonEmptyIdentifier(owner) || !Number.isFinite(offsetSeconds) || offsetSeconds < 0) {
-      return this.status.recordDrop("invalid-call");
-    }
+  play(key: string, owner: string): WorldAudioPlaybackReceipt | null {
+    if (!isNonEmptyIdentifier(key) || !isNonEmptyIdentifier(owner)) return this.status.recordDrop("invalid-call");
     if (this.graph.isPaused) return this.status.recordDrop("paused");
     if (this.graph.isMuted) return this.status.recordDrop("muted");
     const target = this.playbackTargetOrDropReason(key);
     if (typeof target === "string") return this.status.recordDrop(target);
     const { context, master, buffer } = target;
-    if (offsetSeconds > this.maxCatchupOffsetSeconds || offsetSeconds >= buffer.duration) return this.status.recordDrop("stale-offset");
     if (this.countOnBus("effects") >= this.busLimits.effects) return this.status.recordDrop("voice-limit");
     let source: AudioBufferSourceNode | undefined;
     const id = this.nextId++;
@@ -51,9 +47,9 @@ export class WorldAudioBufferVoices {
       const voice: Voice = { owner, key, bus: "effects", loop: false, source, startedAt: contextTime, stopping: false };
       this.voices.set(id, voice);
       source.onended = () => this.endVoice(id, voice, false);
-      source.start(contextTime, offsetSeconds);
+      source.start(contextTime);
       this.status.recordPlayed();
-      return { id, key, owner, contextTime, offsetSeconds, durationSeconds: buffer.duration };
+      return { id, key, owner, contextTime, durationSeconds: buffer.duration };
     } catch (reason) {
       this.status.recordError(reason);
       const voice = this.voices.get(id);

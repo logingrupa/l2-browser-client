@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
-import { nativeActorClockOf } from "./support/nativeActorClockFixture";
+import type { NativeClipClockStepper } from "./support/nativeActorClockFixture";
+import { castClipClockStepperOfPlay } from "./support/castClipClock";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
 import { magicStopWaitPoseBlendUnmeasuredGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { WorldEvent } from "../../src/world/worldTypes";
@@ -47,10 +47,10 @@ function iceBoltCasterServing(flyingTime: Readonly<Record<string, unknown>>): FT
 
 function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: string | null = null, caster: FTokenCaster = fTokenCasterWithoutAgent) {
   const listeners: ((event: WorldEvent) => void)[] = [];
-  let clock: NativeActorClock | null = null;
+  let casterClip: NativeClipClockStepper | null = null, clipRate = 1;
   const play = vi.fn((_entityId: string, clip: string, request?: ActorClipPlayRequest): string | null => {
     if (clip === refusedClip) return "The native model was replaced.";
-    clock = nativeActorClockOf(clip, 0, listing.clips.find(listed => listed.name === clip)!.durationSeconds, request?.loop ? "loop" : "once");
+    casterClip = castClipClockStepperOfPlay(listing.clips.find(listed => listed.name === clip)!, request); clipRate = request?.rate ?? 1;
     return null;
   });
   const context: SkillCastAnimationContext = {
@@ -62,7 +62,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
       hitOffsetAgentOfSkill: servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "resolved", description: caster.description }),
         readCastSkillIndex(caster.effectComponentRecords)),
       handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
-    clips: { play, actorClipListing: () => listing, previewClock: () => clock },
+    clips: { play, actorClipListing: () => listing, previewClock: () => casterClip?.clock ?? null },
     ...sandboxCasterContext(),
   };
   const wiring = wireSkillCastAnimation(context);
@@ -71,7 +71,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
   const runFor = (seconds: number) => {
     for (let elapsed = 0; elapsed < seconds; elapsed += frameSeconds) {
-      if (clock !== null) clock = nativeActorClockOf(clock.clip!, clock.elapsedSeconds + frameSeconds, clock.durationSeconds, clock.mode);
+      casterClip?.advance(frameSeconds, clipRate);
       wiring.update(frameSeconds);
     }
   };

@@ -7,7 +7,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { createNativeClipPlayback, type NativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
-import { createClipCueCursor } from "../../src/audio/clipCueCursor";
 import { otherNotifiesAt } from "./support/nativeClipNotifyFixture";
 
 const rw17bManifestSha256 = "e166455c1170959f68a275048045711220643b8623c22388d9c050ecb3073af2";
@@ -52,16 +51,13 @@ describe(`one-shot clip end with notifies, replaying every update of the ten not
     const lastKeyCase = notifyEndCases.find(endCase => endCase.label === "notify on the last key, dt 1/60")!;
     const lastKey = { ...lastKeyCase, notifyTimesUsed: [lastKeyCase.start.last14] };
     withNotifiedOneShot(lastKey, (playback, durationSeconds) => {
-      const cursor = createClipCueCursor(() => [{ timeSeconds: lastKeyCase.start.last14 * durationSeconds }]);
-      const clock = () => ({ clip: lastKeyCase.clip, mode: "once" as const, elapsedSeconds: playback.elapsedSeconds, notifyElapsedSeconds: playback.notifyElapsedSeconds,
-        durationSeconds: playback.durationSeconds, playing: playback.playing, completed: playback.completed });
-      playback.play(); cursor.passedCues(clock());
+      playback.play();
       const deltaSeconds = 0.7492333054542542, step = Math.fround(Math.fround(2) / durationSeconds) * Math.fround(deltaSeconds);
       expect(Math.fround(0.001) + step).toBeLessThan(lastKeyCase.start.last14);
       expect(Math.fround(Math.fround(0.001) + step)).toBe(lastKeyCase.start.last14);
       playback.advance(deltaSeconds, 2);
       expect(playback.completed).toBe(true);
-      expect(cursor.passedCues(clock())).toHaveLength(1);
+      expect(playback.firedNotifiesOfLastAdvance.map(fired => fired.normalizedTime)).toEqual([lastKeyCase.start.last14]);
     });
   });
 
@@ -72,14 +68,11 @@ describe(`one-shot clip end with notifies, replaying every update of the ten not
   it.each(notifyEndCases.map(endCase => [endCase.label, endCase] as const))("%s: a tween 0 play starts at the client's position and every update's float32 position, fired notifies and AnimEnd match it bit for bit", (_label, endCase) => {
     withNotifiedOneShot(endCase, (playback, durationSeconds) => {
       const channelPosition = (seconds: number) => Math.fround(seconds / durationSeconds);
-      const cursor = createClipCueCursor(() => endCase.notifyTimesUsed.map(time => ({ timeSeconds: time * durationSeconds })));
-      const clock = () => ({ clip: endCase.clip, mode: "once" as const, elapsedSeconds: playback.elapsedSeconds, notifyElapsedSeconds: playback.notifyElapsedSeconds,
-        durationSeconds: playback.durationSeconds, playing: playback.playing, completed: playback.completed });
       expect(channelPosition(playback.timeSeconds)).toBe(endCase.start.position);
-      playback.play(); cursor.passedCues(clock());
+      playback.play();
       for (const row of endCase.rows) {
         playback.advance(row.dt, endCase.playRate);
-        const fired = cursor.passedCues(clock()).map(passed => channelPosition(passed.cue.timeSeconds));
+        const fired = playback.firedNotifiesOfLastAdvance.map(firedNotify => firedNotify.normalizedTime);
         const clientNotifies = row.events.filter(event => event.event.startsWith("notify ")).map(event => event.channelPosition);
         expect(fired, `update ${row.update} notifies`).toEqual(clientNotifies);
         const clientAnimEnd = row.events.some(event => event.event === "NotifyAnimEnd");

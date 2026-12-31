@@ -84,7 +84,7 @@ class FakeContext {
   }
 }
 
-function fixture(options: { maxActiveSources?: number; maxCatchupOffsetSeconds?: number } = {}) {
+function fixture(options: { maxActiveSources?: number } = {}) {
   const context = new FakeContext();
   let created = 0;
   const mixer = new WorldAudioMixer({ ...options, makeContext: () => {
@@ -107,10 +107,10 @@ describe("world source-cue preview mixer", () => {
     await pending;
     expect(context.sequence).toEqual(["create", "resume", "decode"]);
     expect(mixer.inspection()).toMatchObject({ state: "running", decoded: 1, decoding: 0 });
-    expect(mixer.play("original.wav", "actor-1", .125)).toEqual({
-      id: 1, key: "original.wav", owner: "actor-1", contextTime: 12.5, offsetSeconds: .125, durationSeconds: 2,
+    expect(mixer.play("original.wav", "actor-1")).toEqual({
+      id: 1, key: "original.wav", owner: "actor-1", contextTime: 12.5, durationSeconds: 2,
     });
-    expect(context.createdSources[0]!.starts).toEqual([[12.5, .125]]);
+    expect(context.createdSources[0]!.starts).toEqual([[12.5, undefined]]);
     expect(context.createdSources[0]!.loop).toBe(false);
     mixer.dispose();
   });
@@ -237,34 +237,31 @@ describe("world source-cue preview mixer", () => {
     expect(b!.stops).toBe(1);
   });
 
-  it("releases naturally ended sources and enforces explicit preview voice/offset bounds", async () => {
-    const { mixer, context } = fixture({ maxActiveSources: 1, maxCatchupOffsetSeconds: .2 });
+  it("releases naturally ended sources and enforces the preview voice bound", async () => {
+    const { mixer, context } = fixture({ maxActiveSources: 1 });
     mixer.register("cue", new Uint8Array([1]));
     expect(mixer.play("cue", "a")).toBeNull();
     await mixer.unlock();
-    expect(mixer.play("cue", "a", .2)).not.toBeNull();
+    expect(mixer.play("cue", "a")).not.toBeNull();
     expect(mixer.play("cue", "b")).toBeNull();
     expect(mixer.inspection().lastDropReason).toBe("voice-limit");
     const source = context.createdSources[0]!;
     source.end(); source.end();
     expect(source.stops).toBe(0); expect(source.disconnects).toBe(1);
-    expect(mixer.play("cue", "b", .2001)).toBeNull();
-    expect(mixer.inspection().lastDropReason).toBe("stale-offset");
-    expect(mixer.inspection().limits).toEqual({ maxActiveSources: 1, maxCatchupOffsetSeconds: .2, policy: "source-cue-preview" });
-    expect(context.createdSources).toHaveLength(1);
+    expect(mixer.play("cue", "b")).not.toBeNull();
+    expect(mixer.inspection().limits).toEqual({ maxActiveSources: 1, policy: "source-cue-preview" });
+    expect(context.createdSources).toHaveLength(2);
     mixer.dispose();
   });
 
-  it("refuses past-buffer offsets, malformed playback and invalid control values", async () => {
+  it("refuses malformed playback and invalid control values", async () => {
     const { mixer, context } = fixture();
     context.decode = async () => ({ duration: .1 }) as AudioBuffer;
     mixer.register("cue", new Uint8Array([1]));
     await mixer.unlock();
-    for (const offset of [-1, NaN, Infinity]) expect(mixer.play("cue", "a", offset)).toBeNull();
     expect(mixer.play("", "a")).toBeNull();
     expect(mixer.play("cue", " ")).toBeNull();
     expect(mixer.play("absent", "a")).toBeNull();
-    expect(mixer.play("cue", "a", .1)).toBeNull();
     expect(context.createdSources).toHaveLength(0);
     for (const volume of [-1, 1.1, NaN, Infinity]) expect(() => mixer.setVolume(volume)).toThrow();
     expect(() => mixer.setMuted(1 as unknown as boolean)).toThrow();
@@ -336,9 +333,6 @@ describe("world source-cue preview mixer", () => {
   it("rejects invalid preview-limit configuration", () => {
     for (const maxActiveSources of [0, -1, 1.5, 129, Infinity]) {
       expect(() => new WorldAudioMixer({ maxActiveSources })).toThrow();
-    }
-    for (const maxCatchupOffsetSeconds of [-1, NaN, Infinity, 5.1]) {
-      expect(() => new WorldAudioMixer({ maxCatchupOffsetSeconds })).toThrow();
     }
   });
 });

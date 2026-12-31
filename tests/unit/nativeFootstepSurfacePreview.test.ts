@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import type { NativeActorClock, NativeActorFiredNotify } from "../../src/assets/native/NativeActor";
 import type { WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import {
   FOOTSTEP_SURFACES, type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary, type StepSoundSurface,
@@ -14,6 +14,7 @@ import { nativeAudioSubsystemSoundVolume } from "../../src/audio/nativeAudioSubs
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { moveByteOfTestGait, servedFootstepRadius, servedFootstepVolume, syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
+import { firedNotifyOf, nativeActorClockOf } from "./support/nativeActorClockFixture";
 
 const asset = { manifest: { id: "synthetic:human", kind: "model" }, files: new Map() } as unknown as AssetPackage;
 const clip = (object: string): StepSoundClip => ({ key: `native-stepsound:${object}`, object, dependencyId: `id:${object}`, sha256: "0".repeat(64), durationSeconds: .5 });
@@ -39,8 +40,10 @@ const definitions: NativeFootstepDefinition[] = [
   { asset, clip: "Run", durationSeconds: 1, gait: "run", events: [{ ordinal: 4, notify: "N.Run0", timeSeconds: .25, notifyRow }, { ordinal: 7, notify: "N.Run1", timeSeconds: .75, notifyRow }] },
   { asset, clip: "Walk", durationSeconds: 2, gait: "walk", events: [{ ordinal: 12, notify: "N.Walk0", timeSeconds: .5, notifyRow }] },
 ];
-const clock = (elapsedSeconds: number, clipName = "Run", durationSeconds = clipName === "Walk" ? 2 : 1): NativeActorClock =>
-  ({ clip: clipName, mode: "loop", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds, playing: true, completed: false });
+const clock = (elapsedSeconds: number, firedNotifies: readonly NativeActorFiredNotify[] = [], clipName = "Run"): NativeActorClock =>
+  nativeActorClockOf(clipName, elapsedSeconds, clipName === "Walk" ? 2 : 1, "loop", firedNotifies);
+const runFired = (eventOrdinal: 4 | 7, elapsedSeconds: number) => firedNotifyOf("Run", eventOrdinal, elapsedSeconds);
+const walkFired = (elapsedSeconds: number) => firedNotifyOf("Walk", 12, elapsedSeconds);
 function mixer() {
   let accept = true;
   return { ...footstepVoiceMixer(() => accept), setAccept(value: boolean) { accept = value; } };
@@ -71,8 +74,8 @@ describe("Auto footsteps through the native notify rule", () => {
     const meshSlots = ["stepsound.Grass.Grass_Walk_01", "stepsound.Grass.Grass_Walk_02", "stepsound.Grass.Grass_Walk_03"] as const;
     const { output, preview, player } = setup({ appRand: () => draws.shift() ?? 0, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT,
       notifyContext: contextFor({ base: { kind: "actor", actor: "interlude:20_20.StaticMeshActor1910", stepSounds: meshSlots } }) });
-    player.start(clock(0)); player.advance(clock(0), clock(1));
-    player.start(clock(0, "Walk")); player.advance(clock(0, "Walk"), clock(.6, "Walk"));
+    player.start(clock(0)); player.advance(clock(0), clock(.75, [runFired(4, .25), runFired(7, .75)]));
+    player.start(clock(0, [], "Walk")); player.advance(clock(0, [], "Walk"), clock(.5, [walkFired(.5)], "Walk"));
     expect(keys(output)).toEqual(["native-stepsound:stepsound.Grass.Grass_Walk_01", "native-stepsound:stepsound.Grass.Grass_Walk_01",
       "native-stepsound:stepsound.Grass.Grass_Walk_03"]);
     expect(preview.inspection().recent.map(row => [row.gait, row.branch, row.context?.base])).toEqual([
@@ -83,7 +86,7 @@ describe("Auto footsteps through the native notify rule", () => {
   it("plays DefaultActorWalkSound on a non-terrain Base without slots even while running", () => {
     const { output, preview, player } = setup({ initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT,
       notifyContext: contextFor({ base: { kind: "actor", actor: "LevelInfo", stepSounds: null } }) });
-    player.start(clock(0)); player.advance(clock(0), clock(.3));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
     expect(keys(output)).toEqual(["native-stepsound:stepsound.Stone_Hard.Stone_Hard_Walk_01"]);
     expect(preview.latest()).toMatchObject({ gait: "run", branch: "actor-default", context: { moveByte: 1, base: "LevelInfo" } });
   });
@@ -91,10 +94,10 @@ describe("Auto footsteps through the native notify rule", () => {
   it("plays grass on terrain only for the local pawn with a deco count of at least 2 and keeps an unresolved count silent", () => {
     let patch: Partial<FootstepNotifyContext> = { decoGrassCount: 3 };
     const { output, preview, player } = setup({ notifyContext: (owner, gait) => contextFor(patch)(owner, gait), initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT });
-    player.start(clock(0)); player.advance(clock(0), clock(.3));
-    patch = { decoGrassCount: 1 }; player.advance(clock(.3), clock(.8));
-    patch = { decoGrassCount: 9, isLocalPawn: false }; player.advance(clock(.8), clock(1.3));
-    patch = { decoGrassCount: null }; player.advance(clock(1.3), clock(1.8));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
+    patch = { decoGrassCount: 1 }; player.advance(clock(.25), clock(.75, [runFired(7, .75)]));
+    patch = { decoGrassCount: 9, isLocalPawn: false }; player.advance(clock(.75), clock(1.25, [runFired(4, 1.25)]));
+    patch = { decoGrassCount: null }; player.advance(clock(1.25), clock(1.75, [runFired(7, 1.75)]));
     expect(keys(output)).toEqual(["native-stepsound:stepsound.Grass.Grass_Run_01", "native-stepsound:stepsound.Default.Default_Run_01",
       "native-stepsound:stepsound.Default.Default_Run_01"]);
     expect(preview.inspection().recent.map(row => [row.branch, row.gaps])).toEqual([["grass", []], ["terrain-default", []], ["terrain-default", []],
@@ -105,8 +108,8 @@ describe("Auto footsteps through the native notify rule", () => {
   it("takes walk/run from the movement state, not the playing clip", () => {
     let gait: "walk" | "run" = "walk";
     const { output, preview, player } = setup({ gait: () => gait, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT });
-    player.start(clock(0)); player.advance(clock(0), clock(.3));
-    gait = "run"; player.start(clock(0, "Walk")); player.advance(clock(0, "Walk"), clock(.6, "Walk"));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
+    gait = "run"; player.start(clock(0, [], "Walk")); player.advance(clock(0, [], "Walk"), clock(.5, [walkFired(.5)], "Walk"));
     expect(keys(output)).toEqual(["native-stepsound:stepsound.Default.Default_Walk_01", "native-stepsound:stepsound.Default.Default_Run_01"]);
     expect(preview.inspection().recent.map(row => [row.gait, row.gaitSource, row.clipGait])).toEqual([["walk", "movement-state", "run"], ["run", "movement-state", "walk"]]);
   });
@@ -115,9 +118,9 @@ describe("Auto footsteps through the native notify rule", () => {
     const water = { name: "WaterVolume2", water: true, stepVolume: false, stepSoundId: -1 };
     let patch: Partial<FootstepNotifyContext> = { footVolume: water };
     const { output, preview, player } = setup({ notifyContext: (owner, gait) => contextFor(patch)(owner, gait), initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT });
-    player.start(clock(0)); player.advance(clock(0), clock(.3));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
     expect(preview.latest()).toMatchObject({ branch: "water", reason: "played" });
-    patch = { footVolume: water, bodyVolume: water }; player.advance(clock(.3), clock(.8));
+    patch = { footVolume: water, bodyVolume: water }; player.advance(clock(.25), clock(.75, [runFired(7, .75)]));
     expect(preview.latest()).toMatchObject({ branch: "water-silent", reason: "native-silent", plays: [] });
     expect(keys(output)).toEqual(["native-stepsound:stepsound.water.Water_Shalow_01"]);
   });
@@ -127,13 +130,13 @@ describe("Auto footsteps through the native notify rule", () => {
     const draws = [0, 1, 0, 99];
     const { output, preview, player } = setup({ appRand: () => draws.shift() ?? 0, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT,
       notifyContext: contextFor({ boots }) });
-    player.start(clock(0)); player.advance(clock(0), clock(.3));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
     expect(keys(output)).toEqual(["native-stepsound:stepsound.noise_boots.noise_02", "native-stepsound:stepsound.Default.Default_Run_01"]);
     expect(preview.latest()!.plays.map(play => play.layer)).toEqual(["boots", "surface"]);
     const gated = createNativeFootstepPreview([{ ...definitions[0]!, events: [{ ...definitions[0]!.events[0]!, notifyRow: { ...notifyRow, random: 5 } }] }], mixer(),
       { stepSounds: library(), appRand: () => 7, notifyContext: contextFor({ boots }), initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT });
     previews.push(gated); const gatedPlayer = gated.bindActor("local-player", asset);
-    gatedPlayer.start(clock(0)); gatedPlayer.advance(clock(0), clock(.3));
+    gatedPlayer.start(clock(0)); gatedPlayer.advance(clock(0), clock(.25, [runFired(4, .25)]));
     expect(gated.latest()).toMatchObject({ branch: "gate-rejected", reason: "native-silent", plays: [], random: { value: 5 } });
   });
 
@@ -150,14 +153,14 @@ describe("Auto footsteps through the native notify rule", () => {
       initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT, spatial: { position: owner => positions[owner] ?? null, listener: () => listener, sourceUnitsPerMetre: 100 } });
     previews.push(preview);
     const local = preview.bindActor("local-player", asset), remote = preview.bindActor("remote", asset);
-    local.start(clock(0)); local.advance(clock(0), clock(.3));
+    local.start(clock(0)); local.advance(clock(0), clock(.25, [runFired(4, .25)]));
     expect(voices[0]).toMatchObject({ bus: "effects", position: [1, 0, 0] }); expect(voices[0]!.gain).toBe(nativePlaySoundGain(servedFootstepVolume, servedFootstepRadius, 0).gain);
     expect(voices[0]!.gain).toBeCloseTo(servedFootstepVolume / 255 * nativeAudioSubsystemSoundVolume.value, 12);
     expect(preview.latest()).toMatchObject({ reason: "played", plays: [{ spatial: { distanceUnits: 0 }, playback: { contextTime: 2 } }] });
-    remote.start(clock(0)); remote.advance(clock(0), clock(.3));
+    remote.start(clock(0)); remote.advance(clock(0), clock(.25, [runFired(4, .25)]));
     expect(voices[1]!.gain).toBe(nativePlaySoundGain(servedFootstepVolume, servedFootstepRadius, 150).gain);
     expect(preview.latest()!.plays[0]!.gain).toBe(Math.fround(servedFootstepVolume / 255));
-    listener = null; local.advance(clock(.3), clock(.8));
+    listener = null; local.advance(clock(.25), clock(.75, [runFired(7, .75)]));
     expect(output.play).not.toHaveBeenCalled(); expect(voices).toHaveLength(3);
     expect(voices[2]).not.toHaveProperty("position");
     expect(voices[2]!.gain).toBe(nativePlaySoundGain(servedFootstepVolume, servedFootstepRadius, null).gain);
@@ -172,7 +175,7 @@ describe("Auto footsteps through the native notify rule", () => {
         initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT, ...(spatial ? { spatial } : {}) });
       previews.push(preview);
       const player = preview.bindActor("local-player", asset);
-      player.start(clock(0)); player.advance(clock(0), clock(.3));
+      player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
       expect(output.startVoice).not.toHaveBeenCalled(); expect(output.play).not.toHaveBeenCalled();
       expect(preview.latest()).toMatchObject({ reason: "radius-unresolved", accepted: false, gaps: ["gaudio-default-radius-unresolved"],
         plays: [{ radius: null, reason: "radius-unresolved", playback: null }] });
@@ -183,28 +186,28 @@ describe("Auto footsteps through the native notify rule", () => {
 describe("Manual footsteps (all 16 surfaces)", () => {
   it("plays the chosen surface by gait with variations from the actual clips (Stone has two)", () => {
     const { output, preview, player } = setup(); set(preview, { mode: "manual", surface: "Grass", variation: 1 });
-    player.start(clock(0)); player.advance(clock(0), clock(.5));
-    player.start(clock(0, "Walk")); player.advance(clock(0, "Walk"), clock(.6, "Walk"));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
+    player.start(clock(0, [], "Walk")); player.advance(clock(0, [], "Walk"), clock(.5, [walkFired(.5)], "Walk"));
     expect(keys(output)).toEqual(["native-stepsound:stepsound.Grass.Grass_Run_02", "native-stepsound:stepsound.Grass.Grass_Walk_02"]);
-    set(preview, { surface: "Stone", variation: 2 }); player.start(clock(0)); player.advance(clock(0), clock(.3));
+    set(preview, { surface: "Stone", variation: 2 }); player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
     expect(keys(output).at(-1)).toBe("native-stepsound:stepsound.Stone.Stone_Run_02"); expect(preview.latest()!.variationIndex).toBe(1);
-    set(preview, { surface: "Water_Shalow", variation: 0 }); player.advance(clock(.3), clock(.8));
+    set(preview, { surface: "Water_Shalow", variation: 0 }); player.advance(clock(.25), clock(.75, [runFired(7, .75)]));
     expect(keys(output).at(-1)).toBe("native-stepsound:stepsound.water.Water_Shalow_01");
     expect(preview.latest()).toMatchObject({ branch: null, context: null, surface: "Water_Shalow" });
   });
 
   it("layers boot noise first only in Manual", () => {
     const { output, preview, player } = setup(); set(preview, { mode: "manual", surface: "Snow" }); preview.setBootsLayer(true);
-    player.start(clock(0)); player.advance(clock(0), clock(.3));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)]));
     expect(keys(output)).toEqual(["native-stepsound:stepsound.noise_boots.noise_01", "native-stepsound:stepsound.Snow.Snow_Run_01"]);
-    set(preview, { mode: "auto" }); player.advance(clock(.3), clock(.8));
+    set(preview, { mode: "auto" }); player.advance(clock(.25), clock(.75, [runFired(7, .75)]));
     expect(keys(output).slice(2)).toEqual(["native-stepsound:stepsound.Default.Default_Run_01"]);
   });
 
   it("exposes water test actions and stops owned sources when the selection changes", () => {
     const { output, preview, player } = setup(); set(preview, { mode: "manual", surface: "Snow" });
     expect(preview.playWaterEvent("Water_Out")).toMatchObject({ key: "native-stepsound:stepsound.water.Water_Out" });
-    expect(output.play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_Out", "native-footstep:test-action", 0);
+    expect(output.play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_Out", "native-footstep:test-action");
     player.start(clock(0)); output.stopOwner.mockClear();
     set(preview, { surface: "Snow" }); expect(output.stopOwner).not.toHaveBeenCalled();
     set(preview, { surface: "Ice" }); expect(output.stopOwner).toHaveBeenCalledWith("native-footstep:1:local-player");
@@ -216,7 +219,7 @@ describe("Manual footsteps (all 16 surfaces)", () => {
   it("asks the notify context only in Auto, with the dispatch gait", () => {
     const notifyContext = vi.fn(contextFor());
     const { preview, player } = setup({ notifyContext, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT });
-    player.start(clock(0)); player.advance(clock(0), clock(.3)); set(preview, { mode: "manual" }); player.advance(clock(.3), clock(.8));
+    player.start(clock(0)); player.advance(clock(0), clock(.25, [runFired(4, .25)])); set(preview, { mode: "manual" }); player.advance(clock(.25), clock(.75, [runFired(7, .75)]));
     expect(notifyContext.mock.calls).toEqual([["local-player", "run"]]);
   });
 });

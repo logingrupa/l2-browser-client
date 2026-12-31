@@ -83,7 +83,7 @@ vi.mock("../../src/ui/WorldInterface", () => ({ WorldInterface: class {
   constructor(readonly adapter: NativeSliceAdapter) { runtimeBoundaryMocks.uis.push(this); }
 } }));
 vi.mock("../../src/entities/EntityRegistry", () => ({ EntityRegistry: class {
-  readonly dispose = vi.fn(); readonly update = vi.fn(); readonly snapshot = () => []; readonly entity = () => null;
+  readonly dispose = vi.fn(); readonly update = vi.fn(); readonly snapshot = () => []; readonly entity = () => null; readonly sourceClock = () => null;
   readonly attachmentSnapshot = vi.fn(() => []); readonly armorRenderSlots = vi.fn(() => []); readonly missingAssetDiagnostic = vi.fn(() => null);
   readonly whenReady = runtimeBoundaryMocks.assembly;
   constructor() { runtimeBoundaryMocks.registries.push(this); }

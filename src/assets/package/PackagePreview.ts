@@ -16,6 +16,7 @@ import { validatePackageModel, type AssetPackage } from "./readAssetPackage";
 import { restoreWorldPrecision } from "./restoreWorldPrecision";
 import { createNativeClipPlayback, validateNativeClipTiming, type NativeClipPlayback, type NativeClipTiming } from "./nativeClipPlayback";
 import { createNativeEventAudio, type NativeEventAudio } from "./nativeEventAudio";
+import { nativeClipNotifiesOfClip, parseActorClipEvents } from "../native/actorClipEvents";
 import { samplePackageDeformation } from "./sampleDeformation";
 import { createWebGPUEngine } from "../../engine/createWebGPUEngine";
 
@@ -152,10 +153,8 @@ export async function createPackagePreview(asset: AssetPackage, host: HTMLElemen
         if (disposed) return;
         const timestamp = performance.now();
         if (nativePlayback?.playing) {
-          const previous = nativePlayback.loopCount * nativePlayback.durationSeconds + nativePlayback.timeSeconds;
           nativePlayback.advance(Math.max(0, (timestamp - lastTimestamp) / 1000));
-          const elapsed = nativePlayback.loopCount * nativePlayback.durationSeconds + nativePlayback.timeSeconds;
-          if (group) linkedSounds?.advance(group.name, previous, elapsed, nativePlayback.durationSeconds);
+          if (group) linkedSounds?.fire(group.name, nativePlayback.firedNotifiesOfLastAdvance);
         }
         lastTimestamp = timestamp;
         renderScene.render();
@@ -196,7 +195,8 @@ export async function createPackagePreview(asset: AssetPackage, host: HTMLElemen
           group?.stop(); nativePlayback?.pause(); nativePlayback = undefined; group = selected;
           linkedSounds?.reset();
           const nativeTiming = nativeClipTimings[index];
-          if (nativeTiming) nativePlayback = createNativeClipPlayback(group, nativeTiming);
+          if (nativeTiming) nativePlayback = createNativeClipPlayback(group, nativeTiming, "loop", 0,
+            nativeClipNotifiesOfClip(parseActorClipEvents(manifest.animationEvents), group.name));
           else group.start(true, 1, group.from, group.to);
         }
         lastTimestamp = performance.now();

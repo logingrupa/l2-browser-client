@@ -1,9 +1,10 @@
 import { expect } from "vitest";
+import { transitionWindowOfTheTickThatStartsPastTheDue } from "../../support/magicProcessDueTickWindow";
 
-export const magicProcessDueTestSource = "MagicProcess 0x10511ab0 tests ActiveTime > due[slice] before it adds dt (rea-deliveries/20261230-cast-timing-rw7 q2.json)";
+export { magicProcessDueTestSource } from "../../support/magicProcessDueTickWindow";
 
 export function expectTransitionInTheTickThatStartsPastTheDue(atTickEndSeconds: number, dueSeconds: number, tickSeconds: number): void {
-  const tickStartSeconds = atTickEndSeconds - tickSeconds;
-  expect(tickStartSeconds).toBeGreaterThan(dueSeconds - 1e-9);
-  expect(tickStartSeconds - tickSeconds).toBeLessThanOrEqual(dueSeconds + 1e-9);
+  const window = transitionWindowOfTheTickThatStartsPastTheDue(dueSeconds, tickSeconds, tickSeconds);
+  expect(atTickEndSeconds).toBeGreaterThan(window.afterSeconds - 1e-9);
+  expect(atTickEndSeconds).toBeLessThanOrEqual(window.atMostSeconds + 1e-9);
 }

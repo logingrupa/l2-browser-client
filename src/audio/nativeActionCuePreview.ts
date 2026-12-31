@@ -1,3 +1,4 @@
+import { createFiredNotifyCueReader, type FiredNotifyCueReader } from "./firedNotifyCueReader";
 import { sha256, validatePackageModel, type AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import { readActorModelProvenanceMetadata } from "../assets/native/actorModelProvenanceMetadata";
@@ -97,7 +98,7 @@ const humanSpecialSources = [
     ] },
 ] as const;
 
-interface Cue { key: string; notify: string; sound: string; sourceObject: string; time: number }
+interface Cue { key: string; eventOrdinal: number; notify: string; sound: string; sourceObject: string; time: number }
 interface AdmittedClip { clip: string; duration: number; cues: readonly Cue[] }
 export interface NativeActionCueDiagnostic { assetId: string; clip: string; notify: string | null; reason: string }
 export interface NativeActionCueCoverage {
@@ -106,7 +107,7 @@ export interface NativeActionCueCoverage {
 }
 export interface NativeActionCueDispatch {
   owner: string; generation: number; clip: string; notify: string; sound: string;
-  sourceTimeSeconds: number; observedTimeSeconds: number; offsetSeconds: number;
+  sourceTimeSeconds: number; observedTimeSeconds: number;
   accepted: boolean; playback: WorldAudioPlaybackReceipt | null;
 }
 export interface NativeActionCuePlayer {
@@ -196,9 +197,10 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
       const cues: Cue[] = [];
       for (const expected of source.cues) {
         try {
-          const events = (asset.manifest.animationEvents ?? []).map(record).filter(event => event.object === expected.notify && event.clip === source.clip);
+          const events = (asset.manifest.animationEvents ?? []).map((value, ordinal) => ({ event: record(value), ordinal }))
+            .filter(({ event }) => event.object === expected.notify && event.clip === source.clip);
           requireMatch(events.length === 1, "Missing or ambiguous source notification");
-          const event = events[0]!, properties = record(event.properties), file = `audio/${expected.sourceObject}.wav`;
+          const { event, ordinal: eventOrdinal } = events[0]!, properties = record(event.properties), file = `audio/${expected.sourceObject}.wav`;
           requireMatch(event.animationSet === source.animationSet && event.type === "AnimNotify_Sound" && event.function === "None" &&
             event.timeSeconds === expected.time && event.sourceFrames === source.frames && event.sourceRate === source.rate &&
             typeof event.normalizedTime === "number" && event.normalizedTime * (source.frames / source.rate) === expected.time &&
@@ -213,7 +215,7 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
           requireMatch(entry.sha256 === expected.sha256 && bytes.length === expected.bytes && entry.mime === "audio/wav", "Pinned audio payload mismatch");
           const key = `native-action:${expected.sha256}`;
           if (!registered.has(key)) { mixer.register(key, bytes); registered.add(key); }
-          cues.push({ key, notify: expected.notify, sound: expected.sound, sourceObject: expected.sourceObject, time: expected.time });
+          cues.push({ key, eventOrdinal, notify: expected.notify, sound: expected.sound, sourceObject: expected.sourceObject, time: expected.time });
         } catch (error) { reject(error, expected.notify); }
       }
       const clipsForAsset = admitted.get(asset) ?? new Map<string, AdmittedClip>();
@@ -229,8 +231,7 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
       const clips = admitted.get(asset), owner = `native-action:${++nextOwner}:${entityId}`;
       const stop = () => { mixer.stopOwner(owner); pawnSounds.release(owner); };
       let selected: AdmittedClip | undefined;
-      let released = disposed, generation = 0, active = false, cursor = 0;
-      const consumed = new Set<string>();
+      let released = disposed, generation = 0, active = false, firedCueReader: FiredNotifyCueReader<Cue> | null = null;
       const matches = (clock: NativeActorClock) => !!selected && clock.clip === selected.clip && clock.mode === "once" && clock.durationSeconds === selected.duration;
       if (!clips && !disposed && !diagnostics.some(item => item.assetId === asset.manifest.id && item.notify === null)) {
         diagnostics.push({ assetId: asset.manifest.id, clip: "", notify: null, reason: "No verified action-cue source for this asset instance" });
@@ -238,28 +239,23 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
       const player: NativeActionCuePlayer = {
         start(clock) {
           if (released) return;
-          stop(); generation++; consumed.clear(); cursor = clock.notifyElapsedSeconds;
+          stop(); generation++;
           selected = clock.clip ? clips?.get(clock.clip) : undefined;
+          const startedClip = selected;
+          firedCueReader = createFiredNotifyCueReader(clip => startedClip !== undefined && clip === startedClip.clip ? startedClip.cues : [], clock);
           active = matches(clock);
         },
         advance(previous, current) {
           if (released || !active || !selected) return;
-          if (!matches(previous) || !matches(current) || !Number.isFinite(current.notifyElapsedSeconds) || current.notifyElapsedSeconds < cursor) {
-            active = false; stop(); return;
-          }
-          const start = Math.max(cursor, previous.notifyElapsedSeconds), end = current.notifyElapsedSeconds;
-          cursor = end;
-          for (const cue of selected.cues) {
-            if (consumed.has(cue.notify) || cue.time <= start || cue.time > end) continue;
-            consumed.add(cue.notify);
-            const offset = end - cue.time;
-            const playback = previous.playing ? mixer.play(cue.key, owner, offset) : null;
+          if (!matches(previous) || !matches(current)) { active = false; stop(); return; }
+          for (const { cue, elapsedSeconds } of firedCueReader?.firedCues(current) ?? []) {
+            const playback = mixer.play(cue.key, owner);
             if (playback) {
               played++;
-              pawnSounds.started(entityId, cue.sourceObject, owner, playback.contextTime + playback.durationSeconds - playback.offsetSeconds);
+              pawnSounds.started(entityId, cue.sourceObject, owner, playback.contextTime + playback.durationSeconds);
             } else dropped++;
             recent.push({ owner: entityId, generation, clip: selected.clip, notify: cue.notify, sound: cue.sound,
-              sourceTimeSeconds: cue.time, observedTimeSeconds: end, offsetSeconds: offset, accepted: !!playback, playback });
+              sourceTimeSeconds: cue.time, observedTimeSeconds: elapsedSeconds, accepted: !!playback, playback });
             if (recent.length > 64) recent.shift();
           }
           if (current.completed) active = false;
