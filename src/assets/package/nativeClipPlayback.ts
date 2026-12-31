@@ -148,7 +148,9 @@ export const nativeClipNotifyStepSource = "RW-17b q3 68f12a5b, q4 911b30c4 and q
   + "0x106bab70 to 0x106babca), keeps the first AttackShot of that hit list in list order and removes every later AttackShot (0x10307dd3) and "
   + "every BoneScale (0x10306e83) from it (0x106babd4 to 0x106bac51, RW-7 q6: at most one AttackShot an update, BoneScale dropped), then fires "
   + "the rest in list order, each moving the position to its time (0x106bacae), so the position ends at the last kept notify in list order and "
-  + "the rest of that update is dropped; a removed notify neither fires nor moves the position; a loop wraps at 1 and carries the rest into the next round only when no notify fired; a one-shot whose stored "
+  + "the rest of that update is dropped; a removed notify neither fires nor moves the position; 1366 of the 3759 client clips with notifies list "
+  + "them out of time order (all 19 E:/Lineage2-client/Animations packages read through ue2.read_animation_events), so the one-shot notify window "
+  + "keeps the highest fired time and never moves back with the position; a loop wraps at 1 and carries the rest into the next round only when no notify fired; a one-shot whose stored "
   + "position is at or past its last position stops there with AnimEnd (0x106bad1f). ActiveTime does not lose the dropped time. Every "
   + "positionAfter of the ten notify-end-steps.json cases is F(previousPosition + channelRate * F(dt)).";
 const updateAnimationRoundLimit = 4;
@@ -226,7 +228,7 @@ export function createNativeClipPlayback(group: AnimationGroup, timing: NativeCl
   const advanceOneShot = (channelStep: number) => {
     const step = notifyStep(position, channelStep, notifies);
     position = Math.min(step.position, lastPosition);
-    oneShotNotifyWindow = step.notifyWindow;
+    oneShotNotifyWindow = Math.max(oneShotNotifyWindow, step.notifyWindow);
   };
   group.stop(); apply();
   return {

@@ -66,3 +66,20 @@ describe("the UpdateAnimation hit list keeps one AttackShot and drops BoneScale 
     });
   });
 });
+
+describe("a notify list out of time order, as 1366 of the 3759 client clips with notifies have (SpAtk01_1HS_FDarkElf lists 0.6067 before 0.5933)", () => {
+  it("moves the position back to the last listed notify but keeps the one-shot notify window at the highest fired time, so a cue cursor fires each cue once", () => {
+    const [listedFirst, listedSecond] = [notifyAt(.606666624546051, "other"), notifyAt(.59333336353302, "other")];
+    withOneShot([listedFirst, listedSecond], (playback, clock) => {
+      const cursor = createClipCueCursor(() => [listedFirst, listedSecond].map(notify => ({ timeSeconds: notify.normalizedTime * timing.durationSeconds })));
+      cursor.passedCues(clock());
+      playback.advance(.5); playback.advance(.2);
+      expect(playback.timeSeconds).toBe(listedSecond.normalizedTime * timing.durationSeconds);
+      expect(playback.notifyElapsedSeconds).toBe(listedFirst.normalizedTime * timing.durationSeconds);
+      expect(cursor.passedCues(clock())).toHaveLength(2);
+      playback.advance(.005);
+      expect(playback.notifyElapsedSeconds).toBe(listedFirst.normalizedTime * timing.durationSeconds);
+      expect(cursor.passedCues(clock())).toEqual([]);
+    });
+  });
+});
