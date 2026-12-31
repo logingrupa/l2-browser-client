@@ -1,4 +1,5 @@
-import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
+import type { NativeAnimationFamilyClips, NativeFamilyClipRead } from "./nativeAnimationFamilyClips";
+import { isAnimationFamilyGapReason } from "./npcAnimationFamilyGapNames";
 import { pawnPlayAnimSequenceOfKey, type PawnPlayAnimSequence } from "./pawnPlayAnimSequence";
 import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 
@@ -9,6 +10,9 @@ const waitAnimationField = "WaitAnimName";
 const combatWaitAnimationField = "AtkWaitAnimName";
 const sitWaitAnimationField = "SitWaitAnimName";
 const deathWaitAnimationField = "DeathWaitAnimName";
+const sitDeathWaitAnimationField = "SitDeathWaitAnimName";
+const deathAnimationField = "DeathAnimName";
+const sitDeathAnimationField = "SitDeathAnimName";
 export const runAnimationReasonPrefix = "run-anim";
 export const walkAnimationReasonPrefix = "walk-anim";
 export const turnAnimationReasonPrefix = "turn-anim";
@@ -77,8 +81,21 @@ export function selectTurnAnimation(weaponType: WeaponAnimTypeRead | null, famil
     pawnPlayAnimSequenceOfKey(read, `${turnAnimationField}[${current}]`, turnAnimationReasonPrefix)), currentClip);
 }
 
-function currentWaitAnimationField({ combatStance, waitType, dead }: PawnCurrentWaitInputs): string {
-  if (dead || waitType === fakeDeathWaitType) return deathWaitAnimationField;
+function namesSitDeathRow(read: NativeFamilyClipRead): boolean {
+  return read.status === "bound" || (read.status === "unbound" && !isAnimationFamilyGapReason(read.referenceStatus));
+}
+
+function sitDeathFieldWhenNamed(families: NativeAnimationFamilyClips, weaponType: number, waitType: PawnControllerWaitType, deathField: string,
+  sitDeathField: string): string {
+  return waitType === sittingWaitType && namesSitDeathRow(families.clipOfKey(`${sitDeathField}[${weaponType}]`)) ? sitDeathField : deathField;
+}
+
+export function deathAnimationFieldAtWaitType(families: NativeAnimationFamilyClips, weaponType: number, waitType: PawnControllerWaitType): string {
+  return sitDeathFieldWhenNamed(families, weaponType, waitType, deathAnimationField, sitDeathAnimationField);
+}
+
+function currentWaitAnimationField({ combatStance, waitType, dead }: PawnCurrentWaitInputs, families: NativeAnimationFamilyClips, weaponType: number): string {
+  if (dead || waitType === fakeDeathWaitType) return sitDeathFieldWhenNamed(families, weaponType, waitType, deathWaitAnimationField, sitDeathWaitAnimationField);
   if (waitType === sittingWaitType) return sitWaitAnimationField;
   return combatStance ? combatWaitAnimationField : waitAnimationField;
 }
@@ -86,7 +103,7 @@ function currentWaitAnimationField({ combatStance, waitType, dead }: PawnCurrent
 export function selectCurrentWaitAnimation(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string,
   wait: PawnCurrentWaitInputs): PawnLocomotionAnimationChoice {
   return selectWeaponTypeSequence(weaponType, families, standingWaitAnimationReasonPrefix, (current, read) =>
-    pawnPlayAnimSequenceOfKey(read, `${currentWaitAnimationField(wait)}[${current}]`, standingWaitAnimationReasonPrefix));
+    pawnPlayAnimSequenceOfKey(read, `${currentWaitAnimationField(wait, read, current)}[${current}]`, standingWaitAnimationReasonPrefix));
 }
 
 export function refuseUnlistedLocomotionClip(choice: PawnLocomotionAnimationChoice, isLoadedClip: (clip: string) => boolean,

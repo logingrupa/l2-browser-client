@@ -35,12 +35,21 @@ ROOT_MESH_ANIMATION_REPLAY_RESULT_RELATIVE_PATH = 'q3-phase3-replay/replay-resul
 ROOT_MESH_ANIMATION_REPLAY_RESULT_SHA256 = 'b8c23d0eb81b966baa017aea369c69a8b5a1964c382713890a2baf76c61c7e3a'
 WAIT_SELECTION_ANSWER = 'RW-1 q1'
 WAIT_TYPE_CHANGE_ANSWER = 'RW-2 q2'
+SIT_DEATH_ANSWER = 'RW-3 q1'
 WAIT_POSE_ANSWER_SHA256_BY_ANSWER = {WAIT_SELECTION_ANSWER: '0bbdaec379d0dce73c99ea005efa35a37afef372e36e6cee9432adf775c7aea2',
-                                     WAIT_TYPE_CHANGE_ANSWER: 'ebae235e4e544eac2e7914b133eebd2bf67a44537c64c341e6de6fe69f8aa6c5'}
+                                     WAIT_TYPE_CHANGE_ANSWER: 'ebae235e4e544eac2e7914b133eebd2bf67a44537c64c341e6de6fe69f8aa6c5',
+                                     SIT_DEATH_ANSWER: 'f388d0c2753d1f87bd396f08e95c09c6604b5c953f0bd43a0192e9076172d1c7'}
 WAIT_POSE_FAMILY_READERS = (
-    {'family': 'ChairWaitAnimName', 'getter': 'APawn::GetCurWaitAnimName', 'address': '0x10617200', 'answer': WAIT_SELECTION_ANSWER},
-    {'family': 'ChairStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'answer': WAIT_TYPE_CHANGE_ANSWER},
-    {'family': 'DeathStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'answer': WAIT_TYPE_CHANGE_ANSWER})
+    {'family': 'ChairWaitAnimName', 'getter': 'APawn::GetCurWaitAnimName', 'address': '0x10617200', 'answer': WAIT_SELECTION_ANSWER,
+     'pseudocodeRead': 'ChairWaitAnimName[w]'},
+    {'family': 'ChairStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'answer': WAIT_TYPE_CHANGE_ANSWER,
+     'pseudocodeRead': 'ChairStandAnimName[w]'},
+    {'family': 'DeathStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'answer': WAIT_TYPE_CHANGE_ANSWER,
+     'pseudocodeRead': 'DeathStandAnimName[w]'},
+    {'family': 'SitDeathAnimName', 'getter': 'APawn::GetDeathAnimName', 'address': '0x10614b70', 'answer': SIT_DEATH_ANSWER,
+     'pseudocodeRead': 'SitDeathAnimName(+0xe6c)[w]', 'replayRead': 'mov edx, dword ptr [esi + ecx*4 + 0xe6c]'},
+    {'family': 'SitDeathWaitAnimName', 'getter': 'APawn::GetDeathWaitAnimName', 'address': '0x10614c60', 'answer': SIT_DEATH_ANSWER,
+     'pseudocodeRead': '+0xe8c', 'replayRead': 'mov edx, dword ptr [esi + ecx*4 + 0xe8c]'})
 ATTACK_RATE_ANSWER = 'AR-1 q1'
 RUN_WALK_RATE_ANSWER = 'RW-2 q4'
 ANIMATION_RATE_ANSWER_SHA256_BY_ANSWER = {ATTACK_RATE_ANSWER: 'cd2a0f9f00cf47b4d9c7d44591358242136aba9d8631b9c444440b88d522907e',
@@ -53,7 +62,6 @@ ANIMATION_RATE_ARRAY_READERS = (
     {'array': 'Atk03AnimRate', 'getter': 'APawn::GetAtk03AnimRate', 'address': '0x10342240', 'offset': '0x11e0', 'answer': ATTACK_RATE_ANSWER},
     {'array': 'RunAnimRate', 'getter': 'APawn::GetRunAnimRate', 'address': '0x1061fe20', 'offset': '0x1180', 'answer': RUN_WALK_RATE_ANSWER},
     {'array': 'WalkAnimRate', 'getter': 'APawn::GetWalkAnimRate', 'address': '0x1061fd60', 'offset': '0x1160', 'answer': RUN_WALK_RATE_ANSWER})
-WEAPON_TYPE_INDEXED_READ_SUFFIX = '[w]'
 LOCALIZATION_RELATIVE_PATH = 'system/lineagewarrior.int'
 LOCALIZATION_FILE_NAME = LOCALIZATION_RELATIVE_PATH.rsplit('/', 1)[1]
 CLASS_LOCALIZATION_FILE_TEMPLATE = 'system/{}.int'
@@ -168,9 +176,11 @@ def wait_pose_family_rows(wait_pose_answer_payloads, selector_offset):
     rows = []
     for reader in WAIT_POSE_FAMILY_READERS:
         claims = [claim for claim in json.loads(wait_pose_answer_payloads[reader['answer']])['claims']
-                  if reader['address'] in claim['addresses'] and reader['family'] + WEAPON_TYPE_INDEXED_READ_SUFFIX in claim['pseudocode']]
+                  if reader['address'] in claim['addresses'] and reader['pseudocodeRead'] in claim['pseudocode']
+                  and reader['family'] in claim.get('answer', '') + claim['pseudocode']
+                  and ('replayRead' not in reader or any(reader['replayRead'] in step.get('disasm', '') for step in claim.get('replay', [])))]
         require(claims and all(selector_offset in json.dumps(claim) for claim in claims),
-                f'{reader["answer"]} states no {reader["family"]}[CurWeaponType {selector_offset}] read at {reader["address"]}')
+                f'{reader["answer"]} states no {reader["family"]} read {reader["pseudocodeRead"]} with CurWeaponType {selector_offset} at {reader["address"]}')
         rows.append({'family': reader['family'], 'getter': reader['getter'], 'address': reader['address'], 'selectorOffset': selector_offset})
     return rows
 
@@ -370,6 +380,7 @@ def main(argv=None):
     parser.add_argument('--answer-folder', type=Path, required=True)
     parser.add_argument('--wait-selection-answer', type=Path, required=True)
     parser.add_argument('--wait-type-change-answer', type=Path, required=True)
+    parser.add_argument('--sit-death-answer', type=Path, required=True)
     parser.add_argument('--attack-rate-answer', type=Path, required=True)
     parser.add_argument('--run-walk-rate-answer', type=Path, required=True)
     parser.add_argument('--pre-pivot-answer', type=Path, required=True)
@@ -379,7 +390,8 @@ def main(argv=None):
     try:
         payload = character_animation_family_payload(arguments.verification_folder, arguments.answer_folder,
                                                      {WAIT_SELECTION_ANSWER: arguments.wait_selection_answer,
-                                                      WAIT_TYPE_CHANGE_ANSWER: arguments.wait_type_change_answer},
+                                                      WAIT_TYPE_CHANGE_ANSWER: arguments.wait_type_change_answer,
+                                                      SIT_DEATH_ANSWER: arguments.sit_death_answer},
                                                      {ATTACK_RATE_ANSWER: arguments.attack_rate_answer,
                                                       RUN_WALK_RATE_ANSWER: arguments.run_walk_rate_answer},
                                                      arguments.pre_pivot_answer,

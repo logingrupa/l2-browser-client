@@ -16,6 +16,14 @@ const locomotionReferences = [...servedMFighterRunAndWaitReferences, ...servedMF
 const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocument([...locomotionReferences, ...servedMFighterHandWaitPoseReferences]));
 const packageWithoutWaitPoseFamily = (key: string) => packageWithAnimationFamilies(animationFamiliesDocument([...locomotionReferences,
   ...servedMFighterHandWaitPoseReferences.filter(reference => reference.key !== key)]));
+const rangeGolemSitDeathReferences = [
+  { key: "SitDeathAnimName[0]", line: 1, reference: "deathother", selectionPath: "base-class-direct-getter", status: "exact", matchingExportedClips: [{ name: "deathother" }] },
+  { key: "SitDeathWaitAnimName[0]", line: 2, reference: "deathotherwait", selectionPath: "base-class-direct-getter", status: "exact",
+    matchingExportedClips: [{ name: "deathotherwait" }] },
+];
+const servedSitDeathPackage = packageWithAnimationFamilies(animationFamiliesDocument([...locomotionReferences, ...servedMFighterHandWaitPoseReferences,
+  ...rangeGolemSitDeathReferences]));
+const rw3SitDeathCitation = "rea-deliveries/20261229-sit-death-rw3 q1.json f388d0c2 RW3-1 range_golem getter matrix";
 const everyClipLoaded = () => true;
 const sourceRate = 1;
 const secondsPastFirstFrame = .1;
@@ -230,9 +238,44 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     expect(locomotion.tickStationary(tickPastFirstFrame("DeathWait_MFighter"))).toEqual(transition(waitPoseRw2.revive));
     expect(locomotion.tickStationary(tick(waitPoseRw2.revive.clip, true))).toEqual(playWaiting(waitPoseRw2.sitWait));
     expect(locomotion.inspection().source).toContain("GetCurWaitAnimName 0x10617200 checks bDead first");
-    expect(locomotion.inspection().namedGaps.find(gap => gap.name === "pawn-sit-death-anim-npc-unported")?.detail)
-      .toContain("Only range_golem (LineageMonster.int) has these rows and no player body does");
+    expect(locomotion.inspection().source).toContain("only range_golem (LineageMonster.int) serves, and Death[w] and DeathWait[w] otherwise");
+    expect(gapNames(locomotion)).not.toContain("pawn-sit-death-anim-npc-unported");
     expect(gapNames(locomotion)).not.toContain("pawn-death-while-sitting-untraced");
+  });
+
+  it(`dies sitting on SitDeathAnimName[w], then waits on SitDeathWaitAnimName[w] with WaitType 0, as range_golem does (${rw3SitDeathCitation})`, () => {
+    const locomotion = locomotionWith(servedSitDeathPackage);
+    locomotion.changeWaitType("sit");
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.sit));
+    settleAfterTransition(locomotion, waitPoseRw2.sit, waitPoseRw2.sitWait);
+    locomotion.die();
+    expect(locomotion.tickStationary(tick("SitWait_MFighter"))).toEqual(transition({ ...waitPoseRw2.die, clip: "deathother" }, waitPoseRw2.die.rate));
+    expect(locomotion.tickStationary(tick("deathother", true))).toEqual(playWaiting({ ...waitPoseRw2.deathWait, clip: "deathotherwait" }));
+    expect(locomotion.inspection().waitPose).toMatchObject({ waitType: 0, dead: true });
+    expect(locomotion.inspection().lastPlayed).toMatchObject({ waitTypeTransition: { key: "SitDeathAnimName[0]", clip: "deathother" },
+      playWaiting: { key: "SitDeathWaitAnimName[0]", clip: "deathotherwait" } });
+    locomotion.revive();
+    expect(locomotion.tickStationary(tickPastFirstFrame("deathotherwait"))).toEqual(transition(waitPoseRw2.revive));
+    expect(locomotion.tickStationary(tick(waitPoseRw2.revive.clip, true))).toEqual(playWaiting(waitPoseRw2.sitWait));
+  });
+
+  it(`dies standing on DeathAnimName[w] and DeathWaitAnimName[w] even when the pawn serves the sit death rows (${rw3SitDeathCitation})`, () => {
+    const locomotion = locomotionWith(servedSitDeathPackage);
+    locomotion.die();
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.die, waitPoseRw2.die.rate));
+    expect(locomotion.tickStationary(tick("Death_MFighter", true))).toEqual(playWaiting(waitPoseRw2.deathWait));
+    expect(locomotion.inspection().waitPose).toMatchObject({ waitType: 1, dead: true });
+  });
+
+  it("feigns death from sitting on SitDeathAnimName[w], read by GetDeathAnimName before OnChangeWaitType sets WaitType 2, then waits on DeathWait[w]", () => {
+    const locomotion = locomotionWith(servedSitDeathPackage);
+    locomotion.changeWaitType("sit");
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter"))).toEqual(transition(waitPoseRw2.sit));
+    settleAfterTransition(locomotion, waitPoseRw2.sit, waitPoseRw2.sitWait);
+    locomotion.changeWaitType("fake-death");
+    expect(locomotion.tickStationary(tick("SitWait_MFighter"))).toEqual(transition({ ...waitPoseRw2.fakeDeath, clip: "deathother" }));
+    expect(locomotion.tickStationary(tick("deathother", true))).toEqual(playWaiting(waitPoseRw2.fakeDeathWait));
+    expect(locomotion.inspection().waitPose).toMatchObject({ waitType: 2, dead: false });
   });
 
   it("answers the same wait type check of OnChangeWaitType 0x1049bbc0, which runs before StopMove and NActionStop", () => {

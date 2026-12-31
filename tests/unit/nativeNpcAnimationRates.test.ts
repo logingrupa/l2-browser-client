@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadNativeNpcProfiles } from "../../src/assets/native/loadNativeNpcProfiles";
-import { animationFamilyLocalizationAbsentReason, animationFamilySectionMissingReason } from "../../src/assets/native/nativeNpcAnimationFamilies";
+import { animationFamilyLocalizationAbsentReason, animationFamilySectionMissingReason } from "../../src/assets/native/npcAnimationFamilyGapNames";
 import { prePivotZeroAnswer } from "../../src/assets/native/nativePrePivotZeroSource";
 import { animationRateValueUnparsedReason, servedAnimationRateArrayNames } from "../../src/assets/native/nativeProfileAnimationRates";
 import { npcProfileManifest } from "../support/nativeCatalogIndexFixtures";

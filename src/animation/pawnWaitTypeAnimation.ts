@@ -1,6 +1,6 @@
 import type { NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
 import {
-  fakeDeathWaitType, refuseUnlistedLocomotionClip, selectCurrentWaitAnimation, selectWeaponTypeSequence, sittingWaitType, standingWaitAnimationReasonPrefix,
+  deathAnimationFieldAtWaitType, fakeDeathWaitType, refuseUnlistedLocomotionClip, selectCurrentWaitAnimation, selectWeaponTypeSequence, sittingWaitType, standingWaitAnimationReasonPrefix,
   standingWaitType,
   type PawnControllerWaitType, type PawnCurrentWaitInputs, type PawnLocomotionAnimationChoice,
 } from "../assets/native/pawnLocomotionAnimationSelection";
@@ -106,8 +106,10 @@ const pawnWaitTypeSource = `${onChangeWaitTypeHandler} (user, type, location) re
   + "UpdateMovementAnimType +0x710 and bUpdateMovementAnim +0x70c bit 0 from its last argument and clears both when the play fails; a standing pawn "
   + "with the gate set skips UpdateMovementAnimation. Pawn.AnimEnd on channel 0 calls PlayWaiting and clears both when the type is 1 or 2. An "
   + `accepted move sets WaitType 0, 2 or 4 back to 1 with no Stand clip (pose-sequence events 16 to 19; ${waitPoseAnswers}). GetCurWaitAnimName `
-  + "0x10617200 checks bDead first: DeathWait[w] when dead or at WaitType 2, SitWait[w] at WaitType 0; GetDeathAnimName 0x10614b70 gives a player "
-  + `Death[w] at every WaitType (${sitDeathRw3Answers} q1.json f388d0c2). CheckSameAnim 0x1062a250 sets bSameAnim while a player lies on `
+  + "0x10617200 checks bDead first: GetDeathWaitAnimName 0x10614c60 when dead or at WaitType 2, SitWait[w] at WaitType 0. GetDeathAnimName 0x10614b70 "
+  + "and GetDeathWaitAnimName give SitDeathAnimName (+0xe6c)[w] and SitDeathWaitAnimName (+0xe8c)[w] at WaitType 0 when the name is not None, which "
+  + "only range_golem (LineageMonster.int) serves, and Death[w] and DeathWait[w] otherwise, so a player dies sitting on Death[w] "
+  + `(${sitDeathRw3Answers} q1.json f388d0c2). CheckSameAnim 0x1062a250 sets bSameAnim while a player lies on `
   + "DeathWait past frame 0, dead or at WaitType 2, and UpdateMovementAnimation then returns at once, so a dead player neither turns nor runs "
   + "(q3.json 49298ae8). "
   + playWaitingAnimateStandingSource;
@@ -117,19 +119,22 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
   let updateMovementAnimType: PawnUpdateMovementAnimType = clearedUpdateMovementAnimType;
   let pending: PendingTransition | null = null, lastTrigger: PawnWaitTypeTrigger | null = null, stopMovePending = false;
   const unresolvedFamilyGaps = new Map<WaitTypeTransitionFamily, PawnLocomotionNamedGap>();
-  const queueTransition = (trigger: PawnWaitTypeTrigger, family: WaitTypeTransitionFamily, rate: PawnAnimationRate) => {
+  const queueTransition = (trigger: PawnWaitTypeTrigger, family: WaitTypeTransitionFamily, rate: PawnAnimationRate,
+    fieldAtWeaponType: (weaponType: number, families: NativeAnimationFamilyClips) => string = () => family) => {
     const choice = selectWeaponTypeSequence(options.weaponType(), options.families(), standingWaitAnimationReasonPrefix, (current, families) =>
-      pawnPlayAnimSequenceOfKey(families, `${family}[${current}]`, standingWaitAnimationReasonPrefix));
+      pawnPlayAnimSequenceOfKey(families, `${fieldAtWeaponType(current, families)}[${current}]`, standingWaitAnimationReasonPrefix));
     pending = { trigger, family, choice, rate };
     lastTrigger = trigger;
   };
+  const deathFieldAtCurrentWaitType = (weaponType: number, families: NativeAnimationFamilyClips) =>
+    deathAnimationFieldAtWaitType(families, weaponType, waitType);
   const changeWaitTypeHandlers: Readonly<Record<PawnWaitType, () => void>> = {
     sit: () => { queueTransition("sit", "SitAnimName", sitAndStandAnimationRate); waitType = sittingWaitType; },
     stand: () => {
       if (waitType === fakeDeathWaitType) return;
       queueTransition("stand", "StandAnimName", sitAndStandAnimationRate); waitType = standingWaitType;
     },
-    "fake-death": () => { queueTransition("fake-death", "DeathAnimName", options.poseTransitionRate()); waitType = fakeDeathWaitType; },
+    "fake-death": () => { queueTransition("fake-death", "DeathAnimName", options.poseTransitionRate(), deathFieldAtCurrentWaitType); waitType = fakeDeathWaitType; },
     "fake-death-end": () => { queueTransition("fake-death-end", "DeathStandAnimName", options.poseTransitionRate()); waitType = standingWaitType; },
   };
   return {
@@ -139,7 +144,7 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
       stopMovePending = true;
       return "handled";
     },
-    die() { dead = true; stopMovePending = true; queueTransition("die", "DeathAnimName", deathAnimationRate); },
+    die() { dead = true; stopMovePending = true; queueTransition("die", "DeathAnimName", deathAnimationRate, deathFieldAtCurrentWaitType); },
     revive() { dead = false; queueTransition("revive", "DeathStandAnimName", options.poseTransitionRate()); },
     acceptMove() { waitType = standingWaitType; },
     isDead: () => dead,

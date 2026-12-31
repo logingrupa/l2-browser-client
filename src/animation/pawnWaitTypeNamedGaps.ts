@@ -18,12 +18,6 @@ const waitPoseWeaponVariantsUncapturedGap: PawnLocomotionNamedGap = { name: "paw
 
 export const sitDeathRw3Answers = "rea-deliveries/20261229-sit-death-rw3 (manifest 5184585a, Engine.dll 4dd2f63c)";
 
-const sitDeathAnimNpcUnportedGap: PawnLocomotionNamedGap = { name: "pawn-sit-death-anim-npc-unported", detail: "GetDeathAnimName 0x10614b70 "
-  + "returns SitDeathAnimName (+0xe6c)[w] at WaitType 0 when the pawn has one, and GetDeathWaitAnimName 0x10614c60 returns SitDeathWaitAnimName "
-  + "(+0xe8c)[w] the same way; GetCurWaitAnimName 0x10617200 checks bDead before WaitType. Only range_golem (LineageMonster.int) has these rows and "
-  + "no player body does, so a player that dies sitting plays Death[w], then DeathWait[w], and keeps WaitType 0; the NPC rows are not ported "
-  + `(${sitDeathRw3Answers} q1.json f388d0c2).` };
-
 const dieAbnormalAppendixAndWyvernUnportedGap: PawnLocomotionNamedGap = { name: "pawn-die-abnormal-appendix-and-wyvern-unported",
   detail: "OnDie 0x10490b50 also calls DeleteAllAbnormalState 0x10313250 (the abnormal state objects +0x165c, AbnormalVisualEffectLifeTime +0x17d8 "
     + "to 0) and DeleteAllAppendixEffect 0x10305af1 (the appendix effects +0x1694, AppendixEffectType +0x17dc to 0), and a rider whose RidePawn +0x718 "
@@ -76,8 +70,8 @@ const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wai
   + "0x10496521 write WaitType and only NpcInfo writes bDead (0x10495492); no entity field carries them yet, so every pawn spawns standing (WaitType "
   + "1) and alive, also after a CharInfo resend." };
 
-export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, sitDeathAnimNpcUnportedGap,
-  updateMovementAnimTypeTwoUnportedGap, waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap, localPlayerStopMoveExtrasUnportedGap,
+export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, updateMovementAnimTypeTwoUnportedGap,
+  waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap, localPlayerStopMoveExtrasUnportedGap,
   nActionStopSkillCastUnportedGap, remotePawnWaitTypeLocationSnapUnportedGap, movingWithoutMoveRecordGap, sameAnimExceptionsUnportedGap,
   teleportWaitTypeWriteUntracedGap, spawnWaitTypeUnservedGap];
 
