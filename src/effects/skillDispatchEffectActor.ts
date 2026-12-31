@@ -187,7 +187,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
     if (playback !== null) placeActorRoot(playback.root, pose);
   };
   const followTrail = () => {
-    if (spawn.trailPose === null) return;
+    if (spawn.trailPose === null || trailOwnerLost) return;
     const ownerPose = spawn.trailPose();
     if (ownerPose === null) { trailOwnerLost = true; return; }
     pose = ownerPose;
