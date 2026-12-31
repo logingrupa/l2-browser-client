@@ -10,6 +10,10 @@ let dom: MiniDom;
 const interfaces: WorldInterface[] = [];
 let registry: { localPlayer: null; selectedEntity: null; selectedEntityId: string | null; count: number; localPlayerPosition: { x: number; y: number; z: number } | null };
 
+function localPlayerAttackOf(targetId: string): WorldEvent {
+  return { type: "attack", attackerId: "local-player", targetId, flags: 0, soulshot: false };
+}
+
 function create(storage: Parameters<typeof memoryStorage>[0] | "throwing" = {}) {
   const app = dom.document.createElement("main"), canvas = dom.document.createElement("canvas");
   app.append(canvas); dom.document.body.append(app);
@@ -119,12 +123,13 @@ describe("WorldInterface HUD and developer sheet", () => {
   });
 
   it("sends the HUD attack as the attack command on the selected entity and names a missing selection instead", () => {
-    const { ui, root, dispatch } = create();
+    const { ui, root, dispatch, emit } = create();
     const status = root.querySelector('[data-testid="world-status"]')!;
     root.querySelector('[data-action="attack"]')!.click();
     expect(dispatch).not.toHaveBeenCalled();
     expect(status.textContent).toBe("No selected target: tap or click an entity first.");
     registry.selectedEntityId = "npc-20001-1";
+    dispatch.mockImplementation(() => emit(localPlayerAttackOf("npc-20001-1")));
     root.querySelector('[data-action="attack"]')!.click();
     ui.attackSelectedTarget();
     expect(dispatch.mock.calls).toEqual([[{ type: "attack", targetId: "npc-20001-1", flags: 0, soulshot: false }],
@@ -132,23 +137,41 @@ describe("WorldInterface HUD and developer sheet", () => {
     expect(status.textContent).toBe("Attack demonstration");
   });
 
-  it("names the adapter's attack refusal instead of claiming an attack, ignoring other commands' refusals", () => {
-    const { ui, root, dispatch, emit, listeners } = create();
+  it("names the adapter's attack refusal instead of claiming an attack, ignoring other commands' refusals and other attackers' attacks", () => {
+    const { ui, root, dispatch, emit } = create();
     const status = root.querySelector('[data-testid="world-status"]')!;
     registry.selectedEntityId = "npc-20001-1";
     dispatch.mockImplementationOnce(() => emit({ type: "command-rejected", commandType: "attack", reason: attackTargetDeadReason }));
     ui.attackSelectedTarget();
     expect(status.textContent).toBe(`Attack refused: ${attackTargetDeadReason}`);
-    dispatch.mockImplementationOnce(() => emit({ type: "command-rejected", commandType: "cast-skill", reason: "cast-skill-unknown" }));
+    dispatch.mockImplementationOnce(() => {
+      emit({ type: "command-rejected", commandType: "cast-skill", reason: "cast-skill-unknown" });
+      emit({ type: "attack", attackerId: "npc-20001-1", targetId: "local-player", flags: 0, soulshot: false });
+      emit(localPlayerAttackOf("npc-20001-1"));
+    });
     ui.attackSelectedTarget();
     expect(status.textContent).toBe("Attack demonstration");
+  });
+
+  it("shows the HUD attack outcome when the adapter delivers it after a cast queued before it, and stops following outcomes once disposed", () => {
+    const { ui, root, emit, listeners } = create();
+    const status = root.querySelector('[data-testid="world-status"]')!;
+    registry.selectedEntityId = "npc-20001-1";
+    ui.attackSelectedTarget();
+    expect(status.textContent).not.toContain("Attack");
+    emit({ type: "command-rejected", commandType: "attack", reason: attackTargetDeadReason });
+    expect(status.textContent).toBe(`Attack refused: ${attackTargetDeadReason}`);
+    emit(localPlayerAttackOf("npc-20001-1"));
+    expect(status.textContent).toBe(`Attack refused: ${attackTargetDeadReason}`);
+    ui.dispose();
     expect(listeners.size).toBe(0);
   });
 
   it("clears transient action statuses after a few seconds or once the player moves", () => {
-    const { ui, root } = create();
+    const { ui, root, dispatch, emit } = create();
     const status = root.querySelector('[data-testid="world-status"]')!;
     registry.selectedEntityId = "npc-20001-1";
+    dispatch.mockImplementationOnce(() => emit(localPlayerAttackOf("npc-20001-1")));
     root.querySelector('[data-action="attack"]')!.click();
     expect(status.textContent).toBe("Attack demonstration");
     ui.update(3.9, 60);

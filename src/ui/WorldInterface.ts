@@ -1,7 +1,7 @@
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
-import { unflaggedAttackCommand } from "../world/sandboxCommands";
-import type { WorldCommand } from "../world/worldTypes";
+import { attackerIdOfCommand, unflaggedAttackCommand } from "../world/sandboxCommands";
+import type { WorldCommand, WorldEvent } from "../world/worldTypes";
 import { worldStyles } from "./worldStyles";
 import { noSelectedTargetText } from "./devSheet/attackRecordInputs";
 import { DevSheet } from "./devSheet/DevSheet";
@@ -41,10 +41,13 @@ export class WorldInterface {
   private soundUnlock: (() => unknown) | null = null;
   private gait: (() => string | null | undefined) | null = null;
   private readonly resizeObserver: ResizeObserver | null;
+  private readonly hudAttackersAwaitingOutcome: string[] = [];
+  private readonly stopFollowingHudAttackOutcomes: () => void;
 
   constructor(private readonly adapter: GameWorldAdapter, private readonly getRegistry: () => EntityRegistry, private readonly canvas: HTMLCanvasElement,
     private readonly environment: { location: string; coordinateUnit: string },
     options: WorldInterfaceOptions = {}) {
+    this.stopFollowingHudAttackOutcomes = adapter.subscribe(event => this.showHudAttackOutcome(event));
     this.stylesheet.textContent = worldStyles;
     document.head.append(this.stylesheet);
     this.root.className = "world-interface";
@@ -155,13 +158,18 @@ export class WorldInterface {
   attackSelectedTarget(): void {
     const targetId = this.getRegistry().selectedEntityId;
     if (targetId === null) { this.showStatus(noSelectedTargetText, { transient: true }); return; }
-    const rejectionReasons: string[] = [];
-    const unsubscribe = this.adapter.subscribe(event => {
-      if (event.type === "command-rejected" && event.commandType === "attack") rejectionReasons.push(event.reason);
-    });
-    try { this.adapter.dispatch(unflaggedAttackCommand(targetId)); } finally { unsubscribe(); }
-    const rejectionReason = rejectionReasons[0];
-    this.showStatus(rejectionReason === undefined ? "Attack demonstration" : `Attack refused: ${rejectionReason}`, { transient: true });
+    const hudAttack = unflaggedAttackCommand(targetId);
+    this.hudAttackersAwaitingOutcome.push(attackerIdOfCommand(hudAttack));
+    this.adapter.dispatch(hudAttack);
+  }
+
+  private showHudAttackOutcome(event: WorldEvent): void {
+    const awaitingAttackerId = this.hudAttackersAwaitingOutcome[0];
+    if (awaitingAttackerId === undefined) return;
+    const refusal = event.type === "command-rejected" && event.commandType === "attack" ? event.reason : null;
+    if (refusal === null && !(event.type === "attack" && event.attackerId === awaitingAttackerId)) return;
+    this.hudAttackersAwaitingOutcome.shift();
+    this.showStatus(refusal === null ? "Attack demonstration" : `Attack refused: ${refusal}`, { transient: true });
   }
 
   showStatus(message: string, options: StatusOptions = {}): void {
@@ -261,6 +269,7 @@ export class WorldInterface {
   }
 
   dispose(): void {
+    this.stopFollowingHudAttackOutcomes();
     this.events.abort(); this.resizeObserver?.disconnect();
     this.sheet.dispose(); this.root.remove(); this.labels.remove(); this.stylesheet.remove();
   }
