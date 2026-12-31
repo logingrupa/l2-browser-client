@@ -192,7 +192,7 @@ export class NativeActor {
   update(deltaSeconds: number): void {
     const playback = this.base.playback;
     if (this.disposed || playback === undefined) return;
-    playback.advance(playback.advanceTween(deltaSeconds), this.currentPacing.rate);
+    playback.advance(deltaSeconds, this.currentPacing.rate);
     const clip = this.currentClip!, durationSeconds = playback.durationSeconds, looping = playback.looping;
     this.updateSerial += 1;
     this.firedNotifiesOfLastUpdate = playback.firedNotifiesOfLastAdvance.map(fired => ({ clip, eventOrdinal: fired.eventOrdinal,

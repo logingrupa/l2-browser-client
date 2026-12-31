@@ -163,7 +163,7 @@ describe("native UE2 animation playback", () => {
     expect(playback.loopCount).toBe(0); expect(playback.completed).toBe(true); expect(playback.playing).toBe(false);
     expect(target.position.y).toBe(.1);
     playback.play(); playback.advance(1); expect(target.position.y).toBe(.1);
-    playback.restart(); expect(playback.completed).toBe(false); expect(playback.playing).toBe(true); expect(target.position.y).toBe(1);
+    playback.seek(0); playback.play(); expect(playback.completed).toBe(false); expect(playback.playing).toBe(true); expect(target.position.y).toBe(1);
     playback.advance(1.5); expect(target.position.y).toBeCloseTo(.55);
     playback.pause(); playback.seek(3); expect(target.position.y).toBe(.1); expect(playback.playing).toBe(false);
     target.position.y = 99;

@@ -79,8 +79,7 @@ describe("skill cast schedule of one slice", () => {
       "skill-cast-magic-type-10-code-only:hit-offset-0.4-unmeasured",
       "skill-anim-last-slice-override-table-unserved:MobSkillAnimgrp.dat",
       "skill-cast-slice-zero-plays-before-the-first-tick-animation-update:MagicProcess-ActiveTime-0-PlayAnim-after-UpdateAnimation:RW-17-row-6-ms-2",
-      "one-shot-anim-end-leftover-time-unported:RW-17b-q5-the-clip-AnimEnd-starts-gets-the-time-left-after-the-last-position",
-      "one-frame-clip-start-unported:PlayAnim-N-1-starts-at-minus-1-with-last-position-0-read-in-code-only:RW-19-q2"]);
+      "one-shot-anim-end-leftover-time-unported:RW-17b-q5-the-clip-AnimEnd-starts-gets-the-time-left-after-the-last-position"]);
   });
 
   it("plays a MagicType 13 slice without a flexible slice at PlayAnim rate 1.0 and keeps ShotTime and AniDues on the MagicSpeed divisor of the untraced flexIndex<0 path", () => {

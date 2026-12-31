@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { runUpdateAnimationRounds, type NativeClipNotify, type UpdateAnimationChannel } from "../../src/assets/package/nativeUpdateAnimationRounds";
 import { nativeChannelRate, nativeLastPosition, tweenZeroStartPosition } from "../../src/assets/package/nativeClipPlayback";
+import { expectSameFloat32 } from "./support/float32Bits";
 
 const rw19ManifestSha256 = "02513dd246a22170";
 
@@ -39,7 +40,6 @@ function hitListRoleOfObject(object: string): NativeClipNotify["hitListRole"] {
   return object.startsWith("AnimNotify_BoneScale") ? "bone-scale" : "other";
 }
 
-const float32Bits = (value: number) => new Uint32Array(new Float32Array([value]).buffer)[0];
 
 describe("UpdateAnimation rounds replayed against every update of the 25 RW-19 notify-edge-steps.json cases (rea-deliveries/20261231-notify-edges-rw19, manifest 02513dd2)", () => {
   it("holds 25 cases and 1422 updates", () => {
@@ -50,14 +50,14 @@ describe("UpdateAnimation rounds replayed against every update of the 25 RW-19 n
   it.each(edgeCases.map(edgeCase => [edgeCase.case, edgeCase] as const))("matches the start, every round, hit list, fired notify, AnimEnd and position bit of %s", (_label, edgeCase) => {
     const durationSeconds = edgeCase.frames / edgeCase.clipRate, looping = edgeCase.loop === 1;
     expect(nativeChannelRate(edgeCase.playRate, durationSeconds)).toBe(edgeCase.start.channelRate);
-    expect(nativeLastPosition({ durationSeconds, frameCount: edgeCase.frames })).toBe(edgeCase.start.last14);
+    expect(nativeLastPosition({ frameCount: edgeCase.frames })).toBe(edgeCase.start.last14);
     expect(tweenZeroStartPosition(looping ? "loop" : "once")).toBe(edgeCase.start.position);
-    const clip = { channelRate: edgeCase.start.channelRate, lastPosition: edgeCase.start.last14, looping,
+    const clip = { channelRate: edgeCase.start.channelRate, tweenRate: 0, lastPosition: edgeCase.start.last14, looping,
       notifies: edgeCase.notifies.map(notify => ({ normalizedTime: notify.time, hitListRole: hitListRoleOfObject(notify.object), eventOrdinal: notify.index })) };
     let channel: UpdateAnimationChannel = { position: edgeCase.start.position, completedLoops: 0 };
     for (const update of edgeCase.updates) {
       if (edgeCase.positionWrittenByFixture?.[0] === update.update) channel = { ...channel, position: update.previousPosition };
-      expect(float32Bits(channel.position), `${edgeCase.case} update ${update.update} start`).toBe(float32Bits(update.previousPosition));
+      expectSameFloat32(channel.position, update.previousPosition, `${edgeCase.case} update ${update.update} start`);
       const outcome = runUpdateAnimationRounds(channel, clip, edgeCase.dt);
       expect(outcome.rounds.map(round => [round.previousPosition, round.storedPosition, round.hitList]), `${edgeCase.case} update ${update.update} rounds`)
         .toEqual(update.rounds.map(round => [round.previous, round.new, round.hitList.map(notify => notify.index)]));
@@ -65,10 +65,10 @@ describe("UpdateAnimation rounds replayed against every update of the 25 RW-19 n
         .toEqual(update.rounds.map(round => round.wrapSecondsCarried ?? null));
       expect(outcome.fired.map(fired => [fired.eventOrdinal, fired.normalizedTime]), `${edgeCase.case} update ${update.update} fired`)
         .toEqual(update.fired.map(fired => [fired.index, fired.positionWhenFired]));
-      expect(outcome.reachedLastPosition, `${edgeCase.case} update ${update.update} AnimEnd`).toBe(update.animEnd);
+      expect(outcome.animEnd, `${edgeCase.case} update ${update.update} AnimEnd`).toBe(update.animEnd);
       const positionAtTheEnd = update.animEnd ? update.positionInAnimEnd! : update.positionAfter;
-      expect(float32Bits(outcome.position), `${edgeCase.case} update ${update.update} position`).toBe(float32Bits(positionAtTheEnd));
-      if (outcome.reachedLastPosition) break;
+      expectSameFloat32(outcome.position, positionAtTheEnd, `${edgeCase.case} update ${update.update} position`);
+      if (outcome.animEnd) break;
       channel = outcome;
     }
   });

@@ -22,11 +22,6 @@ const frameSeconds = 1 / 60;
 const servedPlayedClips: readonly ActorClip[] = [...servedMMagicCastClips(), servedSpecialAttackClip()];
 const nativeRoundsSource = "UpdateAnimation 0x106ba890 rounds (rea-deliveries/20261231-notify-edges-rw19, manifest 02513dd2)";
 
-interface PlayingSliceClip {
-  readonly stepper: NativeClipClockStepper;
-  tweenSeconds: number;
-}
-
 function scheduledPowerStrike(clip = servedSpecialAttackClip(), magicType = servedPowerStrikeMagicType,
   hitTimeSeconds = servedPowerStrikeHitTimeMilliseconds / 1000): SkillCastSchedule {
   return scheduledSkillCastOrThrow({ slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip }], flexibleSlice: null }, hitTimeSeconds, magicType);
@@ -37,17 +32,11 @@ function scheduledIceBolt(zeroedSlice: number | null = null): SkillCastSchedule 
     castSpeedRateOfCaseRow1177CastSpeed1);
 }
 
-function playingSliceClip(schedule: SkillCastSchedule, slice: number, playedClips: readonly ActorClip[]): PlayingSliceClip | null {
+function playingSliceClip(schedule: SkillCastSchedule, slice: number, playedClips: readonly ActorClip[]): NativeClipClockStepper | null {
   const scheduledSlice = schedule.slices[slice]!;
   if (scheduledSlice.clip === null) return null;
   const served = playedClips.find(clip => clip.name === scheduledSlice.clip)!;
-  return { stepper: castClipClockStepperOf(served, scheduledSlice.loop ? "loop" : "once", scheduledSlice.tweenSeconds), tweenSeconds: scheduledSlice.tweenSeconds };
-}
-
-function advancePlayingClip(playing: PlayingSliceClip, schedule: SkillCastSchedule, stepSeconds: number): NativeActorClock {
-  const tweenSpentSeconds = Math.min(playing.tweenSeconds, stepSeconds);
-  playing.tweenSeconds -= tweenSpentSeconds;
-  return playing.stepper.advance(stepSeconds - tweenSpentSeconds, schedule.playRate);
+  return castClipClockStepperOf(served, scheduledSlice.loop ? "loop" : "once", scheduledSlice.tweenSeconds);
 }
 
 function runFrames(schedule: SkillCastSchedule, hasTarget: boolean, stepSeconds = frameSeconds, magicType = servedPowerStrikeMagicType,
@@ -55,7 +44,7 @@ function runFrames(schedule: SkillCastSchedule, hasTarget: boolean, stepSeconds 
   const runner = startSkillCastStages(schedule, hasTarget, magicType), frames: { clock: NativeActorClock | null; fresh: readonly SkillCastStageTransition[] }[] = [];
   let playing = playingSliceClip(schedule, 0, playedClips), clock: NativeActorClock | null = null;
   for (let frame = 1; !runner.ended && frame < 600; frame += 1) {
-    if (playing !== null) clock = advancePlayingClip(playing, schedule, stepSeconds);
+    if (playing !== null) clock = playing.advance(stepSeconds, schedule.playRate);
     const fresh = runner.observe(clock, stepSeconds);
     frames.push({ clock, fresh });
     for (const transition of fresh) if (transition.kind === "slice") { playing = playingSliceClip(schedule, transition.slice, playedClips); clock = null; }
@@ -67,7 +56,7 @@ const servedSpecialAttackClipFrames = servedAttackShot167Record.sourceFrames;
 const loopClipFrames = 46;
 
 function nativeUpdatesOfClip(clip: ActorClip, frameCount: number, looping: boolean, playRate: number, startPosition = 0) {
-  const roundsClip = { channelRate: nativeChannelRate(playRate, clip.durationSeconds), lastPosition: nativeLastPosition({ durationSeconds: clip.durationSeconds, frameCount }),
+  const roundsClip = { channelRate: nativeChannelRate(playRate, clip.durationSeconds), tweenRate: 0, lastPosition: nativeLastPosition({ frameCount }),
     looping, notifies: nativeClipNotifiesOfClip(clip.events, clip.name) };
   let channel: UpdateAnimationChannel = { position: startPosition, completedLoops: 0 };
   return (deltaSeconds: number) => {
@@ -130,8 +119,9 @@ describe("skill cast stage runner of one slice", () => {
     let clipUpdates = 0;
     for (let frame = 0; frame < 40 && !runner.transitions.some(transition => transition.kind === "shot"); frame += 1) {
       const stepSeconds = Math.min(cappedStepSeconds, runner.castSecondsUntilNextShot);
-      if (stepSeconds > playing.tweenSeconds) clipUpdates += 1;
-      runner.observe(advancePlayingClip(playing, schedule, stepSeconds), stepSeconds);
+      const clock = playing.advance(stepSeconds, schedule.playRate);
+      if (clock.elapsedSeconds > 0) clipUpdates += 1;
+      runner.observe(clock, stepSeconds);
     }
     const shot = runner.transitions.find(transition => transition.kind === "shot");
     expect(shot).toMatchObject({ kind: "shot", pending: 2, notifyClipSeconds: notifySeconds });
