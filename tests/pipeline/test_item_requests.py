@@ -9,13 +9,14 @@ from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_unit_inventory import conversion_unit_key
 from actors.item_conversion import ItemSources, conversion_units, grouped_item_entries
 from actors.item_requests import (ARMOR_COLUMN_MAP_SOURCE, ARMOR_MESH_TYPE_FIELD, TEXTURE_LIST_INDEX_SLOT_LIMITATION, ItemRequestError,
-                                  armor_column_mesh_type_and_matrix,
-                                  build_armor_unit_requests, build_weapon_unit_request, item_gap_rows, item_model_record_id, ungrouped_item_reason)
-from actors.item_unit_inventory import armor_column_selection, weapon_selection
+                                  armor_column_mesh_type_and_matrix, build_armor_unit_requests, build_weapon_unit_request, item_gap_rows,
+                                  item_model_record_id, ungrouped_item_reason)
+from actors.item_unit_inventory import ARROW_ETCITEM_IDS, mesh_texture_compound_selection, weapon_selection
 
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 SYNTHETIC_WEAPONGRP_SHA256 = 'e' * 64
 SYNTHETIC_ARMORGRP_SHA256 = 'f' * 64
+SYNTHETIC_ETCITEMGRP_SHA256 = 'b' * 64
 EQUIPMENT_RECIPE_PATH = ROOT / 'recipes' / 'native-equipment.json'
 SWORD_MESH, SWORD_TEXTURE = 'LineageWeapons.small_sword_m00_wp', 'LineageWeaponsTex.small_sword_t00_wp'
 ARMOR_COLUMNS = ('m_HumnFigh', 'm_HumnFigh_add', 'f_HumnFigh', 'f_HumnFigh_add', 'm_DarkElf', 'm_DarkElf_add', 'f_DarkElf', 'f_DarkElf_add',
@@ -23,6 +24,14 @@ ARMOR_COLUMNS = ('m_HumnFigh', 'm_HumnFigh_add', 'f_HumnFigh', 'f_HumnFigh_add',
                  'f_HumnMyst', 'f_HumnMyst_add', 'm_OrcFigh', 'm_OrcFigh_add', 'f_OrcFigh', 'f_OrcFigh_add', 'm_OrcMage', 'm_OrcMage_add',
                  'f_OrcMage', 'f_OrcMage_add', 'Unknown_MT', 'NPC', 'AAC')
 EQ2_STATIC_FIXTURE = 'rea-in/20261227-equipment-eq2/eq2-static.jsonl e22191591d2c'
+ARROW_MESH_AND_TEXTURE_BY_ITEM_ID = {
+    17: ('LineageWeapons.wooden_arrow_m00_et', 'LineageWeaponsTex.wooden_arrow_t00_et'),
+    1341: ('LineageWeapons.wooden_arrow_m00_et', 'LineageWeaponsTex.bone_arrow_t00_et'),
+    1342: ('LineageWeapons.fine_steel_arrow_m00_et', 'LineageWeaponsTex.fine_steel_arrow_t00_et'),
+    1343: ('LineageWeapons.fine_steel_arrow_m00_et', 'LineageWeaponsTex.silver_arrow_t00_et'),
+    1344: ('LineageWeapons.fine_steel_arrow_m00_et', 'LineageWeaponsTex.mithril_arrow_t00_et'),
+    1345: ('LineageWeapons.shining_arrow_m00_et', 'LineageWeaponsTex.shining_arrow_t00_et'),
+}
 TABLE_IDENTITIES = {table: {'path': f'system/{table}.dat', 'sha256': character * 64}
                     for table, character in (('weapongrp', 'e'), ('armorgrp', 'f'), ('itemname-e', 'a'), ('etcitemgrp', 'b'))}
 
@@ -57,9 +66,26 @@ def synthetic_armorgrp(rows):
     return {'source': 'system/armorgrp.dat', 'sourceSha256': SYNTHETIC_ARMORGRP_SHA256, 'data': {'item': rows}}
 
 
-def item_sources(weapon_rows, armor_rows, itemname_ids=(), etcitem_ids=()):
-    return ItemSources(synthetic_weapongrp(weapon_rows), synthetic_armorgrp(armor_rows), list(ARMOR_COLUMNS), list(itemname_ids),
-                       frozenset(etcitem_ids), TABLE_IDENTITIES)
+def synthetic_etcitem_row(object_id, meshes, textures):
+    return {'object_id': object_id, 'etcitem_type': 2, 'mesh_tex_pair': armor_column(meshes, textures)}
+
+
+def synthetic_etcitemgrp(rows):
+    return {'source': 'system/etcitemgrp.dat', 'sourceSha256': SYNTHETIC_ETCITEMGRP_SHA256, 'data': {'item': rows}}
+
+
+SYNTHETIC_UNPINNED_ETCITEM_ROW = synthetic_etcitem_row(57, (), ())
+ARROW_ETCITEM_ROWS = (SYNTHETIC_UNPINNED_ETCITEM_ROW, *(synthetic_etcitem_row(item_id, (mesh,), (texture,))
+                                                       for item_id, (mesh, texture) in ARROW_MESH_AND_TEXTURE_BY_ITEM_ID.items()))
+
+
+def arrow_census_selections(etcitem_rows=ARROW_ETCITEM_ROWS):
+    return [('etcitem-mesh', mesh_texture_compound_selection(row, 'mesh_tex_pair')) for row in etcitem_rows if row['object_id'] in ARROW_ETCITEM_IDS]
+
+
+def item_sources(weapon_rows, armor_rows, itemname_ids=(), etcitem_rows=ARROW_ETCITEM_ROWS):
+    return ItemSources(synthetic_weapongrp(weapon_rows), synthetic_armorgrp(armor_rows), list(ARMOR_COLUMNS), synthetic_etcitemgrp(list(etcitem_rows)),
+                       list(itemname_ids), frozenset(row['object_id'] for row in etcitem_rows), TABLE_IDENTITIES)
 
 
 def convertible_census_units(*selections_by_kind):
@@ -108,7 +134,7 @@ class ArmorUnitRequestTests(unittest.TestCase):
             'table': 'armorgrp', 'sourceSha256': SYNTHETIC_ARMORGRP_SHA256,
             'meshPath': ['item', 0, 'm_DarkElf', 'var_0_', 'for_mtx_size_1_', 0, 'mtx_mesh_'],
             'texturePath': ['item', 0, 'm_DarkElf', 'var_0_', 'for_mtx_size_2_', 0, 'mtx_text_']})
-        self.assertEqual(entries[0]['unitKey'], conversion_unit_key('armor-mesh', armor_column_selection(row, 'm_HumnFigh')))
+        self.assertEqual(entries[0]['unitKey'], conversion_unit_key('armor-mesh', mesh_texture_compound_selection(row, 'm_HumnFigh')))
 
     def test_two_meshes_in_a_column_are_a_pairing_gap_instead_of_a_chosen_pairing(self):
         row = synthetic_armor_row(26, {'m_HumnFigh': (('Fighter.A_l', 'Fighter.A_g'), ('MFighter.A_t_l', 'MFighter.A_t_g'))})
@@ -214,7 +240,7 @@ class ItemEdgeTests(unittest.TestCase):
         sources = item_sources(weapons, [armor])
         census = convertible_census_units(*[(entry['unitKind'], selection) for entry, selection in (
             (build_weapon_unit_request(sources.weapongrp, index), weapon_selection(row)) for index, row in enumerate(weapons))],
-            *[('armor-mesh', armor_column_selection(armor, column)) for column in ('m_HumnFigh', 'm_DarkElf')])
+            *[('armor-mesh', mesh_texture_compound_selection(armor, column)) for column in ('m_HumnFigh', 'm_DarkElf')])
         units = conversion_units(grouped_item_entries(sources), census)
         self.assertEqual([(unit['firstItemId'], unit['entries'][0]['raceColumnOrdinal']) for unit in units], [(1, None), (22, 0), (22, 4), (30, None)])
         first = json.dumps([unit['request'] for unit in units], sort_keys=True)

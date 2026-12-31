@@ -14,6 +14,14 @@ SYNTHETIC_MESH = 'SyntheticMonsters.synthetic_m00'
 SYNTHETIC_FIRST_TEXTURE = 'SyntheticMonstersTex.synthetic_t00'
 SYNTHETIC_SECOND_TEXTURE = 'SyntheticMonstersTex.synthetic_t01'
 SYNTHETIC_ARMOR_COLUMNS = ['m_SyntheticRace', 'f_SyntheticRace', 'Synthetic_NPC']
+SYNTHETIC_ARROW_MESH_AND_TEXTURE_BY_ITEM_ID = {
+    17: ('SyntheticMonsters.wooden_arrow_m00', 'SyntheticMonstersTex.wooden_arrow_t00'),
+    1341: ('SyntheticMonsters.wooden_arrow_m00', 'SyntheticMonstersTex.bone_arrow_t00'),
+    1342: ('SyntheticMonsters.fine_steel_arrow_m00', 'SyntheticMonstersTex.fine_steel_arrow_t00'),
+    1343: ('SyntheticMonsters.fine_steel_arrow_m00', 'SyntheticMonstersTex.silver_arrow_t00'),
+    1344: ('SyntheticMonsters.fine_steel_arrow_m00', 'SyntheticMonstersTex.mithril_arrow_t00'),
+    1345: ('SyntheticMonsters.shining_arrow_m00', 'SyntheticMonstersTex.shining_arrow_t00'),
+}
 
 
 def unwrapped_package_header(package_version, licensee):
@@ -100,6 +108,16 @@ def synthetic_armorgrp(armors):
         for object_id, columns in armors.items()])
 
 
+def synthetic_etcitemgrp(etcitems):
+    return synthetic_decoded_table('system/etcitemgrp.dat', 'item', [
+        {'object_id': object_id, 'mesh_tex_pair': synthetic_mesh_texture_compound(meshes, textures)} for object_id, (meshes, textures) in etcitems.items()])
+
+
+def synthetic_arrow_etcitemgrp(extra_etcitems=None):
+    return synthetic_etcitemgrp({**{item_id: ([mesh], [texture]) for item_id, (mesh, texture) in SYNTHETIC_ARROW_MESH_AND_TEXTURE_BY_ITEM_ID.items()},
+                                 **(extra_etcitems or {})})
+
+
 def synthetic_skillgrp(skills):
     return synthetic_decoded_table('system/skillgrp.dat', 'skill', [
         {'skill_id': skill_id, 'skill_level': skill_level, 'description': description, 'icon': 'SyntheticIcons.skill'}
@@ -139,6 +157,7 @@ def synthetic_actor_tables(npc_selections):
         'chargrp': synthetic_chargrp([synthetic_character([SYNTHETIC_MESH], [SYNTHETIC_FIRST_TEXTURE])]),
         'weapongrp': synthetic_weapongrp({11: ([SYNTHETIC_MESH], [SYNTHETIC_FIRST_TEXTURE])}),
         'armorgrp': synthetic_armorgrp({21: {'m_SyntheticRace': ([SYNTHETIC_MESH], [SYNTHETIC_FIRST_TEXTURE])}}),
+        'etcitemgrp': synthetic_arrow_etcitemgrp(),
         'skillgrp': synthetic_skillgrp([(3, 1, ''), (4, 1, 'SyntheticSkill.synthetic_root')]),
         'skillsoundgrp': synthetic_skillsoundgrp([(4, 1, {'spelleffect_sound_1': 'SyntheticSound.cast_1'})]),
     }

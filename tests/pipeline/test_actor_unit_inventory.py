@@ -8,9 +8,10 @@ from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_unit_inventory import character_units_and_rows, conversion_unit_key, model_record_capacity
 from actors.item_unit_inventory import armorgrp_mtx_column_names, item_units_and_rows
 from actors.skill_unit_inventory import skill_units_and_rows
-from actor_census_fixture import (NO_DISPATCH_CANDIDATES, SYNTHETIC_ARMOR_COLUMNS, SYNTHETIC_FIRST_TEXTURE, SYNTHETIC_MESH, SYNTHETIC_SECOND_TEXTURE,
-                                  SyntheticActorClient, synthetic_armorgrp, synthetic_character, synthetic_chargrp, synthetic_dispatch_candidates,
-                                  synthetic_skillgrp, synthetic_skillsoundgrp, synthetic_weapongrp)
+from actor_census_fixture import (NO_DISPATCH_CANDIDATES, SYNTHETIC_ARMOR_COLUMNS, SYNTHETIC_ARROW_MESH_AND_TEXTURE_BY_ITEM_ID, SYNTHETIC_FIRST_TEXTURE,
+                                  SYNTHETIC_MESH, SYNTHETIC_SECOND_TEXTURE, SyntheticActorClient, synthetic_armorgrp, synthetic_arrow_etcitemgrp,
+                                  synthetic_character, synthetic_chargrp, synthetic_dispatch_candidates, synthetic_etcitemgrp, synthetic_skillgrp,
+                                  synthetic_skillsoundgrp, synthetic_weapongrp)
 from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, decode_table
 from native_store.gap_rows import validate_gap_row
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
@@ -72,6 +73,10 @@ class CharacterUnitInventoryTests(InventoryTestCase):
 
 
 class ItemUnitInventoryTests(InventoryTestCase):
+    def item_units_and_rows_of(self, weapongrp, armorgrp, armor_columns=SYNTHETIC_ARMOR_COLUMNS, etcitemgrp=None):
+        units, rows = item_units_and_rows(weapongrp, armorgrp, armor_columns, etcitemgrp or synthetic_arrow_etcitemgrp(), self.package_census)
+        return [unit for unit in units if unit['unitKind'] != 'etcitem-mesh'], rows, [unit for unit in units if unit['unitKind'] == 'etcitem-mesh']
+
     def test_weapon_rows_sharing_a_mesh_selection_share_one_unit(self):
         weapongrp = synthetic_weapongrp({
             1: ([SYNTHETIC_MESH], [SYNTHETIC_FIRST_TEXTURE]),
@@ -79,7 +84,7 @@ class ItemUnitInventoryTests(InventoryTestCase):
             3: ([''], ['']),
             4: (['SyntheticElders.blade_m00'], [SYNTHETIC_FIRST_TEXTURE]),
         })
-        units, rows = item_units_and_rows(weapongrp, synthetic_armorgrp({}), SYNTHETIC_ARMOR_COLUMNS, self.package_census)
+        units, rows, _ = self.item_units_and_rows_of(weapongrp, synthetic_armorgrp({}))
         self.assertEqual(reasons_by_key(rows), {'item:1': 'conversion-pending', 'item:2': 'conversion-pending', 'item:3': 'no-mesh-in-row',
                                                 'item:4': 'skeletal-licensee-unsupported:123/23'})
         self.assertEqual(len(units), 2)
@@ -94,16 +99,37 @@ class ItemUnitInventoryTests(InventoryTestCase):
             23: {'m_SyntheticRace': ([SYNTHETIC_MESH], [SYNTHETIC_FIRST_TEXTURE]),
                  'Synthetic_NPC': (['SyntheticTwin.armor_m00'], [''])},
         })
-        units, rows = item_units_and_rows(synthetic_weapongrp({}), armorgrp, SYNTHETIC_ARMOR_COLUMNS, self.package_census)
+        units, rows, _ = self.item_units_and_rows_of(synthetic_weapongrp({}), armorgrp)
         self.assertEqual(reasons_by_key(rows), {'item:21': 'conversion-pending', 'item:22': 'no-mesh-in-row',
                                                 'item:23': 'package-name-ambiguous:SyntheticTwin'})
         self.assertEqual(sorted(unit['selection']['column'] for unit in units), ['Synthetic_NPC', 'f_SyntheticRace', 'm_SyntheticRace'])
         self.assertEqual({unit['unitKind'] for unit in units}, {'armor-mesh'})
         self.assert_valid_gap_rows(rows)
 
-    def test_a_column_missing_from_a_decoded_row_is_refused(self):
-        with self.assertRaisesRegex(ValueError, 'no decoded column Absent_Column'):
-            item_units_and_rows(synthetic_weapongrp({}), synthetic_armorgrp({21: {}}), ['Absent_Column'], self.package_census)
+    def test_a_mesh_texture_compound_column_missing_from_a_decoded_row_is_refused(self):
+        with self.assertRaisesRegex(ValueError, 'item group row 21 has no decoded column Absent_Column'):
+            self.item_units_and_rows_of(synthetic_weapongrp({}), synthetic_armorgrp({21: {}}), ['Absent_Column'])
+
+    def test_the_pinned_arrow_rows_are_six_etcitem_mesh_units_split_by_texture_with_no_census_row(self):
+        unpinned_mesh_rows = {2508: ([SYNTHETIC_MESH], [SYNTHETIC_FIRST_TEXTURE]), 4001: (['Fighter.MFighter_m000_u'], [SYNTHETIC_SECOND_TEXTURE])}
+        _, rows, arrow_units = self.item_units_and_rows_of(synthetic_weapongrp({}), synthetic_armorgrp({}),
+                                                           etcitemgrp=synthetic_arrow_etcitemgrp(unpinned_mesh_rows))
+        self.assertEqual(rows, [])
+        self.assertEqual([unit['selection'] for unit in arrow_units],
+                         [{'column': 'mesh_tex_pair', 'meshes': [mesh], 'textures': [texture]}
+                          for mesh, texture in SYNTHETIC_ARROW_MESH_AND_TEXTURE_BY_ITEM_ID.values()])
+        self.assertEqual(arrow_units[0]['selection']['meshes'], arrow_units[1]['selection']['meshes'])
+        self.assertEqual(len({unit['key'] for unit in arrow_units}), 6)
+        self.assertEqual({(unit['part'], unit['status'], unit['sourceIdentity']['path']) for unit in arrow_units},
+                         {('items', 'convertible', 'animations/SyntheticMonsters.ukx')})
+
+    def test_a_pinned_arrow_id_missing_from_etcitemgrp_or_without_a_mesh_is_refused(self):
+        arrow_rows_without_1345 = {item_id: ([mesh], [texture]) for item_id, (mesh, texture) in SYNTHETIC_ARROW_MESH_AND_TEXTURE_BY_ITEM_ID.items()
+                                   if item_id != 1345}
+        for etcitemgrp, message in ((synthetic_etcitemgrp(arrow_rows_without_1345), 'holds 0 rows of arrow item 1345'),
+                                    (synthetic_arrow_etcitemgrp({1345: ([''], [''])}), 'arrow item 1345 names no mesh_tex_pair mesh')):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                self.item_units_and_rows_of(synthetic_weapongrp({}), synthetic_armorgrp({}), etcitemgrp=etcitemgrp)
 
 
 class SkillUnitInventoryTests(InventoryTestCase):

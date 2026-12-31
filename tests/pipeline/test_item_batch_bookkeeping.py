@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors import item_conversion
 from actors.actor_unit_inventory import conversion_unit_key
-from actors.item_census import run_item_batch, write_item_census_and_gap_rows
+from actors.item_census import item_units, run_item_batch, write_item_census_and_gap_rows
 from actors.item_requests import item_gap_rows
 from actors.item_unit_inventory import weapon_selection
 from catalog_store_fixture import model_record, write_store_catalog
@@ -25,7 +25,7 @@ from native_store.gap_rows import GapRowError, gap_reason_list_versions
 from native_store.store_paths import lane_gap_rows_path, lane_store_root
 from native_store.unit_ledger import UnitLedger
 from test_item_conversion_run import FIRST_CONVERTER_SHA256, WEAPON_ROWS, SyntheticItemRun, write_actor_unit_census
-from test_item_requests import TABLE_IDENTITIES, synthetic_weapon_row
+from test_item_requests import TABLE_IDENTITIES, arrow_census_selections, synthetic_weapon_row
 
 SWORD_OBJECT_NAME, LONG_SWORD_OBJECT_NAME, BOW_OBJECT_NAME = 'small_sword_m00_wp', 'long_m00_wp', 'bow_m00_wp'
 SHARED_SWORD_ROWS = (synthetic_weapon_row(1), synthetic_weapon_row(2))
@@ -101,7 +101,8 @@ def expected_census():
             'sources': {'weapongrp': 'e' * 64, 'armorgrp': 'f' * 64, 'itemname-e': 'a' * 64, 'etcitemgrp': 'b' * 64},
             'denominator': 6,
             'units': {'weapon': {'convertible': 4, 'converted': 2, 'gap': 1, 'pending': 1},
-                      'armor': {'convertible': 0, 'converted': 0, 'gap': 0, 'pending': 0}},
+                      'armor': {'convertible': 0, 'converted': 0, 'gap': 0, 'pending': 0},
+                      'etcitem': {'convertible': 0, 'converted': 0, 'gap': 0, 'pending': 0}},
             'items': {'converted': 3, 'gap': {REFUSAL_REASON: 1, 'item-group-row-absent': 1}, 'pending': 1},
             'sealedUnits': [expected_sealed_unit_row(SHARED_SWORD_ROWS[0], 'pass', None, [1, 2]),
                             expected_sealed_unit_row(REFUSED_LONG_SWORD_ROW, 'gap', REFUSAL_REASON, [3]),
@@ -121,6 +122,10 @@ class BookkeepingItemRun(SyntheticItemRun):
         archive_path = self.converted_archive.with_name(object_name + '.l2asset')
         archive_path.write_bytes(synthetic_archive_bytes(object_name))
         return None, {'file': archive_path}
+
+
+class ArrowBookkeepingItemRun(BookkeepingItemRun):
+    itemname_ids = (*ITEM_NAME_IDS_WITH_ONE_UNGROUPED, 17)
 
 
 class UnlistedReasonItemRun(BookkeepingItemRun):
@@ -167,6 +172,20 @@ class ItemBatchByteIdentityTests(ItemBatchFixture, unittest.TestCase):
                          [(item_record_id(1), sealed_archive_paths[0]), (item_record_id(4), sealed_archive_paths[1])])
         for object_name in (SWORD_OBJECT_NAME, BOW_OBJECT_NAME):
             self.assertEqual((self.store_root / archive_store_relative_path(object_name)).read_bytes(), synthetic_archive_bytes(object_name))
+
+
+class ArrowItemBookkeepingTests(ItemBatchFixture, unittest.TestCase):
+    def test_converted_arrows_are_sealed_census_units_without_an_items_step_gap_row(self):
+        write_actor_unit_census(self.project_root, self.weapon_rows, arrow_selections=arrow_census_selections())
+        run = ArrowBookkeepingItemRun(self.project_root, self.client_root)
+        run.write_item_records([run.convert(unit) for item_id in (17, 1341) for unit in item_units(run, item_id)])
+        census = json.loads(write_item_census_and_gap_rows(run, 0).read_bytes())
+        self.assertEqual(census['units']['etcitem'], {'convertible': 6, 'converted': 2, 'gap': 0, 'pending': 4})
+        self.assertEqual([(row['unitKind'], row['status'], row['recordIds']) for row in census['sealedUnits']],
+                         [('etcitem', 'pass', ['interlude:item:17:etcitem']), ('etcitem', 'pass', ['interlude:item:1341:etcitem'])])
+        self.assertEqual(census['items']['gap']['etcitem-presentation-unplanned'], 1)
+        gap_row_document = json.loads(lane_gap_rows_path(self.project_root, 'actors', 'items').read_bytes())
+        self.assertEqual([row['key'] for row in gap_row_document['rows']], [f'item:{item_id}' for item_id in range(1, 6)])
 
 
 class ItemBatchStoreWriteTests(ItemBatchFixture, unittest.TestCase):

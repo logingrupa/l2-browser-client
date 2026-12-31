@@ -17,6 +17,7 @@ from actors.skill_unit_inventory import skill_units_and_rows
 from native_assets_lib.asset_manifest import reference_client_build
 from native_catalog.table_layouts.armorgrp_table_layout import ARMORGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.chargrp_table_layout import CHARGRP_TABLE_LAYOUT
+from native_catalog.table_layouts.etcitemgrp_table_layout import ETCITEMGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.mobskillanimgrp_table_layout import MOBSKILLANIMGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.npcname_table_layout import NPCNAME_TABLE_LAYOUT
@@ -35,8 +36,8 @@ from reference_client_guard import require_reference_client
 REPOSITORY_ROOT = SCRIPTS_ROOT.parent
 ACTOR_UNIT_CENSUS_PATH = REPOSITORY_ROOT / ACTOR_UNIT_CENSUS_RELATIVE_PATH
 ACTOR_UNIT_CENSUS_SCHEMA_VERSION = 1
-ACTOR_CENSUS_TABLE_LAYOUTS = (ARMORGRP_TABLE_LAYOUT, CHARGRP_TABLE_LAYOUT, MOBSKILLANIMGRP_TABLE_LAYOUT, NPCGRP_TABLE_LAYOUT,
-                              NPCNAME_TABLE_LAYOUT, SKILLGRP_TABLE_LAYOUT, SKILLSOUNDGRP_TABLE_LAYOUT, WEAPONGRP_TABLE_LAYOUT)
+ACTOR_CENSUS_TABLE_LAYOUTS = (ARMORGRP_TABLE_LAYOUT, CHARGRP_TABLE_LAYOUT, ETCITEMGRP_TABLE_LAYOUT, MOBSKILLANIMGRP_TABLE_LAYOUT,
+                              NPCGRP_TABLE_LAYOUT, NPCNAME_TABLE_LAYOUT, SKILLGRP_TABLE_LAYOUT, SKILLSOUNDGRP_TABLE_LAYOUT, WEAPONGRP_TABLE_LAYOUT)
 ACTORS_LANE_NAME = 'actors'
 CENSUS_GAP_ROW_STEP = 'census'
 CENSUS_ENVELOPE_LIST_IDENTITIES = {'packages': 'path', 'tables': 'table', 'units': 'key'}
@@ -52,7 +53,7 @@ def actor_units_and_rows(tables, armor_mesh_columns, package_census, dispatch_ca
     for kind_units, kind_rows in (
             npc_units_and_rows(tables['npcgrp'], package_census),
             character_units_and_rows(tables['chargrp'], package_census),
-            item_units_and_rows(tables['weapongrp'], tables['armorgrp'], armor_mesh_columns, package_census),
+            item_units_and_rows(tables['weapongrp'], tables['armorgrp'], armor_mesh_columns, tables['etcitemgrp'], package_census),
             skill_units_and_rows(tables['skillgrp'], tables['skillsoundgrp'], package_census, dispatch_candidates)):
         units.extend(kind_units)
         rows.extend(kind_rows)

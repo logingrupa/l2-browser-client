@@ -18,7 +18,7 @@ from actors.armor_mesh_only_conversion import (ARMOR_MESH_ONLY_SOURCE, ARMOR_RAW
                                                ArmorMeshOnlyConversionError, armor_unit_matrix,
                                                require_armor_skin_palette_in_native_bone_order)
 from actors.item_conversion import ITEM_ALGORITHM_VERSION, ItemConversionRun, conversion_units, grouped_item_entries
-from actors.item_unit_inventory import armor_column_selection, weapon_selection
+from actors.item_unit_inventory import mesh_texture_compound_selection, weapon_selection
 from actors.npc_requests import serialized_animation_reference
 from native_assets_lib.weights import _bone_mapping, f32, native_vertices
 from native_catalog.skeletal import decode_skeletal_source
@@ -110,7 +110,7 @@ def synthetic_bones(count):
 
 def armor_unit_of(row, column):
     sources = item_sources([], [row], itemname_ids=[row['object_id']])
-    census = convertible_census_units(('armor-mesh', armor_column_selection(row, column)))
+    census = convertible_census_units(('armor-mesh', mesh_texture_compound_selection(row, column)))
     units = conversion_units(grouped_item_entries(sources), census)
     return sources, next(unit for unit in units if unit['entries'][0]['raceColumn'] == column)
 

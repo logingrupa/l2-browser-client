@@ -2,25 +2,33 @@ import re
 
 from actors.actor_unit_inventory import (ARMOR_MESH_UNIT_KIND, ARMORGRP_TABLE_NAME, CONVERSION_PENDING_REASON, NO_MESH_IN_ROW_REASON,
                                          WEAPON_MESH_UNIT_KIND, WEAPONGRP_TABLE_NAME, conversion_unit_key)
-from actors.item_unit_inventory import ITEM_PART_NAME, armor_column_selection, weapon_selection
+from actors.item_unit_inventory import (ARROW_ETCITEM_IDS_SOURCE, ETCITEM_MESH_TEXTURE_COLUMN, ETCITEM_MESH_UNIT_KIND, ITEM_PART_NAME,
+                                        mesh_texture_compound_selection, weapon_selection)
 from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX
-from native_store.decoded_item_ids import ETCITEM_PRESENTATION_UNPLANNED_REASON, ITEM_GROUP_ROW_ABSENT_REASON
+from native_store.decoded_item_ids import ETCITEM_PRESENTATION_UNPLANNED_REASON, ETCITEM_TABLE_NAME, ITEM_GROUP_ROW_ABSENT_REASON
 
 ITEM_ROW_COLLECTION = 'item'
 ITEM_STEP = 'items'
 ITEM_CENSUS_RELATIVE_PATH = 'docs/parts/items/item-census.json'
-WEAPON_RECORD_KIND, ARMOR_RECORD_KIND = 'weapon', 'armor'
+WEAPON_RECORD_KIND, ARMOR_RECORD_KIND, ETCITEM_RECORD_KIND = 'weapon', 'armor', 'etcitem'
 ITEM_MODEL_RECORD_ID_PREFIX = 'interlude:item:'
 WEAPON_MESH_FIELD, WEAPON_TEXTURE_FIELD = 'mesh0', 'texture0'
-ARMOR_MESH_FIELD, ARMOR_TEXTURE_FIELD = 'mtx_mesh_', 'mtx_text_'
+COMPOUND_MESH_FIELD, COMPOUND_TEXTURE_FIELD = 'mtx_mesh_', 'mtx_text_'
 MESH_TEXTURE_PAIRING_UNDECODED_REASON_PREFIX = 'mesh-texture-pairing-undecoded:'
 EQUIPMENT_SLOT_MEANING_UNDECODED_REASON_PREFIX = 'equipment-slot-meaning-undecoded:'
 PASS_STATUS, GAP_STATUS, PENDING_STATUS = 'pass', 'gap', 'pending'
 MAXIMUM_LINEAGE_IDENTIFIER = 999_999_999
 PACKAGE_QUALIFIED_REFERENCE_PATTERN = re.compile(r'^[^.\s]+(?:\.[^.\s]+)+$')
-ITEM_REQUEST_LIMITATIONS = (
-    'Generated from the decoded item group row: the mesh and its textures are copied from the cited fields; no recipe value is copied.',
+ITEM_ROW_COPY_LIMITATION = ('Generated from the decoded item group row: the mesh and its textures are copied from the cited fields; no recipe '
+                            'value is copied.')
+EQUIPPED_ITEM_REQUEST_LIMITATIONS = (
+    ITEM_ROW_COPY_LIMITATION,
     'Which character body part this item replaces or where it attaches is not decoded; presentation is unverified.',
+)
+ARROW_REQUEST_LIMITATIONS = (
+    ITEM_ROW_COPY_LIMITATION,
+    f'The bow attack shows this mesh as its arrow by {ARROW_ETCITEM_IDS_SOURCE}; the RW-10 projectile flight is not yet ported, so '
+    'presentation is unverified.',
 )
 ARMOR_MESH_TYPE_COUNT = 15
 ARMOR_NPC_COLUMN_ORDINAL = 2 * ARMOR_MESH_TYPE_COUNT
@@ -55,6 +63,10 @@ def item_model_record_id(item_id, body_part, unit_kind, race_column_ordinal=None
         return f'{prefix}{ARMOR_RECORD_KIND}:{require_lineage_identifier(race_column_ordinal, "race column ordinal")}'
     raise ItemRequestError(f'item model record kind {unit_kind!r} with race column ordinal {race_column_ordinal!r} is not a weapon '
                            'without an ordinal or an armor with one')
+
+
+def etcitem_model_record_id(item_id):
+    return f'{ITEM_MODEL_RECORD_ID_PREFIX}{require_lineage_identifier(item_id, "item id")}:{ETCITEM_RECORD_KIND}'
 
 
 def item_key(item_id):
@@ -105,29 +117,30 @@ def texture_binding_and_materials(textures, texture_indices, texture_path_of_ind
     return {'slotBindings': slot_bindings}, [f'{slot}={textures[index]}' for slot, index in enumerate(texture_indices) if textures[index]]
 
 
-def selection_model_request(unit_key, table_name, item_table, selection, field_paths, texture_indices_of_selection):
+def selection_model_request(unit_key, table_name, item_table, selection, field_paths, texture_indices_of_selection, request_limitations):
     _, _, mesh_path_of_index, texture_path_of_index = field_paths
     mesh_index = first_mesh_index(selection)
     package_name, object_name = selection['meshes'][mesh_index].split('.', 1)
     texture_indices = texture_indices_of_selection(selection, mesh_index)
     binding, materials = texture_binding_and_materials(selection['textures'], texture_indices, texture_path_of_index)
-    limitations = list(ITEM_REQUEST_LIMITATIONS) + ([TEXTURE_LIST_INDEX_SLOT_LIMITATION] if len(texture_indices) > 1 else [])
+    limitations = list(request_limitations) + ([TEXTURE_LIST_INDEX_SLOT_LIMITATION] if len(texture_indices) > 1 else [])
     return {'kind': 'model', 'name': unit_key.replace(':', '-'), 'package': package_name, 'object': object_name, 'materials': materials,
             'sourceBinding': {'table': table_name, 'sourceSha256': item_table['sourceSha256'], 'meshPath': mesh_path_of_index(mesh_index),
                               **binding},
             'limitations': limitations}
 
 
-def selection_entry(row, unit_kind, record_kind, table_name, item_table, selection, field_paths, texture_indices_of_selection,
-                    race_column_ordinal=None):
+def item_entry_identity(item_id, body_part, race_column_ordinal, record_id):
+    return {'itemId': item_id, 'bodyPart': body_part, 'raceColumnOrdinal': race_column_ordinal, 'recordId': record_id}
+
+
+def selection_entry(entry_identity, unit_kind, table_name, item_table, selection, field_paths, texture_indices_of_selection, request_limitations):
     mesh_field, texture_field, _, _ = field_paths
     reason = selection_gap_reason(selection, mesh_field, texture_field, texture_indices_of_selection)
     unit_key = conversion_unit_key(unit_kind, selection) if reason != NO_MESH_IN_ROW_REASON else None
-    request = (selection_model_request(unit_key, table_name, item_table, selection, field_paths, texture_indices_of_selection)
-               if reason is None else None)
-    return {'itemId': row['object_id'], 'bodyPart': row['body_part'], 'unitKind': unit_kind, 'raceColumnOrdinal': race_column_ordinal,
-            'unitKey': unit_key, 'recordId': item_model_record_id(row['object_id'], row['body_part'], record_kind, race_column_ordinal),
-            'reason': reason, 'request': request, 'servedRecordFields': {}}
+    request = (selection_model_request(unit_key, table_name, item_table, selection, field_paths, texture_indices_of_selection,
+                                       request_limitations) if reason is None else None)
+    return {**entry_identity, 'unitKind': unit_kind, 'unitKey': unit_key, 'reason': reason, 'request': request, 'servedRecordFields': {}}
 
 
 def build_weapon_unit_request(weapongrp_table, row_index):
@@ -135,15 +148,26 @@ def build_weapon_unit_request(weapongrp_table, row_index):
     field_paths = (WEAPON_MESH_FIELD, WEAPON_TEXTURE_FIELD,
                    lambda index: [ITEM_ROW_COLLECTION, row_index, 'wp_mesh', 'mesh_0_', index, WEAPON_MESH_FIELD],
                    lambda index: [ITEM_ROW_COLLECTION, row_index, 'texture', index, WEAPON_TEXTURE_FIELD])
-    return selection_entry(row, WEAPON_MESH_UNIT_KIND, WEAPON_RECORD_KIND, WEAPONGRP_TABLE_NAME, weapongrp_table, weapon_selection(row),
-                           field_paths, texture_list_indices_by_slot)
+    entry_identity = item_entry_identity(row['object_id'], row['body_part'], None,
+                                         item_model_record_id(row['object_id'], row['body_part'], WEAPON_RECORD_KIND))
+    return selection_entry(entry_identity, WEAPON_MESH_UNIT_KIND, WEAPONGRP_TABLE_NAME, weapongrp_table, weapon_selection(row), field_paths,
+                           texture_list_indices_by_slot, EQUIPPED_ITEM_REQUEST_LIMITATIONS)
 
 
-def armor_column_field_paths(row_index, column):
+def mesh_texture_compound_field_paths(row_index, column):
     compound_path = [ITEM_ROW_COLLECTION, row_index, column, 'var_0_']
-    return (ARMOR_MESH_FIELD, ARMOR_TEXTURE_FIELD,
-            lambda index: compound_path + ['for_mtx_size_1_', index, ARMOR_MESH_FIELD],
-            lambda index: compound_path + ['for_mtx_size_2_', index, ARMOR_TEXTURE_FIELD])
+    return (COMPOUND_MESH_FIELD, COMPOUND_TEXTURE_FIELD,
+            lambda index: compound_path + ['for_mtx_size_1_', index, COMPOUND_MESH_FIELD],
+            lambda index: compound_path + ['for_mtx_size_2_', index, COMPOUND_TEXTURE_FIELD])
+
+
+def build_arrow_etcitem_unit_request(etcitemgrp_table, row_index):
+    row = item_row_at(etcitemgrp_table, row_index)
+    entry_identity = item_entry_identity(row['object_id'], None, None, etcitem_model_record_id(row['object_id']))
+    return selection_entry(entry_identity, ETCITEM_MESH_UNIT_KIND, ETCITEM_TABLE_NAME, etcitemgrp_table,
+                           mesh_texture_compound_selection(row, ETCITEM_MESH_TEXTURE_COLUMN),
+                           mesh_texture_compound_field_paths(row_index, ETCITEM_MESH_TEXTURE_COLUMN), mesh_element_texture_indices,
+                           ARROW_REQUEST_LIMITATIONS)
 
 
 def armor_column_mesh_type_and_matrix(column_ordinal):
@@ -174,17 +198,19 @@ def armor_mesh_type_cells(primary_selection, add_selection):
 
 def armor_mesh_type(row, armor_columns, column_ordinal):
     mesh_type, matrix = armor_column_mesh_type_and_matrix(column_ordinal)
-    cells = None if mesh_type is None else armor_mesh_type_cells(armor_column_selection(row, armor_columns[2 * mesh_type]),
-                                                                 armor_column_selection(row, armor_columns[2 * mesh_type + 1]))
+    cells = None if mesh_type is None else armor_mesh_type_cells(mesh_texture_compound_selection(row, armor_columns[2 * mesh_type]),
+                                                                 mesh_texture_compound_selection(row, armor_columns[2 * mesh_type + 1]))
     return {'meshType': mesh_type, 'matrix': matrix, 'cells': cells, 'source': ARMOR_COLUMN_MAP_SOURCE}
 
 
 def build_armor_unit_requests(armorgrp_table, row_index, armor_columns):
     require_armor_column_count(armor_columns)
     row = item_row_at(armorgrp_table, row_index)
-    return [{**selection_entry(row, ARMOR_MESH_UNIT_KIND, ARMOR_RECORD_KIND, ARMORGRP_TABLE_NAME, armorgrp_table,
-                               armor_column_selection(row, column), armor_column_field_paths(row_index, column), mesh_element_texture_indices,
-                               ordinal),
+    return [{**selection_entry(item_entry_identity(row['object_id'], row['body_part'], ordinal,
+                                                   item_model_record_id(row['object_id'], row['body_part'], ARMOR_RECORD_KIND, ordinal)),
+                               ARMOR_MESH_UNIT_KIND, ARMORGRP_TABLE_NAME, armorgrp_table, mesh_texture_compound_selection(row, column),
+                               mesh_texture_compound_field_paths(row_index, column), mesh_element_texture_indices,
+                               EQUIPPED_ITEM_REQUEST_LIMITATIONS),
              'raceColumn': column, 'servedRecordFields': {ARMOR_MESH_TYPE_FIELD: armor_mesh_type(row, armor_columns, ordinal)}}
             for ordinal, column in enumerate(armor_columns)]
 
