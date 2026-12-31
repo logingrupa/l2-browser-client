@@ -1,0 +1,15 @@
+{
+  "algorithm": "SHA-256",
+  "files": {
+    "blend-samples.json": "18365fb7a78a8d995e44fc56cdee0c3c604c40d65bb0e7ab67063cba9d61e0f5",
+    "cast-gaps.json": "a3f40644919566cd631d6b2c82da0529f679fb0345b9b42b0e3c6da3a854cfc9",
+    "cast-slice-plans.json": "ce7c447075a82db5b5155003aa7bf247abd377aaa3c64cc6778dd01f6966b8ba",
+    "cast-slice-ticks.jsonl": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+    "control-word.json": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
+    "notifies-near-the-end.json": "a7cc2c8ce8376e4ed7ee37dc65602b809de9b7245536459796e67338187ea98e",
+    "notify-end-steps.json": "6119ff7fcb771eb224f0ff699adc385b8f918876571456d7751bdade96ed7546",
+    "q3.json": "68f12a5b7c4b1a6592444285b09515f2a3d8fbfc1169c0815b30354b98532081",
+    "q4.json": "911b30c405836783e1c6607da501830008b53d14bc60d58cd6b681641dec56fa",
+    "q5.json": "2f3d90adced5881b8f855cd83dbed4c10b393d6e9376e9149684dd3933aab9a8"
+  }
+}

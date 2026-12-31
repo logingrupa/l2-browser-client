@@ -1,0 +1,3860 @@
+{
+  "note": "Each row is one call of UpdateAnimation 0x106ba890 on the caster's mesh instance with the dt in the row. Magicshot_MFighter, 46 frames, played at rate 2 without loop. unclampedPosition is previousPosition + channel rate * dt. notifyTimesUsed shows the times in memory during the case; the shipped times are in notifyTimesInFile and were put back afterwards.",
+  "cases": [
+    {
+      "kind": "step17",
+      "label": "notify on the last key, dt 1/60",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.016666666666666666,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.022739131259731947,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.02273913286626339,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.02273913286626339,
+          "unclampedPosition": 0.044478264078497885,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.04447826370596886,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.04447826370596886,
+          "unclampedPosition": 0.06621739491820336,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.06621739268302917,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.06621739268302917,
+          "unclampedPosition": 0.08795652389526368,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.08795652538537979,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.08795652538537979,
+          "unclampedPosition": 0.1096956565976143,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.10969565808773041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.10969565808773041,
+          "unclampedPosition": 0.1314347892999649,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.15317391455173493,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.15317390859127045,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.15317390859127045,
+          "unclampedPosition": 0.17491303980350495,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.17491303384304047,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.17491303384304047,
+          "unclampedPosition": 0.19665216505527497,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.19665215909481049,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.19665215909481049,
+          "unclampedPosition": 0.218391290307045,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2183912843465805,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2183912843465805,
+          "unclampedPosition": 0.240130415558815,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.24013040959835052,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.24013040959835052,
+          "unclampedPosition": 0.261869540810585,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.26186954975128174,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.26186954975128174,
+          "unclampedPosition": 0.2836086809635162,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.28360867500305176,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.28360867500305176,
+          "unclampedPosition": 0.30534780621528623,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3053478002548218,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3053478002548218,
+          "unclampedPosition": 0.32708693146705625,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.34782609939575193,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3478260934352875,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 16,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3478260934352875,
+          "unclampedPosition": 0.36956522464752195,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3695652186870575,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 17,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3695652186870575,
+          "unclampedPosition": 0.39130434989929197,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3913043439388275,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 18,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3913043439388275,
+          "unclampedPosition": 0.413043475151062,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.41304346919059753,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 19,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.41304346919059753,
+          "unclampedPosition": 0.434782600402832,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.43478259444236755,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 20,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.43478259444236755,
+          "unclampedPosition": 0.45652172565460203,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4565217196941376,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 21,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4565217196941376,
+          "unclampedPosition": 0.47826085090637205,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4782608449459076,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 22,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4782608449459076,
+          "unclampedPosition": 0.49999997615814207,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4999999701976776,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 23,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4999999701976776,
+          "unclampedPosition": 0.5217391014099121,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.52173912525177,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 24,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.52173912525177,
+          "unclampedPosition": 0.5434782564640045,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.54347825050354,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 25,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.54347825050354,
+          "unclampedPosition": 0.5652173817157745,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5652173757553101,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 26,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5652173757553101,
+          "unclampedPosition": 0.5869565069675445,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565010070801,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 27,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565010070801,
+          "unclampedPosition": 0.6086956322193146,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6086956262588501,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 28,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6086956262588501,
+          "unclampedPosition": 0.6304347574710846,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6304347515106201,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 29,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6304347515106201,
+          "unclampedPosition": 0.6521738827228546,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6521738767623901,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 30,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6521738767623901,
+          "unclampedPosition": 0.6739130079746246,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6739130020141602,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 31,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6739130020141602,
+          "unclampedPosition": 0.6956521332263946,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6956521272659302,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 32,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6956521272659302,
+          "unclampedPosition": 0.7173912584781647,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7173912525177002,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 33,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7173912525177002,
+          "unclampedPosition": 0.7391303837299347,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7391303777694702,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 34,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7391303777694702,
+          "unclampedPosition": 0.7608695089817047,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 35,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.7782608330249786,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7782608270645142,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 36,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7782608270645142,
+          "unclampedPosition": 0.7999999582767486,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7999999523162842,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 37,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7999999523162842,
+          "unclampedPosition": 0.8217390835285187,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8217390775680542,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 38,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8217390775680542,
+          "unclampedPosition": 0.8434782087802887,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8434782028198242,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 39,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8434782028198242,
+          "unclampedPosition": 0.8652173340320587,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8652173280715942,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 40,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8652173280715942,
+          "unclampedPosition": 0.8869564592838287,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 41,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9086955845355987,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9086955785751343,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 42,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9086955785751343,
+          "unclampedPosition": 0.9304347097873688,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9304347038269043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 43,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9304347038269043,
+          "unclampedPosition": 0.9521738350391388,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9521738290786743,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 44,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9521738290786743,
+          "unclampedPosition": 0.9739129602909088,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9739129543304443,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 45,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9739129543304443,
+          "unclampedPosition": 0.9956520855426788,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.97826087474823,
+              "rate": 1.3043478727340698
+            },
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.10000000149011612,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notify on the last key, dt 1/30",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.03333333333333333,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.04447826247196644,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.04447826370596886,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.04447826370596886,
+          "unclampedPosition": 0.08795652613043785,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.08795652538537979,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.08795652538537979,
+          "unclampedPosition": 0.1314347878098488,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.17491304576396943,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.17491304874420166,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.17491304874420166,
+          "unclampedPosition": 0.21839131116867067,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2183913141489029,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2183913141489029,
+          "unclampedPosition": 0.2618695765733719,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2618695795536041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2618695795536041,
+          "unclampedPosition": 0.30534784197807313,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.30534783005714417,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.30534783005714417,
+          "unclampedPosition": 0.34882609248161317,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.36956523060798646,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3695652186870575,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3695652186870575,
+          "unclampedPosition": 0.4130434811115265,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.41304346919059753,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.41304346919059753,
+          "unclampedPosition": 0.45652173161506654,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4565217196941376,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4565217196941376,
+          "unclampedPosition": 0.4999999821186066,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4999999701976776,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4999999701976776,
+          "unclampedPosition": 0.5434782326221466,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.54347825050354,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.54347825050354,
+          "unclampedPosition": 0.586956512928009,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565010070801,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565010070801,
+          "unclampedPosition": 0.630434763431549,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6304347515106201,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6304347515106201,
+          "unclampedPosition": 0.6739130139350891,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6739130020141602,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 16,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6739130020141602,
+          "unclampedPosition": 0.7173912644386291,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7173912525177002,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 17,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7173912525177002,
+          "unclampedPosition": 0.7608695149421691,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 18,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.7999999642372131,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7999999523162842,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 19,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7999999523162842,
+          "unclampedPosition": 0.8434782147407531,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8434782028198242,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 20,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8434782028198242,
+          "unclampedPosition": 0.8869564652442932,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 21,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9304347157478332,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9304347038269043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 22,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9304347038269043,
+          "unclampedPosition": 0.9739129662513732,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9739129543304443,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 23,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9739129543304443,
+          "unclampedPosition": 1.0173912167549133,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.97826087474823,
+              "rate": 1.3043478727340698
+            },
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.10000000149011612,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notify on the last key, dt 1/20",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.05,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.06621739368420095,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.06621739268302917,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.06621739268302917,
+          "unclampedPosition": 0.13143478631973265,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.1966521769762039,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.19665217399597168,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.19665217399597168,
+          "unclampedPosition": 0.26186956763267516,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2618695795536041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2618695795536041,
+          "unclampedPosition": 0.3270869731903076,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.39130436182022094,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3913043737411499,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3913043737411499,
+          "unclampedPosition": 0.4565217673778534,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.45652177929878235,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.45652177929878235,
+          "unclampedPosition": 0.5217391729354859,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5217391848564148,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5217391848564148,
+          "unclampedPosition": 0.5869565784931183,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565606117249,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565606117249,
+          "unclampedPosition": 0.6521739542484284,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6521739363670349,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6521739363670349,
+          "unclampedPosition": 0.7173913300037384,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.717391312122345,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.717391312122345,
+          "unclampedPosition": 0.7826087057590485,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.8217390954494477,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8217390775680542,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8217390775680542,
+          "unclampedPosition": 0.8869564712047577,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9521738469600678,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9521738290786743,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9521738290786743,
+          "unclampedPosition": 1.0173912227153779,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.97826087474823,
+              "rate": 1.3043478727340698
+            },
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.10000000149011612,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notify at 1.0, dt 1/60",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.016666666666666666,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        1
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.022739131259731947,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.02273913286626339,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.02273913286626339,
+          "unclampedPosition": 0.044478264078497885,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.04447826370596886,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.04447826370596886,
+          "unclampedPosition": 0.06621739491820336,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.06621739268302917,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.06621739268302917,
+          "unclampedPosition": 0.08795652389526368,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.08795652538537979,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.08795652538537979,
+          "unclampedPosition": 0.1096956565976143,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.10969565808773041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.10969565808773041,
+          "unclampedPosition": 0.1314347892999649,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.15317391455173493,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.15317390859127045,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.15317390859127045,
+          "unclampedPosition": 0.17491303980350495,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.17491303384304047,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.17491303384304047,
+          "unclampedPosition": 0.19665216505527497,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.19665215909481049,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.19665215909481049,
+          "unclampedPosition": 0.218391290307045,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2183912843465805,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2183912843465805,
+          "unclampedPosition": 0.240130415558815,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.24013040959835052,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.24013040959835052,
+          "unclampedPosition": 0.261869540810585,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.26186954975128174,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.26186954975128174,
+          "unclampedPosition": 0.2836086809635162,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.28360867500305176,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.28360867500305176,
+          "unclampedPosition": 0.30534780621528623,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3053478002548218,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3053478002548218,
+          "unclampedPosition": 0.32708693146705625,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.34782609939575193,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3478260934352875,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 16,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3478260934352875,
+          "unclampedPosition": 0.36956522464752195,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3695652186870575,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 17,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3695652186870575,
+          "unclampedPosition": 0.39130434989929197,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3913043439388275,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 18,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3913043439388275,
+          "unclampedPosition": 0.413043475151062,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.41304346919059753,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 19,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.41304346919059753,
+          "unclampedPosition": 0.434782600402832,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.43478259444236755,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 20,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.43478259444236755,
+          "unclampedPosition": 0.45652172565460203,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4565217196941376,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 21,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4565217196941376,
+          "unclampedPosition": 0.47826085090637205,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4782608449459076,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 22,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4782608449459076,
+          "unclampedPosition": 0.49999997615814207,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4999999701976776,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 23,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4999999701976776,
+          "unclampedPosition": 0.5217391014099121,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.52173912525177,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 24,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.52173912525177,
+          "unclampedPosition": 0.5434782564640045,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.54347825050354,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 25,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.54347825050354,
+          "unclampedPosition": 0.5652173817157745,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5652173757553101,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 26,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5652173757553101,
+          "unclampedPosition": 0.5869565069675445,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565010070801,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 27,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565010070801,
+          "unclampedPosition": 0.6086956322193146,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6086956262588501,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 28,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6086956262588501,
+          "unclampedPosition": 0.6304347574710846,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6304347515106201,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 29,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6304347515106201,
+          "unclampedPosition": 0.6521738827228546,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6521738767623901,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 30,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6521738767623901,
+          "unclampedPosition": 0.6739130079746246,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6739130020141602,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 31,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6739130020141602,
+          "unclampedPosition": 0.6956521332263946,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6956521272659302,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 32,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6956521272659302,
+          "unclampedPosition": 0.7173912584781647,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7173912525177002,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 33,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7173912525177002,
+          "unclampedPosition": 0.7391303837299347,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7391303777694702,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 34,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7391303777694702,
+          "unclampedPosition": 0.7608695089817047,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 35,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.7782608330249786,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7782608270645142,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 36,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7782608270645142,
+          "unclampedPosition": 0.7999999582767486,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7999999523162842,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 37,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7999999523162842,
+          "unclampedPosition": 0.8217390835285187,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8217390775680542,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 38,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8217390775680542,
+          "unclampedPosition": 0.8434782087802887,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8434782028198242,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 39,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8434782028198242,
+          "unclampedPosition": 0.8652173340320587,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8652173280715942,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 40,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8652173280715942,
+          "unclampedPosition": 0.8869564592838287,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 41,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9086955845355987,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9086955785751343,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 42,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9086955785751343,
+          "unclampedPosition": 0.9304347097873688,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9304347038269043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 43,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9304347038269043,
+          "unclampedPosition": 0.9521738350391388,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9521738290786743,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 44,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9521738290786743,
+          "unclampedPosition": 0.9739129602909088,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9739129543304443,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 45,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9739129543304443,
+          "unclampedPosition": 0.9956520855426788,
+          "events": [
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.09333337098360062,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notify at 1.0, dt 1/30",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.03333333333333333,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        1
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.04447826247196644,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.04447826370596886,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.04447826370596886,
+          "unclampedPosition": 0.08795652613043785,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.08795652538537979,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.08795652538537979,
+          "unclampedPosition": 0.1314347878098488,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.17491304576396943,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.17491304874420166,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.17491304874420166,
+          "unclampedPosition": 0.21839131116867067,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2183913141489029,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2183913141489029,
+          "unclampedPosition": 0.2618695765733719,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2618695795536041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2618695795536041,
+          "unclampedPosition": 0.30534784197807313,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.30534783005714417,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.30534783005714417,
+          "unclampedPosition": 0.34882609248161317,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.36956523060798646,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3695652186870575,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3695652186870575,
+          "unclampedPosition": 0.4130434811115265,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.41304346919059753,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.41304346919059753,
+          "unclampedPosition": 0.45652173161506654,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4565217196941376,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4565217196941376,
+          "unclampedPosition": 0.4999999821186066,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4999999701976776,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4999999701976776,
+          "unclampedPosition": 0.5434782326221466,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.54347825050354,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.54347825050354,
+          "unclampedPosition": 0.586956512928009,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565010070801,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565010070801,
+          "unclampedPosition": 0.630434763431549,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6304347515106201,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6304347515106201,
+          "unclampedPosition": 0.6739130139350891,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6739130020141602,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 16,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6739130020141602,
+          "unclampedPosition": 0.7173912644386291,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7173912525177002,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 17,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7173912525177002,
+          "unclampedPosition": 0.7608695149421691,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 18,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.7999999642372131,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7999999523162842,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 19,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7999999523162842,
+          "unclampedPosition": 0.8434782147407531,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8434782028198242,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 20,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8434782028198242,
+          "unclampedPosition": 0.8869564652442932,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 21,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9304347157478332,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9304347038269043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 22,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9304347038269043,
+          "unclampedPosition": 0.9739129662513732,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9739129543304443,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 23,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9739129543304443,
+          "unclampedPosition": 1.0173912167549133,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 1,
+              "rate": 1.3043478727340698
+            },
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.09444449841976166,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notify at 1.0, dt 1/20",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.05,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        1
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.06621739368420095,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.06621739268302917,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.06621739268302917,
+          "unclampedPosition": 0.13143478631973265,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.1966521769762039,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.19665217399597168,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.19665217399597168,
+          "unclampedPosition": 0.26186956763267516,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2618695795536041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2618695795536041,
+          "unclampedPosition": 0.3270869731903076,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.39130436182022094,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3913043737411499,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3913043737411499,
+          "unclampedPosition": 0.4565217673778534,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.45652177929878235,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.45652177929878235,
+          "unclampedPosition": 0.5217391729354859,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5217391848564148,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5217391848564148,
+          "unclampedPosition": 0.5869565784931183,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565606117249,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565606117249,
+          "unclampedPosition": 0.6521739542484284,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6521739363670349,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6521739363670349,
+          "unclampedPosition": 0.7173913300037384,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.717391312122345,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.717391312122345,
+          "unclampedPosition": 0.7826087057590485,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.8217390954494477,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8217390775680542,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8217390775680542,
+          "unclampedPosition": 0.8869564712047577,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9521738469600678,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9521738290786743,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9521738290786743,
+          "unclampedPosition": 1.0173912227153779,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 1,
+              "rate": 1.3043478727340698
+            },
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.09696972370147705,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notify at 0.97, before the last key, dt 1/60",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.016666666666666666,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.9700000286102295
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.022739131259731947,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.02273913286626339,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.02273913286626339,
+          "unclampedPosition": 0.044478264078497885,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.04447826370596886,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.04447826370596886,
+          "unclampedPosition": 0.06621739491820336,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.06621739268302917,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.06621739268302917,
+          "unclampedPosition": 0.08795652389526368,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.08795652538537979,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.08795652538537979,
+          "unclampedPosition": 0.1096956565976143,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.10969565808773041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.10969565808773041,
+          "unclampedPosition": 0.1314347892999649,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.15317391455173493,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.15317390859127045,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.15317390859127045,
+          "unclampedPosition": 0.17491303980350495,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.17491303384304047,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.17491303384304047,
+          "unclampedPosition": 0.19665216505527497,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.19665215909481049,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.19665215909481049,
+          "unclampedPosition": 0.218391290307045,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2183912843465805,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2183912843465805,
+          "unclampedPosition": 0.240130415558815,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.24013040959835052,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.24013040959835052,
+          "unclampedPosition": 0.261869540810585,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.26186954975128174,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.26186954975128174,
+          "unclampedPosition": 0.2836086809635162,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.28360867500305176,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.28360867500305176,
+          "unclampedPosition": 0.30534780621528623,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3053478002548218,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3053478002548218,
+          "unclampedPosition": 0.32708693146705625,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.34782609939575193,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3478260934352875,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 16,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3478260934352875,
+          "unclampedPosition": 0.36956522464752195,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3695652186870575,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 17,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3695652186870575,
+          "unclampedPosition": 0.39130434989929197,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3913043439388275,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 18,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3913043439388275,
+          "unclampedPosition": 0.413043475151062,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.41304346919059753,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 19,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.41304346919059753,
+          "unclampedPosition": 0.434782600402832,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.43478259444236755,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 20,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.43478259444236755,
+          "unclampedPosition": 0.45652172565460203,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4565217196941376,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 21,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4565217196941376,
+          "unclampedPosition": 0.47826085090637205,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4782608449459076,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 22,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4782608449459076,
+          "unclampedPosition": 0.49999997615814207,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4999999701976776,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 23,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4999999701976776,
+          "unclampedPosition": 0.5217391014099121,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.52173912525177,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 24,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.52173912525177,
+          "unclampedPosition": 0.5434782564640045,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.54347825050354,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 25,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.54347825050354,
+          "unclampedPosition": 0.5652173817157745,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5652173757553101,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 26,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5652173757553101,
+          "unclampedPosition": 0.5869565069675445,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565010070801,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 27,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565010070801,
+          "unclampedPosition": 0.6086956322193146,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6086956262588501,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 28,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6086956262588501,
+          "unclampedPosition": 0.6304347574710846,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6304347515106201,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 29,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6304347515106201,
+          "unclampedPosition": 0.6521738827228546,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6521738767623901,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 30,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6521738767623901,
+          "unclampedPosition": 0.6739130079746246,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6739130020141602,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 31,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6739130020141602,
+          "unclampedPosition": 0.6956521332263946,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6956521272659302,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 32,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6956521272659302,
+          "unclampedPosition": 0.7173912584781647,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7173912525177002,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 33,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7173912525177002,
+          "unclampedPosition": 0.7391303837299347,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7391303777694702,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 34,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7391303777694702,
+          "unclampedPosition": 0.7608695089817047,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 35,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.7782608330249786,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7782608270645142,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 36,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7782608270645142,
+          "unclampedPosition": 0.7999999582767486,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7999999523162842,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 37,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7999999523162842,
+          "unclampedPosition": 0.8217390835285187,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8217390775680542,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 38,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8217390775680542,
+          "unclampedPosition": 0.8434782087802887,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8434782028198242,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 39,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8434782028198242,
+          "unclampedPosition": 0.8652173340320587,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8652173280715942,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 40,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8652173280715942,
+          "unclampedPosition": 0.8869564592838287,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 41,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9086955845355987,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9086955785751343,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 42,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9086955785751343,
+          "unclampedPosition": 0.9304347097873688,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9304347038269043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 43,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9304347038269043,
+          "unclampedPosition": 0.9521738350391388,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9521738290786743,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 44,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9521738290786743,
+          "unclampedPosition": 0.9739129602909088,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.9700000286102295,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9700000286102295,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 45,
+          "dt": 0.016666666666666666,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9700000286102295,
+          "unclampedPosition": 0.991739159822464,
+          "events": [
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.09483332931995392,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notify at 0.97, before the last key, dt 1/30",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.03333333333333333,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.9700000286102295
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.04447826247196644,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.04447826370596886,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.04447826370596886,
+          "unclampedPosition": 0.08795652613043785,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.08795652538537979,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.08795652538537979,
+          "unclampedPosition": 0.1314347878098488,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.17491304576396943,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.17491304874420166,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.17491304874420166,
+          "unclampedPosition": 0.21839131116867067,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2183913141489029,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2183913141489029,
+          "unclampedPosition": 0.2618695765733719,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2618695795536041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2618695795536041,
+          "unclampedPosition": 0.30534784197807313,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.30534783005714417,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.30534783005714417,
+          "unclampedPosition": 0.34882609248161317,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.36956523060798646,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3695652186870575,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3695652186870575,
+          "unclampedPosition": 0.4130434811115265,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.41304346919059753,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.41304346919059753,
+          "unclampedPosition": 0.45652173161506654,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4565217196941376,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4565217196941376,
+          "unclampedPosition": 0.4999999821186066,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.4999999701976776,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.4999999701976776,
+          "unclampedPosition": 0.5434782326221466,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.54347825050354,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.54347825050354,
+          "unclampedPosition": 0.586956512928009,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565010070801,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565010070801,
+          "unclampedPosition": 0.630434763431549,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6304347515106201,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6304347515106201,
+          "unclampedPosition": 0.6739130139350891,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6739130020141602,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 16,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6739130020141602,
+          "unclampedPosition": 0.7173912644386291,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7173912525177002,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 17,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7173912525177002,
+          "unclampedPosition": 0.7608695149421691,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 18,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.7999999642372131,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7999999523162842,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 19,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7999999523162842,
+          "unclampedPosition": 0.8434782147407531,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8434782028198242,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 20,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8434782028198242,
+          "unclampedPosition": 0.8869564652442932,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 21,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9304347157478332,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9304347038269043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 22,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9304347038269043,
+          "unclampedPosition": 0.9739129662513732,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.9700000286102295,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9700000286102295,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 23,
+          "dt": 0.03333333333333333,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9700000286102295,
+          "unclampedPosition": 1.0134782910346984,
+          "events": [
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.08649998903274536,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notify at 0.97, before the last key, dt 1/20",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.05,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.9700000286102295
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.06621739368420095,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.06621739268302917,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.06621739268302917,
+          "unclampedPosition": 0.13143478631973265,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.1966521769762039,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.19665217399597168,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.19665217399597168,
+          "unclampedPosition": 0.26186956763267516,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2618695795536041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2618695795536041,
+          "unclampedPosition": 0.3270869731903076,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.39130436182022094,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3913043737411499,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3913043737411499,
+          "unclampedPosition": 0.4565217673778534,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.45652177929878235,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.45652177929878235,
+          "unclampedPosition": 0.5217391729354859,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5217391848564148,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5217391848564148,
+          "unclampedPosition": 0.5869565784931183,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565606117249,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565606117249,
+          "unclampedPosition": 0.6521739542484284,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6521739363670349,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6521739363670349,
+          "unclampedPosition": 0.7173913300037384,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.717391312122345,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.717391312122345,
+          "unclampedPosition": 0.7826087057590485,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.7565217018127441,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.7565217018127441,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.7565217018127441,
+          "unclampedPosition": 0.8217390954494477,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8217390775680542,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8217390775680542,
+          "unclampedPosition": 0.8869564712047577,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8869564533233643,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8869564533233643,
+          "unclampedPosition": 0.9521738469600678,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9521738290786743,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9521738290786743,
+          "unclampedPosition": 1.0173912227153779,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.9700000286102295,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9700000286102295,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 16,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9700000286102295,
+          "unclampedPosition": 1.035217422246933,
+          "events": [
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.078166663646698,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    },
+    {
+      "kind": "step17",
+      "label": "notifies at 0.98 and 1.0, dt 1/20",
+      "clip": "Magicshot_MFighter",
+      "playRate": 2,
+      "dt": 0.05,
+      "first": null,
+      "start": {
+        "returned": 1,
+        "clip": "Magicshot_MFighter",
+        "position": 0.0010000000474974513,
+        "last14": 0.97826087474823,
+        "last14Bits": 1064988494,
+        "channelRate": 1.3043478727340698,
+        "loop30": 0
+      },
+      "notifyTimesInFile": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifyTimesUsed": [
+        0.32608696818351746,
+        0.9800000190734863,
+        1
+      ],
+      "rows": [
+        {
+          "update": 0,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.0010000000474974513,
+          "unclampedPosition": 0.06621739368420095,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.06621739268302917,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 1,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.06621739268302917,
+          "unclampedPosition": 0.13143478631973265,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.13143478333950043,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 2,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.13143478333950043,
+          "unclampedPosition": 0.1966521769762039,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.19665217399597168,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 3,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.19665217399597168,
+          "unclampedPosition": 0.26186956763267516,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.2618695795536041,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 4,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.2618695795536041,
+          "unclampedPosition": 0.3270869731903076,
+          "events": [
+            {
+              "event": "notify AttackShot",
+              "channelPosition": 0.32608696818351746,
+              "rate": 1.3043478727340698
+            }
+          ],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.32608696818351746,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 5,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.32608696818351746,
+          "unclampedPosition": 0.39130436182022094,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.3913043737411499,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 6,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.3913043737411499,
+          "unclampedPosition": 0.4565217673778534,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.45652177929878235,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 7,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.45652177929878235,
+          "unclampedPosition": 0.5217391729354859,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5217391848564148,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 8,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5217391848564148,
+          "unclampedPosition": 0.5869565784931183,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.5869565606117249,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 9,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.5869565606117249,
+          "unclampedPosition": 0.6521739542484284,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.6521739363670349,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 10,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.6521739363670349,
+          "unclampedPosition": 0.7173913300037384,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.717391312122345,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 11,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.717391312122345,
+          "unclampedPosition": 0.7826087057590485,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.782608687877655,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 12,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.782608687877655,
+          "unclampedPosition": 0.8478260815143586,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.8478260636329651,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 13,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.8478260636329651,
+          "unclampedPosition": 0.9130434572696686,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9130434393882751,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 14,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9130434393882751,
+          "unclampedPosition": 0.9782608330249787,
+          "events": [],
+          "clipAfter": "Magicshot_MFighter",
+          "positionAfter": 0.9782608151435852,
+          "rateAfter": 1.3043478727340698
+        },
+        {
+          "update": 15,
+          "dt": 0.05,
+          "clipBefore": "Magicshot_MFighter",
+          "previousPosition": 0.9782608151435852,
+          "unclampedPosition": 1.0434782087802887,
+          "events": [
+            {
+              "event": "notify Sound",
+              "channelPosition": 0.9800000190734863,
+              "rate": 1.3043478727340698
+            },
+            {
+              "event": "notify Sound",
+              "channelPosition": 1,
+              "rate": 1.3043478727340698
+            },
+            {
+              "event": "NotifyAnimEnd",
+              "channel": 0,
+              "channelPosition": 0.97826087474823,
+              "rate": 0,
+              "clip": "Magicshot_MFighter",
+              "caller": "Engine.dll!0x106bae4a"
+            }
+          ],
+          "clipAfter": "Wait_1HS_MFighter",
+          "positionAfter": -0.10000000149011612,
+          "rateAfter": 0.30000001192092896
+        }
+      ]
+    }
+  ],
+  "endings": [
+    {
+      "case": "notify on the last key, dt 1/60",
+      "update": 45,
+      "dt": 0.016666666666666666,
+      "previousPosition": 0.9739129543304443,
+      "unclampedPosition": 0.9956520855426788,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifiesFired": [
+        0.97826087474823
+      ],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.10000000149011612,
+      "secondsLeftForTheWaitClip": 0.0,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [],
+      "updateBefore": {
+        "previousPosition": 0.9521738290786743,
+        "unclampedPosition": 0.9739129602909088,
+        "positionAfter": 0.9739129543304443
+      }
+    },
+    {
+      "case": "notify on the last key, dt 1/30",
+      "update": 23,
+      "dt": 0.03333333333333333,
+      "previousPosition": 0.9739129543304443,
+      "unclampedPosition": 1.0173912167549133,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifiesFired": [
+        0.97826087474823
+      ],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.10000000149011612,
+      "secondsLeftForTheWaitClip": 0.0,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [],
+      "updateBefore": {
+        "previousPosition": 0.9304347038269043,
+        "unclampedPosition": 0.9739129662513732,
+        "positionAfter": 0.9739129543304443
+      }
+    },
+    {
+      "case": "notify on the last key, dt 1/20",
+      "update": 15,
+      "dt": 0.05,
+      "previousPosition": 0.9521738290786743,
+      "unclampedPosition": 1.0173912227153779,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.97826087474823
+      ],
+      "notifiesFired": [
+        0.97826087474823
+      ],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.10000000149011612,
+      "secondsLeftForTheWaitClip": 0.0,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [],
+      "updateBefore": {
+        "previousPosition": 0.8869564533233643,
+        "unclampedPosition": 0.9521738469600678,
+        "positionAfter": 0.9521738290786743
+      }
+    },
+    {
+      "case": "notify at 1.0, dt 1/60",
+      "update": 45,
+      "dt": 0.016666666666666666,
+      "previousPosition": 0.9739129543304443,
+      "unclampedPosition": 0.9956520855426788,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        1
+      ],
+      "notifiesFired": [],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.09333337098360062,
+      "secondsLeftForTheWaitClip": 0.013333261132242874,
+      "notifiesNeverFired": [
+        1
+      ],
+      "notifyInTheUpdateBefore": [],
+      "updateBefore": {
+        "previousPosition": 0.9521738290786743,
+        "unclampedPosition": 0.9739129602909088,
+        "positionAfter": 0.9739129543304443
+      }
+    },
+    {
+      "case": "notify at 1.0, dt 1/30",
+      "update": 23,
+      "dt": 0.03333333333333333,
+      "previousPosition": 0.9739129543304443,
+      "unclampedPosition": 1.0173912167549133,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        1
+      ],
+      "notifiesFired": [
+        1
+      ],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.09444449841976166,
+      "secondsLeftForTheWaitClip": 0.011111014132493328,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [],
+      "updateBefore": {
+        "previousPosition": 0.9304347038269043,
+        "unclampedPosition": 0.9739129662513732,
+        "positionAfter": 0.9739129543304443
+      }
+    },
+    {
+      "case": "notify at 1.0, dt 1/20",
+      "update": 15,
+      "dt": 0.05,
+      "previousPosition": 0.9521738290786743,
+      "unclampedPosition": 1.0173912227153779,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        1
+      ],
+      "notifiesFired": [
+        1
+      ],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.09696972370147705,
+      "secondsLeftForTheWaitClip": 0.006060565311140861,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [],
+      "updateBefore": {
+        "previousPosition": 0.8869564533233643,
+        "unclampedPosition": 0.9521738469600678,
+        "positionAfter": 0.9521738290786743
+      }
+    },
+    {
+      "case": "notify at 0.97, before the last key, dt 1/60",
+      "update": 45,
+      "dt": 0.016666666666666666,
+      "previousPosition": 0.9700000286102295,
+      "unclampedPosition": 0.991739159822464,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.9700000286102295
+      ],
+      "notifiesFired": [],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.09483332931995392,
+      "secondsLeftForTheWaitClip": 0.010333351520696619,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [
+        0.9700000286102295
+      ],
+      "updateBefore": {
+        "previousPosition": 0.9521738290786743,
+        "unclampedPosition": 0.9739129602909088,
+        "positionAfter": 0.9700000286102295
+      }
+    },
+    {
+      "case": "notify at 0.97, before the last key, dt 1/30",
+      "update": 23,
+      "dt": 0.03333333333333333,
+      "previousPosition": 0.9700000286102295,
+      "unclampedPosition": 1.0134782910346984,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.9700000286102295
+      ],
+      "notifiesFired": [],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.08649998903274536,
+      "secondsLeftForTheWaitClip": 0.027000018187363282,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [
+        0.9700000286102295
+      ],
+      "updateBefore": {
+        "previousPosition": 0.9304347038269043,
+        "unclampedPosition": 0.9739129662513732,
+        "positionAfter": 0.9700000286102295
+      }
+    },
+    {
+      "case": "notify at 0.97, before the last key, dt 1/20",
+      "update": 16,
+      "dt": 0.05,
+      "previousPosition": 0.9700000286102295,
+      "unclampedPosition": 1.035217422246933,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.7565217018127441,
+        0.9700000286102295
+      ],
+      "notifiesFired": [],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.078166663646698,
+      "secondsLeftForTheWaitClip": 0.04366668485402997,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [
+        0.9700000286102295
+      ],
+      "updateBefore": {
+        "previousPosition": 0.9521738290786743,
+        "unclampedPosition": 1.0173912227153779,
+        "positionAfter": 0.9700000286102295
+      }
+    },
+    {
+      "case": "notifies at 0.98 and 1.0, dt 1/20",
+      "update": 15,
+      "dt": 0.05,
+      "previousPosition": 0.9782608151435852,
+      "unclampedPosition": 1.0434782087802887,
+      "last": 0.97826087474823,
+      "notifyTimes": [
+        0.32608696818351746,
+        0.9800000190734863,
+        1
+      ],
+      "notifiesFired": [
+        0.9800000190734863,
+        1
+      ],
+      "animEnd": true,
+      "positionInAnimEnd": 0.97826087474823,
+      "clipAfter": "Wait_1HS_MFighter",
+      "positionAfter": -0.10000000149011612,
+      "secondsLeftForTheWaitClip": 0,
+      "notifiesNeverFired": [],
+      "notifyInTheUpdateBefore": [],
+      "updateBefore": {
+        "previousPosition": 0.9130434393882751,
+        "unclampedPosition": 0.9782608330249787,
+        "positionAfter": 0.9782608151435852
+      }
+    }
+  ]
+}
