@@ -14,7 +14,7 @@ import type { PawnLocomotionAnimation } from "../../src/animation/pawnLocomotion
 import type { MeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
 import { idleMeleeAttackAction } from "../../src/animation/meleeAttackAction";
 import {
-  bareHandedLocalPlayerLocomotion, bareHandedMeleeAttack, nativeVisualHandFamilyReferences, withNativeVisualHandFamilies,
+  bareHandedLocalPlayerLocomotion, bareHandedMeleeAttack, localPlayerAnimationOwnersOf, nativeVisualHandFamilyReferences, withNativeVisualHandFamilies,
 } from "./support/nativeVisualPawnLocomotionFixture";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
@@ -33,7 +33,7 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture(), [...nativeVisualHandFamilyReferences, castMidReference]);
     locomotion = bareHandedLocalPlayerLocomotion(asset);
     meleeAttack = bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(asset));
-    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: { locomotion, meleeAttack } }]]),
+    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, meleeAttack) }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, hub)(scene, initial);
     await visual.ready;
   });

@@ -18,7 +18,7 @@ import {
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
-import { bareHandedSpawnedPawns, type BareHandedSpawnedPawns } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedSpawnedPawns, localPlayerAnimationOwnersOf, type BareHandedSpawnedPawns } from "./support/nativeVisualPawnLocomotionFixture";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterMeleeAttackReferences,
   servedMFighterRunAndWaitReferences, servedMFighterWeaponTypes,
@@ -55,7 +55,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub,
     meleeAttack: MeleeAttackAnimation = meleeAttackOnCurrentWeaponType(servedFamiliesWithMeleeAttacksPackage)) => {
     visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedLocomotionClips }),
-      localPlayerAnimationOwners: { locomotion, meleeAttack } }]]), itemlessEquippedItemSource,
+      localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, meleeAttack) }]]), itemlessEquippedItemSource,
     unlistedActorMaterialPrograms, undefined, undefined, clipPreview, spawnedPawns.inputs)(scene, entity);
     await visual.ready;
   };

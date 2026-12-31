@@ -26,6 +26,7 @@ import type { WeaponAttachIdMode } from "./nativeWeaponAttachSlot";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
 import type { ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { convertedActorForwardAxis } from "./convertedActorForwardAxis";
+import type { PawnEquipmentApplyQueue } from "./pawnEquipmentApplyQueue";
 
 export type NativeCharacterAssetLoader = (signal: AbortSignal) => Promise<AssetPackage>;
 
@@ -58,6 +59,7 @@ export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary"
 export interface PawnAnimationOwners {
   readonly locomotion: PawnLocomotionTicks;
   readonly meleeAttack: PawnMeleeAttack;
+  readonly equipmentApply: PawnEquipmentApplyQueue;
 }
 
 export interface PawnMovementInputs extends PawnAnimationOwners {
@@ -121,6 +123,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     else this.runOnAttack();
   }
   private runOnAttack(): void {
+    this.pawnMovement.equipmentApply.primeActionEnd();
     this.pawnMovement.meleeAttack.runOnAttack();
     this.keepShowingCurrentSequence("attackWithoutClip");
     this.channelZeroClipStartsAtAttackEvent = this.channelZeroClipStarts;
@@ -194,6 +197,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     const request = this.pawnMovement.locomotion.playMagicCancelWait(this.channelZero());
     if (!isPawnMovementState(this.showing)) this.keepShowingCurrentSequence(displayed);
     this.pawnMovement.meleeAttack.runMagicCancel();
+    this.pawnMovement.equipmentApply.primeActionEnd();
     this.applyPawnChannelRequest(request, displayed);
   }
   private finishClipPreview(completed: NativeActorClock): void {
@@ -221,6 +225,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     if (this.pawnMovement.locomotion.takePendingStopMove()) this.endMovingStateAtHandlerStopMove();
     this.tickPawnMovement(seconds);
     this.tickMeleeAttackAction();
+    this.pawnMovement.equipmentApply.updateWaitingChange();
     const current = this.actor.clock();
     if (current.completed) this.handBackCompletedChannelZeroClip(current);
   }
@@ -248,6 +253,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     let current = initial, actor: NativeActor | undefined, driver: NativeActorDriver | undefined, disposed = false;
     let characterAsset: AssetPackage | undefined;
     let unpublishedDriverOwningCleanup: NativeActorDriver | undefined;
+    let equipmentApply: PawnEquipmentApplyQueue | undefined, unsubscribeSetPawnResource: (() => void) | undefined;
     const anchors: { id: string; handle: NativeBoneAnchor }[] = [];
     let placement: TransformNode | undefined, initialized = false, readySettled = false, loadFailureDiagnostic: string | null = null;
     let resolveReady!: () => void, rejectReady!: (error: unknown) => void;
@@ -274,6 +280,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       disposed = true; lifetime.abort();
       if (!readySettled) { readySettled = true; rejectReady(new DOMException("Native character loading was cancelled.", "AbortError")); }
       unregisterPreview?.(); unregisterPreview = undefined;
+      unsubscribeSetPawnResource?.(); unsubscribeSetPawnResource = undefined; equipmentApply = undefined;
       animation.dispose(); unpublishedDriverOwningCleanup?.dispose();
       bodyPartItems.dispose();
       for (const anchor of anchors) anchor.handle.dispose();
@@ -306,6 +313,8 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       const pawnMovement = initial.kind === "local-player" ? localPlayerPawnMovement(profile, () => current)
         : spawnedPawns?.locomotionOfPawn(initial.id, animationFamiliesOfProfile(profile, asset), profile.animationRates);
       if (!pawnMovement) throw new Error(`${initial.displayName}: no pawn locomotion owner drives its native model.`);
+      equipmentApply = pawnMovement.equipmentApply;
+      unsubscribeSetPawnResource = equipmentApply.subscribeSetPawnResource(updateBodyPartItems);
       const specialAttackClip = profile.specialAttackClip;
       if (specialAttackClip && !loaded.clips.some(clip => clip.name === specialAttackClip)) throw new Error(`Native profile clip ${specialAttackClip} is missing.`);
       const cuePlayers = [actionCuePreview?.bindActor(initial.id, asset), footstepPreview?.bindActor(initial.id, asset)]
@@ -369,7 +378,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       setEntity(entity) {
         current = entity;
         driver?.selectActionPreviewWithoutRestartingClip(entity.actionPreview);
-        updateBodyPartItems();
+        equipmentApply?.onEquipItem();
       }, dispose };
   };
 }

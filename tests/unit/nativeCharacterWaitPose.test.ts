@@ -18,7 +18,7 @@ import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
   servedMFighterMeleeAttackReferences, servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
-import { bareHandedMeleeAttack } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedMeleeAttack, localPlayerAnimationOwnersOf } from "./support/nativeVisualPawnLocomotionFixture";
 
 const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
   ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences, ...servedMFighterMeleeAttackReferences]));
@@ -37,7 +37,7 @@ describe("wait pose transitions on the local player's native character", () => {
       weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
     const cueRecorder = { bindActor: () => ({ start: (clock: NativeActorClock) => { cueStarts.push(clock.clip); }, advance() {}, dispose() {} }) };
     visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedClips }),
-      localPlayerAnimationOwners: { locomotion, meleeAttack: bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage)) } }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
+      localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage))) }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
     cueRecorder, clipPreview)(scene, localPlayer);
     await visual.ready;
   });

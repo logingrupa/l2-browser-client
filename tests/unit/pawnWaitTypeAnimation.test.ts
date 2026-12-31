@@ -293,6 +293,7 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     expect(nActionStopSkillCast).toContain("the EffectActor list is destroyed, which cuts the voices it owns");
     expect(nActionStopSkillCast).not.toContain("RW-6.1 to RW-6.9");
     expect(nActionStopSkillCast).not.toContain("keeps its stages, sounds and effects");
+    expect(nActionStopSkillCast).not.toContain("waiting equip change");
   });
 
   it("turns a sitting player on Turn[w], and stops a dead or fake dead player from turning or running once DeathWait[w] is past frame 0", () => {

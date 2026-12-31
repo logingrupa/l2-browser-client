@@ -14,6 +14,7 @@ import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { createPawnEquipmentApplyQueue } from "../../src/assets/native/pawnEquipmentApplyQueue";
 import { ordinaryGroundWaitTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 
@@ -40,7 +41,8 @@ describe("local player melee attack on the native character", () => {
     const bareHanded = bareHandedSpawnedPawns().inputs;
     const spawnedPawns: SpawnedPawnAnimationInputs = { locomotionOfPawn: (entityId, families, animationRates) =>
       ({ ...bareHanded.locomotionOfPawn(entityId, families, animationRates), meleeAttack }) };
-    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: { locomotion: bareHandedLocalPlayerLocomotion(asset), meleeAttack } }]]),
+    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: { locomotion: bareHandedLocalPlayerLocomotion(asset), meleeAttack,
+      equipmentApply: createPawnEquipmentApplyQueue("user-pawn") } }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, { bindActor: () => cuePlayer }, clipPreview, spawnedPawns)(scene, entity);
     await visual.ready;
     visual.animation.update(0); visual.animation.update(ordinaryGroundWaitTweenSeconds);
