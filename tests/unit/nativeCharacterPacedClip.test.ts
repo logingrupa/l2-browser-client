@@ -3,6 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
+import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
@@ -10,8 +11,10 @@ import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisual
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import type { PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
+import type { MeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
+import { idleMeleeAttackAction } from "../../src/animation/meleeAttackAction";
 import {
-  bareHandedLocalPlayerAnimationOwners, bareHandedLocalPlayerLocomotion, nativeVisualHandFamilyReferences, withNativeVisualHandFamilies,
+  bareHandedLocalPlayerLocomotion, bareHandedMeleeAttack, nativeVisualHandFamilyReferences, withNativeVisualHandFamilies,
 } from "./support/nativeVisualPawnLocomotionFixture";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
@@ -23,13 +26,14 @@ const castMidReference = { key: "CastMidAnimName[0]", line: 7, reference: castMi
   matchingExportedClips: [{ name: castMidClip }] };
 
 describe("paced native clip preview handed back to the pawn locomotion owner", () => {
-  let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation;
+  let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation, meleeAttack: MeleeAttackAnimation;
   const hub = createNativeClipPreviewHub();
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture(), [...nativeVisualHandFamilyReferences, castMidReference]);
     locomotion = bareHandedLocalPlayerLocomotion(asset);
-    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion) }]]),
+    meleeAttack = bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(asset));
+    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: { locomotion, meleeAttack } }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, hub)(scene, initial);
     await visual.ready;
   });
@@ -67,7 +71,7 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run);
   });
 
-  it("keeps a magic-canceled clip that names no cast slot on channel 0 until the next pawn tick plays the standing wait at tween 0.2 (RW-9 q3)", () => {
+  it("keeps a magic-canceled clip that names no cast slot on channel 0 until the next pawn tick plays the standing wait (RW-9 q3)", () => {
     expect(hub.play(initial.id, nativeVisualClips.attack, loopedCastClip)).toBeNull();
     visual.animation.update(.1);
     hub.magicCancel(initial.id);
@@ -89,6 +93,15 @@ describe("paced native clip preview handed back to the pawn locomotion owner", (
     expect(locomotion.inspection().lastPlayed.magicCancelWait).toEqual({ key: "WaitAnimName[0]", clip: nativeVisualClips.idle });
     visual.animation.update(.1);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.idle);
+  });
+
+  it("draws no sword attack after a cancel that lands before the first native tick of the attack, as MagicCancel clears the action (RW-9 q3)", () => {
+    visual.animation.setState("attack");
+    expect(meleeAttack.action()).toMatchObject({ process: "SwordAttackProcess", attackState: 1 });
+    hub.magicCancel(initial.id);
+    expect(meleeAttack.action()).toEqual(idleMeleeAttackAction);
+    visual.animation.update(.05);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
   });
 
   it("cuts a melee attack clip on the cancel so the next pawn tick plays the standing wait, as MagicCancel clears the action with no clip (RW-9 q3)", () => {

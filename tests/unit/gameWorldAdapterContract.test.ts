@@ -68,7 +68,7 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<Extract<WorldCommand, { readonly type: "revive" }>>().toEqualTypeOf<{ readonly type: "revive"; readonly entityId: string }>();
   });
 
-  it("carries MagicSkillCanceld with the caster only and its sandbox command with no field", () => {
+  it("carries MagicSkillCanceld with the caster only and its sandbox command with an optional caster", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "skill-cast-canceled" }>>()
       .toEqualTypeOf<{ readonly type: "skill-cast-canceled"; readonly casterId: string }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "cancel-skill-cast" }>>().toEqualTypeOf<{ readonly type: "cancel-skill-cast"; readonly casterId?: string }>();
