@@ -7,12 +7,11 @@ if str(SCRIPTS_ROOT) not in sys.path:
 
 import argparse
 import json
-import math
-import struct
 
 from actors.pinned_answer_files import sha256_hex
-from actors.projectile_values_answer import (pinned_projectile_values_answer, projectile_values_answer_identity, projectile_values_claim,
+from actors.projectile_values_answer import (pinned_projectile_values_delivery, projectile_values_answer_identity, projectile_values_claim,
                                              write_or_check_generated_recipe)
+from native_assets_lib.class_default_float32 import UE_ZERO_PROVENANCE, float32_value
 from native_assets_lib.class_defaults import ReferenceClientClassScripts, cached_class_chain, class_default_value
 from native_store.canonical_json import canonical_json_bytes
 from reference_client_guard import require_reference_client
@@ -20,12 +19,10 @@ from reference_client_guard import require_reference_client
 REPOSITORY_ROOT = SCRIPTS_ROOT.parent
 PROJECTILE_CLASS_DEFAULTS_RELATIVE_PATH = 'recipes/actors/projectile-class-defaults.json'
 PROJECTILE_CLASS_DEFAULTS_KIND = 'projectile-class-defaults'
-PROJECTILE_CLASS_DEFAULTS_SCHEMA_VERSION = 1
+PROJECTILE_CLASS_DEFAULTS_SCHEMA_VERSION = 2
 PROJECTILE_CLASS_OBJECTS = ('LineageEffect.NArrow', 'LineageEffect.NSpear')
 PROJECTILE_FIELDS = ('Speed', 'AccSpeed', 'LifeSpan')
-UE_ZERO_PROVENANCE = 'ue-zero'
 UNSET_CLASS_DEFAULT_REASON_PREFIX = 'projectile-class-default-unset:'
-FLOAT32_FORMAT = '<f'
 PROJECTILE_CLASS_DEFAULT_RECIPE_DESCRIPTION = (
     'Generate recipes/actors/projectile-class-defaults.json: Speed, AccSpeed and LifeSpan of LineageEffect.NArrow and LineageEffect.NSpear, '
     'read from the client packages through the class-default chain with the subclass value over the parent value, each checked against '
@@ -34,18 +31,6 @@ PROJECTILE_CLASS_DEFAULT_RECIPE_DESCRIPTION = (
 
 class ProjectileClassDefaultError(ValueError):
     pass
-
-
-def float32_value(value, label):
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ProjectileClassDefaultError(f'{label} is not a number: {value!r}')
-    try:
-        rounded = struct.unpack(FLOAT32_FORMAT, struct.pack(FLOAT32_FORMAT, value))[0]
-    except OverflowError as error:
-        raise ProjectileClassDefaultError(f'{label} {value!r} lies outside float32') from error
-    if not math.isfinite(rounded):
-        raise ProjectileClassDefaultError(f'{label} {value!r} is not finite')
-    return rounded
 
 
 def chain_identity(chain, class_object):
@@ -112,29 +97,29 @@ def projectile_class_entry(class_object, answer, rea_by_class, work_root, class_
                        for field in PROJECTILE_FIELDS]}
 
 
-def projectile_class_default_document(answer_payload, work_root, class_scripts):
-    answer = json.loads(answer_payload)
+def projectile_class_default_document(delivery, work_root, class_scripts):
+    answer = delivery.answer()
     rea_by_class = rea_class_defaults_by_class(projectile_values_claim(answer))
     return {'schemaVersion': PROJECTILE_CLASS_DEFAULTS_SCHEMA_VERSION, 'kind': PROJECTILE_CLASS_DEFAULTS_KIND,
-            'verification': {'answer': projectile_values_answer_identity(answer_payload)}, 'fields': list(PROJECTILE_FIELDS),
+            'verification': {'answer': projectile_values_answer_identity(delivery)}, 'fields': list(PROJECTILE_FIELDS),
             'classes': [projectile_class_entry(class_object, answer, rea_by_class, work_root, class_scripts)
                         for class_object in PROJECTILE_CLASS_OBJECTS]}
 
 
-def projectile_class_default_payload(answer_path, work_root, client_access):
-    return canonical_json_bytes(projectile_class_default_document(pinned_projectile_values_answer(answer_path), work_root,
+def projectile_class_default_payload(delivery_folder, work_root, client_access):
+    return canonical_json_bytes(projectile_class_default_document(pinned_projectile_values_delivery(delivery_folder), work_root,
                                                                   ReferenceClientClassScripts(client_access.root)))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=PROJECTILE_CLASS_DEFAULT_RECIPE_DESCRIPTION)
-    parser.add_argument('--answer', type=Path, required=True)
+    parser.add_argument('--delivery', type=Path, required=True)
     parser.add_argument('--client', type=Path, required=True)
     parser.add_argument('--work-root', type=Path, required=True)
     parser.add_argument('--check', action='store_true')
     arguments = parser.parse_args(argv)
     try:
-        payload = projectile_class_default_payload(arguments.answer, arguments.work_root, require_reference_client(arguments.client))
+        payload = projectile_class_default_payload(arguments.delivery, arguments.work_root, require_reference_client(arguments.client))
         write_or_check_generated_recipe(REPOSITORY_ROOT, PROJECTILE_CLASS_DEFAULTS_RELATIVE_PATH, payload, arguments.check)
     except (OSError, ValueError, KeyError) as error:
         print(f'Projectile class default recipe failed: {error}', file=sys.stderr)

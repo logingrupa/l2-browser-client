@@ -10,7 +10,8 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from actors import skill_agent_flying_time
-from actors.skill_agent_flying_time import SkillAgentFlyingTimeError, SkillEffectAgents, float32_seconds
+from actors.skill_agent_flying_time import SkillAgentFlyingTimeError, SkillEffectAgents
+from native_assets_lib.class_default_float32 import Float32ValueError
 from native_assets_lib.class_defaults import ClassDefaultError
 from native_catalog.ue2 import FormatError
 from support.synthetic_skill_agents import (EXACT_QUALIFIED_RESOLUTION, INT_PROPERTY_TYPE, LEAF_REFERENCE_RESOLUTION,
@@ -27,6 +28,7 @@ SETTING_LEAF_CLASS = 'Synthetic.SkillAgentSettingLeaf'
 UNDECLARED_CLASS = 'Synthetic.SkillAgentUndeclared'
 INTEGRAL_CLASS = 'Synthetic.SkillAgentIntegral'
 MISMATCHED_CLASS = 'Synthetic.SkillAgentMismatched'
+OUTSIDE_FLOAT32_CLASS = 'Synthetic.SkillAgentOutsideFloat32'
 SYNTHETIC_CLASS_SCRIPTS = {
     DECLARED_BASE_CLASS: (None, 'class SkillAgentBase;\nvar float FlyingTime;\nvar int OtherField;\n'),
     SYNTHETIC_AGENT_CLASS_OBJECT: (DECLARED_BASE_CLASS, 'class SkillAgent extends SkillAgentBase;\n'),
@@ -36,6 +38,8 @@ SYNTHETIC_CLASS_SCRIPTS = {
     UNDECLARED_CLASS: (None, 'class SkillAgentUndeclared;\nvar int OtherField;\n'),
     INTEGRAL_CLASS: (None, 'class SkillAgentIntegral;\nvar int FlyingTime;\n'),
     MISMATCHED_CLASS: (DECLARED_BASE_CLASS, 'class SkillAgentMismatched extends SomeOtherBase;\n'),
+    OUTSIDE_FLOAT32_CLASS: (DECLARED_BASE_CLASS, 'class SkillAgentOutsideFloat32 extends SkillAgentBase;\ndefaultproperties\n{\n'
+                                                 '    FlyingTime=1000000000000000000000000000000000000000.0\n}\n'),
 }
 
 
@@ -112,13 +116,9 @@ class SkillAgentFlyingTimeTests(unittest.TestCase):
         with self.assertRaisesRegex(ClassDefaultError, 'decompiled superclass SomeOtherBase'):
             self.flying_time_of(untagged_agent(AGENT_REFERENCE, MISMATCHED_CLASS))
 
-    def test_a_float32_round_trip_widens_the_class_default_text_and_refuses_values_outside_float32(self):
-        self.assertEqual(float32_seconds(0.1), 0.10000000149011612)
-        self.assertEqual(float32_seconds(2), 2.0)
-        with self.assertRaisesRegex(SkillAgentFlyingTimeError, 'outside float32'):
-            float32_seconds(1e39)
-        with self.assertRaisesRegex(SkillAgentFlyingTimeError, 'not a number'):
-            float32_seconds(True)
+    def test_a_class_default_outside_float32_is_refused_by_the_shared_float32_guard(self):
+        with self.assertRaisesRegex(Float32ValueError, '^FlyingTime value 1e\\+39 lies outside float32$'):
+            self.flying_time_of(untagged_agent(AGENT_REFERENCE, OUTSIDE_FLOAT32_CLASS))
 
     def test_the_class_chain_is_read_once_per_class_when_the_agents_are_set_up(self):
         agents = self.effect_agents([untagged_agent(AGENT_REFERENCE, SYNTHETIC_AGENT_CLASS_OBJECT),

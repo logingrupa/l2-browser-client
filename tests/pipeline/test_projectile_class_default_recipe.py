@@ -13,11 +13,11 @@ from actors.projectile_class_default_recipe import (PROJECTILE_CLASS_DEFAULTS_RE
 from actors.projectile_values_answer import PROJECTILE_VALUES_CLAIM_ID
 from native_assets_lib.class_defaults import ClassDefaultError
 from native_catalog.unreal_class_sources import UELIB
+from projectile_values_delivery_fixture import DELIVERY_FIXTURE_FOLDER, delivery_of
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, require_reference_client
 from synthetic_class_scripts import SyntheticClassScripts, scratch_work_root
 
 CLIENT_ROOT = Path('E:/Lineage2-client')
-ANSWER_FIXTURE_PATH = ROOT / 'tests' / 'fixtures' / 'projectile-values-rw10b-q7.json'
 SYNTHETIC_PACKAGE = 'system/Synthetic.u'
 SYNTHETIC_PACKAGE_SHA256 = 'a' * 64
 ACTOR_SCRIPT = (None, 'class Actor;\nvar float LifeSpan;\n')
@@ -51,7 +51,7 @@ def served_values(document):
 
 class ProjectileClassDefaultDocumentTests(unittest.TestCase):
     def document(self, answer, scripts_by_class=SYNTHETIC_CLASS_SCRIPTS):
-        return projectile_class_default_document(answer_bytes(answer), scratch_work_root(self, 'projectile-class-defaults-'),
+        return projectile_class_default_document(delivery_of(answer_bytes(answer)), scratch_work_root(self, 'projectile-class-defaults-'),
                                                  SyntheticClassScripts(scripts_by_class))
 
     def test_the_subclass_value_wins_over_the_parent_and_an_unset_field_inherits_the_parent_value(self):
@@ -92,7 +92,7 @@ class ProjectileClassDefaultDocumentTests(unittest.TestCase):
                      'needs the lock-equal client E:/Lineage2-client, the committed reference client lock and the pinned UELib')
 class ProjectileClassDefaultClientTests(unittest.TestCase):
     def test_the_client_packages_serve_speed_1500_accspeed_3000_and_lifespan_100_and_the_committed_recipe_bytes(self):
-        payload = projectile_class_default_payload(ANSWER_FIXTURE_PATH, scratch_work_root(self, 'projectile-class-defaults-client-'),
+        payload = projectile_class_default_payload(DELIVERY_FIXTURE_FOLDER, scratch_work_root(self, 'projectile-class-defaults-client-'),
                                                    require_reference_client(CLIENT_ROOT))
         document = json.loads(payload)
         self.assertEqual(served_values(document), {

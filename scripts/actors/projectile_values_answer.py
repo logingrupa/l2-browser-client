@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 import json
 from pathlib import Path
 
@@ -6,17 +7,32 @@ from native_store.verified_file_writes import replace_file
 
 PROJECTILE_VALUES_ANSWER_REQUEST = 'RW-10b question 7'
 PROJECTILE_VALUES_CLAIM_ID = 'RW10b-7'
-PROJECTILE_VALUES_ANSWER_DELIVERY = 'rea-deliveries/20261231-attack-projectile-rw10b/q7.json'
+PROJECTILE_VALUES_DELIVERY = 'rea-deliveries/20261231-attack-projectile-rw10b'
+PROJECTILE_VALUES_ANSWER_FILE_NAME = 'q7.json'
+PROJECTILE_VALUES_MANIFEST_FILE_NAME = 'manifest.json'
 PROJECTILE_VALUES_ANSWER_SHA256 = '0df8137068a4ef6cce60b12242770611e6f784725e20d625cd21811ca10a1090'
-PROJECTILE_VALUES_MANIFEST_SHA256 = '90d1f86d3da760a606051489bf27b22a199ffb4013ecfd527b23db73f0d5c4d7'
+PROJECTILE_VALUES_MANIFEST_SHA256 = '0951f83117ae4c7165dc52abcc6f72bce287e13d7ea39a84e7730908cff44c02'
 
 
 class ProjectileValuesAnswerError(ValueError):
     pass
 
 
-def pinned_projectile_values_answer(path):
-    return pinned_bytes(path, PROJECTILE_VALUES_ANSWER_SHA256, PROJECTILE_VALUES_ANSWER_REQUEST + ' answer')
+@dataclass(frozen=True)
+class ProjectileValuesDelivery:
+    answer_payload: bytes
+    manifest_payload: bytes
+
+    def answer(self):
+        return json.loads(self.answer_payload)
+
+
+def pinned_projectile_values_delivery(delivery_folder):
+    folder = Path(delivery_folder)
+    return ProjectileValuesDelivery(
+        pinned_bytes(folder / PROJECTILE_VALUES_ANSWER_FILE_NAME, PROJECTILE_VALUES_ANSWER_SHA256, PROJECTILE_VALUES_ANSWER_REQUEST + ' answer'),
+        pinned_bytes(folder / PROJECTILE_VALUES_MANIFEST_FILE_NAME, PROJECTILE_VALUES_MANIFEST_SHA256,
+                     PROJECTILE_VALUES_ANSWER_REQUEST + ' delivery manifest'))
 
 
 def projectile_values_claim(answer):
@@ -26,10 +42,17 @@ def projectile_values_claim(answer):
     return claims[0]
 
 
-def projectile_values_answer_identity(answer_payload):
-    answer = json.loads(answer_payload)
-    return {'request': PROJECTILE_VALUES_ANSWER_REQUEST, 'claim': PROJECTILE_VALUES_CLAIM_ID, 'delivery': PROJECTILE_VALUES_ANSWER_DELIVERY,
-            'sha256': sha256_hex(answer_payload), 'manifestSha256': PROJECTILE_VALUES_MANIFEST_SHA256, 'unresolved': answer['unresolved']}
+def projectile_values_answer_identity(delivery):
+    listed_files = json.loads(delivery.manifest_payload)['files']
+    answer_sha256 = sha256_hex(delivery.answer_payload)
+    if listed_files.get(PROJECTILE_VALUES_ANSWER_FILE_NAME) != answer_sha256:
+        raise ProjectileValuesAnswerError(f'the delivery manifest does not list {PROJECTILE_VALUES_ANSWER_FILE_NAME} with the sha256 '
+                                          f'{answer_sha256}')
+    return {'request': PROJECTILE_VALUES_ANSWER_REQUEST, 'claim': PROJECTILE_VALUES_CLAIM_ID,
+            'delivery': f'{PROJECTILE_VALUES_DELIVERY}/{PROJECTILE_VALUES_ANSWER_FILE_NAME}', 'sha256': answer_sha256,
+            'manifest': {'path': f'{PROJECTILE_VALUES_DELIVERY}/{PROJECTILE_VALUES_MANIFEST_FILE_NAME}',
+                         'sha256': sha256_hex(delivery.manifest_payload), 'files': len(listed_files)},
+            'unresolved': delivery.answer()['unresolved']}
 
 
 def write_or_check_generated_recipe(project_root, relative_path, payload, check):

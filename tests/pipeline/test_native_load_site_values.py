@@ -9,8 +9,8 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from native_effect_recipe import pe32_file_section_reader
-from native_load_site_values import (LoadSiteValueError, engine_library_reader, fpu_literal_load_site_value, replayed_byte_ranges,
-                                     replayed_bytes)
+from native_load_site_values import (LoadSiteValueError, engine_library_reader, fpu_literal_load_site_value, fpu_store_after_literal_load,
+                                     replay_holds_address, replayed_byte_ranges, replayed_bytes, replayed_conditions_reaching)
 from reference_client_guard import ENGINE_LIBRARY_RELATIVE_PATH, require_reference_client
 from reference_client_lock_fixture import lock_client_as_reference_root
 
@@ -20,6 +20,7 @@ DATA_SECTION = {'name': b'.rdata', 'rva': 0x5000, 'raw': 0x400, 'size': 0x200}
 FLOAT_LOAD_SITE = IMAGE_BASE + 0x1010
 DOUBLE_LOAD_SITE = IMAGE_BASE + 0x1020
 UNRELATED_INSTRUCTION_SITE = IMAGE_BASE + 0x1030
+CONDITION_SITE = IMAGE_BASE + 0x1036
 FLOAT_LITERAL_ADDRESS = IMAGE_BASE + 0x5040
 DOUBLE_LITERAL_ADDRESS = IMAGE_BASE + 0x5080
 SYNTHETIC_ENGINE_SHA256 = 'b' * 64
@@ -47,9 +48,11 @@ def two_section_pe_with_a_float_and_a_double_load_site():
         header = 0x178 + index * 40
         image[header:header + len(section['name'])] = section['name']
         struct.pack_into('<IIII', image, header + 8, section['size'], section['rva'], section['size'], section['raw'])
-    place_bytes(image, CODE_SECTION, FLOAT_LOAD_SITE, bytes.fromhex('d905') + struct.pack('<I', FLOAT_LITERAL_ADDRESS))
-    place_bytes(image, CODE_SECTION, DOUBLE_LOAD_SITE, bytes.fromhex('dd05') + struct.pack('<I', DOUBLE_LITERAL_ADDRESS))
+    place_bytes(image, CODE_SECTION, FLOAT_LOAD_SITE,
+                bytes.fromhex('d905') + struct.pack('<I', FLOAT_LITERAL_ADDRESS) + bytes.fromhex('8b7d70' 'd99fe8000000'))
+    place_bytes(image, CODE_SECTION, DOUBLE_LOAD_SITE, bytes.fromhex('dd05') + struct.pack('<I', DOUBLE_LITERAL_ADDRESS) + bytes.fromhex('d99fe8000000'))
     place_bytes(image, CODE_SECTION, UNRELATED_INSTRUCTION_SITE, bytes.fromhex('8b4d08909090'))
+    place_bytes(image, CODE_SECTION, CONDITION_SITE, bytes.fromhex('807f3502' '7404' 'eb10'))
     place_bytes(image, DATA_SECTION, FLOAT_LITERAL_ADDRESS, struct.pack('<f', 16.0))
     place_bytes(image, DATA_SECTION, DOUBLE_LITERAL_ADDRESS, struct.pack('<d', 0.25))
     return bytes(image)
@@ -95,11 +98,31 @@ class LoadSiteValueTests(unittest.TestCase):
         literal_unreplayed = replayed_byte_ranges(replay_claim_of(self.image, FULL_REPLAY[:1]), SYNTHETIC_ENGINE_SHA256)
         with self.assertRaisesRegex(LoadSiteValueError, '4 bytes at 0x10005040 lie outside every REA replay range'):
             fpu_literal_load_site_value(self.read, literal_unreplayed, FLOAT_LOAD_SITE)
-        with self.assertRaisesRegex(LoadSiteValueError, 'holds 8b4d08909090, not an fld'):
+        with self.assertRaisesRegex(LoadSiteValueError, 'holds 8b4d08, not an fld'):
             fpu_literal_load_site_value(self.read, self.replay_ranges, UNRELATED_INSTRUCTION_SITE)
         unbacked_ranges = ((IMAGE_BASE + 0x3000, bytes(6)),)
         with self.assertRaisesRegex(LoadSiteValueError, '0x10003000: .*not uniquely file-backed'):
             fpu_literal_load_site_value(self.read, unbacked_ranges, IMAGE_BASE + 0x3000)
+
+    def test_the_fstp_after_a_float_load_serves_its_store_operand_past_register_loads(self):
+        self.assertEqual(fpu_store_after_literal_load(self.read, self.replay_ranges, FLOAT_LOAD_SITE),
+                         {'va': '0x10001019', 'instructionBytes': 'd99fe8000000', 'operand': 'dword [edi+0xe8]', 'displacement': '0xe8'})
+
+    def test_a_store_of_another_width_and_a_load_site_with_no_fstp_are_refused(self):
+        with self.assertRaisesRegex(LoadSiteValueError, 'the float64 loaded at 0x10001020 is not stored by an fstp of the same width'):
+            fpu_store_after_literal_load(self.read, self.replay_ranges, DOUBLE_LOAD_SITE)
+        with self.assertRaisesRegex(LoadSiteValueError, 'not an fld'):
+            fpu_store_after_literal_load(self.read, self.replay_ranges, UNRELATED_INSTRUCTION_SITE)
+
+    def test_the_condition_walk_reads_only_replayed_client_bytes_and_stops_at_the_replay_edge(self):
+        self.assertTrue(replay_holds_address(self.replay_ranges, CONDITION_SITE))
+        self.assertFalse(replay_holds_address(self.replay_ranges, FLOAT_LOAD_SITE + 0x30))
+        self.assertEqual(replayed_conditions_reaching(self.read, self.replay_ranges, CONDITION_SITE, CONDITION_SITE + 0x0a),
+                         [{'predicate': 'byte [edi+0x35] == 2', 'holds': True, 'jumpSites': ['0x1000103a']}])
+        with self.assertRaisesRegex(LoadSiteValueError, '0 decoded paths lead from 0x10001036 to 0x1000103f'):
+            replayed_conditions_reaching(self.read, self.replay_ranges, CONDITION_SITE, CONDITION_SITE + 0x09)
+        with self.assertRaisesRegex(LoadSiteValueError, '0x10001033 holds 90, an instruction form'):
+            replayed_conditions_reaching(self.read, self.replay_ranges, UNRELATED_INSTRUCTION_SITE, CONDITION_SITE)
 
     def test_replay_ranges_keep_only_addressed_entries_of_the_named_file(self):
         claim = replay_claim_of(self.image, FULL_REPLAY)

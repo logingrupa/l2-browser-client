@@ -71,12 +71,16 @@
     "LifeSpan"
   ],
   "kind": "projectile-class-defaults",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "verification": {
     "answer": {
       "claim": "RW10b-7",
       "delivery": "rea-deliveries/20261231-attack-projectile-rw10b/q7.json",
-      "manifestSha256": "90d1f86d3da760a606051489bf27b22a199ffb4013ecfd527b23db73f0d5c4d7",
+      "manifest": {
+        "files": 48,
+        "path": "rea-deliveries/20261231-attack-projectile-rw10b/manifest.json",
+        "sha256": "0951f83117ae4c7165dc52abcc6f72bce287e13d7ea39a84e7730908cff44c02"
+      },
       "request": "RW-10b question 7",
       "sha256": "0df8137068a4ef6cce60b12242770611e6f784725e20d625cd21811ca10a1090",
       "unresolved": [

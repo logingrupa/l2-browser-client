@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import math
-import struct
-
+from native_assets_lib.class_default_float32 import UE_ZERO_PROVENANCE, float32_value
 from native_assets_lib.class_defaults import read_class_defaults_with_provenance, read_class_field_declarations
 from native_assets_lib.object_property_values import object_values
 from native_catalog.ue2 import FormatError
@@ -10,10 +8,9 @@ from native_catalog.ue2 import FormatError
 SKILL_AGENT_CLASS_NAME = 'SkillVisualEffect'
 SKILL_AGENT_CLASS_OBJECT = 'Engine.SkillVisualEffect'
 FLYING_TIME_FIELD = 'FlyingTime'
+FLYING_TIME_VALUE_LABEL = f'{FLYING_TIME_FIELD} value'
 FLOAT_PROPERTY_TYPE = 4
 FLOAT_DECLARED_TYPE = 'float'
-FLOAT32_FORMAT = '<f'
-UE_ZERO_PROVENANCE = 'ue-zero'
 AUTHORED_FLYING_TIME_STATUS = 'authored'
 CLASS_DEFAULT_FLYING_TIME_STATUS = 'class-default'
 ABSENT_FLYING_TIME_STATUS = 'absent'
@@ -25,18 +22,6 @@ FLYING_TIME_UE_ZERO_REASON_PREFIX = 'skill-effect-agent-flying-time-ue-zero:'
 
 class SkillAgentFlyingTimeError(ValueError):
     pass
-
-
-def float32_seconds(value):
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise SkillAgentFlyingTimeError(f'{FLYING_TIME_FIELD} value is not a number: {value!r}')
-    try:
-        seconds = struct.unpack(FLOAT32_FORMAT, struct.pack(FLOAT32_FORMAT, value))[0]
-    except OverflowError as error:
-        raise SkillAgentFlyingTimeError(f'{FLYING_TIME_FIELD} value {value!r} lies outside float32') from error
-    if not math.isfinite(seconds):
-        raise SkillAgentFlyingTimeError(f'{FLYING_TIME_FIELD} value {value!r} is not finite')
-    return seconds
 
 
 def absent_flying_time(reason):
@@ -55,7 +40,7 @@ def authored_flying_time(package, item):
     tag = tags[0]
     if tag['type'] != FLOAT_PROPERTY_TYPE:
         raise SkillAgentFlyingTimeError(f'{item["object"]} sets {FLYING_TIME_FIELD} as property type {tag["type"]}, not a float')
-    return {'status': AUTHORED_FLYING_TIME_STATUS, 'seconds': float32_seconds(values[tag['name']])}
+    return {'status': AUTHORED_FLYING_TIME_STATUS, 'seconds': float32_value(values[tag['name']], FLYING_TIME_VALUE_LABEL)}
 
 
 def class_flying_time(class_object, work_root, class_scripts):
@@ -69,7 +54,7 @@ def class_flying_time(class_object, work_root, class_scripts):
     [class_default] = read_class_defaults_with_provenance(class_object, [declaration.field], work_root, class_scripts)
     if class_default.provenance == UE_ZERO_PROVENANCE:
         return absent_flying_time(FLYING_TIME_UE_ZERO_REASON_PREFIX + class_default.declaring_class)
-    return {'status': CLASS_DEFAULT_FLYING_TIME_STATUS, 'seconds': float32_seconds(class_default.value),
+    return {'status': CLASS_DEFAULT_FLYING_TIME_STATUS, 'seconds': float32_value(class_default.value, FLYING_TIME_VALUE_LABEL),
             'declaringClass': class_default.declaring_class}
 
 

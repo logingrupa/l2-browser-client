@@ -2,22 +2,17 @@ import hashlib
 import math
 import struct
 
+from native_branch_conditions import BranchConditionError, conditions_reaching, register_memory_text
 from native_catalog.ue2 import FormatError
 from native_effect_recipe import pe32_file_section_reader
+from native_x86_instructions import X86InstructionError, decode_instruction, hex_address
 from reference_client_guard import ENGINE_LIBRARY_RELATIVE_PATH
 
-FPU_LITERAL_LOAD_FORMS = {bytes.fromhex('d905'): ('float32', '<f'), bytes.fromhex('dd05'): ('float64', '<d')}
-FPU_LITERAL_LOAD_OPCODE_LENGTH = 2
-ABSOLUTE_ADDRESS_FORMAT = '<I'
-FPU_LITERAL_LOAD_INSTRUCTION_LENGTH = FPU_LITERAL_LOAD_OPCODE_LENGTH + struct.calcsize(ABSOLUTE_ADDRESS_FORMAT)
+FPU_STACK_NEUTRAL_KINDS = frozenset({'load-register', 'copy-register', 'store-register'})
 
 
 class LoadSiteValueError(ValueError):
     pass
-
-
-def hex_address(virtual_address):
-    return f'0x{virtual_address:08x}'
 
 
 def engine_library_reader(client_access):
@@ -44,6 +39,10 @@ def replayed_byte_ranges(claim, file_sha256):
     return tuple(ranges)
 
 
+def replay_holds_address(replay_ranges, virtual_address):
+    return any(start <= virtual_address < start + len(payload) for start, payload in replay_ranges)
+
+
 def replayed_bytes(replay_ranges, virtual_address, size):
     for start, payload in replay_ranges:
         if start <= virtual_address and virtual_address + size <= start + len(payload):
@@ -63,16 +62,52 @@ def client_bytes_equal_to_replay(read_virtual_address, replay_ranges, virtual_ad
     return client_bytes
 
 
+def replay_checked_reader(read_virtual_address, replay_ranges):
+    return lambda virtual_address, size: client_bytes_equal_to_replay(read_virtual_address, replay_ranges, virtual_address, size)
+
+
+def decoded_replay_instruction(read_virtual_address, replay_ranges, virtual_address):
+    try:
+        return decode_instruction(replay_checked_reader(read_virtual_address, replay_ranges), virtual_address)
+    except X86InstructionError as error:
+        raise LoadSiteValueError(str(error)) from error
+
+
+def fpu_literal_load_instruction(read_virtual_address, replay_ranges, load_site_address):
+    instruction = decoded_replay_instruction(read_virtual_address, replay_ranges, load_site_address)
+    if instruction.kind != 'fpu-literal-load':
+        raise LoadSiteValueError(f'{hex_address(load_site_address)} holds {instruction.instruction_bytes.hex()}, not an fld of an absolute '
+                                 'float or double literal')
+    return instruction
+
+
 def fpu_literal_load_site_value(read_virtual_address, replay_ranges, load_site_address):
-    instruction = client_bytes_equal_to_replay(read_virtual_address, replay_ranges, load_site_address, FPU_LITERAL_LOAD_INSTRUCTION_LENGTH)
-    form = FPU_LITERAL_LOAD_FORMS.get(instruction[:FPU_LITERAL_LOAD_OPCODE_LENGTH])
-    if form is None:
-        raise LoadSiteValueError(f'{hex_address(load_site_address)} holds {instruction.hex()}, not an fld of an absolute float or double literal')
-    literal_type, literal_format = form
-    literal_address = struct.unpack_from(ABSOLUTE_ADDRESS_FORMAT, instruction, FPU_LITERAL_LOAD_OPCODE_LENGTH)[0]
-    literal = client_bytes_equal_to_replay(read_virtual_address, replay_ranges, literal_address, struct.calcsize(literal_format))
-    value = struct.unpack(literal_format, literal)[0]
+    instruction = fpu_literal_load_instruction(read_virtual_address, replay_ranges, load_site_address)
+    literal_address = instruction.memory.displacement
+    literal = client_bytes_equal_to_replay(read_virtual_address, replay_ranges, literal_address, struct.calcsize(instruction.literal_format))
+    value = struct.unpack(instruction.literal_format, literal)[0]
     if not math.isfinite(value):
-        raise LoadSiteValueError(f'the {literal_type} literal {literal.hex()} at {hex_address(literal_address)} is not finite')
-    return {'va': hex_address(load_site_address), 'instructionBytes': instruction.hex(), 'literalVa': hex_address(literal_address),
-            'literalType': literal_type, 'literalBytes': literal.hex(), 'value': value}
+        raise LoadSiteValueError(f'the {instruction.literal_type} literal {literal.hex()} at {hex_address(literal_address)} is not finite')
+    return {'va': hex_address(load_site_address), 'instructionBytes': instruction.instruction_bytes.hex(),
+            'literalVa': hex_address(literal_address), 'literalType': instruction.literal_type, 'literalBytes': literal.hex(),
+            'value': value}
+
+
+def fpu_store_after_literal_load(read_virtual_address, replay_ranges, load_site_address):
+    load_instruction = fpu_literal_load_instruction(read_virtual_address, replay_ranges, load_site_address)
+    instruction = decoded_replay_instruction(read_virtual_address, replay_ranges, load_instruction.next_va)
+    while instruction.kind in FPU_STACK_NEUTRAL_KINDS:
+        instruction = decoded_replay_instruction(read_virtual_address, replay_ranges, instruction.next_va)
+    if instruction.kind != 'fpu-store-and-pop' or instruction.literal_type != load_instruction.literal_type:
+        raise LoadSiteValueError(f'the {load_instruction.literal_type} loaded at {hex_address(load_instruction.va)} is not stored by an fstp '
+                                 f'of the same width; {hex_address(instruction.va)} holds {instruction.instruction_bytes.hex()}')
+    return {'va': hex_address(instruction.va), 'instructionBytes': instruction.instruction_bytes.hex(),
+            'operand': register_memory_text(instruction.memory), 'displacement': f'0x{instruction.memory.displacement:x}'}
+
+
+def replayed_conditions_reaching(read_virtual_address, replay_ranges, start_address, end_address):
+    try:
+        return conditions_reaching(replay_checked_reader(read_virtual_address, replay_ranges),
+                                   lambda virtual_address: replay_holds_address(replay_ranges, virtual_address), start_address, end_address)
+    except (BranchConditionError, X86InstructionError) as error:
+        raise LoadSiteValueError(str(error)) from error
