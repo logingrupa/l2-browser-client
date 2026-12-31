@@ -3,9 +3,11 @@ import hashlib
 import math
 import struct
 
-from native_catalog.mesh_animation_evidence import (ANIMATION_LAYOUT_EVIDENCE, LINEAGE_EXTENSION_MINIMUM_LICENSEE_VERSION,
-                                                    MOTION_CHUNK_HEADER_BYTES, PLAIN_MOTION_RATE_ENDED_SEQUENCE_LICENSEE_VERSION,
-                                                    REVIEWED_MOTION_LAYOUT_VERSIONS)
+from native_catalog.mesh_animation_evidence import (LINEAGE_EXTENSION_MINIMUM_LICENSEE_VERSION, MOTION_CHUNK_HEADER_BYTES,
+                                                    MOTION_SKIP_POSITIONS_MINIMUM_LICENSEE_VERSION,
+                                                    MOTION_SKIP_POSITIONS_MINIMUM_PACKAGE_VERSION,
+                                                    PLAIN_MOTION_RATE_ENDED_SEQUENCE_LICENSEE_VERSION,
+                                                    REVIEWED_MOTION_LAYOUT_EVIDENCE_BY_VERSION)
 
 
 class FormatError(ValueError):
@@ -14,9 +16,10 @@ class FormatError(ValueError):
 
 def animation_layout(package_summary):
     version = (package_summary['version'], package_summary['licenseeVersion'])
-    if version not in REVIEWED_MOTION_LAYOUT_VERSIONS:
-        raise FormatError(f'animation-track-layout-unported:{version[0]}/{version[1]}')
-    return {'packageVersion': version[0], 'licenseeVersion': version[1], 'evidence': dict(ANIMATION_LAYOUT_EVIDENCE)}
+    if version not in REVIEWED_MOTION_LAYOUT_EVIDENCE_BY_VERSION:
+        raise FormatError(f'animation-track-layout-unreviewed:{version[0]}/{version[1]}')
+    return {'packageVersion': version[0], 'licenseeVersion': version[1],
+            'evidence': dict(REVIEWED_MOTION_LAYOUT_EVIDENCE_BY_VERSION[version])}
 
 
 def stores_lineage_animation_extension(package_summary):
@@ -26,6 +29,11 @@ def stores_lineage_animation_extension(package_summary):
     if version == 123 and licensee >= LINEAGE_EXTENSION_MINIMUM_LICENSEE_VERSION:
         return True
     raise FormatError(f'animation-licensee-unsupported:{version}/{licensee}')
+
+
+def stores_motion_skip_positions(package_summary):
+    return (package_summary['version'] >= MOTION_SKIP_POSITIONS_MINIMUM_PACKAGE_VERSION
+            and package_summary['licenseeVersion'] >= MOTION_SKIP_POSITIONS_MINIMUM_LICENSEE_VERSION)
 
 
 class Reader:
@@ -234,7 +242,8 @@ class Package:
         version = reader.number('i')
         bones = [{'name': self.name(reader.compact()), 'flags': reader.number('I'), 'parentIndex': reader.number('i')}
                  for _ in range(reader.count(4096))]
-        moves = self.skip_offset_motion_metadata(reader) if stores_lineage_extension else self.plain_motion_metadata(reader)
+        moves = (self.skip_offset_motion_metadata(reader) if stores_motion_skip_positions(self.summary)
+                 else self.plain_motion_metadata(reader))
         sequences = [self.sequence_record(reader, stores_lineage_extension) for _ in range(reader.count(10000))]
         if len(sequences) != len(moves) or reader.position != reader.end:
             raise FormatError('Animation records do not fully consume the export or match motion count')
@@ -303,10 +312,12 @@ class Package:
         attack_eff_frame_start, attack_eff_frame_end = reader.number('f'), reader.number('f')
         if not (math.isfinite(attack_eff_frame_start) and math.isfinite(attack_eff_frame_end)):
             raise FormatError('Non-finite attack effect frame')
-        uninterpreted_integers = [reader.number('i')]
+        item_sound_frame = reader.number('f')
+        if not math.isfinite(item_sound_frame):
+            raise FormatError('Non-finite item sound frame')
         uninterpreted_object = reader.compact()
         self.object_name(uninterpreted_object)
-        uninterpreted_integers += [reader.number('i') for _ in range(2)]
+        uninterpreted_integers = [reader.number('i') for _ in range(2)]
         uninterpreted_byte = reader.number('B')
         first_pairs = [[reader.number('i'), reader.number('i')] for _ in range(reader.count(100000))]
         nested = []
@@ -316,7 +327,8 @@ class Package:
         uninterpreted_integers += [reader.number('i') for _ in range(2)]
         last_pairs = [[reader.number('i'), reader.number('i')] for _ in range(reader.count(100000))]
         return {**record_head, 'attackEffFrameStart': attack_eff_frame_start, 'attackEffFrameEnd': attack_eff_frame_end,
-            **record_tail, 'lineageFields': {'uninterpretedFloat': uninterpreted_float, 'integers': uninterpreted_integers,
+            **record_tail, 'lineageFields': {'uninterpretedFloat': uninterpreted_float, 'itemSoundFrame': item_sound_frame,
+                'integers': uninterpreted_integers,
                 'objectIndex': uninterpreted_object, 'byte': uninterpreted_byte, 'pairsA': first_pairs,
                 'nested': nested, 'pairsB': last_pairs, 'rawHex': self.data[extension_start:reader.position].hex()}}
 

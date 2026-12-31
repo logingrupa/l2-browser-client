@@ -29,6 +29,7 @@ tests/fixtures/movement/sm1-*.json -text
 tests/fixtures/editor-5.5.3-geometry.cjs -text
 recipes/actors/combat-role-route-proof.json -text
 tests/fixtures/attack-projectile-rw10b/** -text
+tests/fixtures/track-layout-rw14/** -text
 recipes/actors/projectile-class-defaults.json text eol=lf
 recipes/actors/projectile-stick-lifetimes.json text eol=lf
 tests/fixtures/projectile-values-rw10b-q7.json -text

@@ -113,11 +113,11 @@ class PresentationFormatTests(unittest.TestCase):
                     table_source_path(client, pattern, filename)
 
     def test_animation_guard_only_allows_reviewed_native_layouts(self):
-        for version in (28, 30):
+        for version in (0, 28, 30, 31):
             self.assertEqual(animation_layout({'version': 123, 'licenseeVersion': version})['licenseeVersion'], version)
-        for version, licensee in ((123, 27), (123, 29), (123, 31), (118, 0), (120, 28)):
+        for version, licensee in ((123, 25), (123, 26), (123, 27), (123, 29), (118, 0), (120, 28)):
             with self.subTest(version=version, licensee=licensee), self.assertRaisesRegex(
-                    FormatError, f'^animation-track-layout-unported:{version}/{licensee}$'):
+                    FormatError, f'^animation-track-layout-unreviewed:{version}/{licensee}$'):
                 animation_layout({'version': version, 'licenseeVersion': licensee})
 
     def test_mtx_retains_independent_mesh_and_texture_counts(self):
