@@ -17,7 +17,7 @@ NPC_ANIMATION_FAMILY_LIMITATION = (
     'NPC animation families are read from the class section of the class package .int, as UObject::LoadLocalized 0x1015f5e0 reads a class '
     'default (LOC-1 q1), with the last row of a repeated key (LOC-1 q2, q3). A family with no row in that section is a named gap: the value the '
     'class default inherits from its parent class is not followed. Every other row of the section is named in unreadRows with its reason: '
-    'a row outside the family and rate recipe, such as SpAtk01AnimName to SpAtk06AnimName, NpcSocialAnimName, SitDeathAnimName, FallAnimName, '
+    'a row outside the family and rate recipe, such as SpAtk01AnimName to SpAtk06AnimName, NpcSocialAnimName, FallAnimName, '
     'SwimAnimName, SitAnimRate, StandAnimRate, WaitAnimRate, AtkWaitAnimRate or DeathAnimRate, is not served; a family or rate row past the weapon '
     'types or without an index, a family row with an empty value and a rate row whose value is not a plain decimal are not served either.')
 

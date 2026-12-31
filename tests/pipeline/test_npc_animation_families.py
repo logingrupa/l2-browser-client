@@ -92,7 +92,8 @@ class SyntheticNpcAnimationFamilyTests(unittest.TestCase):
     def test_a_chair_family_row_is_served_where_the_class_has_one(self):
         served = self.families_of('LineageMonster.chair_fox')
         self.assertEqual(served['families']['ChairWaitAnimName'], [{'index': 1, 'value': 'ChairWait_fox', 'line': 10}])
-        self.assertEqual([gap['family'] for gap in served['gaps']], ['RunAnimName', 'ChairStandAnimName', 'DeathStandAnimName'])
+        self.assertEqual([gap['family'] for gap in served['gaps']],
+                         ['RunAnimName', *[family for family in CHAIR_AND_DEATH_STAND_FAMILIES if family != 'ChairWaitAnimName']])
 
     def test_a_row_past_the_weapon_types_and_a_row_outside_the_recipe_are_named_unread_with_their_reasons(self):
         self.assertEqual(self.families_of('LineageMonster.fox')['unreadRows'],
@@ -232,6 +233,13 @@ class ServedNpcClassAnimationFamilyTests(unittest.TestCase):
                           improved['nativeFooterTextJoinsLastLine']), (FOOTER_KEPT_AS_TEXT, FOOTER_CRC_MISMATCH_REASON, '167d0ee0', 'fe227a89', False))
         monster2 = self.served_source_footer('LineageMonster2.anakim', 'system/lineagemonster2.int')
         self.assertEqual((monster2['decision'], monster2['nativeFooterTextJoinsLastLine']), (FOOTER_STRIPPED_WITH_MATCHING_CRC, True))
+
+    def test_range_golem_serves_its_sit_death_and_sit_death_wait_rows_from_lineage_monster_int_as_rw3_1_lists(self):
+        served = self.families_of('LineageMonster.range_golem')
+        self.assertEqual(served['source']['path'], 'system/LineageMonster.int')
+        self.assertEqual([(slot['index'], slot['value']) for slot in served['families']['SitDeathAnimName']], [(0, 'deathother')])
+        self.assertEqual([(slot['index'], slot['value']) for slot in served['families']['SitDeathWaitAnimName']], [(0, 'deathotherwait')])
+        self.assertNotIn('SitDeathAnimName[0]', [row['key'] for row in served.get('unreadRows', [])])
 
     def test_a_lineage_monster3_class_reads_its_section_of_lineage_monster3_int(self):
         served = self.families_of('LineageMonster3.valakas_f')
