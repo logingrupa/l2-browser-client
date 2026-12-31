@@ -14,11 +14,11 @@ export async function nativeVisualFixture(options: {
   verticalMotion?: Partial<Record<keyof typeof nativeVisualClips, readonly [number, number]>>;
   nativeParentTranslation?: readonly [number, number, number];
   additionalClipNames?: readonly string[];
+  additionalClipTimings?: Readonly<Record<string, NativeClipTiming>>;
   provenanceMetadata?: Readonly<Record<string, unknown>>;
   clipTiming?: NativeClipTiming;
 } = {}) {
   const clipTiming = options.clipTiming ?? nativeVisualClipTiming;
-  const lastKeySeconds = Math.fround(clipTiming.durationSeconds * (clipTiming.frameCount - 1) / clipTiming.frameCount);
   const parts = options.parts ?? ["Upper", "Lower"], material = options.material ?? "base", height = options.height ?? 2;
   const minimumY = options.minimumY ?? 0, maximumY = minimumY + height;
   const bytes: number[] = [], bufferViews: Record<string, unknown>[] = [], accessors: Record<string, unknown>[] = [];
@@ -32,7 +32,11 @@ export async function nativeVisualFixture(options: {
   }
   const position = accessor(new Float32Array([-.5, minimumY, 0, .5, minimumY, 0, 0, maximumY, 0]), "VEC3", 3,
     { min: [-.5, minimumY, 0], max: [.5, maximumY, 0] });
-  const times = accessor(new Float32Array([0, lastKeySeconds]), "SCALAR", 1, { min: [0], max: [lastKeySeconds] });
+  const keyTimesOf = (timing: NativeClipTiming) => {
+    const lastKeySeconds = Math.fround(timing.durationSeconds * (timing.frameCount - 1) / timing.frameCount);
+    return accessor(new Float32Array([0, lastKeySeconds]), "SCALAR", 1, { min: [0], max: [lastKeySeconds] });
+  };
+  const times = keyTimesOf(clipTiming);
   const skinAttributes = options.skinned ? {
     JOINTS_0: accessor(new Uint16Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "VEC4", 4),
     WEIGHTS_0: accessor(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), "VEC4", 4),
@@ -50,13 +54,17 @@ export async function nativeVisualFixture(options: {
       roots.push(node + 1); targets.push(node + 2); skins.push({ joints: [node + 1, node + 2], skeleton: node + 1 });
     } else targets.push(node);
   }
-  const clipAnimation = (name: string, output: number) => ({ name, extras: { nativeDurationSeconds: clipTiming.durationSeconds, nativeFrames: clipTiming.frameCount },
-    samplers: [{ input: times, output, interpolation: "LINEAR" }], channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) });
+  const clipAnimation = (name: string, output: number, timing = clipTiming, input = times) => ({ name,
+    extras: { nativeDurationSeconds: timing.durationSeconds, nativeFrames: timing.frameCount },
+    samplers: [{ input, output, interpolation: "LINEAR" }], channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) });
   const animations = (Object.entries(nativeVisualClips) as [keyof typeof nativeVisualClips, string][]).map(([state, name]) => {
       const vertical = options.verticalMotion?.[state];
       return clipAnimation(name, accessor(new Float32Array(vertical ? [0, vertical[0], 0, 0, vertical[1], 0] : [0, 0, 0, 0, .1, 0]), "VEC3", 3));
     });
   for (const name of options.additionalClipNames ?? []) animations.push(clipAnimation(name, accessor(new Float32Array([0, 0, 0, 0, .1, 0]), "VEC3", 3)));
+  for (const [name, timing] of Object.entries(options.additionalClipTimings ?? {})) {
+    animations.push(clipAnimation(name, accessor(new Float32Array([0, 0, 0, 0, .1, 0]), "VEC3", 3), timing, keyTimesOf(timing)));
+  }
   const binary = new Uint8Array(bytes);
   if (options.nativeParentTranslation) {
     const parent = nodes.length;

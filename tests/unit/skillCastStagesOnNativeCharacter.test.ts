@@ -3,7 +3,6 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { wireSkillCastAnimation, type SkillCastAnimationWiring } from "../../src/animation/skillCastAnimationWiring";
-import { skillCastFixedInnerSliceAnimEndBeforeDueUnverifiedGap } from "../../src/animation/skillCastSchedule";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import type { NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
@@ -113,14 +112,10 @@ describe("skill cast stages driven by a native character", () => {
     expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice-end"]);
   });
 
-  it("plays the f token slices in order on the native actor, loops the flexible slice, returns to the wait clip after the last slice and names the unverified wait between a fixed slice's AnimEnd and its due time", async () => {
+  it("plays the f token slices in order on the native actor with the wait clip from the fixed slice 0 AnimEnd to its due, loops the flexible slice and returns to the wait clip after the last slice (RW-17 q3)", async () => {
     token = "f"; magicType = servedIceBoltMagicType;
-    const shownClips: string[] = [], { transitions, visual, wiring } = await castAndRunFrames(fixtureSlicedCast, 180, shownClips);
-    const sliceClips = [nativeVisualClips.run, nativeVisualClips.death, nativeVisualClips.attack] as const;
-    expect(shownClips.filter(clip => sliceClips.includes(clip as typeof sliceClips[number]))).toEqual([...sliceClips]);
-    expect(shownClips.at(-1)).toBe(nativeVisualClips.idle);
-    const schedule = wiring.inspection().schedule;
-    expect(schedule?.status === "scheduled" ? schedule.gaps : []).toContain(skillCastFixedInnerSliceAnimEndBeforeDueUnverifiedGap);
+    const shownClips: string[] = [], { transitions, visual } = await castAndRunFrames(fixtureSlicedCast, 180, shownClips);
+    expect(shownClips).toEqual([nativeVisualClips.run, nativeVisualClips.idle, nativeVisualClips.death, nativeVisualClips.attack, nativeVisualClips.idle]);
     expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "slice", "shot", "slice-end"]);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
   });
