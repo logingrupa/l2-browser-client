@@ -17,6 +17,20 @@ GLTF_RULE_EVIDENCE = {
     'sumRule': 'Float32 ordered sum, absolute tolerance 2e-7 per positive distinct joint; reviewed eX.dY.',
 }
 SKINNING_DATA_SIDECAR_KEYS = {SKINNING_DATA_REPRESENTATION: ('skinningData', 'skinPoints')}
+EXPORTER_SOURCE_SELECTION_LIMIT = ('This restores the serialized source selected by the reviewed exporter. It does not establish native runtime '
+                                   'selection between redundant skeletal representations or visual parity.')
+SKINNING_DATA_SOURCE_SELECTION_LIMIT = ('This restores SkinningData and SkinPoints, the source the client draws for a LOD without LineageWedges '
+                                        '(RW17-2, 0x106c5070, DrawSection test 0x106e017c to 0x106e01c6). It does not establish visual parity.')
+
+
+def weight_source_selection_of(representation, alternatives):
+    if representation == SKINNING_DATA_REPRESENTATION:
+        return 'skinning-data-client-draw-source'
+    return 'float-source-restored-native-weight-source-selection-unverified' if alternatives['differentWeightVertices'] else 'export-source-representation-restored'
+
+
+def source_selection_limit_of(representation):
+    return SKINNING_DATA_SOURCE_SELECTION_LIMIT if representation == SKINNING_DATA_REPRESENTATION else EXPORTER_SOURCE_SELECTION_LIMIT
 
 
 def gltf_sum_compatibility(weights):
@@ -200,7 +214,7 @@ def restore_native_weights(document, package, item):
     reports = [plan['report'] for plan in plans]
     report = {'schemaVersion': 1, 'sourceObject': item['object'], 'sourceSha256': package.source_hash,
               'selectedSourceRepresentation': representation,
-              'nativeWeightSourceSelection': 'float-source-restored-native-weight-source-selection-unverified' if alternatives['differentWeightVertices'] else 'export-source-representation-restored',
+              'nativeWeightSourceSelection': weight_source_selection_of(representation, alternatives),
               'sourceRepresentations': alternatives,
               'boneMapping': bone_mapping,
               'gltfRuleEvidence': GLTF_RULE_EVIDENCE,
@@ -212,7 +226,7 @@ def restore_native_weights(document, package, item):
               'primitives': reports, 'normalizationApplied': False,
               'limits': ['Custom attributes require the client runtime adapter. Generic glTF viewers use the standard attributes, which can retain the quantized derivative when native sums violate glTF rules.',
                          'Original duplicate influence slots and exact float32 values remain in custom attributes and source sidecar. Standard glTF slots combine same-bone weights in float32 because duplicate positive joint indices are invalid.',
-                         'This restores the serialized source selected by the reviewed exporter. It does not establish native runtime selection between redundant skeletal representations or visual parity.']}
+                         source_selection_limit_of(representation)]}
     source_arrays = {}
     for key in ('influences', 'wedges', 'points', 'faces', 'lineageWedges', 'rigidVertices', 'softIndices', 'rigidIndices', *SKINNING_DATA_SIDECAR_KEYS.get(representation, ())):
         if key in selected_lod and selected_lod[key]['record'] is not None:

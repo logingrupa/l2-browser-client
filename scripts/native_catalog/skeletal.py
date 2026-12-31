@@ -22,11 +22,12 @@ LICENSEE_FIELD_TESTS = {
 }
 SKELETAL_LAYOUT_DELIVERY = {
     'delivery': 'rea-deliveries/20261231-skeletal-layout-rw17',
-    'manifestSha256': '41a7ec247164adc9495add216bd3c9a0d9b9d1225f6a9ddd9445b47ee237680d',
+    'manifestSha256': '6566b809d519b844a79e7dab523a22d1cb6b1a90cda70322e4c955b247d36f48',
     'engineSha256': '4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08',
     'serializers': {'USkeletalMesh::Serialize': '0x106e6180', 'ULodMesh::Serialize': '0x105ddea0',
                     'FStaticLODModel<<': '0x106e5480', 'FSkelMeshSection<<': '0x106d8be0'},
     'licenseeFieldTests': LICENSEE_FIELD_TESTS,
+    'lodMeshVersionCompares': ('0x105ddf0a', '0x105de03e', '0x105de060', '0x105de075'),
 }
 REVIEWED_SKELETAL_VERSIONS = {
     (123, 0): {**SKELETAL_LAYOUT_DELIVERY, 'claim': 'RW17-2', 'answerSha256': 'ae84181957f6271c3325a0b6875406151286543330cf586e39fbcfc0ca6c98f3'},
@@ -34,6 +35,7 @@ REVIEWED_SKELETAL_VERSIONS = {
     (123, 30): LAYOUT_EVIDENCE,
     (123, 31): {**SKELETAL_LAYOUT_DELIVERY, 'claim': 'RW17-1', 'answerSha256': '5f5c17955659996be33ff2987c0b79082f51257c4e4b7cfb96756ce69a26fb81'},
 }
+MAXIMUM_LOD_MESH_VERSION_BY_SKELETAL_VERSION = {(123, 0): 5, (123, 28): 6, (123, 30): 6, (123, 31): 5}
 
 
 def require(condition, message):
@@ -58,6 +60,7 @@ class SkeletalReader:
         self.package, self.item = package, item
         self.fields_present = licensee_fields_present(version[1])
         self.layout_evidence = REVIEWED_SKELETAL_VERSIONS[version]
+        self.maximum_lod_mesh_version = MAXIMUM_LOD_MESH_VERSION_BY_SKELETAL_VERSION[version]
         self.properties, self.reader = package.properties(item)
         self.records = []
 
@@ -171,7 +174,7 @@ class SkeletalReader:
         bounds = struct.unpack('<6fB4f', reader.take(41))
         require(all(math.isfinite(value) for value in bounds), 'Non-finite native mesh bounds')
         version, vertex_count = reader.number('i'), reader.number('i')
-        require(2 <= version <= 6, 'Unreviewed native ULodMesh version: ' + str(version))
+        require(2 <= version <= self.maximum_lod_mesh_version, 'Unreviewed native ULodMesh version: ' + str(version))
         self.array('ULodMesh.Verts', 'I')
         textures = self.references('ULodMesh.Textures')
         scale = struct.unpack('<3f', reader.take(12))

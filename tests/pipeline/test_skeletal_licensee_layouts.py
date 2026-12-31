@@ -7,13 +7,13 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from actors.pinned_answer_files import pinned_bytes
-from native_catalog.skeletal import (LICENSEE_FIELD_TESTS, REVIEWED_SKELETAL_VERSIONS, SKELETAL_LAYOUT_DELIVERY, SkeletalReader,
+from native_catalog.skeletal import (LICENSEE_FIELD_TESTS, MAXIMUM_LOD_MESH_VERSION_BY_SKELETAL_VERSION, REVIEWED_SKELETAL_VERSIONS, SKELETAL_LAYOUT_DELIVERY, SkeletalReader,
                                      decode_skeletal_source, licensee_fields_present)
 from native_catalog.ue2 import FormatError, Package, Reader
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, require_reference_client
 
 FIXTURES = ROOT / 'tests/fixtures/skeletal-layout-rw17'
-MANIFEST_SHA256 = '41a7ec247164adc9495add216bd3c9a0d9b9d1225f6a9ddd9445b47ee237680d'
+MANIFEST_SHA256 = '6566b809d519b844a79e7dab523a22d1cb6b1a90cda70322e4c955b247d36f48'
 REAL_CLIENT_ROOT = Path(json.loads(REFERENCE_CLIENT_LOCK_PATH.read_bytes())['conversionRoot'])
 SOLINA = ('animations/LineageMonsters3.ukx', 'Solina_brother_m00', 'records-solina.json')
 TRADER = ('animations/improved_model_npc_01.ukx', 'a_traderB_MHuman_m00', 'records-trader.json')
@@ -56,6 +56,11 @@ class SkeletalLicenseeGateTests(unittest.TestCase):
         for version, licensee in ((123, 1), (123, 27), (123, 29), (123, 32), (124, 31), (118, 0)):
             with self.subTest(version=version, licensee=licensee), self.assertRaisesRegex(FormatError, f'only, not {version}/{licensee}$'):
                 SkeletalReader(header_only_package(version, licensee), {'className': 'SkeletalMesh'})
+
+    def test_licensee_31_and_0_accept_lod_mesh_versions_up_to_5_as_the_rw17_serializer_compares_and_28_30_keep_6(self):
+        self.assertEqual(set(MAXIMUM_LOD_MESH_VERSION_BY_SKELETAL_VERSION), set(REVIEWED_SKELETAL_VERSIONS))
+        self.assertEqual(MAXIMUM_LOD_MESH_VERSION_BY_SKELETAL_VERSION, {(123, 0): 5, (123, 28): 6, (123, 30): 6, (123, 31): 5})
+        self.assertEqual(SKELETAL_LAYOUT_DELIVERY['lodMeshVersionCompares'], ('0x105ddf0a', '0x105de03e', '0x105de060', '0x105de075'))
 
     def test_the_licensee_field_tests_are_exactly_the_licensee_compares_the_client_serializer_makes(self):
         delivered = {test['compare']: test['constant'] for test in pinned_fixture('version-tests.json')['tests'] if test['asks'] == 'LicenseeVer'}

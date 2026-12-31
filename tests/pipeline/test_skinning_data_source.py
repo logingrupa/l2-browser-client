@@ -9,13 +9,14 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from actors.pinned_answer_files import pinned_bytes
 from native_assets_lib.native_vertex_sources import (ARRAY_REPRESENTATION, LINEAGE_WEDGES_REPRESENTATION, SKINNING_DATA_REPRESENTATION,
                                                      SKINNING_DATA_SELECTION_POLICY, native_vertices)
+from native_assets_lib.weights import EXPORTER_SOURCE_SELECTION_LIMIT, SKINNING_DATA_SOURCE_SELECTION_LIMIT, source_selection_limit_of, weight_source_selection_of
 from native_catalog.skeletal import decode_skeletal_source
 from native_catalog.skinning_data import WEIGHT_SCALE, packed_normal_components, skinning_data_vertices
 from native_catalog.ue2 import FormatError, Package
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, require_reference_client
 
 FIXTURES = ROOT / 'tests/fixtures/skeletal-layout-rw17'
-MANIFEST_SHA256 = '41a7ec247164adc9495add216bd3c9a0d9b9d1225f6a9ddd9445b47ee237680d'
+MANIFEST_SHA256 = '6566b809d519b844a79e7dab523a22d1cb6b1a90cda70322e4c955b247d36f48'
 REAL_CLIENT_ROOT = Path(json.loads(REFERENCE_CLIENT_LOCK_PATH.read_bytes())['conversionRoot'])
 END_WORD = 0xffffffff
 
@@ -108,6 +109,24 @@ def real_client_skip_reason():
 
 
 @unittest.skipIf(real_client_skip_reason() is not None, real_client_skip_reason() or '')
+class SkinningDataWeightReportTests(unittest.TestCase):
+    def test_a_skinning_data_lod_reports_the_client_draw_source_and_other_lods_keep_the_exporter_wording(self):
+        self.assertEqual(weight_source_selection_of(SKINNING_DATA_REPRESENTATION, {'differentWeightVertices': 19}), 'skinning-data-client-draw-source')
+        self.assertEqual(source_selection_limit_of(SKINNING_DATA_REPRESENTATION), SKINNING_DATA_SOURCE_SELECTION_LIMIT)
+        self.assertIn('RW17-2, 0x106c5070', SKINNING_DATA_SOURCE_SELECTION_LIMIT)
+        self.assertEqual(weight_source_selection_of(ARRAY_REPRESENTATION, {'differentWeightVertices': 1}), 'float-source-restored-native-weight-source-selection-unverified')
+        self.assertEqual(weight_source_selection_of(LINEAGE_WEDGES_REPRESENTATION, {'differentWeightVertices': 0}), 'export-source-representation-restored')
+        self.assertEqual(source_selection_limit_of(ARRAY_REPRESENTATION), EXPORTER_SOURCE_SELECTION_LIMIT)
+        self.assertEqual(EXPORTER_SOURCE_SELECTION_LIMIT, 'This restores the serialized source selected by the reviewed exporter. It does not establish native '
+                         'runtime selection between redundant skeletal representations or visual parity.')
+
+    def test_the_skinning_data_policy_names_the_18_lineage_wedges_weight_differences_with_their_locations(self):
+        unresolved = SKINNING_DATA_SELECTION_POLICY['unresolved']
+        self.assertEqual(unresolved['gap'], 'rw17-lineagewedges-weight-differences')
+        self.assertIn('18 of 329,984', unresolved['detail'])
+        self.assertIn('antaras_ex_a_m00 LOD3 v18 (bone 77 against 1)', unresolved['detail'])
+
+
 class SkinningDataClientTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

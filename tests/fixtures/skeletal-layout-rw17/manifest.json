@@ -1,11 +1,18 @@
 {
   "algorithm": "SHA-256",
   "files": {
+    "blend-samples.json": "18365fb7a78a8d995e44fc56cdee0c3c604c40d65bb0e7ab67063cba9d61e0f5",
+    "cast-gaps.json": "a3f40644919566cd631d6b2c82da0529f679fb0345b9b42b0e3c6da3a854cfc9",
+    "cast-slice-plans.json": "ce7c447075a82db5b5155003aa7bf247abd377aaa3c64cc6778dd01f6966b8ba",
+    "cast-slice-ticks.jsonl": "8488f706d277a7164ce51d1770424771e100d63639e61534f2a397af64b3eab5",
+    "control-word.json": "2e3a18ce50b9b5eb5f02df89d5536863b21bc5bb274dcc6a9171daa68b9c3cd2",
     "live-draw-path.jsonl": "1306180390957b8d42e84976226d7fd86ad77ca8c2a2c9aed4918deae64c111a",
     "live-meshes.jsonl": "77cbc99bc849dea5f6d3a7410512e91ffc6876c2a6f404d129108334e262b1aa",
     "package-scan.json": "dcb8e9ed784efbf4bb1100ecf3f2e989d8cd4667fa27d64262c8db7af2dc8aa2",
     "q1.json": "5f5c17955659996be33ff2987c0b79082f51257c4e4b7cfb96756ce69a26fb81",
     "q2.json": "ae84181957f6271c3325a0b6875406151286543330cf586e39fbcfc0ca6c98f3",
+    "q3.json": "35f23d46bf8c2af8db0c7972e2bbccb0ccc270e8a7afc16e322c3bf12c848a55",
+    "q4.json": "0fd2bd9d44ad085d4485acce8f4e9033618fe74a080e0641dbb86c981e139ae0",
     "records-solina.json": "50acd30005bd91c5a4dd391be3130ce5cd22b36b8e82ba1165594985b2af0943",
     "records-trader.json": "80cf7b08ef5362b2b8c4acddb7bf2f03eb31a485b2ae5136ce25c6ebe6af702d",
     "serializer-call-tree.json": "0210a1849202957da12e2e174474245da3ec3664db75ff2e0447abb37592d163",

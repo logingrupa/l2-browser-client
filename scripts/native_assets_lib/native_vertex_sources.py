@@ -17,6 +17,15 @@ SKINNING_DATA_SELECTION_POLICY = {
     'rule': 'A LOD without LineageWedges is drawn from SkinningData and SkinPoints under every GL2GPUSkinning setting; '
             'taken for package versions 123/0 and 123/31 only, whose meshes were not served before RW-17.',
     'drawSectionWedgeTest': '0x106e017c to 0x106e01c6',
+    'unresolved': {
+        'gap': 'rw17-lineagewedges-weight-differences',
+        'claim': 'RW17-1 unresolved',
+        'detail': 'In 18 of 329,984 LineageMonsters3 vertex uses LineageWedges weights differ from SkinningData, none in LOD0: antaras_ex_a_m00 '
+                  'LOD3 v18 (bone 77 against 1), v352, v360; king_of_cat_m00 LOD3 v199, v202; solina_father_m00 LOD3 v229; zombie_laborer_m00 LOD1 '
+                  'v1670; Kernon_Raid_m00 LOD2 v694; Ol_Mahum_Raid_m00 LOD1 v1559; steel_trapper_m00 LOD3 v305; knight_of_dawn_m00 LOD2 v319, v328; '
+                  'valakas_f_m00 LOD3 v1150; Drake_Raid_m00 LOD2 v1104, LOD3 v302; apostle_grail_a_m00 LOD2 v932; antaras_ex_b_m00 LOD3 v318, v326; '
+                  'the rest are 0.5000076 against 1.0.',
+    },
 }
 
 
