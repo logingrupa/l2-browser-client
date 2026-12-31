@@ -3,6 +3,7 @@ import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/n
 import { sandboxGreaterMusverenNpcId, sandboxTargetNpcUnservedGap, sandboxTargetSpawnRefusedGap, spawnSandboxTargetFromCatalog } from "../../src/runtime/sandboxTargetNpc";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
+import type { SkillHitTimeRead } from "../../src/world/sandboxSkillHitTime";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
@@ -44,14 +45,25 @@ describe("sandbox Greater Musveren target from the served catalog", () => {
     adapter.dispose();
   });
 
-  it("names a refused spawn when the adapter emits no spawn for the served npc and stops listening afterwards", () => {
-    const listeners = new Set<(event: WorldEvent) => void>();
-    const silentAdapter: Pick<GameWorldAdapter, "subscribe" | "dispatch"> = {
-      subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-      dispatch: () => {},
-    };
+  it("names a refused spawn when the adapter adds no entity for the served npc", () => {
+    const silentAdapter: Pick<GameWorldAdapter, "getInitialState" | "dispatch"> = { getInitialState: () => [], dispatch: () => {} };
     expect(spawnSandboxTargetFromCatalog(servingGreaterMusveren(), silentAdapter)).toEqual({ status: "gap", npcId: 21622,
-      gap: sandboxTargetSpawnRefusedGap, reason: "the sandbox adapter emitted no spawn for npc 21622" });
-    expect(listeners.size).toBe(0);
+      gap: sandboxTargetSpawnRefusedGap, reason: "the sandbox adapter added no entity for npc 21622" });
+  });
+
+  it("spawns the target while a cast-skill read is in flight, and its spawn event follows the cast in dispatch order", async () => {
+    let answerHitTime: (read: SkillHitTimeRead) => void = () => undefined;
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation,
+      { walkSupported: false, skillHitTime: () => new Promise(resolve => { answerHitTime = resolve; }) });
+    const events: WorldEvent[] = [];
+    adapter.subscribe(event => events.push(event));
+    adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
+    expect(spawnSandboxTargetFromCatalog(servingGreaterMusveren(), adapter))
+      .toEqual({ status: "spawned", npcId: sandboxGreaterMusverenNpcId, profileId: "npc:21622", entityId: "npc-21622-1" });
+    expect(events).toEqual([]);
+    answerHitTime({ status: "resolved", milliseconds: 1080 });
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    expect(events.map(event => event.type)).toEqual(["skill-cast", "spawn"]);
+    adapter.dispose();
   });
 });
