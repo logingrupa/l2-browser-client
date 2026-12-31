@@ -135,7 +135,7 @@ describe("one melee owner for every pawn against the RW-5 live attacks", () => {
         weaponType: null, meleeAttackAction: melee.action() } : entityId === target.id ? { entity: target, sounds: null, attackVoice: null, weaponType: null,
         meleeAttackAction: null } : null,
       clipEvents: () => fighterAttackEvents, location: () => null, listener: () => null,
-      clipClock: () => clock && { ...clock, mode: "once", durationSeconds: 43 / 30, playing: true, completed: false } });
+      clipClock: () => clock && { ...clock, notifyElapsedSeconds: clock.elapsedSeconds, mode: "once", durationSeconds: 43 / 30, playing: true, completed: false } });
     combat.recordAttack({ type: "attack", attackerId: fighter.id, targetId: target.id, flags: 0x80, soulshot: false });
     expect(attackAndFirstTick(melee).clipToPlay?.clip).toBe(attackClip);
     clock = { clip: attackClip, elapsedSeconds: 0 }; combat.update();

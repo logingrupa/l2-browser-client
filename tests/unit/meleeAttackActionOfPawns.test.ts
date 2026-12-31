@@ -46,7 +46,7 @@ describe("melee attack action reader of the local player and the spawned pawns",
       actor: entityId => { const actor = actors.get(entityId); return actor ? { ...actor, meleeAttackAction: meleeAttackActionOf(entityId) } : null; },
       clipEvents: () => fighterAttackEvents, location: () => null, listener: () => null,
       clipClock: entityId => { const elapsedSeconds = clocks.get(entityId); return elapsedSeconds === undefined ? null
-        : { clip: attackClip, mode: "once", elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false }; } });
+        : { clip: attackClip, mode: "once", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false }; } });
     for (const [attacker, target, meleeAttack] of [[localPlayer, gremlin, localPlayerMeleeAttack], [gremlin, localPlayer, gremlinMeleeAttack]] as const) {
       combat.recordAttack({ type: "attack", attackerId: attacker.id, targetId: target.id, flags: 0, soulshot: false });
       meleeAttack.runOnAttack();

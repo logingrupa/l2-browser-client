@@ -40,7 +40,7 @@ const definitions: NativeFootstepDefinition[] = [
   { asset, clip: "Walk", durationSeconds: 2, gait: "walk", events: [{ ordinal: 12, notify: "N.Walk0", timeSeconds: .5, notifyRow }] },
 ];
 const clock = (elapsedSeconds: number, clipName = "Run", durationSeconds = clipName === "Walk" ? 2 : 1): NativeActorClock =>
-  ({ clip: clipName, mode: "loop", elapsedSeconds, durationSeconds, playing: true, completed: false });
+  ({ clip: clipName, mode: "loop", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds, playing: true, completed: false });
 function mixer() {
   let accept = true;
   return { ...footstepVoiceMixer(() => accept), setAccept(value: boolean) { accept = value; } };

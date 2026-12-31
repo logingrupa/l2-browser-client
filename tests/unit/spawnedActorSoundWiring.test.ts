@@ -91,7 +91,7 @@ function wiredWithFakes(initialEntities: readonly WorldEntity[] = [], appRandDra
     location: () => null, listener: () => null });
   const unsubscribeChanges = sounds.subscribe(changes);
   const clockAt = (entityId: string, elapsedSeconds: number) => {
-    clocks.set(entityId, { clip: "atk01", mode: "once", elapsedSeconds, durationSeconds: 1, playing: true, completed: false });
+    clocks.set(entityId, { clip: "atk01", mode: "once", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: 1, playing: true, completed: false });
     sounds.update();
   };
   return { sounds, emit, listeners, mixer, lifetime, changes, unsubscribeChanges, listedClipEvents, clockAt };

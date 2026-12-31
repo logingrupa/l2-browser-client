@@ -26,7 +26,7 @@ function soundEvent(clip: string, sound: string | null, timeSeconds: number, not
 
 function clockAt(clip: string | null, elapsedSeconds: number, patch: Partial<NativeActorClock> = {}): NativeActorClock {
   const mode = patch.mode ?? "once";
-  return { clip, mode, elapsedSeconds, durationSeconds: 1, playing: true, completed: mode === "once" && elapsedSeconds >= 1, ...patch };
+  return { clip, mode, elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: 1, playing: true, completed: mode === "once" && elapsedSeconds >= 1, ...patch };
 }
 
 function fakeMixer() {

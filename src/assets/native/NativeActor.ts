@@ -19,6 +19,7 @@ export interface NativeActorClock {
   readonly clip: string | null;
   readonly mode: "loop" | "once";
   readonly elapsedSeconds: number;
+  readonly notifyElapsedSeconds: number;
   readonly durationSeconds: number;
   readonly playing: boolean;
   readonly completed: boolean;
@@ -182,7 +183,7 @@ export class NativeActor {
   clock(): NativeActorClock {
     const playback = this.base.playback;
     return { clip: this.currentClip ?? null, mode: this.currentMode, elapsedSeconds: playback?.elapsedSeconds ?? 0,
-      durationSeconds: playback?.durationSeconds ?? 0, playing: playback?.playing ?? false, completed: playback?.completed ?? false };
+      notifyElapsedSeconds: playback?.notifyElapsedSeconds ?? 0, durationSeconds: playback?.durationSeconds ?? 0, playing: playback?.playing ?? false, completed: playback?.completed ?? false };
   }
 
   private sourcePose(): SkinnedActorPose | null {

@@ -61,11 +61,11 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
   const observeActiveSliceClip = (fresh: SkillCastStageTransition[], clock: NativeActorClock | null) => {
     const passedShots = shotCursor.passedCues(clock);
     if (clock === null || clock.clip !== schedule.slices[activeSlice]!.clip) return;
-    clipCursorSeconds = clock.elapsedSeconds;
+    clipCursorSeconds = clock.notifyElapsedSeconds;
     loopSecondsOfObservedClip = clock.mode === "loop" ? clock.durationSeconds : null;
     const crossedShot = hasTarget ? passedShots[0]?.cue.shot : undefined;
     if (crossedShot === undefined) return;
-    record(fresh, { kind: "shot", atSeconds: castSeconds, clipSeconds: clock.elapsedSeconds, notifyClipSeconds: crossedShot.clipSeconds,
+    record(fresh, { kind: "shot", atSeconds: castSeconds, clipSeconds: clock.notifyElapsedSeconds, notifyClipSeconds: crossedShot.clipSeconds,
       pending: crossedShot.notify === schedule.lastShotName ? 2 : 1 });
   };
   const advanceOneSlice = (fresh: SkillCastStageTransition[]) => {

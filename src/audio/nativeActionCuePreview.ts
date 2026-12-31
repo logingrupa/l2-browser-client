@@ -238,16 +238,16 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
       const player: NativeActionCuePlayer = {
         start(clock) {
           if (released) return;
-          stop(); generation++; consumed.clear(); cursor = clock.elapsedSeconds;
+          stop(); generation++; consumed.clear(); cursor = clock.notifyElapsedSeconds;
           selected = clock.clip ? clips?.get(clock.clip) : undefined;
           active = matches(clock) && clock.elapsedSeconds === 0;
         },
         advance(previous, current) {
           if (released || !active || !selected) return;
-          if (!matches(previous) || !matches(current) || !Number.isFinite(current.elapsedSeconds) || current.elapsedSeconds < cursor) {
+          if (!matches(previous) || !matches(current) || !Number.isFinite(current.notifyElapsedSeconds) || current.notifyElapsedSeconds < cursor) {
             active = false; stop(); return;
           }
-          const start = Math.max(cursor, previous.elapsedSeconds), end = Math.min(current.elapsedSeconds, selected.duration);
+          const start = Math.max(cursor, previous.notifyElapsedSeconds), end = current.notifyElapsedSeconds;
           cursor = end;
           for (const cue of selected.cues) {
             if (consumed.has(cue.notify) || cue.time <= start || cue.time > end) continue;

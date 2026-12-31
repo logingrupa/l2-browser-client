@@ -24,7 +24,7 @@ function recordingMixer() {
 }
 
 function maleDeathClock(elapsedSeconds: number, overrides: Partial<NativeActorClock> = {}): NativeActorClock {
-  return { clip: maleDeathClip, mode: "once", elapsedSeconds, durationSeconds: maleDeathDurationSeconds,
+  return { clip: maleDeathClip, mode: "once", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: maleDeathDurationSeconds,
     playing: elapsedSeconds < maleDeathDurationSeconds, completed: elapsedSeconds >= maleDeathDurationSeconds, ...overrides };
 }
 
@@ -208,7 +208,7 @@ describe.skipIf(servedModelArchivePath(servedCharacterZeroPlayerProfile.catalogI
 });
 
 describe.skipIf(servedModelArchivePath(servedCharacterOnePlayerProfile.catalogId) === null)("special attack cue ledger on the served character-model:1 archive", () => {
-  const femaleSpecialAttackClock = (elapsedSeconds: number): NativeActorClock => ({ clip: "SpAtk01_1HS_FFighter", mode: "once", elapsedSeconds,
+  const femaleSpecialAttackClock = (elapsedSeconds: number): NativeActorClock => ({ clip: "SpAtk01_1HS_FFighter", mode: "once", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds,
     durationSeconds: 47 / 30, playing: true, completed: false });
   const afterFistTwoCueSeconds = .6;
 

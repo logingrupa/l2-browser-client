@@ -276,7 +276,7 @@ describe("player combat sounds on a supplied attack", () => {
       actor: entityId => entityId === "local-player" ? { entity: scene.fighter, sounds: { bundleId: withEmptySlot.id, bundle: withEmptySlot, reason: null }, attackVoice: null, weaponType: null,
         meleeAttackAction: swordAttackPlayingClip(attackClip) } : entityId === scene.target.id ? { entity: scene.target, sounds: null, attackVoice: null, weaponType: null,
         meleeAttackAction: null } : null,
-      clipEvents: () => fighterAttackEvents, clipClock: () => ({ clip: attackClip, mode: "once", elapsedSeconds: .37, durationSeconds: 43 / 30, playing: true, completed: false }),
+      clipEvents: () => fighterAttackEvents, clipClock: () => ({ clip: attackClip, mode: "once", elapsedSeconds: .37, notifyElapsedSeconds: .37, durationSeconds: 43 / 30, playing: true, completed: false }),
       location: () => null, listener: () => null });
     combat.recordAttack({ type: "attack", attackerId: "local-player", targetId: scene.target.id, flags: 0x80, soulshot: false });
     combat.update();

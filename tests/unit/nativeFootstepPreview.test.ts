@@ -21,7 +21,7 @@ const event = (ordinal: number, timeSeconds: number, notify = `Fixture.Footstep$
 const definition = (events: readonly NativeFootstepEvent[] = [event(4, .25), event(7, .75)], patch: Partial<NativeFootstepDefinition> = {}): NativeFootstepDefinition =>
   ({ asset, clip: "Run", durationSeconds: 1, gait: "run", events, ...patch });
 const clock = (elapsedSeconds: number, patch: Partial<NativeActorClock> = {}): NativeActorClock =>
-  ({ clip: "Run", mode: "loop", elapsedSeconds, durationSeconds: 1, playing: true, completed: false, ...patch });
+  ({ clip: "Run", mode: "loop", elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: 1, playing: true, completed: false, ...patch });
 function mixer(maxOffset = Infinity) {
   let state: "running" | "locked" | "muted" | "paused" = "running";
   return { ...footstepVoiceMixer((_key, _owner, offsetSeconds) => state === "running" && offsetSeconds <= maxOffset),

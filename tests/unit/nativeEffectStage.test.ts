@@ -3,11 +3,11 @@ import { existsSync, promises as fs } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 const { planNativeEffectStage, applyNativeEffectStage, stageNativeEffect } =
   await import(pathToFileURL(resolve("scripts/stage-native-effect.mjs")).href);
-const roots: string[] = [], sharedRoots: string[] = [], hash = (value: Buffer) => createHash("sha256").update(value).digest("hex");
+const roots: string[] = [], hash = (value: Buffer) => createHash("sha256").update(value).digest("hex");
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value) + "\n");
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jL1sAAAAASUVORK5CYII=", "base64");
 type Json = Record<string, any>;
@@ -32,8 +32,8 @@ function model() {
   a.writeUInt32LE(json.length); a.writeUInt32LE(0x4e4f534a, 4); b.writeUInt32LE(bin.length); b.writeUInt32LE(0x004e4942, 4);
   return Buffer.concat([header, a, json, b, bin]);
 }
-async function fixture(ownedRoots = roots) {
-  const root = await fs.mkdtemp(join(tmpdir(), "native-effect-stage-test-")); ownedRoots.push(root);
+async function fixture() {
+  const root = await fs.mkdtemp(join(tmpdir(), "native-effect-stage-test-")); roots.push(root);
   const bundleDir = join(root, "bundle"), outputDir = join(root, "runtime"), products = new Map<string, Buffer>();
   const assets: Json[] = [];
   function asset(kind: string, object: string, primary: Buffer) {
@@ -68,50 +68,134 @@ async function fixture(ownedRoots = roots) {
   }
   await save(); return { root, bundleDir, outputDir, options: { bundleDir, outputDir }, graph, manifest, products, save };
 }
-async function removeTestRoots(ownedRoots: string[]) {
-  for (const root of ownedRoots.splice(0)) {
+async function removeTestRoots() {
+  for (const root of roots.splice(0)) {
     const real = await fs.realpath(root);
     if (dirname(real) !== await fs.realpath(tmpdir()) || !basename(real).startsWith("native-effect-stage-test-")) throw Error("Unexpected cleanup root");
     await fs.rm(real, { recursive: true, force: true });
   }
 }
-afterEach(() => removeTestRoots(roots));
-afterAll(() => removeTestRoots(sharedRoots));
+afterAll(removeTestRoots);
 
-describe("dedicated retained native effect staging", () => {
-  let shared: { fixture: Awaited<ReturnType<typeof fixture>>; bundleTreeBeforePlan: Awaited<ReturnType<typeof tree>>;
-    bundleTreeAfterPlan: Awaited<ReturnType<typeof tree>>; outputExistedAfterPlan: boolean; plan: Json; production: Json };
-  beforeAll(async () => {
-    const sharedFixture = await fixture(sharedRoots), bundleTreeBeforePlan = await tree(sharedFixture.bundleDir);
-    const plan = await planNativeEffectStage(sharedFixture.options);
-    const bundleTreeAfterPlan = await tree(sharedFixture.bundleDir), outputExistedAfterPlan = existsSync(sharedFixture.outputDir);
-    shared = { fixture: sharedFixture, bundleTreeBeforePlan, bundleTreeAfterPlan, outputExistedAfterPlan, plan, production: await applyNativeEffectStage(plan) };
-  });
+function refusalOf(pending: Promise<unknown>): Promise<unknown> {
+  return pending.then(() => null, (refusal: unknown) => refusal);
+}
+
+async function stagedSharedFixture() {
+  const sharedFixture = await fixture(), bundleTreeBeforePlan = await tree(sharedFixture.bundleDir);
+  const plan = await planNativeEffectStage(sharedFixture.options);
+  const bundleTreeAfterPlan = await tree(sharedFixture.bundleDir), outputExistedAfterPlan = existsSync(sharedFixture.outputDir);
+  const production = await applyNativeEffectStage(plan), stagedTree = await tree(production.outputDirectory);
+  const repeatedStatus = (await applyNativeEffectStage(plan)).status, verifiedStatus = (await applyNativeEffectStage(plan, { verifyOnly: true })).status;
+  const stagedTreeAfterRepeats = await tree(production.outputDirectory), bundleTreeAfterRepeats = await tree(sharedFixture.bundleDir);
+  const independentProduction = await stageNativeEffect({ ...sharedFixture.options, outputDir: join(sharedFixture.root, "other") });
+  return { fixture: sharedFixture, bundleTreeBeforePlan, bundleTreeAfterPlan, outputExistedAfterPlan, plan, production, stagedTree,
+    repeatedStatus, verifiedStatus, stagedTreeAfterRepeats, bundleTreeAfterRepeats, independentProduction };
+}
+
+async function staleManifestAndMissingVerifyRefusals() {
+  const refusedFixture = await fixture();
+  const staleManifestPlan = await refusalOf(planNativeEffectStage({ ...refusedFixture.options, expectedManifestSha256: "0".repeat(64) }));
+  const missingVerifyStage = await refusalOf(stageNativeEffect({ ...refusedFixture.options, verifyOnly: true }));
+  return { staleManifestPlan, missingVerifyStage, outputExists: existsSync(refusedFixture.outputDir) };
+}
+
+async function sourceChangedBetweenPlanAndApply() {
+  const changedFixture = await fixture(), plan = await planNativeEffectStage(changedFixture.options), file = changedFixture.manifest.assets[0].primary;
+  await fs.writeFile(join(changedFixture.bundleDir, file), Buffer.from("changed"));
+  const applyAfterChange = await refusalOf(applyNativeEffectStage(plan));
+  return { applyAfterChange, outputExists: existsSync(changedFixture.outputDir) };
+}
+
+async function foreignFileInExistingOutput() {
+  const foreignFixture = await fixture(), plan = await planNativeEffectStage(foreignFixture.options), staged = await applyNativeEffectStage(plan);
+  await fs.writeFile(join(staged.outputDirectory, "foreign.txt"), "retained");
+  const applyOverForeignFile = await refusalOf(applyNativeEffectStage(plan));
+  return { applyOverForeignFile, foreignFileText: await fs.readFile(join(staged.outputDirectory, "foreign.txt"), "utf8") };
+}
+
+async function mutatedExistingPayload() {
+  const mutatedFixture = await fixture(), plan = await planNativeEffectStage(mutatedFixture.options); await applyNativeEffectStage(plan);
+  const resource = Object.values(plan.manifest.resources)[0] as Json, file = join(plan.outputDirectory, resource.file);
+  await fs.writeFile(file, Buffer.alloc(resource.bytes));
+  const verifyOfMutatedPayload = await refusalOf(applyNativeEffectStage(plan, { verifyOnly: true }));
+  return { verifyOfMutatedPayload, payloadAfterVerify: await fs.readFile(file), mutatedPayload: Buffer.alloc(resource.bytes) };
+}
+
+const declaredTraversalAndDevicePaths = ["../outside", "assets\\outside", "C:/outside", "assets/CON.txt"];
+async function declaredPathRefusal(file: string) {
+  const declaredPathFixture = await fixture(); declaredPathFixture.manifest.files.push({ file, bytes: 1, sha256: "a".repeat(64) });
+  await fs.writeFile(join(declaredPathFixture.bundleDir, "manifest.json"), encode(declaredPathFixture.manifest));
+  const planOfDeclaredPath = await refusalOf(planNativeEffectStage(declaredPathFixture.options));
+  return { file, planOfDeclaredPath, outputExists: existsSync(declaredPathFixture.outputDir) };
+}
+
+async function duplicateAssetAndMissingEmitterRefusals() {
+  const refusedFixture = await fixture(); refusedFixture.manifest.assets.push({ ...refusedFixture.manifest.assets[0] }); await refusedFixture.save();
+  const planWithDuplicateAsset = await refusalOf(planNativeEffectStage(refusedFixture.options));
+  refusedFixture.manifest.assets.pop(); refusedFixture.graph.effects[0].properties.Emitters[0].symbol = "Missing"; await refusedFixture.save();
+  const planWithMissingEmitter = await refusalOf(planNativeEffectStage(refusedFixture.options));
+  return { planWithDuplicateAsset, planWithMissingEmitter };
+}
+
+const initPlacement = { spawnLocationSource: "caster.Location", fadeOutStartRule: null, sizeScaleArg4: null,
+  gaps: { fadeOutStartRule: "fade start rule unverified", sizeScaleArg4: "arg4 untraced" } };
+async function manifestOfReviewedPlacement() {
+  const placedFixture = await fixture();
+  placedFixture.graph.sourceDispatch.reviewedObservations = { init: { placement: initPlacement },
+    shot: { placement: { locationRule: "target-minus-rotator-forward-times-half-radius", attach: null, gaps: { attach: "no reviewed attach call" } } } };
+  await placedFixture.save();
+  return (await planNativeEffectStage(placedFixture.options)).manifest as Json;
+}
+
+async function overlapAndJunctionRefusals() {
+  const refusedFixture = await fixture();
+  const planIntoBundle = await refusalOf(planNativeEffectStage({ ...refusedFixture.options, outputDir: join(refusedFixture.bundleDir, "runtime") }));
+  const actual = join(refusedFixture.root, "actual"), link = join(refusedFixture.root, "link"); await fs.mkdir(actual); await fs.symlink(actual, link, "junction");
+  const planThroughJunction = await refusalOf(planNativeEffectStage({ ...refusedFixture.options, outputDir: join(link, "runtime") }));
+  return { planIntoBundle, planThroughJunction, junctionTargetEntries: await fs.readdir(actual) };
+}
+
+const shared = await stagedSharedFixture();
+const staleManifestAndMissingVerify = await staleManifestAndMissingVerifyRefusals();
+const sourceChange = await sourceChangedBetweenPlanAndApply();
+const foreignFile = await foreignFileInExistingOutput();
+const mutatedPayload = await mutatedExistingPayload();
+const declaredPathRefusals: Awaited<ReturnType<typeof declaredPathRefusal>>[] = [];
+for (const file of declaredTraversalAndDevicePaths) declaredPathRefusals.push(await declaredPathRefusal(file));
+const duplicateAssetAndMissingEmitter = await duplicateAssetAndMissingEmitterRefusals();
+const reviewedPlacementManifest = await manifestOfReviewedPlacement();
+const overlapAndJunction = await overlapAndJunctionRefusals();
+
+function expectRefusal(refusal: unknown, message: RegExp): void {
+  expect(() => { throw refusal; }).toThrow(message);
+}
+
+describe("dedicated retained native effect staging, staged once at collection", () => {
   it("plans without writes and retains ordered components, stage spelling, material routes, atlas and texture links", () => {
-    const m = shared.plan.manifest;
+    const plannedManifest = shared.plan.manifest;
     expect(shared.bundleTreeAfterPlan).toEqual(shared.bundleTreeBeforePlan); expect(shared.outputExistedAfterPlan).toBe(false);
-    expect(m.actors[0].dispatchStages).toEqual(["init"]);
-    expect(m.actors[0].stageBindings[0].identityJoin).toEqual({ actorObject: "fixture.actor", bindingEffectObject: "Fixture.Actor", comparison: "case-insensitive-full-object" });
-    expect(m.actors[0].effectiveProperties.DrawScale).toBe(2);
-    expect(m.components.map((c: Json) => c.object)).toEqual(["fixture.actor.MeshA", "fixture.actor.SpriteB"]);
-    expect(m.components.map((c: Json) => c.sourcePointer)).toEqual(["/effects/0/children/1", "/effects/0/children/0"]);
-    expect(m.components[0].bindings.texture).toBeNull(); expect(m.components[0].bindings.mesh.object).toBe("Fixture.Mesh");
-    expect(m.components[0].bindings.primitiveMaterials[0]).toMatchObject({ meshIndex: 0, primitiveIndex: 0, materialIndex: 0, textureResourceKey: "interlude:Fixture.TextureA" });
-    expect(m.components[1].effectiveProperties).toMatchObject({ TextureUSubdivisions: 2, SubdivisionStart: 2, SubdivisionEnd: 3 });
-    expect(m.textureGraph[0]).toMatchObject({ resourceKey: "interlude:Fixture.TextureA", nextResourceKey: "interlude:Fixture.TextureB", loopInferred: false });
-    expect(Object.keys(m.resources)).toHaveLength(3); expect(m.unresolved.excludedAudioAssets).toHaveLength(1);
+    expect(plannedManifest.actors[0].dispatchStages).toEqual(["init"]);
+    expect(plannedManifest.actors[0].stageBindings[0].identityJoin).toEqual({ actorObject: "fixture.actor", bindingEffectObject: "Fixture.Actor", comparison: "case-insensitive-full-object" });
+    expect(plannedManifest.actors[0].effectiveProperties.DrawScale).toBe(2);
+    expect(plannedManifest.components.map((component: Json) => component.object)).toEqual(["fixture.actor.MeshA", "fixture.actor.SpriteB"]);
+    expect(plannedManifest.components.map((component: Json) => component.sourcePointer)).toEqual(["/effects/0/children/1", "/effects/0/children/0"]);
+    expect(plannedManifest.components[0].bindings.texture).toBeNull(); expect(plannedManifest.components[0].bindings.mesh.object).toBe("Fixture.Mesh");
+    expect(plannedManifest.components[0].bindings.primitiveMaterials[0]).toMatchObject({ meshIndex: 0, primitiveIndex: 0, materialIndex: 0, textureResourceKey: "interlude:Fixture.TextureA" });
+    expect(plannedManifest.components[1].effectiveProperties).toMatchObject({ TextureUSubdivisions: 2, SubdivisionStart: 2, SubdivisionEnd: 3 });
+    expect(plannedManifest.textureGraph[0]).toMatchObject({ resourceKey: "interlude:Fixture.TextureA", nextResourceKey: "interlude:Fixture.TextureB", loopInferred: false });
+    expect(Object.keys(plannedManifest.resources)).toHaveLength(3); expect(plannedManifest.unresolved.excludedAudioAssets).toHaveLength(1);
   });
-  it("stages only exact GLB/PNG, the source bundle manifest and graph, plus manifest; repeated and verify runs preserve output/source bytes and mtimes", async () => {
-    const made = shared.production, staged = await tree(made.outputDirectory);
-    expect(made.status).toBe("produced"); expect(Object.keys(staged)).toHaveLength(5);
-    expect(Object.keys(staged).every(name => name === "manifest.json" || /^resources\/[a-f0-9]{64}\.(glb|png)$/.test(name) ||
+  it("stages only exact GLB/PNG, the source bundle manifest and graph, plus manifest; repeated and verify runs preserve output/source bytes and mtimes", () => {
+    expect(shared.production.status).toBe("produced"); expect(Object.keys(shared.stagedTree)).toHaveLength(5);
+    expect(Object.keys(shared.stagedTree).every(name => name === "manifest.json" || /^resources\/[a-f0-9]{64}\.(glb|png)$/.test(name) ||
       /^source-bundle\/[a-f0-9]{64}\.json$/.test(name))).toBe(true);
-    expect((await applyNativeEffectStage(shared.plan)).status).toBe("preserved");
-    expect((await applyNativeEffectStage(shared.plan, { verifyOnly: true })).status).toBe("verified");
-    expect(await tree(made.outputDirectory)).toEqual(staged); expect(await tree(shared.fixture.bundleDir)).toEqual(shared.bundleTreeBeforePlan);
+    expect(shared.repeatedStatus).toBe("preserved");
+    expect(shared.verifiedStatus).toBe("verified");
+    expect(shared.stagedTreeAfterRepeats).toEqual(shared.stagedTree); expect(shared.bundleTreeAfterRepeats).toEqual(shared.bundleTreeBeforePlan);
   });
   it("writes every file its manifest pins inside the staged folder, the source bundle manifest and graph included", async () => {
-    const f = shared.fixture, staged = shared.production, manifest: Json = JSON.parse(await fs.readFile(staged.manifestFile, "utf8"));
+    const sharedFixture = shared.fixture, staged = shared.production, manifest: Json = JSON.parse(await fs.readFile(staged.manifestFile, "utf8"));
     const pins: Json[] = [];
     const collectPins = (value: unknown): void => {
       if (Array.isArray(value)) { value.forEach(collectPins); return; }
@@ -121,9 +205,9 @@ describe("dedicated retained native effect staging", () => {
       Object.values(record).forEach(collectPins);
     };
     collectPins(manifest);
-    expect(manifest.sourceBundle.manifest).toEqual({ file: `source-bundle/${hash(await fs.readFile(join(f.bundleDir, "manifest.json")))}.json`,
-      bytes: (await fs.readFile(join(f.bundleDir, "manifest.json"))).length, sha256: hash(await fs.readFile(join(f.bundleDir, "manifest.json"))) });
-    expect(manifest.sourceBundle.graph.sha256).toBe(hash(await fs.readFile(join(f.bundleDir, "effect-source.json"))));
+    const bundleManifestBytes = await fs.readFile(join(sharedFixture.bundleDir, "manifest.json"));
+    expect(manifest.sourceBundle.manifest).toEqual({ file: `source-bundle/${hash(bundleManifestBytes)}.json`, bytes: bundleManifestBytes.length, sha256: hash(bundleManifestBytes) });
+    expect(manifest.sourceBundle.graph.sha256).toBe(hash(await fs.readFile(join(sharedFixture.bundleDir, "effect-source.json"))));
     expect(pins.map(pin => pin.file)).toEqual(expect.arrayContaining([manifest.sourceBundle.manifest.file, manifest.sourceBundle.graph.file]));
     for (const pin of pins) {
       const bytes = await fs.readFile(join(staged.outputDirectory, pin.file));
@@ -131,70 +215,49 @@ describe("dedicated retained native effect staging", () => {
     }
   });
   it("produces identical content identities in independent output directories", async () => {
-    const a = shared.production, b = await stageNativeEffect({ ...shared.fixture.options, outputDir: join(shared.fixture.root, "other") });
-    expect(a.manifestSha256).toBe(b.manifestSha256);
-    expect(await fs.readFile(a.manifestFile)).toEqual(await fs.readFile(b.manifestFile));
+    expect(shared.production.manifestSha256).toBe(shared.independentProduction.manifestSha256);
+    expect(await fs.readFile(shared.production.manifestFile)).toEqual(await fs.readFile(shared.independentProduction.manifestFile));
   });
-  it("refuses stale expected source manifest and missing verify outputs without writes", async () => {
-    const f = await fixture();
-    await expect(planNativeEffectStage({ ...f.options, expectedManifestSha256: "0".repeat(64) })).rejects.toThrow(/expected identity/);
-    await expect(stageNativeEffect({ ...f.options, verifyOnly: true })).rejects.toThrow(/existing output/);
-    expect(existsSync(f.outputDir)).toBe(false);
+  it("refuses stale expected source manifest and missing verify outputs without writes", () => {
+    expectRefusal(staleManifestAndMissingVerify.staleManifestPlan, /expected identity/);
+    expectRefusal(staleManifestAndMissingVerify.missingVerifyStage, /existing output/);
+    expect(staleManifestAndMissingVerify.outputExists).toBe(false);
   });
-  it("refuses source changes between plan and apply", async () => {
-    const f = await fixture(), plan = await planNativeEffectStage(f.options), file = f.manifest.assets[0].primary;
-    await fs.writeFile(join(f.bundleDir, file), Buffer.from("changed"));
-    await expect(applyNativeEffectStage(plan)).rejects.toThrow(/changed/); expect(existsSync(f.outputDir)).toBe(false);
+  it("refuses source changes between plan and apply", () => {
+    expectRefusal(sourceChange.applyAfterChange, /changed/); expect(sourceChange.outputExists).toBe(false);
   });
-  it("preserves and rejects altered or foreign existing outputs", async () => {
-    const f = await fixture(), plan = await planNativeEffectStage(f.options), staged = await applyNativeEffectStage(plan);
-    await fs.writeFile(join(staged.outputDirectory, "foreign.txt"), "retained");
-    await expect(applyNativeEffectStage(plan)).rejects.toThrow(/file set differs/);
-    expect(await fs.readFile(join(staged.outputDirectory, "foreign.txt"), "utf8")).toBe("retained");
+  it("preserves and rejects altered or foreign existing outputs", () => {
+    expectRefusal(foreignFile.applyOverForeignFile, /file set differs/);
+    expect(foreignFile.foreignFileText).toBe("retained");
   });
-  it("rejects a mutated existing payload without repairing it", async () => {
-    const f = await fixture(), plan = await planNativeEffectStage(f.options); await applyNativeEffectStage(plan);
-    const resource = Object.values(plan.manifest.resources)[0] as Json, file = join(plan.outputDirectory, resource.file);
-    await fs.writeFile(file, Buffer.alloc(resource.bytes));
-    await expect(applyNativeEffectStage(plan, { verifyOnly: true })).rejects.toThrow(/identity changed/);
-    expect(await fs.readFile(file)).toEqual(Buffer.alloc(resource.bytes));
+  it("rejects a mutated existing payload without repairing it", () => {
+    expectRefusal(mutatedPayload.verifyOfMutatedPayload, /identity changed/);
+    expect(mutatedPayload.payloadAfterVerify).toEqual(mutatedPayload.mutatedPayload);
   });
-  it.each(["../outside", "assets\\outside", "C:/outside", "assets/CON.txt"])("rejects declared traversal/device path %s", async file => {
-    const f = await fixture(); f.manifest.files.push({ file, bytes: 1, sha256: "a".repeat(64) });
-    await fs.writeFile(join(f.bundleDir, "manifest.json"), encode(f.manifest));
-    await expect(planNativeEffectStage(f.options)).rejects.toThrow(/inspection failed/); expect(existsSync(f.outputDir)).toBe(false);
+  it.each(declaredPathRefusals)("rejects declared traversal/device path $file", ({ planOfDeclaredPath, outputExists }) => {
+    expectRefusal(planOfDeclaredPath, /inspection failed/); expect(outputExists).toBe(false);
   });
-  it("rejects duplicate asset identities and unresolved emitter ordering", async () => {
-    const f = await fixture(); f.manifest.assets.push({ ...f.manifest.assets[0] }); await f.save();
-    await expect(planNativeEffectStage(f.options)).rejects.toThrow(/Duplicate/);
-    f.manifest.assets.pop(); f.graph.effects[0].properties.Emitters[0].symbol = "Missing"; await f.save();
-    await expect(planNativeEffectStage(f.options)).rejects.toThrow(/emitter symbol/);
+  it("rejects duplicate asset identities and unresolved emitter ordering", () => {
+    expectRefusal(duplicateAssetAndMissingEmitter.planWithDuplicateAsset, /Duplicate/);
+    expectRefusal(duplicateAssetAndMissingEmitter.planWithMissingEmitter, /emitter symbol/);
   });
   it("keeps the unexecuted stage order policy and the attachment transform gap for a dispatch without a placement block", () => {
-    const m = shared.plan.manifest;
-    expect(m.stageOrderPolicy).toBe("Source actor/emitter order retained; dispatch labels are evidence, not a playback sequence.");
-    expect(m.unresolved.behavior).toContain("attachment and spawn transforms");
-    expect(m.unresolved.behavior).toContain("lifetime overrides and cleanup");
+    const plannedManifest = shared.plan.manifest;
+    expect(plannedManifest.stageOrderPolicy).toBe("Source actor/emitter order retained; dispatch labels are evidence, not a playback sequence.");
+    expect(plannedManifest.unresolved.behavior).toContain("attachment and spawn transforms");
+    expect(plannedManifest.unresolved.behavior).toContain("lifetime overrides and cleanup");
   });
-  it("names the reviewed placement in the stage order policy and narrows the attachment transform gap to the named placement gaps", async () => {
-    const f = await fixture(), initPlacement = { spawnLocationSource: "caster.Location", fadeOutStartRule: null, sizeScaleArg4: null,
-      gaps: { fadeOutStartRule: "fade start rule unverified", sizeScaleArg4: "arg4 untraced" } };
-    f.graph.sourceDispatch.reviewedObservations = { init: { placement: initPlacement },
-      shot: { placement: { locationRule: "target-minus-rotator-forward-times-half-radius", attach: null, gaps: { attach: "no reviewed attach call" } } } };
-    await f.save();
-    const m = (await planNativeEffectStage(f.options)).manifest;
-    expect(m.stageOrderPolicy).toBe("Source actor/emitter order retained; init and shot stages carry reviewed placement blocks, and sequencing beyond them is not a verified playback sequence.");
-    expect(m.unresolved.behavior).not.toContain("attachment and spawn transforms");
-    expect(m.unresolved.behavior.filter((entry: string) => entry.startsWith("placement gap "))).toEqual(
+  it("names the reviewed placement in the stage order policy and narrows the attachment transform gap to the named placement gaps", () => {
+    expect(reviewedPlacementManifest.stageOrderPolicy).toBe("Source actor/emitter order retained; init and shot stages carry reviewed placement blocks, and sequencing beyond them is not a verified playback sequence.");
+    expect(reviewedPlacementManifest.unresolved.behavior).not.toContain("attachment and spawn transforms");
+    expect(reviewedPlacementManifest.unresolved.behavior.filter((entry: string) => entry.startsWith("placement gap "))).toEqual(
       ["placement gap init.fadeOutStartRule", "placement gap init.sizeScaleArg4", "placement gap shot.attach"]);
-    expect(m.unresolved.behavior).toContain("lifetime overrides and cleanup");
-    expect(m.sourceDispatch.reviewedObservations.init.placement).toEqual(initPlacement);
+    expect(reviewedPlacementManifest.unresolved.behavior).toContain("lifetime overrides and cleanup");
+    expect(reviewedPlacementManifest.sourceDispatch.reviewedObservations.init.placement).toEqual(initPlacement);
   });
-  it("rejects input/output overlap and output junction ancestors", async () => {
-    const f = await fixture();
-    await expect(planNativeEffectStage({ ...f.options, outputDir: join(f.bundleDir, "runtime") })).rejects.toThrow(/overlap/);
-    const actual = join(f.root, "actual"), link = join(f.root, "link"); await fs.mkdir(actual); await fs.symlink(actual, link, "junction");
-    await expect(planNativeEffectStage({ ...f.options, outputDir: join(link, "runtime") })).rejects.toThrow(/symlink\/junction/);
-    expect(await fs.readdir(actual)).toEqual([]);
+  it("rejects input/output overlap and output junction ancestors", () => {
+    expectRefusal(overlapAndJunction.planIntoBundle, /overlap/);
+    expectRefusal(overlapAndJunction.planThroughJunction, /symlink\/junction/);
+    expect(overlapAndJunction.junctionTargetEntries).toEqual([]);
   });
 });

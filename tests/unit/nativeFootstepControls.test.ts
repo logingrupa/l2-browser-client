@@ -42,7 +42,7 @@ function library(): StepSoundLibrary {
 const notifyRow = syntheticFootstepNotifyRow({ ...syntheticFootstepBanks(), GrassRunSound: ["StepSound.Grass.grass_run_01", "StepSound.Grass.grass_run_02", "StepSound.Grass.grass_run_02"] });
 const definitions = [{ asset, clip: "Run", durationSeconds: 1, gait: "run" as const, events: [{ ordinal: 1, notify: "N", timeSeconds: .25, notifyRow }] }];
 const grass = terrainFootstepContext({ decoGrassCount: 3 });
-const clock = (elapsedSeconds: number) => ({ clip: "Run", mode: "loop" as const, elapsedSeconds, durationSeconds: 1, playing: true, completed: false });
+const clock = (elapsedSeconds: number) => ({ clip: "Run", mode: "loop" as const, elapsedSeconds, notifyElapsedSeconds: elapsedSeconds, durationSeconds: 1, playing: true, completed: false });
 let host: FakeElement;
 beforeEach(() => {
   vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) });
