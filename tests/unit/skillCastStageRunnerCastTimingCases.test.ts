@@ -7,6 +7,7 @@ import { castClipClockStepperOf } from "./support/castClipClock";
 import { rw7CastTimingCases, rw7CastTimingCasesSource, type Rw7CastTimingCaseRow } from "./support/rw7CastTimingCases";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
 import { expectTransitionInTheTickThatStartsPastTheDue, magicProcessDueTestSource } from "./support/magicProcessDueTick";
+import { startSkillCastStagesThroughTheFirstMagicProcessTick } from "./support/skillCastFirstMagicProcessTick";
 import { servedMFighterCastClip, servedMFighterSlicesOf } from "./support/servedMFighterCastClipsFixture";
 
 const frameSeconds = 1 / 60;
@@ -24,7 +25,7 @@ function sliceClipStepperOf(schedule: SkillCastSchedule, slice: number): NativeC
 
 function runCastOnClips(schedule: SkillCastSchedule, magicType: number, replaced: ReplacedClip | null = null) {
   const runner = startSkillCastStages(schedule, true, magicType), frames: { castSeconds: number; fresh: readonly SkillCastStageTransition[] }[] = [];
-  let sliceClip = sliceClipStepperOf(schedule, 0), tweenLeftSeconds = schedule.tweenSeconds;
+  let sliceClip: NativeClipClockStepper | null = null, tweenLeftSeconds = 0;
   let replacedClock: NativeActorClock | null = null, replacementDone = false;
   for (let frame = 1; !runner.ended && frame < 900; frame += 1) {
     const tweenSpentSeconds = Math.min(tweenLeftSeconds, frameSeconds);
@@ -37,7 +38,7 @@ function runCastOnClips(schedule: SkillCastSchedule, magicType: number, replaced
     frames.push({ castSeconds: runner.castSeconds, fresh });
     for (const transition of fresh) {
       if (transition.kind !== "slice") continue;
-      sliceClip = sliceClipStepperOf(schedule, transition.slice); replacedClock = null;
+      sliceClip = sliceClipStepperOf(schedule, transition.slice); tweenLeftSeconds = schedule.slices[transition.slice]!.tweenSeconds; replacedClock = null;
     }
   }
   return { runner, frames };
@@ -82,7 +83,7 @@ describe(`skill cast stage runner of the RW-7 cases (${rw7CastTimingCasesSource}
   it("keeps a one slice cast running when its channel 0 clip is replaced: no AttackShot, so no shot, stage 2 or Finalize, and the cast ends at its due, case row swap in one slice (q6)", () => {
     const rowName = "swap in one slice", row = rw7CastTimingCases[rowName], schedule = scheduleOfCase(rowName);
     const { runner } = runCastOnClips(schedule, row.magicType, { clip: "Wait_1HS_MFighter", fromSeconds: .3 });
-    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "ended"]);
+    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "slice", "ended"]);
     const [endedAtSeconds] = atSecondsOfKind(runner.transitions, "ended");
     expectTransitionInTheTickThatStartsPastTheDue(endedAtSeconds!, row.duesSeconds[0]!, frameSeconds);
   });
@@ -90,9 +91,10 @@ describe(`skill cast stage runner of the RW-7 cases (${rw7CastTimingCasesSource}
   it("plays the next slice on time and the shot as planned after slice 0 of 3 is replaced at 400 ms, case row swap in slice 0 of 3 (q6)", () => {
     const rowName = "swap in slice 0 of 3", row = rw7CastTimingCases[rowName], schedule = scheduleOfCase(rowName);
     const { runner } = runCastOnClips(schedule, row.magicType, { clip: "Wait_1HS_MFighter", fromSeconds: .4 });
-    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "slice", "slice", "shot", "ended"]);
-    const sliceStarts = atSecondsOfKind(runner.transitions, "slice"), [shotAtSeconds] = atSecondsOfKind(runner.transitions, "shot");
-    sliceStarts.forEach((startSeconds, index) => expectTransitionInTheTickThatStartsPastTheDue(startSeconds, row.duesSeconds[index]!, frameSeconds));
+    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "slice", "slice", "slice", "shot", "ended"]);
+    const [firstSliceStart, ...laterSliceStarts] = atSecondsOfKind(runner.transitions, "slice"), [shotAtSeconds] = atSecondsOfKind(runner.transitions, "shot");
+    expect(firstSliceStart).toBe(frameSeconds);
+    laterSliceStarts.forEach((startSeconds, index) => expectTransitionInTheTickThatStartsPastTheDue(startSeconds, row.duesSeconds[index]!, frameSeconds));
     const ticksTheShotSliceStartsAfterItsDue = 2, tickToTheShotTickEnd = 1;
     expect(shotAtSeconds! - row.shotDueSeconds).toBeGreaterThanOrEqual(-1e-6);
     expect(shotAtSeconds! - row.shotDueSeconds).toBeLessThanOrEqual((ticksTheShotSliceStartsAfterItsDue + tickToTheShotTickEnd) * frameSeconds);
@@ -101,7 +103,7 @@ describe(`skill cast stage runner of the RW-7 cases (${rw7CastTimingCasesSource}
   it("counts one loop pass to the next AttackShot after every pass on which the loop clock stopped exactly on the shot, where the double floor of that pass fails", () => {
     const read = scheduledSkillCastOrThrow(servedMFighterSlicesOf(["SpAtk01_1HS_MFighter", "Magicshot_MFighter"], 0), 6, 3, q6LoopPlayRate);
     const loopSeconds = servedMFighterCastClip("SpAtk01_1HS_MFighter").durationSeconds, shotSeconds = read.slices[0]!.attackShots[0]!.clipSeconds;
-    const runner = startSkillCastStages(read, true, 3), passes = Array.from({ length: 60 }, (_, pass) => pass);
+    const runner = startSkillCastStagesThroughTheFirstMagicProcessTick(read, true, 3, frameSeconds), passes = Array.from({ length: 60 }, (_, pass) => pass);
     const stopsOnTheShot = (pass: number) => pass * loopSeconds + shotSeconds;
     expect(passes.filter(pass => !(shotSeconds + (Math.floor((stopsOnTheShot(pass) - shotSeconds) / loopSeconds) + 1) * loopSeconds > stopsOnTheShot(pass))).length).toBeGreaterThan(0);
     for (const pass of passes) {

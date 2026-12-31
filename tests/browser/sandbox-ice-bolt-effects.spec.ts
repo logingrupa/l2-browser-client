@@ -40,10 +40,14 @@ async function latestIceBoltCast(page: Page) {
   });
 }
 
-function expectEachSliceToStartInTheTickThatStartsPastItsDueAndTheEarlierSliceStart(sliceStarts: readonly CastSliceStart[], aniDuesSeconds: readonly number[]) {
-  expect(sliceStarts.map(start => start.slice)).toEqual(aniDuesSeconds.slice(1).map((_, index) => index + 1));
-  let earlierSliceStartSeconds = 0;
-  for (const { slice, atSeconds } of sliceStarts) {
+function expectSliceZeroAtTheFirstTickEndAndEachLaterSliceInTheTickThatStartsPastItsDueAndTheEarlierSliceStart(sliceStarts: readonly CastSliceStart[],
+  aniDuesSeconds: readonly number[]) {
+  expect(sliceStarts.map(start => start.slice)).toEqual(aniDuesSeconds.map((_, index) => index));
+  const [sliceZeroStart, ...laterSliceStarts] = sliceStarts;
+  expect(sliceZeroStart!.atSeconds).toBeGreaterThan(0);
+  expect(sliceZeroStart!.atSeconds).toBeLessThanOrEqual(frameSecondsCap);
+  let earlierSliceStartSeconds = sliceZeroStart!.atSeconds;
+  for (const { slice, atSeconds } of laterSliceStarts) {
     const window = transitionWindowOfTheTickThatStartsPastTheDue(Math.max(aniDuesSeconds[slice - 1]!, earlierSliceStartSeconds), 0, frameSecondsCap);
     expect(atSeconds).toBeGreaterThan(window.afterSeconds);
     expect(atSeconds).toBeLessThanOrEqual(window.atMostSeconds);
@@ -63,7 +67,7 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`resolves 1184:1, draws el_ice_bolt_ca on the caster before the shot and el_ice_bolt_ta on the Greater Musveren after it, with each slice started in the tick that starts past its due and after the earlier slice start (${magicProcessDueTestSource}, RW-7 q10), and lists the named gaps, or names the agent FlyingTime the store does not serve, at ${label}`,
+    test(`resolves 1184:1, draws el_ice_bolt_ca on the caster before the shot and el_ice_bolt_ta on the Greater Musveren after it, with slice 0 started at the first tick end and each later slice in the tick that starts past its due and after the earlier slice start (${magicProcessDueTestSource}, RW-7 q10), and lists the named gaps, or names the agent FlyingTime the store does not serve, at ${label}`,
       async ({ browser }) => {
         test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
         await withContext(browser, contextOptions, async page => {
@@ -86,7 +90,7 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           expect(drawnActorFrame(castingFrame!, castingActorObject)?.pixelsDrawnByActor).toBeGreaterThan(0);
           expect(drawnActorFrame(castingFrame!, shotActorObject)).toBeNull();
           const { shotTimeSeconds: expectedShotTimeSeconds, aniDuesSeconds } = await expectedIceBoltTimingAtServedCastSpeed(page, servedAgent);
-          expectEachSliceToStartInTheTickThatStartsPastItsDueAndTheEarlierSliceStart(shotFrame!.sliceStarts, aniDuesSeconds);
+          expectSliceZeroAtTheFirstTickEndAndEachLaterSliceInTheTickThatStartsPastItsDueAndTheEarlierSliceStart(shotFrame!.sliceStarts, aniDuesSeconds);
           const shotPastNotifyCastSeconds = shotFrame!.shotPastNotifyCastSeconds!;
           const shotNotifyCastSeconds = shotFrame!.shotTransitionCastSeconds! - shotPastNotifyCastSeconds;
           expect(shotPastNotifyCastSeconds).toBeGreaterThanOrEqual(0);

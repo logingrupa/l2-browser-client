@@ -71,5 +71,6 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
     wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
     wiring.update(frameSeconds);
   };
-  return { wiring, play, emit, listeners, unfollowSkillCasts, stages, showClip, playClipFrame, advanceClipFrame, passLastAniDues };
+  const runFirstMagicProcessTick = (tickSeconds = frameSeconds) => { wiring.update(tickSeconds); };
+  return { wiring, play, emit, listeners, unfollowSkillCasts, stages, showClip, playClipFrame, advanceClipFrame, passLastAniDues, runFirstMagicProcessTick };
 }

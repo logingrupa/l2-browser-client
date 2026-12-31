@@ -16,7 +16,7 @@ import {
 } from "./support/nativeAnimationFamiliesFixture";
 import { servedPowerStrikeCastSoundKey } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { servedAttackShot167Record } from "./support/servedSpecialAttackClipFixture";
-import { deferredToken, localPlayerId, powerStrikeCast, servedTables, settle, wireWith } from "./support/skillCastAnimationWiringHarness";
+import { deferredToken, frameSeconds, localPlayerId, powerStrikeCast, servedTables, settle, wireWith } from "./support/skillCastAnimationWiringHarness";
 import { recordedCasterTurn } from "./support/skillCastCasterFixture";
 import { agentDispatchPath, initTransition, wireSounds } from "./support/skillSoundStagesHarness";
 
@@ -31,7 +31,8 @@ async function runningPowerStrike() {
   wired.wiring.subscribeStages(notice => { notices.push(notice); });
   wired.emit(powerStrikeCast);
   await settle();
-  wired.playClipFrame(.3, .5);
+  wired.runFirstMagicProcessTick();
+  wired.playClipFrame(.3, .5 - frameSeconds);
   return { ...wired, notices, turnCalls: calls };
 }
 
@@ -48,8 +49,8 @@ describe("skill cast native action stop", () => {
     const { wiring, play, stages, showClip, passLastAniDues, notices, turnCalls } = await runningPowerStrike();
     const playsBeforeStop = play.mock.calls.length;
     wiring.stopNativeAction();
-    expect(stages()).toEqual([expect.objectContaining({ kind: "init" }), nativeActionStopped]);
-    expect(noticeKinds(notices)).toEqual(["init", "ended"]);
+    expect(stages()).toEqual([expect.objectContaining({ kind: "init" }), expect.objectContaining({ kind: "slice", slice: 0 }), nativeActionStopped]);
+    expect(noticeKinds(notices)).toEqual(["init", "slice", "ended"]);
     expect(notices.at(-1)).toEqual({ event: powerStrikeCast, transition: nativeActionStopped });
     expect(turnCalls).toEqual(["start:native-musveren", "end"]);
     showClip(0, clipTakingChannelZero);
@@ -58,7 +59,7 @@ describe("skill cast native action stop", () => {
     wiring.stopNativeAction();
     wiring.release();
     expect(shotTransitionsOf(stages)).toEqual([]);
-    expect(noticeKinds(notices)).toEqual(["init", "ended"]);
+    expect(noticeKinds(notices)).toEqual(["init", "slice", "ended"]);
     expect(turnCalls).toEqual(["start:native-musveren", "end"]);
     expect(play.mock.calls.length).toBe(playsBeforeStop);
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 1, skill: "3:1" });
@@ -66,18 +67,19 @@ describe("skill cast native action stop", () => {
 
   it("does nothing with no cast and after a cast ended at its slice end", async () => {
     const { calls, casterTurn } = recordedCasterTurn();
-    const { wiring, emit, stages, showClip, passLastAniDues } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn });
+    const { wiring, emit, stages, showClip, passLastAniDues, runFirstMagicProcessTick } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn });
     const notices: SkillCastStageNotice[] = [];
     wiring.subscribeStages(notice => { notices.push(notice); });
     wiring.stopNativeAction();
     expect([notices, calls, wiring.inspection().casts]).toEqual([[], [], 0]);
     emit(powerStrikeCast);
     await settle();
+    runFirstMagicProcessTick();
     showClip(servedAttackShot167Record.timeSeconds);
     showClip(47 / 30);
     passLastAniDues();
     wiring.stopNativeAction();
-    expect(stages().map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "shot", "slice-end"]);
+    expect(stages().map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "shot", "slice-end"]);
     expect(calls).toEqual(["start:native-musveren", "end"]);
   });
 

@@ -17,6 +17,7 @@ import { skillCastSpeedRateUnservedGap } from "../../src/animation/skillCastSche
 import { readCastSkillIndex } from "../../src/effects/castSkillIndex";
 import { servedSkillCastHitOffsetAgents, skillEffectAgentFlyingTimeUeZeroReasonPrefix } from "../../src/effects/servedSkillEffectAgent";
 import { servedSkillEffectAgentRecord } from "./support/servedSkillEffectAgentFixture";
+import { firstMagicProcessTickSource } from "./support/skillCastFirstMagicProcessTick";
 
 const localPlayerId = "local-player";
 const iceBoltSkillId = 1184;
@@ -80,10 +81,12 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
 }
 
 describe("skill cast wiring of the f token slices of a caster without an effect agent", () => {
-  it("plays CastMid at tween 0.2, the looped CastEnd and MagicThrow, each at the rate on its AniDues", async () => {
+  it(`plays CastMid at tween 0.2 in the first MagicProcess tick, the looped CastEnd and MagicThrow, each at the rate on its AniDues (${firstMagicProcessTickSource})`, async () => {
     const { wiring, emit, runFor, plays } = wireIceBolt();
     emit(iceBoltCast);
     await settle();
+    expect(plays()).toEqual([]);
+    runFor(frameSeconds);
     expect(plays()).toEqual([{ clip: "CastMid_MMagic", rate: 1, tweenSeconds: Math.fround(.2), loop: false }]);
     runFor(5);
     expect(plays()).toEqual([
@@ -92,15 +95,16 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
       { clip: "MagicThrow_MMagic", rate: 1, tweenSeconds: 0, loop: false }]);
     const schedule = wiring.inspection().schedule;
     expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind))
-      .toEqual(["init", "slice", "slice", "shot", "ended"]);
+      .toEqual(["init", "slice", "slice", "slice", "shot", "ended"]);
     expect(wiring.inspection()).toMatchObject({ played: 1, skill: "1184:1", token: "f", selection: { status: "selected", flexibleSlice: 1 } });
   });
 
   it("plays every slice at the served B with tween 0.2 / B, case row row 1177, hit 4000, cast speed 2.0 (q2)", async () => {
     const row = rw7CastTimingCases["row 1177, hit 4000, cast speed 2.0"];
-    const { wiring, emit, plays } = wireIceBolt(casterListing, null, { ...fTokenCasterWithoutAgent, castSpeedRate: row.castSpeedRate });
+    const { wiring, emit, runFor, plays } = wireIceBolt(casterListing, null, { ...fTokenCasterWithoutAgent, castSpeedRate: row.castSpeedRate });
     emit(iceBoltCast);
     await settle();
+    runFor(frameSeconds);
     expect(plays()[0]).toMatchObject({ clip: "CastMid_MMagic", rate: row.castSpeedRate, tweenSeconds: row.tweenSeconds });
     expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", castSpeedRate: row.castSpeedRate, hitOffsetSeconds: Math.fround(.15),
       gaps: expect.arrayContaining(["skill-effect-agent-assignment-untraced:pawn+0x4f0"]) });
@@ -110,9 +114,10 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     ["row 345, type 7 with agent 0.4", { status: "authored", seconds: rw7CastTimingCases["row 345, type 7 with agent 0.4"].agent.flyingTimeSeconds }],
     ["row 3167, type 2 with agent 0", { status: "absent", reason: `${skillEffectAgentFlyingTimeUeZeroReasonPrefix}Engine.SkillVisualEffect` }],
   ] as const)("plays the Ice Bolt slices at the hit offset its served agent FlyingTime gives, case row %s (q9)", async (rowName, flyingTime) => {
-    const { wiring, emit, plays } = wireIceBolt(casterListing, null, iceBoltCasterServing(flyingTime));
+    const { wiring, emit, runFor, plays } = wireIceBolt(casterListing, null, iceBoltCasterServing(flyingTime));
     emit(iceBoltCast);
     await settle();
+    runFor(frameSeconds);
     expect(plays().map(played => played.clip)).toEqual(["CastMid_MMagic"]);
     expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", hitOffsetSeconds: expect.closeTo(rw7CastTimingCases[rowName].hitOffsetSeconds, f32Digits) });
   });
@@ -173,6 +178,28 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1, token: "D", selection: { status: "gap", reason: "skill-anim-token-undecoded:D" } });
   });
 
+  it(`replays nothing for a cast superseded before its first MagicProcess tick, which played no slice, even when the live clip is its looped CastEnd (${firstMagicProcessTickSource})`, async () => {
+    const { wiring, emit, runFor, plays } = wireIceBolt();
+    emit(iceBoltCast);
+    await settle();
+    runFor(2.1);
+    emit({ ...iceBoltCast, level: 2 } as WorldEvent);
+    await settle();
+    expect(plays()).toEqual([{ clip: "CastMid_MMagic", rate: 1, tweenSeconds: Math.fround(.2), loop: false },
+      { clip: "CastEnd_MMagic", rate: 1, tweenSeconds: 0, loop: true }, castEndFinishedOnce]);
+    const castSupersededBeforeItsFirstTick = wiring.inspection().schedule;
+    if (castSupersededBeforeItsFirstTick?.status !== "scheduled") throw new Error("The level 2 Ice Bolt cast was not scheduled.");
+    expect(castSupersededBeforeItsFirstTick.slices.some(slice => slice.loop && slice.clip === "CastEnd_MMagic")).toBe(true);
+    emit({ ...iceBoltCast, level: 3 } as WorldEvent);
+    expect(plays()).toHaveLength(3);
+    expect(castSupersededBeforeItsFirstTick.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
+      .toEqual(["init", "superseded"]);
+    await settle();
+    runFor(frameSeconds);
+    expect(plays().slice(3).map(played => played.clip)).toEqual(["CastMid_MMagic"]);
+    expect(wiring.inspection()).toMatchObject({ casts: 3, played: 3, skill: "1184:3" });
+  });
+
   it("keeps the cast running to its slice end and finishes the looped CastEnd into the wait clip when the MagicThrow play is refused (RW-7 q6)", async () => {
     const { wiring, emit, runFor, plays } = wireIceBolt(casterListing, "MagicThrow_MMagic");
     emit(iceBoltCast);
@@ -182,7 +209,7 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(plays()[3]).toEqual(castEndFinishedOnce);
     const schedule = wiring.inspection().schedule;
     expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
-      .toEqual(["init", "slice", "slice", "slice-end"]);
+      .toEqual(["init", "slice", "slice", "slice", "slice-end"]);
     expect(wiring.inspection().selection).toEqual({ status: "gap", reason: "skill-anim-play-refused:The native model was replaced." });
   });
 

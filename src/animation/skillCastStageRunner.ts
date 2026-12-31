@@ -50,21 +50,21 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
   const transitions: SkillCastStageTransition[] = [{ kind: "init", atSeconds: 0, shotTimeSeconds: schedule.shotTimeSeconds, magicType }];
   const lastSlice = schedule.slices.length - 1;
   const shotCuesOfSlices = schedule.slices.map(slice => slice.attackShots.map((shot): AttackShotCue => ({ eventOrdinal: shot.eventOrdinal, shot })));
-  let castSeconds = 0, castSecondsAtTickEnd = 0, activeSlice = 0, clipCursorSeconds = Number.NEGATIVE_INFINITY, loopSecondsOfObservedClip: number | null = null, ended = false;
-  const shotReader = createFiredNotifyCueReader(clip => clip === schedule.slices[activeSlice]!.clip ? shotCuesOfSlices[activeSlice]! : [],
+  let castSeconds = 0, castSecondsAtTickEnd = 0, activeSlice = -1, clipCursorSeconds = Number.NEGATIVE_INFINITY, loopSecondsOfObservedClip: number | null = null, ended = false;
+  const shotReader = createFiredNotifyCueReader(clip => activeSlice >= 0 && clip === schedule.slices[activeSlice]!.clip ? shotCuesOfSlices[activeSlice]! : [],
     casterClockAtCastStart);
   const record = (fresh: SkillCastStageTransition[], transition: SkillCastStageTransition) => {
     fresh.push(transition); transitions.push(transition);
     if (transition.kind === "ended") ended = true;
   };
   const castSecondsUntilNextShot = (): number => {
-    if (ended || !hasTarget) return Number.POSITIVE_INFINITY;
+    if (ended || !hasTarget || activeSlice < 0) return Number.POSITIVE_INFINITY;
     const nextShotSeconds = nextShotClipSecondsAfter(schedule.slices[activeSlice]!.attackShots, clipCursorSeconds, loopSecondsOfObservedClip);
     return nextShotSeconds === Number.POSITIVE_INFINITY ? nextShotSeconds : (nextShotSeconds - Math.max(clipCursorSeconds, 0)) / schedule.playRate;
   };
   const observeActiveSliceClip = (fresh: SkillCastStageTransition[], clock: NativeActorClock | null) => {
     const firedShots = shotReader.firedCues(clock);
-    if (clock !== null && clock.clip === schedule.slices[activeSlice]!.clip) {
+    if (activeSlice >= 0 && clock !== null && clock.clip === schedule.slices[activeSlice]!.clip) {
       clipCursorSeconds = clock.elapsedSeconds;
       loopSecondsOfObservedClip = clock.mode === "loop" ? clock.durationSeconds : null;
     }
@@ -94,7 +94,8 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
       const fresh: SkillCastStageTransition[] = [];
       castSecondsAtTickEnd = castSeconds + elapsedSeconds;
       if (!ended) observeActiveSliceClip(fresh, clock);
-      if (!ended && elapsedSeconds > 0 && castSeconds > schedule.aniDuesSeconds[activeSlice]!) advanceOneSlice(fresh);
+      const dueOfActiveSlice = activeSlice < 0 ? Number.NEGATIVE_INFINITY : schedule.aniDuesSeconds[activeSlice]!;
+      if (!ended && elapsedSeconds > 0 && castSeconds > dueOfActiveSlice) advanceOneSlice(fresh);
       castSeconds = castSecondsAtTickEnd;
       return fresh;
     },

@@ -91,10 +91,11 @@ describe("skill cast stages driven by a native character", () => {
     return { ...caster, transitions: schedule.transitions };
   }
 
-  it("records init, the AttackShot Finalize and the slice end before the pawn owner's served wait replaces the skill clip", async () => {
+  it("records init, slice 0 in the first tick, the AttackShot Finalize and the slice end before the pawn owner's served wait replaces the skill clip", async () => {
     const { transitions, visual } = await castAndRunFrames(fixtureCast);
-    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "shot", "slice-end"]);
-    expect(transitions[1]).toMatchObject({ kind: "shot", pending: 2 });
+    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "shot", "slice-end"]);
+    expect(transitions[1]).toEqual({ kind: "slice", atSeconds: frameSeconds, slice: 0, clip: nativeVisualClips.attack });
+    expect(transitions[2]).toMatchObject({ kind: "shot", pending: 2 });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
   });
 
@@ -102,21 +103,21 @@ describe("skill cast stages driven by a native character", () => {
     const poseEndSeconds = Math.fround(lastKeyClipTiming.durationSeconds * (lastKeyClipTiming.frameCount - 1) / lastKeyClipTiming.frameCount);
     expect(poseEndSeconds).toBeLessThan(lastKeyAttackShot.timeSeconds);
     const { transitions } = await castAndRunFrames(fixtureCast, 120, [], lastKeyAttackShot, lastKeyClipTiming);
-    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "shot", "slice-end"]);
-    expect(transitions[1]).toMatchObject({ kind: "shot", pending: 2, notifyClipSeconds: lastKeyAttackShot.timeSeconds });
+    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "shot", "slice-end"]);
+    expect(transitions[2]).toMatchObject({ kind: "shot", pending: 2, notifyClipSeconds: lastKeyAttackShot.timeSeconds });
   });
 
   it("runs init and the slice end without a shot for an untargeted MagicType 11 cast, whose AttackShot set LastShotName", async () => {
     magicType = 11;
     const { transitions } = await castAndRunFrames(untargetedFixtureCast);
-    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice-end"]);
+    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "slice-end"]);
   });
 
   it("plays the f token slices in order on the native actor with the wait clip from the fixed slice 0 AnimEnd to its due, loops the flexible slice and returns to the wait clip after the last slice (RW-17 q3)", async () => {
     token = "f"; magicType = servedIceBoltMagicType;
     const shownClips: string[] = [], { transitions, visual } = await castAndRunFrames(fixtureSlicedCast, 180, shownClips);
     expect(shownClips).toEqual([nativeVisualClips.run, nativeVisualClips.idle, nativeVisualClips.death, nativeVisualClips.attack, nativeVisualClips.idle]);
-    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "slice", "shot", "slice-end"]);
+    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "slice", "slice", "shot", "slice-end"]);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
   });
 
@@ -131,6 +132,6 @@ describe("skill cast stages driven by a native character", () => {
     for (let castSeconds = frameSeconds; castSeconds <= schedule.aniDuesSeconds.at(-1)! + frameSeconds; castSeconds += frameSeconds) {
       caster.visual.animation.update(frameSeconds); caster.wiring.update(frameSeconds);
     }
-    expect(schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice-end"]);
+    expect(schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "slice-end"]);
   });
 });

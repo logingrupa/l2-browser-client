@@ -170,7 +170,7 @@ describe("skill cast magic cancel, from rea-deliveries/20261230-cast-stop-rw6 ca
     expect(caster.turnCalls).toEqual([`start:${rw6Gremlin}`, "end"]);
     caster.runFor(5);
     expect(caster.play.mock.calls.length).toBe(playsBeforeCancel);
-    expect(caster.transitions().map(transition => transition.kind)).toEqual(["init", "ended"]);
+    expect(caster.transitions().map(transition => transition.kind)).toEqual(["init", "slice", "ended"]);
   });
 
   it("plays nothing at the cancel of Power Strike's SpAtk01 at 700 ms and lets the next movement update play the 0.2 tween wait", async () => {
