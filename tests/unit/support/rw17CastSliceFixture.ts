@@ -16,6 +16,7 @@ export interface CastSlicePlan {
 export interface CastGapRow {
   readonly case: string; readonly slice: number; readonly clip: string; readonly frames: number; readonly playRate: number; readonly due: number;
   readonly activeTimeAtAnimEnd: number; readonly activeTimeAtSliceTest: number; readonly nextSliceMs: number; readonly nextSlice: number; readonly nextClip: string;
+  readonly ticksWithWaitClip: number;
   readonly waitPlay: { readonly name: string; readonly rate: number; readonly tween: number };
 }
 export interface NotifyStopRow { readonly case: string; readonly clip: string; readonly notifyTimes: readonly number[]; readonly after: number }
