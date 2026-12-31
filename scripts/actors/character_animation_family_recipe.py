@@ -47,9 +47,9 @@ WAIT_POSE_FAMILY_READERS = (
     {'family': 'DeathStandAnimName', 'getter': 'UGameEngine::OnChangeWaitType', 'address': '0x1049bbc0', 'answer': WAIT_TYPE_CHANGE_ANSWER,
      'pseudocodeRead': 'DeathStandAnimName[w]'},
     {'family': 'SitDeathAnimName', 'getter': 'APawn::GetDeathAnimName', 'address': '0x10614b70', 'answer': SIT_DEATH_ANSWER,
-     'pseudocodeRead': 'SitDeathAnimName(+0xe6c)[w]'},
+     'pseudocodeRead': 'SitDeathAnimName(+0xe6c)[w]', 'replayRead': 'mov edx, dword ptr [esi + ecx*4 + 0xe6c]'},
     {'family': 'SitDeathWaitAnimName', 'getter': 'APawn::GetDeathWaitAnimName', 'address': '0x10614c60', 'answer': SIT_DEATH_ANSWER,
-     'pseudocodeRead': '+0xe8c'})
+     'pseudocodeRead': '+0xe8c', 'replayRead': 'mov edx, dword ptr [esi + ecx*4 + 0xe8c]'})
 ATTACK_RATE_ANSWER = 'AR-1 q1'
 RUN_WALK_RATE_ANSWER = 'RW-2 q4'
 ANIMATION_RATE_ANSWER_SHA256_BY_ANSWER = {ATTACK_RATE_ANSWER: 'cd2a0f9f00cf47b4d9c7d44591358242136aba9d8631b9c444440b88d522907e',
@@ -177,7 +177,8 @@ def wait_pose_family_rows(wait_pose_answer_payloads, selector_offset):
     for reader in WAIT_POSE_FAMILY_READERS:
         claims = [claim for claim in json.loads(wait_pose_answer_payloads[reader['answer']])['claims']
                   if reader['address'] in claim['addresses'] and reader['pseudocodeRead'] in claim['pseudocode']
-                  and reader['family'] in claim.get('answer', '') + claim['pseudocode']]
+                  and reader['family'] in claim.get('answer', '') + claim['pseudocode']
+                  and ('replayRead' not in reader or any(reader['replayRead'] in step.get('disasm', '') for step in claim.get('replay', [])))]
         require(claims and all(selector_offset in json.dumps(claim) for claim in claims),
                 f'{reader["answer"]} states no {reader["family"]} read {reader["pseudocodeRead"]} with CurWeaponType {selector_offset} at {reader["address"]}')
         rows.append({'family': reader['family'], 'getter': reader['getter'], 'address': reader['address'], 'selectorOffset': selector_offset})

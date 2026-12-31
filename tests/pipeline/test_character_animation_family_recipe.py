@@ -21,6 +21,8 @@ WEAPON_TYPES = ['WT_HAND', 'WT_1HS', 'WT_THROW']
 FAMILIES = ['RunAnimName', 'WaitAnimName']
 WAIT_POSE_FAMILIES = ['ChairWaitAnimName', 'ChairStandAnimName', 'DeathStandAnimName', 'SitDeathAnimName', 'SitDeathWaitAnimName']
 SIT_DEATH_FAMILIES = ['SitDeathAnimName', 'SitDeathWaitAnimName']
+SIT_DEATH_REPLAY = [{'va': '0x10614bdb', 'disasm': 'movzx ecx, byte ptr [esi + 0x71d]; mov edx, dword ptr [esi + ecx*4 + 0xe6c]'},
+                    {'va': '0x10614ccb', 'disasm': 'movzx ecx, byte ptr [esi + 0x71d]; mov edx, dword ptr [esi + ecx*4 + 0xe8c]'}]
 SIT_DEATH_ANSWER_TEXT = 'With WaitType 0 it returns SitDeathAnimName, and the death wait is SitDeathWaitAnimName only for WaitType 0.'
 SIT_DEATH_PSEUDOCODE = ('GetDeathAnimName 0x10614b70: w = CurWeaponType(+0x71d); WaitType 0 and SitDeathAnimName(+0xe6c)[w] != None: return it\n'
                         'GetDeathWaitAnimName 0x10614c60: the same with +0x110c, +0xe8c, +0xe4c')
@@ -52,14 +54,14 @@ def encoded_localization(text):
 
 
 def wait_pose_answers(wait_selection_pseudocode='if pose==4: return ChairWaitAnimName[w]', sit_death_pseudocode=SIT_DEATH_PSEUDOCODE,
-                      sit_death_answer_text=SIT_DEATH_ANSWER_TEXT):
+                      sit_death_answer_text=SIT_DEATH_ANSWER_TEXT, sit_death_replay=SIT_DEATH_REPLAY):
     return {WAIT_SELECTION_ANSWER: json.dumps({'claims': [{'addresses': ['0x10617200'],
                                                            'pseudocode': 'w=byte(pawn+0x71d); ' + wait_selection_pseudocode}]}).encode('utf-8'),
             WAIT_TYPE_CHANGE_ANSWER: json.dumps({'claims': [{'addresses': ['0x1049bbc0'],
                                                              'pseudocode': 'PlayAnim(0, ChairStandAnimName[w]); PlayAnim(0, DeathStandAnimName[w])',
                                                              'replay': [{'disasm': 'movzx edx, byte ptr [ecx + 0x71d]'}]}]}).encode('utf-8'),
             SIT_DEATH_ANSWER: json.dumps({'claims': [{'addresses': ['0x10614b70', '0x10614c60'], 'answer': sit_death_answer_text,
-                                                      'pseudocode': sit_death_pseudocode}]}).encode('utf-8')}
+                                                      'pseudocode': sit_death_pseudocode, 'replay': sit_death_replay}]}).encode('utf-8')}
 
 
 def rate_answers(player_rows=0, exceptions=(), common_value='0.8333', zero_rule='return x == 0 ? 1.0 : x', run_walk_rows=(), monster_rows=0):
@@ -266,12 +268,14 @@ class CharacterAnimationFamilyRecipeTests(unittest.TestCase):
                                     r'RW-1 q1 states no ChairWaitAnimName read ChairWaitAnimName\[w\] with CurWeaponType 0x71d at 0x10617200'):
             self.document(wait_pose_answer_payloads=wait_pose_answers('if pose==4: return ChairWaitAnimName'))
 
-    def test_a_sit_death_answer_that_reads_no_sit_death_wait_field_or_does_not_name_it_is_refused(self):
+    def test_a_sit_death_answer_that_reads_no_sit_death_wait_field_names_no_family_or_replays_no_read_is_refused(self):
         refused_message = r'RW-3 q1 states no SitDeathWaitAnimName read \+0xe8c with CurWeaponType 0x71d at 0x10614c60'
         with self.assertRaisesRegex(CharacterAnimationFamilyRecipeError, refused_message):
             self.document(wait_pose_answer_payloads=wait_pose_answers(sit_death_pseudocode=SIT_DEATH_PSEUDOCODE.replace('+0xe8c', '+0xe4c')))
         with self.assertRaisesRegex(CharacterAnimationFamilyRecipeError, refused_message):
             self.document(wait_pose_answer_payloads=wait_pose_answers(sit_death_answer_text='With WaitType 0 it returns SitDeathAnimName.'))
+        with self.assertRaisesRegex(CharacterAnimationFamilyRecipeError, refused_message):
+            self.document(wait_pose_answer_payloads=wait_pose_answers(sit_death_replay=SIT_DEATH_REPLAY[:1]))
 
     def test_the_recipe_pins_the_verified_note_the_answer_the_manifest_and_the_root_mesh_facts(self):
         verification = self.document()['verification']

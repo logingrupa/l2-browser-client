@@ -239,7 +239,8 @@ class ServedNpcClassAnimationFamilyTests(unittest.TestCase):
         self.assertEqual(served['source']['path'], 'system/LineageMonster.int')
         self.assertEqual([(slot['index'], slot['value']) for slot in served['families']['SitDeathAnimName']], [(0, 'deathother')])
         self.assertEqual([(slot['index'], slot['value']) for slot in served['families']['SitDeathWaitAnimName']], [(0, 'deathotherwait')])
-        self.assertNotIn('SitDeathAnimName[0]', [row['key'] for row in served.get('unreadRows', [])])
+        unread_keys = [row['key'] for row in served.get('unreadRows', [])]
+        self.assertEqual([key for key in ('SitDeathAnimName[0]', 'SitDeathWaitAnimName[0]') if key in unread_keys], [])
 
     def test_a_lineage_monster3_class_reads_its_section_of_lineage_monster3_int(self):
         served = self.families_of('LineageMonster3.valakas_f')
