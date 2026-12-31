@@ -35,6 +35,7 @@ EXPECTED_STALED_STEPS_BY_TABLE_LAYOUT = {
     'skillsoundgrp': SKILL_STEPS | ACTOR_SOUND_STEPS,
     'weapongrp': ITEM_STEPS | ACTOR_SOUND_STEPS | SKILL_STEPS,
     'armorgrp': ITEM_STEPS | ACTOR_SOUND_STEPS,
+    'etcitemgrp': ITEM_STEPS,
     'chargrp': CHARACTER_STEPS | ACTOR_SOUND_STEPS,
     'zonename': MINIMAP_STEPS,
     'huntingzone': MINIMAP_STEPS,
