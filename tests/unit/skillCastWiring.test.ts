@@ -38,7 +38,7 @@ function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWi
     presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
       loadRowBundle, mixer: { register: () => undefined, release: () => undefined, prepare: () => Promise.resolve(true), decodedDurationSeconds: () => null, startVoice: () => null, stopOwner },
-      casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0 },
+      casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0, triggerShotActionAttack: () => undefined },
   });
   return { wiring, animation, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner, effectDispatchPath, emit };
 }

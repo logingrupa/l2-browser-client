@@ -19,7 +19,7 @@ export interface SkillCastPresentations {
 }
 
 export type SkillCastSoundSources = Pick<SkillSoundStagesContext, "rows" | "loadRowBundle" | "mixer" | "casterLocation" | "casterMeshClass" | "listener"
-  | "nowSeconds">;
+  | "nowSeconds" | "triggerShotActionAttack">;
 
 const skillCastPresentationMissingReason = "no skill cast presentation";
 

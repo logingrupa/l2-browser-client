@@ -38,7 +38,8 @@ describe("skill sound stages", () => {
       presentationFailure: null,
       sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
         loadRowBundle: () => Promise.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null }), mixer,
-        casterLocation: () => ({ x: 1, y: 2, z: 3 }), casterMeshClass: reviewedFighterMeshClass, listener: () => [1, 2, 3], nowSeconds: () => 0 },
+        casterLocation: () => ({ x: 1, y: 2, z: 3 }), casterMeshClass: reviewedFighterMeshClass, listener: () => [1, 2, 3], nowSeconds: () => 0,
+        triggerShotActionAttack: () => undefined },
     });
     const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
     const updateCasterClipTo = onceClipUpdatesToStoredPositions();

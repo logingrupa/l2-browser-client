@@ -13,9 +13,10 @@ import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } fr
 import {
   appRandPercentRange, attackHitBranch, attackItemOutsideSwordOrBowActionRoute, attackShotOutsideSwordActionRoute, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
   defenseSoundSettings, isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, skillCastDroppedAttackRoute,
-  spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes, type CombatNamedRoute, type CombatPlaySoundSettings, type CombatSettingsRead,
+  spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes, type AttackHitBranch, type CombatNamedRoute, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
 import { nativeAppRandSource } from "./nativeAppRand";
+import { triggerShotActionAttackOf } from "./triggerShotActionAttack";
 import type { WorldAudioMixer, WorldAudioVector } from "./WorldAudioMixer";
 
 export type AttackEvent = Extract<WorldEvent, { readonly type: "attack" }>;
@@ -67,6 +68,7 @@ export interface SpawnedActorCombatSoundsInspection {
 export interface SpawnedActorCombatSounds {
   recordAttack(attack: AttackEvent): void;
   recordSkillCast(cast: SkillCastEvent): void;
+  triggerShotActionAttack(cast: SkillCastEvent): void;
   update(): void;
   release(entityId: string): void;
   inspection(): SpawnedActorCombatSoundsInspection;
@@ -92,14 +94,21 @@ interface PendingAttack {
 }
 
 interface CombatSoundAttempt {
-  readonly attack: AttackEvent;
+  readonly attackerId: string;
+  readonly targetId: string;
   readonly notify: string;
+}
+
+function attackAttempt(attack: AttackEvent, notify: string): CombatSoundAttempt {
+  return { attackerId: attack.attackerId, targetId: attack.targetId, notify };
 }
 
 type RecordFields = Pick<SpawnedActorCombatSoundRecord, "role" | "pawnId" | "outcome" | "detail">
   & Partial<Pick<SpawnedActorCombatSoundRecord, "object" | "playSoundVolume" | "gain" | "radiusUnits" | "distanceUnits">>;
 
 const recentRecordLimit = 32;
+const triggerShotNotify = "TriggerShot";
+const triggerShotActionAttackBranch: AttackHitBranch = "critical";
 const combatOwnerPrefix = "spawned-actor-combat:";
 
 function loadedBundleOrReason(sounds: CombatActorBundle | null, missingReason: string): NativeCombatAudioBundle | { readonly reason: string } {
@@ -137,7 +146,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   let sequence = 0, played = 0, dropped = 0, disposed = false;
 
   const remember = (attempt: CombatSoundAttempt, fields: RecordFields) => {
-    recent.push({ sequence: ++sequence, attackerId: attempt.attack.attackerId, targetId: attempt.attack.targetId, notify: attempt.notify,
+    recent.push({ sequence: ++sequence, attackerId: attempt.attackerId, targetId: attempt.targetId, notify: attempt.notify,
       object: null, playSoundVolume: null, gain: null, radiusUnits: null, distanceUnits: null, ...fields });
     if (recent.length > recentRecordLimit) recent.shift();
   };
@@ -178,7 +187,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   };
 
   const attackItemSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
-    const pawnId = attacker.entity.id, { targetId } = attempt.attack;
+    const pawnId = attacker.entity.id, { targetId } = attempt;
     if (!attackItemNotifyPlays(attacker.meleeAttackAction)) {
       remember(attempt, { role: "attackItem", pawnId, outcome: "skipped",
         detail: `${attackItemOutsideSwordOrBowActionRoute.name}: ${meleeAttackActionReadText(attacker.meleeAttackAction)}` });
@@ -242,10 +251,10 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     if (settings) playSlot(attempt, "defense", target.id, soundSet, settings, false);
   };
 
-  const hitSounds = (attempt: CombatSoundAttempt) => {
-    const { attack } = attempt, targetActor = options.actor(attack.targetId);
-    if (!targetActor) { remember(attempt, { role: "defense", pawnId: attack.targetId, outcome: "listed", detail: `attack-target-absent:${attack.targetId}` }); return; }
-    const target = targetActor.entity, branch = attackHitBranch(attack.flags, attack.soulshot);
+  const hitSounds = (attempt: CombatSoundAttempt, branch: AttackHitBranch) => {
+    const targetActor = options.actor(attempt.targetId);
+    if (!targetActor) { remember(attempt, { role: "defense", pawnId: attempt.targetId, outcome: "listed", detail: `attack-target-absent:${attempt.targetId}` }); return; }
+    const target = targetActor.entity;
     if (branch === "miss") { remember(attempt, { role: "miss", pawnId: target.id, outcome: "skipped", detail: attackMissNoImpactSoundRoute.name }); return; }
     const targetBundle = loadedBundleOrReason(targetActor.sounds, `actor-sounds-key-absent:${target.id}`);
     if (branch === "shield") remember(attempt, { role: "shield", pawnId: target.id, outcome: "listed", detail: "shield-defense-fallback" });
@@ -256,17 +265,17 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     damageSound(attempt, target, targetBundle);
   };
 
-  const attackShotSounds = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
-    if (attackShotReachesActionAttack(attacker.meleeAttackAction)) { hitSounds(attempt); return; }
+  const attackShotSounds = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor, attack: AttackEvent) => {
+    if (attackShotReachesActionAttack(attacker.meleeAttackAction)) { hitSounds(attempt, attackHitBranch(attack.flags, attack.soulshot)); return; }
     remember(attempt, { role: "attack", pawnId: attacker.entity.id, outcome: "skipped",
       detail: `${attackShotOutsideSwordActionRoute.name}: ${meleeAttackActionReadText(attacker.meleeAttackAction)}` });
   };
 
   const fire = (pending: PendingAttack, attacker: SpawnedActorCombatActor, notify: AttackNotify) => {
-    const attempt: CombatSoundAttempt = { attack: pending.attack, notify: notify.notify };
+    const attempt = attackAttempt(pending.attack, notify.notify);
     if (notify.type === "AnimNotify_AttackItem") attackItemSound(attempt, attacker);
     else if (notify.type === "AnimNotify_AttackVoice") attackVoiceSound(attempt, attacker, notify);
-    else if (notify.type === attackShotNotifyType) attackShotSounds(attempt, attacker);
+    else if (notify.type === attackShotNotifyType) attackShotSounds(attempt, attacker, pending.attack);
   };
 
   const release = (entityId: string) => {
@@ -289,8 +298,18 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
       if (disposed || !pending) return;
       pendingByAttacker.delete(cast.casterId);
       const route = skillCastDroppedAttackRoute(cast);
-      remember({ attack: pending.attack, notify: "no notify" },
+      remember(attackAttempt(pending.attack, "no notify"),
         { role: "attack", pawnId: cast.casterId, outcome: route.verifiedSilent ? "skipped" : "listed", detail: route.detail });
+    },
+    triggerShotActionAttack(cast) {
+      if (disposed) return;
+      const read = triggerShotActionAttackOf(cast);
+      if (read.status === "skipped") {
+        remember({ attackerId: cast.casterId, targetId: cast.targetId ?? "none", notify: triggerShotNotify },
+          { role: "attack", pawnId: cast.casterId, outcome: "skipped", detail: read.reason });
+        return;
+      }
+      hitSounds({ attackerId: cast.casterId, targetId: read.primaryTargetId, notify: triggerShotNotify }, triggerShotActionAttackBranch);
     },
     update() {
       if (disposed) return;
@@ -298,7 +317,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
         const attacker = options.actor(attackerId);
         if (!attacker) {
           pendingByAttacker.delete(attackerId);
-          remember({ attack: pending.attack, notify: "no notify" },
+          remember(attackAttempt(pending.attack, "no notify"),
             { role: "attack", pawnId: attackerId, outcome: "listed", detail: `attack-attacker-absent:${attackerId}` });
           continue;
         }

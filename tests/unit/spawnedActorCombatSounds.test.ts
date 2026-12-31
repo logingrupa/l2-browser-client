@@ -138,7 +138,7 @@ describe("player combat sounds on a supplied attack", () => {
   it("lists a pending attack stopped by a targeted cast of any skill other than Power Strike 3:1 under the open shot dispatch gaps", () => {
     for (const cast of [{ ...powerStrikeCast, level: 2 }, { ...powerStrikeCast, skillId: 4 }]) {
       expect(recordsAfterCastOverPendingAttack(cast).records).toEqual([["attack", "listed",
-        "targeted-skill-cast-stops-pending-attack: skill-effect-shot-upstream-gates-unaudited or agent-trigger-shot-action-attack-unported"]]);
+        "targeted-skill-cast-stops-pending-attack: skill-effect-shot-upstream-gates-unaudited or agent-trigger-shot-action-attack-on-first-short-zero"]]);
     }
   });
 
@@ -147,7 +147,7 @@ describe("player combat sounds on a supplied attack", () => {
       .toEqual([["attack", "listed", "non-targeted-skill-cast-pending-attack-drop-untraced: skill-shot-plays-no-hit-sound"]]);
     const { scene, records } = recordsAfterCastOverPendingAttack({ ...untargetedPowerStrikeCast, skillId: 4 });
     expect(records).toEqual([["attack", "listed",
-      "non-targeted-skill-cast-pending-attack-drop-untraced: skill-effect-shot-upstream-gates-unaudited or agent-trigger-shot-action-attack-unported"]]);
+      "non-targeted-skill-cast-pending-attack-drop-untraced: skill-effect-shot-upstream-gates-unaudited or agent-trigger-shot-action-attack-on-first-short-zero"]]);
     const gaps = scene.combat.inspection().namedGaps;
     expect(gaps.find(gap => gap.name === "non-targeted-skill-cast-pending-attack-drop-untraced")?.detail).toContain("traces only the accepted targeted");
   });
@@ -368,7 +368,7 @@ describe("player combat sounds on a supplied attack", () => {
     const scene = combatScene({ draws: [50, 1, 4, 0, 70, 0] });
     const gapNames = scene.combat.inspection().namedGaps.map(gap => gap.name);
     expect(gapNames).toEqual(["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
-      "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported", "agent-trigger-shot-action-attack-unported",
+      "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported",
       "non-targeted-skill-cast-pending-attack-drop-untraced", "attack-miss-live-capture-pending"]);
     for (const retiredGap of ["skill-cast-pending-attack-drop-untraced", "skill-cast-attack-overlap-live-capture-pending", "attack-miss-sound-route-unverified", "attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
       "npc-attack-item-branch-unverified", "npcgrp-sound-radius-column-binding"]) {
