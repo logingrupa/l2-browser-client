@@ -13,6 +13,8 @@ describe("native armor render slots load order", () => {
       "equipment-apply-store-observing-hold-unserved:pawn+0x62c-9-and-10:RW15-1",
       "equipment-apply-weapon-routes-untraced:CurWeaponType-and-attack-sounds-on-packet:RW15-1",
       "equipment-apply-throw-and-spelled-target-destroy-code-only:ThrowAttackProcess-state-6,SpelledTargetDestroyNotify-0x10513051:RW15-1",
-      "equipment-apply-npc-pawn-uncovered:OnEquipItem-needs-User+0x204:RW15-1", "material-find-most-recent-in-memory-unported"]);
+      "equipment-apply-npc-pawn-uncovered:OnEquipItem-needs-User+0x204:RW15-1",
+      "equipment-apply-remote-skill-cast-hold-unported:spawned-player-casts-unpresented-hold-no-+0x62c-5:RW15-1",
+      "equipment-apply-unplayed-cast-selection-unheld:refused-or-unscheduled-cast-holds-no-+0x62c-5:RW15-1", "material-find-most-recent-in-memory-unported"]);
   });
 });

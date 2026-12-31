@@ -4,6 +4,7 @@ import type { ActorClassDefaultBoneProperty } from "./nativeCharacterBoneAnchor"
 import { userItemFieldWriterUnverifiedGap } from "./nativeEquipmentGapNames";
 import { equippedHandFieldItems, type EquippedHandSlotItem } from "./nativeWeaponAnimType";
 import type { WeaponHandnessOfItem, WeaponHandnessRecord } from "./weapongrpHandness";
+import { equipmentApplyWeaponRoutesUntracedGap } from "./pawnEquipmentApplyRule";
 
 export const weaponAttachRenderSlots = [10, 11, 12, 13] as const;
 export type WeaponAttachRenderSlot = typeof weaponAttachRenderSlots[number];
@@ -82,10 +83,10 @@ const weaponHideRightHandThrowUnportedText = `weapon-hide-right-hand-throw-unpor
 const weaponHideRightHandThrowUnportedGap = "weapon-hide-right-hand-throw-unported";
 
 export const weaponAttachRouteNamedGapsOfSlot: Readonly<Record<WeaponAttachRenderSlot, readonly string[]>> = {
-  10: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap, weaponSlotSkinLastTextureUnportedGap],
-  11: [userItemFieldWriterUnverifiedGap, weaponSlotSkinLastTextureUnportedGap],
-  12: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap, weaponSlotSkinLastTextureUnportedGap],
-  13: [userItemFieldWriterUnverifiedGap],
+  10: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap, weaponSlotSkinLastTextureUnportedGap, equipmentApplyWeaponRoutesUntracedGap],
+  11: [userItemFieldWriterUnverifiedGap, weaponSlotSkinLastTextureUnportedGap, equipmentApplyWeaponRoutesUntracedGap],
+  12: [userItemFieldWriterUnverifiedGap, weaponHideRightHandThrowUnportedGap, weaponSlotSkinLastTextureUnportedGap, equipmentApplyWeaponRoutesUntracedGap],
+  13: [userItemFieldWriterUnverifiedGap, equipmentApplyWeaponRoutesUntracedGap],
 };
 
 function hideFlagTextOfSlot(slot: WeaponAttachRenderSlot): string {

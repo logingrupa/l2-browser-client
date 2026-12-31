@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
-export const equipmentRw15CasesPath = "tests/fixtures/equipment-rw15/rw15-1-equip-cases.json";
-export const equipmentRw15ManifestPath = "tests/fixtures/equipment-rw15/manifest.json";
+const equipmentRw15CasesPath = "tests/fixtures/equipment-rw15/rw15-1-equip-cases.json";
+const equipmentRw15ManifestPath = "tests/fixtures/equipment-rw15/manifest.json";
 
 export interface EquipmentRw15Row {
   readonly ms: number;

@@ -94,12 +94,12 @@ const replayedCases: readonly ReplayedCase[] = [
   { name: "remote, a2 melee attack, chest and gloves", title: "remote a2: the CharInfo equip at 11208 ms waits for the NActionStop at 12596 ms",
     portApplies: [{ ms: 12596, event: "NPrimeActionEnd", caller: "0x106307d4" }],
     nativeApplies: [{ ms: 12596, clip: "AtkWait_1HS_MFighter", frame: -0.0989 }], nativeSetPawnResourceRuns: 1 },
-  { name: "remote, d3 private store, record 9", title: "d3: the CharInfo equip at 16720 ms in a private store (+0x62c 9) waits for the stand call's NActionStop at 18221 ms on SitWait",
+  { name: "remote, d3 private store, record 9", title: "d3: fed the native store hold, the CharInfo equip at 16720 ms (+0x62c 9) waits for the stand call's NActionStop at 18221 ms on SitWait; the runtime registers no store holder (equipment-apply-store-observing-hold-unserved)",
     portApplies: [{ ms: 18221, event: "NPrimeActionEnd", caller: "0x106307d4" }],
     nativeApplies: [{ ms: 18221, clip: "SitWait_MFighter", frame: 0.4286 }], nativeSetPawnResourceRuns: 1 },
 ];
 
-describe(`pawn equipment apply queue replaying RW15-1 from ${equipmentApplyRw15Answers}`, () => {
+describe(`the pawn equipment apply queue rule, fed the native +0x62c holds and NPrimeActionEnd rows of RW15-1 from ${equipmentApplyRw15Answers}`, () => {
   it("pins the copied events.json rows and the delivery manifest at their SHA-256", () => {
     expect(sha256Of(equipmentRw15ManifestBytes)).toBe(rw15ManifestSha256);
     expect(equipmentRw15Manifest.files["events.json"]).toBe(rw15EventsSha256);
@@ -126,11 +126,13 @@ describe(`pawn equipment apply queue replaying RW15-1 from ${equipmentApplyRw15A
     expect(applies).toEqual(["SetPawnResource"]);
   });
 
-  it("names the store and observing hold, the weapon routes, throw and SpelledTargetDestroyNotify and NPC pawns under RW15-1", () => {
+  it("names the store and observing hold, the weapon routes, throw and SpelledTargetDestroyNotify, NPC pawns, remote casts and unplayed casts under RW15-1", () => {
     expect(pawnEquipmentApplyNamedGaps).toEqual(["equipment-apply-store-observing-hold-unserved:pawn+0x62c-9-and-10:RW15-1",
       "equipment-apply-weapon-routes-untraced:CurWeaponType-and-attack-sounds-on-packet:RW15-1",
       "equipment-apply-throw-and-spelled-target-destroy-code-only:ThrowAttackProcess-state-6,SpelledTargetDestroyNotify-0x10513051:RW15-1",
-      "equipment-apply-npc-pawn-uncovered:OnEquipItem-needs-User+0x204:RW15-1"]);
+      "equipment-apply-npc-pawn-uncovered:OnEquipItem-needs-User+0x204:RW15-1",
+      "equipment-apply-remote-skill-cast-hold-unported:spawned-player-casts-unpresented-hold-no-+0x62c-5:RW15-1",
+      "equipment-apply-unplayed-cast-selection-unheld:refused-or-unscheduled-cast-holds-no-+0x62c-5:RW15-1"]);
     for (const gap of pawnEquipmentApplyNamedGaps) expect(pawnEquipmentApplyQueueRule).toContain(`${gap}: `);
     expect(pawnEquipmentApplyQueueRule).toContain("ChangeItemAction (vtable 0x1089ddf8)");
     expect(pawnEquipmentApplyQueueRule).toContain("NPrimeActionEnd 0x1061c700 calls each entry's actionEnd 0x104baa40");

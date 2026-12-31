@@ -4,6 +4,7 @@ import { resolveWeaponAttachRenderSlots, weaponAttachRouteNamedGapsOfSlot, weapo
 import type { WeaponHandnessOfItem, WeaponHandnessRecord } from "../../src/assets/native/weapongrpHandness";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { servedWeapongrpRowOfItem, servedWeapongrpRowsByItem } from "../fixtures/weaponAttachFixture";
+import { equipmentApplyWeaponRoutesUntracedGap } from "../../src/assets/native/pawnEquipmentApplyRule";
 
 const idModes: readonly WeaponAttachIdMode[] = ["direct-class-id", "object-id"];
 const nonWeaponItemId = 9001;
@@ -39,13 +40,13 @@ describe("weapon attach render slots 10..13", () => {
     const [ten, , , thirteen] = await resolveWeaponAttachRenderSlots({ "body-part:7": 7826, "body-part:8": 20 }, servedWeapongrpRowOfItem, "direct-class-id");
     expect(ten).toEqual({ status: "routed", slot: 10, idMode: "direct-class-id", field: "right-hand", equipmentSlot: "body-part:7", itemId: 7826, handness: 1,
       boneProperty: "RightHandBone", meshElement: 0, rule: weaponAttachSelectorRule("direct-class-id", 10),
-      namedGaps: ["user-item-field-writer-unverified", "weapon-hide-right-hand-throw-unported", "weapon-slot-skin-last-texture-unported"] });
+      namedGaps: ["user-item-field-writer-unverified", "weapon-hide-right-hand-throw-unported", "weapon-slot-skin-last-texture-unported", equipmentApplyWeaponRoutesUntracedGap] });
     expect(thirteen).toMatchObject({ status: "routed", slot: 13, field: "left-hand", equipmentSlot: "body-part:8", itemId: 20, handness: 0,
       boneProperty: "LeftArmBone", meshElement: 0 });
     const [bow] = (await resolveWeaponAttachRenderSlots({ "body-part:14": 13 }, servedWeapongrpRowOfItem, "object-id")).filter(read => read.status === "routed");
     expect(bow).toMatchObject({ slot: 11, field: "both-hands", boneProperty: "LeftHandBone", meshElement: 0,
-      namedGaps: ["user-item-field-writer-unverified", "weapon-slot-skin-last-texture-unported"] });
-    expect(thirteen).toMatchObject({ namedGaps: ["user-item-field-writer-unverified"] });
+      namedGaps: ["user-item-field-writer-unverified", "weapon-slot-skin-last-texture-unported", equipmentApplyWeaponRoutesUntracedGap] });
+    expect(thirteen).toMatchObject({ namedGaps: ["user-item-field-writer-unverified", equipmentApplyWeaponRoutesUntracedGap] });
     expect(weaponAttachRouteNamedGapsOfSlot[12]).toContain("weapon-slot-skin-last-texture-unported");
     expect(Object.values(weaponAttachRouteNamedGapsOfSlot).flat()).not.toEqual(expect.arrayContaining([expect.stringMatching(
       /^user-info-object-id-path-not-run-live$|^pawn-weapon-render-mask-unserved$|^user-left-exception-flag-unserved$|^weapon-mesh-texture-pairing-undecoded$/)]));
