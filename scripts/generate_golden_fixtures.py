@@ -10,6 +10,7 @@ import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from actors.item_requests import etcitem_model_record_id
 from native_assets import SOURCE_TO_GLTF, archive_bytes, sha
 from native_assets_lib.asset_manifest import asset_coordinates_record, build_asset_manifest, reference_client_build
 from native_assets_lib.gltf import json_bytes
@@ -23,6 +24,8 @@ SYNTHETIC_CLIENT_ROOT = 'C:/SyntheticClient'
 SYNTHETIC_ENGINE_LIBRARY_BYTES = b'synthetic engine library bytes for golden fixtures'
 SYNTHETIC_SOURCE_UNITS_PER_METRE = 100
 SYNTHETIC_SKILL_EFFECT_COMPONENT_ID = 'interlude:skill:0:level:1:synthetic-fixture'
+SYNTHETIC_ETCITEM_ID = 0
+SYNTHETIC_ETCITEM_OBJECT_NAME = 'SyntheticEtcItem'
 SYNTHETIC_SECTION_ID = 'map-00-00-section'
 SYNTHETIC_TILE_ID = '00_00'
 SYNTHETIC_TILE_CHUNK_ID = 'chunk-0-0'
@@ -98,10 +101,10 @@ def version_one_model_package(object_name, glb):
     return archive_bytes(manifest, files)
 
 
-def catalog_model_record(archive, object_name):
+def catalog_model_record(archive, object_name, record_id=None):
     archive_sha256 = sha(archive)
-    return {'id': f'interlude:{SYNTHETIC_PACKAGE}.{object_name}', 'archive': f'/l2/{archive_sha256}/asset.l2asset', 'archiveSha256': archive_sha256,
-        'source': {'object': f'{SYNTHETIC_PACKAGE}.{object_name}'}}
+    return {'id': record_id or f'interlude:{SYNTHETIC_PACKAGE}.{object_name}', 'archive': f'/l2/{archive_sha256}/asset.l2asset',
+        'archiveSha256': archive_sha256, 'source': {'object': f'{SYNTHETIC_PACKAGE}.{object_name}'}}
 
 
 def pinned_json_manifest(relative_path_template, document):
@@ -162,7 +165,8 @@ def golden_fixture_files(lock_directory):
     table_files, table_record = synthetic_table_files()
     window_files, window_record = synthetic_window_files()
     catalog = {'schemaVersion': 1,
-        'models': [catalog_model_record(model_v1, 'SyntheticModelVersionOne'), catalog_model_record(model_v3, 'SyntheticModelVersionThree')],
+        'models': [catalog_model_record(model_v1, 'SyntheticModelVersionOne'), catalog_model_record(model_v3, 'SyntheticModelVersionThree'),
+                   catalog_model_record(model_v3, SYNTHETIC_ETCITEM_OBJECT_NAME, etcitem_model_record_id(SYNTHETIC_ETCITEM_ID))],
         'sections': [{'id': SYNTHETIC_SECTION_ID}], 'effectComponents': [{'id': SYNTHETIC_SKILL_EFFECT_COMPONENT_ID}], 'tiles': [tile_record],
         'tables': [table_record], 'windows': [window_record]}
     return {

@@ -31,6 +31,7 @@ BROWSER_TILE_MANIFEST_SOURCES = tuple(ROOT / 'src' / 'scene' / 'world' / name
 CATALOG_INDEX_KEYS_PATH = ROOT / 'tests' / 'fixtures' / 'catalog-index-keys.json'
 TABLE_INVENTORY_PATH = ROOT / 'docs' / 'parts' / 'data' / 'dat-table-inventory.json'
 SKILL_EFFECT_COMPONENT_PATTERN = re.compile(r'^interlude:skill:(\d+):level:(\d+):')
+ETCITEM_MODEL_RECORD_PATTERN = re.compile(r'^interlude:item:(\d+):etcitem$')
 LEGACY_SECTION_TILE_PATTERN = re.compile(r'^map-(\d{2})-(\d{2})-section$')
 FIRST_WORLD_VOCABULARY = {'schemaVersion': 1, 'listVersion': 1, 'resourceKinds': [], 'maskUvRules': []}
 MOVERS_VOCABULARY = {'schemaVersion': 1, 'listVersion': 2, 'resourceKinds': ['movers'], 'maskUvRules': []}
@@ -212,7 +213,9 @@ class CatalogRecordShapeTests(unittest.TestCase):
         section_tiles = [f'{match[1]}_{match[2]}' for match in section_matches if match]
         component_matches = (SKILL_EFFECT_COMPONENT_PATTERN.match(component['id']) for component in GOLDEN_CATALOG['effectComponents'])
         skill_levels = [f'{match[1]}:{match[2]}' for match in component_matches if match]
+        etcitem_matches = (ETCITEM_MODEL_RECORD_PATTERN.fullmatch(model['id']) for model in GOLDEN_CATALOG['models'])
         expected_keys = {
+            'item': {match[1] for match in etcitem_matches if match},
             'skill': set(skill_levels),
             'table': {record['id'] for record in GOLDEN_CATALOG['tables']},
             'tile': {record['id'] for record in GOLDEN_CATALOG['tiles']} | set(section_tiles),

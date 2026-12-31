@@ -17,13 +17,13 @@ export interface NativeNpcCatalogRecord {
   readonly npcId: number; readonly profileId: string; readonly modelCatalogId: string; readonly join: NativeNpcModelJoinKind;
 }
 export interface NativeItemCatalogRecord {
-  readonly itemId: number; readonly slot: BodyPartEquipmentSlot; readonly catalogIds: readonly string[];
+  readonly itemId: number; readonly slot: BodyPartEquipmentSlot | null; readonly catalogIds: readonly string[];
   readonly armorMeshTypeByCatalogId?: Readonly<Record<string, NativeArmorMeshTypeRead>>;
 }
-export type NativeItemModelUnitKind = "weapon" | "armor";
-export interface NativeItemModelRecordIdentity {
-  readonly itemId: number; readonly bodyPart: number; readonly unitKind: NativeItemModelUnitKind; readonly raceColumnOrdinal: number | null;
-}
+export type NativeBodyPartItemModelUnitKind = "weapon" | "armor";
+export type NativeItemModelRecordIdentity =
+  | { readonly itemId: number; readonly bodyPart: number; readonly unitKind: NativeBodyPartItemModelUnitKind; readonly raceColumnOrdinal: number | null }
+  | { readonly itemId: number; readonly bodyPart: null; readonly unitKind: "etcitem"; readonly raceColumnOrdinal: null };
 export interface NativeSkillCatalogRecord { readonly skillId: number; readonly level: number; readonly effectComponentId: string }
 export interface NativeCharacterCatalogRecord { readonly chargrpIndex: number; readonly playerProfileId: string; readonly catalogId: string }
 export interface NativeSkillSoundRowJoin { readonly skillId: number; readonly level: number; readonly stageByRole: Readonly<Record<string, number>> }
@@ -42,7 +42,8 @@ export interface NativeCatalogIndex {
   keys(prefix: string): readonly string[];
 }
 
-const itemModelRecordIdPattern = /^interlude:item:(0|[1-9]\d{0,8}):body-part:(0|[1-9]\d{0,8}):(weapon|armor)(?::(0|[1-9]\d{0,8}))?$/;
+const itemModelRecordIdPattern = /^interlude:item:(0|[1-9]\d{0,8}):(?:body-part:(0|[1-9]\d{0,8}):(weapon|armor)(?::(0|[1-9]\d{0,8}))?|(etcitem))$/;
+const noEquipmentSlotText = "no equipment slot";
 const windowsNotConvertedReason = "interface windows are not converted yet (UI-01)";
 export const notInCatalogReason = "not in catalog";
 
@@ -138,15 +139,22 @@ function npcCatalogLookup(profile: NativeNpcProfile, sourceObjectsByModelId: Rea
 export function parseItemModelRecordId(id: string): NativeItemModelRecordIdentity | null {
   const match = itemModelRecordIdPattern.exec(id);
   if (!match) return null;
-  const unitKind = match[3] as NativeItemModelUnitKind;
+  const itemId = Number(match[1]);
+  if (match[5] !== undefined) return { itemId, bodyPart: null, unitKind: "etcitem", raceColumnOrdinal: null };
+  const unitKind = match[3] as NativeBodyPartItemModelUnitKind;
   const raceColumnOrdinal = match[4] === undefined ? null : Number(match[4]);
   if ((unitKind === "weapon") !== (raceColumnOrdinal === null)) return null;
-  return { itemId: Number(match[1]), bodyPart: Number(match[2]), unitKind, raceColumnOrdinal };
+  return { itemId, bodyPart: Number(match[2]), unitKind, raceColumnOrdinal };
+}
+
+export function itemCatalogRecordSlotMismatchReason(key: string, record: NativeItemCatalogRecord, slot: BodyPartEquipmentSlot): string | null {
+  if (record.slot === slot) return null;
+  return `${key} converted for ${record.slot ?? noEquipmentSlotText}, not ${slot}`;
 }
 
 function readItemModelArmorMeshType(model: Record<string, unknown> & { id: string }, identity: NativeItemModelRecordIdentity): NativeArmorMeshTypeRead | null {
   if (identity.unitKind === "armor" && identity.raceColumnOrdinal !== null) return readNativeArmorMeshType(model.id, identity.raceColumnOrdinal, model.armorMeshType);
-  if (model.armorMeshType !== undefined) throw new Error(`Native catalog weapon item model ${model.id} must not carry an armorMeshType.`);
+  if (model.armorMeshType !== undefined) throw new Error(`Native catalog ${identity.unitKind} item model ${model.id} must not carry an armorMeshType.`);
   return null;
 }
 
@@ -165,7 +173,7 @@ function itemModelLookups(models: readonly unknown[]): NativeCatalogLookup[] {
     modelsByItem.set(identity.itemId, staged);
   }
   return [...modelsByItem].map(([itemId, staged]) => convertedLookup(itemCatalogKey(itemId), { itemId,
-    slot: equipmentSlotForBodyPart(staged.identity.bodyPart)!, catalogIds: staged.catalogIds.sort(),
+    slot: staged.identity.bodyPart === null ? null : equipmentSlotForBodyPart(staged.identity.bodyPart)!, catalogIds: staged.catalogIds.sort(),
     ...(staged.identity.unitKind === "armor" ? { armorMeshTypeByCatalogId: staged.armorMeshTypeByCatalogId } : {}) }));
 }
 

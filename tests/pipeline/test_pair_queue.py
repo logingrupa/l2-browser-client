@@ -12,7 +12,8 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from side_by_side import build_pair_queue as pair_queue
 from side_by_side.build_pair_queue import build_pair_queue, queue_file_path, write_pair_queue
-from side_by_side_fixture import write_queue_union
+from side_by_side.pair_queue_union import PairQueueError
+from side_by_side_fixture import ETCITEM_ITEM_ID, write_queue_union
 
 WAITING_RULE_NAMES = ['npc-texture-slot', 'ptds-3', 'ptds-6', 'sky-20-20', 'minimap-projection', 'hair-4dd2', 'statuswnd']
 
@@ -69,6 +70,15 @@ class PairQueueTestCase(unittest.TestCase):
         self.assertNotIn('npc:1003', queued_keys)
         self.assertNotIn('tile:21_20', queued_keys)
         self.assertFalse(any(entry['part'] == 'player-characters' for entry in queue['entries']))
+
+    def test_an_etcitem_key_with_its_census_gap_row_stays_out_of_the_pair_queue(self):
+        etcitem_key = f'item:{ETCITEM_ITEM_ID}'
+        queue = self.queue(etcitem_coverage_status='gap')
+        self.assertNotIn(etcitem_key, {entry['key'] for entry in queue['entries']})
+        self.assertEqual(self.entries_by_part_and_key(queue), self.entries_by_part_and_key(self.queue()))
+        with self.assertRaisesRegex(PairQueueError, f'{etcitem_key} model record interlude:item:{ETCITEM_ITEM_ID}:etcitem joins no weapon or '
+                                                    'armor unit'):
+            self.queue(etcitem_coverage_status='pass')
 
     def test_session_kind_and_native_selection_per_kind(self):
         entries = self.entries_by_part_and_key(self.queue())

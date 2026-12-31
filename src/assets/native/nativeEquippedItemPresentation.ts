@@ -1,6 +1,6 @@
 import type { AssetPackage } from "../package/readAssetPackage";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
-import { describeNativeCatalogLookup, parseItemModelRecordId, type NativeCatalogLookup } from "./nativeCatalogIndex";
+import { describeNativeCatalogLookup, itemCatalogRecordSlotMismatchReason, parseItemModelRecordId, type NativeCatalogLookup } from "./nativeCatalogIndex";
 import { resolveNativeCharacterBoneAnchor, type BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
 import { equipmentSlotMeaningUndecodedReasonPrefix } from "./nativeEquipmentGapNames";
 import { remotePawnWeaponAttachUnwiredReason } from "./remotePawnWeaponAttachGap";
@@ -57,10 +57,11 @@ function readItemModelRecord(slot: BodyPartEquipmentSlot, lookup: NativeCatalogL
   if (lookup.status !== "converted") return { gapReason: describeNativeCatalogLookup(lookup) };
   const record = lookup.record;
   if (!("itemId" in record) || !("catalogIds" in record)) return { gapReason: `${lookup.key} does not hold an item catalog record` };
-  if (record.slot !== slot) return { gapReason: `${lookup.key} converted for ${record.slot}, not ${slot}` };
+  const slotMismatchReason = itemCatalogRecordSlotMismatchReason(lookup.key, record, slot);
+  if (slotMismatchReason !== null) return { gapReason: slotMismatchReason };
   const catalogId = record.catalogIds[0];
   const identity = catalogId === undefined ? null : parseItemModelRecordId(catalogId);
-  if (catalogId === undefined || identity === null) return { gapReason: `${lookup.key} names no item model record` };
+  if (catalogId === undefined || identity === null || identity.bodyPart === null) return { gapReason: `${lookup.key} names no item model record` };
   return { catalogId, isArmor: identity.unitKind === "armor", bodyPart: identity.bodyPart };
 }
 

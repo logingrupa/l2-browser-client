@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fixturePlayerProfile, servedCharacterEightPlayerProfile, servedCharacterOnePlayerProfile } from "../support/nativeActorCatalogFixtures";
 import {
-  actorSoundsCatalogKey, buildNativeCatalogIndex, characterCatalogKey, describeNativeCatalogLookup, itemCatalogKey, unavailableNativeCatalogIndex, npcCatalogKey,
-  parseItemModelRecordId, skillCatalogKey, tableCatalogKey, tileCatalogKey, windowCatalogKey,
+  actorSoundsCatalogKey, buildNativeCatalogIndex, characterCatalogKey, describeNativeCatalogLookup, itemCatalogKey, itemCatalogRecordSlotMismatchReason,
+  unavailableNativeCatalogIndex, npcCatalogKey, parseItemModelRecordId, skillCatalogKey, tableCatalogKey, tileCatalogKey, windowCatalogKey,
 } from "../../src/assets/native/nativeCatalogIndex";
 import { readNativeCatalog, type NativeCatalog } from "../../src/assets/native/readNativeCatalog";
 import { armorMeshTypeUnservedReason } from "../../src/assets/native/nativeArmorMeshType";
@@ -72,6 +72,28 @@ describe("native catalog L2-ID index", () => {
     expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "converted", key: "item:22", namedGaps: [], record: { itemId: 22, slot: "body-part:10",
       catalogIds: ["interlude:item:22:body-part:10:armor:0"], armorMeshTypeByCatalogId: { "interlude:item:22:body-part:10:armor:0": armorMeshTypeUnserved } } });
     expect(index.keys("item:")).toEqual(["item:1", "item:22", "item:26"]);
+  });
+
+  it("answers an etcitem model record as an item key with no equipment slot, like catalog_index_keys.py", async () => {
+    serveFiles(new Map());
+    const index = await buildNativeCatalogIndex(catalogWith({ models: [model("interlude:item:17:etcitem", "LineageWeapons.wooden_arrow_m00_et"),
+      model("interlude:item:1341:etcitem:0", "LineageWeapons.wooden_arrow_m00_et"), model("interlude:item:017:etcitem", "LineageWeapons.wooden_arrow_m00_et"),
+      model("interlude:item:1342:body-part:7:etcitem", "LineageWeapons.fine_steel_arrow_m00_et")] }), new AbortController().signal);
+    const arrow = index.lookup(itemCatalogKey(17));
+    expect(arrow).toEqual({ status: "converted", key: "item:17", namedGaps: [],
+      record: { itemId: 17, slot: null, catalogIds: ["interlude:item:17:etcitem"] } });
+    expect(index.keys("item:")).toEqual(["item:17"]);
+    expect(arrow.status === "converted" && "catalogIds" in arrow.record && itemCatalogRecordSlotMismatchReason(arrow.key, arrow.record, "body-part:8"))
+      .toBe("item:17 converted for no equipment slot, not body-part:8");
+  });
+
+  it("refuses an etcitem model record that carries an armorMeshType or shares its item with a weapon record", async () => {
+    serveFiles(new Map());
+    const arrow = model("interlude:item:17:etcitem", "LineageWeapons.wooden_arrow_m00_et");
+    await expect(buildNativeCatalogIndex(catalogWith({ models: [{ ...arrow, armorMeshType: armorMeshType(0, "primary", []) }] }), new AbortController().signal))
+      .rejects.toThrow("Native catalog etcitem item model interlude:item:17:etcitem must not carry an armorMeshType.");
+    await expect(buildNativeCatalogIndex(catalogWith({ models: [arrow, model("interlude:item:17:body-part:7:weapon", "LineageWeapons.bow_m00_wp")] }),
+      new AbortController().signal)).rejects.toThrow("Native catalog item 17 model records disagree on body part or unit kind.");
   });
 
   it("reads the served armorMeshType of the item 22 chest records and of the NPC column", async () => {
@@ -146,6 +168,10 @@ describe("native catalog L2-ID index", () => {
     ["interlude:item:22:body-part:10:armor:0", { itemId: 22, bodyPart: 10, unitKind: "armor", raceColumnOrdinal: 0 }],
     ["interlude:item:1:body-part:7:weapon:0", null], ["interlude:item:22:body-part:10:armor", null], ["interlude:item:01:body-part:7:weapon", null],
     ["interlude:item:1:body-part:7:shield", null], ["interlude:item:1234567890:body-part:7:weapon", null], ["fighter-equipment:0", null],
+    ["interlude:item:17:etcitem", { itemId: 17, bodyPart: null, unitKind: "etcitem", raceColumnOrdinal: null }],
+    ["interlude:item:0:etcitem", { itemId: 0, bodyPart: null, unitKind: "etcitem", raceColumnOrdinal: null }],
+    ["interlude:item:017:etcitem", null], ["interlude:item:17:etcitem:0", null], ["interlude:item:17:body-part:8:etcitem", null],
+    ["interlude:item:1234567890:etcitem", null],
   ])("parses the item model record id %s canonically", (id, identity) => {
     expect(parseItemModelRecordId(id)).toEqual(identity);
   });
