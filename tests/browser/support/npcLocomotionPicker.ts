@@ -2,6 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { newestSpawnedNpcEntityId } from "./newestSpawnedNpcEntityId";
 import type { FramedPawn } from "./spawnedPawnPage";
 
+export const sandboxControlVisibleTimeout = 10_000;
+
 export interface SpawnedNpc extends FramedPawn {
   readonly modelId: string | null;
   readonly missingAssetDiagnostic: string | null;
@@ -14,6 +16,7 @@ export const spawnedNpc = (page: Page, entityId: string) => page.evaluate(id => 
 }, entityId);
 
 export async function spawnNpcFromPicker(page: Page, npcId: number, rightHandItemId: number, modelLoadTimeout: number): Promise<string> {
+  await expect(page.getByTestId("sandbox-spawn-npc-move-type-option-walk")).toBeVisible({ timeout: sandboxControlVisibleTimeout });
   await page.getByTestId("sandbox-spawn-npc-move-type-option-walk").click();
   await page.getByTestId("sandbox-spawn-npc-npcId").fill(String(npcId));
   await page.getByTestId("sandbox-spawn-npc-rightHandItemId").fill(String(rightHandItemId));
@@ -28,6 +31,8 @@ export async function spawnNpcFromPicker(page: Page, npcId: number, rightHandIte
 }
 
 export async function pressNpcLocomotion(page: Page, action: string, entityId: string): Promise<void> {
-  await page.getByTestId(`sandbox-npc-locomotion-${action}`).click();
+  const control = page.getByTestId(`sandbox-npc-locomotion-${action}`);
+  await expect(control).toBeVisible({ timeout: sandboxControlVisibleTimeout });
+  await control.click();
   await expect(page.getByTestId("sandbox-npc-locomotion-note")).toHaveText(new RegExp(` sent for ${entityId}$`));
 }

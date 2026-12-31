@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
-import { pressNpcLocomotion, spawnedNpc, spawnNpcFromPicker } from "./support/npcLocomotionPicker";
+import { pressNpcLocomotion, sandboxControlVisibleTimeout, spawnedNpc, spawnNpcFromPicker } from "./support/npcLocomotionPicker";
 import { sandboxWorldReadyTimeout, showSandboxTab } from "./support/sandboxCastPicker";
 import { expectKeySelection, npcLocomotionRow, type DecidedSelection, type ObservedSelection } from "./support/servedNpcFamilyKeyExpectations";
 import { expectedSelectionOfKey, familyKey, type ServedNpcProfile } from "./support/servedNpcFamilyKeys";
@@ -32,6 +32,15 @@ async function screenshotNpc(page: Page, entityId: string, name: string): Promis
   await page.getByTestId("dev-sheet-toggle").click();
 }
 
+async function pressWaitPoseSitForNpc(page: Page, entityId: string): Promise<void> {
+  await page.getByTestId("sandbox-wait-pose-reread").click();
+  await page.getByTestId("sandbox-wait-pose-player").locator("select").selectOption(entityId);
+  const sit = page.getByTestId("sandbox-wait-pose-sit");
+  await expect(sit).toBeVisible({ timeout: sandboxControlVisibleTimeout });
+  await sit.click();
+  await expect(page.getByTestId("sandbox-wait-pose-note")).toHaveText(new RegExp(` sent for ${entityId}$`));
+}
+
 async function sitThenDie(page: Page, profile: ServedNpcProfile, device: string): Promise<void> {
   const entityId = await spawnNpcFromPicker(page, profile.npcId, 0, modelLoadTimeout);
   await expect.poll(async () => (await npcLocomotionRow(page, entityId))?.weaponType, { timeout: modelLoadTimeout })
@@ -39,7 +48,7 @@ async function sitThenDie(page: Page, profile: ServedNpcProfile, device: string)
   const expectKey = (family: string, playedSelection: ObservedSelection, decidedSelection: DecidedSelection) =>
     expectKeySelection(page, entityId, profile, familyKey(family, handlessWeaponType), playedSelection, decidedSelection, modelLoadTimeout);
   await expectKey("WaitAnimName", "standingWait", "standingWait");
-  await pressNpcLocomotion(page, "sit", entityId);
+  await pressWaitPoseSitForNpc(page, entityId);
   await expectKey("SitAnimName", "waitTypeTransition", "waitTypeTransition");
   await expectKey("SitWaitAnimName", "playWaiting", "standingWait");
   await pressNpcLocomotion(page, "die", entityId);
