@@ -76,8 +76,6 @@ def npc_texture_source_binding(row_index, textures):
 
 
 def npc_material_overrides(textures):
-    if len(textures) == 1:
-        return [f'0={textures[0]}']
     return [f'{texture_index}={texture}' for texture_index, texture in enumerate(textures) if texture]
 
 

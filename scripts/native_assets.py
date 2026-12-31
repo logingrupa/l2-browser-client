@@ -23,7 +23,7 @@ from native_assets_lib.animation import add_animations
 from native_assets_lib.rigid import RIGID_ATTACHMENT_FIELD, ROOT_PART_FIELD, attach_rigid_head_parts, is_root_rigid
 from native_assets_lib.weights import restore_native_weights
 from native_assets_lib.material_loader import MaterialLoader, UnsupportedMaterialAdapter
-from native_assets_lib.material_name_load import (client_skins_of_name_load, request_overrides_compact_to_client_skins,
+from native_assets_lib.material_name_load import (NULL_MATERIAL_FALLBACK_BINDING, NULL_MATERIAL_FALLBACK_SOURCE, NULL_MATERIAL_FALLBACK_TEXTURE, NULL_MATERIAL_SECTION_SOURCE_MATERIAL, client_skins_of_name_load, request_overrides_compact_to_client_skins,
                                                   request_overrides_follow_client_name_load)
 from native_assets_lib.static_materials import native_static_materials
 from native_assets_lib.source_table_binding import material_overrides_by_slot, verify_source_table_binding
@@ -339,7 +339,8 @@ class Converter:
         metadata.update(nativeFormat=format_name, nativePayloadSha256=sha(payload), nativeExportIndex=item['exportIndex'])
         return decoded, mime, metadata
 
-    def materials(self, work, package, document, dump, overrides, binding_provenance=None, native_materials=None, overrides_follow_client_name_load=False):
+    def materials(self, work, package, document, dump, overrides, binding_provenance=None, native_materials=None, overrides_follow_client_name_load=False,
+                  null_material_fallback_texture=None):
         slots, limitations = [], []
         materials = document.data.get('materials', [])
         lod0_section_materials = []
@@ -368,7 +369,11 @@ class Converter:
                 if len(set(refs)) != 1:
                     raise ValueError(f'Native material reference is missing or ambiguous: {original}')
                 reference, provenance = refs[0], 'native-section-reference'
+            if not reference and original == NULL_MATERIAL_SECTION_SOURCE_MATERIAL and null_material_fallback_texture is not None:
+                reference, provenance = null_material_fallback_texture, NULL_MATERIAL_FALLBACK_BINDING
             slot = {'slot': index, 'sourceMaterial': original, 'binding': provenance if reference else 'unbound-source-slot'}
+            if provenance == NULL_MATERIAL_FALLBACK_BINDING:
+                slot['nullMaterialSource'] = NULL_MATERIAL_FALLBACK_SOURCE
             if native_materials is not None:
                 slot.update(nativeSectionIndex=index, nativeMaterialSlot=native_slot,
                             nativeReferenceStatus=native_slot['referenceStatus'] if native_slot else 'outside-native-material-array')
@@ -448,7 +453,8 @@ class Converter:
         else:
             slots, limitations = self.materials(work, package, document, dump, overrides,
                 'native-table-selection' if evidence else None, native_materials=static_materials,
-                overrides_follow_client_name_load=request_overrides_follow_client_name_load(request))
+                overrides_follow_client_name_load=request_overrides_follow_client_name_load(request),
+                null_material_fallback_texture=None if client_skins is None else NULL_MATERIAL_FALLBACK_TEXTURE)
             if client_skins is not None:
                 slots, skins_limitations = client_skins.material_slots_with_table_indices(slots)
                 limitations.extend(skins_limitations)

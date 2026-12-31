@@ -68,6 +68,14 @@ class NpcModelRequestTests(unittest.TestCase):
         self.assertEqual([(slot['slot'], slot['textureReference']) for slot in evidence['slotBindings']], list(enumerate(textures)))
         self.assertIn(NPC_SKINS_LOAD_LIMITATION, request['limitations'])
 
+    def test_a_single_empty_texture_slot_overrides_nothing_since_set_texes_skips_the_none_name_rw21_q4(self):
+        unit = synthetic_npc_model_unit({'mesh': SYNTHETIC_MESH, 'textures': ['']})
+        table = synthetic_npcgrp_table(synthetic_npcgrp_row(1, mesh='Other.other_m00'), synthetic_npcgrp_row(7, textures=['']))
+        request = npc_model_request(unit, table, 1, SYNTHETIC_ANIMATION)
+        self.assertEqual(request['sourceBinding']['texturePath'], ['npc', 1, 'texture_name', 0, 'param_texture_name'])
+        self.assertEqual(request['materials'], [])
+        verify_source_table_binding(request, {**table, 'schema': {'layout': 'synthetic'}, 'decodedSha256': 'd' * 64})
+
     def test_request_refuses_a_row_that_names_another_mesh_or_texture(self):
         with self.assertRaisesRegex(ValueError, 'exact mesh and textures'):
             npc_model_request(self.unit, self.table, 0, SYNTHETIC_ANIMATION)

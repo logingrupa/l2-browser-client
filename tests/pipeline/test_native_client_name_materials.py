@@ -11,7 +11,8 @@ from native_assets import Converter, sha
 from native_assets_lib.gltf import Document
 from native_assets_lib.material_class_ancestry import MaterialClassResolver
 from native_assets_lib.material_loader import MaterialLoader
-from native_assets_lib.material_name_load import MaterialNameAbsentError, client_skins_of_name_load, material_export_of_client_name
+from native_assets_lib.material_name_load import (NULL_MATERIAL_FALLBACK_BINDING, NULL_MATERIAL_FALLBACK_SOURCE, NULL_MATERIAL_FALLBACK_TEXTURE,
+                                                  MaterialNameAbsentError, client_skins_of_name_load, material_export_of_client_name)
 from native_catalog.table_layouts.chargrp_table_layout import CHARGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.weapongrp_table_layout import WEAPONGRP_TABLE_LAYOUT
@@ -91,9 +92,15 @@ SHADER_PACKAGE = package_with_properties(
      SAME_PATH_FINAL_BLEND['object']: [{**diffuse_record(3, SAME_PATH_TEXTURE['object']), 'name': 'Material'}],
      SELF_LINKED_SHADER['object']: [diffuse_record(5, SELF_LINKED_SHADER['object'])]})
 OTHER_TEXTURE_PACKAGE = fixture_package('OtherTex', [material_export(IMPORTED_DIFFUSE_PATH, 'Shader', 1), material_export(IMPORTED_DIFFUSE_PATH, 'Texture', 2)])
+ENGINE_DEFAULT_TEXTURE_EXPORT_INDEX = 2756
+ENGINE_PACKAGE = SimpleNamespace(
+    package_name='Engine', imports=[], object_name=SCRIPT_PACKAGES['Engine'].object_name,
+    exports=[*({**record, 'object': f'Engine.{record["name"]}', 'className': 'Class', 'exportIndex': index + 1}
+               for index, record in enumerate(SCRIPT_PACKAGES['Engine'].exports)),
+             material_export(NULL_MATERIAL_FALLBACK_TEXTURE, 'Texture', ENGINE_DEFAULT_TEXTURE_EXPORT_INDEX)])
 FIXTURE_PACKAGES = {'improved_model_npc_01': MAGEGUILD_PACKAGE, 'LineageMonstersTex3': FARHITE_PACKAGE, 'LineageNpcsTexEV': ICE_SCULPTURE_PACKAGE,
                     'MFighter': MFIGHTER_PACKAGE, 'LineageWeaponsTex': GLOW_MODIFIER_PACKAGE, 'LinkTex': LINK_PACKAGE, 'ShaderPkg': SHADER_PACKAGE,
-                    'OtherTex': OTHER_TEXTURE_PACKAGE, 'ExactMaterialTex': EXACT_MATERIAL_PACKAGE, **SCRIPT_PACKAGES}
+                    'OtherTex': OTHER_TEXTURE_PACKAGE, 'ExactMaterialTex': EXACT_MATERIAL_PACKAGE, **SCRIPT_PACKAGES, 'Engine': ENGINE_PACKAGE}
 FIXTURE_RESOLVER = MaterialClassResolver(lambda class_object, package_name: SCRIPT_PACKAGES[package_name])
 
 
@@ -130,7 +137,7 @@ def synthetic_bound_table(layout, textures):
 
 
 def bound_table_request(layout, textures):
-    return {'package': 'Fixture', 'object': 'mesh', 'materials': [f'{slot}={texture}' for slot, texture in enumerate(textures)],
+    return {'package': 'Fixture', 'object': 'mesh', 'materials': [f'{slot}={texture}' for slot, texture in enumerate(textures) if texture],
             'sourceBinding': {'table': layout.name, 'sourceSha256': sha(BOUND_TABLE_SOURCE_BYTES), 'meshPath': [layout.name, 0, 'mesh_name'],
                               'slotBindings': [{'slot': slot, 'texturePath': [layout.name, 0, 'texture_name', slot, 'param_texture_name']}
                                                for slot in range(len(textures))]}}
@@ -238,8 +245,7 @@ class ClientSkinsTests(unittest.TestCase):
                          [0, None, 1])
         slots, limitations = skins.material_slots_with_table_indices([{'slot': slot} for slot in range(3)])
         self.assertEqual([slot['tableIndex'] for slot in slots], [0, 2, None])
-        self.assertEqual(limitations, ['material-name-absent:LineageMonstersTex3..ancien_farhite_t02',
-                                       'section-without-skins-entry-draw-unchecked:2'])
+        self.assertEqual(limitations, ['material-name-absent:LineageMonstersTex3..ancien_farhite_t02'])
 
     def test_the_ice_sculptures_keep_only_the_textures_that_exist(self):
         sculpture_c = client_skins_of_name_load(dict(enumerate(ICE_SCULPTURE_C_TEXTURES)), fixture_name_load)
@@ -269,10 +275,24 @@ class ModelPartClientSkinsTests(ConverterFixtureTestCase):
             metadata, limitations = self.model_part_of_bound_textures(NPCGRP_TABLE_LAYOUT, NPC_25527_TEXTURES)
         self.assertEqual([slot['tableIndex'] for slot in metadata['materialSlots']], [0, 2, None])
         self.assertEqual([slot.get('texture') for slot in metadata['materialSlots']],
-                         ['LineageMonstersTex3.ancien_farhite.ancien_farhite_t00', 'LineageMonstersTex3.ancien_farhite.ancien_farhite_t02_wp', None])
+                         ['LineageMonstersTex3.ancien_farhite.ancien_farhite_t00', 'LineageMonstersTex3.ancien_farhite.ancien_farhite_t02_wp',
+                          NULL_MATERIAL_FALLBACK_TEXTURE])
         self.assertEqual([entry['skinsSlot'] for entry in metadata['sourceBinding']['slotBindings']], [0, None, 1])
         self.assertIn('material-name-absent:LineageMonstersTex3..ancien_farhite_t02', limitations)
-        self.assertIn('section-without-skins-entry-draw-unchecked:2', limitations)
+
+    def test_an_npcgrp_section_without_a_skins_entry_and_with_a_none_mesh_material_draws_engine_default_texture(self):
+        with patch.object(MaterialLoader, 'material_texture_of_export',
+                          side_effect=lambda work, path, package, item: self.recorded_texture_of_export(work, path, package, item) + (item['exportIndex'], [])):
+            metadata, limitations = self.model_part_of_bound_textures(NPCGRP_TABLE_LAYOUT, ('',))
+        [slot] = metadata['materialSlots']
+        self.assertEqual((slot['binding'], slot['texture'], slot['textureExportIndex'], slot['tableIndex'], slot['nullMaterialSource']),
+                         (NULL_MATERIAL_FALLBACK_BINDING, NULL_MATERIAL_FALLBACK_TEXTURE, ENGINE_DEFAULT_TEXTURE_EXPORT_INDEX, None, NULL_MATERIAL_FALLBACK_SOURCE))
+        self.assertFalse(any('Magenta' in limitation for limitation in limitations))
+
+    def test_a_none_section_of_a_request_without_client_skins_stays_the_magenta_unbound_slot(self):
+        [slot], limitations = self.materials_of_overrides({}, False)
+        self.assertEqual((slot['binding'], slot.get('texture')), ('unbound-source-slot', None))
+        self.assertTrue(any('Magenta diagnostic preview' in limitation for limitation in limitations))
 
     def test_weapongrp_and_chargrp_parts_load_a_present_name_by_the_client_name_load_without_skins_compaction(self):
         for layout in (WEAPONGRP_TABLE_LAYOUT, CHARGRP_TABLE_LAYOUT):

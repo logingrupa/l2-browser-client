@@ -6,9 +6,16 @@ from native_assets_lib.material_class_ancestry import MATERIAL_BASE_CLASS, REVIE
 MATERIAL_NAME_LOAD_TABLE_NAMES = frozenset({ARMORGRP_TABLE_NAME, WEAPONGRP_TABLE_NAME, NPCGRP_TABLE_NAME, CHARGRP_TABLE_NAME})
 CLIENT_SKINS_TABLE_NAME = NPCGRP_TABLE_NAME
 MATERIAL_NAME_ABSENT_LIMITATION_PREFIX = 'material-name-absent:'
-SECTION_WITHOUT_SKINS_ENTRY_LIMITATION_PREFIX = 'section-without-skins-entry-draw-unchecked:'
 SKINS_SLOT_FIELD = 'skinsSlot'
 TABLE_INDEX_FIELD = 'tableIndex'
+NULL_MATERIAL_SECTION_SOURCE_MATERIAL = 'None'
+NULL_MATERIAL_FALLBACK_TEXTURE = 'Engine.DefaultTexture'
+NULL_MATERIAL_FALLBACK_BINDING = 'native-null-material-default-texture'
+NULL_MATERIAL_FALLBACK_SOURCE = ('RW-21 q4 (rea-deliveries/20261231-anim-linkup-rw21, manifest e61cc2a7, q4.json 5f35d696): SetTexes 0x1061e7f0 '
+                                 'adds only the npcgrp textures it finds to Skins, GetMaterial 0x106b9cc0 gives a section without a Skins entry '
+                                 'the mesh material of its index, and when that is None DrawSection 0x106e0070 draws the section with the null '
+                                 'material, which D3DDrv draws with Engine.DefaultTexture, opaque, without alpha blend or alpha test '
+                                 '(dummy-draws.json, npcs 29052 and 29053)')
 
 
 class MaterialNameAbsentError(ValueError):
@@ -67,8 +74,7 @@ class ClientSkins(NamedTuple):
 
     def material_slots_with_table_indices(self, material_slots):
         slots = [{**slot, TABLE_INDEX_FIELD: self.table_index_of_skins_slot(slot['slot'])} for slot in material_slots]
-        limitations = [f'{SECTION_WITHOUT_SKINS_ENTRY_LIMITATION_PREFIX}{slot["slot"]}' for slot in slots if slot[TABLE_INDEX_FIELD] is None]
-        return slots, list(self.limitations) + limitations
+        return slots, list(self.limitations)
 
 
 def client_skins_of_name_load(overrides_by_table_index, material_export_of_name):

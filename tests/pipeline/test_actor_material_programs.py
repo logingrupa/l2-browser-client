@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from actors import actor_material_programs
 from actors.actor_arguments import actor_model_key_argument
+from native_assets_lib.material_name_load import NULL_MATERIAL_FALLBACK_BINDING, NULL_MATERIAL_FALLBACK_TEXTURE
 from actors.actor_material_programs import (MATERIAL_PROGRAMS_STEP, ActorMaterialProgramError, MaterialPathTwoExportsError, SlotMaterialExport,
                                             actor_material_object_inventory, convert_actor_material_programs, material_program_listing,
                                             model_records_of_catalog_key, model_slot_material_exports)
@@ -187,6 +188,14 @@ class ActorMaterialProgramTests(unittest.TestCase):
                          ['character-model:3'])
         with self.assertRaisesRegex(ActorMaterialProgramError, 'item:8 names no model'):
             model_records_of_catalog_key(self.store_root, self.catalog(), 'item:8')
+
+    def test_every_null_material_section_shares_one_engine_default_texture_unit_rw21_q4(self):
+        null_material_slot = {'binding': NULL_MATERIAL_FALLBACK_BINDING, 'sourceMaterial': 'None', 'texture': NULL_MATERIAL_FALLBACK_TEXTURE,
+                              'textureExportIndex': 2756, 'nativeMaterialGraph': []}
+        models = self.stage_models([('npc-model:' + '1' * 64, {'materialSlots': [null_material_slot]}),
+                                    ('npc-model:' + '2' * 64, {'materialSlots': [graph_slot(TEXTURED_MATERIAL), null_material_slot]})])
+        self.assertEqual(actor_material_object_inventory(self.store_root, models),
+                         [SlotMaterialExport(NULL_MATERIAL_FALLBACK_TEXTURE, 2756), SlotMaterialExport(TEXTURED_MATERIAL, None)])
 
     def test_a_slot_names_the_object_and_export_index_the_converter_resolved_for_its_root(self):
         models = self.stage_models([('npc-model:' + '1' * 64, {'materialSlots': [

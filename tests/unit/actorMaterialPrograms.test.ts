@@ -133,6 +133,12 @@ describe("the slot source objects of an actor model package", () => {
       .toEqual({ kind: "slots", sourceObjects: ["LineageWeaponsTex.knife_o'_silenus.knife_o'_silenus_t00_wp"], exportIndexes: [null] });
   });
 
+  it("reads a null-material section the converter bound to Engine.DefaultTexture as that one object, so it joins its shared program (RW-21 q4)", () => {
+    expect(readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [
+      { binding: "native-null-material-default-texture", sourceMaterial: "None", nativeMaterialGraph: [], texture: "Engine.DefaultTexture", textureExportIndex: 2756 }] } })))
+      .toEqual({ kind: "slots", sourceObjects: ["Engine.DefaultTexture"], exportIndexes: [2756] });
+  });
+
   it("names the export index the converter chose for a slot root", () => {
     expect(readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [
       { nativeMaterialGraph: [{ object: tallumShaderPath, exportIndex: 822, class: "Shader" }], texture: "LineageWeaponsTex.tallum_blade.tallum_blade_t00_sp", textureExportIndex: 52 },
