@@ -38,6 +38,11 @@ function projectFilesUnder(directory: string): string[] {
     .map(pathInsideDirectory => `${directory}${pathInsideDirectory.replaceAll("\\", "/")}`);
 }
 
+const scannedProjectFiles = scannedSourceDirectories.flatMap(projectFilesUnder);
+const filesReferencingEditor = scannedProjectFiles
+  .filter(projectPath => typeScriptSourcePattern.test(projectPath) && !editorGuardFiles.includes(projectPath))
+  .filter(projectPath => editorReferenceMarkers.some(marker => readProjectFile(projectPath).includes(marker)));
+
 describe("retired Babylon.js Editor viewer", () => {
   it.each(["dev", "build"])("runs %s with the WebGPU compiler staging and no Editor step", scriptName => {
     const command = packageScripts[scriptName] ?? "";
@@ -75,12 +80,8 @@ describe("retired Babylon.js Editor viewer", () => {
     expect(defaultVitestConfiguration.test?.include).toEqual(["tests/unit/**/*.test.ts"]);
   });
 
-  it("keeps the runtime source and every test and its shared support free of Editor packages, Editor-generated scripts and the authored world", () => {
-    const scannedFiles = scannedSourceDirectories.flatMap(projectFilesUnder);
-    expect(scannedFiles).toContain("tests/support/nativeSliceRuntimeHarness.ts");
-    const filesReferencingEditor = scannedFiles
-      .filter(projectPath => typeScriptSourcePattern.test(projectPath) && !editorGuardFiles.includes(projectPath))
-      .filter(projectPath => editorReferenceMarkers.some(marker => readProjectFile(projectPath).includes(marker)));
+  it("keeps the runtime source and every test and its shared support free of Editor packages, Editor-generated scripts and the authored world, scanned once at collection", () => {
+    expect(scannedProjectFiles).toContain("tests/support/nativeSliceRuntimeHarness.ts");
     expect(filesReferencingEditor).toEqual([]);
   });
 });

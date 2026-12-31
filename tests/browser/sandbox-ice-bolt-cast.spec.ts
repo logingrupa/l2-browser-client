@@ -25,7 +25,6 @@ const liveIceBoltVoiceMembers = [{ stage: 1, role: "cast", sound: "M_HFighter_El
 const servedMFighterCasterMeshType = 0;
 const soundLeafOf = (reference: string) => reference.split(".").at(-1)!.toLowerCase();
 const iceBoltSkill = { skillId: 1184, level: 1 };
-const rw6IceBoltCancelMilliseconds = 1500;
 const rw6IceBoltCancelledInitActor = "el_ice_bolt_ca";
 const rw6IceBoltStoppedStageOneSound = "ice_bolt_cast";
 const skillSoundOwner = "skill-sound-stages:local-player";
@@ -33,7 +32,7 @@ const millisecondsPerSecond = 1000;
 
 type IceBoltCancelInspection =
   | { readonly kind: "now"; readonly owner: string }
-  | { readonly kind: "cast-then-cancel-after"; readonly owner: string; readonly targetId: string; readonly cancelAfterMilliseconds: number; readonly millisecondsPerSecond: number };
+  | { readonly kind: "cast-then-cancel-while-stage-one-voices-play"; readonly owner: string; readonly targetId: string };
 
 async function inspectIceBoltCancelInPage(inspection: IceBoltCancelInspection) {
   const nativeSlice = window.__nativeSlice!;
@@ -57,17 +56,21 @@ async function inspectIceBoltCancelInPage(inspection: IceBoltCancelInspection) {
   if (inspection.kind === "now") return { held: outcomeNow(), canceledSkillSoundVoiceKeys: null };
   const cast = (nativeSlice.snapshot().skillCast?.animation.played ?? 0) + 1;
   nativeSlice.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId: inspection.targetId });
-  const castStartedAtMilliseconds = await new Promise<number>((resolve, reject) => {
+  const held = await new Promise<ReturnType<typeof outcomeNow>>((resolve, reject) => {
     const checkEachFrame = () => {
       const animation = nativeSlice.snapshot().skillCast?.animation, schedule = animation?.schedule;
       if (animation?.played === cast && schedule?.status === "gap") { reject(new Error(`Ice Bolt has no schedule: ${schedule.reason}`)); return; }
-      if (animation?.played === cast && schedule?.status === "scheduled") { resolve(performance.now() - schedule.castSeconds * inspection.millisecondsPerSecond); return; }
-      requestAnimationFrame(checkEachFrame);
+      if (animation?.played !== cast || schedule?.status !== "scheduled") { requestAnimationFrame(checkEachFrame); return; }
+      const outcome = outcomeNow();
+      if (outcome.transitions.length > 1) { reject(new Error(`Ice Bolt left CastMid before its stage 1 voices played together: ${outcome.lastDropReason ?? "no drop"}`)); return; }
+      const stageOneVoiceKeys = [...outcome.stageOneMembers.flatMap(member => member.voiceId === null ? [] : [member.key]),
+        ...outcome.raceVoice?.status === "played" && outcome.raceVoice.voiceId !== null ? [outcome.raceVoice.key] : []];
+      const stageOnePlayed = outcome.soundStatus === "gap" || (outcome.soundStatus === "ready" && outcome.raceVoice !== null);
+      if (stageOnePlayed && stageOneVoiceKeys.every(key => outcome.skillSoundVoiceKeys.includes(key))) resolve(outcome);
+      else requestAnimationFrame(checkEachFrame);
     };
     requestAnimationFrame(checkEachFrame);
   });
-  await new Promise(resolve => setTimeout(resolve, Math.max(0, castStartedAtMilliseconds + inspection.cancelAfterMilliseconds - performance.now())));
-  const held = outcomeNow();
   const cancelButton = document.querySelector<HTMLElement>('[data-testid="sandbox-cast-cancel"]');
   if (cancelButton === null) throw new Error("The dev sheet shows no Cancel cast button.");
   cancelButton.click();
@@ -78,8 +81,8 @@ async function iceBoltCancelOutcome(page: Page) {
   return (await page.evaluate(inspectIceBoltCancelInPage, { kind: "now", owner: skillSoundOwner } as const)).held;
 }
 
-async function castIceBoltThenCancelAfterRealTime(page: Page, targetId: string, cancelAfterMilliseconds: number) {
-  return page.evaluate(inspectIceBoltCancelInPage, { kind: "cast-then-cancel-after", owner: skillSoundOwner, targetId, cancelAfterMilliseconds, millisecondsPerSecond } as const);
+async function castIceBoltThenCancelWhileStageOneVoicesPlay(page: Page, targetId: string) {
+  return page.evaluate(inspectIceBoltCancelInPage, { kind: "cast-then-cancel-while-stage-one-voices-play", owner: skillSoundOwner, targetId } as const);
 }
 
 async function warmUpIceBoltCastUntilItsSoundsEnd(page: Page, targetId: string) {
@@ -221,7 +224,7 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
     });
   }
 
-  test("after one warm-up cast whose sounds end, cancels Ice Bolt 1500 ms after it starts in real time, still in CastMid, through MagicCancel: the cast ends as magic-cancel with no CastEnd slice or shot, Wait_Hand_MFighter takes channel 0 before CastEnd's due, el_ice_bolt_ca ends as magic-cancel, ice_bolt_cast stops and the race voice plays on (rea-deliveries/20261230-cast-stop-rw6 cases.json Ice Bolt cancel at 1500 ms) at 1440 x 900", async ({ browser }) => {
+  test("after one warm-up cast whose sounds end, cancels Ice Bolt in CastMid on the first frame ice_bolt_cast and the race voice play together, through MagicCancel: the cast ends as magic-cancel with no CastEnd slice or shot, Wait_Hand_MFighter takes channel 0 before CastEnd's due, el_ice_bolt_ca ends as magic-cancel, ice_bolt_cast stops and the race voice plays on (the rea-deliveries/20261230-cast-stop-rw6 cases.json Ice Bolt cancel rule, replayed at 1500 ms in skillCastMagicCancel) at 1440 x 900", async ({ browser }) => {
     test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
     await withContext(browser, { viewport: desktopViewport }, async page => {
       const pageErrors = await openSandboxTab(page);
@@ -232,7 +235,7 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
       }
       const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
       await warmUpIceBoltCastUntilItsSoundsEnd(page, greaterMusverenEntityId);
-      const { held, canceledSkillSoundVoiceKeys } = await castIceBoltThenCancelAfterRealTime(page, greaterMusverenEntityId, rw6IceBoltCancelMilliseconds);
+      const { held, canceledSkillSoundVoiceKeys } = await castIceBoltThenCancelWhileStageOneVoicesPlay(page, greaterMusverenEntityId);
       expect(held.transitions).toEqual(["init"]);
       expect(held.activeClip).toBe(servedBareHandedSliceClips[0]);
       expect(held.magicStopWait).toBeNull();
