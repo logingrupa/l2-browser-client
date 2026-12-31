@@ -72,10 +72,10 @@ class NpcProfileManifestByteMeasure:
         identity = {'schemaVersion': MANIFEST_BYTE_RECORD_SCHEMA_VERSION, 'recipe': sealed_profiles.recipe, 'tools': self.tool_pins(),
                     'referenceClientLockSha256': self.reference_client_lock_sha256}
         record_path = self.record_folder / (sha256_hex_digest(canonical_json_bytes(identity)) + '.json')
-        recorded = self.read_recorded_byte_test(record_path, identity)
-        if recorded is not None:
-            return recorded
         try:
+            recorded = self.read_recorded_byte_test(record_path, identity)
+            if recorded is not None:
+                return recorded
             return self.recorded_built_byte_test(record_path, identity, sealed_profiles)
         except TRANSIENT_FAILURES as error:
             return NpcProfileManifestByteTest(MANIFEST_BYTES_MEASURE_FAILED_STATUS, None, self.run.path_free_reason(error))

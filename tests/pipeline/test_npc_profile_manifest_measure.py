@@ -4,6 +4,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -129,6 +130,20 @@ class NpcProfileManifestByteMeasureTests(unittest.TestCase):
         self.unwritten_failure = None
         self.assertEqual(NpcProfileManifestByteMeasure(self.run_of()).manifest_byte_test('pack recipe', ('row 11',)), MEASURED_BYTE_TEST)
         self.assertEqual(len(self.unwritten_calls), 2)
+
+    def test_an_unreadable_record_is_a_failed_measure_and_not_a_plan_abort(self):
+        NpcProfileManifestByteMeasure(self.run_of()).manifest_byte_test('pack recipe', ('row 11',))
+        [record_path] = (self.root / 'work' / NPC_PROFILE_MANIFEST_BYTES_FOLDER_NAME).glob('*.json')
+        original_read_bytes = Path.read_bytes
+
+        def refusing_read_bytes(path):
+            if path == record_path:
+                raise PermissionError('record is held by another process')
+            return original_read_bytes(path)
+
+        with unittest.mock.patch.object(Path, 'read_bytes', refusing_read_bytes):
+            self.assertEqual(NpcProfileManifestByteMeasure(self.run_of()).manifest_byte_test('pack recipe', ('row 11',)),
+                             NpcProfileManifestByteTest(MANIFEST_BYTES_MEASURE_FAILED_STATUS, None, 'record is held by another process'))
 
     def test_a_reference_client_lock_failure_during_the_build_stops_the_measure(self):
         self.unwritten_failure = ReferenceClientLockError('the reference client lock changed')
