@@ -1,0 +1,108 @@
+{
+  "attackerFlags": {
+    "critical": 2,
+    "miss": 1,
+    "offset": "0x634",
+    "shield": 4,
+    "soulshot": 8
+  },
+  "cases": [
+    {
+      "attachesToTarget": true,
+      "case": "bow-hit",
+      "condition": "an attacker whose action (+0x62c) is not 7, so the bow",
+      "loadSite": {
+        "instructionBytes": "d90510848b10",
+        "literalBytes": "00008041",
+        "literalType": "float32",
+        "literalVa": "0x108b8410",
+        "va": "0x10627b38"
+      },
+      "reaLiteral": "arrow, 16 s",
+      "seconds": 16.0
+    },
+    {
+      "attachesToTarget": true,
+      "case": "throw-hit",
+      "condition": "the attacker action is 7 (throw) or there is no attacker, and the projectile DrawType (+0x35) is 2 (mesh); another DrawType destroys the projectile at the end of the call",
+      "loadSite": {
+        "instructionBytes": "d905f04c8810",
+        "literalBytes": "00000040",
+        "literalType": "float32",
+        "literalVa": "0x10884cf0",
+        "va": "0x10627b52"
+      },
+      "reaLiteral": "throw, 2 s",
+      "seconds": 2.0
+    },
+    {
+      "attachesToTarget": false,
+      "case": "shield-block",
+      "condition": "attacker flags hold shield and neither soulshot nor critical; replaces the 16 or 2 s",
+      "loadSite": {
+        "instructionBytes": "d90554df8910",
+        "literalBytes": "cdcccc3d",
+        "literalType": "float32",
+        "literalVa": "0x1089df54",
+        "va": "0x106280de"
+      },
+      "reaLiteral": "shield block, 0.1 s",
+      "seconds": 0.10000000149011612
+    },
+    {
+      "attachesToTarget": false,
+      "case": "shield-block-critical",
+      "condition": "attacker flags hold shield and critical without soulshot; replaces the 16 or 2 s, DamageEffect and p_u004_a play",
+      "loadSite": {
+        "instructionBytes": "d90554df8910",
+        "literalBytes": "cdcccc3d",
+        "literalType": "float32",
+        "literalVa": "0x1089df54",
+        "va": "0x10628100"
+      },
+      "reaLiteral": "shield block with critical, 0.1 s",
+      "seconds": 0.10000000149011612
+    },
+    {
+      "attachesToTarget": true,
+      "case": "shield-block-soulshot",
+      "condition": "attacker flags hold soulshot and shield; replaces the 16 or 2 s",
+      "loadSite": {
+        "instructionBytes": "d9059cad8510",
+        "literalBytes": "0ad7233c",
+        "literalType": "float32",
+        "literalVa": "0x1085ad9c",
+        "va": "0x10627ead"
+      },
+      "reaLiteral": "shield block with soulshot, 0.01 s",
+      "seconds": 0.009999999776482582
+    }
+  ],
+  "engine": {
+    "path": "system/Engine.dll",
+    "sha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08"
+  },
+  "function": {
+    "kind": 1,
+    "name": "AttackedNotify",
+    "va": "0x10627690"
+  },
+  "kind": "projectile-stick-lifetimes",
+  "schemaVersion": 1,
+  "verification": {
+    "answer": {
+      "claim": "RW10b-7",
+      "delivery": "rea-deliveries/20261231-attack-projectile-rw10b/q7.json",
+      "manifestSha256": "90d1f86d3da760a606051489bf27b22a199ffb4013ecfd527b23db73f0d5c4d7",
+      "request": "RW-10b question 7",
+      "sha256": "0df8137068a4ef6cce60b12242770611e6f784725e20d625cd21811ca10a1090",
+      "unresolved": [
+        "The 16, 2 and 0.1 s were seen live in RW-10 (q4 and q5). The 0.01 s for a shield block with soulshot, the DrawType test and the missing attacker were read in code only."
+      ]
+    }
+  },
+  "writtenField": {
+    "name": "LifeSpan",
+    "offset": "0xe8"
+  }
+}
