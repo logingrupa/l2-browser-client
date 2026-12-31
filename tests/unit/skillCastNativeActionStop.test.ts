@@ -102,12 +102,11 @@ describe("skill cast native action stop", () => {
       "skill-cast-native-action-stop-skill-input-wait-unmodelled:NACT_SKILLINPUTWAIT-6-returns-at-once",
       "skill-cast-magic-skill-launched-unmodelled:dead-caster-returns-0-at-0x104925b0-and-0x1049c410"]);
     expect(magicStopBodyGaps).toEqual(["skill-cast-magic-stop-body-attached-actors-unmodelled:+0x370",
-      "skill-cast-magic-stop-body-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0",
-      "skill-cast-magic-stop-body-waiting-equip-change-unported:NPrimeActionEnd-OnEquipItem-0x104baa40"]);
+      "skill-cast-magic-stop-body-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0"]);
     const schedule = wiring.inspection().schedule, scheduledGaps = schedule?.status === "scheduled" ? schedule.gaps : [];
     expect(scheduledGaps).toEqual(expect.arrayContaining([...skillCastStopGaps]));
     for (const retired of ["action-5-wait-clip-undecided", "native-action-stop-effect-actor-cleanup-untraced", "voice-kept-undecided",
-      "projectile-after-caster-death-undecided"]) expect(scheduledGaps.some(gap => gap.includes(retired))).toBe(false);
+      "projectile-after-caster-death-undecided", "waiting-equip-change-unported"]) expect(scheduledGaps.some(gap => gap.includes(retired))).toBe(false);
   });
 
   it("names no wait pose blend when the stop lands on Power Strike's SpAtk01, which MagicStop requests no wait for (RW-6 q2)", async () => {
@@ -188,21 +187,23 @@ describe("skill cast native action stop from the local player animation's server
       appRand: () => 0, runStartOf: () => npcRunsFromFirstTick });
     const calls: string[] = [], listeners: ((event: WorldEvent) => void)[] = [];
     vi.spyOn(localPlayer.meleeAttack, "stopNativeAction").mockImplementation(() => { calls.push("melee"); });
+    vi.spyOn(localPlayer.equipmentApply, "primeActionEnd").mockImplementation(() => { calls.push("NPrimeActionEnd"); });
     const release = localPlayer.followServerInputs({ subscribe: listener => { listeners.push(listener); return () => undefined; } }, [],
       () => { calls.push("stopMove"); }, { stopNativeAction: () => { calls.push("cast"); }, setServedCastSpeedRate: () => undefined });
     const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
     return { calls, emit, release };
   }
 
-  it("stops the melee action, then the skill cast, on a handled wait type change and on die, and stops neither on the same wait type", () => {
+  it("stops the melee action, then the skill cast, then applies a waiting equip change (RW15-1 c2, c3, f) on a handled wait type change and on die, and none on the same wait type", () => {
     const { calls, emit, release } = followedLocalPlayer();
     const sit: WorldEvent = { type: "change-wait-type", entityId: localPlayerId, waitType: "sit", position: sourcePosition };
+    const handlerStop = ["stopMove", "melee", "cast", "NPrimeActionEnd"];
     emit(sit);
-    expect(calls).toEqual(["stopMove", "melee", "cast"]);
+    expect(calls).toEqual(handlerStop);
     emit(sit);
-    expect(calls).toEqual(["stopMove", "melee", "cast"]);
+    expect(calls).toEqual(handlerStop);
     emit({ type: "die", entityId: localPlayerId });
-    expect(calls).toEqual(["stopMove", "melee", "cast", "stopMove", "melee", "cast"]);
+    expect(calls).toEqual([...handlerStop, ...handlerStop]);
     release();
   });
 });

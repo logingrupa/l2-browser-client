@@ -26,6 +26,7 @@ import {
   servedPowerStrikeCastSoundKey, servedPowerStrikeRowBundle, skillSoundCasterMeshTypeSelection, skillSoundMemberSelection, skillSoundRowBundle,
 } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { recordedCasterTurn, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
+import { createPawnEquipmentApplyQueue } from "../../src/assets/native/pawnEquipmentApplyQueue";
 import {
   agentDispatchPath, deferredRowBundleOutcome, initTransition, powerStrikeCast, reviewedFighterMeshClass, shotTransition, wireSounds,
 } from "./support/skillSoundStagesHarness";
@@ -112,7 +113,8 @@ function wireSwordCaster(cast: SwordCast) {
       magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: cast.magicType }), hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
       handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
     clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => clock },
-    casterTurn, casterLastSliceOverride: cast.lastSliceOverride ?? localPlayerLastSliceOverrideFlagClear });
+    casterTurn, casterLastSliceOverride: cast.lastSliceOverride ?? localPlayerLastSliceOverrideFlagClear,
+    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn") });
   wiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);
   wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   wiring.subscribeStages(notice => { notices.push(notice); });

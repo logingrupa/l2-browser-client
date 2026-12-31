@@ -66,7 +66,7 @@ describe("rig anchors cross the character presentation boundary", () => {
     releases.push(() => visual.dispose()); return { visual, scene };
   }
 
-  it("exposes animated base-rig identity through chest armor changes without changing source keys", async () => {
+  it("exposes animated base-rig identity through chest armor changes without changing source keys, each applied at the next OnAttack NActionStop (RW15-1)", async () => {
     const { visual, scene } = await create(); await visual.ready; visual.animation.update(0);
     visual.root.position.set(13, 3, -8); visual.root.rotation.y = .6;
     const inspect = () => visual.attachmentSnapshot()[0]!;
@@ -85,12 +85,16 @@ describe("rig anchors cross the character presentation boundary", () => {
     expect(moved.anchorWorldMatrix).toEqual(moved.linkedJointWorldMatrix);
     expect(moved.anchorWorldMatrix).not.toEqual(first.anchorWorldMatrix);
     visual.setEntity({ ...initial, animation: "attack", equipment: { "body-part:10": 22 } });
+    expect(visual.armorRenderSlots()[2]).toMatchObject({ status: "default", itemId: null });
+    visual.animation.setState("attack", true);
     await vi.waitFor(() => expect(scene.materials.some(material => material.name === "leather:Upper")).toBe(true));
     await vi.waitFor(() => expect(visual.root.getChildMeshes().some(mesh => mesh.material?.name === "leather:Upper" && mesh.isEnabled())).toBe(true));
     expect(inspect()).toMatchObject({ anchorId: first.anchorId, linkedNodeUniqueId: first.linkedNodeUniqueId, status: "ready" });
     expect(inspect().anchorWorldMatrix).toEqual(moved.anchorWorldMatrix);
     expect(scene.animationGroups.slice(0, keys.length).map(group => group.serialize())).toEqual(keys);
     visual.setEntity({ ...initial, animation: "attack", equipment: {} });
+    expect(visual.armorRenderSlots()[2]).toMatchObject({ status: "bound", itemId: 22 });
+    visual.animation.setState("attack", true);
     await vi.waitFor(() => expect(scene.materials.some(material => material.name === "leather:Upper")).toBe(false));
     expect(inspect().linkedNodeUniqueId).toBe(first.linkedNodeUniqueId);
     expect(visual.attachmentAnchor("right-hand")).toBe(borrowed);

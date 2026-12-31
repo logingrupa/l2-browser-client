@@ -15,7 +15,7 @@ import { animationFamiliesDocument, packageWithAnimationFamilies } from "./suppo
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
 import { servedPowerStrikeMagicType } from "./support/servedSpecialAttackClipFixture";
 import { sandboxCasterContext, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
-import { bareHandedMeleeAttack, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedMeleeAttack, localPlayerAnimationOwnersOf, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
@@ -62,8 +62,8 @@ describe("skill cast stages driven by a native character", () => {
       fixtureFamilyReferences);
     const swordLocomotion = createPawnLocomotionAnimation({ families: memoizedAnimationFamilyClipsOrFailure(assetWithAttackShot),
       weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick, animationRates: undefined });
-    const casterVisual = nativeCharacterFactory(new Map([["fixture", { asset: assetWithAttackShot, localPlayerAnimationOwners: { locomotion: swordLocomotion,
-      meleeAttack: bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(assetWithAttackShot)) } }]]),
+    const casterVisual = nativeCharacterFactory(new Map([["fixture", { asset: assetWithAttackShot, localPlayerAnimationOwners: localPlayerAnimationOwnersOf(swordLocomotion,
+      bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(assetWithAttackShot))) }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, undefined, hub)(scene, initial);
     visualToDispose = casterVisual;
     await casterVisual.ready;

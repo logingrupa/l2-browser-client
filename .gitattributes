@@ -19,6 +19,7 @@ tests/fixtures/material-programs/** -text
 tests/fixtures/environment/** -text
 tests/fixtures/terrain-layers-db13/** -text
 tests/fixtures/terrain-layers-db23/** -text
+tests/fixtures/equipment-rw15/** -text
 tests/fixtures/terrain-runtime-db24/** -text
 tests/fixtures/terrain-layer-mapping-q11/** -text
 tests/fixtures/terrain-blend-rounding-rm46/** -text

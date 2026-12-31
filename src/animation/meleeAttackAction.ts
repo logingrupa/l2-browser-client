@@ -59,6 +59,10 @@ export const meleeAttackNActionStopSource = "OnDie 0x10490b50, and OnChangeWaitT
   + "requests the wait clip, which the handler's own clip replaces at once (rea-deliveries/20261229-sit-death-rw3, manifest 5184585a, q2.json "
   + "e3d9cae9). The port clears the action and the target, so no attack plays after death or a wait type change.";
 
+export function meleeAttackHoldsNativeAction(state: MeleeAttackActionState): boolean {
+  return state.process !== "none" && state.process !== "untraced";
+}
+
 export function meleeAttackActionAfterNActionStop(): MeleeAttackActionState {
   return idleMeleeAttackAction;
 }

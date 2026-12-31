@@ -1,6 +1,7 @@
 import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import { animationFamilyClipsOrUnavailableReason, memoizedAnimationFamilyClipsOrFailure } from "../assets/native/nativeAnimationFamilyClips";
 import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
+import type { PawnEquipmentApplyQueue } from "../assets/native/pawnEquipmentApplyQueue";
 import type { ServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import type { SkillMagicTypeRead } from "../assets/native/skillgrpCastColumns";
 import {
@@ -34,6 +35,7 @@ export interface SkillCastAnimationContext {
   readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
   readonly casterTurn: SkillCastCasterTurn;
   readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
+  readonly casterEquipmentApply: Pick<PawnEquipmentApplyQueue, "primeActionEnd" | "addNativeActionHolder">;
 }
 
 export type SkillCastScheduleInspection =
@@ -120,6 +122,8 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   let casts = 0, played = 0, selectionGeneration = 0, released = false, active: ActiveSkillCast | null = null, clockStop: SkillCastClockStop | null = null;
   let loadingSelection: SkillCastEvent | null = null, castSpeedRate: number | null = null;
   const stageListeners = new Set<(notice: SkillCastStageNotice) => void>();
+  const removeNativeActionHolder = context.casterEquipmentApply.addNativeActionHolder(() =>
+    loadingSelection !== null || (active !== null && !active.runner.ended));
   const announce = (notice: SkillCastStageNotice) => { for (const listener of [...stageListeners]) listener(notice); };
   const announceStages = (event: SkillCastEvent, transitions: readonly SkillCastStageTransition[]) => {
     for (const transition of transitions) announce({ event, transition });
@@ -209,6 +213,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const generation = ++selectionGeneration, skill = `${event.skillId}:${event.level}`, castIsStale = () => released || generation !== selectionGeneration;
     const castSpeedRateAtCast = castSpeedRate;
     stopActiveCast("superseded");
+    context.casterEquipmentApply.primeActionEnd();
     active = null;
     loadingSelection = event;
     latest = { skill, token: null, selection: null };
@@ -241,7 +246,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
         else latest = { ...latest, selection: { status: "gap", reason: refusal } };
       }
       announceStages(event, fresh);
-      if (!endedBeforeFrame && runner.ended) { finishLoopedSliceStillPlaying(cast); context.casterTurn.end(); }
+      if (!endedBeforeFrame && runner.ended) { finishLoopedSliceStillPlaying(cast); context.casterTurn.end(); context.casterEquipmentApply.primeActionEnd(); }
     },
     holdClock(stop) {
       const refusal = skillCastClockStopRefusal(stop, played, active);
@@ -264,7 +269,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     },
     release() {
       if (released) return;
-      released = true; clockStop = null; stageListeners.clear();
+      released = true; clockStop = null; stageListeners.clear(); removeNativeActionHolder();
       if (active !== null && !active.runner.ended) context.casterTurn.end();
     },
   };

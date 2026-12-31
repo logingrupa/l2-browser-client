@@ -9,6 +9,7 @@ import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
 import { isWeaponHandSlot } from "./nativeWeaponAnimType";
 import { loadMaterialOfName, materialExportOfLoad, materialFindMostRecentInMemoryUnportedGap, materialLoadOfNameRule, packageObjectKeyOfName,
   type NativeMaterialLoadOfName } from "./nativeMaterialLoadOfName";
+import { pawnEquipmentApplyNamedGaps, pawnEquipmentApplyQueueRule } from "./pawnEquipmentApplyRule";
 import { playerMeshTypeOfClass } from "./playerMeshTypeOfClass";
 
 export const armorRenderSlots = [0, 1, 2, 3] as const;
@@ -17,7 +18,6 @@ export type ArmorRenderSlot = typeof armorRenderSlots[number];
 export const armorMeshTypeClassUnmappedReasonPrefix = "armor-mesh-type-class-unmapped:";
 export const getMeshTypeUserIdsUnwiredGap = "get-mesh-type-user-ids-unwired";
 export const getPcMeshNameHardCodedSwapsUnportedGap = "get-pc-mesh-name-hard-coded-swaps-unported";
-export const armorEquipApplyActionEndQueueUnportedGap = "armor-equip-apply-action-end-queue-unported";
 export const armorAddMeshRouteUnportedReasonPrefix = "armor-add-mesh-route-unported:";
 export const armorChestFieldTwoItemsReason = "armor-chest-field-two-items";
 export const elfGloveSwapChestUnresolvedReasonPrefix = "elf-glove-swap-chest-unresolved:";
@@ -47,8 +47,8 @@ const hardCodedSwapsUnportedRule = `${getPcMeshNameHardCodedSwapsUnportedGap}: t
   + " (EQ-3 q3 56d1e402)";
 
 const eq3LimitsRule = "EQ-3 limits: offline viewer with fixture packets and no server session, only the UserInfo writer and the idle OnEquipItem"
-  + " branch run, q3 through the getters only with nothing rendered, hair styles above 1, hair accessories and the hair cloth branch not studied,"
-  + " bone names compared only for MFighter, and the 6408 skirt run on the MFighter pawn with a forced female animation";
+  + " branch run (RW15-1 replays the busy branch), q3 through the getters only with nothing rendered, hair styles above 1, hair accessories and the"
+  + " hair cloth branch not studied, bone names compared only for MFighter, and the 6408 skirt run on the MFighter pawn with a forced female animation";
 
 const armorTextureConfirmationRule = `cell texture against the served material slot 0, where ${servedSlotMaterialRootRule}: ${materialLoadOfNameRule}; a name`
   + " EQ-4 loaded or the survey lists with one export must be served as that export and class and draws the cell, a name found absent keeps the default"
@@ -62,12 +62,11 @@ export const armorRenderSlotRule = "render slots 0 boots User+0xc8, 1 legs +0xc4
   + " cell draws no mesh and hides the default (verified-equipment.md Q6, EQ-1 q4 f84691ad, EQ-2 q6 c9d2fdc5); User field 0x98 + 4 * body_part:"
   + " 9 gloves +0xbc slot 3, 10 chest, 15 onepiece and 16 alldress +0xc0 slot 2 and the covered slots, 11 legs +0xc4 slot 1, 12 feet +0xc8 slot 0;"
   + " UserInfo writes all four as object IDs and CharInfo as class IDs, NpcInfo, PetInfo and MonRaceInfo write only +0xc0, OnPreviewInfo writes"
-  + " class IDs, and this owner resolves player pawns (EQ-3 q4 c6da6140); OnEquipItem 0x10491610 writes no field and only calls SetPawnResource"
-  + ` when the pawn is idle (pawn+0x62c 0) or queues a ChangeItemAction that calls it when the running action ends (${armorEquipApplyActionEndQueueUnportedGap});`
+  + ` class IDs, and this owner resolves player pawns (EQ-3 q4 c6da6140); ${pawnEquipmentApplyQueueRule};`
   + ` k from the served profile mesh class through the skillsoundgrp caster mesh types (${getMeshTypeUserIdsUnwiredGap}); ${elfGloveSwapRule};`
   + ` ${hardCodedSwapsUnportedRule}; ${armorAddMeshRouteUnportedRule}; ${eq3LimitsRule}; ${armorTextureConfirmationRule}`;
 
-const armorRenderSlotNamedGaps = [getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, armorEquipApplyActionEndQueueUnportedGap,
+const armorRenderSlotNamedGaps = [getMeshTypeUserIdsUnwiredGap, getPcMeshNameHardCodedSwapsUnportedGap, ...pawnEquipmentApplyNamedGaps,
   materialFindMostRecentInMemoryUnportedGap] as const;
 
 interface ElfGloveSwap {

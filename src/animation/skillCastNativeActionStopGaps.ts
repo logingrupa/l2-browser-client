@@ -9,7 +9,6 @@ export const nativeActionStopRw6Answers = "rea-deliveries/20261230-cast-stop-rw6
 export const magicStopBodyGaps = [
   "skill-cast-magic-stop-body-attached-actors-unmodelled:+0x370",
   "skill-cast-magic-stop-body-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0",
-  "skill-cast-magic-stop-body-waiting-equip-change-unported:NPrimeActionEnd-OnEquipItem-0x104baa40",
 ] as const;
 
 export const skillCastNativeActionStopGaps = [
