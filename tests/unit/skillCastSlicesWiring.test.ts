@@ -49,6 +49,7 @@ function iceBoltCasterServing(flyingTime: Readonly<Record<string, unknown>>): FT
 
 const potionStyleSkillId = 2036;
 const skillWithoutRowId = 99999;
+const skillWhoseTokenReadFails = 88888;
 
 function castStyleOfSkill(skillId: number): SkillMagicTypeRead {
   if (skillId === skillWithoutRowId) return { status: "unresolved", reason: "skillgrp-row-absent" };
@@ -69,7 +70,8 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     casterId: localPlayerId,
     casterPackage: packageWithAnimationFamilies({ ...animationFamiliesDocument(servedMMagicCastReferences), section: "MMagic", weaponTypes: servedMMagicWeaponTypes }),
     casterEquipment: () => undefined,
-    tables: { animationTokenOfSkill: skillId => Promise.resolve({ status: "resolved", token: skillId === iceBoltSkillId ? servedIceBoltToken : "D" }),
+    tables: { animationTokenOfSkill: skillId => skillId === skillWhoseTokenReadFails ? Promise.reject(new Error("token read failed"))
+        : Promise.resolve({ status: "resolved", token: skillId === iceBoltSkillId ? servedIceBoltToken : "D" }),
       magicTypeOfSkill: skillId => Promise.resolve(castStyleOfSkill(skillId)),
       loadedMagicTypeOfSkill: castStyleOfSkill,
       hitOffsetAgentOfSkill: servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "resolved", description: caster.description }),
@@ -252,6 +254,23 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(unavailable).toEqual([loadingSelectionDroppedAtMagicCancelGap]);
     expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([2, 2]);
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1 });
+  });
+
+  it("hands channel 0 to the movement update when an accepted packet stopped the cast at receipt and its selection read then fails (RW12-1 case f)", async () => {
+    const { wiring, emit, runFor, channelReleases } = wireIceBolt();
+    const endedReasons: string[] = [], unavailable: string[] = [];
+    wiring.subscribeStages(notice => {
+      if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason);
+      else if ("stagesUnavailable" in notice) unavailable.push(notice.stagesUnavailable);
+    });
+    emit(iceBoltCast);
+    await settle();
+    runFor(2.1);
+    emit({ ...iceBoltCast, skillId: skillWhoseTokenReadFails } as WorldEvent);
+    await settle();
+    expect(endedReasons).toEqual(["native-action-stop"]);
+    expect(unavailable).toEqual(["skill-anim-read-failed:token read failed"]);
+    expect(channelReleases.mock.calls).toEqual([[localPlayerId]]);
   });
 
   it("ignores every packet for a dead caster, with no stop, no prime and no cast, as OnReceiveMagicSkillUse returns first (RW12-1)", async () => {
