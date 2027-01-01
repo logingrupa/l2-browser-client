@@ -51,7 +51,7 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
   "local-player": "object-id", "remote-player": "direct-class-id",
 };
 
-export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess" | "runMagicCancel">;
+export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess" | "runMagicCancel" | "noteChannelZeroClipStarted">;
 
 export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicCancelWait"
   | "noteNonLocomotionClipTookChannelZero" | "isDead" | "takePendingStopMove">;
@@ -189,8 +189,10 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private startChannelZeroClip(clip: string, mode: "loop" | "once", pacing: ActorClipPacing): boolean {
     const started = this.actor.play(clip, mode, pacing);
-    if (started) this.channelZeroClipStarts += 1;
-    return started;
+    if (!started) return false;
+    this.channelZeroClipStarts += 1;
+    this.pawnMovement.meleeAttack.noteChannelZeroClipStarted(clip);
+    return true;
   }
   private startCuesOnCurrentClip(): void { for (const cues of this.cuePlayers) cues.start(this.actor.clock()); }
   get previewing(): string | null { return this.previewClip; }

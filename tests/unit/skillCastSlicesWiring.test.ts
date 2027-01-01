@@ -52,6 +52,7 @@ const skillWithoutRowId = 99999;
 function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: string | null = null, caster: FTokenCaster = fTokenCasterWithoutAgent) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   let casterClip: NativeClipClockStepper | null = null, clipRate = 1;
+  const meleeAttackStops = vi.fn();
   const play = vi.fn((_entityId: string, clip: string, request?: ActorClipPlayRequest): string | null => {
     if (clip === refusedClip) return "The native model was replaced.";
     casterClip = castClipClockStepperOfPlay(listing.clips.find(listed => listed.name === clip)!, request); clipRate = request?.rate ?? 1;
@@ -69,6 +70,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
       handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
     clips: { play, actorClipListing: () => listing, previewClock: () => casterClip?.clock ?? null },
     ...sandboxCasterContext(),
+    casterMeleeAttack: { stopNativeAction: meleeAttackStops },
   };
   const wiring = wireSkillCastAnimation(context);
   if (caster.castSpeedRate !== null) wiring.setServedCastSpeedRate(caster.castSpeedRate);
@@ -81,7 +83,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     }
   };
   const plays = () => play.mock.calls.map(([, clip, request]) => ({ clip, ...request }));
-  return { wiring, play, emit, runFor, plays };
+  return { wiring, play, emit, runFor, plays, meleeAttackStops };
 }
 
 describe("skill cast wiring of the f token slices of a caster without an effect agent", () => {
@@ -169,8 +171,8 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 2, skill: "1184:2" });
   });
 
-  it("leaves the running cast for a packet with a negative hit time or no skill row, and names the unported type 0 stop instead of stopping (RW12-1)", async () => {
-    const { wiring, emit, runFor } = wireIceBolt();
+  it("leaves the running cast and the melee action for a packet with a negative hit time or no skill row, and names the unported type 0 stop instead of stopping (RW12-1)", async () => {
+    const { wiring, emit, runFor, meleeAttackStops } = wireIceBolt();
     const endedReasons: string[] = [];
     wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason); });
     emit(iceBoltCast);
@@ -183,11 +185,12 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     emit({ ...iceBoltCast, skillId: potionStyleSkillId } as WorldEvent);
     await settle();
     expect(endedReasons).toEqual([]);
+    expect(meleeAttackStops).toHaveBeenCalledTimes(1);
     expect(wiring.inspection().supersedingGaps).toEqual([supersedingTypeZeroTransientCaseUnportedGap]);
   });
 
-  it("stops the running cast for an accepted packet whose own slices this port does not play, since NActionStop comes before the selection", async () => {
-    const { wiring, emit, runFor, plays } = wireIceBolt();
+  it("stops the melee action and the running cast for each accepted packet, even one whose own slices this port does not play, since NActionStop comes before the selection", async () => {
+    const { wiring, emit, runFor, plays, meleeAttackStops } = wireIceBolt();
     const endedReasons: string[] = [];
     wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason); });
     emit(iceBoltCast);
@@ -197,6 +200,7 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     await settle();
     runFor(5);
     expect(endedReasons).toEqual(["native-action-stop"]);
+    expect(meleeAttackStops).toHaveBeenCalledTimes(2);
     expect(plays()).toHaveLength(2);
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1, token: "D", selection: { status: "gap", reason: "skill-anim-token-undecoded:D" } });
   });

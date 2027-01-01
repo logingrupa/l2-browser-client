@@ -61,7 +61,7 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
   const specialAttackPreview = resolveNativeSpecialAttackPreview(playerProfile, inputs.actionCueCoverage);
   const rightHandBoneAnchor = resolveNativeCharacterBoneAnchor(playerProfile, fighter, "RightHandBone");
   const meleeAttack = createMeleeAttackAnimation({ families, appRand: inputs.appRand, weaponType: () => weaponAnimType.current(),
-    animationRates: playerProfile.animationRates });
+    animationRates: playerProfile.animationRates, currentWaitAnimation: () => locomotion.currentWaitAnimation() });
   const equipmentApply = createMeleeHeldPawnEquipmentApplyQueue("user-pawn", meleeAttack);
   const profile: NativeCharacterProfile = { ...configuredPlayer, ...(specialAttackPreview.clip ? { specialAttackClip: specialAttackPreview.clip } : {}),
     boneAnchors: rightHandBoneAnchor.binding ? [{ id: casterRightHandAnchorId, sourceObject: rightHandBoneAnchor.binding.sourceObject,

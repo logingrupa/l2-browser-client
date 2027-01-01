@@ -8,6 +8,7 @@ import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/n
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterMeleeAttackReferences, servedMFighterWeaponTypes } from "./support/nativeAnimationFamiliesFixture";
 import type { MeleeAttackAnimationChoice, MeleeAttackOnAttackRead } from "../../src/assets/native/meleeAttackAnimationSelection";
 import { throwEndTa1, throwEndTa1ReportCitation, type ThrowEndNativeTickRow } from "../fixtures/throwEndTa1Fixture";
+import { currentWaitAnimationUnreadInTest } from "./support/nativeVisualPawnLocomotionFixture";
 
 const throwOnAttack: MeleeAttackOnAttackRead = { status: "process", process: "ThrowAttackProcess" };
 const bowOnAttack: MeleeAttackOnAttackRead = { status: "process", process: "BowAttackProcess" };
@@ -135,7 +136,7 @@ describe("native melee attack action process", () => {
 
   it("draws no sword attack in the first native tick after die stopped the action that the attack event started", () => {
     const appRand = vi.fn(() => 0);
-    const melee = createMeleeAttackAnimation({ animationRates: undefined, appRand,
+    const melee = createMeleeAttackAnimation({ currentWaitAnimation: currentWaitAnimationUnreadInTest, animationRates: undefined, appRand,
       families: memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences))),
       weaponType: () => ({ status: "resolved", weaponType: servedMFighterWeaponTypes.WT_1HS }) });
     melee.runOnAttack();
@@ -150,7 +151,7 @@ describe("native melee attack action process", () => {
 
   it("cuts a sword attack in state 3 through MagicCancel with no draw and no NActionStop, clearing the action and the target (RW-9 q3)", () => {
     const appRand = vi.fn(() => 0);
-    const melee = createMeleeAttackAnimation({ animationRates: undefined, appRand,
+    const melee = createMeleeAttackAnimation({ currentWaitAnimation: currentWaitAnimationUnreadInTest, animationRates: undefined, appRand,
       families: memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterMeleeAttackReferences))),
       weaponType: () => ({ status: "resolved", weaponType: servedMFighterWeaponTypes.WT_1HS }) });
     melee.runOnAttack();

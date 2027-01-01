@@ -1,16 +1,13 @@
 import type { PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
-import type { OnChangeWaitTypeOutcome } from "../animation/pawnWaitTypeAnimation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { PawnWaitType, WorldEntity, WorldEvent } from "../world/worldTypes";
 
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 type PawnEntityEvent = Extract<WorldEvent, { readonly entityId: string }>;
 
-export type ServerInputWaitTypeOutcome = OnChangeWaitTypeOutcome | "kept-until-model-load";
-
 export interface PawnLocomotionServerInputTarget extends Pick<PawnLocomotionAnimation, "setCombatStance" | "setServedMoveMultiplier" | "die" | "revive"
-  | "acceptMove"> {
-  changeWaitType(change: PawnWaitType): ServerInputWaitTypeOutcome;
+  | "acceptMove" | "acceptsWaitTypeChange"> {
+  changeWaitType(change: PawnWaitType): void;
 }
 
 export interface PawnHandlerStops {
@@ -27,8 +24,10 @@ export function followPawnLocomotionServerInputs(adapter: Pick<GameWorldAdapter,
       case "auto-attack-start": return locomotion.setCombatStance(true);
       case "auto-attack-stop": return locomotion.setCombatStance(false);
       case "move": return locomotion.acceptMove();
-      case "change-wait-type": if (locomotion.changeWaitType(event.waitType) === "handled") stopMoveAndNativeAction(); return;
-      case "die": stopMoveAndNativeAction(); return locomotion.die();
+      case "change-wait-type":
+        if (locomotion.acceptsWaitTypeChange(event.waitType)) stopMoveAndNativeAction();
+        return locomotion.changeWaitType(event.waitType);
+      case "die": locomotion.die(); return stopMoveAndNativeAction();
       case "revive": return locomotion.revive();
       default: return;
     }

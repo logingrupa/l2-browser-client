@@ -36,7 +36,8 @@ describe("local player melee attack on the native character", () => {
   const cueStarts = vi.fn((_clock: NativeActorClock) => undefined);
   const cueAdvances = vi.fn((_previous: NativeActorClock, _current: NativeActorClock) => undefined);
   const cuePlayer: NativeActionCuePlayer = { start: cueStarts, advance: cueAdvances, dispose() {} };
-  const meleeAttack: PawnMeleeAttack = { runOnAttack, tickNativeActionProcess, runMagicCancel: vi.fn() };
+  const noteChannelZeroClipStarted = vi.fn((_clip: string) => undefined);
+  const meleeAttack: PawnMeleeAttack = { runOnAttack, tickNativeActionProcess, runMagicCancel: vi.fn(), noteChannelZeroClipStarted };
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub) => {
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture());
     const bareHanded = bareHandedSpawnedPawns().inputs;
@@ -47,13 +48,13 @@ describe("local player melee attack on the native character", () => {
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, { bindActor: () => cuePlayer }, clipPreview, spawnedPawns)(scene, entity);
     await visual.ready;
     visual.animation.update(0); visual.animation.update(ordinaryGroundWaitTweenSeconds);
-    for (const spy of [runOnAttack, tickNativeActionProcess, cueStarts, cueAdvances]) spy.mockClear();
+    for (const spy of [runOnAttack, tickNativeActionProcess, cueStarts, cueAdvances, noteChannelZeroClipStarted]) spy.mockClear();
   };
   const ticksSeen = () => tickNativeActionProcess.mock.calls.map(([tick]) => ({ clip: tick.clip, replacedSinceAttackEvent: tick.replacedSinceAttackEvent }));
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
     tickSteps.length = 0;
-    for (const spy of [runOnAttack, tickNativeActionProcess, cueStarts, cueAdvances]) spy.mockClear();
+    for (const spy of [runOnAttack, tickNativeActionProcess, cueStarts, cueAdvances, noteChannelZeroClipStarted]) spy.mockClear();
   });
   afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
 
@@ -67,8 +68,10 @@ describe("local player melee attack on the native character", () => {
     visual.animation.update(.1);
     expect(ticksSeen().at(-1)).toEqual({ clip: nativeVisualClips.idle, replacedSinceAttackEvent: false });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotStartFrame, looping: false });
+    expect(noteChannelZeroClipStarted.mock.calls).toEqual([[nativeVisualClips.run]]);
     visual.animation.update(10); visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+    expect(noteChannelZeroClipStarted.mock.calls).toEqual([[nativeVisualClips.run], [nativeVisualClips.idle]]);
     visual.animation.setState("attack", true);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
     expect(runOnAttack).toHaveBeenCalledTimes(2);

@@ -27,6 +27,7 @@ import {
 import { createPawnWaitTypeAnimation, type PawnPlayOnceRequest, type PawnWaitTypeAnimation, type PawnWaitTypeInspection } from "./pawnWaitTypeAnimation";
 import { magicStopWaitRequestClipsOf, magicStopWaitRequestSlotOf } from "./skillCastMagicStopWaitRequest";
 import { magicCancelRw9Answers } from "./meleeAttackAction";
+import type { PawnCurrentWaitAnimation } from "./meleeAttackStopWaitRequest";
 
 const stationaryTurnHeadingUnitsPerMillisecond = 1;
 const magicCancelWaitTweenSeconds = 0;
@@ -127,12 +128,13 @@ export interface PawnLocomotionAnimationInspection {
   readonly source: string;
 }
 
-export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "changeWaitType" | "revive" | "acceptMove" | "isDead" | "currentWaitPose"
+export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "acceptsWaitTypeChange" | "changeWaitType" | "revive" | "acceptMove" | "isDead" | "currentWaitPose"
   | "restoreWaitPose" | "takePendingStopMove"> {
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
   tickMoving(tick: PawnMovingTick): PawnChannelRequest;
   tickKeepingActionClip(tick: PawnActionClipTick): PawnChannelRequest;
   playMagicCancelWait(channel: PawnChannelZero): PawnChannelRequest;
+  currentWaitAnimation(): PawnCurrentWaitAnimation;
   noteNonLocomotionClipTookChannelZero(): void;
   die(): void;
   setCombatStance(active: boolean): void;
@@ -231,6 +233,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   const rates = () => pawnMovementAnimationRatesOfFactors(rateFactors());
   const waitPose = createPawnWaitTypeAnimation({ weaponType: options.weaponType, families: waitFamilies,
     poseTransitionRate: () => rates().poseTransition });
+  const selectCurrentWait = () => selectCurrentWaitAnimation(options.weaponType(), waitFamilies(), waitPose.currentWaitInputs(combatStance));
   const rateGaps = (current: PawnMovementAnimationRates): PawnLocomotionNamedGap[] => movementRateInputGaps
     .filter(gap => [current.run, current.walk].some(rate => rate.status === "unserved" && rate.missingInputs.includes(gap.name)));
   const isTurningInPlace = (tick: PawnMovementTick) => savedYawRadians !== null
@@ -241,8 +244,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
         tick.channel.clip), tick.channel.isLoadedClip, turnAnimationReasonPrefix));
       return requestLoopWhenDifferent(turn, tick, rates().turn, pawnStateChangeTweenSeconds);
     }
-    standingWait = noteChannelZeroSelection("standingWait", refuseUnlistedLocomotionClip(selectCurrentWaitAnimation(options.weaponType(), waitFamilies(),
-      waitPose.currentWaitInputs(combatStance)), tick.channel.isLoadedClip, standingWaitAnimationReasonPrefix));
+    standingWait = noteChannelZeroSelection("standingWait", refuseUnlistedLocomotionClip(selectCurrentWait(), tick.channel.isLoadedClip, standingWaitAnimationReasonPrefix));
     return requestLoopWhenDifferent(standingWait, tick, rates().wait, ordinaryGroundWaitTweenSeconds, elapsedMoveSeconds !== 0);
   };
   const tickMovingChannel = (tick: PawnMovingTick): PawnChannelRequest => {
@@ -260,8 +262,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   };
   const runAnimEndOnChannelZero = (channel: PawnChannelZero): PawnPlayWaitingRequest | null => {
     waitPose.clearUpdateMovementAnimGate();
-    playWaiting = noteChannelZeroSelection("playWaiting", refuseUnlistedLocomotionClip(selectCurrentWaitAnimation(options.weaponType(), waitFamilies(),
-      waitPose.currentWaitInputs(combatStance)), channel.isLoadedClip, standingWaitAnimationReasonPrefix));
+    playWaiting = noteChannelZeroSelection("playWaiting", refuseUnlistedLocomotionClip(selectCurrentWait(), channel.isLoadedClip, standingWaitAnimationReasonPrefix));
     if (playWaiting.status !== "play") return null;
     return { kind: "play-waiting", clip: playWaiting.clip, pacing: pacingAtRate(playWaitingRate, playWaitingTweenSeconds), rateOfMovementUpdate: null };
   };
@@ -305,11 +306,12 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
       const weaponType = options.weaponType(), families = waitFamilies();
       if (weaponType?.status !== "resolved" || typeof families === "string"
         || magicStopWaitRequestSlotOf(channel.clip, magicStopWaitRequestClipsOf(weaponType.weaponType, families)) === null) return keepChannel;
-      magicCancelWait = noteChannelZeroSelection("magicCancelWait", refuseUnlistedLocomotionClip(selectCurrentWaitAnimation(options.weaponType(), waitFamilies(),
-        waitPose.currentWaitInputs(combatStance)), channel.isLoadedClip, standingWaitAnimationReasonPrefix));
+      magicCancelWait = noteChannelZeroSelection("magicCancelWait", refuseUnlistedLocomotionClip(selectCurrentWait(), channel.isLoadedClip, standingWaitAnimationReasonPrefix));
       return magicCancelWait.status === "play" ? { kind: "play", clip: magicCancelWait.clip, pacing: pacingAtRate(rates().wait, magicCancelWaitTweenSeconds) } : keepChannel;
     },
+    currentWaitAnimation: () => ({ choice: selectCurrentWait(), rate: rates().wait }),
     noteNonLocomotionClipTookChannelZero() { channelZeroHoldsConstructionClip = false; waitPose.clearUpdateMovementAnimGate(); },
+    acceptsWaitTypeChange: change => waitPose.acceptsWaitTypeChange(change),
     changeWaitType: change => waitPose.changeWaitType(change),
     die() { combatStance = false; waitPose.die(); },
     revive: () => waitPose.revive(),

@@ -13,6 +13,7 @@ import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
 import type { ActorClipPlayRequest } from "./actorClipPlayback";
+import type { MeleeAttackAnimation } from "./meleeAttackAnimation";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import { skillCastTurnAimOf, type SkillCastCasterTurn } from "./skillCastCasterTurn";
 import type { SkillCastHitOffsetAgent, SkillCastHitOffsetAgentRead } from "./skillCastHitOffset";
@@ -38,6 +39,7 @@ export interface SkillCastAnimationContext {
   readonly casterTurn: SkillCastCasterTurn;
   readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
   readonly casterEquipmentApply: Pick<PawnEquipmentApplyQueue, "primeActionEnd" | "addNativeActionHolder">;
+  readonly casterMeleeAttack: Pick<MeleeAttackAnimation, "stopNativeAction">;
 }
 
 export type SkillCastScheduleInspection =
@@ -233,6 +235,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
       loadingSelection = null;
       if (read.packetNativeActionStop.gap !== null) supersedingGaps.push(read.packetNativeActionStop.gap);
       if (read.packetNativeActionStop.stops) {
+        context.casterMeleeAttack.stopNativeAction();
         stopActiveCast("native-action-stop");
         active = null;
       }

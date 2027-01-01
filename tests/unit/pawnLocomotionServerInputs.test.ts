@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
-import { followPawnLocomotionServerInputs, type ServerInputWaitTypeOutcome } from "../../src/runtime/pawnLocomotionServerInputs";
+import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { PawnWaitType, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import {
@@ -17,8 +17,9 @@ const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocu
   ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences]));
 const sourcePosition = { x: 0, y: 0, z: 0 };
 
-function fakeLocomotion(outcome: ServerInputWaitTypeOutcome = "handled") {
-  return { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn(), changeWaitType: vi.fn((_change: PawnWaitType) => outcome), die: vi.fn(),
+function fakeLocomotion(acceptsWaitTypeChange = true) {
+  return { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn(), acceptsWaitTypeChange: () => acceptsWaitTypeChange,
+    changeWaitType: vi.fn((_change: PawnWaitType) => undefined), die: vi.fn(),
     revive: vi.fn(), acceptMove: vi.fn() };
 }
 
@@ -74,11 +75,10 @@ describe("pawn locomotion server inputs of the local player", () => {
     expect([locomotion.acceptMove, locomotion.die, locomotion.revive].map(call => call.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
-  it("stops movement and the native action on die and on a wait type change past the same wait type check, as OnDie and OnChangeWaitType do", () => {
-    for (const [outcome, expectedStops] of [["handled", ["stopMove", "stopNativeAction"]], ["same-wait-type", []],
-      ["kept-until-model-load", []]] as const) {
+  it("stops movement and the native action after bDead on die and before the change on a wait type change past the same wait type check, as OnDie and OnChangeWaitType do", () => {
+    for (const [acceptsWaitTypeChange, expectedStops] of [[true, ["stopMove", "stopNativeAction"]], [false, []]] as const) {
       const adapter = fakeAdapter(), calls: string[] = [];
-      followPawnLocomotionServerInputs(adapter, [], localPlayer.id, fakeLocomotion(outcome), recordedHandlerStops(calls));
+      followPawnLocomotionServerInputs(adapter, [], localPlayer.id, fakeLocomotion(acceptsWaitTypeChange), recordedHandlerStops(calls));
       adapter.emit({ type: "change-wait-type", entityId: localPlayer.id, waitType: "stand", position: sourcePosition });
       expect(calls).toEqual(expectedStops);
     }
@@ -88,7 +88,7 @@ describe("pawn locomotion server inputs of the local player", () => {
     adapter.emit({ type: "die", entityId: localPlayer.id });
     adapter.emit({ type: "die", entityId: localPlayer.id });
     adapter.emit({ type: "revive", entityId: localPlayer.id });
-    expect(calls).toEqual(["stopMove", "stopNativeAction", "die", "stopMove", "stopNativeAction", "die"]);
+    expect(calls).toEqual(["die", "stopMove", "stopNativeAction", "die", "stopMove", "stopNativeAction"]);
   });
 
   it("sets the combat stance off on die through the wait type owner, and judges a repeated stand by WaitType", () => {

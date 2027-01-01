@@ -61,6 +61,7 @@ export interface PawnWaitPose {
 }
 
 export interface PawnWaitTypeAnimation {
+  acceptsWaitTypeChange(change: PawnWaitType): boolean;
   changeWaitType(change: PawnWaitType): OnChangeWaitTypeOutcome;
   die(): void;
   revive(): void;
@@ -137,9 +138,11 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
     "fake-death": () => { queueTransition("fake-death", "DeathAnimName", options.poseTransitionRate(), deathFieldAtCurrentWaitType); waitType = fakeDeathWaitType; },
     "fake-death-end": () => { queueTransition("fake-death-end", "DeathStandAnimName", options.poseTransitionRate()); waitType = standingWaitType; },
   };
+  const acceptsWaitTypeChange = (change: PawnWaitType) => onChangeWaitTypeArgumentOfChange[change] !== waitType;
   return {
+    acceptsWaitTypeChange,
     changeWaitType(change) {
-      if (onChangeWaitTypeArgumentOfChange[change] === waitType) return "same-wait-type";
+      if (!acceptsWaitTypeChange(change)) return "same-wait-type";
       changeWaitTypeHandlers[change]();
       stopMovePending = true;
       return "handled";

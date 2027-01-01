@@ -138,11 +138,8 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
         spawned.moveMultiplier = requireServedPawnSpeedRate("moveMultiplier", served);
         spawned.locomotion?.setServedMoveMultiplier(spawned.moveMultiplier);
       },
-      changeWaitType(change) {
-        if (spawned.locomotion) return spawned.locomotion.changeWaitType(change);
-        spawned.waitPoseInputsBeforeModelLoad.push(locomotion => { locomotion.changeWaitType(change); });
-        return "kept-until-model-load";
-      },
+      acceptsWaitTypeChange: change => spawned.locomotion?.acceptsWaitTypeChange(change) ?? false,
+      changeWaitType(change) { applyOrKeepUntilModelLoad(spawned, locomotion => { locomotion.changeWaitType(change); }); },
       die() { spawned.combatStance = false; applyOrKeepUntilModelLoad(spawned, locomotion => locomotion.die()); },
       revive() { applyOrKeepUntilModelLoad(spawned, locomotion => locomotion.revive()); },
       acceptMove() { applyOrKeepUntilModelLoad(spawned, locomotion => locomotion.acceptMove()); },
@@ -185,7 +182,8 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       for (const input of spawned.waitPoseInputsBeforeModelLoad.splice(0)) input(locomotion);
       locomotion.setCombatStance(spawned.combatStance);
       locomotion.setServedMoveMultiplier(spawned.moveMultiplier);
-      const meleeAttack = createMeleeAttackAnimation({ families, weaponType: () => spawned.weaponType.current(), appRand: options.appRand, animationRates });
+      const meleeAttack = createMeleeAttackAnimation({ families, weaponType: () => spawned.weaponType.current(), appRand: options.appRand, animationRates,
+        currentWaitAnimation: () => locomotion.currentWaitAnimation() });
       meleeAttack.setServedAttackSpeedRate(spawned.attackSpeedRate);
       const equipmentApply = createMeleeHeldPawnEquipmentApplyQueue(spawned.pawn === "npc" ? "npc-pawn" : "user-pawn", meleeAttack);
       spawned.families = families;

@@ -16,6 +16,10 @@ import {
 } from "./meleeAttackPlayRate";
 import type { PawnAnimationFamiliesOrFailure } from "./pawnLocomotionAnimation";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
+import {
+  meleeAttackStopRw12Answer, meleeAttackStopWaitRequestAfterClipStart, meleeAttackStopWaitRequestOf, type MeleeAttackStopWaitRequest,
+  type PawnCurrentWaitAnimation,
+} from "./meleeAttackStopWaitRequest";
 
 export const meleeAttackWeaponTypeFailedReason = "melee-attack-weapon-type-failed";
 
@@ -35,12 +39,6 @@ const attackShotCountSource = "GetAtkShotNum 0x1062a110 (called at 0x10312b84) t
 
 const meleeAttackStandingGaps: readonly MeleeAttackNamedGap[] = [
   { name: "melee-attack-linked-pawn-unported", detail: "A linked pawn +0x718 can override action 7 and plays its own GetCurAtkAnimName; the adapter supplies no linked pawn." },
-  { name: "melee-attack-stop-wait-unported", detail: "SS-2 q1 (rea-in 20261204-skill-attack-drop-ss2 q1.json cea2cd37, manifest 1af05ad0, Engine.dll 4dd2f63c): "
-    + "a targeted skill cast stops the attack through NActionStop at 0x1049c848, whose AttackStop requests a looping wait on channel 0 when channel 0 plays "
-    + "GetCurAtkAnimName(), then sets attackState 0. The wait name comes from the 0x10306ee2 call at 0x1062f8c7, GetCurWaitAnimName, whose standing and combat stance "
-    + "cases are ported (rea-in/20261204-run-wait-rw1 q1.json 0bbdaec3), but GetCurAtkAnimName is not tied to the drawn Atk clip and the skill cast clip "
-    + "replaces channel 0 in the same update. So the attack clip keeps playing until the skill cast clip replaces it, with no wait between, while "
-    + `${liveOfflineViewerCaptures} channel 0 read AtkWait_1HS_MFighter when the handler returned and SpAtk01_1HS_MFighter on the next tick (ss2-q1 67d8602d).` },
   { name: "bow-attack-arrow-item-unread", detail: "BowAttackProcess 0x10630e10 calls NActionStop when the arrow item +0x668 is 0; the adapter serves no arrow "
     + `item, so the port plays the bow clip as the live bow attackers with an arrow did (${npcAttackAnswers} q3.json 9dd21350).` },
   { name: attackProjectileArrivalUnportedReason, detail: "Bow state 4 creates the arrow from +0x668 and state 5 releases it; throw state 4 spawns the "
@@ -71,7 +69,7 @@ const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack
   + `(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7, q2.json 6d5485fa, manifest 61f0b2c9). ${pawnPlayAnimNoneNameSource} Confirmed ${liveOfflineViewerCaptures}: `
   + "six sword attacks played Atk01, Atk01, Atk03, Atk01, Atk02, Atk01_1HS_MFighter, so the clip is drawn again on every attack and can repeat (q2b-q1 42dba21d); "
   + "with the weapon type forced to 6 OnAttack set action 7, no attack clip started, AtkWait_1HS_MFighter kept playing and the action ended with no AttackShot "
-  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${meleeAttackNActionStopSource} ${meleeAttackMagicCancelSource} ${attackPlayRateSource} ${attackShotCountSource} ${currentAttackNameDrawsUnobservableSource}`;
+  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${meleeAttackNActionStopSource} ${meleeAttackStopRw12Answer} ${meleeAttackMagicCancelSource} ${attackPlayRateSource} ${attackShotCountSource} ${currentAttackNameDrawsUnobservableSource}`;
 
 export interface MeleeAttackClipPlay {
   readonly clip: string;
@@ -84,6 +82,7 @@ export interface MeleeAttackAnimationInspection {
   readonly lastPlayAnim: MeleeAttackClipPlay | null;
   readonly attackSpeedRate: number | null;
   readonly action: MeleeAttackActionState;
+  readonly attackStopWaitRequest: MeleeAttackStopWaitRequest | null;
   readonly namedGaps: readonly MeleeAttackNamedGap[];
   readonly source: string;
 }
@@ -102,6 +101,7 @@ export interface MeleeAttackAnimation {
   action(): MeleeAttackActionState;
   tickNativeActionProcess(tick: MeleeAttackNativeTick): MeleeAttackChannelZeroStep;
   stopNativeAction(): void;
+  noteChannelZeroClipStarted(clip: string): void;
   runMagicCancel(): void;
   setServedAttackSpeedRate(served: unknown): void;
   inspection(): MeleeAttackAnimationInspection;
@@ -112,6 +112,7 @@ export interface MeleeAttackAnimationOptions {
   readonly weaponType: () => WeaponAnimTypeRead | null;
   readonly appRand: () => number;
   readonly animationRates: NativeAnimationRates | undefined;
+  readonly currentWaitAnimation: () => PawnCurrentWaitAnimation;
 }
 
 function loadedClipChoiceOrGap(choice: MeleeAttackAnimationChoice, isLoadedClip: (clip: string) => boolean): MeleeAttackAnimationChoice {
@@ -124,7 +125,7 @@ const playAnimProcessOfChoice = (choice: MeleeAttackAnimationChoice): AttackPlay
 export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions): MeleeAttackAnimation {
   const families = animationFamilyClipsOrUnavailableReason(options.families, "melee-attack");
   let attacks = 0, last: MeleeAttackAnimationChoice | null = null, lastPlayAnim: MeleeAttackClipPlay | null = null, action = idleMeleeAttackAction;
-  let attackSpeedRate: number | null = null;
+  let attackSpeedRate: number | null = null, channelZeroClip: string | null = null, attackStopWaitRequest: MeleeAttackStopWaitRequest | null = null;
   const playAnim = (choice: { readonly key: string; readonly clip: string }, process: AttackPlayAnimProcess): MeleeAttackClipPlay => {
     const authoredAttackAnimRate = authoredAttackAnimationRateOfFamilyKey(options.animationRates, choice.key);
     lastPlayAnim = { clip: choice.clip, pacing: attackPlayAnimPacing(process, authoredAttackAnimRate, attackSpeedRate) };
@@ -157,9 +158,16 @@ export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions)
       });
       return { action, clipToPlay };
     },
-    stopNativeAction() { action = meleeAttackActionAfterNActionStop(); },
+    stopNativeAction() {
+      attackStopWaitRequest = meleeAttackStopWaitRequestOf(action, channelZeroClip, options.currentWaitAnimation) ?? attackStopWaitRequest;
+      action = meleeAttackActionAfterNActionStop();
+    },
+    noteChannelZeroClipStarted(clip) {
+      channelZeroClip = clip;
+      attackStopWaitRequest = meleeAttackStopWaitRequestAfterClipStart(attackStopWaitRequest, clip);
+    },
     runMagicCancel() { action = meleeAttackActionAfterMagicCancel(); },
     setServedAttackSpeedRate(served) { attackSpeedRate = requireServedPawnSpeedRate("attackSpeedRate", served); },
-    inspection: () => ({ attacks, last, lastPlayAnim, attackSpeedRate, action, namedGaps: namedGaps(), source: meleeAttackSelectionSource }),
+    inspection: () => ({ attacks, last, lastPlayAnim, attackSpeedRate, action, attackStopWaitRequest, namedGaps: namedGaps(), source: meleeAttackSelectionSource }),
   };
 }
