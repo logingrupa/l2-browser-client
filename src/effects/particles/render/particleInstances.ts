@@ -153,16 +153,16 @@ export function writeParticleInstances(emitter: EmitterSimulation, buffers: Part
 }
 
 export function attachParticleInstanceBuffers(mesh: Mesh, buffers: ParticleInstanceBuffers): void {
+  mesh.doNotSyncBoundingInfo = true;
+  mesh.alwaysSelectAsActiveMesh = true;
   mesh.thinInstanceSetBuffer("matrix", buffers.matrices, PARTICLE_MATRIX_STRIDE, false);
   mesh.thinInstanceSetBuffer(PARTICLE_INSTANCE_ATTRIBUTES.colour, buffers.colours, PARTICLE_VECTOR_STRIDE, false);
   mesh.thinInstanceSetBuffer(PARTICLE_INSTANCE_ATTRIBUTES.atlas, buffers.atlasRectangles, PARTICLE_VECTOR_STRIDE, false);
   mesh.thinInstanceSetBuffer(PARTICLE_INSTANCE_ATTRIBUTES.sprite, buffers.spriteShapes, PARTICLE_VECTOR_STRIDE, false);
-  mesh.doNotSyncBoundingInfo = true;
-  mesh.alwaysSelectAsActiveMesh = true;
   uploadParticleInstances(mesh, 0);
 }
 
-export function refreshedParticleMeshBox(mesh: Mesh): BoundingBox {
+export function refreshParticleMeshBounds(mesh: Mesh): BoundingBox {
   mesh.computeWorldMatrix(true);
   mesh.thinInstanceRefreshBoundingInfo(false);
   return mesh.getBoundingInfo().boundingBox;
@@ -174,4 +174,5 @@ export function uploadParticleInstances(mesh: Mesh, instanceCount: number): void
   if (instanceCount === 0) return;
   mesh.thinInstanceBufferUpdated("matrix");
   for (const attribute of particleInstanceAttributeNames) mesh.thinInstancePartialBufferUpdate(attribute, instanceCount, 0);
+  refreshParticleMeshBounds(mesh);
 }

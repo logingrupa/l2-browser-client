@@ -1,6 +1,7 @@
 import { baseRuntimeSettings, runtimeBoundaryMocks, servedCharacterZeroCatalogSelection, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
 import { sandboxTargetNpcUnservedGap } from "../../src/runtime/sandboxTargetNpc";
 import { sandboxWorldSourceGaps } from "../../src/runtime/sandboxWorldSourceGaps";
+import { emitterActorTranslucentSortKeySourceGap } from "../../src/runtime/transparentRenderingOrder";
 import { describe, expect, it, vi } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -164,8 +165,9 @@ describe("native slice runtime startup", () => {
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     const snapshot = window.__nativeSlice!.snapshot();
     expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "pawn-attachment-bone-unresolved",
-      "move-type-setup-writers-unverified", "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-camera-listener-not-modelled", "section-flames-no-tile-scoped-source"]);
-    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(true, null));
+      "move-type-setup-writers-unverified", "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-camera-listener-not-modelled", "section-flames-no-tile-scoped-source",
+      "emitter-actor-translucent-sort-key-unsourced"]);
+    expect(snapshot.worldSourceGaps).toEqual([...sandboxWorldSourceGaps(true, null), emitterActorTranslucentSortKeySourceGap]);
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-world-source-gaps")).toBe(true);
   });
 
@@ -173,7 +175,7 @@ describe("native slice runtime startup", () => {
     if (flameCase === "presented") presentationFixture();
     stops.push(await startRuntime({ ...baseRuntimeSettings, flamePreviewEnabled: flameCase !== "preview-off" }, new AbortController().signal));
     const snapshot = window.__nativeSlice!.snapshot();
-    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(false, null));
+    expect(snapshot.worldSourceGaps).toEqual([...sandboxWorldSourceGaps(false, null), emitterActorTranslucentSortKeySourceGap]);
     expect(snapshot.flameFailure).toBeNull();
   });
 });

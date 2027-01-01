@@ -102,7 +102,7 @@ Deterministic TypeScript port of UE2 emitter classes (`src/effects/particles/sim
 
 ### Clean-room rewrite of the overlap spans (2026-11-09)
 
-Uncleared overlap spans rewritten from UE2 sources (lock-equal Engine.dll `4dd2f63c...`, Core.dll `9462f87a...`, UELib decompiles of Engine.u `9b04ff5c...`): tick order and outcomes (`AEmitter::Tick`), Reset, warm-up, spawn loop (`SpawnParticles`), polar start, rotator axes and atlas blend byte (`FillVertexBuffer`) follow the client; an uncommitted old-against-new harness matched 600 random two-emitter actors of 220 steps bit for bit.
+Uncleared overlap spans rewritten from UE2 sources (lock-equal Engine.dll `4dd2f63c...`, Core.dll `9462f87a...`, UELib decompiles of Engine.u `9b04ff5c...`): tick order and outcomes (`AEmitter::Tick`), Reset, warm-up, spawn loop (`SpawnParticles`), polar start, rotator axes and atlas blend byte (`FillVertexBuffer`) follow the client.
 
 POL-04 corrections (simulator version 2): first-step draws, polar start via the Core.dll sine table, != 0 gates, atlas end of blend, float32 grouping, spawn refusal guards and sine table derivation follow the client, each a `corrected-interlude` row with addresses; traces, Power Strike hashes regenerated (`PARTICLE_GOLDEN_WRITE=1`).
 
@@ -110,7 +110,7 @@ POL-04 corrections (simulator version 2): first-step draws, polar start via the 
 
 Playback runs on the simulator and UE2 material library; closed-form timelines, per-slot pool, preview material removed (02-69 SUMMARY).
 
-- Vertex stage: `particleInstances.ts` writes each live slot as thin instance (matrix, colour, atlas cell, sprite half extent, roll) in browser axes via `sourcePositionToWorld`; meshes bake in GLB node transforms; sprites face the camera in the shader; buffers grow with columns.
+- Vertex stage: `particleInstances.ts` writes each live slot as thin instance (matrix, colour, atlas cell, sprite half extent, roll) in browser axes; meshes bake in GLB node transforms; sprites face the camera in the shader; buffers grow with columns; each upload refreshes bounds from the live instances (`doNotSyncBoundingInfo` set first; NaN before, `particleInstanceBounds`).
 - Fragment stage: `particleMaterialBinding.ts` builds material from `particleFragmentChain(DrawStyle)` with record ZTest, ZWrite, AlphaTest and RenderTwoSided, colour texel * particle colour, `metadata.nativeEmitterOrdinal` on every effect mesh, no `alphaIndex`. DrawStyle 3 draws ONE, ONE (`ALPHA_ONEONE`), 6 ONE, INVSRCCOLOR (`ALPHA_SCREENMODE`) per IMPORTA RM-2 D3DDrv pass setup; emitter field identities stay asserted, not derived (RM-8 open).
 - `loadEffectComponent.ts` loads one emitter's geometry and texture chain (AnimNext frames per library `selectTextureFrame`), a material and texture per mesh primitive. `emitterActorPlayback.ts` runs an emitter actor on `createEffectScheduler` for init, shot, component previews; AutoDestroy ends it; replacing, stopping or disposing drops the effect from the scheduler (02-REVIEW-FIX).
 - Natives: `emitterNatives.ts` applies AdjustparticleLife, SetSizeScale, SetDelayed, Kill, Trigger to a live emitter actor from a closed list, refusing others (T-02-69-02); only the playback hook `applyNative` imports it (02-84). After AdjustparticleLife lowers ForcedMaxParticles, update, live listing and dead rule use allocated slots (traces unchanged).

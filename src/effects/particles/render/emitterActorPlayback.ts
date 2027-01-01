@@ -13,7 +13,7 @@ import { createEmitterActorLivePose } from "../sim/emitterActorLivePose";
 import type { EmitterActorPose } from "../sim/particleState";
 import type { SourcePosition } from "../../../world/sourceFrame";
 import { createEmitterDrawFrames, emitterDrawFrame, placeActorLocationFrame } from "./emitterDrawFrames";
-import { refreshedParticleMeshBox, uploadParticleInstances } from "./particleInstances";
+import { refreshParticleMeshBounds, uploadParticleInstances } from "./particleInstances";
 
 export interface EmitterActorPlaybackSettings {
   readonly actorObject: string;
@@ -167,7 +167,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
       let minimum = new Vector3(Infinity, Infinity, Infinity), maximum = new Vector3(-Infinity, -Infinity, -Infinity), found = false;
       for (const mesh of components.flatMap(component => component.meshes)) {
         if (!mesh.isVisible) continue;
-        const box = refreshedParticleMeshBox(mesh);
+        const box = refreshParticleMeshBounds(mesh);
         minimum = Vector3.Minimize(minimum, box.minimumWorld); maximum = Vector3.Maximize(maximum, box.maximumWorld); found = true;
       }
       return found ? { minimum, maximum } : null;

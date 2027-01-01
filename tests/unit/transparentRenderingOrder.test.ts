@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import type { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import { RenderingManager } from "@babylonjs/core/Rendering/renderingManager";
-import { compareTransparentSubMeshes, installTransparentRenderingOrder } from "../../src/runtime/transparentRenderingOrder";
+import { compareTransparentSubMeshes, emitterActorTranslucentSortKeySourceGap, installTransparentRenderingOrder } from "../../src/runtime/transparentRenderingOrder";
 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
@@ -40,6 +40,12 @@ describe("transparent rendering order", () => {
     const plain = subMeshAt("plain", 5, 0);
     expect(compareTransparentSubMeshes(plain, first)).toBe(0);
     expect(compareTransparentSubMeshes(first, first)).toBe(0);
+  });
+
+  it("names the unsourced emitter actor sort key with the order the comparator draws in its place", () => {
+    expect(emitterActorTranslucentSortKeySourceGap.gap).toBe("emitter-actor-translucent-sort-key-unsourced");
+    for (const pin of ["adapter-dispatch 02-67", "camera distance to the centre of its live instance bounds, farther first", "exactly equal distance by the lower nativeEmitterOrdinal first",
+      "keeps a pair in place when either mesh has no ordinal"]) expect(emitterActorTranslucentSortKeySourceGap.reason).toContain(pin);
   });
 
   it("installs the one comparator on every rendering group once per scene and restores the default on release", () => {
