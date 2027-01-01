@@ -27,7 +27,6 @@ export interface PawnPlayOnceRequest {
   readonly updateType: PawnPlayOnceUpdateMovementAnimType;
 }
 
-export type OnChangeWaitTypeOutcome = "same-wait-type" | "handled";
 
 export const onChangeWaitTypeHandler = "OnChangeWaitType 0x1049bbc0";
 export const onDieHandler = "OnDie 0x10490b50";
@@ -62,7 +61,7 @@ export interface PawnWaitPose {
 
 export interface PawnWaitTypeAnimation {
   acceptsWaitTypeChange(change: PawnWaitType): boolean;
-  changeWaitType(change: PawnWaitType): OnChangeWaitTypeOutcome;
+  changeWaitType(change: PawnWaitType): void;
   die(): void;
   revive(): void;
   acceptMove(): void;
@@ -142,10 +141,9 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
   return {
     acceptsWaitTypeChange,
     changeWaitType(change) {
-      if (!acceptsWaitTypeChange(change)) return "same-wait-type";
+      if (!acceptsWaitTypeChange(change)) return;
       changeWaitTypeHandlers[change]();
       stopMovePending = true;
-      return "handled";
     },
     die() { dead = true; stopMovePending = true; queueTransition("die", "DeathAnimName", deathAnimationRate, deathFieldAtCurrentWaitType); },
     revive() { dead = false; queueTransition("revive", "DeathStandAnimName", options.poseTransitionRate()); },

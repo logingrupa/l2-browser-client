@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { idleMeleeAttackAction } from "../../src/animation/meleeAttackAction";
 import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
 import {
-  attackStopWaitTweenSeconds, meleeAttackStopRw12Answer, meleeAttackStopWaitRequestOf,
+  meleeAttackStopRw12Answer, meleeAttackStopWaitRequestOf,
 } from "../../src/animation/meleeAttackStopWaitRequest";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
+import { pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
@@ -47,7 +48,7 @@ function pawnPlayingItsAttackClip(weaponType: number): AttackingPawn {
 
 function waitRequestOf(attackClip: string, key: string, clip: string) {
   return { stoppedAttackClip: attackClip, wait: { status: "play", key, clip }, rate: { status: "served", rate: servedMoveMultiplier },
-    tweenSeconds: attackStopWaitTweenSeconds, loop: true, replacedBy: null };
+    tweenSeconds: pawnStateChangeTweenSeconds, loop: true, replacedBy: null };
 }
 
 function followedServerInputs({ locomotion, melee }: AttackingPawn) {
@@ -67,7 +68,7 @@ describe("AttackStop wait request at NActionStop (RW-12 q2)", () => {
     pawn.melee.noteChannelZeroClipStarted(powerStrikeClipOfRw12Capture);
     pawn.melee.noteChannelZeroClipStarted("Wait_Hand_MFighter");
     expect(pawn.melee.inspection().attackStopWaitRequest?.replacedBy).toBe(powerStrikeClipOfRw12Capture);
-    expect(attackStopWaitTweenSeconds).toBe(Math.fround(0.1));
+    expect(pawnStateChangeTweenSeconds).toBe(Math.fround(0.1));
     for (const pin of ["0x1062f880", "0x1062f921", "0x1089df54", "+0x6b4", "manifest 7699f5d8", "q2.json 3be5f877", "events.json 01e78a49"]) {
       expect(meleeAttackStopRw12Answer).toContain(pin);
     }

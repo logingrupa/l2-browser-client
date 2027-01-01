@@ -33,6 +33,18 @@ describe("skill sound stages", () => {
     expect(sounds.inspection()).toMatchObject({ casts: 2, superseded: 1, lastCast: { cast: 2, skill: "3:2", status: "ready", firedStages: [1] } });
   });
 
+  it("keeps sounding the running cast through a packet that keeps it (type 0, negative hit time, no row, dead caster), as the animation and effects keep it (RW12-1)", async () => {
+    const keptPacket = { ...powerStrikeCast, level: 2 };
+    const { sounds, voices, cast, stage } = wireSounds({ packetKeepsRunningCast: event => event === keptPacket });
+    cast();
+    await settle();
+    stage(initTransition);
+    cast(keptPacket);
+    stage(shotTransition);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
+    expect(sounds.inspection()).toMatchObject({ casts: 1, superseded: 0, lastCast: { cast: 1, skill: "3:1", firedStages: [1, 2] } });
+  });
+
   it("follows the caster with each voice, then keeps the last position and the last linear term once the caster is gone", async () => {
     const { sounds, voices, state, cast, stage } = wireSounds();
     cast();

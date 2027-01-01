@@ -273,6 +273,20 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(channelReleases.mock.calls).toEqual([[localPlayerId]]);
   });
 
+  it("keeps the running cast's inspection through a packet that keeps the cast and still announces that packet's refusal (RW12-1)", async () => {
+    const { wiring, emit, runFor } = wireIceBolt();
+    const unavailable: string[] = [];
+    wiring.subscribeStages(notice => { if ("stagesUnavailable" in notice) unavailable.push(notice.stagesUnavailable); });
+    emit(iceBoltCast);
+    await settle();
+    runFor(2.1);
+    emit({ ...iceBoltCast, skillId: potionStyleSkillId } as WorldEvent);
+    await settle();
+    expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1, skill: "1184:1", schedule: { status: "scheduled" } });
+    expect(unavailable).toHaveLength(1);
+    expect(unavailable[0]).toMatch(/^skill-cast-init-refused:cast-style-0:/);
+  });
+
   it("ignores every packet for a dead caster, with no stop, no prime and no cast, as OnReceiveMagicSkillUse returns first (RW12-1)", async () => {
     const { wiring, emit, runFor, plays, meleeAttackStops, moveStops, killCaster } = wireIceBolt();
     const unavailable: string[] = [];

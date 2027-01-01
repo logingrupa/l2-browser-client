@@ -72,7 +72,7 @@ export function wireSounds(patch: Partial<SkillSoundStagesContext> = {}) {
   const loadRowBundle = vi.fn((_entityCatalogKey: string) => Promise.resolve<SpawnedActorSoundsOutcome>({ bundle: servedPowerStrikeRowBundle(), reason: null }));
   const sounds = wireSkillSoundStages({
     adapter: { subscribe: listener => { castListeners.push(listener); return () => { castListeners.splice(castListeners.indexOf(listener), 1); }; } },
-    casterId: localPlayerId,
+    casterId: localPlayerId, packetKeepsRunningCast: () => false,
     stageTransitions: { subscribeStages: listener => { stageListeners.push(listener); return () => { stageListeners.splice(stageListeners.indexOf(listener), 1); }; } },
     rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
     loadRowBundle, mixer, casterLocation: () => state.caster, initEffectActorFollower: () => () => state.initEffectActor,

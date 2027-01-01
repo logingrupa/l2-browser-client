@@ -1,6 +1,6 @@
 import type { PawnLocomotionAnimationChoice } from "../assets/native/pawnLocomotionAnimationSelection";
 import type { MeleeAttackActionState } from "./meleeAttackAction";
-import type { PawnAnimationRate } from "./pawnMovementAnimationRates";
+import { pawnStateChangeTweenSeconds, type PawnAnimationRate } from "./pawnMovementAnimationRates";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 
 export const meleeAttackStopRw12Answer = "rea-deliveries/20261231-cast-attack-stop-rw12 (manifest 7699f5d8, Engine.dll 4dd2f63c) q2.json 3be5f877 claim RW12-2: "
@@ -11,8 +11,6 @@ export const meleeAttackStopRw12Answer = "rea-deliveries/20261231-cast-attack-st
   + "the request and the clip that replaced it without playing it; it leaves the arrow item +0x668 alone and holds no projectile in the hand to destroy. "
   + "SS-2 q1 (rea-in 20261204-skill-attack-drop-ss2 q1.json cea2cd37, NActionStop at 0x1049c848) agrees: "
   + `${liveOfflineViewerCaptures} channel 0 read AtkWait_1HS_MFighter when the handler returned and SpAtk01_1HS_MFighter on the next tick (ss2-q1 67d8602d).`;
-
-export const attackStopWaitTweenSeconds = Math.fround(0.1);
 
 export interface PawnCurrentWaitAnimation {
   readonly choice: PawnLocomotionAnimationChoice;
@@ -33,7 +31,7 @@ export function meleeAttackStopWaitRequestOf(action: MeleeAttackActionState, cha
   if (action.process !== "SwordAttackProcess" && action.process !== "BowAttackProcess") return null;
   if (!("clip" in action) || action.clip !== channelZeroClip) return null;
   const { choice, rate } = currentWaitAnimation();
-  return { stoppedAttackClip: action.clip, wait: choice, rate, tweenSeconds: attackStopWaitTweenSeconds, loop: true, replacedBy: null };
+  return { stoppedAttackClip: action.clip, wait: choice, rate, tweenSeconds: pawnStateChangeTweenSeconds, loop: true, replacedBy: null };
 }
 
 export function meleeAttackStopWaitRequestAfterClipStart(request: MeleeAttackStopWaitRequest | null, clip: string): MeleeAttackStopWaitRequest | null {

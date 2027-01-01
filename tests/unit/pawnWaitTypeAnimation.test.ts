@@ -281,8 +281,8 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
   it("answers the same wait type check of OnChangeWaitType 0x1049bbc0, which runs before StopMove and NActionStop", () => {
     const locomotion = locomotionWith();
     const changes: readonly PawnWaitType[] = ["stand", "sit", "sit", "fake-death", "fake-death", "stand", "fake-death-end", "fake-death-end"];
-    expect(changes.map(change => locomotion.changeWaitType(change))).toEqual(["same-wait-type", "handled", "same-wait-type",
-      "handled", "same-wait-type", "handled", "handled", "handled"]);
+    expect(changes.map(change => { const accepted = locomotion.acceptsWaitTypeChange(change); locomotion.changeWaitType(change); return accepted; }))
+      .toEqual([false, true, false, true, false, true, true, true]);
     expect(locomotion.inspection().waitPose).toMatchObject({ waitType: 1, lastTrigger: "fake-death-end" });
     expect(gapNames(locomotion)).toEqual(expect.arrayContaining(["pawn-die-abnormal-appendix-and-wyvern-unported",
       "local-player-stop-move-extras-unported", "pawn-nactionstop-skill-cast-unported", "remote-pawn-wait-type-location-snap-unported"]));

@@ -17,6 +17,8 @@ export const magicStopBodyGaps = [
   "skill-cast-magic-stop-body-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0",
 ] as const;
 
+export const skillCastPacketKeptRunningCastReason = "skill-cast-packet-kept-running-cast:no-NActionStop:RW-12.1";
+
 export const skillCastCasterDeadRefusal = "skill-cast-caster-dead:OnReceiveMagicSkillUse-returns-first:RW-12.1";
 
 export const skillCastNativeActionStopGaps = [

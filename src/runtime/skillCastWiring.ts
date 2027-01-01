@@ -35,6 +35,7 @@ export interface SkillCastWiringContext {
     | "advance"> | null;
   readonly presentationFailure: string | null;
   readonly sound: SkillCastSoundSources;
+  readonly packetKeepsRunningCast: SkillSoundStagesContext["packetKeepsRunningCast"];
 }
 
 export interface SkillCastWiring {
@@ -78,7 +79,8 @@ export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring 
   const presentations = presentSkillCasts(context.adapter, presentation, presentationFailure);
   const unfollowAnimationCasts = animation.followSkillCasts(context.adapter);
   const unsubscribeEffectStages = presentation === null ? () => undefined : animation.subscribeStages(notice => presentation.observeStage(notice));
-  const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, stageTransitions: animation,
+  const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, packetKeepsRunningCast: context.packetKeepsRunningCast,
+    stageTransitions: animation,
     initEffectActorFollower: event => {
       if (presentation !== null) return presentation.initEffectActorFollower(event);
       const unavailable = failedSkillEffectActorSpawn(presentationFailure ?? skillCastPresentationMissingReason);
