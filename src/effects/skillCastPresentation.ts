@@ -180,6 +180,7 @@ function notDrawnOf(bundle: EffectBundle, placements: StagePlacements): SkillCas
 export function createSkillCastPresentation(context: SkillCastPresentationContext): SkillCastPresentation {
   const { scene, catalogIndex, castSkillIndex, signal } = context;
   const presentationsByCaster = new Map<string, CasterPresentation>();
+  const presentationsAwaitingTheirEnd = new Set<CasterPresentation>();
   const liveActors = new Set<SkillDispatchEffectActor>();
   const dispatchSources: SkillDispatchEffectSources = { ...context.dispatch, adopt: actor => { if (actor.alive) liveActors.add(actor); } };
   const effectResources = createEffectResourceCache();
@@ -190,19 +191,35 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
   let disposed = false, dispatchCasts = 0, latestDispatch: SkillDispatchEffectCast | null = null;
   let latestPreloadKey: string | null = null, preloadedManifestSha256: string | null = null;
 
+  const releasePresentation = (presentation: CasterPresentation, release: SkillDispatchEffectCastRelease) => {
+    presentationsAwaitingTheirEnd.delete(presentation);
+    presentation.dispatch.release(release);
+    presentation.controller.abort();
+  };
+
   const releaseCaster = (casterId: string, release: SkillDispatchEffectCastRelease) => {
     const presentation = presentationsByCaster.get(casterId);
     if (!presentation) return;
     presentationsByCaster.delete(casterId);
-    presentation.dispatch.release(release);
-    presentation.controller.abort();
+    releasePresentation(presentation, release);
   };
+
+  const supersedeCaster = (casterId: string) => {
+    const presentation = presentationsByCaster.get(casterId);
+    if (!presentation) return;
+    presentationsByCaster.delete(casterId);
+    if (presentation.dispatch.ended) releasePresentation(presentation, "superseded");
+    else presentationsAwaitingTheirEnd.add(presentation);
+  };
+
+  const livePresentations = () => [...presentationsByCaster.values(), ...presentationsAwaitingTheirEnd];
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     signal.removeEventListener("abort", dispose);
     for (const casterId of [...presentationsByCaster.keys()]) releaseCaster(casterId, "released");
+    for (const presentation of [...presentationsAwaitingTheirEnd]) releasePresentation(presentation, "released");
     for (const actor of [...liveActors].reverse()) actor.destroy("presentation-released");
     liveActors.clear();
     preloadLifetime.abort();
@@ -223,7 +240,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     const previous = preloadedManifestSha256;
     preloadedManifestSha256 = bundle.manifestSha256;
     if (previous === null || previous === bundle.manifestSha256) return;
-    if ([...presentationsByCaster.values()].some(presentation => presentation.bundleManifestSha256 === previous)) return;
+    if (livePresentations().some(presentation => presentation.bundleManifestSha256 === previous)) return;
     preparedPlaybacks.releaseBundlePlaybacks(previous);
   };
 
@@ -260,7 +277,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       }
       const record = lookupCastSkill(castSkillIndex, event.skillId, event.level);
       if (!record) throw new Error(`Skill cast presentation: ${key} is converted in the catalog index but has no effect component record.`);
-      releaseCaster(event.casterId, "superseded");
+      supersedeCaster(event.casterId);
       const dispatch = startSkillDispatchEffectCast({ cast: ++dispatchCasts, casterId: event.casterId, targetId: event.targetId ?? null,
         skill: `${event.skillId}:${event.level}` }, dispatchSources);
       latestDispatch = dispatch;
@@ -287,8 +304,10 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     },
     observeStage(notice) {
       if (disposed || "stagesUnavailable" in notice) return;
-      const presentation = presentationsByCaster.get(notice.event.casterId);
-      if (presentation?.event === notice.event) presentation.dispatch.observe(notice.transition);
+      const presentation = livePresentations().find(live => live.event === notice.event);
+      if (presentation === undefined) return;
+      presentation.dispatch.observe(notice.transition);
+      if (presentationsAwaitingTheirEnd.has(presentation) && presentation.dispatch.ended) releasePresentation(presentation, "superseded");
     },
     initEffectActorFollower(event) {
       const presentation = presentationsByCaster.get(event.casterId);
@@ -305,7 +324,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       bundlePreloadFailures: [...bundlePreloadFailures.values()], lastCast: latestDispatch?.inspection() ?? null }),
     advance(elapsedSeconds) {
       if (disposed) return;
-      for (const presentation of presentationsByCaster.values()) presentation.dispatch.update(elapsedSeconds);
+      for (const presentation of livePresentations()) presentation.dispatch.update(elapsedSeconds);
       for (const actor of [...liveActors]) {
         actor.update(elapsedSeconds);
         if (!actor.alive) liveActors.delete(actor);

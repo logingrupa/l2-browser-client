@@ -57,6 +57,7 @@ export interface SkillDispatchEffectCastInspection {
 export type SkillDispatchEffectCastRelease = "superseded" | "released";
 
 export interface SkillDispatchEffectCast {
+  readonly ended: boolean;
   observe(transition: SkillCastStageTransition): void;
   placementsReady(placements: readonly SkillDispatchActorPlacement[], locatePlacements: readonly LocateEffectPlacement[], loadPlayback: SkillDispatchPlaybackLoader): void;
   update(elapsedSeconds: number): void;
@@ -77,7 +78,6 @@ type FiredStage =
 type EndedTransition = Extract<SkillCastStageTransition, { kind: "ended" }>;
 
 export const skillEffectActorAnimByOwnerUnportedGap = "skill-effect-actor-anim-by-owner-unported:Actor.bAnimByOwner+0x2e4&0x8000";
-const supersedingCastMagicStopUnportedGap = "skill-effect-superseding-cast-magic-stop-unported:OnReceiveMagicSkillUse-0x1049c848-NActionStop-MagicStop-0x10512160";
 const finalizeClearPending = 2;
 const finalizeCleanupSupersededGap = `skill-effect-finalize-cleanup-superseded-unapplied:${supersededFinalizeDestroyCleanup}`;
 const normalCastEndCleanupUnpublishedGap = "skill-effect-normal-cast-end-cleanup-unpublished";
@@ -222,6 +222,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     return null;
   };
   return {
+    get ended() { return fired.some(stage => stage.kind === "normal-end" || stage.kind === "magic-stop" || stage.kind === "magic-cancel"); },
     observe(transition) {
       if (released !== null) return;
       const stage = firedStageOf(transition);
@@ -259,6 +260,6 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     },
     inspection: () => ({ cast: identity.cast, skill: identity.skill, status: released ?? (placements === null ? "loading" : "placed"),
       actors: spawned.map(actor => actor.inspection()), unplaced: [...unplaced], effectActorReferences: effectActorReferences.map(actor => actor.actorObject),
-      gaps: [supersedingCastMagicStopUnportedGap, skillEffectActorAnimByOwnerUnportedGap, ...gaps] }),
+      gaps: [skillEffectActorAnimByOwnerUnportedGap, ...gaps] }),
   };
 }

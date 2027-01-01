@@ -3,7 +3,7 @@ import type { ActorClipListing, ActorClipPlayRequest } from "../../src/animation
 import type { NativeClipClockStepper } from "./support/nativeActorClockFixture";
 import { castClipClockStepperOfPlay } from "./support/castClipClock";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
-import { magicStopWaitPoseBlendUnmeasuredGap } from "../../src/animation/skillCastNativeActionStopGaps";
+import { magicStopWaitPoseBlendUnmeasuredGap, supersedingCastRw12Answer, supersedingTypeZeroTransientCaseUnportedGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import {
@@ -46,6 +46,9 @@ function iceBoltCasterServing(flyingTime: Readonly<Record<string, unknown>>): FT
     skillId: iceBoltSkillId, level: 1, reference: servedIceBoltRow.description, flyingTime })] };
 }
 
+const potionStyleSkillId = 2036;
+const skillWithoutRowId = 99999;
+
 function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: string | null = null, caster: FTokenCaster = fTokenCasterWithoutAgent) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   let casterClip: NativeClipClockStepper | null = null, clipRate = 1;
@@ -59,7 +62,8 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     casterPackage: packageWithAnimationFamilies({ ...animationFamiliesDocument(servedMMagicCastReferences), section: "MMagic", weaponTypes: servedMMagicWeaponTypes }),
     casterEquipment: () => undefined,
     tables: { animationTokenOfSkill: skillId => Promise.resolve({ status: "resolved", token: skillId === iceBoltSkillId ? servedIceBoltToken : "D" }),
-      magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: servedIceBoltMagicType }),
+      magicTypeOfSkill: skillId => Promise.resolve(skillId === skillWithoutRowId ? { status: "unresolved", reason: "skillgrp-row-absent" }
+        : { status: "resolved", magicType: skillId === potionStyleSkillId ? 0 : servedIceBoltMagicType }),
       hitOffsetAgentOfSkill: servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "resolved", description: caster.description }),
         readCastSkillIndex(caster.effectComponentRecords)),
       handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
@@ -149,32 +153,51 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
       { clip: "CastEnd_MMagic" }, { clip: "MagicThrow_MMagic" }] });
   });
 
-  it("drops a superseded cast so its later slices never play, finishes its looped CastEnd and runs only the latest cast slices", async () => {
+  it(`stops a running cast with the native action stop once the next packet is accepted, so its later slices never play and only the latest cast runs (${supersedingCastRw12Answer})`, async () => {
     const { wiring, emit, runFor, plays } = wireIceBolt();
+    const endedReasons: string[] = [];
+    wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason); });
     emit(iceBoltCast);
     await settle();
     runFor(2.1);
     expect(plays().map(played => played.clip)).toEqual(["CastMid_MMagic", "CastEnd_MMagic"]);
     emit({ ...iceBoltCast, level: 2 } as WorldEvent);
-    runFor(1);
-    expect(plays().map(played => played.clip)).toEqual(["CastMid_MMagic", "CastEnd_MMagic", "CastEnd_MMagic"]);
-    expect(plays()[2]).toEqual(castEndFinishedOnce);
     await settle();
+    expect(endedReasons).toEqual(["native-action-stop"]);
     runFor(5);
-    expect(plays().map(played => played.clip)).toEqual(["CastMid_MMagic", "CastEnd_MMagic", "CastEnd_MMagic", "CastMid_MMagic", "CastEnd_MMagic", "MagicThrow_MMagic"]);
+    expect(plays().map(played => played.clip)).toEqual(["CastMid_MMagic", "CastEnd_MMagic", "CastMid_MMagic", "CastEnd_MMagic", "MagicThrow_MMagic"]);
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 2, skill: "1184:2" });
   });
 
-  it("finishes the looped CastEnd into the wait clip when a cast that does not play supersedes it", async () => {
+  it("leaves the running cast for a packet with a negative hit time or no skill row, and names the unported type 0 stop instead of stopping (RW12-1)", async () => {
+    const { wiring, emit, runFor } = wireIceBolt();
+    const endedReasons: string[] = [];
+    wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason); });
+    emit(iceBoltCast);
+    await settle();
+    runFor(2.1);
+    emit({ ...iceBoltCast, level: 2, hitTimeMilliseconds: -1 } as WorldEvent);
+    await settle();
+    emit({ ...iceBoltCast, skillId: skillWithoutRowId } as WorldEvent);
+    await settle();
+    emit({ ...iceBoltCast, skillId: potionStyleSkillId } as WorldEvent);
+    await settle();
+    expect(endedReasons).toEqual([]);
+    expect(wiring.inspection().supersedingGaps).toEqual([supersedingTypeZeroTransientCaseUnportedGap]);
+  });
+
+  it("stops the running cast for an accepted packet whose own slices this port does not play, since NActionStop comes before the selection", async () => {
     const { wiring, emit, runFor, plays } = wireIceBolt();
+    const endedReasons: string[] = [];
+    wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason); });
     emit(iceBoltCast);
     await settle();
     runFor(2.1);
     emit(undecodedTokenCast);
     await settle();
     runFor(5);
-    expect(plays()).toHaveLength(3);
-    expect(plays()[2]).toEqual(castEndFinishedOnce);
+    expect(endedReasons).toEqual(["native-action-stop"]);
+    expect(plays()).toHaveLength(2);
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1, token: "D", selection: { status: "gap", reason: "skill-anim-token-undecoded:D" } });
   });
 
@@ -186,17 +209,17 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     emit({ ...iceBoltCast, level: 2 } as WorldEvent);
     await settle();
     expect(plays()).toEqual([{ clip: "CastMid_MMagic", rate: 1, tweenSeconds: Math.fround(.2), loop: false },
-      { clip: "CastEnd_MMagic", rate: 1, tweenSeconds: 0, loop: true }, castEndFinishedOnce]);
+      { clip: "CastEnd_MMagic", rate: 1, tweenSeconds: 0, loop: true }]);
     const castSupersededBeforeItsFirstTick = wiring.inspection().schedule;
     if (castSupersededBeforeItsFirstTick?.status !== "scheduled") throw new Error("The level 2 Ice Bolt cast was not scheduled.");
     expect(castSupersededBeforeItsFirstTick.slices.some(slice => slice.loop && slice.clip === "CastEnd_MMagic")).toBe(true);
     emit({ ...iceBoltCast, level: 3 } as WorldEvent);
-    expect(plays()).toHaveLength(3);
-    expect(castSupersededBeforeItsFirstTick.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
-      .toEqual(["init", "superseded"]);
     await settle();
+    expect(plays()).toHaveLength(2);
+    expect(castSupersededBeforeItsFirstTick.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
+      .toEqual(["init", "native-action-stop"]);
     runFor(frameSeconds);
-    expect(plays().slice(3).map(played => played.clip)).toEqual(["CastMid_MMagic"]);
+    expect(plays().slice(2).map(played => played.clip)).toEqual(["CastMid_MMagic"]);
     expect(wiring.inspection()).toMatchObject({ casts: 3, played: 3, skill: "1184:3" });
   });
 

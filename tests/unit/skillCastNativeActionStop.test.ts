@@ -99,7 +99,8 @@ describe("skill cast native action stop", () => {
 
   it("names the stop callers, the dropped loading selection and the shared MagicStop body parts it does not port on every scheduled cast, and retires the settled RW-6 gaps", async () => {
     const { wiring } = await runningPowerStrike();
-    expect(skillCastNativeActionStopGaps).toEqual(["skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
+    expect(skillCastNativeActionStopGaps).toEqual(["skill-cast-packet-prime-action-end-before-row-read:type-0-or-rowless-packet-primes:RW-12.1",
+      "skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
       "skill-cast-native-action-stop-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-NActionStop",
       "skill-cast-native-action-stop-skill-input-wait-unmodelled:NACT_SKILLINPUTWAIT-6-returns-at-once",
       "skill-cast-magic-skill-launched-unmodelled:dead-caster-returns-0-at-0x104925b0-and-0x1049c410"]);

@@ -10,6 +10,7 @@ import {
   servedPowerStrikeManifest, shotActorObject, sixtyHertzFrameSeconds, skillEffectActorRootOf, withDispatchObservations, withInitPlacement,
 } from "./support/powerStrikeDispatchPresentationHarness";
 import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast } from "./support/skillSoundStagesHarness";
+import { supersedingCastRw12Answer } from "../../src/animation/skillCastNativeActionStopGaps";
 
 const normalCastEndReleasesReferences = "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy";
 const finalizeDropsReferenceCleanup = "drop-reference-init-ends-by-own-lifespan";
@@ -182,7 +183,6 @@ describe("skill cast dispatch effects", () => {
     await presentation.present({ ...powerStrikeCast });
     expect(destroyed).toEqual([]);
     expect(presentation.effectsInspection().liveActors).toBe(2);
-    expect(lastCast().gaps).toContain("skill-effect-superseding-cast-magic-stop-unported:OnReceiveMagicSkillUse-0x1049c848-NActionStop-MagicStop-0x10512160");
     advanceFrames(64);
     expect(destroyed).not.toContain(initActorObject);
     advanceFrames(1);
@@ -228,6 +228,28 @@ describe("skill cast dispatch effects", () => {
     expect(presentation.effectsInspection()).toMatchObject({ liveActors: 0, lastCast: { status: "released" } });
   });
 
+  it(`destroys a superseded cast's referenced actors at its native action stop before Finalize, and none after Finalize released them (${supersedingCastRw12Answer}, cases a and b)`, async () => {
+    const nativeActionStop = { kind: "ended", atSeconds: .2, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" } as const;
+    const beforeFinalize = presentedPowerStrike();
+    await beforeFinalize.presentation.present(powerStrikeCast);
+    beforeFinalize.stage(initTransition);
+    await flushLoads();
+    await beforeFinalize.presentation.present({ ...powerStrikeCast });
+    expect(beforeFinalize.presentation.effectsInspection().liveActors).toBe(1);
+    beforeFinalize.stage(nativeActionStop, powerStrikeCast);
+    beforeFinalize.presentation.advance(1 / 60);
+    expect(beforeFinalize.presentation.effectsInspection().liveActors).toBe(0);
+    const afterFinalize = presentedPowerStrike(withInitPlacement(placement => { placement.cleanupOnFinalize = finalizeDropsReferenceCleanup; }));
+    await afterFinalize.presentation.present(powerStrikeCast);
+    afterFinalize.stage(initTransition);
+    afterFinalize.stage(shotTransition);
+    await flushLoads();
+    await afterFinalize.presentation.present({ ...powerStrikeCast });
+    afterFinalize.stage(nativeActionStop, powerStrikeCast);
+    afterFinalize.presentation.advance(1 / 60);
+    expect(afterFinalize.presentation.effectsInspection().liveActors).toBe(2);
+  });
+
   it("releases the actors of a superseded cast that still play by their own LifeSpan when the presentation is disposed", async () => {
     const { scene, presentation, stage } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
@@ -255,12 +277,17 @@ describe("skill cast dispatch effects", () => {
     expect(actorOf(initActorObject)).toMatchObject({ status: "destroyed", end: "presentation-released" });
   });
 
-  it("spawns nothing for a superseded cast's late stage or for an untargeted cast whose stages never start", async () => {
+  it("keeps a superseded cast's dispatch until its native action stop destroys what it spawned, and spawns nothing for an untargeted cast whose stages never start", async () => {
     const { presentation, stage } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
     const newer = { ...powerStrikeCast };
     await presentation.present(newer);
     stage(initTransition, powerStrikeCast);
+    await flushLoads();
+    expect(presentation.effectsInspection().liveActors).toBe(1);
+    stage({ kind: "ended", atSeconds: .5, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" }, powerStrikeCast);
+    presentation.advance(1 / 60);
+    expect(presentation.effectsInspection().liveActors).toBe(0);
     await presentation.present(untargetedPowerStrikeCast);
     presentation.observeStage({ event: untargetedPowerStrikeCast, stagesUnavailable: "skill-cast-init-refused:untargeted" });
     await flushLoads();

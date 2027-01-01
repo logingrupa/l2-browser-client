@@ -1,5 +1,11 @@
 export const loadingSelectionDroppedAtNativeActionStopGap = "skill-cast-native-action-stop-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-NActionStop";
 
+export const supersedingTypeZeroTransientCaseUnportedGap = "skill-cast-superseding-type-0-stop-unported:NActionStop-only-when-SpawnNTransientEffect-returns-0:RW-12.1";
+
+export const supersedingCastRw12Answer = "rea-deliveries/20261231-cast-attack-stop-rw12 (manifest 7699f5d8) q1.json 3a46e971 claim RW12-1: OnReceiveMagicSkillUse "
+  + "0x1049c4a0 calls StopMove and NActionStop 0x1049c848 for every accepted packet of a type other than 0, before SetMagicInfo, with no test of the "
+  + "running action or skill; it returns first for a dead caster, a negative hit time or a missing skill row";
+
 export const loadingSelectionDroppedAtMagicCancelGap = "skill-cast-magic-cancel-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-MagicCancel";
 
 export const magicStopWaitPoseBlendUnmeasuredGap = "skill-cast-native-action-stop-wait-pose-blend-unmeasured:MagicStop-wait-tween-0-before-Death-or-Sit:RW-6.2";
@@ -11,7 +17,10 @@ export const magicStopBodyGaps = [
   "skill-cast-magic-stop-body-extras-unported:pawn-lights-type-2,SpelledNEffect,User+0x1e0",
 ] as const;
 
+export const packetPrimeActionEndBeforeRowReadGap = "skill-cast-packet-prime-action-end-before-row-read:type-0-or-rowless-packet-primes:RW-12.1";
+
 export const skillCastNativeActionStopGaps = [
+  packetPrimeActionEndBeforeRowReadGap,
   "skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
   loadingSelectionDroppedAtNativeActionStopGap,
   "skill-cast-native-action-stop-skill-input-wait-unmodelled:NACT_SKILLINPUTWAIT-6-returns-at-once",

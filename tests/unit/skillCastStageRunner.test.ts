@@ -251,15 +251,13 @@ describe("skill cast stage runner of one slice", () => {
     runner.observe(null, .5);
     expect(runner.stop("native-action-stop")).toEqual({ kind: "ended", atSeconds: .5, reason: "native-action-stop",
       effectEntries: "destroyed-by-magic-stop" });
-    expect(runner.stop("superseded")).toBeNull();
+    expect(runner.stop("magic-cancel")).toBeNull();
     expect(runner.castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
     const shot = schedule.slices[0]!.attackShots[0]!;
     const shotFiredAfterTheStop = nativeActorClockOf("SpAtk01_1HS_MFighter", shot.clipSeconds, 47 / 30, "once",
       [firedNotifyOf("SpAtk01_1HS_MFighter", shot.eventOrdinal, shot.clipSeconds)]);
     expect(runner.observe(shotFiredAfterTheStop, 1)).toEqual([]);
     expect(kindsOf(runner.transitions)).toEqual(["init", "slice:SpAtk01_1HS_MFighter", "ended"]);
-    const superseded = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
-    expect(superseded.stop("superseded")).toEqual({ kind: "ended", atSeconds: 0, reason: "superseded", effectEntries: "superseding-cast-magic-stop-unported" });
   });
 });
 

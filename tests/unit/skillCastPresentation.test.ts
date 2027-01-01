@@ -129,13 +129,12 @@ describe("skill cast presentation", () => {
     expect(lastCast().effectActorReferences).toEqual([actorObject]);
   });
 
-  it("destroys the referenced EffectActor at a native action stop as MagicStop 0x10512384 does, and leaves a superseded end to the next cast", async () => {
+  it("destroys the referenced EffectActor at a native action stop as MagicStop 0x10512384 does", async () => {
     const { presentation, lastCast } = presentedSkill(7, 2, [casterStage(actorObject)]);
     const cast = castOf(7, 2);
     await presentation.present(cast);
     presentation.observeStage({ event: cast, transition: initTransition });
     await flushLoads();
-    presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .5, reason: "superseded", effectEntries: "superseding-cast-magic-stop-unported" } });
     const gapsBeforeStop = lastCast().gaps;
     expect(lastCast()).toMatchObject({ actors: [{ actorObject, status: "playing" }], effectActorReferences: [actorObject] });
     presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .5, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" } });
@@ -259,13 +258,12 @@ describe("skill cast presentation", () => {
     expect(lastCast().actors).toMatchObject([{ actorObject, stage: "init", status: "playing" }]);
   });
 
-  it("ignores the stages of a superseded cast and destroys every spawned actor when the presentation is disposed", async () => {
+  it("keeps the actors of a superseded cast that no stop reached and destroys every spawned actor when the presentation is disposed", async () => {
     const { presentation, lastCast, playbackRootsInScene } = presentedSkill(11, 1, [casterStage(actorObject)]);
     const first = castOf(11, 1), second = castOf(11, 1);
     await presentation.present(first);
     presentation.observeStage({ event: first, transition: initTransition });
     await presentation.present(second);
-    presentation.observeStage({ event: first, transition: initTransition });
     expect(lastCast().actors).toEqual([]);
     presentation.observeStage({ event: second, transition: initTransition });
     await flushLoads();
