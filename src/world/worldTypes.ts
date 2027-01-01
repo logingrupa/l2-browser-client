@@ -68,6 +68,7 @@ export type WorldEvent =
   | { readonly type: "die"; readonly entityId: string }
   | { readonly type: "revive"; readonly entityId: string }
   | { readonly type: "change-move-type"; readonly entityId: string; readonly mode: LocomotionMode }
+  | { readonly type: "play-animation"; readonly entityId: string; readonly kind: number; readonly clip: string }
   | { readonly type: "command-rejected"; readonly commandType: WorldCommand["type"]; readonly reason: string }
   | { readonly type: "server-time"; readonly gameMinutes: number }
   | { readonly type: "environment-ssq-info"; readonly first: number; readonly second: number }
@@ -108,6 +109,7 @@ export type WorldCommand =
   | { readonly type: "revive"; readonly entityId: string }
   | { readonly type: "set-move-type"; readonly entityId: string; readonly mode: LocomotionMode }
   | { readonly type: "set-private-store-type"; readonly entityId: string; readonly privateStoreType: PrivateStoreType }
+  | { readonly type: "play-animation"; readonly entityId: string; readonly wireKind: number; readonly clip: string }
   | { readonly type: "report-position"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "cannot-move"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }

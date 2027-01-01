@@ -11,6 +11,7 @@ type SetWaitTypeCommand = Extract<WorldCommand, { readonly type: "set-wait-type"
 type LifeStateCommand = Extract<WorldCommand, { readonly type: "die" | "revive" }>;
 type SetPrivateStoreTypeCommand = Extract<WorldCommand, { readonly type: "set-private-store-type" }>;
 type PositionedCommand = Extract<WorldCommand, { readonly type: "report-position" | "cannot-move" | "teleport-local" }>;
+type PlayAnimationCommand = Extract<WorldCommand, { readonly type: "play-animation" }>;
 
 export const reportedPositionNotFiniteReason = "reported-position-not-finite";
 export const reportedHeadingNotIntegerReason = "reported-heading-not-integer";
@@ -210,6 +211,33 @@ export function waitTypeChangeEvent(entities: ReadonlyMap<string, WorldEntity>, 
   const entity = entities.get(command.entityId);
   if (!entity) return commandRejectedEvent(command.type, waitTypeEntityUnknownReason);
   return { type: "change-wait-type", entityId: entity.id, waitType: command.waitType, position: worldPositionToSource(entity.position) };
+}
+
+export const playAnimationEntityUnknownReason = "play-animation-entity-unknown";
+export const playAnimationWireKindNotInt32Reason = "play-animation-wire-kind-not-int32";
+export const playAnimationClipNotStringReason = "play-animation-clip-not-string";
+export const playAnimationClipOverReaderBufferReason = "play-animation-clip-over-reader-buffer";
+
+const int32Minimum = -0x80000000;
+const int32Maximum = 0x7fffffff;
+const exPlayAnimationKindByteMask = 0xff;
+export const exPlayAnimationClipReaderBufferLength = 0x80;
+
+function isInt32(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= int32Minimum && value <= int32Maximum;
+}
+
+function exPlayAnimationKindOfWireKind(wireKind: number): number {
+  return wireKind & exPlayAnimationKindByteMask;
+}
+
+export function playAnimationEvent(entities: ReadonlyMap<string, WorldEntity>, command: PlayAnimationCommand): WorldEvent {
+  const entity = entities.get(command.entityId);
+  if (!entity) return commandRejectedEvent(command.type, playAnimationEntityUnknownReason);
+  if (!isInt32(command.wireKind)) return commandRejectedEvent(command.type, playAnimationWireKindNotInt32Reason);
+  if (typeof command.clip !== "string") return commandRejectedEvent(command.type, playAnimationClipNotStringReason);
+  if (command.clip.length > exPlayAnimationClipReaderBufferLength) return commandRejectedEvent(command.type, playAnimationClipOverReaderBufferReason);
+  return { type: "play-animation", entityId: entity.id, kind: exPlayAnimationKindOfWireKind(command.wireKind), clip: command.clip };
 }
 
 export function lifeStateEvent(entities: ReadonlyMap<string, WorldEntity>, command: LifeStateCommand): WorldEvent {

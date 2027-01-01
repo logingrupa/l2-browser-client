@@ -21,8 +21,10 @@ describe("GameWorldAdapter contract", () => {
       | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc"
       | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "cancel-skill-cast" | "set-health" | "attack" | "set-auto-attack" | "spawn-character" | "play-clip"
       | "report-position" | "cannot-move" | "teleport-local" | "set-server-time" | "set-environment-ssq-info" | "set-environment-red-sky"
-      | "set-wait-type" | "die" | "revive" | "set-move-type" | "set-private-store-type"
+      | "set-wait-type" | "die" | "revive" | "set-move-type" | "set-private-store-type" | "play-animation"
     >();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "play-animation" }>>()
+      .toEqualTypeOf<{ readonly type: "play-animation"; readonly entityId: string; readonly wireKind: number; readonly clip: string }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "teleport-local" }>>()
       .toEqualTypeOf<{ readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "set-server-time" }>>()
@@ -52,8 +54,18 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<WorldEvent["type"]>().toEqualTypeOf<
       | "spawn" | "update" | "despawn" | "skill-cast" | "skill-cast-canceled" | "attack" | "auto-attack-start" | "auto-attack-stop"
       | "command-rejected" | "server-time" | "environment-ssq-info" | "environment-red-sky" | "move" | "stop" | "correct" | "teleport"
-      | "change-wait-type" | "die" | "revive" | "change-move-type"
+      | "change-wait-type" | "die" | "revive" | "change-move-type" | "play-animation"
     >();
+  });
+
+  it("RW16-4: carries ExPlayAnimation with the entity, the kind's low byte and the clip name, an empty clip being None", () => {
+    expectTypeOf<Extract<WorldEvent, { readonly type: "play-animation" }>>()
+      .toEqualTypeOf<{ readonly type: "play-animation"; readonly entityId: string; readonly kind: number; readonly clip: string }>();
+    const adapter = createNativeSliceAdapter(), receivedEvents: WorldEvent[] = [];
+    adapter.subscribe(event => receivedEvents.push(event));
+    adapter.dispatch({ type: "play-animation", entityId: "local-player", wireKind: 0x1ff, clip: "" });
+    expect(receivedEvents).toEqual([{ type: "play-animation", entityId: "local-player", kind: 0xff, clip: "" }]);
+    adapter.dispose();
   });
 
   it("carries ChangeWaitType with the four wait types and the location, and Die and Revive with the entity only", () => {

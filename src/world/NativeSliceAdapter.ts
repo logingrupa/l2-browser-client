@@ -1,7 +1,7 @@
 import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip, isCastableSkillCommand, magicSkillUseFirstShortListRejectionReason,
-  isLineageIdentifier, isLocalPlayerAttack, isSettableAnimationState, lifeStateEvent, reportedPositionRejectionReason, resolveAttackParticipants,
+  isLineageIdentifier, isLocalPlayerAttack, isSettableAnimationState, lifeStateEvent, playAnimationEvent, reportedPositionRejectionReason, resolveAttackParticipants,
   privateStoreTypeChange, setAnimationNotIdleOrRunReason, skillCastCanceledEvent, skillCastEvent, unknownWorldCommandError, waitTypeChangeEvent,
   type SandboxEntityChange } from "./sandboxCommands";
 import { createOrderedWorldEventEmission } from "./orderedWorldEventEmission";
@@ -180,6 +180,9 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         break;
       case "set-wait-type":
         this.emit(waitTypeChangeEvent(this.entities, command));
+        break;
+      case "play-animation":
+        this.emit(playAnimationEvent(this.entities, command));
         break;
       case "die":
       case "revive":
