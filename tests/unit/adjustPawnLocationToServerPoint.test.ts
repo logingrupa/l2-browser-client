@@ -5,6 +5,7 @@ import {
   ADJUST_PAWN_LOCATION_CONSTANTS, adjustPawnLocationToServerPoint, type AdjustPawnLocationSubject, type ServerPointAdjustment,
 } from "../../src/scene/world/movement/core/adjustPawnLocationToServerPoint";
 import type { PawnSimulation } from "../../src/scene/world/movement/core/pawnPhysics";
+import { INITIAL_PAWN_CATCH_UP } from "../../src/scene/world/movement/core/pawnCatchUpTerm";
 import type { PawnBody } from "../../src/scene/world/movement/core/pawnBody";
 import { boxVolumeWorld, pawnContext, pawnRules, standingPawn } from "../fixtures/movement/pawnWorldFixtures";
 import { pinnedWaitMovementRw13FixtureText } from "./support/waitMovementRw13Fixture";
@@ -52,7 +53,7 @@ const vectorOf = ([x, y, z]: SourceTriple): Vector3 => ({ x, y, z });
 const rowOf = (caseName: string, event: string) => snapCases[caseName]!.find(row => row.event === event)!;
 
 function simulationAt(body: PawnBody): PawnSimulation {
-  return { body, yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedGap: null };
+  return { body, yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
 }
 
 function liveSnap(caseName: string) {

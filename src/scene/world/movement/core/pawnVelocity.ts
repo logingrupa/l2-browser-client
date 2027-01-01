@@ -25,6 +25,10 @@ export interface PawnSpeedQuery {
   readonly runStart: PawnRunStart;
 }
 
+export interface PawnMediumSpeedQuery extends PawnSpeedQuery {
+  readonly catchUpSpeed: number;
+}
+
 export interface PawnVelocityQuery {
   readonly location: Vector3;
   readonly destination: Vector3;
@@ -55,14 +59,24 @@ function speedPhase(query: PawnSpeedQuery): "walk" | "run" | ChargrpWalkAnimFram
   return runPhase === "running" ? "run" : "walk";
 }
 
-export function currentPawnSpeed(query: PawnSpeedQuery): number | PawnSpeedGap {
+function speedOfPhase(query: PawnSpeedQuery): number | null | ChargrpWalkAnimFrameUnservedGapName {
   const phase = speedPhase(query);
   if (phase !== "walk" && phase !== "run") return phase;
+  const [walkSpeed, runSpeed] = walkAndRunSpeeds(query.speeds, query.environment);
+  return phase === "run" ? runSpeed : walkSpeed;
+}
+
+export function currentPawnBaseSpeed(query: PawnSpeedQuery): number | PawnSpeedGap {
+  const speed = speedOfPhase(query);
+  return speed === null ? "speed-unresolved" : speed;
+}
+
+export function currentPawnSpeed(query: PawnMediumSpeedQuery): number | PawnSpeedGap {
+  const speed = speedOfPhase(query);
+  if (typeof speed === "string") return speed;
   const { nonAttackSpeedRate } = query.speeds;
   if (nonAttackSpeedRate === null) return moveMultiplierUnservedGapName;
-  const [walkSpeed, runSpeed] = walkAndRunSpeeds(query.speeds, query.environment);
-  const speed = phase === "run" ? runSpeed : walkSpeed;
-  return speed === null ? "speed-unresolved" : Math.fround(speed * nonAttackSpeedRate);
+  return speed === null ? "speed-unresolved" : Math.fround(speed * nonAttackSpeedRate + query.catchUpSpeed);
 }
 
 function offsetToDestination(location: Vector3, destination: Vector3, measuresVertical: boolean): Vector3 {
@@ -75,7 +89,8 @@ export function calculatePawnVelocity(query: PawnVelocityQuery): Vector3 {
   const towardDestination = offsetToDestination(query.location, query.destination, query.measuresVertical);
   const distance = lengthOf(towardDestination);
   if (distance === 0) return ZERO_VELOCITY;
-  const magnitude = Math.min(query.speed, Math.max(0, (distance - query.offset) / query.tickSeconds));
+  const reach = Math.max(0, distance - query.offset);
+  const magnitude = Math.abs(query.speed) * query.tickSeconds > reach ? reach / query.tickSeconds : query.speed;
   return float32Vector({
     x: towardDestination.x / distance * magnitude, y: towardDestination.y / distance * magnitude, z: towardDestination.z / distance * magnitude,
   });

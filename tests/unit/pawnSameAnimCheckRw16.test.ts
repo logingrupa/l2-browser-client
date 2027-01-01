@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createPawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import { linkedSkeletalMeshEquipmentReadPendingReason } from "../../src/animation/pawnLinkedSkeletalMesh";
@@ -10,8 +8,8 @@ import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
   servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
+import { pinnedWaitMovementRw16FixtureText } from "./support/waitMovementRw16Fixture";
 
-const rw16ManifestSha256 = "1f836275c6d51b1afdc71958005e76d0ddf834337ffa61137d9e2025f83a59e5";
 const rw16Citation = "rea-deliveries/20261231-wait-movement-rw16 (manifest 1f836275) ticks.jsonl 4ac296ef";
 const deathWaitFrameCountOfRw16Two = 2;
 const sitWaitMFighterFrameCountOfLast14 = 7;
@@ -27,17 +25,8 @@ interface LinkedMeshColumnEntry {
 type TickRow = readonly [caseName: string, tick: number, ms: number, clip: string, frame: number, rate: number, loop: number, action62c: number,
   same164c: number, samePose16c4: number, ...rest: unknown[]];
 
-function fixtureBytes(fileName: string): Buffer {
-  return readFileSync(new URL(`../fixtures/wait-movement-rw16/${fileName}`, import.meta.url));
-}
-
 function pinnedTickRows(): readonly TickRow[] {
-  const manifestBytes = fixtureBytes("manifest.json");
-  expect(createHash("sha256").update(manifestBytes).digest("hex")).toBe(rw16ManifestSha256);
-  const bytes = fixtureBytes("ticks.jsonl");
-  const pinned = (JSON.parse(manifestBytes.toString("utf8")) as { files: Record<string, string> }).files["ticks.jsonl"];
-  expect(createHash("sha256").update(bytes).digest("hex")).toBe(pinned);
-  const [header, ...rows] = bytes.toString("utf8").split("\n").filter(line => line.length > 0).map(line => JSON.parse(line) as TickRow);
+  const [header, ...rows] = pinnedWaitMovementRw16FixtureText("ticks.jsonl").split("\n").filter(line => line.length > 0).map(line => JSON.parse(line) as TickRow);
   expect(header?.slice(0, 10)).toEqual(["case", "tick", "ms", "clip", "frame", "rate", "loop", "action62c", "same164c", "samePose16c4"]);
   return rows;
 }

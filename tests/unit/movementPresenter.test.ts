@@ -152,14 +152,19 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     expect(pawnOf(presenter, localPlayerId).feetPosition.x).toBe(0);
   });
 
-  it("applies stop, correct and teleport records by entity", () => {
+  it("applies stop, correct and teleport records by entity; an idle remote correct 40 units off walks there and keeps its heading (RW16-6)", () => {
     const { presenter, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
     presenter.applyEvent(moveEvent("remote", { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }));
     advanceFrames(30);
     presenter.applyEvent({ type: "stop", entityId: "remote", position: { x: 40, y: 0, z: feetZ }, heading: 8192 });
     expect(pawnOf(presenter, "remote")).toMatchObject({ hasMoveGoal: false, heading: 8192 });
+    const stopped = pawnOf(presenter, "remote");
     presenter.applyEvent({ type: "correct", entityId: "remote", position: { x: 64, y: 32, z: feetZ }, heading: 100 });
-    expect(pawnOf(presenter, "remote")).toMatchObject({ feetPosition: { x: 64, y: 32, z: feetZ }, heading: 100 });
+    expect(pawnOf(presenter, "remote")).toMatchObject({ feetPosition: stopped.feetPosition, heading: 8192, hasMoveGoal: true });
+    advanceFrames(60);
+    const walked = pawnOf(presenter, "remote");
+    expect(walked.hasMoveGoal).toBe(false);
+    expect(Math.hypot(walked.feetPosition.x - 64, walked.feetPosition.y - 32)).toBeLessThanOrEqual(pawnRules.pawn.arrivalSlack);
     presenter.applyEvent({ type: "teleport", entityId: "remote", position: { x: -300, y: 50, z: 0 } });
     expect(pawnOf(presenter, "remote").mode).toBe("falling");
     advanceFrames(60);

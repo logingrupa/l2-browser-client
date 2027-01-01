@@ -3,7 +3,8 @@ import type { SourceCollisionCylinder, WorldEvent } from "../../../src/world/wor
 import type { CollisionWorld } from "../../../src/scene/world/movement/core/collisionWorld";
 import { createMovementPresenter, type MovementIntent, type MovementPresenter } from "../../../src/scene/world/movement/movementPresenter";
 import { npcRunsFromFirstTick, type PawnRunStart } from "../../../src/scene/world/movement/core/pawnRunStart";
-import { pawnRules, syntheticPawnHalfHeight } from "../../fixtures/movement/pawnWorldFixtures";
+import type { PawnValidateLocationGate } from "../../../src/scene/world/movement/core/pawnValidateLocation";
+import { pawnRules, standingPawnValidateLocationGate, syntheticPawnHalfHeight } from "../../fixtures/movement/pawnWorldFixtures";
 
 export const frameSeconds = 1 / 60;
 export const localPlayerId = "local-player";
@@ -14,12 +15,13 @@ export interface TimedIntent {
   readonly intent: MovementIntent;
 }
 
-export function presenterOn(world: CollisionWorld, runStart: PawnRunStart = npcRunsFromFirstTick) {
+export function presenterOn(world: CollisionWorld, runStart: PawnRunStart = npcRunsFromFirstTick,
+  validateLocationGateOf: (entityId: string) => PawnValidateLocationGate = standingPawnValidateLocationGate) {
   const intents: TimedIntent[] = [];
   let frame = 0;
   const presenter = createMovementPresenter({
     collisionWorld: world, rules: pawnRules, reportIntent: intent => intents.push({ frame, intent }),
-    pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, runStart, flies: false }),
+    validateLocationGateOf, pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, runStart, flies: false }),
   });
   const advanceFrames = (frameCount: number) => {
     for (let index = 0; index < frameCount; index += 1) {

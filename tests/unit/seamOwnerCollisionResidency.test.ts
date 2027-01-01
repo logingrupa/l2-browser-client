@@ -12,7 +12,7 @@ import { sourceDistanceToWorld, sourcePositionToWorld } from "../../src/world/so
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 import { collisionTileArrays } from "../fixtures/movement/movementCollisionFixtures";
-import { pawnRules, sourcedHumanFighterSpeed, syntheticPawnHalfHeight } from "../fixtures/movement/pawnWorldFixtures";
+import { pawnRules, sourcedHumanFighterSpeed, syntheticPawnHalfHeight, standingPawnValidateLocationGate } from "../fixtures/movement/pawnWorldFixtures";
 import { servedTerrainBorder, servedTerrainBorderCell, servedTerrainBorderOwnership } from "../fixtures/movement/servedTerrainBorderFixtures";
 import { sm1MainTerrain } from "../fixtures/movement/sm1TerrainWindowFixtures";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
@@ -83,7 +83,7 @@ function seamResidency(hold: IntegrationSeamHold, westCollisionArrives: Promise<
 
 function westwardWalk(world: CollisionWorld, hold: IntegrationSeamHold, startX: number) {
   const presenter = createMovementPresenter({ collisionWorld: world, rules: pawnRules, reportIntent: () => {},
-    pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
+    validateLocationGateOf: standingPawnValidateLocationGate, pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
   const feetZ = hold.centreZ - syntheticPawnHalfHeight;
   presenter.applyEvent({ type: "move", entityId: localPlayerId, origin: { x: startX, y: hold.rowY, z: feetZ }, destination: { x: -600, y: hold.rowY, z: feetZ },
     moveType: pawnRules.pawn.walkMoveType, speeds: sourcedSpeeds, collision: { radius: 9, height: syntheticPawnHalfHeight } } satisfies WorldEvent);

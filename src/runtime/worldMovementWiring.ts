@@ -10,6 +10,7 @@ import type { CollisionPointBounds, CollisionWorld, CollisionWorldInspection } f
 import { collisionLevelSourceBounds, firstCollisionBelow, topmostCollisionInColumn, type WorldBounds } from "../scene/world/collisionLevelBounds";
 import type { MovementNativeRules } from "../scene/world/movement/core/movementRules";
 import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
+import type { PawnValidateLocationGate } from "../scene/world/movement/core/pawnValidateLocation";
 import type { PawnMovementAnimationBranch } from "../scene/world/movement/core/pawnMovementAnimationBranch";
 import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
@@ -33,6 +34,7 @@ export interface WorldMovementOptions {
   readonly loadedBounds: WorldBounds;
   readonly localPlayerId: string;
   readonly runStartOf: (entityId: string) => PawnRunStart;
+  readonly validateLocationGateOf: (entityId: string) => PawnValidateLocationGate;
   readonly signal: AbortSignal;
 }
 
@@ -113,6 +115,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
   const presenter = createMovementPresenter({
     collisionWorld, rules, reportIntent: intent => { pendingIntents.push(intent); },
     pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, runStart: options.runStartOf(entityId), flies: false }),
+    validateLocationGateOf: options.validateLocationGateOf,
   });
   let status: CollisionLoadStatus = "loading", failure: string | null = null, load: TileCollisionLoad | null = null;
   let rejectedRecordCount = 0, lastRejectedRecord: string | null = null, released = false;

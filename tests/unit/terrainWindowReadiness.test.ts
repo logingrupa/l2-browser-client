@@ -7,7 +7,7 @@ import { createMovementPresenter } from "../../src/scene/world/movement/movement
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 import { collisionTileArrays, emptyChunkArrays } from "../fixtures/movement/movementCollisionFixtures";
-import { pawnRules, syntheticPawnHalfHeight } from "../fixtures/movement/pawnWorldFixtures";
+import { pawnRules, syntheticPawnHalfHeight, standingPawnValidateLocationGate } from "../fixtures/movement/pawnWorldFixtures";
 import { sm1MainTerrain } from "../fixtures/movement/sm1TerrainWindowFixtures";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
@@ -49,7 +49,7 @@ const moveFrom = (x: number, y: number): WorldEvent => ({
 
 function presentedPawnFrames(world: CollisionWorld, origin: { readonly x: number; readonly y: number }, frameCount: number) {
   const presenter = createMovementPresenter({ collisionWorld: world, rules: pawnRules, reportIntent: () => {},
-    pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
+    validateLocationGateOf: standingPawnValidateLocationGate, pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
   presenter.applyEvent(moveFrom(origin.x, origin.y));
   return Array.from({ length: frameCount }, () => {
     presenter.advance(1 / 60);

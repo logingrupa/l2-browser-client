@@ -1,5 +1,6 @@
 import { createMeleeAttackAnimation, type MeleeAttackAnimation, type MeleeAttackAnimationInspection } from "../animation/meleeAttackAnimation";
 import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
+import type { PawnWaitPose } from "../animation/pawnWaitTypeAnimation";
 import {
   createPawnLocomotionAnimation, type NpcSpeedInput, type PawnAnimationFamiliesOrFailure, type PawnLocomotionAnimation,
   type PawnLocomotionAnimationInspection,
@@ -48,6 +49,7 @@ export interface SpawnedPawnLocomotion extends SpawnedPawnAnimationInputs {
   inspection(): readonly SpawnedPawnLocomotionInspection[];
   meleeAttackActionOf(entityId: string): MeleeAttackActionState | null;
   walkSequenceOf(entityId: string): PawnWalkSequenceLookup;
+  waitPoseOf(entityId: string): PawnWaitPose | null;
   dispose(): void;
 }
 
@@ -195,6 +197,7 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     },
     inspection: () => [...spawnedPawns].map(([entityId, spawned]) => inspectSpawnedPawn(entityId, spawned)),
     meleeAttackActionOf: entityId => spawnedPawns.get(entityId)?.meleeAttack?.action() ?? null,
+    waitPoseOf: entityId => spawnedPawns.get(entityId)?.locomotion?.currentWaitPose() ?? null,
     walkSequenceOf(entityId) {
       const spawned = spawnedPawns.get(entityId);
       if (spawned === undefined) return { kind: "unresolved", reason: `${entityId}-has-no-spawned-pawn` };

@@ -111,7 +111,7 @@ describe(`the FindSeq walk start gate of GetCurSpeed and UpdateMovementAnimation
   });
 
   it("RW13-5 gives the run speed from the first tick without a walk sequence, keeps the walk speed in the found window and the one-tick speed lag", () => {
-    const runningGround = { speeds: liveSpeeds, environment: "ground" as const, runs: true };
+    const runningGround = { speeds: liveSpeeds, environment: "ground" as const, runs: true, catchUpSpeed: 0 };
     expect(currentPawnSpeed({ ...runningGround, moveTimerSeconds: 0, runStart: pawnRunStartAfterWalkSequence(servedRunStart, () => unreferencedOneHandWalk) }))
       .toBe(noneTickOne.getCurSpeed);
     expect(currentPawnSpeed({ ...runningGround, moveTimerSeconds: 0, runStart: pawnRunStartAfterWalkSequence(servedRunStart, () => missingOneHandWalk) }))

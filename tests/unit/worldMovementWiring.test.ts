@@ -18,7 +18,7 @@ import {
   collisionTileArrays, emptyChunkArrays, fixtureCellId, fixtureTileId, floorTreeArrays, subtractiveHallSpan, subtractiveHallTreeArrays, type BoxVolumeDeclaration,
 } from "../fixtures/movement/movementCollisionFixtures";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
-import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
+import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed, standingPawnValidateLocationGate } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
@@ -61,7 +61,7 @@ async function wiredWorld({ boxes = [floorSlab(0)], loadedTerrainBounds = loaded
   adapter.subscribeCommands(command => commands.push(command));
   const loader = boxCellLoader(boxes, bspTreeArrays);
   const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
-    staticPlacementIdOf: fixturePlacementJoin, loadedBounds: loadedTerrainBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+    staticPlacementIdOf: fixturePlacementJoin, loadedBounds: loadedTerrainBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
   releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
   const advanceFrames = (count: number) => { for (let frame = 0; frame < count; frame += 1) movement.advance(frameSeconds); };
   const settle = async () => { loader.resolveLoad(); await new Promise(resolve => setTimeout(resolve, 0)); };
@@ -83,7 +83,7 @@ async function wiredRemotePawnWorld() {
     entity: { id: "remote", kind: "monster", displayName: "remote", position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, health: 100, maximumHealth: 100, animation: "idle" } };
   const loader = boxCellLoader([floorSlab(0)]);
   const movement = wireWorldMovement({ adapter, initialSpawns: [remoteSpawn], camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
-    staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+    staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
   releases.push(() => { movement.release(); scene.dispose(); engine.dispose(); });
   loader.resolveLoad();
   await new Promise(resolve => setTimeout(resolve, 0));
@@ -254,7 +254,7 @@ describe("world movement wiring", () => {
     const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
     const movement: WorldMovement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(),
       loadCollisionCells: () => Promise.reject(new Error("tile 90_90 collision is not staged")), staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId,
-      runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+      runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
     releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(movement.inspection().collisionCells).toMatchObject({ status: "failed", failure: "tile 90_90 collision is not staged" });
@@ -271,7 +271,7 @@ describe("world movement wiring", () => {
     const camera = new ArcRotateCamera("follow", 0, 1, 4, Vector3.Zero(), scene);
     const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: () => Promise.resolve(null),
-      staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+      staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
     releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(movement.inspection().collisionCells).toMatchObject({ status: "resident", failure: null, load: null });
@@ -343,7 +343,7 @@ describe("world movement wiring", () => {
     let emit!: (event: WorldEvent) => void;
     const movement = wireWorldMovement({ initialSpawns: [], camera, rules: pawnRules, collisionWorld: createCollisionWorld(),
       adapter: { subscribe(listener) { emit = listener; return () => {}; }, dispatch() {} },
-      loadCollisionCells: boxCellLoader([floorSlab(0)]).load, staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+      loadCollisionCells: boxCellLoader([floorSlab(0)]).load, staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
     releases.push(() => { movement.release(); scene.dispose(); engine.dispose(); });
     expect(() => emit({ type: "stop", entityId: "nobody", position: { x: 0, y: 0, z: 0 }, heading: 0 })).not.toThrow();
     expect(() => emit({ type: "move", entityId: "remote", origin: { x: Number.NaN, y: 0, z: 0 }, destination: { x: 0, y: 0, z: 0 }, moveType: 1,

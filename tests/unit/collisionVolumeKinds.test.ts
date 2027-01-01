@@ -3,6 +3,7 @@ import { CollisionWorldError } from "../../src/scene/world/movement/core/collisi
 import { decodeNativeTileCollision } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { isPawnInWater } from "../../src/scene/world/movement/core/pawnBody";
 import { advancePawnSimulation } from "../../src/scene/world/movement/core/pawnPhysics";
+import { INITIAL_PAWN_CATCH_UP } from "../../src/scene/world/movement/core/pawnCatchUpTerm";
 import { collisionTileArrays, fixtureTileId, mixedTileVolumes } from "../fixtures/movement/movementCollisionFixtures";
 import { blockingBox, boxVolumeWorld, centreAboveFloor, floorSlab, pawnContext, physicsBox, standingPawn, waterBox } from "../fixtures/movement/pawnWorldFixtures";
 import { readCollisionFixturePayload, replaceFixtureArray } from "../support/nativeTileCollisionFixture";
@@ -61,7 +62,7 @@ const volumeCentre = [0, 0, -500] as const, volumeHalfSize = [2048, 2048, 200] a
 const pawnLocation = centreAboveFloor(0, 0, floorTopZ);
 
 function modeAfterOneFrame(boxes: Parameters<typeof boxVolumeWorld>[0]) {
-  const simulation = { body: standingPawn(pawnLocation), yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedGap: null };
+  const simulation = { body: standingPawn(pawnLocation), yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
   return advancePawnSimulation(pawnContext(boxVolumeWorld([floorSlab(floorTopZ), ...boxes])), simulation, walker, 1 / 60).body.mode;
 }
 

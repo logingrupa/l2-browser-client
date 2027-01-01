@@ -49,15 +49,21 @@ function serverPointBranch(body: PawnBody, serverPoint: Vector3, subject: Adjust
   return speedEnvironmentByMode[body.mode] === "ground" ? "traces-ground" : "takes-point";
 }
 
-export function groundLocationUnderServerPoint(context: PawnPhysicsContext, body: PawnBody, serverPoint: Vector3): Vector3 {
-  const { traceRaise, traceDrop, traceWidenStep, traceTryCount } = ADJUST_PAWN_LOCATION_CONSTANTS;
+export interface GroundTraceServerPoint {
+  readonly point: Vector3;
+  readonly traceDrop: number;
+}
+
+export function groundLocationUnderServerPoint(context: PawnPhysicsContext, body: PawnBody, serverPoint: GroundTraceServerPoint): Vector3 {
+  const { traceRaise, traceWidenStep, traceTryCount } = ADJUST_PAWN_LOCATION_CONSTANTS;
   const { floorProbe, floorBand } = context.rules.pawn;
   const extent = pawnExtent(body);
-  let top = Math.fround(serverPoint.z + (body.collisionHeight + traceRaise.value));
-  let bottom = Math.fround(serverPoint.z - traceDrop.value);
-  let hitLocation: Vector3 = serverPoint, hitTime = 1;
+  const { point } = serverPoint;
+  let top = Math.fround(point.z + (body.collisionHeight + traceRaise.value));
+  let bottom = Math.fround(point.z - serverPoint.traceDrop);
+  let hitLocation: Vector3 = point, hitTime = 1;
   for (let tryIndex = 0; tryIndex < traceTryCount.value; tryIndex += 1) {
-    const start = { x: serverPoint.x, y: serverPoint.y, z: top }, end = { x: serverPoint.x, y: serverPoint.y, z: bottom };
+    const start = { x: point.x, y: point.y, z: top }, end = { x: point.x, y: point.y, z: bottom };
     const hit = singleLineCheck(context.world, { start, end, extent, ...context.surroundings }, context.rules);
     hitTime = hit === null ? 1 : hit.time;
     if (hit !== null && hit.location.z !== 0) { hitLocation = hit.location; break; }
@@ -81,8 +87,13 @@ export function adjustPawnLocationToServerPoint(context: PawnPhysicsContext, sim
   const branch = serverPointBranch(simulation.body, serverPoint, subject);
   if (branch === "kept") return { kind: "kept" };
   if (branch === "takes-point") return { kind: "placed", simulation: placedKeepingMotion(simulation, serverPoint) };
-  if (!groundCollisionIsResident(serverPoint)) {
-    return { kind: "awaits-ground-collision", simulation: placedKeepingMotion(simulation, centreWithFeetOnServerPoint(simulation.body, serverPoint)) };
+  return groundTraceAdjustment(context, simulation, { point: serverPoint, traceDrop: ADJUST_PAWN_LOCATION_CONSTANTS.traceDrop.value }, groundCollisionIsResident);
+}
+
+export function groundTraceAdjustment(context: PawnPhysicsContext, simulation: PawnSimulation, serverPoint: GroundTraceServerPoint,
+  groundCollisionIsResident: (point: Vector3) => boolean): ServerPointAdjustment {
+  if (!groundCollisionIsResident(serverPoint.point)) {
+    return { kind: "awaits-ground-collision", simulation: placedKeepingMotion(simulation, centreWithFeetOnServerPoint(simulation.body, serverPoint.point)) };
   }
   return { kind: "placed", simulation: placedKeepingMotion(simulation, groundLocationUnderServerPoint(context, simulation.body, serverPoint)) };
 }

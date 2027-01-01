@@ -10,12 +10,17 @@ import { restsOnLevelBottom } from "../collisionLevelBounds";
 import type { MovementNativeRules } from "./core/movementRules";
 import { singleLineCheck } from "./core/lineCheck";
 import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type PawnPhysicsMode } from "./core/pawnBody";
-import { adjustPawnLocationToServerPoint, groundLocationUnderServerPoint, placedKeepingMotion } from "./core/adjustPawnLocationToServerPoint";
-import { advancePawnSimulation, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
+import {
+  ADJUST_PAWN_LOCATION_CONSTANTS, adjustPawnLocationToServerPoint, groundLocationUnderServerPoint, groundTraceAdjustment, placedKeepingMotion,
+  type GroundTraceServerPoint, type ServerPointAdjustment,
+} from "./core/adjustPawnLocationToServerPoint";
+import { advancePawnSimulation, speedEnvironmentByMode, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
+import { addMoveToCatchUpTerm, INITIAL_PAWN_CATCH_UP, PAWN_CATCH_UP_CONSTANTS, ZERO_CATCH_UP_TERM, type PawnCatchUpTerm } from "./core/pawnCatchUpTerm";
+import { validateLocationOfRemotePawn, type PawnKeptMoveSpeeds, type PawnValidateLocationGate } from "./core/pawnValidateLocation";
 import { headingTowards } from "./pawnHeadingTowards";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
 import { movementAnimationBranchOfBody, type PawnMovementAnimationBranch } from "./core/pawnMovementAnimationBranch";
-import type { PawnSpeedGap } from "./core/pawnVelocity";
+import { currentPawnBaseSpeed, type PawnSpeedGap } from "./core/pawnVelocity";
 import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionReportState } from "./core/positionReports";
 import {
   MovementPresenterError, readPawnSpeeds, requireHeading, requireMoveEvent, requirePosition, requireSpawnEvent, type MoveEvent, type SpawnEvent,
@@ -36,6 +41,7 @@ export interface MovementPresenterOptions {
   readonly rules: MovementNativeRules;
   readonly reportIntent: (intent: MovementIntent) => void;
   readonly pawnTraits: (entityId: string) => PawnTraits;
+  readonly validateLocationGateOf: (entityId: string) => PawnValidateLocationGate;
 }
 
 export interface MovementPawnInspection {
@@ -47,6 +53,7 @@ export interface MovementPawnInspection {
   readonly mode: PawnPhysicsMode;
   readonly floor: CollisionPrimitive | null;
   readonly hasMoveGoal: boolean;
+  readonly catchUpTerm: PawnCatchUpTerm;
   readonly movementAnimationBranch: PawnMovementAnimationBranch;
   readonly heldReason: MovementHeldReason | null;
   readonly readiness: CollisionReadiness | null;
@@ -105,9 +112,10 @@ interface PresentedPawn {
   readonly lastMoveResult: MovementMoveResult | null;
   readonly fallStartPosition: SourcePosition | null;
   readonly unplacedSpawnPosition: SourcePosition | null;
-  readonly pendingServerPoint: Vector3 | null;
+  readonly pendingServerPoint: GroundTraceServerPoint | null;
   readonly readiness: CollisionReadiness | null;
   readonly lastFloorMiss: MovementFloorMiss | null;
+  readonly keptMoveSpeeds: PawnKeptMoveSpeeds | null;
 }
 
 const fallsWhereNeighbourTerrainIsAbsent = (readiness: Exclude<CollisionReadiness, "ready">): readiness is Exclude<CollisionReadiness, "ready" | CollisionHoldReadiness> =>
@@ -136,7 +144,7 @@ const floorHitOf = (floor: CollisionPrimitive | null): MovementFloorHit | null =
   floor === null ? null : { primitiveKind: floor.kind, cellId: "cellId" in floor ? floor.cellId : null };
 
 export function createMovementPresenter(options: MovementPresenterOptions): MovementPresenter {
-  const { collisionWorld, rules, reportIntent, pawnTraits } = options;
+  const { collisionWorld, rules, reportIntent, pawnTraits, validateLocationGateOf } = options;
   const context: PawnPhysicsContext = { world: collisionWorld, rules, surroundings: {} };
   const pawnsByEntityId = new Map<string, PresentedPawn>();
   const skillCastTurnTargetByEntityId = new Map<string, string | null>();
@@ -170,18 +178,21 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   const standingBody = (location: Vector3, collision: SourceCollisionCylinder): PawnBody => ({
     location, velocity: ZERO_VELOCITY, collisionRadius: collision.radius, collisionHeight: collision.height, mode: "walking", floor: null, restsInFloorBand: false,
   });
-  const presentedPawn = (simulation: PawnSimulation, unplacedSpawnPosition: SourcePosition | null): PresentedPawn => ({
+  const presentedPawn = (simulation: PawnSimulation, unplacedSpawnPosition: SourcePosition | null, keptMoveSpeeds: PawnKeptMoveSpeeds | null): PresentedPawn => ({
     simulation, reports: INITIAL_POSITION_REPORT_STATE, heldReason: null, lastMoveResult: null, fallStartPosition: null, unplacedSpawnPosition,
-    pendingServerPoint: null, readiness: null, lastFloorMiss: null,
+    pendingServerPoint: null, readiness: null, lastFloorMiss: null, keptMoveSpeeds,
   });
+  const presentedAfterAdjustment = (pawn: PresentedPawn, simulation: PawnSimulation, adjustment: ServerPointAdjustment, serverPoint: GroundTraceServerPoint): PresentedPawn => {
+    if (adjustment.kind === "kept") return { ...pawn, simulation };
+    const pendingServerPoint = adjustment.kind === "awaits-ground-collision" ? serverPoint : null;
+    return { ...pawn, simulation: adjustment.simulation, unplacedSpawnPosition: null, pendingServerPoint };
+  };
   const groundCollisionIsResident = (point: Vector3) => heldReasonOfReadiness(collisionWorld.collisionReadiness(point)) === null;
 
   function adjustedToServerPoint(entityId: string, pawn: PresentedPawn, simulation: PawnSimulation, serverPoint: Vector3): PresentedPawn {
     const subject = { isLocalPlayer: pawnTraits(entityId).isLocalPlayer, isDead: deadEntityIds.has(entityId) };
     const adjustment = adjustPawnLocationToServerPoint(context, simulation, serverPoint, subject, groundCollisionIsResident);
-    if (adjustment.kind === "kept") return { ...pawn, simulation };
-    const pendingServerPoint = adjustment.kind === "awaits-ground-collision" ? serverPoint : null;
-    return { ...pawn, simulation: adjustment.simulation, unplacedSpawnPosition: null, pendingServerPoint };
+    return presentedAfterAdjustment(pawn, simulation, adjustment, { point: serverPoint, traceDrop: ADJUST_PAWN_LOCATION_CONSTANTS.traceDrop.value });
   }
 
   function applySpawn(event: SpawnEvent): void {
@@ -192,9 +203,9 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const incomingPosition = float32Vector(worldPositionToSource(position));
     const simulation: PawnSimulation = {
       body: standingBody(centreOf(incomingPosition, event.collision.height), event.collision), yaw: worldYawToSourceHeading(orientationRadians), skillCastTurn: null,
-      goal: null, moveTimerSeconds: 0, speedGap: null,
+      goal: null, moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP,
     };
-    pawnsByEntityId.set(id, presentedPawn(simulation, incomingPosition));
+    pawnsByEntityId.set(id, presentedPawn(simulation, incomingPosition, null));
   }
 
   function applyMove(event: MoveEvent): void {
@@ -204,17 +215,26 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const speeds = readPawnSpeeds(event);
     const collisionHeight = event.collision.height;
     const origin = centreOf(event.origin, collisionHeight);
-    const goal = { destination: centreOf(event.destination, collisionHeight), offset: event.offset ?? 0, runs: event.moveType === rules.pawn.runMoveType, speeds };
+    const runs = event.moveType === rules.pawn.runMoveType;
+    const goal = { destination: centreOf(event.destination, collisionHeight), offset: event.offset ?? 0, runs, speeds };
     const existing = pawnsByEntityId.get(entityId);
-    if (existing === undefined) {
-      pawnsByEntityId.set(entityId, presentedPawn({ body: standingBody(origin, event.collision), yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0,
-        speedGap: null }, null));
-      return;
-    }
-    const simulation = existing.simulation;
-    const resized = { ...simulation, body: { ...simulation.body, collisionRadius: event.collision.radius, collisionHeight }, goal };
-    if (existing.unplacedSpawnPosition !== null) { replacePlacedSimulation(entityId, existing, placedAt(resized, origin)); return; }
-    pawnsByEntityId.set(entityId, adjustedToServerPoint(entityId, existing, resized, float32Vector(event.origin)));
+    const placed = existing === undefined
+      ? presentedPawn({ body: standingBody(origin, event.collision), yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0, speedGap: null,
+        catchUp: INITIAL_PAWN_CATCH_UP }, null, null)
+      : placedForMove(entityId, existing, { ...existing.simulation, goal,
+        body: { ...existing.simulation.body, collisionRadius: event.collision.radius, collisionHeight } }, origin, float32Vector(event.origin));
+    const { simulation } = placed;
+    const baseSpeed = currentPawnBaseSpeed({ speeds, environment: speedEnvironmentByMode[simulation.body.mode], runs,
+      moveTimerSeconds: simulation.moveTimerSeconds, runStart: pawnTraits(entityId).runStart });
+    const term = typeof baseSpeed === "string" || speeds.nonAttackSpeedRate === null ? ZERO_CATCH_UP_TERM : addMoveToCatchUpTerm({
+      server: float32Vector(event.origin), target: float32Vector(event.destination), location: simulation.body.location, baseSpeed,
+      moveMultiplier: speeds.nonAttackSpeedRate });
+    pawnsByEntityId.set(entityId, { ...placed, simulation: { ...simulation, catchUp: { ...simulation.catchUp, term } }, keptMoveSpeeds: { speeds, runs } });
+  }
+
+  function placedForMove(entityId: string, existing: PresentedPawn, resized: PawnSimulation, origin: Vector3, serverPoint: Vector3): PresentedPawn {
+    if (existing.unplacedSpawnPosition !== null) return { ...existing, simulation: placedAt(resized, origin), unplacedSpawnPosition: null, pendingServerPoint: null };
+    return adjustedToServerPoint(entityId, existing, resized, serverPoint);
   }
 
   function applyWaitTypeLocation(entityId: string, position: SourcePosition): void {
@@ -233,11 +253,24 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     else replaceSimulation(entityId, pawn, { ...pawn.simulation, yaw, goal: null, moveTimerSeconds: 0 });
   }
 
-  function applyCorrection(entityId: string, position: SourcePosition, heading: number): void {
+  function applyValidateLocation(entityId: string, position: SourcePosition, heading: number): void {
     const pawn = requirePawn(entityId);
     requirePosition(position, `entity ${entityId} correct position`);
     const yaw = requireHeading(heading, entityId);
-    replacePlacedSimulation(entityId, pawn, { ...placedAt(pawn.simulation, centreOf(position, pawn.simulation.body.collisionHeight)), yaw });
+    const gate = validateLocationGateOf(entityId);
+    if (deadEntityIds.has(entityId) || gate.waitTypeIsStanding !== true) return;
+    const serverCentre = centreOf(position, pawn.simulation.body.collisionHeight);
+    const traits = pawnTraits(entityId);
+    if (traits.isLocalPlayer) { replacePlacedSimulation(entityId, pawn, { ...placedAt(pawn.simulation, serverCentre), yaw }); return; }
+    const serverPoint = float32Vector(position);
+    const adjusted = adjustedToServerPoint(entityId, pawn, pawn.simulation, serverPoint);
+    const outcome = validateLocationOfRemotePawn({ simulation: adjusted.simulation, serverPoint, serverCentre, keptMoveSpeeds: adjusted.keptMoveSpeeds,
+      holdsNativeAction: gate.holdsNativeAction, runStart: traits.runStart });
+    if (outcome.kind === "catches-up" || outcome.kind === "walks-to-server") { pawnsByEntityId.set(entityId, { ...adjusted, simulation: outcome.simulation }); return; }
+    if (outcome.kind !== "traces-ground") { pawnsByEntityId.set(entityId, adjusted); return; }
+    const groundTrace = { point: serverPoint, traceDrop: PAWN_CATCH_UP_CONSTANTS.validateLocationTraceDrop.value };
+    const adjustment = groundTraceAdjustment(context, adjusted.simulation, groundTrace, groundCollisionIsResident);
+    pawnsByEntityId.set(entityId, presentedAfterAdjustment(adjusted, adjusted.simulation, adjustment, groundTrace));
   }
 
   function applyTeleport(entityId: string, position: SourcePosition): void {
@@ -325,7 +358,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
         case "spawn": return applySpawn(event);
         case "move": return applyMove(event);
         case "stop": return applyStop(event.entityId, event.position, event.heading);
-        case "correct": return applyCorrection(event.entityId, event.position, event.heading);
+        case "correct": return applyValidateLocation(event.entityId, event.position, event.heading);
         case "teleport": return applyTeleport(event.entityId, event.position);
         case "change-wait-type": return applyWaitTypeLocation(event.entityId, event.position);
         case "die": deadEntityIds.add(event.entityId); return;
@@ -365,7 +398,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
         pawns: [...pawnsByEntityId].map(([entityId, pawn]) => ({
           entityId, location: pawn.simulation.body.location, feetPosition: feetOf(pawn.simulation), collisionRadius: pawn.simulation.body.collisionRadius,
           heading: pawn.simulation.yaw,
-          mode: pawn.simulation.body.mode, floor: pawn.simulation.body.floor, hasMoveGoal: pawn.simulation.goal !== null,
+          mode: pawn.simulation.body.mode, floor: pawn.simulation.body.floor, hasMoveGoal: pawn.simulation.goal !== null, catchUpTerm: pawn.simulation.catchUp.term,
           movementAnimationBranch: movementAnimationBranchOfBody(pawn.simulation.body), heldReason: pawn.heldReason,
           readiness: pawn.readiness, lastFloorMiss: pawn.lastFloorMiss,
         })),
