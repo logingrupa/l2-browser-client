@@ -20,17 +20,25 @@ const waitPoseWeaponVariantsUncapturedGap: PawnLocomotionNamedGap = { name: "paw
 
 export const sitDeathRw3Answers = "rea-deliveries/20261229-sit-death-rw3 (manifest 5184585a, Engine.dll 4dd2f63c)";
 
+export const waitMovementRw13Rw16Answers = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) and "
+  + "rea-deliveries/20261231-wait-movement-rw16 (manifest 1f836275), Engine.dll 4dd2f63c";
+
 const dieAbnormalAppendixAndWyvernUnportedGap: PawnLocomotionNamedGap = { name: "pawn-die-abnormal-appendix-and-wyvern-unported",
   detail: "OnDie 0x10490b50 also calls DeleteAllAbnormalState 0x10313250 (the abnormal state objects +0x165c, AbnormalVisualEffectLifeTime +0x17d8 "
     + "to 0) and DeleteAllAppendixEffect 0x10305af1 (the appendix effects +0x1694, AppendixEffectType +0x17dc to 0), and a rider whose RidePawn +0x718 "
     + "has CurRideType +0x71c 2 (the wyvern) queues two actions; DisableSpineRotation 0x103141e6 does nothing in this build. No abnormal state, "
     + `appendix effect or mount is served, so none of them is ported (${sitDeathRw3Answers} q2.json e3d9cae9).` };
 
-const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "local-player-stop-move-extras-unported", detail: "The local "
-  + "player's StopMove 0x1056d240 also calls DeleteLandMark(0), clears the keyboard, joypad and permanent move flags and, online, sends packet 0x48 "
-  + "with position and yaw; OnChangeWaitType type 0 also resets keyboard moving or, online, sends FinishRotating and clears bTurning, and OnDie "
-  + "clears bTurning (+0x6dc bit 1). The port clears only the move goal and the action, so none of them is ported "
-  + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
+const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "local-player-stop-move-extras-unported", detail: "The port "
+  + "runs StopMove as the move goal clear and, for the local player, one report-position at once, with no cadence report after it; "
+  + "with no goal the yaw holds and no velocity is driven, which covers DesiredRotation = Rotation and Acceleration 0. Native 0x48 sends the cylinder centre truncated by ftol 0x107a6660 and the raw Rotation.Yaw (case a [72,10555,95034,-3429,0,0], floor 23 lower); the "
+  + "port sends f32 feet and a 16-bit yaw. OnTeleportToLocation runs StopMove before FarMoveActor, but the port places the pawn first, so a "
+  + "teleport's report carries the placed location. Not ported: DeleteLandMark(0), the +0xa08 and +0xa18 keyboard, joypad and permanent bits, "
+  + "the camera walk AirSpeed and Destination, and the base clears of bNotRotationMoving, bIsWalking (+0x14e8 bit 2), +0x2f8 bit 14, pawn +0x88 "
+  + "bit 0, Focus, FocalPoint, MoveTarget and ReservedMove*; remote pawns run AController::StopMove on sit, stand and die (callers 0x1049bc32, "
+  + "0x10490be3) but serve no goal, so the port skips it. StopMove does not clear bTurning (+0x6dc bit 1): OnChangeWaitType type 0 sends "
+  + "FinishRotating 0x4b and clears it at 0x1049bcae, and OnDie clears it; the port has no turning flag "
+  + `(${sitDeathRw3Answers} q2.json e3d9cae9; ${waitMovementRw13Rw16Answers}: RW13-9 q9.json cb42b4bc, events.json 399213bf, RW13-8 q8.json b4864ea8).` };
 
 const nActionStopSkillCastUnportedGap: PawnLocomotionNamedGap = { name: "pawn-nactionstop-skill-cast-unported", detail: "OnChangeWaitType, past "
   + "its same wait type check, and OnDie call NActionStop 0x10630720, whose action 5 call 0x103035b2 jumps to MagicStop 0x10512160. The port ends "
@@ -46,9 +54,6 @@ const remotePawnWaitTypeLocationSnapUnportedGap: PawnLocomotionNamedGap = { name
     + "alive, more than 200 units from its feet in 3D and holds no reserved move points (+0x424 0) is moved there through FarMoveActor and placed on "
     + "the ground under it; the local player's pawn never moves (live: 150 units stayed, 250 snapped, dead stayed). The sandbox sends each "
     + `entity's own position, so the snap never triggers, and the port does not run it (${sitDeathRw3Answers} q6.json 6aaac43b).` };
-
-export const waitMovementRw13Rw16Answers = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) and "
-  + "rea-deliveries/20261231-wait-movement-rw16 (manifest 1f836275), Engine.dll 4dd2f63c";
 
 const movingWithoutMoveRecordGap: PawnLocomotionNamedGap = { name: "pawn-moving-without-move-record", detail: "An accepted move sets WaitType "
   + "0, 2 or 4 back to 1 with no Stand clip. A pawn set to run through set-animation, and every spawned pawn, moves with no move record "

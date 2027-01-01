@@ -284,4 +284,38 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     expect(pawnOf(presenter, localPlayerId)).toMatchObject({ hasMoveGoal: false, feetPosition: running.feetPosition, heading: running.heading });
     expect(() => presenter.stopMove("no-such-pawn")).not.toThrow();
   });
+
+  it("RW13-9 case a: a local StopMove during a run reports the stop feet and heading at once and the cadence adds no after-stop report (q9.json cb42b4bc, events.json 399213bf ms 807 sends 0x48 before PlayAnim Sit_MFighter)", () => {
+    const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }, pawnRules.pawn.runMoveType));
+    advanceFrames(90);
+    const reportsBeforeStop = intents.length;
+    presenter.stopMove(localPlayerId);
+    const stopped = pawnOf(presenter, localPlayerId);
+    advanceFrames(180);
+    expect(intents.slice(reportsBeforeStop)).toEqual([{ frame: 90, intent: { type: "report-position", position: stopped.feetPosition, heading: stopped.heading } }]);
+  });
+
+  it("RW13-9 case d: a local StopMove while standing reports once with the current heading (events.json 399213bf ms 5718 caller 0x10490be3)", () => {
+    const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 0, y: 40, z: feetZ }));
+    advanceFrames(240);
+    const standing = pawnOf(presenter, localPlayerId);
+    expect(standing.hasMoveGoal).toBe(false);
+    const reportsBeforeStop = intents.length;
+    presenter.stopMove(localPlayerId);
+    advanceFrames(120);
+    expect(intents.slice(reportsBeforeStop)).toEqual([{ frame: 240, intent: { type: "report-position", position: standing.feetPosition, heading: standing.heading } }]);
+    expect(standing.heading).toBe(16384);
+  });
+
+  it("RW13-9: StopMove on a remote pawn ends its goal and sends no report, as the 0x48 branch is LineagePlayerController only (IsA at 0x1056cfd5)", () => {
+    const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent(moveEvent("remote", { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }));
+    advanceFrames(30);
+    presenter.stopMove("remote");
+    advanceFrames(120);
+    expect(pawnOf(presenter, "remote").hasMoveGoal).toBe(false);
+    expect(intents).toEqual([]);
+  });
 });

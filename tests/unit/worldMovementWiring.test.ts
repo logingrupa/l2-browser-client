@@ -193,6 +193,22 @@ describe("world movement wiring", () => {
     expect(inspection.dispatchedIntentCounts["cannot-move"]).toBe(0);
   });
 
+  it("RW13-9: movement.stopMove on the local player dispatches one report-position on the next advance and no cadence report after it (q9.json cb42b4bc)", async () => {
+    const { adapter, commands, movement, advanceFrames, settle } = await wiredWorld();
+    await settle();
+    adapter.dispatch({ type: "move-local", position: { x: 2, y: 0, z: 0 } });
+    advanceFrames(90);
+    const reportsBeforeStop = reportsIn(commands).length, countBeforeStop = movement.inspection().dispatchedIntentCounts["report-position"];
+    movement.stopMove(localPlayerId);
+    expect(reportsIn(commands)).toHaveLength(reportsBeforeStop);
+    advanceFrames(1);
+    expect(reportsIn(commands)).toHaveLength(reportsBeforeStop + 1);
+    const stopped = movement.inspection().presenter.pawns.find(pawn => pawn.entityId === localPlayerId)!;
+    advanceFrames(120);
+    expect(reportsIn(commands).slice(reportsBeforeStop)).toEqual([{ type: "report-position", position: stopped.feetPosition, heading: stopped.heading }]);
+    expect(movement.inspection().dispatchedIntentCounts["report-position"]).toBe(countBeforeStop + 1);
+  });
+
   it("stops the pawn at a wall and reports cannot-move instead of routing around it", async () => {
     const { adapter, commands, movement, advanceFrames, settle } = await wiredWorld({ boxes: [floorSlab(0), blockingBox([100, 0, 64], [16, 512, 64])] });
     await settle();

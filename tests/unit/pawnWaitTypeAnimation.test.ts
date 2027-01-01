@@ -292,6 +292,11 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     expect(nActionStopSkillCast).not.toContain("RW-6.1 to RW-6.9");
     expect(nActionStopSkillCast).not.toContain("keeps its stages, sounds and effects");
     expect(nActionStopSkillCast).not.toContain("waiting equip change");
+    const stopMoveExtras = locomotion.inspection().namedGaps.find(gap => gap.name === "local-player-stop-move-extras-unported")?.detail;
+    expect(stopMoveExtras).toContain("for the local player, one report-position at once, with no cadence report after it");
+    expect(stopMoveExtras).not.toContain("online, sends packet 0x48");
+    ["DeleteLandMark(0)", "FinishRotating 0x4b", "StopMove does not clear bTurning", "bIsWalking", "ftol 0x107a6660", "q9.json cb42b4bc",
+      "runs StopMove before FarMoveActor"].forEach(fact => expect(stopMoveExtras).toContain(fact));
   });
 
   it("turns a sitting player on Turn[w], and a dead or fake dead player turns on the first check past frame 0 and holds from the second", () => {

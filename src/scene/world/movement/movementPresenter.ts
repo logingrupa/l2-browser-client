@@ -212,6 +212,8 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     return { x: location.x, y: location.y, z: Math.fround(location.z - feetHeight(collisionHeight)) };
   };
 
+  const movementIntentOf = (type: MovementIntent["type"], simulation: PawnSimulation): MovementIntent =>
+    ({ type, position: feetOf(simulation), heading: simulation.yaw });
   const requirePawn = (entityId: string): PresentedPawn => {
     const pawn = pawnsByEntityId.get(entityId);
     if (pawn === undefined) throw new MovementPresenterError(`unknown entity ${entityId}.`);
@@ -305,7 +307,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const outcome = advancePositionReports(pawn.reports, sample, rules);
     const isStuck = outcome.reports.includes("cannot-move");
     const simulation = isStuck ? { ...pawn.simulation, goal: null, moveTimerSeconds: 0 } : pawn.simulation;
-    for (const report of outcome.reports) reportIntent({ type: report, position: feetOf(simulation), heading: simulation.yaw });
+    for (const report of outcome.reports) reportIntent(movementIntentOf(report, simulation));
     return { ...pawn, simulation, reports: outcome.state };
   }
 
@@ -376,7 +378,11 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     },
     stopMove(entityId) {
       const pawn = pawnsByEntityId.get(entityId);
-      if (pawn !== undefined) replaceSimulation(entityId, pawn, { ...pawn.simulation, goal: null, moveTimerSeconds: 0 });
+      if (pawn === undefined) return;
+      const simulation: PawnSimulation = { ...pawn.simulation, goal: null, moveTimerSeconds: 0 };
+      if (!pawnTraits(entityId).isLocalPlayer) { replaceSimulation(entityId, pawn, simulation); return; }
+      reportIntent(movementIntentOf("report-position", simulation));
+      pawnsByEntityId.set(entityId, { ...pawn, simulation, reports: INITIAL_POSITION_REPORT_STATE });
     },
     startSkillCastTurn(entityId, targetEntityId) {
       if (pawnsByEntityId.has(entityId)) skillCastTurnTargetByEntityId.set(entityId, targetEntityId);
