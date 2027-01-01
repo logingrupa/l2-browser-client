@@ -34,6 +34,7 @@ export const waitTypeEntityUnknownReason = "wait-type-entity-unknown";
 export const lifeStateEntityUnknownReason = "life-state-entity-unknown";
 export const privateStoreTypeNotKnownReason = "private-store-type-not-known";
 export const privateStoreTypeEntityUnknownReason = "private-store-type-entity-unknown";
+export const privateStoreTypeOfNonPlayerReason = "private-store-type-of-non-player-served-only-by-user-info-and-char-info";
 export const skillCastCancelCasterUnknownReason = "skill-cast-cancel-caster-unknown";
 export const magicSkillUseFirstShortListNotArrayReason = "magic-skill-use-first-short-list-not-array";
 export const magicSkillUseFirstShortListSparseReason = "magic-skill-use-first-short-list-sparse";
@@ -42,6 +43,7 @@ export const magicSkillUseFirstShortNotInt16Reason = "magic-skill-use-first-shor
 const pawnWaitTypes: ReadonlySet<unknown> = new Set<PawnWaitType>(["sit", "stand", "fake-death", "fake-death-end"]);
 const settableAnimationStates: ReadonlySet<unknown> = new Set<SettableAnimationState>(["idle", "run"]);
 const localPlayerEntityId = "local-player";
+const privateStoreTypeServedEntityKinds: ReadonlySet<WorldEntity["kind"]> = new Set<WorldEntity["kind"]>(["local-player", "remote-player"]);
 
 export function isLineageIdentifier(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
@@ -220,6 +222,7 @@ export function privateStoreTypeChange(entities: ReadonlyMap<string, WorldEntity
   if (!isPrivateStoreType(command.privateStoreType)) return rejectedSandboxEntityChange(command.type, privateStoreTypeNotKnownReason);
   const entity = entities.get(command.entityId);
   if (!entity) return rejectedSandboxEntityChange(command.type, privateStoreTypeEntityUnknownReason);
+  if (!privateStoreTypeServedEntityKinds.has(entity.kind)) return rejectedSandboxEntityChange(command.type, privateStoreTypeOfNonPlayerReason);
   const changedEntity: WorldEntity = { ...entity, privateStoreType: command.privateStoreType };
   return { event: { type: "update", entity: changedEntity }, changedEntity };
 }

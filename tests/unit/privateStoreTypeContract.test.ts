@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pawnWaitTypeStandingGaps } from "../../src/animation/pawnWaitTypeNamedGaps";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import { isPrivateStoreType, privateStoreTypeServedSource } from "../../src/world/privateStoreType";
-import { privateStoreTypeEntityUnknownReason, privateStoreTypeNotKnownReason } from "../../src/world/sandboxCommands";
+import { privateStoreTypeEntityUnknownReason, privateStoreTypeNotKnownReason, privateStoreTypeOfNonPlayerReason } from "../../src/world/sandboxCommands";
 import type { PrivateStoreType, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { pinnedWaitMovementRw16FixtureText } from "./support/waitMovementRw16Fixture";
@@ -92,16 +92,22 @@ describe("private store type contract (RW16-1)", () => {
     adapter.dispose();
   });
 
-  it("refuses a type outside 0 to 8 and an unknown entity with named reasons and changes no entity", () => {
+  it("refuses a type outside 0 to 8, an unknown entity and an NPC that neither UserInfo nor CharInfo serves, with named reasons and changes no entity", () => {
     const { adapter, receivedEvents } = createRecordingAdapter();
+    adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
+    const npc = adapter.getInitialState().find(entity => entity.kind === "monster");
+    if (!npc) throw new Error("The spawned NPC is missing.");
     const before = adapter.getInitialState();
+    receivedEvents.length = 0;
     for (const privateStoreType of [9, -1, 2.5, "7"]) {
       adapter.dispatch({ type: "set-private-store-type", entityId: "local-player", privateStoreType } as unknown as WorldCommand);
     }
     adapter.dispatch({ type: "set-private-store-type", entityId: "nobody", privateStoreType: 7 });
+    adapter.dispatch({ type: "set-private-store-type", entityId: npc.id, privateStoreType: 7 });
     expect(receivedEvents).toEqual([
       ...Array.from({ length: 4 }, () => ({ type: "command-rejected", commandType: "set-private-store-type", reason: privateStoreTypeNotKnownReason })),
       { type: "command-rejected", commandType: "set-private-store-type", reason: privateStoreTypeEntityUnknownReason },
+      { type: "command-rejected", commandType: "set-private-store-type", reason: privateStoreTypeOfNonPlayerReason },
     ]);
     expect(adapter.getInitialState()).toEqual(before);
     adapter.dispose();
