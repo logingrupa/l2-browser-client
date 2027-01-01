@@ -92,14 +92,16 @@ const sameAnimLinkedSkeletalMeshSource = "CheckSameAnim walks the pawn+0x66c lis
   + "(6408, the skirt on the seven female bodies) or a weapongrp row with add_bone (fishing rods 6529 to 6534 and 7560, bows 7575 to 7578 and 8220)";
 
 const sameAnimLinkedMeshOtherItemsUncapturedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-linked-mesh-other-items-uncaptured",
-  detail: `${sameAnimLinkedSkeletalMeshSource}. The port blocks the hold for every such item. Live dead players confirm it for the bow 7575, `
-  + "the fishing rod 6529 and the skirt 6408 on FFighter: +0xb4|+0xb8 stayed 0, +0x164c and +0x16c4 stayed 0 and DeathWait[w] looped at rate 15 "
+  detail: `${sameAnimLinkedSkeletalMeshSource}. The port blocks the hold for every such item. Live dead players confirm it for the bow 7575 `
+  + "and the fishing rod 6529 in the CharInfo two-hand field, read linked through their weapongrp add_bone rows, and for a linked read of the "
+  + "skirt 6408 on FFighter, whose armor route stays unresolved while its mesh pairing is undecoded: +0xb4|+0xb8 stayed 0, +0x164c and +0x16c4 "
+  + "stayed 0 and DeathWait[w] looped at rate 15 "
   + "in all 428, 375 and 470 wait ticks, while the sword control froze 31 ticks (0.21 s) into DeathWait_MFighter; turned at 20000 units a second, "
   + "the linked corpses played TurnAnimName[w] (Walk_Bow_MFighter, Walk_Pole_MFighter, Walk_1HS_FFighter) and went back to DeathWait[w], the "
   + "frozen one kept its pose. The other rods (6530 to 6534, 7560), bows (7576 to 7578, 8220) and the skirt on the six other female bodies "
   + "were not captured; the dead players ran with the stock GPU skinning on, and RW16-3 covers the other setting "
-  + `(${movementFollowupsRw24Answers} RW24-3 q3.json b01622c5, `
-  + `dead-with-linked-mesh.json 1ed26e41, unresolved[0]; ${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5, linked-mesh.json 6cef0415).` };
+  + `(${movementFollowupsRw24Answers} RW24-3 q3.json b01622c5 unresolved[0] and unresolved[1], `
+  + `dead-with-linked-mesh.json 1ed26e41; ${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5, linked-mesh.json 6cef0415).` };
 
 export function sameAnimLinkedSkeletalMeshUnreadGap(reasons: readonly string[]): PawnLocomotionNamedGap {
   return { name: "pawn-same-anim-linked-skeletal-mesh-unread", detail: `${sameAnimLinkedSkeletalMeshSource}. This player's armor or weapon read `

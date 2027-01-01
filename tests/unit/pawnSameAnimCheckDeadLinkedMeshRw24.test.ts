@@ -1,16 +1,26 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { linkedSkeletalMeshOfItem, noLinkedSkeletalMesh } from "../../src/animation/pawnLinkedSkeletalMesh";
+import { linkedSkeletalMeshOfItem, noLinkedSkeletalMesh, type PawnLinkedSkeletalMeshRead } from "../../src/animation/pawnLinkedSkeletalMesh";
 import { createPawnLocomotionAnimation, type PawnChannelZero } from "../../src/animation/pawnLocomotionAnimation";
 import type { PawnSameAnimChannel } from "../../src/animation/pawnSameAnimCheck";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
+import { resolveWeaponAttachRenderSlots, type WeaponAttachIdMode } from "../../src/assets/native/nativeWeaponAttachSlot";
+import { bothHandsEquipmentSlot } from "../../src/world/handEquipmentSlots";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { sourceHeadingToWorldYaw } from "../../src/world/sourceFrame";
+import { servedWeapongrpRowOfItem } from "../fixtures/weaponAttachFixture";
 import { packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import { pinnedMovementFollowupsRw24FixtureText } from "./support/movementFollowupsRw24Fixture";
+import { sameAnimChannelLeftByLiveTick } from "./support/sameAnimLiveTickChannel";
 import { pinnedWalkNameBodies } from "./support/waitMovementRw13Fixture";
 
-const rw24Citation = "rea-deliveries/20270101-movement-followups-rw24 (manifest 176fdfc5) RW24-3 q3.json b01622c5, dead-with-linked-mesh.json 1ed26e41";
+const rw24Citation = "rea-deliveries/20270101-movement-followups-rw24 (manifest 176fdfc5) RW24-3 q3.json b01622c5 unresolved[1], "
+  + "dead-with-linked-mesh.json 1ed26e41";
+const weapongrpCitation = "served weapongrp.json 6ee1dfa6: 7575 handness 5 UNK_2 1, 6529 handness 4 UNK_2 1";
+const skirtRouteCitation = "the armor route reads an _add cell with a mesh as linked in the RW16-3 route test; docs/parts/items/item-census.json "
+  + "leaves the 6408 mesh pairing undecoded";
+const weaponAttachIdModes: readonly WeaponAttachIdMode[] = ["direct-class-id", "object-id"];
+const linkedWeaponMeshPackage = "SkeletalMesh LineageWeapons.";
 const recipeCitation = "recipes/actors/character-animation-families.json (system/lineagewarrior.int 8d951cbc)";
 const walkNameCitation = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) RW13-5 walk-names.json aed2b266";
 const deliveryTurnHeadingUnitsPerSecond = 20000;
@@ -93,25 +103,36 @@ function deadPawnFamiliesPackage(deadCase: DeadLinkedMeshCase) {
     clipResolution: { schemaVersion: 1, clipCount: references.length, referenceCount: references.length, references } });
 }
 
+async function linkedSkeletalMeshOfCase(caseName: string): Promise<PawnLinkedSkeletalMeshRead> {
+  const deadCase = deadLinkedMeshDocument.cases[caseName]!;
+  if (deadCase.linkedMesh === null) return noLinkedSkeletalMesh;
+  const itemId = itemIdOfCaseName(caseName);
+  if (!deadCase.linkedMesh.startsWith(linkedWeaponMeshPackage)) return linkedSkeletalMeshOfItem(itemId);
+  const reads = await Promise.all(weaponAttachIdModes.map(async idMode =>
+    (await resolveWeaponAttachRenderSlots({ [bothHandsEquipmentSlot]: itemId }, servedWeapongrpRowOfItem, idMode)).linkedSkeletalMesh));
+  for (const read of reads) expect(read, `${caseName} in the CharInfo two-hand field`).toEqual(linkedSkeletalMeshOfItem(itemId));
+  return reads[0]!;
+}
+
 function channelZeroOf(clip: string, rate: number, completed: boolean): PawnChannelZero {
   return { clip, rate, completed, isLoadedClip: () => true };
 }
 
 function sameAnimChannelLeftBy(row: DeadLinkedMeshTick, frameCount: number): PawnSameAnimChannel {
   const [, , , clip, frame, rate] = row;
-  return { clip, position: frame, channelRate: rate, frameCount, animating: frame < 0 || rate !== 0 };
+  return sameAnimChannelLeftByLiveTick({ clip, frame, rate }, frameCount);
 }
 
 const restingYawRadians = sourceHeadingToWorldYaw(0);
 
-function replayDeadPawn(caseName: string) {
+function replayDeadPawn(caseName: string, linkedSkeletalMesh: PawnLinkedSkeletalMeshRead) {
   const deadCase = deadLinkedMeshDocument.cases[caseName]!;
   expect(deadCase.columns).toEqual(["tick", "seconds since the first tick after OnDie", "seconds since the wait clip started", "clip", "channel 0 frame",
     "channel 0 rate", "+0x164c & 7", "+0x16c4"]);
   const frameCount = deadLinkedMeshDocument.deathWaitKeys[deadCase.waitClip]!.frames;
   const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(deadPawnFamiliesPackage(deadCase)),
     weaponType: () => ({ status: "resolved", weaponType: deadCase.weaponType }), runStart: () => npcRunsFromFirstTick });
-  locomotion.setLinkedSkeletalMesh(deadCase.linkedMesh === null ? noLinkedSkeletalMesh : linkedSkeletalMeshOfItem(itemIdOfCaseName(caseName)));
+  locomotion.setLinkedSkeletalMesh(linkedSkeletalMesh);
   locomotion.die();
   const rows = deadCase.ticks, waitStart = rows.findIndex(row => row[3] === deadCase.waitClip);
   expect(rows[0]![3]).toBe(deadCase.deathClip);
@@ -150,14 +171,15 @@ function turnTheCorpse(replay: ReturnType<typeof replayDeadPawn>) {
   return { clipWhileTurning, clipAfterTheTurn: afterTheTurn.kind === "play" ? afterTheTurn.clip : clipWhileTurning };
 }
 
-describe(`CheckSameAnim on a dead player with and without a linked skeletal mesh (${rw24Citation}; ${recipeCitation}; ${walkNameCitation})`, () => {
+describe(`CheckSameAnim on a dead player with and without a linked skeletal mesh (${rw24Citation}; ${weapongrpCitation}; ${skirtRouteCitation}; `
+  + `${recipeCitation}; ${walkNameCitation})`, () => {
   it("RW24-3: the fixture holds the sword control and the bow 7575, fishing rod 6529 and skirt 6408 linked meshes", () => {
     expect(caseNames).toEqual(["sword", "bow 7575", "fishing rod 6529", "skirt 6408 on FFighter"]);
     expect(linkedMeshCaseNames.map(itemIdOfCaseName)).toEqual([7575, 6529, 6408]);
   });
 
   it("RW24-3: the sword control on DeathWait counts SamePoseStat to 2 and freezes at frame 1, 0.21 s and 31 ticks into the wait clip", () => {
-    const { deadCase, rows, waitStart, frozenTicks, locomotion } = replayDeadPawn("sword");
+    const { deadCase, rows, waitStart, frozenTicks, locomotion } = replayDeadPawn("sword", noLinkedSkeletalMesh);
     expect(frozenTicks).toHaveLength(1);
     const frozen = rows[frozenTicks[0]!]!;
     expect([frozen[0] - rows[waitStart]![0], frozen[2]]).toEqual([deadCase.frozenAfterTicksOfWait, deadCase.frozenAfterSeconds]);
@@ -166,8 +188,8 @@ describe(`CheckSameAnim on a dead player with and without a linked skeletal mesh
     expect(locomotion.inspection().sameAnim).toEqual({ samePoseStat: 2, sameAnim: true });
   });
 
-  it.each(linkedMeshCaseNames)("RW24-3: %s never freezes DeathWait: +0x164c and +0x16c4 stay 0 and the clip keeps rate 15 in every tick", caseName => {
-    const { deadCase, rows, waitStart, frozenTicks, locomotion } = replayDeadPawn(caseName);
+  it.each(linkedMeshCaseNames)("RW24-3: %s never freezes DeathWait: +0x164c and +0x16c4 stay 0 and the clip keeps rate 15 in every tick", async caseName => {
+    const { deadCase, rows, waitStart, frozenTicks, locomotion } = replayDeadPawn(caseName, await linkedSkeletalMeshOfCase(caseName));
     expect([deadCase.frozenAfterTicksOfWait, deadCase.frozenAfterSeconds]).toEqual([null, null]);
     expect(frozenTicks).toEqual([]);
     expect(rows.every(row => row[6] === 0 && row[7] === 0)).toBe(true);
@@ -177,11 +199,11 @@ describe(`CheckSameAnim on a dead player with and without a linked skeletal mesh
     const namedGaps = locomotion.inspection().namedGaps, gapNames = namedGaps.map(gap => gap.name);
     expect(gapNames).not.toContain("pawn-same-anim-linked-mesh-instance-class-unverified");
     expect(namedGaps.find(gap => gap.name === "pawn-same-anim-linked-mesh-other-items-uncaptured")?.detail)
-      .toContain("RW24-3 q3.json b01622c5, dead-with-linked-mesh.json 1ed26e41");
+      .toContain("RW24-3 q3.json b01622c5 unresolved[0] and unresolved[1], dead-with-linked-mesh.json 1ed26e41");
   });
 
-  it.each(caseNames)("RW24-3: %s turned dead plays the recorded clip while the yaw changes and the recorded clip after the turn", caseName => {
-    const replay = replayDeadPawn(caseName);
+  it.each(caseNames)("RW24-3: %s turned dead plays the recorded clip while the yaw changes and the recorded clip after the turn", async caseName => {
+    const replay = replayDeadPawn(caseName, await linkedSkeletalMeshOfCase(caseName));
     expect(turnTheCorpse(replay)).toEqual({ clipWhileTurning: replay.deadCase.clipWhileYawChanges, clipAfterTheTurn: replay.deadCase.clipAfterTheTurn });
   });
 });
