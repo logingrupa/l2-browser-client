@@ -304,7 +304,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     },
     triggerShotActionAttack(cast) {
       if (disposed) return;
-      const read = triggerShotActionAttackOf(cast);
+      const read = triggerShotActionAttackOf(cast, targetId => options.actor(targetId) !== null);
       if (read.status === "skipped") {
         remember({ attackerId: cast.casterId, targetId: cast.targetId ?? "none", notify: triggerShotNotify },
           { role: "attack", pawnId: cast.casterId, outcome: "skipped", detail: read.reason });

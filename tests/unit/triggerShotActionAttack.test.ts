@@ -38,6 +38,8 @@ function triggerShotCalls(): readonly TriggerShotCall[] {
   }));
 }
 
+const everyTargetPresent = () => true;
+
 const castOf = (call: Pick<TriggerShotCall, "firstShortList" | "primaryTarget">): SkillCastEvent => ({ type: "skill-cast", casterId: "local-player", skillId: 1184,
   level: 1, hitTimeMilliseconds: 3100, magicSkillUseFirstShortList: call.firstShortList, ...call.primaryTarget === null ? {} : { targetId: "npc-20001-1" } });
 
@@ -48,7 +50,7 @@ describe(`TriggerShot Action_Attack (${triggerShotActionAttackSource})`, () => {
     expect(calls).toHaveLength(20);
     for (const call of calls) {
       const nativeRan = call.events.some(event => event.event === "Action_Attack" && event.value === "enter");
-      expect(triggerShotActionAttackOf(castOf(call)).status === "runs", call.caseName).toBe(nativeRan);
+      expect(triggerShotActionAttackOf(castOf(call), everyTargetPresent).status === "runs", call.caseName).toBe(nativeRan);
     }
     expect(calls.filter(call => call.events.some(event => event.event === "Action_Attack" && event.value === "enter")).map(call => call.caseName))
       .toEqual(["Ice Bolt 1184, hit list [0]", "skill 100, hit list [0]", "trail, 1237, caster moves"]);
@@ -70,12 +72,12 @@ describe(`TriggerShot Action_Attack (${triggerShotActionAttackSource})`, () => {
   });
 
   it("names why a TriggerShot runs no Action_Attack", () => {
-    expect(triggerShotActionAttackOf(castOf({ firstShortList: [], primaryTarget: "primary" }))).toEqual({ status: "skipped", reason: "trigger-shot-first-short-list-empty" });
-    expect(triggerShotActionAttackOf(castOf({ firstShortList: [1], primaryTarget: "primary" }))).toEqual({ status: "skipped", reason: "trigger-shot-first-short-not-zero:1" });
-    expect(triggerShotActionAttackOf(castOf({ firstShortList: [0], primaryTarget: null }))).toEqual({ status: "skipped", reason: "trigger-shot-primary-target-absent" });
+    expect(triggerShotActionAttackOf(castOf({ firstShortList: [], primaryTarget: "primary" }), everyTargetPresent)).toEqual({ status: "skipped", reason: "trigger-shot-first-short-list-empty" });
+    expect(triggerShotActionAttackOf(castOf({ firstShortList: [1], primaryTarget: "primary" }), everyTargetPresent)).toEqual({ status: "skipped", reason: "trigger-shot-first-short-not-zero:1" });
+    expect(triggerShotActionAttackOf(castOf({ firstShortList: [0], primaryTarget: null }), everyTargetPresent)).toEqual({ status: "skipped", reason: "trigger-shot-primary-target-absent" });
   });
 
-  it("lists the unbuilt critical sound and plays the target damage sound, with no defense record, and records why a skipped TriggerShot plays nothing", () => {
+  it("lists the unbuilt critical sound and plays the target damage sound, with no defense record, and records why a skipped TriggerShot plays nothing, a gone primary included", () => {
     const scene = combatScene({ draws: [0, 0] });
     scene.combat.triggerShotActionAttack(castOf({ firstShortList: [0], primaryTarget: "primary" }));
     expect(scene.records()).toEqual([["critical", "listed", "equipped-item-bundles-not-built:[EtcSound] CriticalSound"],
@@ -86,6 +88,9 @@ describe(`TriggerShot Action_Attack (${triggerShotActionAttackSource})`, () => {
     skipped.combat.triggerShotActionAttack(castOf({ firstShortList: [], primaryTarget: "primary" }));
     expect(skipped.records()).toEqual([["attack", "skipped", "trigger-shot-first-short-list-empty"]]);
     expect(skipped.voices).toEqual([]);
+    const gone = combatScene({ draws: [] });
+    gone.combat.triggerShotActionAttack({ ...castOf({ firstShortList: [0], primaryTarget: "primary" }), targetId: "npc-despawned" });
+    expect(gone.records()).toEqual([["attack", "skipped", "trigger-shot-primary-target-gone:npc-despawned"]]);
   });
 
   it("runs Action_Attack on every shot stage of an agent-path cast and on no init stage, no legacy-path shot and no unavailable stages", () => {

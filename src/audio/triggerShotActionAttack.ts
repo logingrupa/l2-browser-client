@@ -13,11 +13,12 @@ export type TriggerShotActionAttackRead =
   | { readonly status: "runs"; readonly primaryTargetId: string }
   | { readonly status: "skipped"; readonly reason: string };
 
-export function triggerShotActionAttackOf(cast: SkillCastEvent): TriggerShotActionAttackRead {
+export function triggerShotActionAttackOf(cast: SkillCastEvent, primaryTargetPresent: (targetId: string) => boolean): TriggerShotActionAttackRead {
   const [firstValue] = cast.magicSkillUseFirstShortList;
   if (firstValue === undefined) return { status: "skipped", reason: "trigger-shot-first-short-list-empty" };
   if (firstValue !== 0) return { status: "skipped", reason: `trigger-shot-first-short-not-zero:${firstValue}` };
   if (cast.targetId === undefined) return { status: "skipped", reason: "trigger-shot-primary-target-absent" };
+  if (!primaryTargetPresent(cast.targetId)) return { status: "skipped", reason: `trigger-shot-primary-target-gone:${cast.targetId}` };
   return { status: "runs", primaryTargetId: cast.targetId };
 }
 
