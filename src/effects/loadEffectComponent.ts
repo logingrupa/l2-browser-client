@@ -25,7 +25,7 @@ import { worldPositionToSource, type SourcePosition } from "../world/sourceFrame
 
 export interface EffectComponentPresentation {
   readonly levelSeconds: number;
-  readonly emitterRotation: Rotator;
+  readonly actorRotation: Rotator;
   readonly pinnedFrame: EffectFrame | null;
   readonly colourOverride: readonly [number, number, number, number] | null;
 }
@@ -288,7 +288,7 @@ export async function loadEffectComponent(scene: Scene, bundle: EffectBundle, in
         const target = ensureBuffers(emitter.columns.capacity);
         const pinned = presentation.pinnedFrame;
         liveInstances = writeParticleInstances(emitter, target, {
-          emitterRotation: presentation.emitterRotation, colourOverride: presentation.colourOverride,
+          actorRotation: presentation.actorRotation, colourOverride: presentation.colourOverride,
           cameraSourceLocation: orientedSprite && emitter.liveSlots().length > 0 ? cameraSourceLocationInMeshFrame(scene, draws[0]!.mesh) : null,
           atlasOverride: pinned ? [...pinned.uvScale, ...pinned.uvOffset] : null,
         });

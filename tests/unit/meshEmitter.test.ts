@@ -62,7 +62,7 @@ describe("MeshEmitter simulation", () => {
     const record = meshRecordWith({ UseCollision: true, MeshSpawning: 1, CoordinateSystem: 3 });
     const simulation = createMeshEmitterSimulation(record, createEmitterRandomStream(1, 0, 0));
     expect(simulation.unportedFeatures.map(feature => feature.reason)).toEqual([
-      "emitter-feature-unported:UseCollision", "emitter-feature-unported:MeshSpawning", "emitter-feature-unported:CoordinateSystem",
+      "emitter-feature-unported:UseCollision", "emitter-feature-unported:MeshSpawning",
     ]);
     stepUntilFirstSpawn(simulation);
     expect(createMeshEmitterSimulation(meshRecord, createEmitterRandomStream(1, 0, 0)).unportedFeatures).toEqual([]);

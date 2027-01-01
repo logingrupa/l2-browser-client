@@ -55,7 +55,7 @@ export interface EmitterActorPlayback {
   dispose(): void;
 }
 
-const stationaryOwner: OwnerPose = { location: { x: 0, y: 0, z: 0 }, rotation: IDENTITY_ROTATOR };
+const stationaryOwner: OwnerPose = { location: { x: 0, y: 0, z: 0 }, rotation: IDENTITY_ROTATOR, velocity: { x: 0, y: 0, z: 0 } };
 const unpinned: EmitterActorPlaybackPins = { pinnedFrame: null, colourOverride: null };
 
 function requirePlayback(condition: unknown, message: string): asserts condition {
@@ -111,7 +111,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     const live = effect && !effect.actor.destroyed ? effect : null;
     components.forEach((component, index) => {
       const emitter = live?.actor.emitters[index];
-      if (emitter) component.render(emitter, { levelSeconds: clock.levelSeconds, emitterRotation: live!.actor.emitterRotation, ...pins });
+      if (emitter) component.render(emitter, { levelSeconds: clock.levelSeconds, actorRotation: live!.actor.rotation, ...pins });
       else for (const mesh of component.meshes) uploadParticleInstances(mesh, 0);
     });
     const total = liveByEmitter().reduce((sum, count) => sum + count, 0);

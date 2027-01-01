@@ -1,4 +1,4 @@
-import { addVectors, scaleVector, subtractVectors, vectorLength, type Vector3 } from "../../../shared/math/vector3";
+import { addVectors, scaleVector, subtractVectors } from "../../../shared/math/vector3";
 import { COORDINATE_SYSTEM, DRAW_STYLE, PARTICLE_CONSTANTS } from "./emitterConstants";
 import { curvePhase, relativeParticleAge, sampleCurve } from "./particleCurves";
 import { revolveAboutAxes } from "./particleRotation";
@@ -8,8 +8,6 @@ import {
   type EmitterRuntime, type EmitterStepContext,
 } from "./particleState";
 
-const independentPathThreshold = PARTICLE_CONSTANTS.independentPathThreshold.runtimeDefault;
-const ownerVelocityStepClamp = PARTICLE_CONSTANTS.ownerVelocityStepClamp.runtimeDefault;
 const colorByteScale = PARTICLE_CONSTANTS.colorCurveByteScale.runtimeDefault;
 const modulatedFadeGray = PARTICLE_CONSTANTS.modulatedFadeGray.runtimeDefault;
 const identityVector = [1, 1, 1] as const;
@@ -29,17 +27,16 @@ function spawnRate(runtime: EmitterRuntime): number {
   return runtime.counters.spawnOnTrigger > 0 ? Math.fround(rate + runtime.record.SpawnOnTriggerPPS) : rate;
 }
 
-function spawnIntoNextSlot(runtime: EmitterRuntime, ageSeconds: number, context: EmitterStepContext, ownerVelocity: Vector3): number | null {
+function spawnIntoNextSlot(runtime: EmitterRuntime, ageSeconds: number, context: EmitterStepContext): void {
   const { record, counters } = runtime;
   const slot = counters.nextSlot;
-  if (!spawnParticle(runtime, slot, ageSeconds, context, ownerVelocity)) return null;
+  if (!spawnParticle(runtime, slot, ageSeconds, context)) return;
   counters.activeSlots = Math.max(counters.activeSlots, slot + 1);
   counters.nextSlot = (slot + 1) % record.MaxParticles;
-  return slot;
 }
 
-function spawnDueParticles(runtime: EmitterRuntime, stepSeconds: number, rate: number, context: EmitterStepContext, ownerDisplacement: Vector3, ownerVelocity: Vector3): void {
-  const { record, columns, counters } = runtime;
+function spawnDueParticles(runtime: EmitterRuntime, stepSeconds: number, rate: number, context: EmitterStepContext): void {
+  const { record, counters } = runtime;
   const leftoverBeforeStep = counters.spawnFraction, birthStepSeconds = Math.fround(stepSeconds);
   const owedParticles = Math.fround(rate * birthStepSeconds + leftoverBeforeStep);
   const wholeParticlesOwed = Math.floor(owedParticles);
@@ -49,16 +46,9 @@ function spawnDueParticles(runtime: EmitterRuntime, stepSeconds: number, rate: n
   if (counters.spawnOnTrigger > 0) counters.spawnOnTrigger -= birthCount;
   const secondsBetweenBirths = Math.fround(1 / rate);
   const firstBirthAgeSeconds = Math.fround(secondsBetweenBirths * leftoverBeforeStep + birthStepSeconds - secondsBetweenBirths);
-  const birthSlots: number[] = [];
   for (let birthOrdinal = 0; birthOrdinal < birthCount; birthOrdinal += 1) {
-    const slot = spawnIntoNextSlot(runtime, Math.fround(firstBirthAgeSeconds - birthOrdinal * secondsBetweenBirths), context, ownerVelocity);
-    if (slot !== null) birthSlots.push(slot);
+    spawnIntoNextSlot(runtime, Math.fround(firstBirthAgeSeconds - birthOrdinal * secondsBetweenBirths), context);
   }
-  if (record.CoordinateSystem !== COORDINATE_SYSTEM.independent || vectorLength(ownerDisplacement) <= independentPathThreshold) return;
-  birthSlots.forEach((slot, birthOrdinal) => {
-    const pathShift = scaleVector(ownerDisplacement, -(1 - (birthOrdinal + 1) / birthCount));
-    writeSlotVector(columns.location, slot, addVectors(readSlotVector(columns.location, slot), pathShift));
-  });
 }
 
 function moveParticle(runtime: EmitterRuntime, slot: number, stepSeconds: number): void {
@@ -142,7 +132,7 @@ function limitVelocity(runtime: EmitterRuntime, slot: number, stepSeconds: numbe
   });
 }
 
-function advanceParticleInSlot(runtime: EmitterRuntime, slot: number, stepSeconds: number, context: EmitterStepContext, ownerVelocity: Vector3): boolean {
+function advanceParticleInSlot(runtime: EmitterRuntime, slot: number, stepSeconds: number, context: EmitterStepContext): boolean {
   const { record, stream, columns } = runtime;
   if (!hasParticleFlag(columns, slot, PARTICLE_FLAG.active)) return false;
   if (!hasParticleFlag(columns, slot, PARTICLE_FLAG.justSpawned)) columns.time[slot] = Math.fround(columns.time[slot]! + stepSeconds);
@@ -153,7 +143,7 @@ function advanceParticleInSlot(runtime: EmitterRuntime, slot: number, stepSecond
       return false;
     }
     const respawnAge = maxLifetime > 0 ? (time - maxLifetime + drawRange(stream, record.InitialTimeRange)) % maxLifetime : 0;
-    spawnParticle(runtime, slot, respawnAge, context, ownerVelocity);
+    spawnParticle(runtime, slot, respawnAge, context);
   }
   if (hasParticleFlag(columns, slot, PARTICLE_FLAG.justSpawned)) setParticleFlag(columns, slot, PARTICLE_FLAG.justSpawned, false);
   else moveParticle(runtime, slot, stepSeconds);
@@ -165,19 +155,14 @@ function advanceParticleInSlot(runtime: EmitterRuntime, slot: number, stepSecond
 
 export function updateParticles(runtime: EmitterRuntime, stepSeconds: number, context: EmitterStepContext): void {
   const { record, columns, counters } = runtime;
-  const ownerDisplacement = subtractVectors(context.owner.location, counters.lastOwnerLocation);
-  const ownerStepSeconds = Math.min(ownerVelocityStepClamp.maximum, Math.max(ownerVelocityStepClamp.minimum, counters.lastStepSeconds));
-  const ownerVelocity = scaleVector(ownerDisplacement, 1 / ownerStepSeconds);
   const rate = spawnRate(runtime);
-  if (rate > 0 && !counters.killPending) spawnDueParticles(runtime, stepSeconds, rate, context, ownerDisplacement, ownerVelocity);
+  if (rate > 0 && !counters.killPending) spawnDueParticles(runtime, stepSeconds, rate, context);
   const visitedSlotCount = countVisitedSlots(columns, counters);
   let deadCount = 0;
   for (let slot = 0; slot < visitedSlotCount; slot += 1) {
-    if (!advanceParticleInSlot(runtime, slot, stepSeconds, context, ownerVelocity)) deadCount += 1;
+    if (!advanceParticleInSlot(runtime, slot, stepSeconds, context)) deadCount += 1;
   }
   const everySlotDead = deadCount >= columns.capacity || counters.activeSlots - deadCount <= 0;
   counters.dead = everySlotDead && (counters.killPending || rate === 0 && !record.RespawnDeadParticles);
-  counters.lastOwnerLocation = context.owner.location;
-  counters.lastStepSeconds = stepSeconds;
   runtime.classOverrides?.afterUpdateParticles(runtime, stepSeconds, context);
 }

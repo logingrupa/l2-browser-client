@@ -120,7 +120,7 @@ describe("particle instance buffers from simulator state", () => {
 
   it("applies a colour and atlas override and refuses more live particles than instances", () => {
     const emitter = steppedEmitter(meshSource, 30), buffers = createParticleInstanceBuffers(emitter.columns.capacity);
-    writeParticleInstances(emitter, buffers, { emitterRotation: { pitch: 0, yaw: 0, roll: 0 }, cameraSourceLocation: null, colourOverride: [1, 0, 0, 1], atlasOverride: [.5, .5, .5, 0] });
+    writeParticleInstances(emitter, buffers, { actorRotation: { pitch: 0, yaw: 0, roll: 0 }, cameraSourceLocation: null, colourOverride: [1, 0, 0, 1], atlasOverride: [.5, .5, .5, 0] });
     expect(Array.from(buffers.colours.subarray(0, 4))).toEqual([1, 0, 0, 1]);
     expect(Array.from(buffers.atlasRectangles.subarray(0, 4))).toEqual([.5, .5, .5, 0]);
     expect(() => writeParticleInstances(emitter, createParticleInstanceBuffers(1))).toThrow("live particles for 1 instances");

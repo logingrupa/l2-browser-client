@@ -1,6 +1,6 @@
 import type { ReferenceConstantRow, ReferenceConstantStatus } from "../../../shared/referenceConstant";
 
-export const PARTICLE_SIMULATOR_VERSION = 2;
+export const PARTICLE_SIMULATOR_VERSION = 3;
 
 const referenceNotes = ".planning/reference/lineage2js/04-particles.md";
 
@@ -23,10 +23,9 @@ export const PARTICLE_CONSTANTS = {
     `Engine.dll 4dd2f63c UParticleEmitter::UpdateParticles 0x10605DC0, Rate at 0x106060DE-0x106061A0 stored with fstp dword; Core.dll 9462f87a FRange::GetCenter 0x1010E670 = f32((Max + Min) * 0.5); x87 runs at the CRT default 53-bit precision because D3DDrv.dll 05622dde creates the device with D3DCREATE_FPU_PRESERVE (or 2 at 0x1001DC26), so JavaScript doubles match the x87 intermediates and Math.fround marks each float32 store`, "Engine.dll 4dd2f63c UParticleEmitter::UpdateParticles 0x106060DE-0x106061A0"),
   birthAges: constantRow("fx.birth-ages", "corrected-interlude", "Leftover = f32(Rate * f32(dt) + Old), Count = clamp(floor(Leftover), 0, MaxParticles), NewLeftover = f32(Leftover - floor(Leftover)), InvRate = f32(1 / Rate), Start = f32(InvRate * Old + f32(dt) - InvRate), age_i = f32(Start - i * InvRate)",
     `Engine.dll 4dd2f63c UParticleEmitter::SpawnParticles 0x10302775 -> 0x10605B40: appFloor count, float32 stores of Leftover, InvRate, Start and each SpawnTime, SpawnParticle into ParticleIndex then ParticleIndex advances; x87 runs at the CRT default 53-bit precision because D3DDrv.dll 05622dde creates the device with D3DCREATE_FPU_PRESERVE (or 2 at 0x1001DC26), so JavaScript doubles match the x87 intermediates and Math.fround marks each float32 store`, "Engine.dll 4dd2f63c UParticleEmitter::SpawnParticles 0x10605B40"),
-  independentPathThreshold: constantRow("fx.independent-path-threshold", "unconfirmed", 1,
-    `${referenceNotes} fx.independent-spawn-path: the path shift runs only when the owner moved more than 1 uu; base-emitter.ts:1023`),
-  ownerVelocityStepClamp: constantRow("fx.owner-velocity-step-clamp", "unconfirmed", { minimum: 0.001, maximum: 1 },
-    `${referenceNotes} fx.independent-spawn-path: owner velocity = displacement / clamp(lastStep, 0.001, 1); base-emitter.ts:918`),
+  birthPlacement: constantRow("fx.birth-placement", "corrected-interlude", "A is the effect actor with one pose per step for every birth and no interpolation, A.Velocity its own Velocity; L = StartLocationOffset + range or shape + sibling location, turned by UseRotationFrom; CoordinateSystem 0 Independent and 3 RelativeRotation add A.Location + age * A.Velocity and take the revolution centre offset + A.Location, 3 also stores A.Rotation; 4 Spray takes the centre offset + A.Location and stores A.Rotation; 1 Relative and 2 Absolute add nothing; L += GlobalOffset and OldLocation = L; V is chosen and V += age * Acceleration; Spray turns L by A.Rotation, adds A.Location + age * A.Velocity, turns V and turns the kept acceleration unless IndependentSprayAccel; L += age * V",
+    "Engine.dll 4dd2f63c UParticleEmitter::SpawnParticle 0x10604190: CoordinateSystem byte +0x108 switch 0x106049D4 through the table 0x10605608 with A = Owner +0x420, A.Location +0x1BC, A.Rotation +0x1C8, A.Velocity +0x1D4 and age [ebp+0x68], StoredRotation +0xC8, Spray block 0x10605096 with the acceleration kept at particle +0xD4 (0x106051D9); UParticleEmitter::UpdateParticles 0x10605DC0 adds no owner movement to a living particle; RW-22 q1.json 3c1a05e3 claim RW22-1 pseudocode and answer (a), (c), Spray, Absolute and Revolution, replayed on live-rows.jsonl 8b208343 (rows 1150 and 1151) within checks.json 4d24d6fc spawn[] (tests/fixtures/emitter-coords-rw22); q1 leaves out the UseRotationFrom turn of V, the PTRS_Actor RotationOffset composition, the GetVelocityDirectionFrom input, the respawn age and spawnFlags, so those keep the earlier rules and no caller sets spawnFlags",
+    "Engine.dll 4dd2f63c UParticleEmitter::SpawnParticle 0x106049D4, 0x10605096"),
   respawnAge: constantRow("fx.respawn-age", "unconfirmed", "(Time - MaxLifetime + R(InitialTimeRange)) mod MaxLifetime, then Spawn draws InitialTimeRange again",
     `${referenceNotes} fx.respawn-age; base-emitter.ts:1171-1190, 853`),
   velocityLoss: constantRow("fx.velocity-loss", "unconfirmed", "Velocity -= Velocity * RV(VelocityLossRange) * dt, fresh draw per particle per step after the MaxAbsVelocity clamp",
@@ -77,14 +76,16 @@ export const PARTICLE_CONSTANTS = {
     `${referenceNotes} Actor tick step 5; object3d-decoder.ts:239-286`),
   speedRate: constantRow("fx.speed-rate", "unconfirmed", "h' = h * SpeedRate for emitters, delays and reset timers",
     `${referenceNotes} Notation; base-emitter.ts:1592`),
-  rotatingEmitter: constantRow("fx.rot-emitter", "unconfirmed", "bRotEmitter advances the emitter rotation by RotPerSecond * h', relative to the actor's initial rotation",
-    `${referenceNotes} Actor tick step 2; object3d-decoder.ts:307-329`),
+  rotatingEmitter: constantRow("fx.rot-emitter", "corrected-interlude", "A.Rotation is one integer rotator: each step with bRotEmitter adds trunc(f32(RotPerSecond * f32(h'))) per axis, and A.Rotation = placement rotation + the units added since spawn; our runtime adds them per 1/60 s step where native adds them per frame (unresolved field bRotEmitter=per-fixed-step), and a placement that rewrites the rotation does not reset them yet",
+    "Engine.dll 4dd2f63c AEmitter::Tick 0x1060BD00: AActor::Tick first, then dt *= SpeedRate, then EmitterRotation 0x106096F0 adds RotPerSecond * dt to Rotation (RW-22 q1.json 3c1a05e3 pseudocode); the per-axis truncation is measured, not read: after - before yaw equals trunc(RotPerSecond * dt) on all 322 bRotEmitter tick rows of live-rows.jsonl 8b208343, and the actorAtUpdate yaw of replay-ice-bolt-cast-caster-moves.json 7a0d16ce and replay-systems-set-by-hand.json 258c009a accumulates it over 336 and 242 ticks",
+    "Engine.dll 4dd2f63c AEmitter::Tick 0x1060BD00, EmitterRotation 0x106096F0"),
   actorLifeSpanClock: constantRow("fx.actor-lifespan-clock", "unknown", "h",
     `${referenceNotes} Actor tick step 6: whether LifeSpan counts h or h' is open`),
   actorDrawScale: constantRow("fx.actor-draw-scale", "unconfirmed", "DrawScale not applied to particles; DrawScale3D passed to the renderer",
     `${referenceNotes} Coordinate systems; docs/NATIVE_POWER_STRIKE.md; lineage2js base-emitter.ts:634-636, un-emitter.ts:201, 233`),
-  worldSpaceStorage: constantRow("fx.world-space-storage", "unconfirmed", "Independent and Spray particles are stored in world space after birth; Relative and Absolute in the owner frame",
-    `${referenceNotes} Determinism and parity and Coordinate systems; base-emitter.ts:1064-1087`),
+  worldSpaceStorage: constantRow("fx.world-space-storage", "corrected-interlude", "Relative particles are stored in the actor frame and drawn with Rotation(A.Rotation) * Translation(A.Location); Independent, Absolute, RelativeRotation and Spray particles are stored as drawn, with the identity matrix",
+    "Engine.dll 4dd2f63c UParticleEmitter::RenderParticles 0x106F1C80 (Sprite) and 0x106EF200 (Spark): world = CoordinateSystem == 1 ? Rotation(A.Rotation) * Translation(A.Location) : identity; RW-22 q1.json 3c1a05e3 claim RW22-1 answer (b), Absolute and RelativeRotation, checks.json 4d24d6fc draw[]",
+    "Engine.dll 4dd2f63c UParticleEmitter::RenderParticles 0x106F1C80"),
   uniformSizeForDirectionNone: constantRow("fx.uniform-size-direction-none", "unconfirmed", "PTDU_None forces UniformSize; PTDU_Scale keeps X and Y",
     `${referenceNotes} Sprite and mesh presentation; lineage2js sprite-emitter.ts:37-50`),
   spriteOrientation: constantRow("fx.sprite-orientation", "confirmed-interlude", { retainedSquaredLengthLimit: 1e-8, nonParallelComponentLimit: Math.fround(0.57) },

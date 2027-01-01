@@ -83,7 +83,7 @@ describe("RibbonEmitter simulation", () => {
   });
 
   it("moves an active head particle to the owner location before it samples, as UpdateParticles 0x10693CBA-0x10693CD1 does", () => {
-    const ownerAt = (location: Vector3): OwnerPose => ({ location, rotation: STATIONARY_OWNER.rotation });
+    const ownerAt = (location: Vector3): OwnerPose => ({ ...STATIONARY_OWNER, location });
     const spawnOwner = ownerAt({ x: 100, y: -20, z: 7 }), movedOwner = ownerAt({ x: 160.25, y: -48, z: 9.5 });
     const ribbon = createRibbonEmitterSimulation(ribbonRecord, createEmitterRandomStream(1, 0, 0));
     ribbon.attachPointSource(ribbonWidth => swingingBladeSample(1, ribbonWidth));
@@ -188,7 +188,7 @@ describe("RibbonEmitter simulation", () => {
     for (let stepIndex = 0; stepIndex < 70; stepIndex += 1) advanceStep();
     const pointsBeforeReset = ribbon.ribbonPoints(), numPointsBeforeReset = ribbon.numPoints;
     expect(numPointsBeforeReset).toBeLessThan(ribbonRecord.NumPoints);
-    ribbon.reset(standaloneStepContext(ribbon));
+    ribbon.reset();
     expect(ribbon.ribbonPoints()).toEqual(pointsBeforeReset);
     expect(ribbon.numPoints).toBe(numPointsBeforeReset);
   });

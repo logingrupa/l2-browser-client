@@ -39,7 +39,7 @@ function rotatingSpriteActor(coordinateSystem: number, directionUsage: number = 
 
 function firstInstanceTranslation(actor: EmitterActorSimulation): number[] {
   const emitter = actor.emitters[0]!, buffers = createParticleInstanceBuffers(emitter.columns.capacity);
-  writeParticleInstances(emitter, buffers, { emitterRotation: actor.emitterRotation, cameraSourceLocation, colourOverride: null, atlasOverride: null });
+  writeParticleInstances(emitter, buffers, { actorRotation: actor.rotation, cameraSourceLocation, colourOverride: null, atlasOverride: null });
   return Array.from(buffers.matrices.subarray(12, PARTICLE_MATRIX_STRIDE - 1));
 }
 
@@ -50,18 +50,18 @@ function expectTranslation(actual: readonly number[], expected: { x: number; y: 
 }
 
 describe("particle instance placement", () => {
-  it("draws a world-stored Spray particle where it was born, without the live bRotEmitter rotation", () => {
+  it("draws a world-stored Spray particle where it was born, without the live actor rotation", () => {
     const actor = rotatingSpriteActor(COORDINATE_SYSTEM.spray), emitter = actor.emitters[0]!;
     expect(emitter.storageSpace).toBe("world");
-    expect(actor.emitterRotation.yaw).toBeCloseTo(16384, 6);
+    expect(actor.rotation.yaw).toBe(16380);
     expectTranslation(firstInstanceTranslation(actor), sourcePositionToWorld(readSlotVector(emitter.columns.location, emitter.liveSlots()[0]!)));
   });
 
-  it("turns an owner-stored Relative particle with the live bRotEmitter rotation", () => {
+  it("turns an owner-stored Relative particle with the live actor rotation", () => {
     const actor = rotatingSpriteActor(COORDINATE_SYSTEM.relative), emitter = actor.emitters[0]!;
     expect(emitter.storageSpace).toBe("owner");
     const storedLocation = readSlotVector(emitter.columns.location, emitter.liveSlots()[0]!);
-    expectTranslation(firstInstanceTranslation(actor), sourcePositionToWorld(rotateByAxes(storedLocation, rotatorAxes(actor.emitterRotation))));
+    expectTranslation(firstInstanceTranslation(actor), sourcePositionToWorld(rotateByAxes(storedLocation, rotatorAxes(actor.rotation))));
   });
 });
 
@@ -80,8 +80,8 @@ describe("oriented sprite instances", () => {
   it("lays a PTDU_Up needle along its last displacement and across the owner-local camera, then turns both with the owner", () => {
     const actor = rotatingSpriteActor(COORDINATE_SYSTEM.relative), emitter = actor.emitters[0]!, slot = emitter.liveSlots()[0]!;
     const buffers = createParticleInstanceBuffers(emitter.columns.capacity);
-    writeParticleInstances(emitter, buffers, { emitterRotation: actor.emitterRotation, cameraSourceLocation, colourOverride: null, atlasOverride: null });
-    const ownerAxes = rotatorAxes(actor.emitterRotation);
+    writeParticleInstances(emitter, buffers, { actorRotation: actor.rotation, cameraSourceLocation, colourOverride: null, atlasOverride: null });
+    const ownerAxes = rotatorAxes(actor.rotation);
     const location = readSlotVector(emitter.columns.location, slot), size = readSlotVector(emitter.columns.size, slot);
     const displacement = subtractVectors(location, readSlotVector(emitter.columns.oldLocation, slot));
     const direction = scaleVector(displacement, 1 / vectorLength(displacement));
@@ -95,14 +95,14 @@ describe("oriented sprite instances", () => {
 
   it("refuses an oriented sprite frame without a camera location", () => {
     const actor = rotatingSpriteActor(COORDINATE_SYSTEM.relative), emitter = actor.emitters[0]!;
-    const frame = { emitterRotation: actor.emitterRotation, cameraSourceLocation: null, colourOverride: null, atlasOverride: null };
+    const frame = { actorRotation: actor.rotation, cameraSourceLocation: null, colourOverride: null, atlasOverride: null };
     expect(() => writeParticleInstances(emitter, createParticleInstanceBuffers(emitter.columns.capacity), frame)).toThrow("builds its axes from the camera location");
   });
 
   it("keeps PTDU_None camera-facing and sizes both half extents by Size.X", () => {
     const actor = rotatingSpriteActor(COORDINATE_SYSTEM.relative, DIRECTION_USAGE.none), emitter = actor.emitters[0]!, slot = emitter.liveSlots()[0]!;
     const buffers = createParticleInstanceBuffers(emitter.columns.capacity);
-    writeParticleInstances(emitter, buffers, { emitterRotation: actor.emitterRotation, cameraSourceLocation: null, colourOverride: null, atlasOverride: null });
+    writeParticleInstances(emitter, buffers, { actorRotation: actor.rotation, cameraSourceLocation: null, colourOverride: null, atlasOverride: null });
     const halfExtent = sourcePositionToWorld({ x: emitter.columns.size[slot * 3]!, y: 0, z: emitter.columns.size[slot * 3]! });
     expect(Array.from(buffers.spriteShapes.subarray(0, 2))).toEqual([halfExtent.x, halfExtent.y].map(Math.fround));
     expect(Array.from(buffers.matrices.subarray(0, 11))).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -118,7 +118,7 @@ describe("oriented sprite instances", () => {
       expect(Array.from(buffers.colours.subarray(instance * PARTICLE_VECTOR_STRIDE, instance * PARTICLE_VECTOR_STRIDE + 4))).toEqual(colour);
     });
     const overridden = createParticleInstanceBuffers(256);
-    writeParticleInstances(emitter, overridden, { emitterRotation: IDENTITY_ROTATOR, cameraSourceLocation: null, colourOverride: [.1, .2, .3, .4], atlasOverride: [.5, .5, .25, 0] });
+    writeParticleInstances(emitter, overridden, { actorRotation: IDENTITY_ROTATOR, cameraSourceLocation: null, colourOverride: [.1, .2, .3, .4], atlasOverride: [.5, .5, .25, 0] });
     expect(Array.from(overridden.colours.subarray(4, 8))).toEqual([.1, .2, .3, .4].map(Math.fround));
     expect(Array.from(overridden.atlasRectangles.subarray(4, 8))).toEqual([.5, .5, .25, 0]);
   });

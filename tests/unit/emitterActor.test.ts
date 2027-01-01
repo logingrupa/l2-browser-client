@@ -92,13 +92,14 @@ describe("Emitter actor rules", () => {
     expect(offsetLocation.y - plainLocation.y).toBeCloseTo(-4, 4);
   });
 
-  it("turns Spray spawns with the bRotEmitter rotation", () => {
+  it("turns Spray spawns with the actor rotation, which bRotEmitter advances by trunc(RotPerSecond * dt) units each step", () => {
     const actor = spriteActor({ bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } }, {
       ...plainEmitterOverrides, CoordinateSystem: 4, MaxParticles: 120, InitialParticlesPerSecond: 60, ParticlesPerSecond: 60,
       LifetimeRange: { Min: 3, Max: 3 }, StartLocationOffset: { X: 10, Y: 0, Z: 0 },
     });
     for (let stepIndex = 0; stepIndex < 60; stepIndex += 1) actor.step(stepSeconds, STATIONARY_OWNER);
-    expect(actor.emitterRotation.yaw).toBeCloseTo(16384, 6);
+    expect(actor.rotation).toEqual({ pitch: 0, yaw: 60 * Math.trunc(Math.fround(16384 * Math.fround(stepSeconds))), roll: 0 });
+    expect(actor.rotation.yaw).toBe(16380);
     const emitter = actor.emitters[0]!, firstSpawn = readSlotVector(emitter.columns.location, 0), lastSpawn = readSlotVector(emitter.columns.location, 59);
     expect(emitter.storageSpace).toBe("world");
     expect(firstSpawn.x).toBeCloseTo(10, 1);
@@ -108,6 +109,7 @@ describe("Emitter actor rules", () => {
 
   it("lists unresolved actor fields and refuses emitters out of order", () => {
     expect(spriteActor({ AutoReplay: true, DrawScale3D: { X: 2, Y: 1, Z: 1 } }).unresolvedFields).toEqual(["AutoReplay", "DrawScale3D"]);
+    expect(spriteActor({ bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } }).unresolvedFields).toEqual(["bRotEmitter=per-fixed-step"]);
     expect(() => createEmitterActorSimulation({
       actor: parseEmitterActorRecord(withOverrides(spriteFixture.actor, { Emitters: [{ symbol: "SpriteEmitter7" }] })),
       emitters: [parseEmitterRecord(spriteFixture.components[0]!)], sessionSeed: 1, effectSerial: 0,

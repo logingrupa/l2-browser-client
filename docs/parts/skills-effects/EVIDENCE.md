@@ -1,6 +1,6 @@
 # Skill visuals and effects evidence
 
-Part `skills-effects`, lane `actors`. What passes now, what is open, and where the proof lives.
+Part `skills-effects`, lane `actors`: what passes, what is open, where the proof lives.
 
 ## Passes now
 
@@ -20,7 +20,7 @@ Every decoded skillgrp row has one binding, built by `scripts/actors/skill_bindi
 | anomalies (level below 1) | 0 |
 | Total, equal to the decoded row count | 29,812 |
 
-- 2,694 skill ids. Sounds bind only from the one skillsoundgrp row of the same id and level: 1,371 keys have it, 28,441 keys have `no-exact-skillsound-row`. The audio GetSkillSoundData rule is not applied here yet (open).
+- 2,694 skill ids. Sounds bind only from the skillsoundgrp row of the same id and level: 1,371 keys have it, 28,441 keys have `no-exact-skillsound-row`. The audio GetSkillSoundData rule is unapplied here (open).
 - Binding rows and the census hold identity only (key, skill id, level, root, dispatch candidates, sound row ordinal, reasons); no skillgrp gameplay field reaches them (test `GameplayFieldProhibitionTests`).
 
 ### Dispatch candidates (plan 02-99, 2026-11-14)
@@ -41,9 +41,9 @@ Every decoded skillgrp row has one binding, built by `scripts/actors/skill_bindi
 - Every key that names a converted root gets the record `interlude:skill:<id>:level:<level>:native-description-action` with `bundleId` `interlude:skill-root:<description>`.
 - Sprite, Mesh, Beam, Ribbon and VertMesh emitter records and their texture and static mesh references convert. Spark, Trail and other classes keep their records as `emitter-class-unconverted` gaps and convert no reference (6f613dd). VertMesh objects stay raw native data: the Converter has no VertMesh adapter. Bundle gap reasons write `<converter>` for the converter work folder (d4b5eb6).
 - `recipes/actors/emitter-class-coverage.json` lists the classes the simulator runs (`Engine.MeshEmitter`, `Engine.RibbonEmitter`, `Engine.SpriteEmitter`). A key passes only when every emitter class of its root is listed; otherwise it is `emitter-class-unported:<class>` (FX-01). Since 9d1189d a sealed root with an unbound simulated component is an unpublished `converter-refused` gap.
-- Gap reasons scrub host paths (`actors/path_free_messages.py`, 382c9b1); the catalog is written with the compact `json_bytes` (f48c353).
+- Gap reasons scrub host paths (`actors/path_free_messages.py`, 382c9b1); the catalog uses compact `json_bytes` (f48c353).
 
-Resume command: `python -B scripts/actors/convert_actors.py --client E:/Lineage2-client --batch skills --limit 20`. A rerun skips roots sealed under the current fingerprint (`alreadySealedRoots`).
+Resume: `python -B scripts/actors/convert_actors.py --client E:/Lineage2-client --batch skills --limit 20`. A rerun skips roots sealed under the current fingerprint (`alreadySealedRoots`).
 
 Batch to completion (plan 02-79, 2026-11-12): the converter change of 02-73, 02-74 and 02-92 unsealed the 22 roots of 02-43, which were resealed first; 13 slices of 20 roots, all exit 0; `skill.mo.99`, refused under 02-43, now converts.
 
@@ -55,12 +55,12 @@ Batch to completion (plan 02-79, 2026-11-12): the converter change of 02-73, 02-
 | `converter-refused`: 20 unsupported default-property syntax, 2 no explicit effect-class reference (`skill.mb.832`, `skill.qu.4548`), 3 native object missing or ambiguous (`skill.bl.1147`, `skill.it.2178`, `skill.mo.87`) | 25 |
 | `no-exact-skillsound-row` | 14 |
 
-The 02-94 feature rule marks converted roots per property: `UseDirectionAs` 147, `BlendBetweenSubdivisions` 88, `UseMeshBlendMode` 4, `MeshSpawning` 1, `UseActorForces` 1. Gap rows `gap-rows/skills.json` (29,812): 591 pass, 11,214 `skill-dispatch-candidate-runtime-unresolved`, 6,361 `native-skill-dispatch-required`, 6,468 `emitter-feature-unported:UseDirectionAs`, 1,945 `emitter-feature-unported:BlendBetweenSubdivisions`, 1,562 `converter-refused`, 1,235 `emitter-class-unported:Engine.BeamEmitter`, 410 `emitter-class-unported:Engine.VertMeshEmitter`, 25 `no-exact-skillsound-row`, and `skill:3:1` (reviewed dispatch in the shared store).
+The 02-94 feature rule marks converted roots per property: `UseDirectionAs` 147, `BlendBetweenSubdivisions` 88, `UseMeshBlendMode` 4, `MeshSpawning` 1, `UseActorForces` 1. Gap rows `gap-rows/skills.json` (29,812): 591 pass, 11,214 `skill-dispatch-candidate-runtime-unresolved`, 6,361 `native-skill-dispatch-required`, 6,468 `emitter-feature-unported:` UseDirectionAs, 1,945 BlendBetweenSubdivisions, 1,562 `converter-refused`, `emitter-class-unported:Engine.` 1,235 BeamEmitter, 410 VertMeshEmitter, 25 `no-exact-skillsound-row`, and `skill:3:1` (reviewed dispatch in the shared store).
 
 ### Browser
 
 - `src/effects/castSkillIndex.ts` owns skill effect identity: `parseSkillEffectComponentId` (used by the catalog index), `buildCastSkillIndex` (refuses two records for one key), `lookupCastSkill` and `selectedCastSkill` (`?skill=<id>:<level>`).
-- `loadNativeEffectComponents` loads the selected key, or Power Strike when nothing is selected; the catalog byte limit of `readNativeCatalog` bounds it.
+- `loadNativeEffectComponents` loads the selected key, or Power Strike when none is; the `readNativeCatalog` byte limit bounds it.
 - Unsimulated emitter components parse without resources; the loader refuses them.
 
 ### Browser checks (headless SwiftShader, no FPS claims)
@@ -71,51 +71,51 @@ The 02-94 feature rule marks converted roots per property: `UseDirectionAs` 147,
 
 ## FX-01 emitter simulation core (plan 02-68, 2026-11-09)
 
-Our own deterministic port of the UE2 emitter classes in plain TypeScript under `src/effects/particles/sim`, with Lineage2JS read only as a behaviour reference (DEC-OWN-12). No Babylon type, package, DOM or `src/runtime` import (`tests/unit/importBoundaries.particles.test.ts`); 02-68 read no Interlude binary (D4), the rewrites below did.
+Our deterministic port of the UE2 emitter classes in TypeScript under `src/effects/particles/sim`, with Lineage2JS read only as a behaviour reference (DEC-OWN-12). No Babylon type, package, DOM or `src/runtime` import (unit `importBoundaries.particles.test.ts`); 02-68 read no Interlude binary (D4), the rewrites below did.
 
 - Records: `parseEmitterRecord` and `parseEmitterActorRecord` read the bundle `effectiveProperties` (Interlude class defaults merged by the converter) and keep per-field provenance (`authored`, `class-default`, `ue-zero`). They refuse a wrong field type, a missing class default, an unsimulated class and MaxParticles outside 0 to 16384 with named `EmitterRecordError`s.
 - Simulation: `SpriteEmitter` and `MeshEmitter` spawn, age, respawn, move, revolve, scale, colour, fade and lose velocity on float32 columns, one `src/shared/random.ts` emitter stream per emitter. Sprites report roll and column-major atlas cells; meshes report spin rotators and the material route (`UseMeshBlendMode=false` takes the DrawStyle particle material and `RenderTwoSided` from the record).
-- Emitter actor: GlobalOffset, initial delay, warmup, AutoReset, AutoDestroy (with the bNoDelete and bStatic refusal), SpeedRate, bRotEmitter and LifeSpan over the emitters in array order. AutoReplay, VisibleLimit, non-unit DrawScale3D and CoordinateSystem=Absolute are listed as unresolved. Actor DrawScale is not applied to particles.
+- Birth (plan 98 step 1, RW-22 q1 3c1a05e3): `placeSpawnedParticle` follows SpawnParticle 0x10604190 per CoordinateSystem; one actor pose per step, own Velocity, no interpolation; 608 live births exact (`emitterCoordinateSystems{Spawn,Rules}Rw22`); playback poses stay stationary until step 2.
+- Emitter actor: GlobalOffset, initial delay, warmup, AutoReset, AutoDestroy (with the bNoDelete and bStatic refusal), SpeedRate, bRotEmitter (integer, trunc(RotPerSecond * dt) per step) and LifeSpan over the emitters in array order. AutoReplay, VisibleLimit, non-unit DrawScale3D, CoordinateSystem=Absolute (draw: step 2) and bRotEmitter=per-fixed-step are unresolved. Actor DrawScale is not applied to particles.
 - Scheduler: `createEffectScheduler` steps every live effect through `createFixedStepAccumulator` at 1/60 s, at most 8 steps per frame with the backlog dropped, on the presentation clock frame delta.
-- Gaps: collision, collision planes, actor forces, MeshSpawning, UseSkeletalLocationAs, SpawnFromOtherEmitter, UseRotationFrom=Normal, CoordinateSystem=RelativeRotation and WeatherEffect report `emitter-feature-unported:<property>` ; the rest simulates. Sprites draw all eight `UseDirectionAs` bases (Engine.dll 0x106EFD60, `spriteOrientation.test.ts`) and report `UseDirectionAs` only for SpinParticles on an oriented basis or PTDU_Normal with UseRotationFrom=Actor; and an age-driven `BlendBetweenSubdivisions` on a multi-cell atlas without random subdivision.
-- Rules: every rule is a row in [PARTICLE_SEMANTICS.md](PARTICLE_SEMANTICS.md), mirrored by `PARTICLE_CONSTANTS`; reference rules run as unconfirmed defaults until POL-04 re-derives them. Ten rows carry Interlude evidence now (`confirmed-interlude` or `corrected-interlude`), and `PARTICLE_SIMULATOR_VERSION` is 2.
+- Gaps: collision, collision planes, actor forces, MeshSpawning, UseSkeletalLocationAs, SpawnFromOtherEmitter, UseRotationFrom=Normal and WeatherEffect report `emitter-feature-unported:<property>` ; the rest simulates. Sprites draw all eight `UseDirectionAs` bases (Engine.dll 0x106EFD60, `spriteOrientation.test.ts`) and report `UseDirectionAs` only for SpinParticles on an oriented basis or PTDU_Normal with UseRotationFrom=Actor; and an age-driven `BlendBetweenSubdivisions` on a multi-cell atlas without random subdivision.
+- Rules: every rule is a row in [PARTICLE_SEMANTICS.md](PARTICLE_SEMANTICS.md), mirrored by `PARTICLE_CONSTANTS`; reference rules run as unconfirmed defaults until POL-04 re-derives them. Twenty rows carry Interlude evidence now (`confirmed-interlude` or `corrected-interlude`), and `PARTICLE_SIMULATOR_VERSION` is 3.
 
 | Check | Result |
 | --- | --- |
-| `tests/unit/spriteEmitter.test.ts` | synthetic sprite golden trace at seed 1, step 1/60, 0 ulp (175 rows, regenerated for simulator version 2); seed 2 differs; refusals |
-| `tests/unit/meshEmitter.test.ts` | synthetic mesh golden trace with rotators (274 rows, regenerated for simulator version 2); material route; unported features |
-| `tests/unit/emitterActor.test.ts` | each actor rule; scheduler step count, cap and pause; another effect spawned between steps leaves a trace unchanged |
-| Power Strike hash traces | `POWER_STRIKE_EFFECT_SOURCE=<effect-source.json>` matches `tests/fixtures/particles/power-strike.hashes.json` (source SHA-256 `ce79c8ac...`, seed 1, simulator version 2, two actor trace hashes; no feature gap since PTDU_Up is ported; the hashes did not move); skips with a reason without it. p_u004_a is destroyed after 19 steps, s_u002_a after 101, as before version 2. |
-| `tests/unit/particleInterludeRules.test.ts` | the POL-04 corrections below; each case fails on simulator version 1 |
-| `tests/unit/importBoundaries.particles.test.ts` | 16 passed |
+| unit `spriteEmitter.test.ts` | synthetic sprite golden trace at seed 1, step 1/60, 0 ulp (175 rows, regenerated for simulator version 3); seed 2 differs; refusals |
+| unit `meshEmitter.test.ts` | synthetic mesh golden trace with rotators (274 rows, regenerated for simulator version 3); material route; unported features |
+| unit `emitterActor.test.ts` | each actor rule; scheduler step count, cap and pause; another effect spawned between steps leaves a trace unchanged |
+| Power Strike hash traces | `POWER_STRIKE_EFFECT_SOURCE=<effect-source.json>` matches `tests/fixtures/particles/power-strike.hashes.json` (source `ce79c8ac...`, seed 1, two actor trace hashes at simulator version 2, no feature gap; version 3 (RW-22 spawn) needs regenerating); skips with a reason without it. p_u004_a dies after 19 steps, s_u002_a after 101. |
+| unit `particleInterludeRules.test.ts` | the POL-04 corrections below; each case fails on simulator version 1 |
+| unit `importBoundaries.particles.test.ts` | 16 passed |
 | `node tools/reference-overlap/referenceOverlap.mjs --area particles` | at 02-68: 110 blocking and 2,508 unreviewed runs, all structural (`artifacts/reference-overlap/02-68-particles.json`); the area exits 0 since cf2c891 |
-
 
 ### Clean-room rewrite of the overlap spans (2026-11-09)
 
-Spans the overlap review could not clear were rewritten from UE2 sources only: the lock-equal Engine.dll `4dd2f63c...` and Core.dll `9462f87a...` and UELib decompiles from Engine.u `9b04ff5c...`. Emitter tick order and outcomes (`AEmitter::Tick`), Reset, warm-up, the spawn loop (`SpawnParticles`), the polar start, rotator axes and the atlas blend byte (`FillVertexBuffer`) follow the client; an uncommitted old-against-new harness matched bit-exactly over 600 random two-emitter actors of 220 steps.
+Spans the overlap review could not clear were rewritten from UE2 sources only (lock-equal Engine.dll `4dd2f63c...`, Core.dll `9462f87a...`, UELib decompiles of Engine.u `9b04ff5c...`). Emitter tick order and outcomes (`AEmitter::Tick`), Reset, warm-up, the spawn loop (`SpawnParticles`), the polar start, rotator axes and the atlas blend byte (`FillVertexBuffer`) follow the client; an uncommitted old-against-new harness matched bit-exactly over 600 random two-emitter actors of 220 steps.
 
 POL-04 corrections (simulator version 2): first-step draws, polar start via the Core.dll sine table, != 0 gates, atlas end of blend, float32 grouping, spawn refusal guards and sine table derivation follow the client. Each is a `corrected-interlude` row of PARTICLE_SEMANTICS.md with addresses; golden traces and Power Strike hashes regenerated with `PARTICLE_GOLDEN_WRITE=1`.
 
 ## FX-01 playback, natives and ribbons (plan 02-69, 2026-11-10)
 
-Effect playback runs on the simulator and the UE2 material library; the closed-form timelines, per-slot pool and preview material are deleted (02-69 SUMMARY).
+Effect playback runs on the simulator and the UE2 material library; the closed-form timelines, per-slot pool and preview material are gone (02-69 SUMMARY).
 
-- Vertex stage: `particleInstances.ts` writes each live slot as one thin instance (matrix, colour, atlas cell, sprite half extent and roll) in browser axes through `sourcePositionToWorld`. Mesh particles draw T * R * S with the GLB node transforms baked in; sprites face the camera in the vertex shader. World-stored (Spray, Independent) particles skip the live bRotEmitter rotation, owner-frame ones take it, and mesh orientation follows it as in the reference. Instance buffers grow with the columns.
+- Vertex stage: `particleInstances.ts` writes each live slot as one thin instance (matrix, colour, atlas cell, sprite half extent and roll) in browser axes through `sourcePositionToWorld`. Mesh particles draw T * R * S with the GLB node transforms baked in; sprites face the camera in the vertex shader. Only Relative particles take the live actor rotation; mesh orientation takes it in all systems (step 2). Instance buffers grow with the columns.
 - Fragment stage: `particleMaterialBinding.ts` builds the material from `particleFragmentChain(DrawStyle)` with the record's ZTest, ZWrite, AlphaTest and RenderTwoSided, colour texel * particle colour, and sets `metadata.nativeEmitterOrdinal` on every effect mesh. No effect mesh sets `alphaIndex`. DrawStyle 3 draws ONE, ONE (`ALPHA_ONEONE`) and 6 ONE, INVSRCCOLOR (`ALPHA_SCREENMODE`) from the IMPORTA RM-2 D3DDrv pass setup; the emitter field identities stay asserted, not derived (RM-8 open).
-- `loadEffectComponent.ts` loads one emitter's geometry and its texture chain (AnimNext frames follow the library `selectTextureFrame`), and every mesh primitive gets its own material and texture. `emitterActorPlayback.ts` runs an emitter actor on `createEffectScheduler`; init, shot and component previews play through it; an AutoDestroy actor ends the preview. It removes the effect it replaces, stops or disposes from the scheduler, so replays leave no undrawn simulation (02-REVIEW-FIX).
-- Natives: `emitterNatives.ts` applies AdjustparticleLife, SetSizeScale, SetDelayed, Kill and Trigger to a live emitter actor from a closed name list; an unknown name is refused (threat T-02-69-02). Since 02-84 only the playback hook `applyNative` imports it (`emitterNatives.test.ts`). After AdjustparticleLife lowers ForcedMaxParticles, the update, live listing and dead rule use the allocated slots (traces unchanged).
-- RibbonEmitter: `ribbonEmitter.ts` samples, interpolates, drops and decays ribbon points from a point source; rewritten from the client in wave 12 (next section). Ribbons simulate but do not draw yet: the staged manifest binds no RibbonEmitter texture (`ribbon-texture-unstaged`).
+- `loadEffectComponent.ts` loads one emitter's geometry and its texture chain (AnimNext frames follow the library `selectTextureFrame`), and each mesh primitive gets its own material and texture. `emitterActorPlayback.ts` runs an emitter actor on `createEffectScheduler`; init, shot and component previews play through it; an AutoDestroy actor ends the preview. Replacing, stopping or disposing removes the effect from the scheduler, so replays leave no undrawn simulation (02-REVIEW-FIX).
+- Natives: `emitterNatives.ts` applies AdjustparticleLife, SetSizeScale, SetDelayed, Kill and Trigger to a live emitter actor from a closed name list; an unknown name is refused (threat T-02-69-02). Only the playback hook `applyNative` imports it since 02-84 (`emitterNatives.test.ts`). After AdjustparticleLife lowers ForcedMaxParticles, the update, live listing and dead rule use the allocated slots (traces unchanged).
+- RibbonEmitter: `ribbonEmitter.ts` samples, interpolates, drops and decays ribbon points from a point source; rewritten in wave 12 (next section). Ribbons simulate but do not draw yet: the staged manifest binds no RibbonEmitter texture (`ribbon-texture-unstaged`).
 - Map emitters: `mapEmitterPlayback.ts` `playTileMapEmitters` spawns each placement on the scheduler and shows it only while `isPlacementVisible` (the 02-63 memberVisible) and the frustum test pass; hidden placements keep simulating.
 - Coverage: `recipes/actors/emitter-class-coverage.json` listVersion 2 adds `Engine.RibbonEmitter`; BeamEmitter, VertMeshEmitter, SparkEmitter and TrailEmitter stay `emitter-class-unported:<class>`.
 - Skeletal slots (MAT-01): `nativeSkeletalMaterials.ts` joins each slot to its program by slot provenance (`actorMaterialPrograms.ts`) and binds a compiled one via `createNativeMaterial` with the skinned vertex stage; a diagnostic or `program-gap` slot keeps its texture material and reasons. RM-48: a timed slot evaluates once per render on the level clock (`sceneLevelClock.ts`). OT_Jitter follows modifier-state.json c6c34c69: LastSu, LastSv and CurrentU/VJitter per modifier object, scene-wide, one roll per call, the V check reading LastSu; jitter slots name `actor-material-jitter-crt-rand-sequence-unmatched`. Named: `actor-material-frame-chain-real-time-unported` (AnimNext chain), `actor-material-level-clock-unprovided`. Susceptor Prime TexPanner replays exactly. `nativeMaterialProgramPin.ts` alone reads the extras pin `{directory, programSha256}` for surfaces, slots and actor GLB writers; tile skies join the programs their `sky.json` lists.
 
 | Check | Result |
 | --- | --- |
-| `tests/unit/particleMaterialBinding.test.ts` | DrawStyle 3 and 6 D3DDrv pass blends, record depth, culling and alpha test, emitter ordinal metadata, instance matrices, atlas cells and overrides |
-| `tests/unit/loadEffectComponent.test.ts`, `nativeEffectRetained.test.ts` | baked primitive geometry, per-primitive library materials, AnimNext frames, refusals and cleanup; all six retained Power Strike components render live particles |
-| `tests/unit/ribbonEmitter.test.ts` | synthetic ribbon golden trace at seed 1, step 1/60, 0 ulp (334 rows, regenerated in wave 12); NPC caster gets no trail |
-| `tests/unit/emitterNatives.test.ts`, `mapEmitterPlayback.test.ts`, `nativeSkeletalMaterials.test.ts` | each native as its row states; visibility gate; library and magenta slots |
+| unit `particleMaterialBinding.test.ts` | DrawStyle 3 and 6 D3DDrv pass blends, record depth, culling and alpha test, emitter ordinal metadata, instance matrices, atlas cells and overrides |
+| unit `loadEffectComponent.test.ts`, `nativeEffectRetained.test.ts` | baked primitive geometry, per-primitive library materials, AnimNext frames, refusals and cleanup; all six retained Power Strike components render live particles |
+| unit `ribbonEmitter.test.ts` | synthetic ribbon golden trace at seed 1, step 1/60, 0 ulp (334 rows, regenerated in wave 12); NPC caster gets no trail |
+| unit `emitterNatives.test.ts`, `mapEmitterPlayback.test.ts`, `nativeSkeletalMaterials.test.ts` | each native as its row states; visibility gate; library and magenta slots |
 | `DEV_PORT=5175 pnpm test:e2e tests/browser/sandbox-skill-cast.spec.ts` (shared store) | 4 passed: `?skill=3:1` plays `lineageeffect.s_u002_a` (init) and `lineageeffect.p_u004_a` (shot) to destruction with live particles drawn; screenshots `artifacts/skill-evidence/skill-3-1-cast-1440x900.png` and `skill-3-1-cast-932x430.png`; no horizontal scroll at 430 x 932 |
 | `node tools/reference-overlap/referenceOverlap.mjs --area particles` | at 02-69: 547 blocking (479 the GLSL line array of `particleMaterialBinding.ts`), 2,552 unreviewed, 4 stale sign-offs (`artifacts/reference-overlap/02-69-particles.json`); the area exits 0 since cf2c891 |
 
@@ -125,7 +125,7 @@ Effect playback runs on the simulator and the UE2 material library; the closed-f
 
 - Each rule is a `fx.ribbon-*` or `fx.weapon-trail*` row of [PARTICLE_SEMANTICS.md](PARTICLE_SEMANTICS.md) with its addresses and field offsets: sampling, point drop and decay (`UpdateParticles`, binary branch order), interpolation (the cubic with its own argument order), `Initialize`, `SpawnParticle` and no `Reset` export (`fx.ribbon-restart`).
 - `attachWeaponTrail` follows `APawn::AttachTrailer` 0x104F2B40 in store order. Open: `USkillAction_SwordTrail::Notify` passes two more arguments it does not take, `weaponLength` cannot separate the unscaled gate at 0x104F2BD5, the NPC skip (`fx.weapon-trail-caster-gate`) is unconfirmed, and no production caller or point source exists yet.
-- POL-04 behaviour changes are pinned in `tests/unit/ribbonEmitter.test.ts` (float32 timer and curve arithmetic, respawn and reset of points, head particle follow, kill and CntrPoints edge cases, `RibbonEmitterError` for NumPoints below 0). Point 0 takes the sample Width as a stand-in (the client never writes it). An uncommitted old-against-new harness matched 122,523 steps of 800 random records.
+- POL-04 behaviour changes are pinned in unit `ribbonEmitter.test.ts` (float32 timer and curve arithmetic, respawn and reset of points, head particle follow, kill and CntrPoints edge cases, `RibbonEmitterError` for NumPoints below 0). Point 0 takes the sample Width as a stand-in (the client never writes it). An uncommitted old-against-new harness matched 122,523 steps of 800 random records.
 
 ## Skill cast presentation (plan 02-84; stage-bound LocateEffect 2026-11-30)
 
@@ -154,14 +154,14 @@ Effect playback runs on the simulator and the UE2 material library; the closed-f
 - Tile map emitters need the 02-64 world binding to merge class defaults into the tile-emitters.json records and call `playTileMapEmitters`.
 - Skeletal slot programs need the actor converter to write `nativeMaterialProgram`.
 - OT_Jitter cannot settle: native rolls come from the process CRT rand that every caller shares, and rand 0x7fff gives appFrand 1.0, so a roll lies in [0, Amplitude], not [0, Amplitude).
-- 25 roots are refused by the converter; their reasons are in the gap rows.
+- The converter refuses 25 roots; the gap rows hold their reasons.
 - Which candidate branch plays per stage and gate: 1,075 branches recorded with both sides, 3,208 case calls not traversed, all 292 cases intraprocedural only. One runtime question on IMPORTA-PC (a Debug session under DEC-OWN-13 or the REA thread) unblocks it; the 02-89 record holds it.
 - The playback join from a candidate row to its class bundle waits for that answer; until then no candidate plays.
 - 6,361 rows keep `native-skill-dispatch-required` (skill 7035 level 1 among them); a further native trace unblocks them.
 - 40 class units are not published: 17 converter refusals (14 default-property syntax, 3 missing retained Emitters order), 20 unbound simulated components, 3 `no-exact-skillsound-row`; the reasons are in `class-outcome.json` of each unit.
 - The next-cell cross-fade, spin of oriented sprite axes and the owner-turned PTDU_Normal normal stay open under FX-01 (POL-04); the gap row counts above predate the sprite orientation port until the integration thread restages the actors lane.
 - The cast check still runs on the harness page; the dev store switch serves the actors lane as its restage union.
-- Restage: the lane catalog is restaged from the main checkout (docs/parts/npcs/EVIDENCE.md).
+- The lane catalog is restaged from the main checkout (docs/parts/npcs/EVIDENCE.md).
 
 ## Evidence
 

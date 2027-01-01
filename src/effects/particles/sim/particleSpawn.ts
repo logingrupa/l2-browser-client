@@ -1,10 +1,12 @@
 import { cosineOfRadiansFromTable, rotatorAxes, sineOfRadiansFromTable } from "../../../shared/math/rotator";
-import { addVectors, scaleVector, vectorLength, type Vector3 } from "../../../shared/math/vector3";
+import { addVectors, float32Vector, scaleVector, vectorLength, type Vector3 } from "../../../shared/math/vector3";
 import { randomRange, randomUnitVector, type RandomStream } from "../../../shared/random";
 import { COORDINATE_SYSTEM, PARTICLE_CONSTANTS, ROTATION_SOURCE, START_LOCATION_SHAPE, VELOCITY_DIRECTION } from "./emitterConstants";
-import type { FloatRange, ParticleEmitterRecord, RangeVector } from "./emitterRecords";
+import type { FloatRange, ParticleEmitterRecord, RangeVector, Rotator } from "./emitterRecords";
 import { rotateByAxes, rotateByRotators } from "./particleRotation";
-import { PARTICLE_FLAG, readSlotVector, writeSlotColor, writeSlotVector, type EmitterRuntime, type EmitterStepContext } from "./particleState";
+import {
+  PARTICLE_FLAG, readSlotVector, writeSlotColor, writeSlotRotator, writeSlotVector, type EmitterRuntime, type EmitterStepContext, type OwnerPose,
+} from "./particleState";
 
 const spinUnitsPerTurn = PARTICLE_CONSTANTS.spinUnitsPerTurn.runtimeDefault;
 const respawnPassLimit = PARTICLE_CONSTANTS.respawnLoopGuard.runtimeDefault;
@@ -26,6 +28,14 @@ export function drawRangeVector(stream: RandomStream, range: RangeVector): Vecto
 
 function multiplyComponents(left: Vector3, right: Vector3): Vector3 {
   return { x: left.x * right.x, y: left.y * right.y, z: left.z * right.z };
+}
+
+function float32Sum(left: Vector3, right: Vector3): Vector3 {
+  return float32Vector(addVectors(left, right));
+}
+
+function float32Scaled(vector: Vector3, scale: number): Vector3 {
+  return float32Vector(scaleVector(vector, scale));
 }
 
 function directionOrZero(vector: Vector3): Vector3 {
@@ -76,44 +86,82 @@ function velocityFromDirectionMode(runtime: EmitterRuntime, location: Vector3, v
   return addVectors(velocity, scaleVector(direction, drawRange(stream, record.StartVelocityRadialRange)));
 }
 
-function spawnParticleOnce(runtime: EmitterRuntime, slot: number, ageSeconds: number, context: EmitterStepContext, ownerVelocity: Vector3): void {
+export interface SpawnPlacementInput {
+  readonly coordinateSystem: number;
+  readonly localLocation: Vector3;
+  readonly revolutionCenterOffset: Vector3;
+  readonly globalOffset: Vector3;
+  readonly acceleration: Vector3;
+  readonly independentSprayAccel: boolean;
+  readonly owner: OwnerPose;
+  readonly ageSeconds: number;
+}
+
+export interface SpawnPlacement {
+  readonly location: Vector3;
+  readonly oldLocation: Vector3;
+  readonly revolutionCenter: Vector3;
+  readonly velocity: Vector3;
+  readonly sprayAcceleration: Vector3;
+  readonly storedRotation: Rotator | null;
+}
+
+export function placeSpawnedParticle(input: SpawnPlacementInput, chooseStartVelocity: (locationBeforeVelocity: Vector3) => Vector3): SpawnPlacement {
+  const { coordinateSystem, owner, ageSeconds } = input;
+  const spray = coordinateSystem === COORDINATE_SYSTEM.spray;
+  const addsOwnerTravel = coordinateSystem === COORDINATE_SYSTEM.independent || coordinateSystem === COORDINATE_SYSTEM.relativeRotation;
+  const ownerTravel = float32Sum(owner.location, float32Scaled(owner.velocity, ageSeconds));
+  const revolutionCenter = addsOwnerTravel || spray ? float32Sum(input.revolutionCenterOffset, owner.location) : input.revolutionCenterOffset;
+  const storedRotation = coordinateSystem === COORDINATE_SYSTEM.relativeRotation || spray ? owner.rotation : null;
+  const locationBeforeVelocity = float32Sum(addsOwnerTravel ? float32Sum(input.localLocation, ownerTravel) : input.localLocation, input.globalOffset);
+  let velocity = float32Sum(chooseStartVelocity(locationBeforeVelocity), float32Scaled(input.acceleration, ageSeconds));
+  let location = locationBeforeVelocity, sprayAcceleration = zeroVector;
+  if (spray) {
+    const actorAxes = rotatorAxes(owner.rotation);
+    location = float32Sum(float32Vector(rotateByAxes(location, actorAxes)), ownerTravel);
+    velocity = float32Vector(rotateByAxes(velocity, actorAxes));
+    sprayAcceleration = input.independentSprayAccel ? input.acceleration : float32Vector(rotateByAxes(input.acceleration, actorAxes));
+  }
+  return { location: float32Sum(location, float32Scaled(velocity, ageSeconds)), oldLocation: locationBeforeVelocity, revolutionCenter, velocity, sprayAcceleration, storedRotation };
+}
+
+function chooseRecordStartVelocity(runtime: EmitterRuntime, context: EmitterStepContext, drawnVelocity: Vector3, locationBeforeVelocity: Vector3): Vector3 {
+  const { record, stream, counters } = runtime;
+  let velocity = velocityFromDirectionMode(runtime, locationBeforeVelocity, rotateFromSource(record, context, drawnVelocity));
+  const velocitySibling = siblingRuntime(context, record.AddVelocityFromOtherEmitter);
+  if (velocitySibling && velocitySibling.counters.activeSlots > 0) {
+    const siblingVelocity = readSlotVector(velocitySibling.columns.velocity, counters.otherEmitterCursor % velocitySibling.counters.activeSlots);
+    velocity = addVectors(velocity, multiplyComponents(drawRangeVector(stream, record.AddVelocityMultiplierRange), siblingVelocity));
+  }
+  return velocity;
+}
+
+function rotateFromSource(record: ParticleEmitterRecord, context: EmitterStepContext, vector: Vector3): Vector3 {
+  if (record.UseRotationFrom === ROTATION_SOURCE.actor) return rotateByRotators(vector, context.owner.rotation, record.RotationOffset);
+  return record.UseRotationFrom === ROTATION_SOURCE.offset ? rotateByAxes(vector, rotatorAxes(record.RotationOffset)) : vector;
+}
+
+function spawnParticleOnce(runtime: EmitterRuntime, slot: number, ageSeconds: number, context: EmitterStepContext): void {
   const { record, stream, columns, counters } = runtime;
-  const spray = record.CoordinateSystem === COORDINATE_SYSTEM.spray, independent = record.CoordinateSystem === COORDINATE_SYSTEM.independent;
-  let velocity = drawRangeVector(stream, record.StartVelocityRange);
-  let location = spawnLocationShape(runtime);
+  const drawnVelocity = drawRangeVector(stream, record.StartVelocityRange);
+  let localLocation = spawnLocationShape(runtime);
   counters.otherEmitterCursor += 1;
   const locationSibling = siblingRuntime(context, record.AddLocationFromOtherEmitter);
   if (locationSibling && locationSibling.counters.activeSlots > 0) {
-    location = addVectors(location, readSlotVector(locationSibling.columns.location, counters.otherEmitterCursor % locationSibling.counters.activeSlots));
+    localLocation = addVectors(localLocation, readSlotVector(locationSibling.columns.location, counters.otherEmitterCursor % locationSibling.counters.activeSlots));
   }
-  const rotateFromSource = (vector: Vector3) => record.UseRotationFrom === ROTATION_SOURCE.actor ? rotateByRotators(vector, context.owner.rotation, record.RotationOffset)
-    : record.UseRotationFrom === ROTATION_SOURCE.offset ? rotateByAxes(vector, rotatorAxes(record.RotationOffset)) : vector;
-  location = rotateFromSource(location);
-  const revolutionCenter = drawRangeVector(stream, record.RevolutionCenterOffsetRange), revolutionRate = drawRangeVector(stream, record.RevolutionsPerSecondRange);
-  location = addVectors(location, context.globalOffset);
-  const startLocation = location;
+  localLocation = rotateFromSource(record, context, localLocation);
+  const revolutionCenterOffset = drawRangeVector(stream, record.RevolutionCenterOffsetRange), revolutionRate = drawRangeVector(stream, record.RevolutionsPerSecondRange);
   const colorMultiplier = drawRangeVector(stream, record.ColorMultiplierRange);
   const maxLifetime = drawRange(stream, record.LifetimeRange);
   const time = ageSeconds + drawRange(stream, record.InitialTimeRange);
   const mass = drawRange(stream, record.StartMassRange);
   const drawnStartSize = drawRangeVector(stream, record.StartSizeRange);
   const startSize = runtime.uniformSize ? { x: drawnStartSize.x, y: drawnStartSize.x, z: drawnStartSize.x } : drawnStartSize;
-  velocity = rotateFromSource(addVectors(velocity, scaleVector(record.Acceleration, ageSeconds)));
-  const sprayRotation = (vector: Vector3) => rotateByRotators(vector, context.owner.rotation, context.emitterRotation);
-  let sprayAcceleration = zeroVector;
-  if (spray) {
-    location = sprayRotation(location);
-    velocity = sprayRotation(velocity);
-    sprayAcceleration = record.IndependentSprayAccel ? record.Acceleration : sprayRotation(record.Acceleration);
-  }
-  velocity = velocityFromDirectionMode(runtime, location, velocity);
-  const velocitySibling = siblingRuntime(context, record.AddVelocityFromOtherEmitter);
-  if (velocitySibling && velocitySibling.counters.activeSlots > 0) {
-    const siblingVelocity = readSlotVector(velocitySibling.columns.velocity, counters.otherEmitterCursor % velocitySibling.counters.activeSlots);
-    velocity = addVectors(velocity, multiplyComponents(drawRangeVector(stream, record.AddVelocityMultiplierRange), siblingVelocity));
-  }
-  if (independent && ageSeconds > 0) location = addVectors(location, scaleVector(ownerVelocity, -ageSeconds));
-  location = addVectors(location, scaleVector(velocity, ageSeconds));
+  const placement = placeSpawnedParticle({
+    coordinateSystem: record.CoordinateSystem, localLocation, revolutionCenterOffset, globalOffset: context.globalOffset,
+    acceleration: record.Acceleration, independentSprayAccel: record.IndependentSprayAccel, owner: context.owner, ageSeconds,
+  }, locationBeforeVelocity => chooseRecordStartVelocity(runtime, context, drawnVelocity, locationBeforeVelocity));
   const startSpin = drawRangeVector(stream, record.StartSpinRange), drawnSpinRate = drawRangeVector(stream, record.SpinsPerSecondRange);
   const spinSign = (clockwiseChance: number) => clockwiseChance > stream.nextUnit() ? -1 : 1;
   const spinSignX = spinSign(record.SpinCCWorCW.x), spinSignY = spinSign(record.SpinCCWorCW.y), spinSignZ = spinSign(record.SpinCCWorCW.z);
@@ -122,14 +170,12 @@ function spawnParticleOnce(runtime: EmitterRuntime, slot: number, ageSeconds: nu
   const subdivision = !record.UseRandomSubdivision ? -1 : record.SubdivisionEnd !== 0
     ? Math.trunc(record.SubdivisionStart + (record.SubdivisionEnd - record.SubdivisionStart) * stream.nextUnit())
     : Math.trunc(stream.nextUnit() * cellCount);
-  const worldStored = spray || independent;
-  const storedPoint = (point: Vector3, rotated: boolean) => worldStored ? addVectors(spray && !rotated ? sprayRotation(point) : point, context.owner.location) : point;
-  writeSlotVector(columns.location, slot, storedPoint(location, true));
-  writeSlotVector(columns.oldLocation, slot, storedPoint(startLocation, false));
-  writeSlotVector(columns.startLocation, slot, storedPoint(startLocation, false));
-  writeSlotVector(columns.revolutionCenter, slot, storedPoint(revolutionCenter, false));
-  writeSlotVector(columns.velocity, slot, velocity);
-  writeSlotVector(columns.sprayAcceleration, slot, sprayAcceleration);
+  writeSlotVector(columns.location, slot, placement.location);
+  writeSlotVector(columns.oldLocation, slot, placement.oldLocation);
+  writeSlotVector(columns.revolutionCenter, slot, placement.revolutionCenter);
+  if (placement.storedRotation) writeSlotRotator(columns.storedRotation, slot, placement.storedRotation);
+  writeSlotVector(columns.velocity, slot, placement.velocity);
+  writeSlotVector(columns.sprayAcceleration, slot, placement.sprayAcceleration);
   writeSlotVector(columns.velocityMultiplier, slot, unitVector);
   writeSlotVector(columns.revolutionMultiplier, slot, unitVector);
   writeSlotVector(columns.revolutionRate, slot, revolutionRate);
@@ -150,13 +196,13 @@ function spawnRefused(record: ParticleEmitterRecord, killPending: boolean): bool
   return record.MaxParticles === 0 || killPending || Math.fround(record.LifetimeRange.max) <= 0;
 }
 
-export function spawnParticle(runtime: EmitterRuntime, slot: number, ageSeconds: number, context: EmitterStepContext, ownerVelocity: Vector3): boolean {
+export function spawnParticle(runtime: EmitterRuntime, slot: number, ageSeconds: number, context: EmitterStepContext): boolean {
   const { record, columns, counters } = runtime;
   if (spawnRefused(record, counters.killPending)) return false;
   let spawnAgeSeconds = ageSeconds;
   for (let pass = 0; ; pass += 1) {
     if (pass >= respawnPassLimit) throw new Error(`Emitter ${record.object}: a spawn stayed past MaxLifetime after ${respawnPassLimit} respawn passes.`);
-    spawnParticleOnce(runtime, slot, spawnAgeSeconds, context, ownerVelocity);
+    spawnParticleOnce(runtime, slot, spawnAgeSeconds, context);
     const time = columns.time[slot]!, maxLifetime = columns.maxLifetime[slot]!;
     if (!(maxLifetime > 0 && time > maxLifetime)) break;
     spawnAgeSeconds = time % maxLifetime;

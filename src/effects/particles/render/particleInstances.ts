@@ -26,14 +26,14 @@ export interface ParticleInstanceBuffers {
 }
 
 export interface ParticleInstanceFrame {
-  readonly emitterRotation: Rotator;
+  readonly actorRotation: Rotator;
   readonly cameraSourceLocation: Vector3 | null;
   readonly colourOverride: readonly [number, number, number, number] | null;
   readonly atlasOverride: readonly [number, number, number, number] | null;
 }
 
 const radiansPerSpinUnit = 2 * Math.PI / PARTICLE_CONSTANTS.spinUnitsPerTurn.runtimeDefault;
-const unrotatedFrame: ParticleInstanceFrame = { emitterRotation: IDENTITY_ROTATOR, cameraSourceLocation: null, colourOverride: null, atlasOverride: null };
+const unrotatedFrame: ParticleInstanceFrame = { actorRotation: IDENTITY_ROTATOR, cameraSourceLocation: null, colourOverride: null, atlasOverride: null };
 const identityColumns: readonly [Vector3, Vector3, Vector3] = [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }];
 const zeroVector: Vector3 = { x: 0, y: 0, z: 0 };
 
@@ -108,11 +108,11 @@ function orientedSpriteWriter(emitter: SpriteEmitterSimulation, frame: ParticleI
   };
 }
 
-function meshParticleWriter(emitter: MeshEmitterSimulation, emitterAxes: RotatorAxes, locationAxes: RotatorAxes): InstanceShapeWriter {
+function meshParticleWriter(emitter: MeshEmitterSimulation, actorAxes: RotatorAxes, locationAxes: RotatorAxes): InstanceShapeWriter {
   const { columns } = emitter;
   return (buffers, instance, slot) => {
     const size = readSlotVector(columns.size, slot), axes = rotatorAxes(emitter.meshRotator(slot));
-    const forward = rotateByAxes(axes.forward, emitterAxes), right = rotateByAxes(axes.right, emitterAxes), up = rotateByAxes(axes.up, emitterAxes);
+    const forward = rotateByAxes(axes.forward, actorAxes), right = rotateByAxes(axes.right, actorAxes), up = rotateByAxes(axes.up, actorAxes);
     writeMatrix(buffers.matrices, instance, [sourceDirectionToWorld(forward, size.x), sourceDirectionToWorld(up, size.z), sourceDirectionToWorld(right, size.y)],
       sourcePositionToWorld(rotateByAxes(readSlotVector(columns.location, slot), locationAxes)));
     writeVector4(buffers.spriteShapes, instance * PARTICLE_VECTOR_STRIDE, 0, 0, 0, 0);
@@ -124,9 +124,9 @@ export function writeParticleInstances(emitter: EmitterSimulation, buffers: Part
   const liveSlots = emitter.liveSlots();
   if (liveSlots.length > buffers.capacity) throw new RangeError(`Emitter ${emitter.record.object} has ${liveSlots.length} live particles for ${buffers.capacity} instances.`);
   if (liveSlots.length === 0) return 0;
-  const emitterAxes = rotatorAxes(frame.emitterRotation);
-  const locationAxes = emitter.storageSpace === "owner" ? emitterAxes : rotatorAxes(IDENTITY_ROTATOR);
-  const writeShape = emitter.kind === "mesh" ? meshParticleWriter(emitter, emitterAxes, locationAxes)
+  const actorAxes = rotatorAxes(frame.actorRotation);
+  const locationAxes = emitter.storageSpace === "owner" ? actorAxes : rotatorAxes(IDENTITY_ROTATOR);
+  const writeShape = emitter.kind === "mesh" ? meshParticleWriter(emitter, actorAxes, locationAxes)
     : spriteFacesCamera(emitter.record.UseDirectionAs) ? cameraFacingSpriteWriter(emitter, locationAxes) : orientedSpriteWriter(emitter, frame, locationAxes);
   const { colourOverride, atlasOverride } = frame, slotColours = emitter.columns.color;
   liveSlots.forEach((slot, instance) => {
