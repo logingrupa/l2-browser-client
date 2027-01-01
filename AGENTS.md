@@ -41,6 +41,13 @@ Use the smallest command that fits the work.
 - Lanes never run scripts that write the main native store: `assets:*`, `assets:stage`, `stage_*`, `derive-*`, `migrate-*`, or preview scripts. Only the integration thread runs them, in the main checkout.
 - Lanes start from committed code only. Merge one branch at a time; a contract change merges first.
 
+### Finish and remove temporary worktrees
+- The thread that creates a temporary worktree owns its cleanup. This includes review, test, merge and detached worktrees. A worker using an assigned checkout reports its path and final commit to the coordinator, who removes it from a different checkout after the worker exits.
+- At the end of each task, stop your processes and check `git worktree list --porcelain`. Confirm the work is merged or the review is complete, the commit is preserved, and no thread, server or other checkout still depends on this tree. Remove dependent trees first, including any borrowing `node_modules`.
+- Check `git -C <path> status --short --untracked-files=all` and inspect ignored outputs for unique evidence. Check the worktree reflog for commits that would lose their last reference. Preserve needed files outside the tree. Keep dirty, unmerged or still-needed trees and report the path, reason, cleanup owner and removal trigger. Never remove the primary checkout, active integration checkout or shared stores.
+- For a managed lane, the coordinator runs `pwsh -NoProfile -File "$HOME/.claude/tools/lane/lane.ps1" rm l2-browser-client <slug>`. For ordinary worktrees, run `python -B scripts/remove_worktree_safely.py <absolute-path>` from the integration checkout that contains the script. On Windows, check that Git has `core.longpaths=true` before removal. The script unlinks junctions before Git removes the tree. Never force removal, delete recursively or run bare `git worktree remove`. A `public/l2` junction leads to the shared store.
+- Before reporting completion, verify the path is gone from disk and `git worktree list`, and the shared catalog is intact. Report what you removed. Revisit deferred cleanups as soon as the blocker clears, before starting another batch.
+
 ### Build
 - The Babylon.js Editor is not in the build path (DEC-OWN-8, NOED-01 to NOED-05). Do not add Editor steps to `pnpm dev` or `pnpm build`.
 - `stage-webgpu-compilers` stays in dev and build, because the runtime loads those compilers.
