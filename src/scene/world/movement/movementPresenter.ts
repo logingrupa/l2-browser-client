@@ -14,13 +14,13 @@ import {
   ADJUST_PAWN_LOCATION_CONSTANTS, adjustPawnLocationToServerPoint, groundLocationUnderServerPoint, groundTraceAdjustment, placedKeepingMotion,
   type GroundTraceServerPoint, type ServerPointAdjustment,
 } from "./core/adjustPawnLocationToServerPoint";
-import { advancePawnSimulation, speedEnvironmentByMode, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
+import { advancePawnSimulation, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
 import { addMoveToCatchUpTerm, INITIAL_PAWN_CATCH_UP, PAWN_CATCH_UP_CONSTANTS, ZERO_CATCH_UP_TERM, type PawnCatchUpTerm } from "./core/pawnCatchUpTerm";
-import { validateLocationOfRemotePawn, type PawnKeptMoveSpeeds, type PawnValidateLocationGate } from "./core/pawnValidateLocation";
+import { pawnSpeedAtPacket, validateLocationOfRemotePawn, type PawnKeptMoveSpeeds, type PawnValidateLocationGate } from "./core/pawnValidateLocation";
 import { headingTowards } from "./pawnHeadingTowards";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
 import { movementAnimationBranchOfBody, type PawnMovementAnimationBranch } from "./core/pawnMovementAnimationBranch";
-import { currentPawnBaseSpeed, type PawnSpeedGap } from "./core/pawnVelocity";
+import type { PawnSpeedGap } from "./core/pawnVelocity";
 import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionReportState } from "./core/positionReports";
 import {
   MovementPresenterError, readPawnSpeeds, requireHeading, requireMoveEvent, requirePosition, requireSpawnEvent, type MoveEvent, type SpawnEvent,
@@ -224,12 +224,11 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
       : placedForMove(entityId, existing, { ...existing.simulation, goal,
         body: { ...existing.simulation.body, collisionRadius: event.collision.radius, collisionHeight } }, origin, float32Vector(event.origin));
     const { simulation } = placed;
-    const baseSpeed = currentPawnBaseSpeed({ speeds, environment: speedEnvironmentByMode[simulation.body.mode], runs,
-      moveTimerSeconds: simulation.moveTimerSeconds, runStart: pawnTraits(entityId).runStart });
-    const term = typeof baseSpeed === "string" || speeds.nonAttackSpeedRate === null ? ZERO_CATCH_UP_TERM : addMoveToCatchUpTerm({
-      server: float32Vector(event.origin), target: float32Vector(event.destination), location: simulation.body.location, baseSpeed,
-      moveMultiplier: speeds.nonAttackSpeedRate });
-    pawnsByEntityId.set(entityId, { ...placed, simulation: { ...simulation, catchUp: { ...simulation.catchUp, term } }, keptMoveSpeeds: { speeds, runs } });
+    const keptMoveSpeeds = { speeds, runs };
+    const packetSpeed = pawnSpeedAtPacket(simulation, keptMoveSpeeds, pawnTraits(entityId).runStart);
+    const term = packetSpeed === null ? ZERO_CATCH_UP_TERM : addMoveToCatchUpTerm({
+      server: float32Vector(event.origin), target: float32Vector(event.destination), location: simulation.body.location, ...packetSpeed });
+    pawnsByEntityId.set(entityId, { ...placed, simulation: { ...simulation, catchUp: { ...simulation.catchUp, term } }, keptMoveSpeeds });
   }
 
   function placedForMove(entityId: string, existing: PresentedPawn, resized: PawnSimulation, origin: Vector3, serverPoint: Vector3): PresentedPawn {

@@ -1,0 +1,2414 @@
+{
+  "item": 8,
+  "request": "RW-13 question 8",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+    "C:\\Lineage2-client-support\\rea-out\\20261230-npc-locomotion-rw4\\npc-ticks.jsonl": "a3444d4dde18e90fd52b03ff769afdb2e91f6204f545969e833085068d5333aa",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\falls.json": "d227d11606e34a1beb2c7545da59483510ae9175d36812768ecdb50e32c32650"
+  },
+  "pseudocode": "TeleportToLocation packet 0x28, reader 0x104271c0, ddddd: id, x, y, z, extra -> OnTeleportToLocation 0x1049b7a0 (user, point, extra)\n  z += user collision height(+0x1d0) + 10\n  Controller != null: SetSelectedActor(null) (vtable +0x360);  StopMove (vtable +0x320);  bAttackIntend off (+0x41c &= ~4);  NActionStop\n  not seamless, or not the own pawn: FarMoveActor(pawn, point, 0, 0, 0);  return\n  own pawn only, from here (0x1049b8dc to 0x1049b9c0): fade or L2_Teleport;  Controller vtable +0x328 ResetMusicControll;  observer flag +0xa48;  WaitType 4 -> 0 (0x1049b9ac)\n\nUpdateMovementAnimation, Physics 2, only in the branch for Velocity != 0 (0x10625210 to 0x106252ed):\n  r = +0x6b4;  with PhysicsVolume.+0x4c0 & 1 and CollisionHeight != 0: r *= clamp(1 - 0.5 * +0x300 / CollisionHeight, 0, 1)\n  clip = FallAnimName[w](+0x7ec) != None ? FallAnimName[w] : WaitAnimName[w](+0x86c)\n  PlayAnim(0, clip, r, 0.1, 1, 0)                                          // every tick, 0.1 = 0x1089df54, bDead is not tested\nstanding branch 0x10624fd0: PlayAnim(0, GetCurWaitAnimName(), +0x6b4, 0.2 (0x108a052c), 1, 0) when the clip differs\n\nstartNewPhysics 0x10641310 (dt, iterations): if dt < 0.0003 or iterations > 7: return",
+  "claims": [
+    {
+      "id": "RW13-8",
+      "question": "A teleported corpse falls with the wait clip",
+      "answer": "The teleport puts the corpse 10 units above the point plus its height, so it always falls a little, also with ground 0 below. Tick by tick: the teleport tick still shows DeathWait with Physics 2 and velocity 0. From the next tick on the velocity is not 0 and the Physics 2 branch plays Wait (20001) or Wait_Hand (30001), because both have no FallAnimName. The call repeats every tick. bDead stays set.\nOn the landing tick Physics is 1, the base is the terrain and the velocity is 0. The standing branch asks GetCurWaitAnimName and plays DeathWait with rate +0x6b4 and tween 0.2 from 0x1062506a. This happened in the same tick in all 78 landings of this batch. No Landed, HitWall or PlayLanded clip was played.\nThe one tick Run_Hand of RW-4 is a timing effect, not a property of 30001. There the landing tick kept its falling velocity (0, 0, -181.9) with Physics 1. The landing had used 1.98 ms of a 2.2 ms tick. The rest was below 0.0003 s, so startNewPhysics returned before the walking code could clear the velocity. A pawn with Physics 1 and any velocity takes the moving branch, and that plays the run clip for one tick. The test is the length of the whole velocity at 0x10624d46, not Acceleration or bIsWalking. 20001 would do the same with such a tick. For a port with a normal frame rate it can be left out.\nFor a dead NPC OnTeleportToLocation writes no WaitType. The block 0x1049b8dc to 0x1049b9c0 is only for the player's own pawn in seamless mode.",
+      "pseudocode": "TeleportToLocation packet 0x28, reader 0x104271c0, ddddd: id, x, y, z, extra -> OnTeleportToLocation 0x1049b7a0 (user, point, extra)\n  z += user collision height(+0x1d0) + 10\n  Controller != null: SetSelectedActor(null) (vtable +0x360);  StopMove (vtable +0x320);  bAttackIntend off (+0x41c &= ~4);  NActionStop\n  not seamless, or not the own pawn: FarMoveActor(pawn, point, 0, 0, 0);  return\n  own pawn only, from here (0x1049b8dc to 0x1049b9c0): fade or L2_Teleport;  Controller vtable +0x328 ResetMusicControll;  observer flag +0xa48;  WaitType 4 -> 0 (0x1049b9ac)\n\nUpdateMovementAnimation, Physics 2, only in the branch for Velocity != 0 (0x10625210 to 0x106252ed):\n  r = +0x6b4;  with PhysicsVolume.+0x4c0 & 1 and CollisionHeight != 0: r *= clamp(1 - 0.5 * +0x300 / CollisionHeight, 0, 1)\n  clip = FallAnimName[w](+0x7ec) != None ? FallAnimName[w] : WaitAnimName[w](+0x86c)\n  PlayAnim(0, clip, r, 0.1, 1, 0)                                          // every tick, 0.1 = 0x1089df54, bDead is not tested\nstanding branch 0x10624fd0: PlayAnim(0, GetCurWaitAnimName(), +0x6b4, 0.2 (0x108a052c), 1, 0) when the clip differs\n\nstartNewPhysics 0x10641310 (dt, iterations): if dt < 0.0003 or iterations > 7: return",
+      "addresses": [
+        "0x1049b7a0",
+        "0x1049b7f0",
+        "0x1049b870",
+        "0x1049b8dc",
+        "0x1049b946",
+        "0x1049b9c0",
+        "0x1049ba17",
+        "0x1049ba67",
+        "0x104271c0",
+        "0x10427216",
+        "0x1042726d",
+        "0x104272c5",
+        "0x1062516a",
+        "0x106251d7",
+        "0x10625243",
+        "0x106252b5",
+        "0x10625321",
+        "0x106253a1",
+        "0x10624d20",
+        "0x10624fd0",
+        "0x10625025",
+        "0x10641310"
+      ],
+      "fixture": {
+        "inputs": [
+          "npc",
+          "height",
+          "Offline viewer, no server session. CharInfo, NpcInfo, AutoAttackStart, AutoAttackStop, TeleportToLocation and ValidateLocation packets were built by the fixture and given to the client's own packet readers. OnDie, OnRevive, OnChangeWaitType, OnMoveToLocation and OnChangeMoveType were called as the packet handlers call them. The network send was replaced by a recorder."
+        ],
+        "outputs": [
+          "location",
+          "velocity",
+          "clip",
+          "branch"
+        ]
+      },
+      "replayCount": 84,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1049b7a0",
+          "bytesHex": "558bec6aff682064811064a100000000506489250000000083ec0c5356578965f08bf1c745fc000000009b8b7d0885ff751633c09b8b4df464890d000000005f5e5b8be55dc214008b8f0402000085c9",
+          "disasm": "push ebp; mov ebp, esp; push -1; push 0x10816420; mov eax, dword ptr fs:[0]; push eax; mov dword ptr fs:[0], esp; sub esp, 0xc; push ebx; push esi; push edi; mov dword ptr [ebp - 0x10], esp; mov esi, ecx; mov dword ptr [ebp - 4], 0; wait ; mov edi, dword ptr [ebp + 8]; test edi, edi; jne 0x1049b7e8; xor eax, eax; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; mov ecx, dword ptr [edi + 0x204]; test ecx, ecx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1049b7f0",
+          "bytesHex": "0f849c020000d987d0010000dc0578de8910d84514d95d148b46548b50388b028945088b503c8b9ae400000083b9d814000000744b8bc18b88d81400008b116a008b8260030000ffd08b8f040200008b89d81400008b118b8220030000ffd08b8f040200008b81d814000083a01c040000fb8b8f04020000e88906e7ff8b4508",
+          "disasm": "je 0x1049ba92; fld dword ptr [edi + 0x1d0]; fadd qword ptr [0x1089de78]; fadd dword ptr [ebp + 0x14]; fstp dword ptr [ebp + 0x14]; mov eax, dword ptr [esi + 0x54]; mov edx, dword ptr [eax + 0x38]; mov eax, dword ptr [edx]; mov dword ptr [ebp + 8], eax; mov edx, dword ptr [eax + 0x3c]; mov ebx, dword ptr [edx + 0xe4]; cmp dword ptr [ecx + 0x14d8], 0; je 0x1049b870; mov eax, ecx; mov ecx, dword ptr [eax + 0x14d8]; mov edx, dword ptr [ecx]; push 0; mov eax, dword ptr [edx + 0x360]; call eax; mov ecx, dword ptr [edi + 0x204]; mov ecx, dword ptr [ecx + 0x14d8]; mov edx, dword ptr [ecx]; mov eax, dword ptr [edx + 0x320]; call eax; mov ecx, dword ptr [edi + 0x204]; mov eax, dword ptr [ecx + 0x14d8]; and dword ptr [eax + 0x41c], 0xfffffffb; mov ecx, dword ptr [edi + 0x204]; call 0x1030bef6; mov eax, dword ptr [ebp + 8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1049b870",
+          "bytesHex": "8b1508dcd811833a000f84e40100008b8f040200008b403c3b88bc0300000f85860100008b4e5885c974128b116a0051d9eed91c248b82d8000000ffd08b8e4c03000085c97405e81e4fe7ff8b4e608b11578b82d8000000ffd08b4d0c898e200300008b5510899624030000",
+          "disasm": "mov edx, dword ptr [0x11d8dc08]; cmp dword ptr [edx], 0; je 0x1049ba63; mov ecx, dword ptr [edi + 0x204]; mov eax, dword ptr [eax + 0x3c]; cmp ecx, dword ptr [eax + 0x3bc]; jne 0x1049ba1a; mov ecx, dword ptr [esi + 0x58]; test ecx, ecx; je 0x1049b8ad; mov edx, dword ptr [ecx]; push 0; push ecx; fldz ; fstp dword ptr [esp]; mov eax, dword ptr [edx + 0xd8]; call eax; mov ecx, dword ptr [esi + 0x34c]; test ecx, ecx; je 0x1049b8bc; call 0x103107da; mov ecx, dword ptr [esi + 0x60]; mov edx, dword ptr [ecx]; push edi; mov eax, dword ptr [edx + 0xd8]; call eax; mov ecx, dword ptr [ebp + 0xc]; mov dword ptr [esi + 0x320], ecx; mov edx, dword ptr [ebp + 0x10]; mov dword ptr [esi + 0x324], edx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1049b8dc",
+          "bytesHex": "8b5d14899e28030000837d18000f84e40000008b46548b40388b386a006a016a0083ec0c8bc489088950048958088b4f3c8b91bc030000528bcee8ed4de7ff8b4e608b018b90f0000000ffd28b473c8b88bc03000083b9d8140000000f84540100008bd08b82bc030000",
+          "disasm": "mov ebx, dword ptr [ebp + 0x14]; mov dword ptr [esi + 0x328], ebx; cmp dword ptr [ebp + 0x18], 0; je 0x1049b9d3; mov eax, dword ptr [esi + 0x54]; mov eax, dword ptr [eax + 0x38]; mov edi, dword ptr [eax]; push 0; push 1; push 0; sub esp, 0xc; mov eax, esp; mov dword ptr [eax], ecx; mov dword ptr [eax + 4], edx; mov dword ptr [eax + 8], ebx; mov ecx, dword ptr [edi + 0x3c]; mov edx, dword ptr [ecx + 0x3bc]; push edx; mov ecx, esi; call 0x10310708; mov ecx, dword ptr [esi + 0x60]; mov eax, dword ptr [ecx]; mov edx, dword ptr [eax + 0xf0]; call edx; mov eax, dword ptr [edi + 0x3c]; mov ecx, dword ptr [eax + 0x3bc]; cmp dword ptr [ecx + 0x14d8], 0; je 0x1049ba92; mov edx, eax; mov eax, dword ptr [edx + 0x3bc]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1049b946",
+          "bytesHex": "8b88d81400008b118b8228030000ffd08b4f3c8b91bc0300008b82d814000050e8e1f5e6ff83c4048bf885ff0f841a0100008bb61c0300008b178bcf8b8230030000ffd03bc674118b8f480a000033ce83e101318f480a000080bf35040000040f85e6000000c68735040000009bc745fcffffffffb801000000",
+          "disasm": "mov ecx, dword ptr [eax + 0x14d8]; mov edx, dword ptr [ecx]; mov eax, dword ptr [edx + 0x328]; call eax; mov ecx, dword ptr [edi + 0x3c]; mov edx, dword ptr [ecx + 0x3bc]; mov eax, dword ptr [edx + 0x14d8]; push eax; call 0x1030af4c; add esp, 4; mov edi, eax; test edi, edi; je 0x1049ba92; mov esi, dword ptr [esi + 0x31c]; mov edx, dword ptr [edi]; mov ecx, edi; mov eax, dword ptr [edx + 0x330]; call eax; cmp eax, esi; je 0x1049b99f; mov ecx, dword ptr [edi + 0xa48]; xor ecx, esi; and ecx, 1; xor dword ptr [edi + 0xa48], ecx; cmp byte ptr [edi + 0x435], 4; jne 0x1049ba92; mov byte ptr [edi + 0x435], 0; wait ; mov dword ptr [ebp - 4], 0xffffffff; mov eax, 1"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1049b9c0",
+          "bytesHex": "8b4df464890d000000005f5e5b8be55dc21400c6450800c6450900c6450a00c6450bff6a018b55085251d905b4078a10d91c248bcee8a592e7ff9bc745fcffffffffb8010000008b4df464890d000000005f5e5b8be55d",
+          "disasm": "mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; mov byte ptr [ebp + 8], 0; mov byte ptr [ebp + 9], 0; mov byte ptr [ebp + 0xa], 0; mov byte ptr [ebp + 0xb], 0xff; push 1; mov edx, dword ptr [ebp + 8]; push edx; push ecx; fld dword ptr [0x108a07b4]; fstp dword ptr [esp]; mov ecx, esi; call 0x10314c9f; wait ; mov dword ptr [ebp - 4], 0xffffffff; mov eax, 1; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1049ba17",
+          "bytesHex": "c214008b136a006a006a0083ec0c8bc48b750c89308b75108970048b7514897008518bcb8b82a8000000ffd09bc745fcffffffffb8010000008b4df464890d000000005f5e5b8be55dc214008b136a00",
+          "disasm": "ret 0x14; mov edx, dword ptr [ebx]; push 0; push 0; push 0; sub esp, 0xc; mov eax, esp; mov esi, dword ptr [ebp + 0xc]; mov dword ptr [eax], esi; mov esi, dword ptr [ebp + 0x10]; mov dword ptr [eax + 4], esi; mov esi, dword ptr [ebp + 0x14]; mov dword ptr [eax + 8], esi; push ecx; mov ecx, ebx; mov eax, dword ptr [edx + 0xa8]; call eax; wait ; mov dword ptr [ebp - 4], 0xffffffff; mov eax, 1; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14; mov edx, dword ptr [ebx]; push 0"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1049ba67",
+          "bytesHex": "6a006a0083ec0c8bc48b4d0c89088b4d108948048b4d148948088b8704020000508bcb8b92a8000000ffd29bc745fcffffffffb8010000008b4df464890d000000005f5e5b8be55dc21400",
+          "disasm": "push 0; push 0; sub esp, 0xc; mov eax, esp; mov ecx, dword ptr [ebp + 0xc]; mov dword ptr [eax], ecx; mov ecx, dword ptr [ebp + 0x10]; mov dword ptr [eax + 4], ecx; mov ecx, dword ptr [ebp + 0x14]; mov dword ptr [eax + 8], ecx; mov eax, dword ptr [edi + 0x204]; push eax; mov ecx, ebx; mov edx, dword ptr [edx + 0xa8]; call edx; wait ; mov dword ptr [ebp - 4], 0xffffffff; mov eax, 1; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 0x14"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x104271c0",
+          "bytesHex": "83ec1c56578d442408508d4c2410518d542418528b5424388d442420508b4424388d4c2438518b484868843d88105251e8f0c2edff8b3d38f5b11083c42085ff744a8d5424288db794010000528bcee83a5eeeff85c0",
+          "disasm": "sub esp, 0x1c; push esi; push edi; lea eax, [esp + 8]; push eax; lea ecx, [esp + 0x10]; push ecx; lea edx, [esp + 0x18]; push edx; mov edx, dword ptr [esp + 0x38]; lea eax, [esp + 0x20]; push eax; mov eax, dword ptr [esp + 0x38]; lea ecx, [esp + 0x38]; push ecx; mov ecx, dword ptr [eax + 0x48]; push 0x10883d84; push edx; push ecx; call 0x103034e5; mov edi, dword ptr [0x10b1f538]; add esp, 0x20; test edi, edi; je 0x1042724c; lea edx, [esp + 0x28]; lea esi, [edi + 0x194]; push edx; mov ecx, esi; call 0x1030d04e; test eax, eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10427216",
+          "bytesHex": "74348d442428508bcee82a5eeeff83380175238d4c2428518bcee8195eeeff8378040074118d542428528bcee8075eeeff8b4004eb0233c0db4424148b5424088b4f548b31d95c24188b7c2418db4424105283ec0c8bd4",
+          "disasm": "je 0x1042724c; lea eax, [esp + 0x28]; push eax; mov ecx, esi; call 0x1030d04e; cmp dword ptr [eax], 1; jne 0x1042724c; lea ecx, [esp + 0x28]; push ecx; mov ecx, esi; call 0x1030d04e; cmp dword ptr [eax + 4], 0; je 0x1042724c; lea edx, [esp + 0x28]; push edx; mov ecx, esi; call 0x1030d04e; mov eax, dword ptr [eax + 4]; jmp 0x1042724e; xor eax, eax; fild dword ptr [esp + 0x14]; mov edx, dword ptr [esp + 8]; mov ecx, dword ptr [edi + 0x54]; mov esi, dword ptr [ecx]; fstp dword ptr [esp + 0x18]; mov edi, dword ptr [esp + 0x18]; fild dword ptr [esp + 0x10]; push edx; sub esp, 0xc; mov edx, esp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1042726d",
+          "bytesHex": "d95c242c893adb44241c8b7c242c897a04508b8664020000d95c24348b7c2434897a08ffd08b4c24088b54240c8b442410518b4c2418528b54243050a1b8dad811518b0852682893881051ff15e4d8d81183c41c5f32c05e",
+          "disasm": "fstp dword ptr [esp + 0x2c]; mov dword ptr [edx], edi; fild dword ptr [esp + 0x1c]; mov edi, dword ptr [esp + 0x2c]; mov dword ptr [edx + 4], edi; push eax; mov eax, dword ptr [esi + 0x264]; fstp dword ptr [esp + 0x34]; mov edi, dword ptr [esp + 0x34]; mov dword ptr [edx + 8], edi; call eax; mov ecx, dword ptr [esp + 8]; mov edx, dword ptr [esp + 0xc]; mov eax, dword ptr [esp + 0x10]; push ecx; mov ecx, dword ptr [esp + 0x18]; push edx; mov edx, dword ptr [esp + 0x30]; push eax; mov eax, dword ptr [0x11d8dab8]; push ecx; mov ecx, dword ptr [eax]; push edx; push 0x10889328; push ecx; call dword ptr [0x11d8d8e4]; add esp, 0x1c; pop edi; xor al, al; pop esi"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x104272c5",
+          "bytesHex": "83c41cc3",
+          "disasm": "add esp, 0x1c; ret "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1062516a",
+          "bytesHex": "0fb68e1d0700008b948eec0700008955d88d4508508d4dd8ff15b4dbd8110fb68e1d0700008b1657d90554df89105383ec08d95c2404d986b4060000d91c2485c074098b848eec070000eb078b848e6c08000050578bce8b8228030000ffd0578bcee82a13ceffd986b4060000",
+          "disasm": "movzx ecx, byte ptr [esi + 0x71d]; mov edx, dword ptr [esi + ecx*4 + 0x7ec]; mov dword ptr [ebp - 0x28], edx; lea eax, [ebp + 8]; push eax; lea ecx, [ebp - 0x28]; call dword ptr [0x11d8dbb4]; movzx ecx, byte ptr [esi + 0x71d]; mov edx, dword ptr [esi]; push edi; fld dword ptr [0x1089df54]; push ebx; sub esp, 8; fstp dword ptr [esp + 4]; fld dword ptr [esi + 0x6b4]; fstp dword ptr [esp]; test eax, eax; je 0x106251b6; mov eax, dword ptr [esi + ecx*4 + 0x7ec]; jmp 0x106251bd; mov eax, dword ptr [esi + ecx*4 + 0x86c]; push eax; push edi; mov ecx, esi; mov eax, dword ptr [edx + 0x328]; call eax; push edi; mov ecx, esi; call 0x103064fb; fld dword ptr [esi + 0x6b4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106251d7",
+          "bytesHex": "dae9dfe0f6c4440f8bc50400008b86340100003bc70f84b704000050e8b2d7cdff83c40485c00f84a604000051d986b4060000d91c2457e98b0400003c020f85300100008b8eb80100008499c00400007411d9eed896f4020000dfe0f6c4447a5cddd8d986b4060000d95d08",
+          "disasm": "fucompp ; fnstsw ax; test ah, 0x44; jnp 0x106256a9; mov eax, dword ptr [esi + 0x134]; cmp eax, edi; je 0x106256a9; push eax; call 0x103029aa; add esp, 4; test eax, eax; je 0x106256a9; push ecx; fld dword ptr [esi + 0x6b4]; fstp dword ptr [esp]; push edi; jmp 0x1062569e; cmp al, 2; jne 0x1062534b; mov ecx, dword ptr [esi + 0x1b8]; test byte ptr [ecx + 0x4c0], bl; je 0x1062523a; fldz ; fcom dword ptr [esi + 0x2f4]; fnstsw ax; test ah, 0x44; jp 0x10625294; fstp st(0); fld dword ptr [esi + 0x6b4]; fstp dword ptr [ebp + 8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10625243",
+          "bytesHex": "578d4dd8ff154cd7d8110fb6961d0700008b8496ec0700008945d48d4dd8518d4dd4ff15b4dbd81157d90554df89105383ec08d95c2404d94508d91c2485c0744f0fb6961d0700008b8496ec070000eb4d83ec0cd9e8d95c2408d95c2404d98600030000dc0d38908510d8b6f4020000d9e8",
+          "disasm": "push edi; lea ecx, [ebp - 0x28]; call dword ptr [0x11d8d74c]; movzx edx, byte ptr [esi + 0x71d]; mov eax, dword ptr [esi + edx*4 + 0x7ec]; mov dword ptr [ebp - 0x2c], eax; lea ecx, [ebp - 0x28]; push ecx; lea ecx, [ebp - 0x2c]; call dword ptr [0x11d8dbb4]; push edi; fld dword ptr [0x1089df54]; push ebx; sub esp, 8; fstp dword ptr [esp + 4]; fld dword ptr [ebp + 8]; fstp dword ptr [esp]; test eax, eax; je 0x106252d3; movzx edx, byte ptr [esi + 0x71d]; mov eax, dword ptr [esi + edx*4 + 0x7ec]; jmp 0x106252e1; sub esp, 0xc; fld1 ; fstp dword ptr [esp + 8]; fstp dword ptr [esp + 4]; fld dword ptr [esi + 0x300]; fmul qword ptr [0x10859038]; fdiv dword ptr [esi + 0x2f4]; fld1 "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106252b5",
+          "bytesHex": "dee1d95d08d94508d91c24e87e24ceff83c40cd88eb4060000e96dffffff0fb68e1d0700008b848e6c080000508b16578bce8b8228030000ffd0578bcee80412ceffd986b4060000dae9dfe0f6c4440f8b9f0300008b86340100003bc70f849103000050e88cd6cdff83c404",
+          "disasm": "fsubrp st(1); fstp dword ptr [ebp + 8]; fld dword ptr [ebp + 8]; fstp dword ptr [esp]; call 0x10307743; add esp, 0xc; fmul dword ptr [esi + 0x6b4]; jmp 0x10625240; movzx ecx, byte ptr [esi + 0x71d]; mov eax, dword ptr [esi + ecx*4 + 0x86c]; push eax; mov edx, dword ptr [esi]; push edi; mov ecx, esi; mov eax, dword ptr [edx + 0x328]; call eax; push edi; mov ecx, esi; call 0x103064fb; fld dword ptr [esi + 0x6b4]; fucompp ; fnstsw ax; test ah, 0x44; jnp 0x106256a9; mov eax, dword ptr [esi + 0x134]; cmp eax, edi; je 0x106256a9; push eax; call 0x103029aa; add esp, 4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10625321",
+          "bytesHex": "85c00f84800300008b8eb80100008499c00400000f856e03000051d986b4060000d91c2457e9530300003c030f85e5000000849e7c0700000f85d9000000578d4dd4ff154cd7d8110fb6961d0700008b8496cc1000008945d08d4dd4518d4dd0ff15b4dbd81185c00f84a90000000fb6961d0700008b8496cc1000008945cc57",
+          "disasm": "test eax, eax; je 0x106256a9; mov ecx, dword ptr [esi + 0x1b8]; test byte ptr [ecx + 0x4c0], bl; jne 0x106256a9; push ecx; fld dword ptr [esi + 0x6b4]; fstp dword ptr [esp]; push edi; jmp 0x1062569e; cmp al, 3; jne 0x10625438; test byte ptr [esi + 0x77c], bl; jne 0x10625438; push edi; lea ecx, [ebp - 0x2c]; call dword ptr [0x11d8d74c]; movzx edx, byte ptr [esi + 0x71d]; mov eax, dword ptr [esi + edx*4 + 0x10cc]; mov dword ptr [ebp - 0x30], eax; lea ecx, [ebp - 0x2c]; push ecx; lea ecx, [ebp - 0x30]; call dword ptr [0x11d8dbb4]; test eax, eax; je 0x10625438; movzx edx, byte ptr [esi + 0x71d]; mov eax, dword ptr [esi + edx*4 + 0x10cc]; mov dword ptr [ebp - 0x34], eax; push edi"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106253a1",
+          "bytesHex": "8d4d08518bcee858f9cdff508d4dccff15b4dbd81185c074340fb6961d0700008b8496cc1000008b16575383ec08d9056cfe8910d95c2404d986b4060000d91c2450578bce8b8228030000ffd0578bcee80511ceffd986b4060000dae9dfe0",
+          "disasm": "lea ecx, [ebp + 8]; push ecx; mov ecx, esi; call 0x10304d04; push eax; lea ecx, [ebp - 0x34]; call dword ptr [0x11d8dbb4]; test eax, eax; je 0x106253ee; movzx edx, byte ptr [esi + 0x71d]; mov eax, dword ptr [esi + edx*4 + 0x10cc]; mov edx, dword ptr [esi]; push edi; push ebx; sub esp, 8; fld dword ptr [0x1089fe6c]; fstp dword ptr [esp + 4]; fld dword ptr [esi + 0x6b4]; fstp dword ptr [esp]; push eax; push edi; mov ecx, esi; mov eax, dword ptr [edx + 0x328]; call eax; push edi; mov ecx, esi; call 0x103064fb; fld dword ptr [esi + 0x6b4]; fucompp ; fnstsw ax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10624d20",
+          "bytesHex": "8b86d81400003bc70f842704000039b8240400000f851b04000039b82c0400000f850f0400008d8ed4010000ff15dcdad811d9eedde1dfe0ddd9f6c4440f8af0030000",
+          "disasm": "mov eax, dword ptr [esi + 0x14d8]; cmp eax, edi; je 0x10625155; cmp dword ptr [eax + 0x424], edi; jne 0x10625155; cmp dword ptr [eax + 0x42c], edi; jne 0x10625155; lea ecx, [esi + 0x1d4]; call dword ptr [0x11d8dadc]; fldz ; fucom st(1); fnstsw ax; fstp st(1); test ah, 0x44; jp 0x10625153"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10624fd0",
+          "bytesHex": "7b0ddc0d60878810def9d95deceb04ddd9ddd8d945ecdc1538228510dfe0f6c441747cd81d58438510dfe0f6c4057b71d89ec0060000dfe0f6c4447a288d4d08518bcee8ca1eceff50578d55c0528bcee8dffccdff",
+          "disasm": "jnp 0x10624fdf; fmul qword ptr [0x10888760]; fdivp st(1); fstp dword ptr [ebp - 0x14]; jmp 0x10624fe3; fstp st(1); fstp st(0); fld dword ptr [ebp - 0x14]; fcom qword ptr [0x10852238]; fnstsw ax; test ah, 0x41; je 0x1062506f; fcomp dword ptr [0x10854358]; fnstsw ax; test ah, 5; jnp 0x10625071; fcomp dword ptr [esi + 0x6c0]; fnstsw ax; test ah, 0x44; jp 0x10625035; lea ecx, [ebp + 8]; push ecx; mov ecx, esi; call 0x10306ee2; push eax; push edi; lea edx, [ebp - 0x40]; push edx; mov ecx, esi; call 0x10304d04"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10625025",
+          "bytesHex": "8bc8ff15b4dbd81185c00f84bc0000008b3e8d4508508bcee8a01eceff6a005383ec08d9052c058a10d95c2404d986b4060000d91c248b08516a008bce8b9728030000ffd2",
+          "disasm": "mov ecx, eax; call dword ptr [0x11d8dbb4]; test eax, eax; je 0x106250f1; mov edi, dword ptr [esi]; lea eax, [ebp + 8]; push eax; mov ecx, esi; call 0x10306ee2; push 0; push ebx; sub esp, 8; fld dword ptr [0x108a052c]; fstp dword ptr [esp + 4]; fld dword ptr [esi + 0x6b4]; fstp dword ptr [esp]; mov ecx, dword ptr [eax]; push ecx; push 0; mov ecx, esi; mov edx, dword ptr [edi + 0x328]; call edx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10641310",
+          "bytesHex": "d90590b28d10d9442404d8d1dfe0ddd9f6c4050f8b940000008b44240883f8070f8f870000000fb6513483c2ff83fa11777b0fb692e8136410ff2495c4136410",
+          "disasm": "fld dword ptr [0x108db290]; fld dword ptr [esp + 4]; fcom st(1); fnstsw ax; fstp st(1); test ah, 5; jnp 0x106413bd; mov eax, dword ptr [esp + 8]; cmp eax, 7; jg 0x106413bd; movzx edx, byte ptr [ecx + 0x34]; add edx, -1; cmp edx, 0x11; ja 0x106413bd; movzx edx, byte ptr [edx + 0x106413e8]; jmp dword ptr [edx*4 + 0x106413c4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277471060,
+          "decodedValues": {
+            "va": "0x1089df54",
+            "bytesHex": "cdcccc3d",
+            "float32": 0.10000000149011612
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277480748,
+          "decodedValues": {
+            "va": "0x108a052c",
+            "bytesHex": "cdcc4c3e",
+            "float32": 0.20000000298023224
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277721744,
+          "decodedValues": {
+            "va": "0x108db290",
+            "bytesHex": "52499d39",
+            "float32": 0.0003000000142492354
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277470840,
+          "decodedValues": {
+            "va": "0x1089de78",
+            "bytesHex": "0000000000002440",
+            "float64": 10.0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 0 below[0]",
+          "decodedValues": {
+            "ms": 4110,
+            "event": "AController::StopMove",
+            "value": null,
+            "pawn": "N",
+            "args": null,
+            "caller": "Engine.dll!0x1049b84f"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 0 below[1]",
+          "decodedValues": {
+            "ms": 4110,
+            "event": "state after the step",
+            "value": null,
+            "pawn": "N",
+            "clip": "deathwait",
+            "frame": 0.8189,
+            "type710": 0,
+            "gate70c": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "flags41c": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3420
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "speeds1550": [
+              60,
+              60,
+              60
+            ],
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 0 below[2]",
+          "decodedValues": {
+            "ms": 4114,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "Wait",
+            "rate": 1,
+            "tween": 0.1,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x106252ef",
+            "repeats": 25
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 0 below[3]",
+          "decodedValues": {
+            "ms": 4228,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "deathwait",
+            "rate": 1,
+            "tween": 0.2,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x1062506a"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10458,
+          "decodedValues": {
+            "case": "npc 20001, ground 0 below",
+            "tick": 1052,
+            "ms": 4110,
+            "pawn": "N",
+            "dt": 0.0041,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": 0.9421,
+            "blendWeight": 0.9981,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3420
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10459,
+          "decodedValues": {
+            "case": "npc 20001, ground 0 below",
+            "tick": 1053,
+            "ms": 4114,
+            "pawn": "N",
+            "dt": 0.0035,
+            "clip": "Wait",
+            "rate": 0.4918,
+            "frame": -0.0164,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3420.0093
+            ],
+            "velocity": [
+              0,
+              0,
+              -5.248
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10484,
+          "decodedValues": {
+            "case": "npc 20001, ground 0 below",
+            "tick": 1078,
+            "ms": 4224,
+            "pawn": "N",
+            "dt": 0.0055,
+            "clip": "Wait",
+            "rate": 0.4918,
+            "frame": 0.0047,
+            "blendWeight": 0.9937,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3429.5613
+            ],
+            "velocity": [
+              0,
+              0,
+              -169.3654
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10485,
+          "decodedValues": {
+            "case": "npc 20001, ground 0 below",
+            "tick": 1079,
+            "ms": 4228,
+            "pawn": "N",
+            "dt": 0.0044,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": -1,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.7864
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10486,
+          "decodedValues": {
+            "case": "npc 20001, ground 0 below",
+            "tick": 1080,
+            "ms": 4231,
+            "pawn": "N",
+            "dt": 0.0038,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": -0.981,
+            "blendWeight": 0.019,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.7864
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 11 below[0]",
+          "decodedValues": {
+            "ms": 4300,
+            "event": "AController::StopMove",
+            "value": null,
+            "pawn": "N",
+            "args": null,
+            "caller": "Engine.dll!0x1049b84f"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 11 below[1]",
+          "decodedValues": {
+            "ms": 4301,
+            "event": "state after the step",
+            "value": null,
+            "pawn": "N",
+            "clip": "deathwait",
+            "frame": 0.8265,
+            "type710": 0,
+            "gate70c": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "flags41c": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3409
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "speeds1550": [
+              60,
+              60,
+              60
+            ],
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 11 below[2]",
+          "decodedValues": {
+            "ms": 4306,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "Wait",
+            "rate": 1,
+            "tween": 0.1,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x106252ef",
+            "repeats": 39
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 11 below[3]",
+          "decodedValues": {
+            "ms": 4471,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "deathwait",
+            "rate": 1,
+            "tween": 0.2,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x1062506a"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10675,
+          "decodedValues": {
+            "case": "npc 20001, ground 11 below",
+            "tick": 1090,
+            "ms": 4301,
+            "pawn": "N",
+            "dt": 0.0038,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": 0.9404,
+            "blendWeight": 0.9907,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3409
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10676,
+          "decodedValues": {
+            "case": "npc 20001, ground 11 below",
+            "tick": 1091,
+            "ms": 4306,
+            "pawn": "N",
+            "dt": 0.0042,
+            "clip": "Wait",
+            "rate": 0.4918,
+            "frame": -0.0164,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3409.0134
+            ],
+            "velocity": [
+              0,
+              0,
+              -6.3711
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10715,
+          "decodedValues": {
+            "case": "npc 20001, ground 11 below",
+            "tick": 1130,
+            "ms": 4467,
+            "pawn": "N",
+            "dt": 0.0041,
+            "clip": "Wait",
+            "rate": 0.4918,
+            "frame": 0.0294,
+            "blendWeight": 0.9998,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3429.7666
+            ],
+            "velocity": [
+              0,
+              0,
+              -249.6201
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10716,
+          "decodedValues": {
+            "case": "npc 20001, ground 11 below",
+            "tick": 1131,
+            "ms": 4471,
+            "pawn": "N",
+            "dt": 0.0038,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": -1,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.7864
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10717,
+          "decodedValues": {
+            "case": "npc 20001, ground 11 below",
+            "tick": 1132,
+            "ms": 4476,
+            "pawn": "N",
+            "dt": 0.0045,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": -0.9775,
+            "blendWeight": 0.0225,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.7864
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 50 below[0]",
+          "decodedValues": {
+            "ms": 4301,
+            "event": "AController::StopMove",
+            "value": null,
+            "pawn": "N",
+            "args": null,
+            "caller": "Engine.dll!0x1049b84f"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 50 below[1]",
+          "decodedValues": {
+            "ms": 4301,
+            "event": "state after the step",
+            "value": null,
+            "pawn": "N",
+            "clip": "deathwait",
+            "frame": 0.6942,
+            "type710": 0,
+            "gate70c": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "flags41c": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3370
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "speeds1550": [
+              60,
+              60,
+              60
+            ],
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 50 below[2]",
+          "decodedValues": {
+            "ms": 4306,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "Wait",
+            "rate": 1,
+            "tween": 0.1,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x106252ef",
+            "repeats": 59
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 20001, ground 50 below[3]",
+          "decodedValues": {
+            "ms": 4589,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "deathwait",
+            "rate": 1,
+            "tween": 0.2,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x1062506a"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10883,
+          "decodedValues": {
+            "case": "npc 20001, ground 50 below",
+            "tick": 988,
+            "ms": 4301,
+            "pawn": "N",
+            "dt": 0.0044,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": 0.8253,
+            "blendWeight": 0.9886,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3370
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10884,
+          "decodedValues": {
+            "case": "npc 20001, ground 50 below",
+            "tick": 989,
+            "ms": 4306,
+            "pawn": "N",
+            "dt": 0.0052,
+            "clip": "Wait",
+            "rate": 0.4918,
+            "frame": -0.0164,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3370.02
+            ],
+            "velocity": [
+              0,
+              0,
+              -7.7457
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10926,
+          "decodedValues": {
+            "case": "npc 20001, ground 50 below",
+            "tick": 1048,
+            "ms": 4584,
+            "pawn": "N",
+            "dt": 0.0044,
+            "clip": "Wait",
+            "rate": 0.4918,
+            "frame": 0.0832,
+            "blendWeight": 0.9722,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3429.8484
+            ],
+            "velocity": [
+              0,
+              0,
+              -423.6829
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10927,
+          "decodedValues": {
+            "case": "npc 20001, ground 50 below",
+            "tick": 1049,
+            "ms": 4589,
+            "pawn": "N",
+            "dt": 0.0054,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": -1,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.8484
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 10928,
+          "decodedValues": {
+            "case": "npc 20001, ground 50 below",
+            "tick": 1050,
+            "ms": 4593,
+            "pawn": "N",
+            "dt": 0.0047,
+            "clip": "deathwait",
+            "rate": 30,
+            "frame": -0.9764,
+            "blendWeight": 0.0236,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.8484
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 0 below[0]",
+          "decodedValues": {
+            "ms": 4220,
+            "event": "AController::StopMove",
+            "value": null,
+            "pawn": "N",
+            "args": null,
+            "caller": "Engine.dll!0x1049b84f"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 0 below[1]",
+          "decodedValues": {
+            "ms": 4220,
+            "event": "state after the step",
+            "value": null,
+            "pawn": "N",
+            "clip": "deathwait_Hand",
+            "frame": 0.9035,
+            "type710": 0,
+            "gate70c": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "flags41c": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3420
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "speeds1550": [
+              60,
+              60,
+              60
+            ],
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 0 below[2]",
+          "decodedValues": {
+            "ms": 4226,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "Wait_Hand",
+            "rate": 1,
+            "tween": 0.1,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x106252ef",
+            "repeats": 18
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 0 below[3]",
+          "decodedValues": {
+            "ms": 4340,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "deathwait_Hand",
+            "rate": 1,
+            "tween": 0.2,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x1062506a"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11083,
+          "decodedValues": {
+            "case": "npc 30001, ground 0 below",
+            "tick": 891,
+            "ms": 4221,
+            "pawn": "N",
+            "dt": 0.0075,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": 0.129,
+            "blendWeight": 0.9822,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3420
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11084,
+          "decodedValues": {
+            "case": "npc 30001, ground 0 below",
+            "tick": 892,
+            "ms": 4227,
+            "pawn": "N",
+            "dt": 0.0063,
+            "clip": "Wait_Hand",
+            "rate": 0.3297,
+            "frame": -0.011,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3420.03
+            ],
+            "velocity": [
+              0,
+              0,
+              -9.4942
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11102,
+          "decodedValues": {
+            "case": "npc 30001, ground 0 below",
+            "tick": 910,
+            "ms": 4335,
+            "pawn": "N",
+            "dt": 0.0047,
+            "clip": "Wait_Hand",
+            "rate": 0.3297,
+            "frame": 0.0028,
+            "blendWeight": 0.9893,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3429.8611
+            ],
+            "velocity": [
+              0,
+              0,
+              -171.9857
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11103,
+          "decodedValues": {
+            "case": "npc 30001, ground 0 below",
+            "tick": 911,
+            "ms": 4340,
+            "pawn": "N",
+            "dt": 0.0047,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": -1,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.8611
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11104,
+          "decodedValues": {
+            "case": "npc 30001, ground 0 below",
+            "tick": 912,
+            "ms": 4344,
+            "pawn": "N",
+            "dt": 0.0045,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": -0.9775,
+            "blendWeight": 0.0225,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.8611
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 11 below[0]",
+          "decodedValues": {
+            "ms": 4301,
+            "event": "AController::StopMove",
+            "value": null,
+            "pawn": "N",
+            "args": null,
+            "caller": "Engine.dll!0x1049b84f"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 11 below[1]",
+          "decodedValues": {
+            "ms": 4301,
+            "event": "state after the step",
+            "value": null,
+            "pawn": "N",
+            "clip": "deathwait_Hand",
+            "frame": 0.0972,
+            "type710": 0,
+            "gate70c": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "flags41c": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3409
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "speeds1550": [
+              60,
+              60,
+              60
+            ],
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 11 below[2]",
+          "decodedValues": {
+            "ms": 4308,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "Wait_Hand",
+            "rate": 1,
+            "tween": 0.1,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x106252ef",
+            "repeats": 31
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 11 below[3]",
+          "decodedValues": {
+            "ms": 4476,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "deathwait_Hand",
+            "rate": 1,
+            "tween": 0.2,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x1062506a"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11265,
+          "decodedValues": {
+            "case": "npc 30001, ground 11 below",
+            "tick": 811,
+            "ms": 4302,
+            "pawn": "N",
+            "dt": 0.0049,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": 0.2445,
+            "blendWeight": 0.9909,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3409
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11266,
+          "decodedValues": {
+            "case": "npc 30001, ground 11 below",
+            "tick": 812,
+            "ms": 4308,
+            "pawn": "N",
+            "dt": 0.0058,
+            "clip": "Wait_Hand",
+            "rate": 0.3297,
+            "frame": -0.011,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3409.0254
+            ],
+            "velocity": [
+              0,
+              0,
+              -8.7382
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11297,
+          "decodedValues": {
+            "case": "npc 30001, ground 11 below",
+            "tick": 843,
+            "ms": 4471,
+            "pawn": "N",
+            "dt": 0.005,
+            "clip": "Wait_Hand",
+            "rate": 0.3297,
+            "frame": 0.0197,
+            "blendWeight": 0.9915,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3429.583
+            ],
+            "velocity": [
+              0,
+              0,
+              -248.4438
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11298,
+          "decodedValues": {
+            "case": "npc 30001, ground 11 below",
+            "tick": 844,
+            "ms": 4476,
+            "pawn": "N",
+            "dt": 0.0079,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": -1,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.7864
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11299,
+          "decodedValues": {
+            "case": "npc 30001, ground 11 below",
+            "tick": 845,
+            "ms": 4480,
+            "pawn": "N",
+            "dt": 0.005,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": -0.9752,
+            "blendWeight": 0.0248,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.7864
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 50 below[0]",
+          "decodedValues": {
+            "ms": 4299,
+            "event": "AController::StopMove",
+            "value": null,
+            "pawn": "N",
+            "args": null,
+            "caller": "Engine.dll!0x1049b84f"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 50 below[1]",
+          "decodedValues": {
+            "ms": 4299,
+            "event": "state after the step",
+            "value": null,
+            "pawn": "N",
+            "clip": "deathwait_Hand",
+            "frame": 0.9784,
+            "type710": 0,
+            "gate70c": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "flags41c": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3370
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "speeds1550": [
+              60,
+              60,
+              60
+            ],
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 50 below[2]",
+          "decodedValues": {
+            "ms": 4305,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "Wait_Hand",
+            "rate": 1,
+            "tween": 0.1,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x106252ef",
+            "repeats": 47
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "npc 30001, ground 50 below[3]",
+          "decodedValues": {
+            "ms": 4588,
+            "event": "PlayAnim",
+            "pawn": "N",
+            "clip": "deathwait_Hand",
+            "rate": 1,
+            "tween": 0.2,
+            "loop": 1,
+            "type": 0,
+            "returned": 1,
+            "caller": "Engine.dll!0x1062506a"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11442,
+          "decodedValues": {
+            "case": "npc 30001, ground 50 below",
+            "tick": 782,
+            "ms": 4300,
+            "pawn": "N",
+            "dt": 0.0062,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": 0.1645,
+            "blendWeight": 0.9793,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3370
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11443,
+          "decodedValues": {
+            "case": "npc 30001, ground 50 below",
+            "tick": 783,
+            "ms": 4305,
+            "pawn": "N",
+            "dt": 0.0062,
+            "clip": "Wait_Hand",
+            "rate": 0.3297,
+            "frame": -0.011,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3370.0291
+            ],
+            "velocity": [
+              0,
+              0,
+              -9.338
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11484,
+          "decodedValues": {
+            "case": "npc 30001, ground 50 below",
+            "tick": 830,
+            "ms": 4581,
+            "pawn": "N",
+            "dt": 0.0074,
+            "clip": "Wait_Hand",
+            "rate": 0.3297,
+            "frame": 0.058,
+            "blendWeight": 0.9643,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 2,
+            "location": [
+              10736,
+              95184,
+              -3429.7297
+            ],
+            "velocity": [
+              0,
+              0,
+              -423.3499
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11485,
+          "decodedValues": {
+            "case": "npc 30001, ground 50 below",
+            "tick": 831,
+            "ms": 4588,
+            "pawn": "N",
+            "dt": 0.0068,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": -1,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.7864
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 11486,
+          "decodedValues": {
+            "case": "npc 30001, ground 50 below",
+            "tick": 832,
+            "ms": 4593,
+            "pawn": "N",
+            "dt": 0.0053,
+            "clip": "deathwait_Hand",
+            "rate": 30,
+            "frame": -0.9734,
+            "blendWeight": 0.0266,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 1,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10736,
+              95184,
+              -3429.7864
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "yaw": 0,
+            "groundSpeed1550": 60,
+            "getCurSpeed": 60,
+            "multiplier6b4": 1,
+            "catchTime6d0": 0,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "deathwait_Hand",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261230-npc-locomotion-rw4\\npc-ticks.jsonl",
+          "fileSha256": "a3444d4dde18e90fd52b03ff769afdb2e91f6204f545969e833085068d5333aa",
+          "rowIndex": 48693,
+          "decodedValues": {
+            "value": {
+              "npc": 30001,
+              "ms": 54163,
+              "step": "teleport when dead",
+              "clip": "Wait_Hand",
+              "frame": 0.0058,
+              "frameRate": 0.3297,
+              "weaponType71d": 0,
+              "moveType434": 1,
+              "waitType435": 1,
+              "flags41c": 1,
+              "bUpdateMovementAnim": 0,
+              "physics": 2,
+              "velocityX": 0,
+              "x": 11062.1191,
+              "bSameAnim": 0
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261230-npc-locomotion-rw4\\npc-ticks.jsonl",
+          "fileSha256": "a3444d4dde18e90fd52b03ff769afdb2e91f6204f545969e833085068d5333aa",
+          "rowIndex": 48694,
+          "decodedValues": {
+            "value": {
+              "npc": 30001,
+              "ms": 54165,
+              "step": "teleport when dead",
+              "clip": "Run_Hand",
+              "frame": -0.04,
+              "frameRate": 1.44,
+              "weaponType71d": 0,
+              "moveType434": 1,
+              "waitType435": 1,
+              "flags41c": 1,
+              "bUpdateMovementAnim": 0,
+              "physics": 1,
+              "velocityX": 0,
+              "x": 11062.1191,
+              "bSameAnim": 0
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261230-npc-locomotion-rw4\\npc-ticks.jsonl",
+          "fileSha256": "a3444d4dde18e90fd52b03ff769afdb2e91f6204f545969e833085068d5333aa",
+          "rowIndex": 48695,
+          "decodedValues": {
+            "value": {
+              "npc": 30001,
+              "ms": 54167,
+              "step": "teleport when dead",
+              "clip": "deathwait_Hand",
+              "frame": -1,
+              "frameRate": 30,
+              "weaponType71d": 0,
+              "moveType434": 1,
+              "waitType435": 1,
+              "flags41c": 1,
+              "bUpdateMovementAnim": 0,
+              "physics": 1,
+              "velocityX": 0,
+              "x": 11062.1191,
+              "bSameAnim": 0
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\falls.json",
+          "fileSha256": "d227d11606e34a1beb2c7545da59483510ae9175d36812768ecdb50e32c32650",
+          "rowIndex": "all",
+          "decodedValues": {
+            "falls": 72,
+            "landingVelocityZero": 72
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "None of the 78 new landings had less than 0.0003 s left, so the run clip was not reproduced. The explanation rests on the RW-4 row and the code."
+  ]
+}

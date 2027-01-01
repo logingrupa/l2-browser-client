@@ -38,7 +38,9 @@ export interface ValidateLocationMediumSpeedQuery extends PawnSpeedAtPacket {
 export const catchUpTermDelivery = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) RW13-7 q7.json 683efb84 and "
   + "rea-deliveries/20261231-wait-movement-rw16 (manifest 1f836275) RW16-5 q5.json 6e313e5d, RW16-6 q6.json b89c6884, Engine.dll 4dd2f63c";
 
-export const pawnCatchUpTermSource = `${catchUpTermDelivery}: AController::AddMoveTo 0x1056c2a0, called from OnMoveToLocation 0x104942f6 after `
+const validateLocationTraceDropDecode = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) RW13-8 q8.json b4864ea8";
+
+export const pawnCatchUpTermSource =`${catchUpTermDelivery}: AController::AddMoveTo 0x1056c2a0, called from OnMoveToLocation 0x104942f6 after `
   + "the remote AdjustPawnLocation, stores s = GetCurSpeed(-1) without the multiplier and sets T = V = 0 when s <= 0; L = dist2D(target, server) and "
   + "p = dist2D(target, Location) through 0x1048e290 are stored f32, L <= 0 or m (+0x6b4) <= 0 sets T = V = 0, else T (+0x6d0) = f32(L / s * m) "
   + "and V (+0x6d4) = f32(f32(p - L) / T) (0x1056c304). The pawn tick 0x105d404f to 0x105d40bb runs once per actor tick, not per physics step: "
@@ -58,7 +60,8 @@ export const PAWN_CATCH_UP_CONSTANTS = {
   validateLocationTraceDistance: confirmedInterludeConstantRow("validate-location.trace-distance", 200,
     `${catchUpTermDelivery} at 0x1048f2b2 and 0x1048f3bd: fld qword ptr [0x1089de88] (the double 200.0) against e, the ground trace runs when e >= 200`),
   validateLocationTraceDrop: confirmedInterludeConstantRow("validate-location.trace-drop", 10,
-    `${catchUpTermDelivery} at 0x1048f3f6: the inline trace bottom is fsub qword ptr [0x1089de78] (the double 10.0) from server z, not AdjustPawnLocation's 30`),
+    `${catchUpTermDelivery} at 0x1048f3f6: the inline trace bottom is fsub qword ptr [0x1089de78] from server z, not AdjustPawnLocation's 30; `
+    + `${validateLocationTraceDropDecode} decodes 0x1089de78 as bytes 0000000000002440, the double 10.0`),
 } as const;
 
 export const ZERO_CATCH_UP_TERM: PawnCatchUpTerm = { remainingSeconds: 0, speed: 0 };

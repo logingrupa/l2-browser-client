@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SourcePosition } from "../../src/world/sourceFrame";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { pawnCatchUpNamedGaps } from "../../src/animation/pawnCatchUpNamedGaps";
+import { ADJUST_PAWN_LOCATION_CONSTANTS } from "../../src/scene/world/movement/core/adjustPawnLocationToServerPoint";
+import { singleLineCheck, type LineCheckHit } from "../../src/scene/world/movement/core/lineCheck";
+import { PAWN_CATCH_UP_CONSTANTS } from "../../src/scene/world/movement/core/pawnCatchUpTerm";
 import { pawnRunStartOfWalkAnimFrame } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { PawnValidateLocationGate } from "../../src/scene/world/movement/core/pawnValidateLocation";
 import type { MovementPresenter } from "../../src/scene/world/movement/movementPresenter";
@@ -9,6 +12,13 @@ import { boxVolumeWorld, floorSlab, pawnRules, syntheticPawnHalfHeight } from ".
 import { feetZ, localPlayerId, pawnOf, presenterOn, spawnEvent } from "./support/movementPresenterFixture";
 import { pinnedWaitMovementRw16FixtureText } from "./support/waitMovementRw16Fixture";
 
+vi.mock("../../src/scene/world/movement/core/lineCheck", async importOriginal => {
+  const original = await importOriginal<typeof import("../../src/scene/world/movement/core/lineCheck")>();
+  return { ...original, singleLineCheck: vi.fn(original.singleLineCheck) };
+});
+
+const lineCheckSpy = vi.mocked(singleLineCheck);
+const lowerFloorZ = -20;
 const rw13Citation = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) RW13-7 q7.json 683efb84";
 const rw16Citation = "rea-deliveries/20261231-wait-movement-rw16 (manifest 1f836275) RW16-5 q5.json 6e313e5d, RW16-6 q6.json b89c6884";
 const servedMFighterWalkAnimFrameInMove = 12;
@@ -129,6 +139,8 @@ describe(`movementPresenter adds the AddMoveTo catch-up term to every medium spe
 });
 
 describe(`movementPresenter OnValidateLocation 0x1048f050 for the correct record (${rw13Citation}; ${rw16Citation})`, () => {
+  afterEach(() => { lineCheckSpy.mockClear(); });
+
   it("RW13-7 rows 8599 and 8600: a moving remote pawn gets T = 3, keeps V and runs one tick at (diff / T + s * m), keeping its heading", () => {
     const { presenter } = settledAtOrigin([]);
     presenter.applyEvent(mFighterMove("remote", atX(0), atX(-400), true));
@@ -171,14 +183,22 @@ describe(`movementPresenter OnValidateLocation 0x1048f050 for the correct record
     expect(pawnOf(presenter, "npc-1")).toMatchObject({ location: idle.location, hasMoveGoal: false });
   });
 
-  it("an idle remote pawn at exactly 200 units in 2D and the same feet height passes AdjustPawnLocation's <= 200 test and takes the inline ground trace", () => {
-    const { presenter } = settledAtOrigin(["remote"]);
-    const idle = pawnOf(presenter, "remote");
-    presenter.applyEvent({ type: "correct", entityId: "remote", position: atX(idle.feetPosition.x + 200, idle.feetPosition.z), heading: 0 });
-    const traced = pawnOf(presenter, "remote");
-    expect(traced.feetPosition.x).toBe(idle.feetPosition.x + 200);
-    expect(traced.feetPosition.z).toBeGreaterThanOrEqual(0);
-    expect(traced.feetPosition.z).toBeLessThan(pawnRules.pawn.floorProbe);
+  it("an idle remote pawn exactly 200 units away in 2D at the same feet height keeps its place in AdjustPawnLocation, then the inline trace drops 10 below the point onto the lower floor", () => {
+    const level = presenterOn(boxVolumeWorld([floorSlab(0, -2048, 100), floorSlab(lowerFloorZ, 100, 2048)]), walksUntilLimit, () => standing);
+    level.presenter.applyEvent(mFighterMove("remote", atX(0), atX(0), true));
+    level.advanceFrames(30);
+    const idle = pawnOf(level.presenter, "remote");
+    const serverFeet = { x: idle.feetPosition.x + 200, y: 0, z: idle.feetPosition.z };
+    lineCheckSpy.mockClear();
+    level.presenter.applyEvent({ type: "correct", entityId: "remote", position: serverFeet, heading: 0 });
+    expect(lineCheckSpy.mock.calls.map(([, query]) => ({ start: query.start, end: query.end }))).toEqual([{
+      start: { x: serverFeet.x, y: 0, z: Math.fround(serverFeet.z + (syntheticPawnHalfHeight + ADJUST_PAWN_LOCATION_CONSTANTS.traceRaise.value)) },
+      end: { x: serverFeet.x, y: 0, z: Math.fround(serverFeet.z - PAWN_CATCH_UP_CONSTANTS.validateLocationTraceDrop.value) } }]);
+    const floorHit = lineCheckSpy.mock.results[0]!.value as LineCheckHit;
+    expect(Math.fround(floorHit.time * pawnRules.pawn.floorProbe)).toBeGreaterThanOrEqual(pawnRules.pawn.floorBand.minimum);
+    const traced = pawnOf(level.presenter, "remote");
+    expect(traced.location).toEqual(floorHit.location);
+    expect(traced.feetPosition.z).toBeLessThan(serverFeet.z + lowerFloorZ / 2);
     expect(traced.hasMoveGoal).toBe(false);
   });
 

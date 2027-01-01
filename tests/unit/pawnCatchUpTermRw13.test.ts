@@ -25,10 +25,20 @@ interface TermCase {
   readonly clearedAfterMs: number;
 }
 
+interface DecodedConstant {
+  readonly va: string;
+  readonly bytesHex: string;
+  readonly float32?: number;
+  readonly float64?: number;
+}
+
 interface ReplayRow {
   readonly rowIndex?: string | number;
-  readonly decodedValues?: { readonly cases?: Readonly<Record<string, TermCase>> };
+  readonly disasm?: string;
+  readonly decodedValues?: { readonly cases?: Readonly<Record<string, TermCase>> } | DecodedConstant;
 }
+
+type ClaimFile = { readonly claims: readonly { readonly replay: readonly ReplayRow[] }[] };
 
 interface Rw13EventRow {
   readonly event: string;
@@ -38,8 +48,10 @@ interface Rw13EventRow {
   readonly catchSpeed6d4?: number;
 }
 
-const q7 = JSON.parse(pinnedWaitMovementRw13FixtureText("q7.json")) as { readonly claims: readonly { readonly replay: readonly ReplayRow[] }[] };
-const termCases = q7.claims[0]!.replay.find(row => row.rowIndex === "terms")!.decodedValues!.cases!;
+const q7 = JSON.parse(pinnedWaitMovementRw13FixtureText("q7.json")) as ClaimFile;
+const termCases = (q7.claims[0]!.replay.find(row => row.rowIndex === "terms")!.decodedValues as { readonly cases: Readonly<Record<string, TermCase>> }).cases;
+const decodedConstantsOf = (claimFile: string): readonly DecodedConstant[] => (JSON.parse(pinnedWaitMovementRw13FixtureText(claimFile)) as ClaimFile).claims
+  .flatMap(claim => claim.replay.map(row => row.decodedValues)).filter((decoded): decoded is DecodedConstant => decoded !== undefined && "va" in decoded);
 const rw13Events = (JSON.parse(pinnedWaitMovementRw13FixtureText("events.json")) as { readonly cases: Readonly<Record<string, readonly Rw13EventRow[]>> }).cases;
 const rw13TickLines = pinnedWaitMovementRw13FixtureText("ticks.jsonl").split("\n").filter(line => line.length > 0);
 const rw13TickColumns = (JSON.parse(rw13TickLines[0]!) as { readonly columns: readonly string[] }).columns;
@@ -113,6 +125,20 @@ describe(`AController::AddMoveTo 0x1056c2a0 catch-up term against the RW13-7 rep
     expect(PAWN_CATCH_UP_CONSTANTS.validateLocationMoveSeconds.provenance).toContain("0x108822fc");
     expect(PAWN_CATCH_UP_CONSTANTS.validateLocationIdleDistance.value).toBe(2);
     expect(PAWN_CATCH_UP_CONSTANTS.validateLocationTraceDistance.value).toBe(200);
+  });
+
+  it("each OnValidateLocation constant is the value its cited delivery file decodes: 3.0, 2.0 and 200.0 in RW13-7 q7.json, the trace drop 10.0 in RW13-8 q8.json", () => {
+    const decodedConstant = (claimFile: string, address: string) => decodedConstantsOf(claimFile).find(decoded => decoded.va === address)!;
+    const { validateLocationMoveSeconds, validateLocationIdleDistance, validateLocationTraceDistance, validateLocationTraceDrop } = PAWN_CATCH_UP_CONSTANTS;
+    expect(decodedConstant("q7.json", "0x108822fc").float32).toBe(validateLocationMoveSeconds.value);
+    expect(decodedConstant("q7.json", "0x1085b788").float64).toBe(validateLocationIdleDistance.value);
+    expect(decodedConstant("q7.json", "0x1089de88").float64).toBe(validateLocationTraceDistance.value);
+    expect(decodedConstantsOf("q7.json").map(decoded => decoded.va)).not.toContain("0x1089de78");
+    expect(q7.claims[0]!.replay.map(row => row.disasm).join("; ")).toContain("fsub qword ptr [0x1089de78]; fstp dword ptr [esp + 0x24]");
+    expect(decodedConstant("q8.json", "0x1089de78")).toEqual({ va: "0x1089de78", bytesHex: "0000000000002440", float64: validateLocationTraceDrop.value });
+    expect(validateLocationTraceDrop.provenance).toContain("RW13-8 q8.json b4864ea8");
+    expect([validateLocationMoveSeconds, validateLocationIdleDistance, validateLocationTraceDistance, validateLocationTraceDrop].map(row => row.status))
+      .toEqual(Array(4).fill("confirmed-interlude"));
   });
 
   it("RW13-7 the pawn tick counts T down by the frame seconds, clears T and V together at T <= 0, rebuilds the speed from V and drops a one-tick override", () => {

@@ -1,5 +1,5 @@
 import type { Vector3 } from "../../../../shared/math/vector3";
-import { float32Distance2D, PAWN_CATCH_UP_CONSTANTS, validateLocationMediumSpeed, ZERO_CATCH_UP_TERM } from "./pawnCatchUpTerm";
+import { float32Distance2D, PAWN_CATCH_UP_CONSTANTS, validateLocationMediumSpeed, ZERO_CATCH_UP_TERM, type PawnSpeedAtPacket } from "./pawnCatchUpTerm";
 import { speedEnvironmentByMode, type PawnSimulation } from "./pawnPhysics";
 import type { PawnRunStart } from "./pawnRunStart";
 import { currentPawnBaseSpeed, type PawnSpeeds } from "./pawnVelocity";
@@ -27,12 +27,7 @@ export type RemoteValidateLocationOutcome =
   | { readonly kind: "catches-up" | "walks-to-server"; readonly simulation: PawnSimulation }
   | { readonly kind: "kept" | "holds-native-action" | "idle-speed-unserved" | "traces-ground" };
 
-interface SpeedAtPacket {
-  readonly baseSpeed: number;
-  readonly moveMultiplier: number;
-}
-
-function speedAtPacket(simulation: PawnSimulation, moveSpeeds: PawnKeptMoveSpeeds, runStart: PawnRunStart): SpeedAtPacket | null {
+export function pawnSpeedAtPacket(simulation: PawnSimulation, moveSpeeds: PawnKeptMoveSpeeds, runStart: PawnRunStart): PawnSpeedAtPacket | null {
   const baseSpeed = currentPawnBaseSpeed({ speeds: moveSpeeds.speeds, environment: speedEnvironmentByMode[simulation.body.mode], runs: moveSpeeds.runs,
     moveTimerSeconds: simulation.moveTimerSeconds, runStart });
   const moveMultiplier = moveSpeeds.speeds.nonAttackSpeedRate;
@@ -44,7 +39,7 @@ function movingPawnCatchUp(query: RemoteValidateLocationQuery): PawnSimulation {
   const { goal, catchUp, body } = simulation;
   if (goal === null) throw new Error("A moving pawn's ValidateLocation needs its move goal.");
   const term = { ...catchUp.term, remainingSeconds: PAWN_CATCH_UP_CONSTANTS.validateLocationMoveSeconds.value };
-  const packetSpeed = speedAtPacket(simulation, goal, runStart);
+  const packetSpeed = pawnSpeedAtPacket(simulation, goal, runStart);
   if (packetSpeed === null) return { ...simulation, catchUp: { ...catchUp, term } };
   const speed = validateLocationMediumSpeed({ destination: goal.destination, location: body.location, server: serverPoint, ...packetSpeed });
   return { ...simulation, catchUp: { ...catchUp, term, mediumSpeedOverride: { environment: speedEnvironmentByMode[body.mode], speed } } };
@@ -52,7 +47,7 @@ function movingPawnCatchUp(query: RemoteValidateLocationQuery): PawnSimulation {
 
 function idlePawnWalkToServer(query: RemoteValidateLocationQuery, keptMoveSpeeds: PawnKeptMoveSpeeds): RemoteValidateLocationOutcome {
   const { simulation, serverCentre, runStart } = query;
-  const packetSpeed = speedAtPacket(simulation, keptMoveSpeeds, runStart);
+  const packetSpeed = pawnSpeedAtPacket(simulation, keptMoveSpeeds, runStart);
   const goal = { destination: serverCentre, offset: 0, runs: keptMoveSpeeds.runs, speeds: keptMoveSpeeds.speeds };
   if (packetSpeed === null) return { kind: "walks-to-server", simulation: { ...simulation, goal, catchUp: { ...simulation.catchUp, term: ZERO_CATCH_UP_TERM } } };
   const speed = Math.fround(packetSpeed.moveMultiplier * packetSpeed.baseSpeed);
