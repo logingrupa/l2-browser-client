@@ -7,7 +7,7 @@ import type { RotatorUnits } from "../shared/math/rotator";
 import type { SourcePosition, WorldPosition } from "../world/sourceFrame";
 import type { EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
 import type { SkillAdjustLifeGate, SkillDispatchAttachFixture, SkillDispatchStage } from "./skillDispatchPlacements";
-import { skillEffectAttachPlacementPreviousFrameDrawGap, skillEffectAttachPlacementResumptionUntestedGap } from "./locateEffectGapNames";
+import { skillEffectAttachPlacementPreviousFrameDrawGap } from "./locateEffectGapNames";
 import { boneActorPose, skillEffectBoneRotationOrthoRotationAssumedGap, type SkillEffectActorPose } from "./skillEffectActorPoses";
 import { followBoneWhileItsOwnerDraws } from "./skillEffectBoneFollower";
 
@@ -267,8 +267,8 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       location: pointOf(pose.position),
       lifeSpan: spawn.lifeSpan === null ? null : { ...spawn.lifeSpan, remainingSeconds: lifeSpanRemainingSeconds!, ticks },
       adjustLife, particles: { peakLiveParticles, drawnFrames }, playbackLoad, playbackAttachedAfterSeconds, drawScaleAppliedToParticles: false, particleDtScaledBySpeedRate: true, failure,
-      gaps: [...spawn.gaps, ...spawn.attachment === null ? [] : [skillEffectBoneRotationOrthoRotationAssumedGap, skillEffectAttachPlacementPreviousFrameDrawGap,
-        skillEffectAttachPlacementResumptionUntestedGap], ...playbackLoad === "cold" ? [skillEffectColdLoadLatencyGap] : [],
+      gaps: [...spawn.gaps, ...spawn.attachment === null ? [] : [skillEffectBoneRotationOrthoRotationAssumedGap, skillEffectAttachPlacementPreviousFrameDrawGap],
+        ...playbackLoad === "cold" ? [skillEffectColdLoadLatencyGap] : [],
         ...playbackAttachedAfterSeconds !== null && playbackAttachedAfterSeconds > 0 ? [skillEffectLateAttachGap] : []],
     }),
   };

@@ -6,7 +6,7 @@ import type { RotatorUnits } from "../shared/math/rotator";
 import type { SkillDispatchEffectActorSpawn, SkillEffectTrailFollower } from "./skillDispatchEffectActor";
 import { locateEffectScaledOffset, locateEffectSpawnRotation, sourcePlacementPose, turnedLocateEffectOffset, writeSourcePlacementPose, type LocateEffectWorldOffset, type SkillEffectActorPose } from "./skillEffectActorPoses";
 import type { LocateEffectAttachMethod, LocateEffectPlacement } from "./skillEffectPlacements";
-import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectRelativeTrailRotEmitterUncapturedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailSelfRotationUnreadGap, skillEffectShotAssociatedTargetsUnportedGap } from "./locateEffectGapNames";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailSelfRotationUnreadGap, skillEffectShotAssociatedTargetsUnportedGap } from "./locateEffectGapNames";
 
 export interface LocateEffectPawn extends MovementSourceCylinder {
   readonly entityId: string;
@@ -52,7 +52,7 @@ export function locateEffectCastingLifeSeconds(shotTimeSeconds: number, magicTyp
 
 function locateEffectPlacementGaps(placement: LocateEffectPlacement): string[] {
   const relativeTrail = placement.attachMethod === "trail" && placement.useCharacterRotation;
-  return [...relativeTrail ? [locateEffectTrailSelfRotationUnreadGap] : [], ...relativeTrail && placement.actorRotEmitter ? [locateEffectRelativeTrailRotEmitterUncapturedGap] : [],
+  return [...relativeTrail ? [locateEffectTrailSelfRotationUnreadGap] : [],
     ...placement.side === "caster" ? [locateEffectCastingEffectScaleUnresolvedGap] : [],
     ...placement.sizeScale ? [locateEffectSizeScaleRadiusUnresolvedGap] : [],
     ...placement.stage === "shot" ? [locateEffectShotPendingGateUnverifiedGap] : [],

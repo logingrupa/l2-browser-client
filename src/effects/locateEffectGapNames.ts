@@ -18,5 +18,3 @@ export const skillEffectBoneAbsoluteUnservedGap = "skill-effect-bone-absolute-un
 export const skillEffectBoneAttachOpenGaps = [skillEffectAttachFirstUpdateSpawnTimingOpenGap, skillEffectBoneRelativeLocationUnservedGap,
   skillEffectBoneAbsoluteUnservedGap] as const;
 export const skillEffectAttachPlacementPreviousFrameDrawGap = "skill-effect-attach-placement-reads-the-previous-frame-draw";
-export const skillEffectAttachPlacementResumptionUntestedGap = "skill-effect-attach-placement-resumption-untested:RW-22";
-export const locateEffectRelativeTrailRotEmitterUncapturedGap = "locate-effect-relative-trail-rot-emitter-uncaptured:RW-22";

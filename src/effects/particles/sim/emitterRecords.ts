@@ -206,11 +206,6 @@ export function parseEmitterRecord(source: EmitterSourceRecord): ParticleEmitter
   return Object.freeze(record);
 }
 
-export function readEmitterActorRotEmitter(source: EmitterSourceRecord): boolean {
-  requireObjectName(source);
-  return readFields(source, { bRotEmitter: emitterActorFields.bRotEmitter }).bRotEmitter;
-}
-
 export function parseEmitterActorRecord(source: EmitterSourceRecord): EmitterActorRecord {
   requireObjectName(source);
   const record = readFields(source, emitterActorFields);

@@ -1,19 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
-import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { Scene } from "@babylonjs/core/scene";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
 import { createEmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
-import { skillEffectAttachPlacementPreviousFrameDrawGap, skillEffectAttachPlacementResumptionUntestedGap } from "../../src/effects/locateEffectGapNames";
-import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
-import type { SkillDispatchAttachFixture } from "../../src/effects/skillDispatchPlacements";
-import { sourcePlacementPose } from "../../src/effects/skillEffectActorPoses";
-import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
+import { skillEffectAttachPlacementPreviousFrameDrawGap } from "../../src/effects/locateEffectGapNames";
+import type { SourcePosition } from "../../src/world/sourceFrame";
 import { readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, rw22Rotator, rw22Vector, type Rw22Replay, type Rw22SetupRow,
   type Rw22Triple } from "./support/emitterCoordsRw22Fixture";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
-import { recordingEmitterActorPlayback } from "./support/recordingEmitterActorPlayback";
+import { runAttachedActorAlongCapturedTicks, type AttachedActorRun } from "./support/attachedEffectActorRun";
 
 const attachedReplays = ["replay-empower-on-pet-moves.json", "replay-empower-on-pet-runs.json", "replay-empower-on-pet-leaves-view.json",
   "replay-stun-attack-on-hand-caster-moves.json"] as const;
@@ -21,9 +15,14 @@ const liveRows = readEmitterCoordsRw22LiveRows();
 const timingChecks = readEmitterCoordsRw22Checks().timing;
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const boneNodeFloat32GapUnits = 0.02;
-const attachFixture: SkillDispatchAttachFixture = { mesh: "unread-by-the-order-test", boneName: "Bip01 Ponytail1Nub", boneIndex: 0, noneFallbackBoneName: "unread-by-the-order-test" };
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); });
+
+function runAttachedActorAlongReplay(replay: Rw22Replay, undrawnBoneLocation: (lastDrawn: Rw22Triple) => Rw22Triple): AttachedActorRun {
+  const run = runAttachedActorAlongCapturedTicks(replay.effect, replay.rows, undrawnBoneLocation);
+  releases.push(run.release);
+  return run;
+}
 
 function setupOf(replay: Rw22Replay): Rw22SetupRow {
   const setup = liveRows.setups.find(row => row.emitters.some(emitter => emitter.emitter === replay.emitters[0]!.emitter));
@@ -74,37 +73,6 @@ describe("A.Location and A.Rotation of a bone-attached effect at each update aga
   });
 });
 
-interface AttachedActorRun {
-  readonly locationsAtAdvance: readonly SourcePosition[];
-  readonly placedLocations: readonly SourcePosition[];
-  readonly playbackCalls: readonly string[];
-  readonly inspection: ReturnType<ReturnType<typeof spawnSkillDispatchEffectActor>["inspection"]>;
-}
-
-function runAttachedActorAlongReplay(replay: Rw22Replay, undrawnBoneLocation: (lastDrawn: Rw22Triple) => Rw22Triple): AttachedActorRun {
-  const engine = new NullEngine(), scene = new Scene(engine);
-  releases.push(() => { scene.dispose(); engine.dispose(); });
-  const bone = new TransformNode("Bip01 Ponytail1Nub anchor", scene);
-  let ownerLastDrawnFrameId: number | null = null, lastDrawnBone = replay.rows[0]!.actorAtDraw!.location;
-  const putBoneAt = ([x, y, z]: Rw22Triple) => { const world = sourcePositionToWorld({ x, y, z }); bone.position.set(world.x, world.y, world.z); };
-  putBoneAt(lastDrawnBone);
-  const actor = spawnSkillDispatchEffectActor({ actorObject: replay.effect, stage: "init", spawnLocation: { x: 0, y: 0, z: 0 }, spawnRotation: null,
-    attachment: { boneName: "Bip01 Ponytail1Nub", anchor: { root: bone, isValid: () => true, ownerLastDrawnFrameId: () => ownerLastDrawnFrameId }, fixture: attachFixture },
-    placedPose: sourcePlacementPose({ x: 0, y: 0, z: 0 }, { pitch: 0, yaw: 0, roll: 0 }), trail: null, lifeSpan: null, adjustLife: null, elapsedSeconds: 0, gaps: [] });
-  const recording = recordingEmitterActorPlayback(scene, []);
-  actor.attachPlayback(recording.playback);
-  recording.playbackCalls.splice(0);
-  for (const [index, row] of replay.rows.entries()) {
-    if (index === 0) continue;
-    if (replay.rows[index - 1]!.actorAtDraw !== null) ownerLastDrawnFrameId = index - 1;
-    if (row.actorAtDraw !== null) lastDrawnBone = row.actorAtDraw.location;
-    putBoneAt(row.actorAtDraw === null ? undrawnBoneLocation(lastDrawnBone) : lastDrawnBone);
-    actor.update(row.dt);
-  }
-  return { locationsAtAdvance: recording.locationsAtAdvance, placedLocations: recording.placedPoses.map(pose => pose.location), playbackCalls: recording.playbackCalls,
-    inspection: actor.inspection() };
-}
-
 describe("bone-attached dispatch effect actor order against the RW-22 replays (FDynamicActor::Render 0x1065aaa0 of the pawn places a bone-attached actor through "
   + "USkeletalMesh::SetAttachmentLocation 0x106bc1e0 just before the actor draws, so the emitter update of a tick births from the pose placed in the frame before "
   + "and a Relative draw uses the new one; an undrawn pawn places nothing and the effect keeps its last pose; rea-deliveries/20270101-emitter-coords-rw22, "
@@ -119,7 +87,7 @@ describe("bone-attached dispatch effect actor order against the RW-22 replays (F
       expect(Math.max(...updatedRows.map((row, index) => largestLocationGap(run.placedLocations[index + 1]!, row.actorAtDraw!.location)))).toBeLessThan(boneNodeFloat32GapUnits);
       expect(run.playbackCalls).toEqual(updatedRows.flatMap(() => ["advance", "place", "draw"]));
       expect(run.inspection.attachBone).toMatchObject({ lost: false, ownerUndrawnUpdates: 0 });
-      expect(run.inspection.gaps).toEqual(expect.arrayContaining([skillEffectAttachPlacementPreviousFrameDrawGap, skillEffectAttachPlacementResumptionUntestedGap]));
+      expect(run.inspection.gaps).toContain(skillEffectAttachPlacementPreviousFrameDrawGap);
     });
 
   it("keeps updating the emitters at the last placement once the pet is no longer drawn, after one placement late by a frame (named gap), and never resumes in this capture", () => {

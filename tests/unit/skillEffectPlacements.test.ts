@@ -24,13 +24,13 @@ function withShotEffectClassSuperClass(superClass: string): EffectManifest {
 }
 
 describe("LocateEffect placement decode", () => {
-  it("decodes the served Ice Bolt CastingActions to an init Trail on the caster whose actor has bRotEmitter and ShotActions to a shot Trail on the target", () => {
+  it("decodes the served Ice Bolt CastingActions to an init Trail on the caster and ShotActions to a shot Trail on the target", () => {
     const reads = recordedLocateEffectPlacements(servedIceBoltManifest);
     expect(reads).toEqual([
       { status: "placed", placement: { actorObject: castingActorObject, stage: "init", sourceStage: "CastingActions", side: "caster", attachMethod: "trail",
-        offset: { x: 0, y: 0, z: -1 }, relativeToCylinder: true, useCharacterRotation: false, actorRotEmitter: true, sizeScale: true, onMultiTarget: false, unappliedFields: ["AttachOn", "bSizeScale"] } },
+        offset: { x: 0, y: 0, z: -1 }, relativeToCylinder: true, useCharacterRotation: false, sizeScale: true, onMultiTarget: false, unappliedFields: ["AttachOn", "bSizeScale"] } },
       { status: "placed", placement: { actorObject: shotActorObject, stage: "shot", sourceStage: "ShotActions", side: "target", attachMethod: "trail",
-        offset: { x: 0, y: 0, z: 0 }, relativeToCylinder: true, useCharacterRotation: false, actorRotEmitter: false, sizeScale: false, onMultiTarget: true, unappliedFields: ["AttachOn", "bOnMultiTarget"] } },
+        offset: { x: 0, y: 0, z: 0 }, relativeToCylinder: true, useCharacterRotation: false, sizeScale: false, onMultiTarget: true, unappliedFields: ["AttachOn", "bOnMultiTarget"] } },
     ]);
     const [casting] = reads;
     expect(casting?.status === "placed" && locateEffectPlacementInspection(casting.placement)).toEqual({ actorObject: castingActorObject, source: "locate-effect",
@@ -43,17 +43,11 @@ describe("LocateEffect placement decode", () => {
     expect(casting).toMatchObject({ status: "placed", placement: { attachMethod: "none", useCharacterRotation: true, unappliedFields: ["SpawnDelay", "bSizeScale"] } });
   });
 
-  it.each([
-    ["is not a boolean", { bRotEmitter: 1 }, "field bRotEmitter is not a valid boolean value."],
-    ["is authored but missing from effectiveProperties", { bRotEmitter: undefined }, "authored field bRotEmitter is missing from effectiveProperties."],
-  ])("leaves only the LocateEffect placements of an actor whose emitter actor record does not parse unplaced, its bRotEmitter %s, and places the other actor", (_case, effectiveEdit, message) => {
+  it("decodes the LocateEffect stages without reading the emitter actor record, whose bRotEmitter no placement rule needs since RW-25 q4 settled the relative trailer", () => {
     const manifest = structuredClone(servedIceBoltManifest);
     const castingActor = manifest.actors.find(actor => actor.object === castingActorObject)!;
-    castingActor.properties = { ...castingActor.properties, bRotEmitter: true };
-    castingActor.effectiveProperties = Object.fromEntries(Object.entries({ ...castingActor.effectiveProperties, ...effectiveEdit }).filter(([, value]) => value !== undefined));
-    const [casting, shot] = recordedLocateEffectPlacements(manifest);
-    expect(casting).toEqual({ status: "unplaced", actorObject: castingActorObject, sourceStage: "CastingActions", reason: `Emitter record ${castingActorObject}: ${message}` });
-    expect(shot).toMatchObject({ status: "placed", placement: { actorObject: shotActorObject, stage: "shot" } });
+    castingActor.effectiveProperties = { ...castingActor.effectiveProperties, bRotEmitter: 1 };
+    expect(recordedLocateEffectPlacements(manifest)).toEqual(recordedLocateEffectPlacements(servedIceBoltManifest));
   });
 
   it("names a LocateEffect stage other than CastingActions and ShotActions instead of placing it", () => {

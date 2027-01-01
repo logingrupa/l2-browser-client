@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { skillEffectAttachPlacementPreviousFrameDrawGap, skillEffectAttachPlacementResumptionUntestedGap, skillEffectBoneAttachOpenGaps } from "../../src/effects/locateEffectGapNames";
+import { skillEffectAttachPlacementPreviousFrameDrawGap, skillEffectBoneAttachOpenGaps } from "../../src/effects/locateEffectGapNames";
 import { actorLocationFrameOf, flushLoads, handWorldPosition, initActorObject, presentedPowerStrike, releasePresentedPowerStrikes } from "./support/powerStrikeDispatchPresentationHarness";
 import { initTransition, powerStrikeCast } from "./support/skillSoundStagesHarness";
 
@@ -52,7 +52,6 @@ describe("skill cast dispatch init actor on the caster Weapon_R_Bone (RW-22 q1 3
     advanceFrames(2);
     expect(actorLocationFrame.position.subtract(latePlacedHand).length()).toBeLessThan(1e-6);
     expect(actorOf(initActorObject)).toMatchObject({ status: "playing", attachBone: { lost: false, ownerUndrawnUpdates: 2 } });
-    expect(actorOf(initActorObject).gaps).toEqual(expect.arrayContaining([...skillEffectBoneAttachOpenGaps, skillEffectAttachPlacementPreviousFrameDrawGap,
-      skillEffectAttachPlacementResumptionUntestedGap]));
+    expect(actorOf(initActorObject).gaps).toEqual(expect.arrayContaining([...skillEffectBoneAttachOpenGaps, skillEffectAttachPlacementPreviousFrameDrawGap]));
   });
 });

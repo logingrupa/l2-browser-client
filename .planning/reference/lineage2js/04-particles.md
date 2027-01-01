@@ -78,7 +78,7 @@ A slot holds Location, OldLocation, StartLocation, Velocity, VelocityMultiplier,
 
 From `lineage2js/src/assets/decoders/object3d-decoder.ts:239-286`:
 1. On the first tick, draw `GlobalOffset = RV(GlobalOffsetRange)` and `ResetTimer = R(TimeTillResetRange)`.
-2. With bRotEmitter, the emitter rotation advances by `RotPerSecond * h'`. It is relative to the actor's initial rotation.
+2. With bRotEmitter, the emitter rotation advances by `RotPerSecond * h'`, relative to the actor's initial rotation. Interlude differs: fx.rot-emitter (RW-22 q1, RW-25 q3, q4).
 3. Step every emitter in array order. Each step returns disabled, delayed, dead or running.
 4. Destroy the actor when AutoDestroy is set, the list is not empty, no emitter returned running, at least one is enabled and none is delayed. bStatic, bNoDelete or bDeleteMe refuses destruction. The reference also refuses when Role is not authority and bNetTemporary is false. Locally spawned effects are authority. The Interlude default bNoDelete=true means map emitters never auto-destroy. Both Power Strike actors set bNoDelete=False.
 5. Otherwise, when no emitter returned running, AutoReset is set and AutoDestroy is not, `ResetTimer -= h'`. At zero or below, redraw GlobalOffset and ResetTimer, reset every emitter and re-arm the first-particle SpawnSound.
