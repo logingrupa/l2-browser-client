@@ -92,6 +92,27 @@ export interface Rw25RotatingTrailers {
   readonly effects: { readonly el_ice_dagger_pr: Rw25RotatingTrailer; readonly el_ice_dagger_ca: Rw25RotatingTrailer };
 }
 
+export interface Rw25OrientedFrameRow {
+  readonly tick: number;
+  readonly drawOfThisEmitter: number;
+  readonly emitter: string;
+  readonly spinParticles: boolean;
+  readonly particle: number;
+  readonly location: Rw25Triple;
+  readonly oldLocation: Rw25Triple;
+  readonly unitDirection: Rw25Triple;
+  readonly quadUpAxis: Rw25Triple;
+  readonly size: Rw25Triple;
+  readonly actor: Rw25Triple;
+}
+
+export interface Rw25OrientedFirstFrames {
+  readonly note: string;
+  readonly quadsWithoutSpinCompared: number;
+  readonly largestGapOfTheAxis: number;
+  readonly rows: readonly Rw25OrientedFrameRow[];
+}
+
 function emitterFollowupsRw25FixtureBytes(fileName: string): Buffer {
   return readFileSync(new URL(`../../fixtures/emitter-followups-rw25/${fileName}`, import.meta.url));
 }
@@ -109,8 +130,12 @@ export function readEmitterFollowupsRw25Births(): Rw25Birth[] {
   return pinnedEmitterFollowupsRw25FixtureText("births.jsonl").trim().split("\n").map(line => JSON.parse(line) as Rw25Birth);
 }
 
-export function readEmitterFollowupsRw25Answer(questionFileName: "q1.json" | "q2.json" | "q3.json" | "q4.json" | "q5.json"): Rw25Answer {
+export function readEmitterFollowupsRw25Answer(questionFileName: "q1.json" | "q2.json" | "q3.json" | "q4.json" | "q5.json" | "q6.json"): Rw25Answer {
   return JSON.parse(pinnedEmitterFollowupsRw25FixtureText(questionFileName)) as Rw25Answer;
+}
+
+export function readEmitterFollowupsRw25OrientedFirstFrames(): Rw25OrientedFirstFrames {
+  return JSON.parse(pinnedEmitterFollowupsRw25FixtureText("oriented-first-frames.json")) as Rw25OrientedFirstFrames;
 }
 
 export function readEmitterFollowupsRw25ComparedBirths(): Rw25ComparedBirths {
