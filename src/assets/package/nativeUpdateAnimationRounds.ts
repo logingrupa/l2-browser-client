@@ -74,11 +74,15 @@ function hitListOfRound(notifies: readonly NativeClipNotify[], previousPosition:
   return hitList;
 }
 
+export function updateAnimationClipAnimatesAt(position: number, clip: Pick<UpdateAnimationClip, "channelRate" | "tweenRate">): boolean {
+  return position < 0 ? clip.tweenRate !== 0 : clip.channelRate !== 0;
+}
+
 export function runUpdateAnimationRounds(channel: UpdateAnimationChannel, clip: UpdateAnimationClip, deltaSeconds: number,
   roundBudget = updateAnimationRoundLimit): UpdateAnimationOutcome {
   let { position, completedLoops } = channel, left = Math.fround(deltaSeconds);
   const rounds: UpdateAnimationRound[] = [], fired: FiredClipNotify[] = [];
-  const animates = () => position < 0 ? clip.tweenRate !== 0 : clip.channelRate !== 0;
+  const animates = () => updateAnimationClipAnimatesAt(position, clip);
   const outcomeOf = (animEnd: boolean, leftAtAnimEnd: number): UpdateAnimationOutcome => ({ position, completedLoops, rounds, fired, animEnd, leftAtAnimEnd });
   for (let roundIndex = 0; roundIndex < roundBudget && left > 0 && animates(); roundIndex += 1) {
     const previousPosition = position;

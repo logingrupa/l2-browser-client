@@ -38,7 +38,7 @@ function locomotionWith(read: WeaponAnimTypeRead | null = weaponType("WT_HAND"),
 }
 
 function tick(clip: string | null, overrides: Partial<PawnMovementTick> = {}): PawnMovementTick {
-  return { deltaSeconds: stationaryTickSeconds, yawRadians: 0, channel: { clip, rate: 1, elapsedSeconds: 0, completed: false, isLoadedClip: everyClipLoaded }, ...overrides };
+  return { deltaSeconds: stationaryTickSeconds, yawRadians: 0, channel: { clip, rate: 1, completed: false, isLoadedClip: everyClipLoaded }, ...overrides };
 }
 
 describe("run, walk, turn and current wait selection by CurWeaponType", () => {
@@ -199,7 +199,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     throwing.setServedMoveMultiplier(1.5);
     expect(throwing.tickStationary(tick("Run_Hand_MFighter"))).toEqual({ kind: "set-rate", rate: servedRate });
     expect(throwing.tickStationary(tick("Run_Hand_MFighter", { yawRadians: yawOverOneUnitPerMillisecond }))).toEqual({ kind: "set-rate", rate: servedRate });
-    expect(throwing.tickStationary(tick("Run_Hand_MFighter", { yawRadians: 0, channel: { clip: "Run_Hand_MFighter", rate: servedRate, elapsedSeconds: 0,
+    expect(throwing.tickStationary(tick("Run_Hand_MFighter", { yawRadians: 0, channel: { clip: "Run_Hand_MFighter", rate: servedRate,
       completed: false, isLoadedClip: everyClipLoaded } }))).toEqual({ kind: "keep" });
     const turning = locomotionWith();
     expect(turning.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });
@@ -279,10 +279,10 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("move-multiplier-unserved");
     locomotion.setServedMoveMultiplier(1.25);
     expect(locomotion.tickStationary(tick("Run_Hand_MFighter"))).toEqual({ kind: "play", clip: "Wait_Hand_MFighter", pacing: { rate: 1.25, tweenSeconds: waitTweenSeconds } });
-    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, elapsedSeconds: 0, completed: false, isLoadedClip: everyClipLoaded } })))
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, completed: false, isLoadedClip: everyClipLoaded } })))
       .toEqual({ kind: "keep" });
     locomotion.setServedMoveMultiplier(1.1);
-    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, elapsedSeconds: 0, completed: false, isLoadedClip: everyClipLoaded } })))
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, completed: false, isLoadedClip: everyClipLoaded } })))
       .toEqual({ kind: "set-rate", rate: Math.fround(1.1) });
     expect(locomotion.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run" }))
       .toEqual({ kind: "play", clip: "Run_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnRunAndWalkTweenSeconds } });
@@ -334,7 +334,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
       "pawn-update-movement-anim-type-two-unported", "pawn-wait-pose-weapon-variants-uncaptured",
       "pawn-die-abnormal-appendix-and-wyvern-unported", "local-player-stop-move-extras-unported", "pawn-nactionstop-skill-cast-unported",
       "remote-pawn-wait-type-location-snap-unported", "pawn-moving-without-move-record", "pawn-same-anim-exceptions-unported",
-      "pawn-teleport-wait-type-write-untraced", "pawn-spawn-wait-type-unserved"]);
+      "pawn-same-anim-linked-skeletal-mesh-unported", "pawn-teleport-wait-type-write-untraced", "pawn-spawn-wait-type-unserved"]);
     const chairPose = locomotionWith().inspection().namedGaps.find(gap => gap.name === "pawn-wait-pose-unported")?.detail;
     expect(chairPose).toContain("WaitType 4 (the chair) selects ChairWaitAnimName[w]");
     expect(chairPose).not.toContain("SitWaitAnimName");

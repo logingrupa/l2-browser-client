@@ -85,7 +85,7 @@ describe("wait pose picker", () => {
       .map(name => valueOf(picker, "sandbox-wait-pose-sit", name));
     expect(liveValues()).toEqual(["1 (standing)", "false", "0 (clear: UpdateMovementAnimation runs)"]);
     localPlayer.die();
-    localPlayer.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: "Wait_Hand_MFighter", rate: 1, elapsedSeconds: 0, completed: false, isLoadedClip: () => true } });
+    localPlayer.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: "Wait_Hand_MFighter", rate: 1, completed: false, isLoadedClip: () => true } });
     expect(liveValues()).toEqual(["1 (standing)", "true", "1 (set by a play-once clip: a standing pawn skips UpdateMovementAnimation until AnimEnd)"]);
     expect(valueOf(picker, "sandbox-wait-pose-sit", "waitPose.waitClip")).toBe("transition Death_MFighter (DeathAnimName[0]) after die; "
       + "PlayWaiting no selection yet; wait no selection yet");

@@ -14,7 +14,7 @@ import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLi
 import { worldPositionToSource } from "../../world/sourceFrame";
 import { sourcePacedClipPlay, type ActorClipPacing } from "../../animation/actorClipPlayback";
 import { parseActorClipEvents, type ActorClipEvent } from "./actorClipEvents";
-import { NativeActorChannelZero, type NativeActorClock } from "./nativeActorChannelZero";
+import { NativeActorChannelZero, type NativeActorChannelState, type NativeActorClock } from "./nativeActorChannelZero";
 
 export interface NativeBoneAnchorInspection {
   readonly sourceObject: string;
@@ -139,6 +139,10 @@ export class NativeActor {
   get playRate(): number { return this.channelZero.playRate; }
 
   setPlayRate(rate: number): void { this.channelZero.setPlayRate(rate); }
+
+  freezeChannelZeroAt(position: number): void { this.channelZero.freezeAt(position); }
+
+  channelZeroState(): NativeActorChannelState | null { return this.channelZero.channelState(); }
 
   setFog(fog: FogState): void {
     this.fog = fog;

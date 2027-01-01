@@ -17,7 +17,7 @@ const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocu
 const servedFMagicPackageWithoutFamilies = { manifest: { id: "interlude:assembly:character-9" } as AssetPackage["manifest"], files: new Map() } as AssetPackage;
 const locomotionClips = { walkClip: "Walk_Hand_MFighter", runClip: "Run_Hand_MFighter", walkSource: "footstep-pair", reason: null } as const;
 const stationaryTick = (clip: string, completed = false): PawnMovementTick => ({ deltaSeconds: .1, yawRadians: 0,
-  channel: { clip, rate: 1, elapsedSeconds: 0, completed, isLoadedClip: () => true } });
+  channel: { clip, rate: 1, completed, isLoadedClip: () => true } });
 
 function variablesOf(pawnPackage: AssetPackage, weaponType: () => WeaponAnimTypeRead | null) {
   const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(pawnPackage), weaponType, runStart: () => npcRunsFromFirstTick });

@@ -53,7 +53,7 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 
 export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess" | "runMagicCancel" | "noteChannelZeroClipStarted">;
 
-export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicCancelWait"
+export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "checkSameAnim" | "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicCancelWait"
   | "noteNonLocomotionClipTookChannelZero" | "isDead" | "takePendingStopMove">;
 
 export interface PawnAnimationOwners {
@@ -152,7 +152,11 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private channelZero(): PawnChannelZero {
     const clock = this.actor.clock();
-    return { clip: clock.clip, rate: this.actor.playRate, elapsedSeconds: clock.elapsedSeconds, completed: clock.completed, isLoadedClip: this.isLoadedClip };
+    return { clip: clock.clip, rate: this.actor.playRate, completed: clock.completed, isLoadedClip: this.isLoadedClip };
+  }
+  private checkSameAnimBeforeAnimationUpdate(): void {
+    const outcome = this.pawnMovement.locomotion.checkSameAnim(this.actor.channelZeroState());
+    if (outcome.kind === "freeze") this.actor.freezeChannelZeroAt(outcome.position);
   }
   private tickPawnMovement(deltaSeconds: number): void {
     const { locomotion: animation, yawRadians, gait } = this.pawnMovement, shown = this.showing, channel = this.channelZero();
@@ -233,6 +237,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     return state;
   }
   update(seconds: number): void {
+    this.checkSameAnimBeforeAnimationUpdate();
     const previous = this.actor.clock();
     this.actor.update(seconds);
     const advanced = this.actor.clock();

@@ -14,7 +14,7 @@ import { everyRateRowAbsentAnimationRates } from "./support/syntheticNpcAnimatio
 
 const swordsmanLocomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterRunAndWaitReferences))),
   weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick });
-swordsmanLocomotion.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: null, rate: 1, elapsedSeconds: 0, completed: false, isLoadedClip: () => true } });
+swordsmanLocomotion.tickStationary({ deltaSeconds: .1, yawRadians: 0, channel: { clip: null, rate: 1, completed: false, isLoadedClip: () => true } });
 const swordsmanInspection = swordsmanLocomotion.inspection();
 const inspections: readonly SpawnedPawnLocomotionInspection[] = [
   { entityId: "character-0-1", pawn: "character", weaponType: { status: "resolved", weaponType: 1 }, gait: "run", gaitSource: "spawn-move-type",

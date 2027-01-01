@@ -24,6 +24,9 @@ import {
   pawnStateChangeTweenSeconds, playWaitingTweenSeconds, type PawnAnimationRate, type PawnAnimationRateFactor, type PawnMovementAnimationRateFactors,
   type PawnMovementAnimationRates,
 } from "./pawnMovementAnimationRates";
+import {
+  createPawnSameAnimCheck, pawnSameAnimCheckSource, type PawnSameAnimChannel, type PawnSameAnimInspection, type PawnSameAnimOutcome,
+} from "./pawnSameAnimCheck";
 import { createPawnWaitTypeAnimation, type PawnPlayOnceRequest, type PawnWaitTypeAnimation, type PawnWaitTypeInspection } from "./pawnWaitTypeAnimation";
 import { magicStopWaitRequestClipsOf, magicStopWaitRequestSlotOf } from "./skillCastMagicStopWaitRequest";
 import { magicCancelRw9Answers } from "./meleeAttackAction";
@@ -56,7 +59,6 @@ const pawnLocomotionSelectionSource = "UpdateMovementAnimation 0x10624cc0 runs e
 export interface PawnChannelZero {
   readonly clip: string | null;
   readonly rate: number;
-  readonly elapsedSeconds: number;
   readonly completed: boolean;
   isLoadedClip(clip: string): boolean;
 }
@@ -117,6 +119,7 @@ export interface PawnLocomotionAnimationInspection {
   readonly playWaiting: PawnLocomotionAnimationChoice | null;
   readonly magicCancelWait: PawnLocomotionAnimationChoice | null;
   readonly waitPose: PawnWaitTypeInspection;
+  readonly sameAnim: PawnSameAnimInspection;
   readonly combatStance: boolean;
   readonly curWeaponType: number | null;
   readonly moveMultiplier: number | null;
@@ -130,6 +133,7 @@ export interface PawnLocomotionAnimationInspection {
 
 export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "acceptsWaitTypeChange" | "changeWaitType" | "revive" | "acceptMove" | "isDead" | "currentWaitPose"
   | "restoreWaitPose" | "takePendingStopMove"> {
+  checkSameAnim(channel: PawnSameAnimChannel | null): PawnSameAnimOutcome;
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
   tickMoving(tick: PawnMovingTick): PawnChannelRequest;
   tickKeepingActionClip(tick: PawnActionClipTick): PawnChannelRequest;
@@ -185,7 +189,13 @@ function playWaitingThenMovementUpdate(waiting: PawnPlayWaitingRequest | null, m
 }
 
 function channelAfterPlayWaiting(channel: PawnChannelZero, waiting: PawnPlayWaitingRequest | null): PawnChannelZero {
-  return waiting === null ? channel : { ...channel, clip: waiting.clip, rate: waiting.pacing.rate, elapsedSeconds: 0, completed: false };
+  return waiting === null ? channel : { ...channel, clip: waiting.clip, rate: waiting.pacing.rate, completed: false };
+}
+
+interface ChannelZeroHandlerPlays {
+  readonly waiting: PawnPlayWaitingRequest | null;
+  readonly channel: PawnChannelZero;
+  readonly transition: PawnPlayOnceRequest | null;
 }
 
 function npcSpeedRateFactor(npcPawn: NpcPawnInputs | undefined): PawnAnimationRateFactor | null {
@@ -272,34 +282,44 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     waitTypeTransition = noteChannelZeroSelection("waitTypeTransition", transition.choice);
     return transition.request;
   };
-  const holdsSameAnim = (channel: PawnChannelZero) => options.npcPawn === undefined && !channel.completed
-    && waitPose.liesOnDeathWaitPastFirstFrame(channel.clip, channel.elapsedSeconds);
-  const tickChannelZero = <Tick extends PawnMovementTick>(tick: Tick, moving: boolean,
+  const sameAnimCheck = createPawnSameAnimCheck();
+  const runChannelZeroHandlerPlays = (tickChannel: PawnChannelZero): ChannelZeroHandlerPlays => {
+    const waiting = tickChannel.completed ? runAnimEndOnChannelZero(tickChannel) : null;
+    const channel = channelAfterPlayWaiting(tickChannel, waiting);
+    return { waiting, channel, transition: takeWaitTypeTransition(channel) };
+  };
+  const heldBySameAnim = (plays: ChannelZeroHandlerPlays) => plays.transition === null && sameAnimCheck.sameAnim;
+  const updateMovementAfterHandlerPlays = <Tick extends PawnMovementTick>(plays: ChannelZeroHandlerPlays, tick: Tick, moving: boolean,
     updateMovement: (tick: Tick) => PawnChannelRequest): PawnChannelRequest => {
-    const waiting = tick.channel.completed ? runAnimEndOnChannelZero(tick.channel) : null;
-    const channel = channelAfterPlayWaiting(tick.channel, waiting);
-    const transition = takeWaitTypeTransition(channel);
-    if (transition !== null) return transition;
-    if (!moving && waitPose.skipsStandingMovementUpdate()) return waiting ?? keepChannel;
-    const movement = updateMovement({ ...tick, channel });
+    if (plays.transition !== null) return plays.transition;
+    if (!moving && waitPose.skipsStandingMovementUpdate()) return plays.waiting ?? keepChannel;
+    const movement = updateMovement({ ...tick, channel: plays.channel });
     if (movement.kind === "play") waitPose.clearUpdateMovementAnimGate();
-    return playWaitingThenMovementUpdate(waiting, movement);
+    return playWaitingThenMovementUpdate(plays.waiting, movement);
   };
   return {
+    checkSameAnim(channel) {
+      const holds = channel !== null && options.npcPawn === undefined && waitPose.liesOnDeathWaitPastFrameZero(channel.clip, channel.position);
+      return sameAnimCheck.check(holds, channel);
+    },
     tickStationary(tick) {
-      if (holdsSameAnim(tick.channel)) return keepChannel;
-      const request = tickChannelZero(tick, false, tickStationaryChannel);
+      const plays = runChannelZeroHandlerPlays(tick.channel);
+      if (heldBySameAnim(plays)) return plays.waiting ?? keepChannel;
+      const request = updateMovementAfterHandlerPlays(plays, tick, false, tickStationaryChannel);
       elapsedMoveSeconds = 0; savedYawRadians = tick.yawRadians;
       return request;
     },
     tickMoving(tick) {
-      if (holdsSameAnim(tick.channel)) return keepChannel;
+      const plays = runChannelZeroHandlerPlays(tick.channel);
+      if (heldBySameAnim(plays)) return plays.waiting ?? keepChannel;
       elapsedMoveSeconds = Math.fround(elapsedMoveSeconds + tick.deltaSeconds); savedYawRadians = tick.yawRadians;
-      return tickChannelZero(tick, true, tickMovingChannel);
+      return updateMovementAfterHandlerPlays(plays, tick, true, tickMovingChannel);
     },
     tickKeepingActionClip(tick) {
+      const transition = takeWaitTypeTransition(tick.channel);
+      if (transition === null && sameAnimCheck.sameAnim) return keepChannel;
       elapsedMoveSeconds = tick.moving ? Math.fround(elapsedMoveSeconds + tick.deltaSeconds) : 0; savedYawRadians = tick.yawRadians;
-      return takeWaitTypeTransition(tick.channel) ?? keepChannel;
+      return transition ?? keepChannel;
     },
     playMagicCancelWait(channel) {
       waitPose.clearUpdateMovementAnimGate();
@@ -327,14 +347,15 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     inspection: () => {
       const runStart = options.runStart(), currentRateFactors = rateFactors(), currentRates = pawnMovementAnimationRatesOfFactors(currentRateFactors);
       const waitPoseInspection = waitPose.inspection();
-      return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, magicCancelWait, waitPose: waitPoseInspection, combatStance, curWeaponType: servedWeaponType(),
+      return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, magicCancelWait, waitPose: waitPoseInspection,
+        sameAnim: sameAnimCheck.inspection(), combatStance, curWeaponType: servedWeaponType(),
         moveMultiplier, elapsedMoveSeconds, runStart, rates: currentRates, rateFactors: currentRateFactors,
         namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
           ...(channelZeroHoldsConstructionClip ? [constructionClipUntracedGap] : []),
           ...(moveMultiplier === null ? [moveMultiplierUnservedGap] : []), ...rateGaps(currentRates),
           actionClipGateUntracedGap, ...(runStart.kind === "unserved" ? [runStart.gap] : []), ...pawnLocomotionStandingGaps,
           ...waitPoseInspection.namedGaps],
-        source: `${pawnLocomotionSelectionSource} ${waitPoseInspection.source}` };
+        source: `${pawnLocomotionSelectionSource} ${waitPoseInspection.source} ${pawnSameAnimCheckSource}` };
     },
   };
 }
