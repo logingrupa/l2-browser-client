@@ -1,6 +1,8 @@
 import type { ChargrpWalkAnimFrameOfRow } from "../assets/native/chargrpWalkAnimFrames";
 import type { MovementNativeRules } from "../scene/world/movement/core/movementRules";
-import { npcRunsFromFirstTick, pawnRunStartOfWalkAnimFrame, unservedPawnRunStart, type PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
+import {
+  npcRunsFromFirstTick, pawnRunStartAfterWalkSequence, pawnRunStartOfWalkAnimFrame, unservedPawnRunStart, type PawnRunStart, type PawnWalkSequenceLookup,
+} from "../scene/world/movement/core/pawnRunStart";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
 
@@ -16,6 +18,7 @@ export interface PawnRunStartsOptions {
   readonly initialSpawns: readonly SpawnEvent[];
   readonly walkAnimFrameOfRow: ChargrpWalkAnimFrameOfRow;
   readonly rules: MovementNativeRules;
+  readonly walkSequenceOf: (entityId: string) => PawnWalkSequenceLookup;
 }
 
 function runStartOfSpawnedEntity(entity: WorldEntity, walkAnimFrameOfRow: ChargrpWalkAnimFrameOfRow, rules: MovementNativeRules): PawnRunStart {
@@ -34,7 +37,11 @@ export function followPawnRunStarts(options: PawnRunStartsOptions): PawnRunStart
   options.initialSpawns.forEach(followSpawnRecord);
   const unsubscribe = options.adapter.subscribe(followSpawnRecord);
   return {
-    runStartOf: entityId => runStartsByEntityId.get(entityId) ?? unservedPawnRunStart(`${entityId}-has-no-spawn-record`),
+    runStartOf: entityId => {
+      const spawnRunStart = runStartsByEntityId.get(entityId);
+      if (spawnRunStart === undefined) return unservedPawnRunStart(`${entityId}-has-no-spawn-record`);
+      return pawnRunStartAfterWalkSequence(spawnRunStart, () => options.walkSequenceOf(entityId));
+    },
     release: unsubscribe,
   };
 }

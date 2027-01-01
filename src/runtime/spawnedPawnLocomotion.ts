@@ -15,7 +15,7 @@ import type { NpcSpeedOfNpc, NpcSpeedRead } from "../assets/native/npcgrpNpcSpee
 import { createMeleeHeldPawnEquipmentApplyQueue, type PawnEquipmentApplyQueue } from "../assets/native/pawnEquipmentApplyQueue";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
-import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
+import type { PawnRunStart, PawnWalkSequenceLookup } from "../scene/world/movement/core/pawnRunStart";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { LocomotionMode, WorldEvent } from "../world/worldTypes";
 import { followServedAttackSpeedRate } from "./servedSpeedRateServerInputs";
@@ -47,6 +47,7 @@ export interface SpawnedPawnLocomotionInspection {
 export interface SpawnedPawnLocomotion extends SpawnedPawnAnimationInputs {
   inspection(): readonly SpawnedPawnLocomotionInspection[];
   meleeAttackActionOf(entityId: string): MeleeAttackActionState | null;
+  walkSequenceOf(entityId: string): PawnWalkSequenceLookup;
   dispose(): void;
 }
 
@@ -194,6 +195,11 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     },
     inspection: () => [...spawnedPawns].map(([entityId, spawned]) => inspectSpawnedPawn(entityId, spawned)),
     meleeAttackActionOf: entityId => spawnedPawns.get(entityId)?.meleeAttack?.action() ?? null,
+    walkSequenceOf(entityId) {
+      const spawned = spawnedPawns.get(entityId);
+      if (spawned === undefined) return { kind: "unresolved", reason: `${entityId}-has-no-spawned-pawn` };
+      return spawned.locomotion?.walkSequence() ?? { kind: "unresolved", reason: `${entityId}-model-unloaded` };
+    },
     dispose() {
       unsubscribe();
       for (const entityId of [...spawnedPawns.keys()]) release(entityId);

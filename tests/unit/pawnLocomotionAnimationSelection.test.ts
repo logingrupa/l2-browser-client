@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createPawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import { memoizedAnimationFamilyClipsOrFailure, readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import {
-  refuseUnlistedLocomotionClip, selectableRunClips, selectableWalkClips, selectCurrentWaitAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation,
+  findPawnWalkSequence, refuseUnlistedLocomotionClip, selectableRunClips, selectableWalkClips, selectCurrentWaitAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation,
   fakeDeathWaitType, sittingWaitType, standingWaitType, type PawnCurrentWaitInputs,
 } from "../../src/assets/native/pawnLocomotionAnimationSelection";
 import type { NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";
@@ -65,6 +65,29 @@ describe("run, walk, turn and current wait selection by CurWeaponType", () => {
     expect(selectCurrentWaitAnimation(weaponType("WT_THROW"), families, standingOutOfCombat)).toEqual({ status: "keep-current", key: "WaitAnimName[6]", cause: "none-name" });
     expect(selectCurrentWaitAnimation(weaponType("WT_THROW"), families, standingInCombat)).toEqual({ status: "keep-current", key: "AtkWaitAnimName[6]", cause: "none-name" });
     expect(selectTurnAnimation(weaponType("WT_THROW"), families, null)).toEqual({ status: "keep-current", key: "TurnAnimName[6]", cause: "none-name" });
+  });
+
+  it("RW13-5 finds WalkAnimName[w] when bound, not-found when unreferenced or missing from the mesh, and unresolved for any other status or input", () => {
+    const syntheticWalkReference = (index: number, status: string, clips: readonly { readonly name: string }[]) => ({ key: `WalkAnimName[${index}]`,
+      line: 1000 + index, reference: `synthetic_walk_${index}`, selectionPath: "unverified", status, matchingExportedClips: clips });
+    const walkFamilies = readNativeAnimationFamilyClips(packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
+      ...servedMFighterHandCombatWaitWalkAndTurnReferences, syntheticWalkReference(3, "exact", [{ name: "synthetic_walk_3" }]),
+      syntheticWalkReference(4, "missing", []), syntheticWalkReference(2, "ambiguous", [{ name: "a" }, { name: "b" }]),
+      syntheticWalkReference(7, "unsupported-syntax", [])])));
+    expect(findPawnWalkSequence(weaponType("WT_HAND"), walkFamilies)).toEqual({ kind: "found" });
+    expect(findPawnWalkSequence(weaponType("WT_DUAL"), walkFamilies)).toEqual({ kind: "found" });
+    expect(findPawnWalkSequence(weaponType("WT_1HS"), walkFamilies)).toEqual({ kind: "not-found", key: "WalkAnimName[1]", familyStatus: "unreferenced" });
+    expect(findPawnWalkSequence(weaponType("WT_POLE"), walkFamilies)).toEqual({ kind: "not-found", key: "WalkAnimName[4]", familyStatus: "missing" });
+    expect(findPawnWalkSequence(weaponType("WT_2HS"), walkFamilies))
+      .toEqual({ kind: "unresolved", reason: "walk-anim-sequence-lookup-unresolved:WalkAnimName[2]:ambiguous" });
+    expect(findPawnWalkSequence(weaponType("WT_DUALFIST"), walkFamilies))
+      .toEqual({ kind: "unresolved", reason: "walk-anim-sequence-lookup-unresolved:WalkAnimName[7]:unsupported-syntax" });
+    expect(findPawnWalkSequence(null, walkFamilies)).toEqual({ kind: "unresolved", reason: "walk-anim-weapon-type-unread" });
+    expect(findPawnWalkSequence({ status: "unresolved", reason: "weapongrp-not-in-catalog" }, walkFamilies))
+      .toEqual({ kind: "unresolved", reason: "weapongrp-not-in-catalog" });
+    expect(findPawnWalkSequence({ status: "resolved", weaponType: 8 }, walkFamilies)).toEqual({ kind: "unresolved", reason: "walk-anim-weapon-type-unknown:8" });
+    expect(findPawnWalkSequence(weaponType("WT_HAND"), "walk-anim-families-unavailable:no file"))
+      .toEqual({ kind: "unresolved", reason: "walk-anim-families-unavailable:no file" });
   });
 
   it("names an unread, unresolved or unknown weapon type, unavailable families and an unlisted clip", () => {
@@ -328,7 +351,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(locomotionWith().inspection().namedGaps.map(gap => gap.name)).toEqual(["pawn-construction-clip-untraced",
       "move-multiplier-unserved", "pawn-run-anim-rate-unserved",
       "pawn-walk-anim-rate-unserved", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-environment-speed-ratio-unported",
-      "pawn-run-start-walk-sequence-check-unported", "pawn-wait-override-unported", "pawn-rider-animations-unported",
+      "pawn-throw-run-clip-untraced", "pawn-wait-override-unported", "pawn-rider-animations-unported",
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
       "pawn-weapon-type-own-player-mode-unported", "fall-anim-name-unserved", "pawn-sit-stand-anim-rate-unserved",
       "pawn-update-movement-anim-type-two-unported", "pawn-wait-pose-weapon-variants-uncaptured",

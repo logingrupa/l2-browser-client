@@ -170,7 +170,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
     const pawnRunStarts = followPawnRunStarts({ adapter, initialSpawns: adapter.initialSpawnEvents(), walkAnimFrameOfRow: chargrpWalkAnimFrameOfRow,
-      rules: committedMovementRules });
+      rules: committedMovementRules, walkSequenceOf: entityId => entityId === localPlayerId ? localPlayerLocomotion.walkSequence()
+        : spawnedPawnLocomotion.walkSequenceOf(entityId) });
     boundaryReleases.push(() => pawnRunStarts.release());
     const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem,
       npcSpeedOfNpc: createNpcgrpNpcSpeedOfNpc(fetchServedNativeTable, signal),

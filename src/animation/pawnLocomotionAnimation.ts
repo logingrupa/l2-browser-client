@@ -3,12 +3,12 @@ import { authoredAnimationRateOfWeaponType, type NativeAnimationRates } from "..
 import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
 import type { NpcSpeedRead } from "../assets/native/npcgrpNpcSpeed";
 import {
-  fallAnimationReasonPrefix, refuseUnlistedLocomotionClip, runAnimationReasonPrefix, selectableRunClips, selectableWalkClips, selectCurrentWaitAnimation,
-  selectFallAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation, servesFallAnimationName, standingWaitAnimationReasonPrefix,
-  turnAnimationReasonPrefix, walkAnimationReasonPrefix, type PawnLocomotionAnimationChoice,
+  fallAnimationReasonPrefix, findPawnWalkSequence, refuseUnlistedLocomotionClip, runAnimationReasonPrefix, selectableRunClips, selectableWalkClips,
+  selectCurrentWaitAnimation, selectFallAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation, servesFallAnimationName,
+  standingWaitAnimationReasonPrefix, turnAnimationReasonPrefix, walkAnimationReasonPrefix, type PawnLocomotionAnimationChoice,
 } from "../assets/native/pawnLocomotionAnimationSelection";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
-import { pawnRunPhaseAt, pawnRunStartSource, type PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
+import { pawnRunPhaseAt, pawnRunStartSource, type PawnRunStart, type PawnWalkSequenceLookup } from "../scene/world/movement/core/pawnRunStart";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import { worldYawChangeToSourceHeadingUnits } from "../world/sourceFrame";
 import type { LocomotionMode } from "../world/worldTypes";
@@ -17,7 +17,7 @@ import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import {
   actionClipGateUntracedGap, constructionClipUntracedGap, locomotionFamiliesUnavailableGap, moveMultiplierUnservedGap, npcSpeedNpcIdAbsentGap,
   npcSpeedUnreadInput, npcSpeedUnservedGap, pawnLocomotionStandingGaps, pawnWeaponTypeUnreadGap, runAnimRateUnservedGap, runWalkRateAnswers,
-  walkAnimRateUnservedGap, type PawnLocomotionNamedGap,
+  walkAnimRateUnservedGap, walkSequenceLookupUnresolvedGap, type PawnLocomotionNamedGap,
 } from "./pawnLocomotionNamedGaps";
 import {
   npcSpeedFactorLabel, ordinaryGroundWaitTweenSeconds, pacingAtRate, pawnMovementAnimationRateFactors, pawnMovementAnimationRatesOfFactors,
@@ -156,6 +156,7 @@ export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "ac
   setServedMoveMultiplier(moveMultiplier: unknown): void;
   selectableRunClips(profileRunClip: string): readonly string[];
   selectableWalkClips(profileWalkClip: string): readonly string[];
+  walkSequence(): PawnWalkSequenceLookup;
   inspection(): PawnLocomotionAnimationInspection;
 }
 
@@ -230,6 +231,12 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   const fallFamilies = familiesOrReasonFor(fallAnimationReasonPrefix);
   const familiesUnavailableGaps = (): PawnLocomotionNamedGap[] => [runFamilies(), walkFamilies(), waitFamilies(), turnFamilies(), fallFamilies()]
     .flatMap(families => typeof families === "string" ? [locomotionFamiliesUnavailableGap(families)] : []);
+  const walkSequence = () => findPawnWalkSequence(options.weaponType(), walkFamilies());
+  const walkSequenceLookupGaps = (runStart: PawnRunStart): PawnLocomotionNamedGap[] => {
+    if (runStart.kind === "npc-runs-from-first-tick" || options.weaponType() === null || typeof walkFamilies() === "string") return [];
+    const lookup = walkSequence();
+    return lookup.kind === "unresolved" ? [walkSequenceLookupUnresolvedGap(lookup.reason)] : [];
+  };
   const fallAnimationNameGaps = (): PawnLocomotionNamedGap[] => {
     const families = fallFamilies();
     return typeof families !== "string" && !servesFallAnimationName(families) ? [fallAnimNameUnservedGap] : [];
@@ -373,6 +380,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     setServedMoveMultiplier(served) { moveMultiplier = requireServedPawnSpeedRate("moveMultiplier", served); },
     selectableRunClips: profileRunClip => selectableRunClips(profileRunClip, runFamilies()),
     selectableWalkClips: profileWalkClip => selectableWalkClips(profileWalkClip, walkFamilies()),
+    walkSequence,
     inspection: () => {
       const runStart = options.runStart(), currentRateFactors = rateFactors(), currentRates = pawnMovementAnimationRatesOfFactors(currentRateFactors);
       const waitPoseInspection = waitPose.inspection();
@@ -382,7 +390,8 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
         namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
           ...(channelZeroHoldsConstructionClip ? [constructionClipUntracedGap] : []),
           ...(moveMultiplier === null ? [moveMultiplierUnservedGap] : []), ...rateGaps(currentRates),
-          actionClipGateUntracedGap, ...(runStart.kind === "unserved" ? [runStart.gap] : []), ...pawnLocomotionStandingGaps, ...fallAnimationNameGaps(),
+          actionClipGateUntracedGap, ...(runStart.kind === "unserved" ? [runStart.gap] : []), ...walkSequenceLookupGaps(runStart),
+          ...pawnLocomotionStandingGaps, ...fallAnimationNameGaps(),
           ...waitPoseInspection.namedGaps, ...(linkedSkeletalMesh?.status === "unresolved" ? [sameAnimLinkedSkeletalMeshUnreadGap(linkedSkeletalMesh.reasons)] : [])],
         source: `${pawnLocomotionSelectionSource} ${waitPoseInspection.source} ${pawnSameAnimCheckSource}` };
     },

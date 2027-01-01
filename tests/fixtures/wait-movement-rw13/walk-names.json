@@ -1,0 +1,495 @@
+{
+  "note": "WalkAnimName of the 14 bodies as loaded by the client (class defaults with the .int file applied), looked up in the animation of the body in animations/*.ukx. Index 6 is the throw weapon type.",
+  "bodies": [
+    {
+      "body": "MFighter",
+      "package": "Fighter.ukx",
+      "animation": "MFighter_anim",
+      "walkAnimName": [
+        "Walk_Hand_MFighter",
+        "Walk_1HS_MFighter",
+        "Walk_2HS_MFighter",
+        "Walk_Dual_MFighter",
+        "Walk_Pole_MFighter",
+        "Walk_Bow_MFighter",
+        "None",
+        "Walk_Hand_MFighter"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "FFighter",
+      "package": "Fighter.ukx",
+      "animation": "FFighter_anim",
+      "walkAnimName": [
+        "Walk_Hand_FFighter",
+        "Walk_1HS_FFighter",
+        "Walk_2HS_FFighter",
+        "Walk_Dual_FFighter",
+        "Walk_Pole_FFighter",
+        "Walk_Bow_FFighter",
+        "None",
+        "Walk_Hand_FFighter"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "MMagic",
+      "package": "Magic.ukx",
+      "animation": "MMagic_anim",
+      "walkAnimName": [
+        "Walk_Hand_MMagic",
+        "Walk_1HS_MMagic",
+        "Walk_2HS_MMagic",
+        "Walk_Dual_MMagic",
+        "Walk_Pole_MMagic",
+        "Walk_Bow_MMagic",
+        "None",
+        "Walk_Hand_MMagic"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "FMagic",
+      "package": "Magic.ukx",
+      "animation": "FMagic_anim",
+      "walkAnimName": [
+        "Walk_Hand_FMagic",
+        "Walk_1HS_FMagic",
+        "Walk_2HS_FMagic",
+        "Walk_Dual_FMagic",
+        "Walk_Pole_FMagic",
+        "Walk_Bow_FMagic",
+        "None",
+        "Walk_Hand_FMagic"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "MElf",
+      "package": "Elf.ukx",
+      "animation": "MElf_anim",
+      "walkAnimName": [
+        "Walk_Hand_MElf",
+        "Walk_1HS_MElf",
+        "Walk_2HS_MElf",
+        "Walk_Dual_MElf",
+        "Walk_Pole_MElf",
+        "Walk_Bow_MElf",
+        "None",
+        "Walk_Hand_MElf"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "FElf",
+      "package": "Elf.ukx",
+      "animation": "FElf_anim",
+      "walkAnimName": [
+        "Walk_Hand_FElf",
+        "Walk_1HS_FElf",
+        "Walk_2HS_FElf",
+        "Walk_Dual_FElf",
+        "Walk_Pole_FElf",
+        "Walk_Bow_FElf",
+        "None",
+        "Walk_Hand_FElf"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "MDarkElf",
+      "package": "DarkElf.ukx",
+      "animation": "MDarkElf_anim",
+      "walkAnimName": [
+        "Walk_Hand_MDarkElf",
+        "Walk_1HS_MDarkElf",
+        "Walk_2HS_MDarkElf",
+        "Walk_Dual_MDarkElf",
+        "Walk_Pole_MDarkElf",
+        "Walk_Bow_MDarkElf",
+        "None",
+        "Walk_Hand_MDarkElf"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "FDarkElf",
+      "package": "DarkElf.ukx",
+      "animation": "FDarkElf_anim",
+      "walkAnimName": [
+        "Walk_Hand_FDarkElf",
+        "Walk_1HS_FDarkElf",
+        "Walk_2HS_FDarkElf",
+        "Walk_Dual_FDarkElf",
+        "Walk_Pole_FDarkElf",
+        "Walk_Bow_FDarkElf",
+        "None",
+        "Walk_Hand_FDarkElf"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "MOrc",
+      "package": "Orc.ukx",
+      "animation": "MOrc_anim",
+      "walkAnimName": [
+        "Walk_Hand_MOrc",
+        "Walk_1HS_MOrc",
+        "Walk_2HS_MOrc",
+        "Walk_Dual_MOrc",
+        "Walk_Pole_MOrc",
+        "Walk_Bow_MOrc",
+        "None",
+        "Walk_Hand_MOrc"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "FOrc",
+      "package": "Orc.ukx",
+      "animation": "FOrc_anim",
+      "walkAnimName": [
+        "Walk_Hand_FOrc",
+        "Walk_1HS_FOrc",
+        "Walk_2HS_FOrc",
+        "Walk_Dual_FOrc",
+        "Walk_Pole_FOrc",
+        "Walk_Bow_FOrc",
+        "None",
+        "Walk_Hand_FOrc"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "MShaman",
+      "package": "Shaman.ukx",
+      "animation": "MShaman_anim",
+      "walkAnimName": [
+        "Walk_Hand_MShaman",
+        "Walk_1HS_MShaman",
+        "Walk_2HS_MShaman",
+        "Walk_Dual_Mshaman",
+        "Walk_Pole_Mshaman",
+        "Walk_Bow_Mshaman",
+        "None",
+        "Walk_Hand_MShaman"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "FShaman",
+      "package": "Shaman.ukx",
+      "animation": "FShaman_anim",
+      "walkAnimName": [
+        "Walk_Hand_FShaman",
+        "Walk_1HS_FShaman",
+        "Walk_2HS_FShaman",
+        "Walk_Dual_FShaman",
+        "Walk_Pole_FShaman",
+        "Walk_Bow_FShaman",
+        "None",
+        "Walk_Hand_FShaman"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "MDwarf",
+      "package": "Dwarf.ukx",
+      "animation": "MDwarf_anim",
+      "walkAnimName": [
+        "Walk_Hand_MDwarf",
+        "walk_1hs_MDwarf",
+        "Walk_2HS_MDwarf",
+        "Walk_Dual_MDwarf",
+        "Walk_Pole_MDwarf",
+        "Walk_Bow_MDwarf",
+        "None",
+        "Walk_Hand_MDwarf"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "body": "FDwarf",
+      "package": "Dwarf.ukx",
+      "animation": "FDwarf_anim",
+      "walkAnimName": [
+        "Walk_Hand_FDwarf",
+        "Walk_1HS_FDwarf",
+        "Walk_2HS_FDwarf",
+        "Walk_Dual_FDwarf",
+        "Walk_Pole_FDwarf",
+        "Walk_Bow_FDwarf",
+        "None",
+        "Walk_Hand_FDwarf"
+      ],
+      "found": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "runFound": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    }
+  ]
+}

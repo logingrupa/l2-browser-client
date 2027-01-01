@@ -10,6 +10,7 @@ export interface PawnLocomotionNamedGap {
 const runWaitAnswers = "rea-in/20261204-run-wait-rw1 (manifest 812a0cb7, Engine.dll 4dd2f63c)";
 export const npcLocomotionAnswers = "rea-deliveries/20261230-npc-locomotion-rw4 (manifest 29b39aa9, Engine.dll 4dd2f63c)";
 export const runWalkRateAnswers = "rea-deliveries/20261228-run-wait-rw2 (manifest e03ef9fe, Engine.dll 4dd2f63c)";
+const walkStartAnswers = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef, Engine.dll 4dd2f63c)";
 
 export const pawnWeaponTypeUnreadGap: PawnLocomotionNamedGap = { name: "pawn-weapon-type-unread", detail: "Every ordinary ground clip is a "
   + "family entry indexed by CurWeaponType, which is read from the served hand slots; until the first read the weapon type is unknown, so "
@@ -60,9 +61,9 @@ export const actionClipGateUntracedGap: PawnLocomotionNamedGap = { name: "pawn-m
 export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "pawn-run-rate-environment-speed-ratio-unported", detail: "GetRunAnimRate multiplies speed +0x1554 / +0x1550 when envType +0x778 is 1 "
     + "(q3.json 09f3c723); the environment type is not served." },
-  { name: "pawn-run-start-walk-sequence-check-unported", detail: "The run start also passes at once when the pawn has no Walk[w] sequence "
-    + "(0x10303f85, q4.json a0868229); that check is not decoded, so a pawn whose Walk[w] is missing keeps its current clip and moves at walk speed "
-    + "until the chargrp walkanimframe limit." },
+  { name: "pawn-throw-run-clip-untraced", detail: "WalkAnimName[6] reads None and is not found on all 14 bodies, and RunAnimName[6] is not found "
+    + `either (runFound false; ${walkStartAnswers} walk-names.json aed2b266), so a player with CurWeaponType 6 runs from the first tick, but which clip `
+    + "channel 0 shows while it runs is untraced: no player item of weapon type 6 was looked up (RW13-5 q5.json 695939ac unresolved)." },
   { name: "pawn-wait-override-unported", detail: "GetCurWaitAnimName 0x10617200 returns the override name +0x17f0 first when flag +0x17ec bit 0 is set "
     + "(q1.json 0bbdaec3); no override is served." },
   { name: "pawn-rider-animations-unported", detail: "A rider (flag +0x714 bit 0) waits on RiderWait, RiderDeathWait when dead, and turns on family "
@@ -81,6 +82,12 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "ids) lets a non-weapon through in the right slot, so GetAnimType 0x10485c10 then gives 0 unless a left weapon decides; read in code only "
     + `(${npcLocomotionAnswers} q3.json eeaaceef). Every pawn here, the local player too, resolves CurWeaponType in class-id mode.` },
 ];
+
+export function walkSequenceLookupUnresolvedGap(reason: string): PawnLocomotionNamedGap {
+  return { name: "pawn-walk-sequence-lookup-unresolved", detail: `${reason}: APawn::FindSeq 0x10616b30 on WalkAnimName[w] decides whether a running `
+    + "ground player walks until the WalkAnimFrameInMove / 30 limit or runs from the first tick, and this pawn's lookup is not resolved, so the "
+    + `window is kept as if the walk sequence were found (${walkStartAnswers} RW13-5 q5.json 695939ac).` };
+}
 
 export const npcAnimationFamiliesUnservedNamedGap: PawnLocomotionNamedGap = { name: npcAnimationFamiliesUnservedGap, detail: "The served NPC "
   + "profile binds no animationFamilyClips, so UpdateMovementAnimation selects no clip for it and channel 0 stays empty: the NPC shows its bind pose." };

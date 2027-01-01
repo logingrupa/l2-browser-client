@@ -1,3 +1,4 @@
+import type { PawnWalkSequenceLookup } from "../../scene/world/movement/core/pawnRunStart";
 import type { NativeAnimationFamilyClips, NativeFamilyClipRead } from "./nativeAnimationFamilyClips";
 import { isAnimationFamilyGapReason } from "./npcAnimationFamilyGapNames";
 import { pawnPlayAnimSequenceOfKey, type PawnPlayAnimSequence } from "./pawnPlayAnimSequence";
@@ -50,8 +51,25 @@ function runSequence(weaponType: number, families: NativeAnimationFamilyClips): 
   return pawnPlayAnimSequenceOfKey(families, `${runAnimationField}[${weaponType}]`, runAnimationReasonPrefix);
 }
 
+function walkAnimationKeyOf(weaponType: number): string {
+  return `${walkAnimationField}[${weaponType}]`;
+}
+
 function walkSequence(weaponType: number, families: NativeAnimationFamilyClips): PawnPlayAnimSequence {
-  return pawnPlayAnimSequenceOfKey(families, `${walkAnimationField}[${weaponType}]`, walkAnimationReasonPrefix);
+  return pawnPlayAnimSequenceOfKey(families, walkAnimationKeyOf(weaponType), walkAnimationReasonPrefix);
+}
+
+const foundWalkSequence: PawnWalkSequenceLookup = Object.freeze({ kind: "found" });
+
+export function findPawnWalkSequence(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string): PawnWalkSequenceLookup {
+  const current = readCurrentWeaponTypeFamilies(weaponType, families, walkAnimationReasonPrefix);
+  if ("reason" in current) return { kind: "unresolved", reason: current.reason };
+  const key = walkAnimationKeyOf(current.weaponType);
+  const read = current.families.clipOfKey(key);
+  if (read.status === "bound") return foundWalkSequence;
+  if (read.status === "none") return { kind: "not-found", key, familyStatus: "unreferenced" };
+  if (read.referenceStatus === "missing") return { kind: "not-found", key, familyStatus: "missing" };
+  return { kind: "unresolved", reason: `${walkAnimationReasonPrefix}-sequence-lookup-unresolved:${key}:${read.referenceStatus}` };
 }
 
 export function selectWeaponTypeSequence(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string, reasonPrefix: string,
