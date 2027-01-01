@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createPresentationClock } from "../../src/shared/presentationClock";
 import { createEffectScheduler } from "../../src/effects/particles/effectScheduler";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
+import { createEmitterActorLivePose, placeEmitterActor } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { PARTICLE_CONSTANTS, PARTICLE_SIMULATOR_VERSION } from "../../src/effects/particles/sim/emitterConstants";
 import { parseEmitterActorRecord, parseEmitterRecord, type EmitterSourceRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { readSlotVector, type OwnerPose } from "../../src/effects/particles/sim/particleState";
@@ -93,19 +94,22 @@ describe("Emitter actor rules", () => {
     expect(offsetLocation.y - plainLocation.y).toBeCloseTo(-4, 4);
   });
 
-  it("turns Spray spawns with the actor rotation, which bRotEmitter advances by trunc(RotPerSecond * dt) units each step", () => {
+  it("turns Spray spawns with the actor rotation, which bRotEmitter advances by trunc(RotPerSecond * dt) units each step and a placement overwrites", () => {
     const actor = spriteActor({ bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } }, {
       ...plainEmitterOverrides, CoordinateSystem: 4, MaxParticles: 120, InitialParticlesPerSecond: 60, ParticlesPerSecond: 60,
       LifetimeRange: { Min: 3, Max: 3 }, StartLocationOffset: { X: 10, Y: 0, Z: 0 },
     });
-    for (let stepIndex = 0; stepIndex < 60; stepIndex += 1) actor.step(stepSeconds, STATIONARY_OWNER);
-    expect(actor.actorRotation(STATIONARY_OWNER.rotation)).toEqual({ pitch: 0, yaw: 60 * Math.trunc(Math.fround(16384 * Math.fround(stepSeconds))), roll: 0 });
-    expect(actor.actorRotation({ pitch: 0, yaw: 100, roll: 0 }).yaw).toBe(16480);
+    const actorPose = createEmitterActorLivePose(), unitsPerStep = Math.trunc(Math.fround(16384 * Math.fround(stepSeconds)));
+    for (let stepIndex = 0; stepIndex < 60; stepIndex += 1) actor.step(stepSeconds, actorPose);
+    expect(actorPose.rotation).toEqual({ pitch: 0, yaw: 60 * unitsPerStep, roll: 0 });
     const emitter = actor.emitters[0]!, firstSpawn = readSlotVector(emitter.columns.location, 0), lastSpawn = readSlotVector(emitter.columns.location, 59);
     expect(emitter.storageSpace).toBe("world");
     expect(firstSpawn.x).toBeCloseTo(10, 1);
     expect(lastSpawn.x).toBeCloseTo(0, 1);
     expect(lastSpawn.y).toBeCloseTo(10, 2);
+    placeEmitterActor(actorPose, { x: 0, y: 0, z: 0 }, { pitch: 0, yaw: 100, roll: 0 });
+    actor.step(stepSeconds, actorPose);
+    expect(actorPose.rotation).toEqual({ pitch: 0, yaw: 100 + unitsPerStep, roll: 0 });
   });
 
   it("lists unresolved actor fields, a nonzero PrePivot only for an actor that draws mesh particles (q1 Mesh 0x105e7300 Translation(-PrePivot), unapplied), and refuses emitters out of order", () => {

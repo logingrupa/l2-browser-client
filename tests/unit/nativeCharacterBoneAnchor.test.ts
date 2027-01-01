@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withNativeVisualHandFamilies, bareHandedLocalPlayerAnimationOwners } from "./support/nativeVisualPawnLocomotionFixture";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -104,6 +105,18 @@ describe("rig anchors cross the character presentation boundary", () => {
     expect(visual.attachmentAnchor("right-hand")).toBeNull();
     expect(inspect()).toMatchObject({ status: "disposed", anchorWorldMatrix: null, linkedJointWorldMatrix: null });
     expect(scene.transformNodes).toHaveLength(0); expect(scene.meshes).toHaveLength(0);
+  });
+
+  it("counts each frame its character drew once on the borrowed anchor, and none while the character is not drawn (q1 3c1a05e3 'Actor on a bone': FDynamicActor::Render places)", async () => {
+    const { visual, scene } = await create(); await visual.ready; visual.animation.update(0);
+    new FreeCamera("bone anchor draw camera", new Vector3(0, 1, -10), scene).setTarget(Vector3.Zero());
+    const anchor = visual.attachmentAnchor("right-hand")!;
+    const drawsBefore = anchor.ownerDrawCount();
+    scene.render(); scene.render();
+    expect(anchor.ownerDrawCount()).toBe(drawsBefore + 2);
+    visual.root.setEnabled(false);
+    scene.render();
+    expect(anchor.ownerDrawCount()).toBe(drawsBefore + 2);
   });
 
   it("does not retag or enable picking on borrowed hand attachments when equipment changes", async () => {

@@ -33,6 +33,8 @@ export interface Rw22SetupRow {
   readonly label: string;
   readonly setup: string;
   readonly cls: string;
+  readonly relativeLocation1fc: Rw22Triple;
+  readonly relativeRotation208: Rw22Triple;
   readonly speedRate3f0: number;
   readonly rotEmitter3f4: number;
   readonly rotPerSecond3f8: Rw22Triple;
@@ -145,11 +147,19 @@ export interface Rw22MovementCheck {
   readonly largestGap: number;
 }
 
+export interface Rw22TimingCheck {
+  readonly rule: string;
+  readonly scene: string;
+  readonly ticks: number;
+  readonly largestGap: number;
+}
+
 export interface Rw22Checks {
   readonly spawn: readonly Rw22SpawnCheck[];
   readonly draw: readonly Rw22DrawCheck[];
   readonly meshOrientation: readonly Rw22MeshOrientationCheck[];
   readonly movement: readonly Rw22MovementCheck[];
+  readonly timing: readonly Rw22TimingCheck[];
   readonly note: string;
 }
 

@@ -78,6 +78,7 @@ async function playCastActor(scene: Scene, bundle: EffectBundle, key: string, ac
     playback.start();
     for (let frame = 0; frame < castFrameLimit && playback.playing; frame += 1) {
       playback.advance(castStepSeconds);
+      playback.draw();
       window.__nativeSkillEffectHarness = { state: "casting", key, actorObject, liveParticles: playback.liveParticles() };
       await new Promise(resolve => requestAnimationFrame(resolve));
     }
@@ -109,7 +110,7 @@ async function showSelectedSkill(): Promise<NativeSkillEffectHarnessState> {
   const scene = new Scene(engine);
   new FreeCamera("native-skill-effect-camera", new Vector3(0, 2, -8), scene).setTarget(Vector3.Zero());
   const anchor = new TransformNode("native-skill-effect-anchor", scene);
-  const preview = createNativeEffectComponentPreview(scene, bundle, () => ({ root: anchor, isValid: () => !anchor.isDisposed() }), () => true,
+  const preview = createNativeEffectComponentPreview(scene, bundle, () => ({ root: anchor, isValid: () => !anchor.isDisposed(), ownerDrawCount: () => scene.getFrameId() }), () => true,
     lifetime.signal);
   listComponents(preview);
   engine.runRenderLoop(() => { preview.update(); scene.render(); });

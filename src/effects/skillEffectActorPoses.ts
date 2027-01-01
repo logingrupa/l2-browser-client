@@ -80,7 +80,7 @@ export function locateEffectWorldOffset(input: LocateEffectOffsetInput): LocateE
   return turnedLocateEffectOffset(locateEffectScaledOffset(input), input.relativeToCylinder, input.rotation);
 }
 
-export function boneActorPose(anchor: NativeBoneAnchorView): SkillEffectActorPose | null {
+export function boneActorPose(anchor: Pick<NativeBoneAnchorView, "root" | "isValid">): SkillEffectActorPose | null {
   if (!anchor.isValid()) return null;
   const scale = new Vector3(), rotation = new Quaternion(), position = new Vector3();
   if (!anchor.root.computeWorldMatrix(true).decompose(scale, rotation, position)) return null;

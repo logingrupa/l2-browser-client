@@ -4,6 +4,7 @@ import { skillCatalogKey, type NativeCatalogIndex, type NativeCatalogLookup } fr
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import type { WorldEvent } from "../world/worldTypes";
 import { lookupCastSkill, skillEffectDispatchPathOf, type CastSkillIndex, type SkillEffectComponentIdentity, type SkillEffectDispatchPath } from "./castSkillIndex";
+import { skillEffectBoneAttachOpenGaps } from "./locateEffectGapNames";
 import { locateEffectAttachUnportedReason } from "./locateEffectSpawns";
 import {
   createEffectResourceCache, effectPrimitiveTextureUnresolvedReason, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent,
@@ -86,6 +87,7 @@ interface StagePlacements {
   readonly locateReads: readonly LocateEffectPlacementRead[];
   readonly locate: readonly LocateEffectPlacement[];
   readonly featureGaps: readonly string[];
+  readonly boneAttachGaps: readonly string[];
 }
 
 type ActorEmitterFeatureRead =
@@ -143,15 +145,16 @@ function stagePlacementsOf(bundle: EffectBundle): StagePlacements {
     const featureRead = featureReadOf(placed.actorObject);
     return featureRead.status === "parsed" ? placed : { status: "unplaced", actorObject: placed.actorObject, stage: placed.placement.stage, reason: featureRead.reason };
   });
+  let boneAttachRefused = false;
   const locateReads = recordedLocateEffectPlacements(bundle.manifest).map((read): LocateEffectPlacementRead => {
     if (read.status !== "placed") return read;
     const { actorObject, sourceStage } = read.placement, attachUnportedReason = locateEffectAttachUnportedReason(read.placement);
-    if (attachUnportedReason !== null) return { status: "unplaced", actorObject, sourceStage, reason: attachUnportedReason };
+    if (attachUnportedReason !== null) { boneAttachRefused = true; return { status: "unplaced", actorObject, sourceStage, reason: attachUnportedReason }; }
     const featureRead = featureReadOf(actorObject);
     return featureRead.status === "parsed" ? read : { status: "unplaced", actorObject, sourceStage, reason: featureRead.reason };
   });
   const featureGaps = [...new Set([...featureReadsByActor.values()].flatMap(read => read.status === "parsed" ? read.featureGaps : []))].sort();
-  return { dispatch, locateReads, featureGaps,
+  return { dispatch, locateReads, featureGaps, boneAttachGaps: boneAttachRefused ? skillEffectBoneAttachOpenGaps : [],
     locate: locateReads.flatMap(read => read.status === "placed" && simulatedComponentsOf(bundle, read.placement.actorObject).length > 0 ? [read.placement] : []) };
 }
 
@@ -307,7 +310,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
         ...stagePlacements.locateReads.flatMap(read => read.status === "placed" ? [locateEffectPlacementInspection(read.placement)] : []),
         ...placedDispatch.map(skillDispatchPlacementInspection)];
       return { ...answered, reason: null, emitterActors: placedDispatch.length + stagePlacements.locate.length, placements,
-        notDrawn: notDrawnOf(bundle, stagePlacements), featureGaps: stagePlacements.featureGaps, namedGaps: lookup.namedGaps };
+        notDrawn: notDrawnOf(bundle, stagePlacements), featureGaps: stagePlacements.featureGaps, namedGaps: [...lookup.namedGaps, ...stagePlacements.boneAttachGaps] };
     },
     observeStage(notice) {
       if (disposed || "stagesUnavailable" in notice) return;

@@ -3,9 +3,9 @@ import { createRandomStream, deriveStreamSeed, type RandomStream } from "../../.
 import { EmitterRecordError, type EmitterActorRecord, type ParticleEmitterRecord, type Rotator } from "./emitterRecords";
 import { createMeshEmitterSimulation, type MeshEmitterSimulation } from "./meshEmitter";
 import { createEmitterRandomStream, type EmitterStepOutcome, type UnportedEmitterFeature } from "./particleEmitter";
-import { IDENTITY_ROTATOR } from "./particleRotation";
 import { drawRange, drawRangeVector } from "./particleSpawn";
-import type { EmitterStepContext, OwnerPose } from "./particleState";
+import type { EmitterActorLivePose } from "./emitterActorLivePose";
+import type { EmitterStepContext } from "./particleState";
 import { createRibbonEmitterSimulation, type RibbonEmitterSimulation } from "./ribbonEmitter";
 import { createSpriteEmitterSimulation, type SpriteEmitterSimulation } from "./spriteEmitter";
 
@@ -28,11 +28,10 @@ export interface EmitterActorSimulation {
   readonly emitters: readonly EmitterSimulation[];
   readonly destroyed: boolean;
   readonly globalOffset: Vector3;
-  actorRotation(placementRotation: Rotator): Rotator;
   readonly lastEmitterOutcomes: readonly EmitterStepOutcome[];
   readonly featureGaps: readonly EmitterFeatureGap[];
   readonly unresolvedFields: readonly string[];
-  step(stepSeconds: number, placement: OwnerPose): ActorStepOutcome;
+  step(stepSeconds: number, actorPose: EmitterActorLivePose): ActorStepOutcome;
   replaceActorRecord(next: EmitterActorRecord, unresolvedField: string | null): void;
 }
 
@@ -65,7 +64,7 @@ function listUnresolvedFields(actor: EmitterActorRecord, emitters: readonly Part
 
 function rotationStep(rotationPerSecond: Rotator, scaledStepSeconds: number): Rotator {
   const stepSeconds = Math.fround(scaledStepSeconds);
-  const stepUnits = (unitsPerSecond: number) => Math.trunc(Math.fround(unitsPerSecond * stepSeconds));
+  const stepUnits = (unitsPerSecond: number) => Math.trunc(unitsPerSecond * stepSeconds);
   return { pitch: stepUnits(rotationPerSecond.pitch), yaw: stepUnits(rotationPerSecond.yaw), roll: stepUnits(rotationPerSecond.roll) };
 }
 
@@ -81,7 +80,7 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
   const emitters = input.emitters.map((record, ordinal) => createEmitterSimulation(record, createEmitterRandomStream(sessionSeed, effectSerial, ordinal)));
   const siblings = emitters.map(emitter => emitter.runtime);
   let initialized = false, destroyed = false, resetTimerSeconds = 0, lifeSpanElapsedSeconds = 0;
-  let globalOffset: Vector3 = { x: 0, y: 0, z: 0 }, emitterRotation: Rotator = IDENTITY_ROTATOR;
+  let globalOffset: Vector3 = { x: 0, y: 0, z: 0 };
   let lastEmitterOutcomes: EmitterStepOutcome[] = [];
   const drawGlobalOffsetAndResetTimer = () => {
     globalOffset = drawRangeVector(actorStream, actor.GlobalOffsetRange);
@@ -93,7 +92,6 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
     emitters,
     get destroyed() { return destroyed; },
     get globalOffset() { return globalOffset; },
-    actorRotation: placementRotation => addRotators(placementRotation, emitterRotation),
     get lastEmitterOutcomes() { return lastEmitterOutcomes; },
     featureGaps: emitters.flatMap(emitter => emitter.unportedFeatures.map(feature => ({ ...feature, emitter: emitter.record.object }))),
     unresolvedFields,
@@ -101,13 +99,13 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
       actor = next;
       if (unresolvedField !== null && !unresolvedFields.includes(unresolvedField)) unresolvedFields.push(unresolvedField);
     },
-    step(stepSeconds, placement) {
+    step(stepSeconds, actorPose) {
       if (destroyed) return "destroyed";
       const scaledStepSeconds = stepSeconds * actor.SpeedRate;
       if (!initialized) { drawGlobalOffsetAndResetTimer(); initialized = true; }
-      if (actor.bRotEmitter) emitterRotation = addRotators(emitterRotation, rotationStep(actor.RotPerSecond, scaledStepSeconds));
+      if (actor.bRotEmitter) actorPose.rotation = addRotators(actorPose.rotation, rotationStep(actor.RotPerSecond, scaledStepSeconds));
       const context: EmitterStepContext = {
-        owner: { location: placement.location, rotation: addRotators(placement.rotation, emitterRotation), velocity: placement.velocity }, globalOffset,
+        owner: actorPose, globalOffset,
         actorAutoReset: actor.AutoReset, actorAutoDestroy: actor.AutoDestroy, siblings,
       };
       lastEmitterOutcomes = emitters.map(emitter => emitter.step(scaledStepSeconds, context));

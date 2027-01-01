@@ -5,7 +5,8 @@ import { locateEffectAttachMethods, type LocateEffectPlacement } from "../../src
 import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
 import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import { rotatorAxes } from "../../src/shared/math/rotator";
-import { locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailSelfRotationUnreadGap } from "../../src/effects/locateEffectGapNames";
+import { locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectRelativeTrailRotEmitterUncapturedGap, locateEffectTargetPositionUnreadGap,
+  locateEffectTrailSelfRotationUnreadGap } from "../../src/effects/locateEffectGapNames";
 
 const reaFacingAwayCasterYawUnits = 49152;
 const reaFacingAwaySpawnRotation = { pitch: 0, yaw: 16383, roll: 0 };
@@ -78,11 +79,15 @@ describe("LocateEffect spawn rotation and attach", () => {
     expect(spawn.spawnLocation.z).toBeGreaterThan(reaCaster.location.z);
   });
 
-  it("takes the owner rotation for bUseCharacterRotation, the target when bSpawnOnTarget", () => {
+  it("takes the owner rotation for bUseCharacterRotation, the target when bSpawnOnTarget, and names the uncaptured relative trailer with bRotEmitter", () => {
     const spawn = spawnOf(placementOf({ side: "target", stage: "shot", useCharacterRotation: true, attachMethod: "trail" }), momentOf());
     expect(spawn.spawnRotation).toEqual({ pitch: 0, yaw: reaTarget.yawUnits, roll: 0 });
     expect(spawn.spawnLocation).toEqual(reaTarget.location);
-    expect(spawn.gaps).toEqual(expect.arrayContaining([locateEffectTrailSelfRotationUnreadGap, locateEffectPawnPitchRollUnheldGap]));
+    expect(spawn.gaps).toEqual(expect.arrayContaining([locateEffectTrailSelfRotationUnreadGap, locateEffectRelativeTrailRotEmitterUncapturedGap, locateEffectPawnPitchRollUnheldGap]));
+    expect(spawn.trail!.turnsWithOwner).toBe(true);
+    const prePivot = spawnOf(placementOf({ attachMethod: "trail" }), momentOf());
+    expect(prePivot.gaps).not.toContain(locateEffectRelativeTrailRotEmitterUncapturedGap);
+    expect(prePivot.trail!.turnsWithOwner).toBe(false);
   });
 
   it("follows a Trail owner every update, turning a bUseCharacterRotation offset with it, and stays put once the owner is gone (RW-11 q4 trail physics)", () => {
@@ -106,10 +111,10 @@ describe("LocateEffect spawn rotation and attach", () => {
   it("writes every followed trail pose into one pose object per trail instead of allocating a pose each frame", () => {
     const pawns = new Map<string, LocateEffectPawn>([[reaCaster.entityId, reaCaster], [reaTarget.entityId, reaTarget]]);
     const trail = spawnOf(placementOf({ attachMethod: "trail", offset: { x: 1, y: 0, z: 0 } }), momentOf({ pawnNow: entityId => pawns.get(entityId) ?? null }));
-    const first = trail.trailPose!()!;
+    const first = trail.trail!.pose()!;
     const firstPosition = first.position.asArray();
     pawns.set(reaCaster.entityId, { ...reaCaster, location: { x: 150, y: 260, z: 300 } });
-    const second = trail.trailPose!()!;
+    const second = trail.trail!.pose()!;
     expect(second).toBe(first);
     expect(second.position.asArray()).not.toEqual(firstPosition);
   });

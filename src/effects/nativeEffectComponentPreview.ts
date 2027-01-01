@@ -1,14 +1,14 @@
 import type { Scene } from "@babylonjs/core/scene";
-import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { effectFrames, effectObject, type EffectBundle, type EffectComponent, type EffectFrame } from "./nativeEffectComponents";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
+import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import { boneActorPose } from "./skillEffectActorPoses";
+import { followBoneWhileItsOwnerDraws, type SkillEffectBoneFollower } from "./skillEffectBoneFollower";
 
-export interface EffectAnchorView { readonly root: TransformNode; isValid(): boolean }
 export interface EffectSelection { component: string | null; frame: number | null; colorKey: number | null }
 
-export function placePlaybackOnAnchor(playback: EmitterActorPlayback, anchor: EffectAnchorView): void {
+export function placePlaybackOnAnchor(playback: EmitterActorPlayback, anchor: NativeBoneAnchorView): void {
   const pose = boneActorPose(anchor);
   if (pose === null) throw new Error("The source attachment has no world pose.");
   playback.place(pose.actor);
@@ -24,16 +24,16 @@ function colourKeyOverride(component: EffectComponent, index: number | null): re
 }
 
 export function createNativeEffectComponentPreview(scene: Scene, bundle: EffectBundle,
-  anchor: () => EffectAnchorView | null, alive: () => boolean, signal: AbortSignal,
+  anchor: () => NativeBoneAnchorView | null, alive: () => boolean, signal: AbortSignal,
   prepare: typeof loadEmitterActorPlayback = loadEmitterActorPlayback) {
   let disposed = false, generation = 0, loading: AbortController | null = null;
-  let current: EmitterActorPlayback | null = null, attached: EffectAnchorView | null = null;
+  let current: EmitterActorPlayback | null = null, attached: NativeBoneAnchorView | null = null, boneFollower: SkillEffectBoneFollower | null = null;
   let state: "off" | "loading" | "ready" | "hidden" | "failed" | "disposed" = "off";
   let error: string | null = null, selection: EffectSelection = { component: null, frame: null, colorKey: null };
   let draws = 0, lastDrawFrame: number | null = null, replays = 0;
   const listeners = new Set<() => void>();
   const publish = () => { for (const listener of listeners) listener(); };
-  const clear = () => { current?.dispose(); current = null; attached = null; draws = 0; lastDrawFrame = null; replays = 0; };
+  const clear = () => { current?.dispose(); current = null; attached = null; boneFollower = null; draws = 0; lastDrawFrame = null; replays = 0; };
   const component = () => bundle.manifest.components.find(row => row.object === selection.component) ?? null;
   const framesFor = (row: EffectComponent): EffectFrame[] => {
     const texture = row.class === "Engine.SpriteEmitter" ? row.bindings.texture :
@@ -77,7 +77,7 @@ export function createNativeEffectComponentPreview(scene: Scene, bundle: EffectB
         if (disposed || request !== generation || controller.signal.aborted) { candidate.dispose(); return; }
         const latest = anchor();
         if (!latest?.isValid() || latest.root !== origin.root || !alive()) throw new Error("The source attachment changed while loading the component.");
-        current = candidate; candidate = null; attached = latest;
+        current = candidate; candidate = null; attached = latest; boneFollower = followBoneWhileItsOwnerDraws(latest);
         placePlaybackOnAnchor(current, latest);
         applyPins();
         current.start(); state = "ready";
@@ -105,9 +105,11 @@ export function createNativeEffectComponentPreview(scene: Scene, bundle: EffectB
         clear(); state = "failed"; error = "The effect's source attachment is no longer owned by this character."; publish(); return;
       }
       const visible = alive(), next = visible ? "ready" : "hidden";
-      placePlaybackOnAnchor(current, latest);
       if (!current.playing) { current.start(); replays++; }
       current.advance(scene.getEngine().getDeltaTime() / 1000);
+      const placement = boneFollower!.placeWhereTheOwnerDrew();
+      if (placement.status === "placed") current.place(placement.pose.actor);
+      current.draw();
       current.root.setEnabled(visible && current.liveParticles() > 0);
       if (state !== next) { state = next; publish(); }
     },

@@ -53,7 +53,7 @@ const emitterSymbols = ["SprayEmitter", "RelativeEmitter"] as const;
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); createdSchedulers.splice(0); renderedPresentations.splice(0); });
 
-function sprayAndRelativeBundle(): EffectBundle {
+function sprayAndRelativeBundle(actorOverrides: Record<string, unknown>): EffectBundle {
   const actor = spriteFixture.actor, component = spriteFixture.components[0]!;
   const coordinateSystems = [COORDINATE_SYSTEM.spray, COORDINATE_SYSTEM.relative];
   return {
@@ -62,7 +62,7 @@ function sprayAndRelativeBundle(): EffectBundle {
     manifest: {
       schemaVersion: 1, kind: "effect", resources: {}, textureGraph: [],
       actors: [{ object: actor.object, properties: actor.properties, effectiveProperties: { ...actor.effectiveProperties, AutoDestroy: false,
-        Emitters: emitterSymbols.map(symbol => ({ symbol })) } }],
+        Emitters: emitterSymbols.map(symbol => ({ symbol })), ...actorOverrides } }],
       components: emitterSymbols.map((symbol, emitterOrdinal) => ({
         object: `${actor.object}.${symbol}`, class: component.class!, actor: actor.object, emitterOrdinal, sourcePointer: `${emitterOrdinal}`,
         properties: component.properties, effectiveProperties: { ...component.effectiveProperties, ...stillEmitter, CoordinateSystem: coordinateSystems[emitterOrdinal] },
@@ -72,10 +72,10 @@ function sprayAndRelativeBundle(): EffectBundle {
   };
 }
 
-async function loadedSprayAndRelativePlayback() {
+async function loadedSprayAndRelativePlayback(actorOverrides: Record<string, unknown> = {}) {
   const engine = new NullEngine(), scene = new Scene(engine);
   releases.push(() => { scene.dispose(); engine.dispose(); });
-  const playback = await loadEmitterActorPlayback(scene, sprayAndRelativeBundle(), { actorObject: spriteFixture.actor.object, emitterObjects: null, sessionSeed: 3 },
+  const playback = await loadEmitterActorPlayback(scene, sprayAndRelativeBundle(actorOverrides), { actorObject: spriteFixture.actor.object, emitterObjects: null, sessionSeed: 3 },
     new AbortController().signal);
   releases.push(() => playback.dispose());
   return { playback, scheduler: createdSchedulers.at(-1)! };
@@ -106,6 +106,7 @@ describe("emitter actor playback draw frames (RW-22 q1 3c1a05e3 Draw: world = Co
     expect(readSlotVector(relativeEmitter!.columns.location, relativeSlot)).toEqual(startLocationOffset);
     playback.place(secondPose);
     playback.advance(1 / 60);
+    playback.draw();
     expect(readSlotVector(sprayEmitter!.columns.location, spraySlot)).toEqual(sprayBirth);
     expect(readSlotVector(relativeEmitter!.columns.location, relativeSlot)).toEqual(startLocationOffset);
     expect(playback.root.computeWorldMatrix(true).isIdentity()).toBe(true);
@@ -114,6 +115,27 @@ describe("emitter actor playback draw frames (RW-22 q1 3c1a05e3 Draw: world = Co
     expect(relativeFrame.position.asArray()).toEqual([secondWorld.x, secondWorld.y, secondWorld.z]);
     expect(relativeFrame.rotationQuaternion).toBeNull();
     expect(relativeFrame.rotation.asArray()).toEqual([0, 0, 0]);
+    expect(renderedPresentations.at(-1)!.presentation.actorRotation).toEqual(secondPose.rotation);
+  });
+
+  it("turns the one A.Rotation by bRotEmitter each step, keeps the turns when only the location moves, and drops them when a placement rewrites the rotation (q1 AEmitter::Tick 0x1060bd00, 'Actor on a bone')", async () => {
+    const { playback, scheduler } = await loadedSprayAndRelativePlayback({ bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } });
+    const unitsPerStep = Math.trunc(Math.fround(16384 * Math.fround(scheduler.stepSeconds)));
+    const drawnYaw = () => renderedPresentations.at(-1)!.presentation.actorRotation.yaw;
+    playback.place(firstPose);
+    playback.start();
+    playback.advance(1 / 60);
+    playback.draw();
+    const stepsAfterFirstAdvance = playback.inspect().simulationSteps;
+    expect(stepsAfterFirstAdvance).toBeGreaterThan(0);
+    expect(drawnYaw()).toBe(firstPose.rotation.yaw + stepsAfterFirstAdvance * unitsPerStep);
+    playback.moveTo(secondPose.location);
+    playback.advance(1 / 60);
+    playback.draw();
+    expect(drawnYaw()).toBe(firstPose.rotation.yaw + playback.inspect().simulationSteps * unitsPerStep);
+    expect((playback.components[1]!.root.parent as TransformNode).position.asArray()).toEqual(Object.values(sourcePositionToWorld(secondPose.location)));
+    playback.place(secondPose);
+    playback.draw();
     expect(renderedPresentations.at(-1)!.presentation.actorRotation).toEqual(secondPose.rotation);
   });
 });

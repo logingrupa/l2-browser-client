@@ -3,6 +3,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
 import { skillEffectActorAnimByOwnerUnportedGap } from "../../src/effects/skillDispatchEffectCast";
+import { skillEffectAttachPlacementPreviousFrameDrawGap, skillEffectAttachPlacementResumptionUntestedGap, skillEffectBoneAttachOpenGaps } from "../../src/effects/locateEffectGapNames";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { renderedStubPresentations, stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
 import {
@@ -50,7 +51,7 @@ describe("skill cast dispatch effects", () => {
       `${shotActorObject}.MeshEmitter15 emitter-feature-unported:WeatherEffect`, `${initActorObject}.MeshEmitter2 emitter-feature-unported:UseCollision`]);
   });
 
-  it("attaches the init actor to the caster Weapon_R_Bone, follows the bone each frame and applies neither the bone scale nor DrawScale", async () => {
+  it("attaches the init actor to the caster Weapon_R_Bone, places it on the drawn bone after each emitter update and applies neither the bone scale nor DrawScale", async () => {
     const { presentation, hand, stage, advanceFrames, actorRoot, actorOf } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
     stage(initTransition);
@@ -67,6 +68,22 @@ describe("skill cast dispatch effects", () => {
     expect(actorLocationFrame.absoluteScaling.asArray()).toEqual([1, 1, 1]);
     expect(actorOf(initActorObject)).toMatchObject({ stage: "init", status: "playing", spawnLocation: [0, 0, 0], drawScaleAppliedToParticles: false,
       attachBone: { boneName: "Weapon_R_Bone", fixtureBoneName: "Weapon_R_Bone", fixtureBoneIndex: 33, lost: false } });
+  });
+
+  it("keeps the init actor where the caster was last drawn while the caster is not drawn, and names the open attach rules (RW-22 q1 unresolved[3] and [4])", async () => {
+    const { presentation, hand, stage, advanceFrames, casterLeavesView, actorRoot, actorOf } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    stage(initTransition);
+    await flushLoads();
+    advanceFrames(1);
+    const actorLocationFrame = actorLocationFrameOf(actorRoot(initActorObject)!), lastDrawnHand = handWorldPosition(hand).clone();
+    casterLeavesView();
+    hand.position.set(1.5, 2, -1);
+    advanceFrames(2);
+    expect(actorLocationFrame.position.subtract(lastDrawnHand).length()).toBeLessThan(1e-6);
+    expect(actorOf(initActorObject)).toMatchObject({ status: "playing", attachBone: { lost: false, ownerUndrawnUpdates: 2 } });
+    expect(actorOf(initActorObject).gaps).toEqual(expect.arrayContaining([...skillEffectBoneAttachOpenGaps, skillEffectAttachPlacementPreviousFrameDrawGap,
+      skillEffectAttachPlacementResumptionUntestedGap]));
   });
 
   it("destroys the init actor by its LifeSpan on step 65 at 60 Hz for ShotTime 1.08 and keeps the authored lifetimes while the adjust gate is unpublished", async () => {

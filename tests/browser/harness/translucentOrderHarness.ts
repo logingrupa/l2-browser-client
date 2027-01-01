@@ -49,6 +49,7 @@ async function livePowerStrike(scene: Scene): Promise<{ playback: EmitterActorPl
   playback.start();
   for (let step = 0; step < playbackStepLimit && playback.liveParticles() === 0; step += 1) playback.advance(playbackStepSeconds);
   for (let step = 0; step < 6; step += 1) playback.advance(playbackStepSeconds);
+  playback.draw();
   if (playback.liveParticles() === 0) throw new Error(`${actor.object} emitted no particle in ${playbackStepLimit} steps`);
   return { playback, actorObject: actor.object };
 }

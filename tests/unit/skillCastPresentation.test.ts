@@ -11,7 +11,7 @@ import type { EffectBundle, EffectClassRecord, EffectComponent, EffectStageRecor
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
 import type { MovementSourceCylinder } from "../../src/scene/world/movement/movementPresenter";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
-import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap } from "../../src/effects/locateEffectGapNames";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, skillEffectBoneAttachOpenGaps } from "../../src/effects/locateEffectGapNames";
 
 const bundlesByManifestSha256 = vi.hoisted(() => new Map<string, EffectBundle>());
 const resourceCachesPassedToBundleLoads = vi.hoisted(() => [] as unknown[]);
@@ -159,11 +159,11 @@ describe("skill cast presentation", () => {
     expect(presentation.effectsInspection().liveActors).toBe(0);
   });
 
-  it("lists a bone-attached LocateEffect actor as not drawn under its unported attach method and spawns nothing at the init stage", async () => {
+  it("lists a bone-attached LocateEffect actor as not drawn under its unported attach method with the open attach rules named, and spawns nothing at the init stage", async () => {
     const { presentation, lastCast, playbackRootsInScene } = presentedSkill(17, 1, [casterStage(actorObject, attachOnRightHand)]);
     const cast = castOf(17, 1, "npc-1");
     expect(await presentation.present(cast)).toMatchObject({ emitterActors: 0, placements: [], featureGaps: [],
-      notDrawn: [{ object: actorObject, reason: "locate-effect-attach-unported:right-hand" }] });
+      notDrawn: [{ object: actorObject, reason: "locate-effect-attach-unported:right-hand" }], namedGaps: [...skillEffectBoneAttachOpenGaps] });
     presentation.observeStage({ event: cast, transition: initTransition });
     await flushLoads();
     expect(lastCast()).toMatchObject({ actors: [], unplaced: [], effectActorReferences: [] });

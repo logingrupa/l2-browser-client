@@ -6,8 +6,8 @@ import { createNativeEffectComponentPreview } from "../../src/effects/nativeEffe
 import type { EffectBundle, EffectComponent } from "../../src/effects/nativeEffectComponents";
 import type { EmitterActorPlayback, loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
 
-type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance" | "place"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
-  start: Mock<EmitterActorPlayback["start"]>; advance: Mock<EmitterActorPlayback["advance"]>; place: Mock<EmitterActorPlayback["place"]> };
+type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance" | "place" | "draw"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
+  start: Mock<EmitterActorPlayback["start"]>; advance: Mock<EmitterActorPlayback["advance"]>; place: Mock<EmitterActorPlayback["place"]>; draw: Mock<EmitterActorPlayback["draw"]> };
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); vi.restoreAllMocks(); });
 function fixture() {
@@ -15,7 +15,8 @@ function fixture() {
   releases.push(() => { scene.dispose(); engine.dispose(); });
   const rig = new TransformNode("original-rig", scene), anchorRoot = new TransformNode("qualified-hand", scene);
   anchorRoot.parent = rig; anchorRoot.position.set(2, 3, 4);
-  let valid = true, alive = true, anchor = { root: anchorRoot, isValid: () => valid };
+  let valid = true, alive = true, ownerDraws = 0;
+  let anchor = { root: anchorRoot, isValid: () => valid, ownerDrawCount: () => ownerDraws };
   const resource = { assetId: "texture:source", object: "Package.Texture", source: {}, file: `resources/${"a".repeat(64)}.png`, sha256: "a".repeat(64), bytes: 1 };
   const source: EffectComponent = { object: "Effect.Component", actor: "Effect", class: "Engine.SpriteEmitter", emitterOrdinal: 0,
     sourcePointer: "/effects/0/children/0", properties: {}, effectiveProperties: { UseColorScale: true, ColorScale: [{ RelativeTime: 0, Color: { R: 255, G: 0, B: 0, A: 255 } }, {}] },
@@ -28,7 +29,7 @@ function fixture() {
     root.setEnabled(false);
     let playing = false;
     return {
-      root, components: [], get playing() { return playing; }, place: vi.fn<EmitterActorPlayback["place"]>(),
+      root, components: [], get playing() { return playing; }, place: vi.fn<EmitterActorPlayback["place"]>(), moveTo: () => undefined, draw: vi.fn<EmitterActorPlayback["draw"]>(),
       start: vi.fn<EmitterActorPlayback["start"]>(() => { playing = true; }), stop: vi.fn(() => { playing = false; }), advance: vi.fn<EmitterActorPlayback["advance"]>(), compileMaterials: async () => undefined, setPins: vi.fn<EmitterActorPlayback["setPins"]>(),
       liveParticles: () => playing ? 3 : 0, bounds: () => null,
       applyNative: () => { throw new Error("the component preview applies no emitter native"); },
@@ -41,8 +42,8 @@ function fixture() {
   releases.push(preview.dispose);
   const handle = async () => await load.mock.results[0]!.value as FakePlayback;
   return { scene, rig, anchorRoot, preview, lifetime, load, loaded, handle,
-    kill: () => { alive = false; }, revive: () => { alive = true; }, invalidate: () => { valid = false; },
-    replaceAnchor: () => { anchor = { root: new TransformNode("different-hand", scene), isValid: () => true }; } };
+    kill: () => { alive = false; }, revive: () => { alive = true; }, invalidate: () => { valid = false; }, drawOwner: () => { ownerDraws += 1; },
+    replaceAnchor: () => { anchor = { root: new TransformNode("different-hand", scene), isValid: () => true, ownerDrawCount: () => 0 }; } };
 }
 
 describe("simulated source-component presentation", () => {
@@ -60,11 +61,14 @@ describe("simulated source-component presentation", () => {
       selection: { frame: null, colorKey: null }, nativeSkillVerified: false, draws: 0 });
   });
 
-  it("advances the simulator each frame, replays a finished burst and hides on death", async () => {
+  it("advances the simulator each frame from the last placement, places the hand the fighter drew after the update and before the draw, replays a finished burst and hides on death", async () => {
     const f = fixture(); await f.preview.select("Effect.Component"); const handle = await f.handle();
-    f.anchorRoot.position.set(5, 3, 4); f.preview.update(); expect(handle.advance).toHaveBeenCalledOnce(); expect(handle.root.isEnabled()).toBe(true);
+    f.anchorRoot.position.set(5, 3, 4); f.drawOwner(); f.preview.update(); expect(handle.advance).toHaveBeenCalledOnce(); expect(handle.root.isEnabled()).toBe(true);
     expect(handle.place).toHaveBeenLastCalledWith({ location: { x: 500, y: 400, z: 300 }, rotation: { pitch: 0, yaw: 0, roll: 0 } });
-    expect(handle.place.mock.invocationCallOrder.at(-1)).toBeLessThan(handle.advance.mock.invocationCallOrder[0]!);
+    expect(handle.advance.mock.invocationCallOrder[0]).toBeLessThan(handle.place.mock.invocationCallOrder.at(-1)!);
+    expect(handle.place.mock.invocationCallOrder.at(-1)).toBeLessThan(handle.draw.mock.invocationCallOrder[0]!);
+    f.anchorRoot.position.set(7, 3, 4); f.preview.update();
+    expect(handle.place).toHaveBeenCalledTimes(2); expect(handle.draw).toHaveBeenCalledTimes(2);
     handle.stop(); f.preview.update(); expect(handle.start).toHaveBeenCalledTimes(2); expect(f.preview.snapshot().replays).toBe(1);
     f.kill(); f.preview.update(); expect(handle.root.isEnabled()).toBe(false); expect(f.preview.snapshot().status).toBe("hidden");
     f.revive(); f.preview.update(); expect(handle.root.isEnabled()).toBe(true); expect(f.preview.snapshot().status).toBe("ready");

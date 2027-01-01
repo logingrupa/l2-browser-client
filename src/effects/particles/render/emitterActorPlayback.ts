@@ -9,8 +9,8 @@ import { createEffectScheduler, type ScheduledEffect } from "../effectScheduler"
 import { applyEmitterNative, type EmitterNativeOutcome } from "../sim/emitterNatives";
 import { parseEmitterActorRecord, parseEmitterRecord, type EmitterActorRecord } from "../sim/emitterRecords";
 import { particleStorageSpace } from "../sim/particleEmitter";
-import { IDENTITY_ROTATOR } from "../sim/particleRotation";
-import type { OwnerPose } from "../sim/particleState";
+import { createEmitterActorLivePose, moveEmitterActor, placeEmitterActor } from "../sim/emitterActorLivePose";
+import type { SourcePosition } from "../../../world/sourceFrame";
 import { createEmitterDrawFrames, emitterDrawFrame, placeActorLocationFrame, type EmitterActorPose } from "./emitterDrawFrames";
 import { refreshedParticleMeshBox, uploadParticleInstances } from "./particleInstances";
 
@@ -46,9 +46,11 @@ export interface EmitterActorPlayback {
   readonly components: readonly LoadedEffectComponent[];
   readonly playing: boolean;
   place(pose: EmitterActorPose): void;
+  moveTo(location: SourcePosition): void;
   start(): void;
   stop(): void;
   advance(elapsedSeconds: number): void;
+  draw(): void;
   compileMaterials(): Promise<void>;
   setPins(pins: EmitterActorPlaybackPins): void;
   applyNative(call: unknown): EmitterNativeOutcome;
@@ -58,8 +60,6 @@ export interface EmitterActorPlayback {
   dispose(): void;
 }
 
-const trailerAndAttachedActorVelocity = { x: 0, y: 0, z: 0 } as const;
-const actorPoseAtOrigin: OwnerPose = { location: { x: 0, y: 0, z: 0 }, rotation: IDENTITY_ROTATOR, velocity: trailerAndAttachedActorVelocity };
 const unpinned: EmitterActorPlaybackPins = { pinnedFrame: null, colourOverride: null };
 
 function requirePlayback(condition: unknown, message: string): asserts condition {
@@ -103,7 +103,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     for (const component of components) for (const material of component.materials) material.setFog(fog);
   }) ?? null;
   const clock = createPresentationClock();
-  let actorPose = actorPoseAtOrigin;
+  const actorPose = createEmitterActorLivePose();
   const scheduler = createEffectScheduler({ clock, sessionSeed: settings.sessionSeed, sampleOwner: () => actorPose });
   let effect: ScheduledEffect | null = null, pins = unpinned, disposed = false;
   let simulatedSeconds = 0, simulationSteps = 0, peakLiveParticles = 0;
@@ -117,7 +117,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     placeActorLocationFrame(frames, actorPose.location);
     components.forEach((component, index) => {
       const emitter = live?.actor.emitters[index];
-      if (emitter) component.render(emitter, { levelSeconds: clock.levelSeconds, actorRotation: live!.actor.actorRotation(actorPose.rotation), ...pins });
+      if (emitter) component.render(emitter, { levelSeconds: clock.levelSeconds, actorRotation: actorPose.rotation, ...pins });
       else for (const mesh of component.meshes) uploadParticleInstances(mesh, 0);
     });
     const total = liveByEmitter().reduce((sum, count) => sum + count, 0);
@@ -127,7 +127,8 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
   const playback: EmitterActorPlayback = {
     root, components,
     get playing() { return effect !== null && !effect.actor.destroyed; },
-    place(pose) { actorPose = { location: pose.location, rotation: pose.rotation, velocity: trailerAndAttachedActorVelocity }; },
+    place(pose) { placeEmitterActor(actorPose, pose.location, pose.rotation); },
+    moveTo(location) { moveEmitterActor(actorPose, location); },
     start() {
       requirePlayback(!disposed, "the playback is disposed.");
       clock.seek(0);
@@ -142,8 +143,8 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
       clock.advance(elapsedSeconds);
       const steps = scheduler.advanceFrame();
       simulationSteps += steps; simulatedSeconds += steps * scheduler.stepSeconds;
-      renderEffect();
     },
+    draw() { if (!disposed) renderEffect(); },
     async compileMaterials() {
       requirePlayback(!disposed, "the playback is disposed.");
       for (const component of components) await component.compileMaterials();

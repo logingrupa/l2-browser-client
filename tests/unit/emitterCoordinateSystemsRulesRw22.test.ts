@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
+import { createEmitterActorLivePose, placeEmitterActor } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { COORDINATE_SYSTEM, PARTICLE_CONSTANTS } from "../../src/effects/particles/sim/emitterConstants";
 import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { rotateByAxes } from "../../src/effects/particles/sim/particleRotation";
@@ -86,10 +87,11 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
   it("turns a Spray birth by A.Rotation, the placement rotation plus the bRotEmitter units, and keeps OldLocation local and the revolution centre unturned", () => {
     const actor = stillSpriteActor(COORDINATE_SYSTEM.spray, { bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } },
       { RevolutionCenterOffsetRange: { X: { Min: 4, Max: 4 }, Y: zeroRange, Z: zeroRange } });
-    const emitter = actor.emitters[0]!;
-    actor.step(stepSeconds, movedPose);
+    const emitter = actor.emitters[0]!, actorPose = createEmitterActorLivePose();
+    placeEmitterActor(actorPose, movedPose.location, movedPose.rotation);
+    actor.step(stepSeconds, actorPose);
     const actorRotation = { pitch: 0, yaw: movedPose.rotation.yaw + Math.trunc(Math.fround(16384 * Math.fround(stepSeconds))), roll: 0 };
-    expect(actor.actorRotation(movedPose.rotation)).toEqual(actorRotation);
+    expect(actorPose.rotation).toEqual(actorRotation);
     const slot = emitter.liveSlots()[0]!;
     expectVectorClose(readSlotVector(emitter.columns.location, slot), addVectors(float32Vector(rotateByAxes(startLocationOffset, rotatorAxes(actorRotation))), movedPose.location));
     expect(readSlotVector(emitter.columns.oldLocation, slot)).toEqual(startLocationOffset);
@@ -108,10 +110,10 @@ describe("A.Rotation of a bRotEmitter actor against the RW-22 replays (AEmitter:
     expect(iceBoltCastSetup.rotEmitter3f4).toBe(1);
     const [pitch, yaw, roll] = iceBoltCastSetup.rotPerSecond3f8;
     const actor = stillSpriteActor(COORDINATE_SYSTEM.relative, { bRotEmitter: true, RotPerSecond: { Pitch: pitch, Yaw: yaw, Roll: roll }, SpeedRate: iceBoltCastSetup.speedRate3f0 });
-    const actorYaws: number[] = [];
+    const actorYaws: number[] = [], actorPose = createEmitterActorLivePose();
     for (const row of replay.rows) {
-      actor.step(row.dt, STATIONARY_OWNER);
-      actorYaws.push(actor.actorRotation(STATIONARY_OWNER.rotation).yaw);
+      actor.step(row.dt, actorPose);
+      actorYaws.push(actorPose.rotation.yaw);
     }
     expect(actorYaws).toEqual(replay.rows.map(row => row.actorAtUpdate.rotation[1]));
     expect(replay.rows.every(row => row.actorAtUpdate.rotation[0] === 0 && row.actorAtUpdate.rotation[2] === 0)).toBe(true);

@@ -67,6 +67,7 @@ export function presentedPowerStrike(manifest: EffectManifest = enrolledPowerStr
   rig.scaling.setAll(2);
   hand.parent = rig;
   hand.position.set(.5, 1, 0);
+  let casterDraws = 0, casterDrawn = true;
   const cylinders = new Map<string, MovementSourceCylinder>([
     ["local-player", { location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 9, yawUnits: 0 }],
     ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius, yawUnits: 0 }],
@@ -76,14 +77,20 @@ export function presentedPowerStrike(manifest: EffectManifest = enrolledPowerStr
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:3:level:1:raw-source-dispatch", manifestSha256: servedPowerStrikeManifestSha256,
       manifest: `/l2/effects/${servedPowerStrikeManifestSha256}/manifest.json` }]),
     dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null, originZ: null }),
-      rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed() } } : null } });
+      rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed(), ownerDrawCount: () => casterDraws } } : null } });
   presentationReleases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition, event: SkillCastEvent = powerStrikeCast) => presentation.observeStage({ event, transition });
-  const advanceFrames = (frames: number) => { for (let frame = 0; frame < frames; frame += 1) presentation.advance(sixtyHertzFrameSeconds); };
+  const advanceFrames = (frames: number) => {
+    for (let frame = 0; frame < frames; frame += 1) {
+      if (casterDrawn) casterDraws += 1;
+      presentation.advance(sixtyHertzFrameSeconds);
+    }
+  };
+  const casterLeavesView = () => { casterDrawn = false; };
   const actorRoot = (actorObject: string) => scene.transformNodes.find(node => skillEffectActorRootOf(node) === actorObject && !node.isDisposed()) ?? null;
   const lastCast = () => presentation.effectsInspection().lastCast!;
   const actorOf = (actorObject: string) => lastCast().actors.find(actor => actor.actorObject === actorObject)!;
-  return { scene, rig, hand, presentation, runtimeRelease, stage, advanceFrames, actorRoot, lastCast, actorOf, packetsKeepingTheRunningCast };
+  return { scene, rig, hand, presentation, runtimeRelease, stage, advanceFrames, casterLeavesView, actorRoot, lastCast, actorOf, packetsKeepingTheRunningCast };
 }
 
 export function flushLoads(): Promise<void> {

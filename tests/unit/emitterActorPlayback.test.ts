@@ -131,7 +131,7 @@ describe("emitter actor playback late attach", () => {
   it("draws a cold-loaded playback from where it attaches with one capped frame advance and names the cold load latency and the late attach", async () => {
     const { playback, scheduler } = await loadedPlayback();
     const actor = spawnSkillDispatchEffectActor({ actorObject: spriteFixture.actor.object, stage: "init", spawnLocation: { x: 0, y: 0, z: 0 }, spawnRotation: null,
-      attachment: null, placedPose: sourcePlacementPose({ x: 0, y: 0, z: 0 }, { pitch: 0, yaw: 0, roll: 0 }), trailPose: null, lifeSpan: null, adjustLife: null, elapsedSeconds: .25, gaps: [] });
+      attachment: null, placedPose: sourcePlacementPose({ x: 0, y: 0, z: 0 }, { pitch: 0, yaw: 0, roll: 0 }), trail: null, lifeSpan: null, adjustLife: null, elapsedSeconds: .25, gaps: [] });
     actor.awaitPlayback(Promise.resolve(playback));
     for (let frame = 0; frame < 4; frame += 1) actor.update(.1);
     await Promise.resolve();
