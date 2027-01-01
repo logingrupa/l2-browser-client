@@ -14,7 +14,7 @@ describe("MagicSkillUse NActionStop decided at packet receipt (RW12-1)", () => {
     expect(packetNativeActionStopAtReceipt({ ...iceBoltPacket, hitTimeMilliseconds: -1 }, () => null)).toEqual({ stops: false, gap: null });
   });
 
-  it("leaves the decision to the selection reads while the skillgrp cast columns are still loading", () => {
-    expect(packetNativeActionStopAtReceipt(iceBoltPacket, () => null)).toBeNull();
+  it("refuses a packet that arrives before the skillgrp cast columns loaded, which the runtime loads before it reads any packet", () => {
+    expect(() => packetNativeActionStopAtReceipt(iceBoltPacket, () => null)).toThrow("arrived before the skillgrp cast columns loaded");
   });
 });

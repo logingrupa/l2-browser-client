@@ -242,7 +242,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       casterRightHandBone: rightHandBoneAnchor.binding ? { entityId: localPlayerId, boneName: rightHandBoneAnchor.binding.boneName } : null,
       pawnCylinder: entityId => movement.sourceCylinder(entityId),
       pawnSkeletalOwner: entityId => entityId === localPlayerId ? localPlayerSkeletalOwner : unboundNativePawnSkeletalOwner,
-      packetKeepsRunningCast: event => packetNativeActionStopAtReceipt(event, skillCastTables.loadedMagicTypeOfSkill)?.stops === false,
+      packetKeepsRunningCast: event => (event.casterId === localPlayerId && localPlayerAnimation.locomotion.isDead())
+        || !packetNativeActionStopAtReceipt(event, skillCastTables.loadedMagicTypeOfSkill).stops,
       specialAttackClip: specialAttackPreview.clip, signal, validateLifetime, addRelease });
     const { skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, animation: skillCastAnimation, presentation: skillCast,

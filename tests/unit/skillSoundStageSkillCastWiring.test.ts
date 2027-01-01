@@ -35,7 +35,7 @@ describe("skill sound stages", () => {
     const wiring = wireSkillCast({ adapter, casterId: localPlayerId, animation,
       presentation: { prepare: vi.fn(), present: vi.fn(() => new Promise<never>(() => undefined)), observeStage: vi.fn(), advance: vi.fn(),
         initEffectActorFollower: () => () => spawnedInitEffectActorAtCaster, effectDispatchPath: () => legacyDispatchPath,
-        effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }) },
+        effectsInspection: () => ({ casts: 0, liveActors: 0, supersededCastsAwaitingTheirEnd: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }) },
       presentationFailure: null,
       sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
         loadRowBundle: () => Promise.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null }), mixer,

@@ -285,10 +285,10 @@ describe("skill cast dispatch effects", () => {
     const newer = { ...powerStrikeCast };
     await presentation.present(newer);
     await flushLoads();
-    expect(presentation.effectsInspection().liveActors).toBe(1);
+    expect(presentation.effectsInspection()).toMatchObject({ liveActors: 1, supersededCastsAwaitingTheirEnd: 1 });
     stage({ kind: "ended", atSeconds: .5, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" }, powerStrikeCast);
     presentation.advance(1 / 60);
-    expect(presentation.effectsInspection().liveActors).toBe(0);
+    expect(presentation.effectsInspection()).toMatchObject({ liveActors: 0, supersededCastsAwaitingTheirEnd: 0 });
     await presentation.present(untargetedPowerStrikeCast);
     presentation.observeStage({ event: untargetedPowerStrikeCast, stagesUnavailable: "skill-cast-init-refused:untargeted" });
     await flushLoads();
@@ -302,7 +302,7 @@ describe("skill cast dispatch effects", () => {
     stage(initTransition, powerStrikeCast);
     await flushLoads();
     presentation.advance(1 / 60);
-    expect(presentation.effectsInspection()).toMatchObject({ casts: 2, liveActors: 0 });
+    expect(presentation.effectsInspection()).toMatchObject({ casts: 2, liveActors: 0, supersededCastsAwaitingTheirEnd: 0 });
   });
 
   it("leaves the running cast's presentation and effects alone for a packet that runs no NActionStop, and starts no dispatch for it (RW12-1)", async () => {

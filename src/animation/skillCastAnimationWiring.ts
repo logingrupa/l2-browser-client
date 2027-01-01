@@ -28,7 +28,7 @@ import {
 import {
   loadingSelectionDroppedAtMagicCancelGap, loadingSelectionDroppedAtNativeActionStopGap, skillCastCasterDeadRefusal, skillCastStopGaps,
 } from "./skillCastNativeActionStopGaps";
-import { packetNativeActionStopAtReceipt, packetNativeActionStopOf, type SkillCastPacketNativeActionStop } from "./skillCastPacketNativeActionStop";
+import { packetNativeActionStopAtReceipt, type SkillCastPacketNativeActionStop } from "./skillCastPacketNativeActionStop";
 import { startSkillCastStages, type SkillCastStageRunner, type SkillCastStageTransition, type SkillCastStopReason } from "./skillCastStageRunner";
 
 export interface SkillCastAnimationContext {
@@ -72,7 +72,7 @@ type SkillCastInit =
 type ReadySkillCastInit = Extract<SkillCastInit, { status: "ready" }>;
 
 type SkillCastSelectionRead = { readonly token: string | null; readonly selection: SkillAnimationSelection; readonly init: SkillCastInit;
-  readonly magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[]; readonly packetNativeActionStop: SkillCastPacketNativeActionStop };
+  readonly magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[] };
 
 type SkillCastSelectionOutcome =
   | { readonly status: "read"; readonly read: SkillCastSelectionRead }
@@ -132,7 +132,7 @@ function playRequestOfSlice(schedule: SkillCastSchedule, sliceIndex: number): Ac
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
   const supersedingGaps: string[] = [];
   let casts = 0, played = 0, droppedSelections = 0, released = false, active: ActiveSkillCast | null = null, clockStop: SkillCastClockStop | null = null;
-  let pendingSelections: SkillCastEvent[] = [], castSpeedRate: number | null = null, packetsInArrivalOrder: Promise<void> = Promise.resolve();
+  let pendingSelections: SkillCastEvent[] = [], castSpeedRate: number | null = null;
   const stageListeners = new Set<(notice: SkillCastStageNotice) => void>();
   const removeNativeActionHolder = context.casterEquipmentApply.addNativeActionHolder(() =>
     pendingSelections.length > 0 || (active !== null && !active.runner.ended));
@@ -147,13 +147,13 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const [castStyle, hitOffsetAgent, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
       context.tables.hitOffsetAgentOfSkill(event.skillId, event.level), context.tables.animationTokenOfSkill(event.skillId, event.level),
       resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem, "player")]);
-    const init = castInitOf(event, castStyle, hitOffsetAgent, castSpeedRateAtCast), packetNativeActionStop = packetNativeActionStopOf(event, castStyle);
-    if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, init, magicStopWaitRequestClips: [], packetNativeActionStop };
+    const init = castInitOf(event, castStyle, hitOffsetAgent, castSpeedRateAtCast);
+    if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, init, magicStopWaitRequestClips: [] };
     const loadedFamilies = casterFamilies();
     if (typeof loadedFamilies === "string") {
-      return { token: token.token, selection: { status: "gap", reason: loadedFamilies }, init, magicStopWaitRequestClips: [], packetNativeActionStop };
+      return { token: token.token, selection: { status: "gap", reason: loadedFamilies }, init, magicStopWaitRequestClips: [] };
     }
-    return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies), init, packetNativeActionStop,
+    return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies), init,
       magicStopWaitRequestClips: weaponType.status === "resolved" ? magicStopWaitRequestClipsOf(weaponType.weaponType, loadedFamilies) : [] };
   };
   const scheduleOf = (event: SkillCastEvent, selection: SelectedSkillAnimation, init: ReadySkillCastInit): SkillCastScheduleRead => {
@@ -222,6 +222,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   const applyPacketNativeActionStop = ({ stops, gap }: SkillCastPacketNativeActionStop) => {
     if (gap !== null && !supersedingGaps.includes(gap)) supersedingGaps.push(gap);
     if (!stops) return;
+    context.casterEquipmentApply.primeActionEnd();
     context.casterStopMove();
     context.casterMeleeAttack.stopNativeAction();
     stopActiveCast("native-action-stop");
@@ -235,33 +236,30 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
       announce({ event, stagesUnavailable: skillCastCasterDeadRefusal });
       return;
     }
-    const stopAtReceipt = packetNativeActionStopAtReceipt(event, context.tables.loadedMagicTypeOfSkill);
-    if (stopAtReceipt !== null) applyPacketNativeActionStop(stopAtReceipt);
+    const packetStop = packetNativeActionStopAtReceipt(event, context.tables.loadedMagicTypeOfSkill);
+    applyPacketNativeActionStop(packetStop);
     const skill = `${event.skillId}:${event.level}`, droppedSelectionsAtPacket = droppedSelections;
-    const droppedOrReleased = () => released || droppedSelections !== droppedSelectionsAtPacket;
-    if (event.hitTimeMilliseconds >= 0) context.casterEquipmentApply.primeActionEnd();
-    pendingSelections.push(event);
+    const dropped = () => released || (packetStop.stops && droppedSelections !== droppedSelectionsAtPacket);
+    if (packetStop.stops) pendingSelections.push(event);
     latest = { skill, token: null, selection: null };
     latestSchedule = null;
-    const selection = selectionOf(event, castSpeedRate).then((read): SkillCastSelectionOutcome => ({ status: "read", read }),
-      (failure: unknown): SkillCastSelectionOutcome => ({ status: "failed", reason: `skill-anim-read-failed:${failureText(failure)}` }));
-    const processed = packetsInArrivalOrder.then(() => selection).then(outcomeOfSelection => {
-      if (droppedOrReleased()) return;
-      pendingSelections.splice(pendingSelections.indexOf(event), 1);
+    const endWithoutCast = (reason: string) => {
+      if (packetStop.stops) context.clips.releaseChannelZeroToMovementUpdate(context.casterId);
+      announce({ event, stagesUnavailable: reason });
+    };
+    void selectionOf(event, castSpeedRate).then((read): SkillCastSelectionOutcome => ({ status: "read", read }),
+      (failure: unknown): SkillCastSelectionOutcome => ({ status: "failed", reason: `skill-anim-read-failed:${failureText(failure)}` })).then(outcomeOfSelection => {
+      if (dropped()) return;
+      if (packetStop.stops) pendingSelections.splice(pendingSelections.indexOf(event), 1);
       if (outcomeOfSelection.status === "failed") {
         latest = { skill, token: null, selection: { status: "gap", reason: outcomeOfSelection.reason } };
-        announce({ event, stagesUnavailable: outcomeOfSelection.reason });
+        endWithoutCast(outcomeOfSelection.reason);
         return;
       }
-      const { read } = outcomeOfSelection, packetStop = stopAtReceipt ?? read.packetNativeActionStop;
-      if (stopAtReceipt === null) applyPacketNativeActionStop(packetStop);
-      const outcome = outcomeOf(event, read);
+      const { read } = outcomeOfSelection, outcome = outcomeOf(event, read);
       latest = { skill, token: read.token, selection: read.selection };
-      if (outcome.status === "started") return;
-      if (packetStop.stops) context.clips.releaseChannelZeroToMovementUpdate(context.casterId);
-      announce({ event, stagesUnavailable: outcome.reason });
+      if (outcome.status !== "started") endWithoutCast(outcome.reason);
     });
-    packetsInArrivalOrder = processed.catch((failure: unknown) => { queueMicrotask(() => { throw failure; }); });
   };
   return {
     inspection: () => ({ casts, played, ...latest, schedule: latestSchedule, castSpeedRate, supersedingGaps: [...supersedingGaps] }),

@@ -12,13 +12,14 @@ export interface SkillCastPacketNativeActionStop {
 
 export type LoadedMagicTypeOfSkill = (skillId: number, level: number) => SkillMagicTypeRead | null;
 
-export function packetNativeActionStopOf(packet: SkillCastPacket, castStyle: SkillMagicTypeRead): SkillCastPacketNativeActionStop {
+function packetNativeActionStopOf(packet: SkillCastPacket, castStyle: SkillMagicTypeRead): SkillCastPacketNativeActionStop {
   if (packet.hitTimeMilliseconds < 0 || castStyle.status === "unresolved") return { stops: false, gap: null };
   return castStyle.magicType === castStyleWithoutMagicInfo ? { stops: false, gap: supersedingTypeZeroTransientCaseUnportedGap } : { stops: true, gap: null };
 }
 
-export function packetNativeActionStopAtReceipt(packet: SkillCastPacket, loadedMagicTypeOfSkill: LoadedMagicTypeOfSkill): SkillCastPacketNativeActionStop | null {
+export function packetNativeActionStopAtReceipt(packet: SkillCastPacket, loadedMagicTypeOfSkill: LoadedMagicTypeOfSkill): SkillCastPacketNativeActionStop {
   if (packet.hitTimeMilliseconds < 0) return { stops: false, gap: null };
   const castStyle = loadedMagicTypeOfSkill(packet.skillId, packet.level);
-  return castStyle === null ? null : packetNativeActionStopOf(packet, castStyle);
+  if (castStyle === null) throw new Error(`MagicSkillUse ${packet.skillId}:${packet.level} arrived before the skillgrp cast columns loaded.`);
+  return packetNativeActionStopOf(packet, castStyle);
 }

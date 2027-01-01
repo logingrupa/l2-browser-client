@@ -56,6 +56,7 @@ export interface SkillEffectBundlePreloadFailure {
 export interface SkillCastEffectsInspection {
   readonly casts: number;
   readonly liveActors: number;
+  readonly supersededCastsAwaitingTheirEnd: number;
   readonly preparedActorPlaybacks: readonly string[];
   readonly playbackPreparationFailures: readonly SkillEffectPlaybackPreparationFailure[];
   readonly bundlePreloadFailures: readonly SkillEffectBundlePreloadFailure[];
@@ -93,7 +94,7 @@ type ActorEmitterFeatureRead =
 
 const skillEffectPlacementUnresolvedReason = "skill-effect-placement-unresolved";
 const skillCastSupersededReason = "skill-cast-superseded";
-export const skillCastPacketKeepsRunningCastReason = "skill-cast-packet-keeps-running-cast:no-NActionStop-type-0-negative-hit-time-or-no-row:RW-12.1";
+export const skillCastPacketKeepsRunningCastReason = "skill-cast-packet-keeps-running-cast:no-NActionStop-dead-caster-type-0-negative-hit-time-or-no-row:RW-12.1";
 const dispatchActorEmittersUnportedReason = "skill-effect-dispatch-actor-emitters-unported";
 const initEffectActorPresentationAbsentReason = "skill-effect-init-actor-presentation-absent";
 
@@ -326,6 +327,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     },
     effectDispatchPath: skill => skillEffectDispatchPathOf(castSkillIndex, skill),
     effectsInspection: () => ({ casts: dispatchCasts, liveActors: [...liveActors].filter(actor => actor.alive).length,
+      supersededCastsAwaitingTheirEnd: presentationsAwaitingTheirEnd.size,
       preparedActorPlaybacks: preparedPlaybacks.preparedActorObjects(), playbackPreparationFailures: preparedPlaybacks.preparationFailures(),
       bundlePreloadFailures: [...bundlePreloadFailures.values()], lastCast: latestDispatch?.inspection() ?? null }),
     advance(elapsedSeconds) {

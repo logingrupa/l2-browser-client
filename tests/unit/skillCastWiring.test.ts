@@ -34,7 +34,7 @@ function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWi
   betweenAnimationAndCastWiring(emit);
   const wiring = wireSkillCast({ adapter, casterId: "local-player", animation,
     presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => pendingSkillEffectActorSpawn, effectDispatchPath,
-      effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }),
+      effectsInspection: () => ({ casts: 0, liveActors: 0, supersededCastsAwaitingTheirEnd: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }),
       advance } : null,
     presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
