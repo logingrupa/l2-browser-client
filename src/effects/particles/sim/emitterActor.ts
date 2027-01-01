@@ -52,12 +52,14 @@ function requireEmitterOrder(actor: EmitterActorRecord, emitters: readonly Parti
   }
 }
 
-function listUnresolvedFields(actor: EmitterActorRecord): string[] {
+function listUnresolvedFields(actor: EmitterActorRecord, emitters: readonly ParticleEmitterRecord[]): string[] {
   const unresolved: string[] = [];
+  const drawsMeshParticles = emitters.some(emitter => emitter.emitterClass === "Engine.MeshEmitter");
   if (actor.AutoReplay) unresolved.push("AutoReplay");
   if (actor.VisibleLimit.max > 0) unresolved.push("VisibleLimit");
   if (actor.DrawScale3D.x !== 1 || actor.DrawScale3D.y !== 1 || actor.DrawScale3D.z !== 1) unresolved.push("DrawScale3D");
   if (actor.bRotEmitter) unresolved.push("bRotEmitter=per-fixed-step");
+  if (drawsMeshParticles && (actor.PrePivot.x !== 0 || actor.PrePivot.y !== 0 || actor.PrePivot.z !== 0)) unresolved.push("PrePivot");
   return unresolved;
 }
 
@@ -85,7 +87,7 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
     globalOffset = drawRangeVector(actorStream, actor.GlobalOffsetRange);
     resetTimerSeconds = drawRange(actorStream, actor.TimeTillResetRange);
   };
-  const unresolvedFields = listUnresolvedFields(actor);
+  const unresolvedFields = listUnresolvedFields(actor, input.emitters);
   return {
     get record() { return actor; },
     emitters,

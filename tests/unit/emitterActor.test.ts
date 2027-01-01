@@ -11,6 +11,7 @@ import { PARTICLE_FIXTURE_FOLDER, STATIONARY_OWNER, particleTraceRows, readSynth
 
 const stepSeconds = PARTICLE_CONSTANTS.simulationStepSeconds.runtimeDefault;
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
+const meshFixture = readSyntheticParticleFixture("synthetic-mesh");
 const plainEmitterOverrides = {
   StartVelocityRange: { X: { Min: 0, Max: 0 }, Y: { Min: 0, Max: 0 }, Z: { Min: 0, Max: 0 } },
   Acceleration: { X: 0, Y: 0, Z: 0 }, StartLocationShape: 0, GetVelocityDirectionFrom: 0,
@@ -107,9 +108,18 @@ describe("Emitter actor rules", () => {
     expect(lastSpawn.y).toBeCloseTo(10, 2);
   });
 
-  it("lists unresolved actor fields and refuses emitters out of order", () => {
+  it("lists unresolved actor fields, a nonzero PrePivot only for an actor that draws mesh particles (q1 Mesh 0x105e7300 Translation(-PrePivot), unapplied), and refuses emitters out of order", () => {
     expect(spriteActor({ AutoReplay: true, DrawScale3D: { X: 2, Y: 1, Z: 1 } }).unresolvedFields).toEqual(["AutoReplay", "DrawScale3D"]);
     expect(spriteActor({ bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } }).unresolvedFields).toEqual(["bRotEmitter=per-fixed-step"]);
+    const arbitraryPrePivot = { PrePivot: { X: 0, Y: 3, Z: -7 } };
+    const meshActor = (actorOverrides: Record<string, unknown>) => createEmitterActorSimulation({
+      actor: parseEmitterActorRecord(withOverrides(meshFixture.actor, actorOverrides)), emitters: meshFixture.components.map(component => parseEmitterRecord(component)),
+      sessionSeed: 1, effectSerial: 0,
+    });
+    expect(meshActor(arbitraryPrePivot).unresolvedFields).toEqual(["PrePivot"]);
+    expect(meshActor({}).record.provenanceByField.PrePivot).toBe("ue-zero");
+    expect(meshActor({}).unresolvedFields).toEqual([]);
+    expect(spriteActor(arbitraryPrePivot).unresolvedFields).toEqual([]);
     expect(() => createEmitterActorSimulation({
       actor: parseEmitterActorRecord(withOverrides(spriteFixture.actor, { Emitters: [{ symbol: "SpriteEmitter7" }] })),
       emitters: [parseEmitterRecord(spriteFixture.components[0]!)], sessionSeed: 1, effectSerial: 0,

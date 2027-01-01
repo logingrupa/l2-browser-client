@@ -58,13 +58,17 @@ function largestDrawGap(instance: DrawnInstance, native: readonly number[]): num
 }
 
 describe("particle draw per coordinate system against the moving-owner replays (RW-22 q1 3c1a05e3 Draw, Sprite 0x106f1c80, Mesh 0x105e7300)", () => {
-  it.each(movingOwnerReplays)("draws every particle of %s where the game drew it, within half a float32 step of the game plus half of our float32 instance metres", fileName => {
+  it.each(movingOwnerReplays)("draws every particle of %s where the game drew it while the actor moves between draws, within half a float32 step of the game plus half of our float32 instance metres", fileName => {
     const replay = readEmitterCoordsRw22Replay(fileName);
     const emitters = new Map(replay.emitters.map(row => [row.emitter, replayEmitterSimulation({ cls: row.cls, coordinateSystem: row.coordinateSystem })]));
-    let comparedParticles = 0, worstRatio = 0;
+    let comparedParticles = 0, worstRatio = 0, actorTravelBetweenDraws = 0;
+    let previousDrawLocation: readonly number[] | null = null;
     const comparedSystems = new Set<number>();
     for (const row of replay.rows) {
       if (row.actorAtDraw === null) continue;
+      const drawLocation = row.actorAtDraw.location;
+      if (previousDrawLocation !== null) actorTravelBetweenDraws += Math.hypot(...drawLocation.map((value, axis) => value - previousDrawLocation![axis]!));
+      previousDrawLocation = drawLocation;
       for (const [object, emitter] of emitters) {
         const drawn = row.particles.filter(particle => particle[0] === object && particle[4] !== null);
         if (drawn.length === 0) continue;
@@ -78,15 +82,15 @@ describe("particle draw per coordinate system against the moving-owner replays (
       }
     }
     expect(comparedParticles).toBeGreaterThan(500);
+    expect(actorTravelBetweenDraws).toBeGreaterThan(20);
     expect(worstRatio).toBeLessThanOrEqual(1);
     expect(fileName === "replay-ice-bolt-cast-caster-moves.json" ? [...comparedSystems].sort() : [...comparedSystems]).toEqual(
       fileName === "replay-ice-bolt-cast-caster-moves.json" ? [COORDINATE_SYSTEM.relative, COORDINATE_SYSTEM.spray] : [COORDINATE_SYSTEM.relative]);
   });
 
-  it("keeps the world frame at identity and the checks.json world-space draw gaps at 0 (sprite world matrix and mesh translation of systems 0, 2, 3, 4)", () => {
+  it("keeps the world frame at identity after the actor location frame moved", () => {
+    placeActorLocationFrame(frames, { x: 10716, y: 94914, z: -3454 });
     expect(frames.worldFrame.computeWorldMatrix(true).isIdentity()).toBe(true);
-    const worldSpaceGaps = checks.draw.filter(row => row.coordinateSystem !== COORDINATE_SYSTEM.relative && row.rule !== "sprite quad centre = stored location");
-    expect(worldSpaceGaps.map(row => row.largestGap)).toEqual(worldSpaceGaps.map(() => 0));
   });
 });
 

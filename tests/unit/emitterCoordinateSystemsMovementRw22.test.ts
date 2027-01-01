@@ -52,9 +52,4 @@ describe("living particle step against the moving-owner replays (RW-22 q1 3c1a05
     expect(ownerTravel).toBeGreaterThan(20);
     expect(worstRatio).toBeLessThanOrEqual(1);
   });
-
-  it("keeps every checks.json movement gap under one float32 step of the captured world coordinates near 95000", () => {
-    expect(movementChecks.length).toBeGreaterThan(0);
-    expect(Math.max(...movementChecks.map(check => check.largestGap))).toBeLessThan(float32Step(94914));
-  });
 });

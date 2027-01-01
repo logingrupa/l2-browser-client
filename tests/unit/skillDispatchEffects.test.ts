@@ -4,7 +4,7 @@ import type { SkillCastStageTransition } from "../../src/animation/skillCastStag
 import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
 import { skillEffectActorAnimByOwnerUnportedGap } from "../../src/effects/skillDispatchEffectCast";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
-import { stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
+import { renderedStubPresentations, stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
 import {
   actorLocationFrameOf, enrolledPowerStrikeManifest, flushLoads, handWorldPosition, initActorObject, pc5InitCallWords, presentedPowerStrike, releasePresentedPowerStrikes, servedMusverenCollisionRadius,
   servedPowerStrikeManifest, shotActorObject, sixtyHertzFrameSeconds, skillEffectActorRootOf, withDispatchObservations, withInitPlacement,
@@ -83,12 +83,13 @@ describe("skill cast dispatch effects", () => {
     expect(presentation.effectsInspection().liveActors).toBe(0);
   });
 
-  it("places p_u004_a at target - forward * R / 2 with the caster-to-target rotation for the served Musveren radius, unattached", async () => {
-    const { presentation, stage, actorRoot, actorOf } = presentedPowerStrike();
+  it("places p_u004_a at target - forward * R / 2 with the caster-to-target rotation for the served Musveren radius, unattached, and draws its emitters with that rotation", async () => {
+    const { presentation, stage, actorRoot, actorOf, advanceFrames } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
     stage(initTransition);
     stage(shotTransition);
     await flushLoads();
+    advanceFrames(1);
     expect(servedMusverenCollisionRadius).toBe(18);
     const shot = actorOf(shotActorObject);
     expect(shot).toMatchObject({ stage: "shot", attachBone: null, lifeSpan: null, spawnRotation: { pitch: 0, yaw: 16383, roll: 0 } });
@@ -97,6 +98,9 @@ describe("skill cast dispatch effects", () => {
     const root = actorRoot(shotActorObject)!, worldLocation = sourcePositionToWorld({ x: shot.spawnLocation[0], y: 91, z: 0 } satisfies SourcePosition);
     expect(actorLocationFrameOf(root).position.subtract(new Vector3(worldLocation.x, worldLocation.y, worldLocation.z)).length()).toBeLessThan(1e-9);
     expect(root.computeWorldMatrix(true).isIdentity()).toBe(true);
+    const shotRenders = renderedStubPresentations.filter(render => render.componentObject.startsWith(`${shotActorObject}.`));
+    expect(new Set(shotRenders.map(render => render.componentObject))).toEqual(new Set(["SpriteEmitter9", "MeshEmitter15", "MeshEmitter16"].map(symbol => `${shotActorObject}.${symbol}`)));
+    expect(shotRenders.map(render => render.presentation.actorRotation)).toEqual(shotRenders.map(() => shot.spawnRotation));
   });
 
   it("enrolls the init actor in the caster EffectActor references by the pc5 words 13 and 14, names the assumed vfunc+0x2b0 term and the stages whose words are unpublished", async () => {
