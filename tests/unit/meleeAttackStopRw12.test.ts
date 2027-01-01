@@ -80,7 +80,7 @@ describe("AttackStop wait request at NActionStop (RW-12 q2)", () => {
     const pawn = pawnPlayingItsAttackClip(servedMFighterWeaponTypes.WT_HAND);
     followedServerInputs(pawn)({ type: "die", entityId: pawnId });
     expect(pawn.melee.inspection().attackStopWaitRequest).toEqual(waitRequestOf(pawn.attackClip, "DeathWaitAnimName[0]", "DeathWait_MFighter"));
-    const death = pawn.locomotion.tickStationary({ deltaSeconds: 0, yawRadians: 0, channel: { clip: pawn.attackClip, rate: 1, elapsedSeconds: 0,
+    const death = pawn.locomotion.tickStationary({ deltaSeconds: 0, yawRadians: 0, channel: { clip: pawn.attackClip, rate: 1,
       completed: false, isLoadedClip: () => true } });
     if (death.kind !== "play-once") throw new Error("The death transition did not play.");
     pawn.melee.noteChannelZeroClipStarted(death.clip);

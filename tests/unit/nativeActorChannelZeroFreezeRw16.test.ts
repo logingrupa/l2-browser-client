@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { NativeActor } from "../../src/assets/native/NativeActor";
 import { pawnSameAnimCheckSource } from "../../src/animation/pawnSameAnimCheck";
-import { nativeChannelRate, nativeClipStartOf, nativeClipStartSource } from "../../src/assets/package/nativeClipPlayback";
+import { nativeChannelRate, nativeClipStartOf, nativeClipStartSource } from "../../src/assets/package/nativeClipStart";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { nativeFixture, nativeFixtureClipTiming, wait } from "../fixtures/nativeActorModelFixture";
 
