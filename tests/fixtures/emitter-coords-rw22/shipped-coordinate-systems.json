@@ -1,0 +1,2436 @@
+{
+  "note": "Every emitter component in the shipped packages. An emitter without the property has the class default, which is 1 PTCS_Relative. That default was read live from the emitters that leave it out.",
+  "total": 3716,
+  "counts": [
+    {
+      "kind": "BeamEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent",
+      "stored": true,
+      "emitters": 7
+    },
+    {
+      "kind": "BeamEmitter",
+      "coordinateSystem": 1,
+      "name": "PTCS_Relative",
+      "stored": false,
+      "emitters": 22
+    },
+    {
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent",
+      "stored": true,
+      "emitters": 8
+    },
+    {
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray",
+      "stored": true,
+      "emitters": 20
+    },
+    {
+      "kind": "MeshEmitter",
+      "coordinateSystem": 1,
+      "name": "PTCS_Relative",
+      "stored": false,
+      "emitters": 1207
+    },
+    {
+      "kind": "RibbonEmitter",
+      "coordinateSystem": 1,
+      "name": "PTCS_Relative",
+      "stored": false,
+      "emitters": 1
+    },
+    {
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent",
+      "stored": true,
+      "emitters": 80
+    },
+    {
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray",
+      "stored": true,
+      "emitters": 278
+    },
+    {
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 1,
+      "name": "PTCS_Relative",
+      "stored": false,
+      "emitters": 2057
+    },
+    {
+      "kind": "VertMeshEmitter",
+      "coordinateSystem": 1,
+      "name": "PTCS_Relative",
+      "stored": false,
+      "emitters": 36
+    }
+  ],
+  "emittersWithAnotherSystem": [
+    {
+      "object": "lineageeffect.a_u000_a.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.a_u008_a.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.a_u008_a.SpriteEmitter3",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.Adena.MeshEmitter1",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.Adena.MeshEmitter2",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.bl_poison_cloud_ta.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.bl_poison_cloud_ta.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter23",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter32",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter48",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter50",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_b.SpriteEmitter53",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_b.SpriteEmitter54",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_b.SpriteEmitter55",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_b.SpriteEmitter56",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_c.SpriteEmitter24",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_c.SpriteEmitter25",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_d.SpriteEmitter57",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_d.SpriteEmitter58",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_e.SpriteEmitter66",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_e.SpriteEmitter67",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_f.SpriteEmitter8",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_f.SpriteEmitter9",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_g.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_g.SpriteEmitter7",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_h.SpriteEmitter18",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_h.SpriteEmitter19",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_h.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_h.SpriteEmitter21",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_ice_fairy_co.SpriteEmitter30",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_ice_fairy_co.SpriteEmitter46",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_self_blaster_a.SpriteEmitter26",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_self_blaster_b.SpriteEmitter14",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_self_blaster_c.SpriteEmitter36",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.bo_self_blaster_d.SpriteEmitter59",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_lava_golem.SpriteEmitter14",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_lava_golem.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_lava_golem.SpriteEmitter35",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_lava_golem.SpriteEmitter8",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u009_a.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u009_a.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u018_a.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u018_b.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u019_a.SpriteEmitter16",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u020_a.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u020_a.SpriteEmitter16",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u020_a.SpriteEmitter18",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u020_b.SpriteEmitter19",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u020_b.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u023_a.SpriteEmitter16",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u043_a.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u043_a.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u044_a.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u054_a.SpriteEmitter24",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u054_b.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u054_c.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u054_d.SpriteEmitter19",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u055_a.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u056_b.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u059_a.SpriteEmitter10",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u059_a.SpriteEmitter9",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u061_beam.BeamEmitter2",
+      "kind": "BeamEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u061_breath.SpriteEmitter44",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u061_bubble.SpriteEmitter43",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u061_cam.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u061_lastbreath.SpriteEmitter41",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u062_aura.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u062_aura.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u062_lhand.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u062_lhand.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u062_onaura.SpriteEmitter35",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u062_onaura.SpriteEmitter36",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u062_rhand.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u062_rhand.SpriteEmitter23",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u064_a.BeamEmitter4",
+      "kind": "BeamEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u064_a.MeshEmitter19",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u064_a.MeshEmitter31",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u064_a.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u064_cloud.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u064_cloud.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u064_cloud.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u067_hand.SpriteEmitter53",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u069_a.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u069_a.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u069_b.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u069_b.SpriteEmitter19",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u069_b.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u069_body.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u070_a.MeshEmitter4",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u070_a.MeshEmitter5",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u070_a.SpriteEmitter16",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u070_a.SpriteEmitter19",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u070_a.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u070_b.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u070_b.SpriteEmitter23",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u070_b.SpriteEmitter24",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u071_a.SpriteEmitter3",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u071_a.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u071_b.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u073_b.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u075_r.MeshEmitter1",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u075_w.SpriteEmitter3",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u076_r.MeshEmitter0",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u076_r.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u076_w.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u082_core.BeamEmitter2",
+      "kind": "BeamEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u082_rainbow.SpriteEmitter35",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u082_rainbow.SpriteEmitter36",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u083_a.MeshEmitter10",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u083_a.MeshEmitter7",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u083_a.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u091_a.SpriteEmitter9",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u091_aura.SpriteEmitter4",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_a.SpriteEmitter24",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_a.SpriteEmitter27",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_b.SpriteEmitter10",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_b.SpriteEmitter7",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_c.SpriteEmitter106",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_c.SpriteEmitter109",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_d.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_d.SpriteEmitter23",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_e.SpriteEmitter36",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_e.SpriteEmitter39",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_f.SpriteEmitter40",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_f.SpriteEmitter43",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_g.SpriteEmitter28",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_g.SpriteEmitter31",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_h.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_h.SpriteEmitter12",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_i.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_i.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_j.SpriteEmitter32",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_j.SpriteEmitter35",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_k.SpriteEmitter16",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u092_k.SpriteEmitter19",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u300_heart_fl.SpriteEmitter9",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u503_a.MeshEmitter0",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u503_a.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u503_a.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u503_a.SpriteEmitter7",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u504_a.MeshEmitter8",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u504_a.SpriteEmitter26",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u504_a.SpriteEmitter27",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u504_rh.MeshEmitter2",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u504_rh.SpriteEmitter10",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u504_rh.SpriteEmitter12",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u504_rh.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u504_rh.SpriteEmitter21",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_0.MeshEmitter2",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_0.SpriteEmitter14",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_0.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_1.MeshEmitter1",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_1.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_2.MeshEmitter11",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_2.SpriteEmitter31",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_2.SpriteEmitter32",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_3.MeshEmitter0",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_3.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_firecracker_3.SpriteEmitter7",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_fireseed_0.SpriteEmitter4",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_fireseed_1.SpriteEmitter21",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_fireseed_2.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u519_fireseed_3.SpriteEmitter19",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u524_meteor.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u528_ta_bigsize_b.SpriteEmitter59",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u541_big_ta.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u541_cannon_bomb.SpriteEmitter29",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u541_cannon_fl.SpriteEmitter24",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u541_cannon_fl.SpriteEmitter26",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u541_cannon_fl.SpriteEmitter27",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u541_cannon_shot.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.e_u544_levelup_ca.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u802_refract.SpriteEmitter7",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.e_u805_mouth.SpriteEmitter11",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_aqua_swirl_ca.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_aqua_swirl_ca.SpriteEmitter14",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_aqua_swirl_ca.SpriteEmitter16",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_aqua_swirl_ca.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_aqua_swirl_ta.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.el_ice_bolt_ca.SpriteEmitter34",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_ice_bolt_ca.SpriteEmitter35",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_ice_bolt_ca.SpriteEmitter37",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_ice_bolt_ca.SpriteEmitter38",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.el_ice_bolt_ta.MeshEmitter6",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.el_ice_dagger_pr.SpriteEmitter4",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.el_ice_dagger_pr.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.el_ice_dagger_ta.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.el_prominence_fl.SpriteEmitter11",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.etc_strider_breath.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u003_b.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u005_a.SpriteEmitter34",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u005_a.SpriteEmitter35",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u005_a.SpriteEmitter37",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u005_a.SpriteEmitter38",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u005_b.MeshEmitter6",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u009_a.SpriteEmitter4",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u009_a.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u009_b.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u010_a.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u010_a.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u010_b.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u013_a.SpriteEmitter39",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u013_a.SpriteEmitter40",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u013_b.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u021_b.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u021_b.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u036_b.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u037_b.SpriteEmitter4",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u037_b.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u037_e.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u039_a.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u039_a.SpriteEmitter14",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u039_a.SpriteEmitter16",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u039_a.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u039_e.SpriteEmitter6",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.m_u800_a.SpriteEmitter14",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.m_u800_a.SpriteEmitter28",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_barrier_b.SpriteEmitter267",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_barrier_b.SpriteEmitter268",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_body_b.SpriteEmitter271",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_charge_a_ra.SpriteEmitter298",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_charge_b_ra.SpriteEmitter441",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_charge_c_ra.SpriteEmitter331",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_drop_d.MeshEmitter24",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_drop_e.MeshEmitter26",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_drop_f.MeshEmitter28",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_field_b_ca.SpriteEmitter271",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_clamp_cs.SpriteEmitter185",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_clamp_cs.SpriteEmitter186",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_clamp_cs.SpriteEmitter187",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter159",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter160",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter167",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter184",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_moving.SpriteEmitter42",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_moving.SpriteEmitter44",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_trance_a_co_a.MeshEmitter45",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_trance_a_co_a.SpriteEmitter276",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_trance_a_co_b.MeshEmitter45",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_trance_a_co_b.SpriteEmitter276",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_body.SpriteEmitter18",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_body.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_body.SpriteEmitter21",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_body.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter30",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter34",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter35",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter36",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter37",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter38",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter39",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter40",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter10",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter11",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter12",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter21",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter3",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter41",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter7",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter23",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter4",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter8",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter9",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_ta.SpriteEmitter24",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_debris.SpriteEmitter23",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_debris.SpriteEmitter24",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_debris.SpriteEmitter29",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_trample_ca.SpriteEmitter28",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mb_valakas_trample_ca.SpriteEmitter30",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mo_battle_roar_ca.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mo_reflect_damage_ca.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mo_reflect_damage_ta.MeshEmitter5",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mo_ultimate_defence_a_ca.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.mo_ultimate_defence_ca.SpriteEmitter0",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.mp_super_strike_a_co.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mp_super_strike_a_cs.SpriteEmitter7",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mu_lilim_drain_boss_ca.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mu_lilim_drain_boss_cs.SpriteEmitter23",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.mu_poison_earthquake_ta.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.mu_poison_earthquake_ta.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.mu_wyvern_breath_pt.SpriteEmitter19",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.mu_wyvern_breath_pt.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.oa_force_rage_fl.SpriteEmitter3",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.ph_dance_of_medusa_ta.MeshEmitter10",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.ra_ice_fairy_body.SpriteEmitter30",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.ra_ice_fairy_body.SpriteEmitter46",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.rm_self_blaster_body_a.SpriteEmitter26",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.rm_self_blaster_body_b.SpriteEmitter35",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.rm_self_blaster_body_c.SpriteEmitter14",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.rm_self_blaster_ca.SpriteEmitter36",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.rm_self_blaster_ra.SpriteEmitter59",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.s_u019_c.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.s_u020_c.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.s_u509_c.MeshEmitter10",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.s_u509_c.SpriteEmitter17",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.s_u513_b.SpriteEmitter21",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.s_u805_channeling.BeamEmitter3",
+      "kind": "BeamEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.s_u805_channeling_beam.BeamEmitter3",
+      "kind": "BeamEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.s_u806_channeling.BeamEmitter3",
+      "kind": "BeamEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.s_u806_channeling_beam.BeamEmitter3",
+      "kind": "BeamEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.sp_agility_ca.SpriteEmitter20",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.sp_agility_ca.SpriteEmitter22",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.sp_decay_ca.SpriteEmitter11",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.sp_decay_ca.SpriteEmitter9",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.sp_decay_ta.SpriteEmitter13",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.sp_decay_ta.SpriteEmitter14",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.sp_prophecy_of_fire_ca.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.sp_prophecy_of_fire_ca.SpriteEmitter23",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.su_acumen_ta.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.su_empower_ta.MeshEmitter2",
+      "kind": "MeshEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.su_empower_ta.SpriteEmitter15",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.su_empower_ta.SpriteEmitter3",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.su_empower_third_ca.SpriteEmitter5",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.su_empower_third_ta.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.su_focus_ta.SpriteEmitter1",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.su_guidance_ta.SpriteEmitter2",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_000_a.SpriteEmitter159",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_001_a.SpriteEmitter163",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_001_a.SpriteEmitter165",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_002_a.SpriteEmitter167",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_003_a.SpriteEmitter171",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_003_a.SpriteEmitter173",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_004_a.SpriteEmitter175",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_005_a.SpriteEmitter178",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_006_a.SpriteEmitter180",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_007_a.SpriteEmitter183",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_008_a.SpriteEmitter187",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_008_a.SpriteEmitter189",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_000_a.SpriteEmitter129",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_001_a.SpriteEmitter137",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_001_a.SpriteEmitter139",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_002_a.SpriteEmitter141",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_003_a.SpriteEmitter145",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_003_a.SpriteEmitter147",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_004_a.SpriteEmitter149",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_005_a.SpriteEmitter152",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_006_a.SpriteEmitter154",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_007_a.SpriteEmitter157",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_008_a.SpriteEmitter131",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_008_a.SpriteEmitter133",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_000_a.SpriteEmitter95",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_001_a.SpriteEmitter101",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_001_a.SpriteEmitter99",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_002_a.SpriteEmitter103",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_003_a.SpriteEmitter107",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_003_a.SpriteEmitter109",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_004_a.SpriteEmitter111",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_005_a.SpriteEmitter114",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_006_a.SpriteEmitter116",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_007_a.SpriteEmitter119",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_008_a.SpriteEmitter123",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_008_a.SpriteEmitter125",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_000_a.SpriteEmitter159",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_001_a.SpriteEmitter163",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_001_a.SpriteEmitter165",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_002_a.SpriteEmitter167",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_003_a.SpriteEmitter171",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_003_a.SpriteEmitter173",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_004_a.SpriteEmitter175",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_005_a.SpriteEmitter178",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_006_a.SpriteEmitter180",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_007_a.SpriteEmitter183",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_008_a.SpriteEmitter187",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_008_a.SpriteEmitter189",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_000_a.SpriteEmitter129",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_001_a.SpriteEmitter137",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_001_a.SpriteEmitter139",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_002_a.SpriteEmitter141",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_003_a.SpriteEmitter145",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_003_a.SpriteEmitter147",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_004_a.SpriteEmitter149",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_005_a.SpriteEmitter152",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_006_a.SpriteEmitter154",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_007_a.SpriteEmitter157",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_008_a.SpriteEmitter131",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_008_a.SpriteEmitter133",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_000_a.SpriteEmitter95",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_001_a.SpriteEmitter101",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_001_a.SpriteEmitter99",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_002_a.SpriteEmitter103",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_003_a.SpriteEmitter107",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_003_a.SpriteEmitter109",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_004_a.SpriteEmitter111",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_005_a.SpriteEmitter114",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_006_a.SpriteEmitter116",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_007_a.SpriteEmitter119",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_008_a.SpriteEmitter123",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_008_a.SpriteEmitter125",
+      "kind": "SpriteEmitter",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray"
+    }
+  ]
+}

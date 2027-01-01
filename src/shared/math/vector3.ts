@@ -58,6 +58,12 @@ export function float32VectorSizeSquared(vector: Vector3): number {
   return Math.fround(dotProduct(vector, vector));
 }
 
+export function float32SafeNormal(vector: Vector3, squareSumMinimum: number): Vector3 {
+  const squareSum = float32VectorSizeSquared(vector);
+  if (squareSum < squareSumMinimum) return { x: 0, y: 0, z: 0 };
+  return float32Scaled(vector, Math.fround(1 / Math.fround(Math.sqrt(squareSum))));
+}
+
 export function float32VectorSize(vector: Vector3): number {
   return Math.fround(Math.sqrt(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z));
 }

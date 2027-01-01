@@ -97,7 +97,7 @@ const emitterActorFields = {
   DrawScale3D: classDefaultField("vector"), VisibilityInterpRange: classDefaultField("float"), bSetSizeScale: classDefaultField("boolean"),
   Emitters: field("emitter-list"), AutoDestroy: field("boolean"), AutoReset: field("boolean"), AutoReplay: field("boolean"),
   GlobalOffsetRange: field("range-vector"), TimeTillResetRange: field("range"), bRotEmitter: field("boolean"), RotPerSecond: field("rotator"),
-  bStatic: field("boolean"), LifeSpan: field("float"), VisibleLimit: field("range"),
+  bStatic: field("boolean"), LifeSpan: field("float"), VisibleLimit: field("range"), PrePivot: field("vector"),
 } as const satisfies FieldTable;
 
 export const MAXIMUM_PARTICLES_PER_EMITTER = PARTICLE_CONSTANTS.maximumParticlesGuard.runtimeDefault;

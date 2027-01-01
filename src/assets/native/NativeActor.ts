@@ -1,3 +1,4 @@
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
@@ -43,6 +44,7 @@ export interface NativeBoneAnchorInspection {
 export interface NativeBoneAnchorView {
   readonly root: TransformNode;
   isValid(): boolean;
+  ownerLastDrawnFrameId(): number | null;
 }
 
 export interface NativeBoneAnchor extends NativeBoneAnchorView {
@@ -85,6 +87,7 @@ export class NativeActor {
   private readonly boneAnchors = new Set<NativeBoneAnchor>();
   private readonly channelZero: NativeActorChannelZero;
   private disposed = false;
+  private lastDrawnFrameId: number | null = null;
   private fog: FogState = FOG_DISABLED;
   private releaseViewFog: () => void = withoutViewFog;
 
@@ -93,7 +96,14 @@ export class NativeActor {
     this.root = root;
     this.clipEvents = parseActorClipEvents(asset.manifest.animationEvents);
     this.channelZero = new NativeActorChannelZero(base, this.clipEvents);
+    this.recordDrawnFramesOf(base);
     base.root.setEnabled(true);
+  }
+
+  private readonly recordDrawnFrame = () => { this.lastDrawnFrameId = this.scene.getFrameId(); };
+
+  private recordDrawnFramesOf(model: NativeModel): void {
+    for (const mesh of model.nodes.meshes) if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) mesh.onBeforeRenderObservable.add(this.recordDrawnFrame);
   }
 
   static async create(scene: Scene, asset: AssetPackage, materialPrograms: ActorMaterialPrograms, signal: AbortSignal): Promise<NativeActor> {
@@ -210,6 +220,7 @@ export class NativeActor {
     const handle: NativeBoneAnchor = {
       root,
       isValid: () => !disposed && !this.disposed && ownsRoot() && linkedOwned(),
+      ownerLastDrawnFrameId: () => this.lastDrawnFrameId,
       inspection: () => {
         const dead = disposed || this.disposed || root.isDisposed();
         const ownershipIntact = handle.isValid();
@@ -319,6 +330,7 @@ export class NativeActor {
       const bound: NativeModel = { ...candidate, nodes: { meshes: candidate.nodes.meshes,
         transformNodes: candidate.nodes.transformNodes.filter(node => !node.isDisposed()), skeletons: [], animationGroups: [] } };
       this.replaceArmorPart(defaultSourceObject, { model: bound, armorSourceObject: armor.manifest.source.object });
+      this.recordDrawnFramesOf(bound);
       bound.root.setEnabled(true);
       this.setDefaultPartShown(defaultSourceObject, false);
       candidate = undefined;

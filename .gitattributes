@@ -46,3 +46,5 @@ tests/fixtures/trail-origin-rw23/** -text
 tests/fixtures/wait-movement-rw16/** -text
 tests/fixtures/wait-movement-rw13/** -text
 tests/fixtures/movement-followups-rw24/** -text
+tests/fixtures/emitter-coords-rw22/** -text
+tests/fixtures/emitter-followups-rw25/** -text

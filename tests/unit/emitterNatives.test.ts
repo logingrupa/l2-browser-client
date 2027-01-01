@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
+import { createEmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { applyEmitterNative, EMITTER_NATIVE_NAMES, EmitterNativeError } from "../../src/effects/particles/sim/emitterNatives";
 import { parseEmitterActorRecord, parseEmitterRecord, type EmitterSourceRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { listTypeScriptModules, readSourceImports } from "../support/sourceImportSpecifiers";
-import { readSyntheticParticleFixture, STATIONARY_OWNER } from "./support/particleFixtures";
+import { readSyntheticParticleFixture } from "./support/particleFixtures";
 
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const stepSeconds = 1 / 60;
@@ -44,15 +45,15 @@ describe("L2 emitter natives on live emitters", () => {
   it("keeps ageing every allocated slot when AdjustparticleLife lowers ForcedMaxParticles after initialization", () => {
     const actor = spriteActor({}, { MaxParticles: 10, ForcedMaxParticles: true, LifetimeRange: { Min: 1, Max: 1 } });
     const emitter = actor.emitters[0]!;
-    for (let step = 0; step < 2; step += 1) actor.step(stepSeconds, STATIONARY_OWNER);
+    for (let step = 0; step < 2; step += 1) actor.step(stepSeconds, createEmitterActorLivePose());
     expect(emitter.liveSlots()).toHaveLength(10);
     applyEmitterNative(actor, { name: "AdjustparticleLife", lifeSeconds: 1.0125 });
     expect(emitter.record.MaxParticles).toBe(4);
     expect(emitter.columns.capacity).toBe(10);
     const lastSlotTimeBefore = emitter.columns.time[9]!;
-    actor.step(stepSeconds, STATIONARY_OWNER);
+    actor.step(stepSeconds, createEmitterActorLivePose());
     expect(emitter.columns.time[9]!).toBeGreaterThan(lastSlotTimeBefore);
-    for (let step = 0; step < 90; step += 1) actor.step(stepSeconds, STATIONARY_OWNER);
+    for (let step = 0; step < 90; step += 1) actor.step(stepSeconds, createEmitterActorLivePose());
     expect(emitter.liveSlots()).toEqual([]);
     expect(actor.lastEmitterOutcomes[0]).toBe("dead");
   });
@@ -72,29 +73,29 @@ describe("L2 emitter natives on live emitters", () => {
     const delayed = spriteActor();
     applyEmitterNative(delayed, { name: "SetDelayed", delaySeconds: .25 });
     expect(delayed.emitters[0]!.record.InitialDelayRange).toEqual({ min: .25, max: .25 });
-    const outcomes = Array.from({ length: 10 }, () => { delayed.step(stepSeconds, STATIONARY_OWNER); return delayed.lastEmitterOutcomes[0]; });
+    const outcomes = Array.from({ length: 10 }, () => { delayed.step(stepSeconds, createEmitterActorLivePose()); return delayed.lastEmitterOutcomes[0]; });
     expect(outcomes.every(outcome => outcome === "delayed")).toBe(true);
     expect(delayed.emitters[0]!.liveSlots()).toHaveLength(0);
   });
 
   it("Kill stops spawning, lets the live particles die and destroys the actor", () => {
     const actor = spriteActor({ AutoDestroy: false, AutoReset: true }, { RespawnDeadParticles: true, AutomaticInitialSpawning: true });
-    for (let step = 0; step < 5; step += 1) actor.step(stepSeconds, STATIONARY_OWNER);
+    for (let step = 0; step < 5; step += 1) actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actor.emitters[0]!.liveSlots().length).toBeGreaterThan(0);
     applyEmitterNative(actor, { name: "Kill" });
     expect(actor.record).toMatchObject({ AutoReset: false, AutoDestroy: true });
     expect(actor.emitters[0]!.record).toMatchObject({ RespawnDeadParticles: false, ParticlesPerSecond: 0, InitialParticlesPerSecond: 0 });
-    for (let step = 0; step < 120 && !actor.destroyed; step += 1) actor.step(stepSeconds, STATIONARY_OWNER);
+    for (let step = 0; step < 120 && !actor.destroyed; step += 1) actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actor.destroyed).toBe(true);
     expect(applyEmitterNative(actor, { name: "Kill" })).toMatchObject({ skipped: "actor-destroyed" });
   });
 
   it("Trigger enables only a disabled TriggerDisabled emitter and spawns SpawnOnTrigger particles", () => {
     const actor = spriteActor({}, { Disabled: true, TriggerDisabled: true, InitialParticlesPerSecond: 0, SpawnOnTriggerRange: { Min: 3, Max: 3 }, SpawnOnTriggerPPS: 600 });
-    actor.step(stepSeconds, STATIONARY_OWNER);
+    actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actor.lastEmitterOutcomes[0]).toBe("disabled");
     expect(applyEmitterNative(actor, { name: "Trigger" }).changedEmitters).toHaveLength(1);
-    for (let step = 0; step < 3; step += 1) actor.step(stepSeconds, STATIONARY_OWNER);
+    for (let step = 0; step < 3; step += 1) actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actor.emitters[0]!.liveSlots()).toHaveLength(3);
     expect(applyEmitterNative(actor, { name: "Trigger" }).changedEmitters).toEqual([]);
   });

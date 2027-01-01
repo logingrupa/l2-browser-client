@@ -3,6 +3,7 @@ import type { Vector3 } from "../../src/shared/math/vector3";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { PARTICLE_CONSTANTS } from "../../src/effects/particles/sim/emitterConstants";
 import { createEmitterActorSimulation, createEmitterSimulation } from "../../src/effects/particles/sim/emitterActor";
+import { createEmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { applyEmitterNative } from "../../src/effects/particles/sim/emitterNatives";
 import { EmitterRecordError, parseEmitterActorRecord, parseEmitterRecord, type RibbonEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { createEmitterRandomStream } from "../../src/effects/particles/sim/particleEmitter";
@@ -83,7 +84,7 @@ describe("RibbonEmitter simulation", () => {
   });
 
   it("moves an active head particle to the owner location before it samples, as UpdateParticles 0x10693CBA-0x10693CD1 does", () => {
-    const ownerAt = (location: Vector3): OwnerPose => ({ location, rotation: STATIONARY_OWNER.rotation });
+    const ownerAt = (location: Vector3): OwnerPose => ({ ...STATIONARY_OWNER, location });
     const spawnOwner = ownerAt({ x: 100, y: -20, z: 7 }), movedOwner = ownerAt({ x: 160.25, y: -48, z: 9.5 });
     const ribbon = createRibbonEmitterSimulation(ribbonRecord, createEmitterRandomStream(1, 0, 0));
     ribbon.attachPointSource(ribbonWidth => swingingBladeSample(1, ribbonWidth));
@@ -124,11 +125,11 @@ describe("RibbonEmitter simulation", () => {
     const actor = createEmitterActorSimulation({ actor: parseEmitterActorRecord(fixture.actor), emitters: [ribbonRecord], sessionSeed: 1, effectSerial: 0 });
     const actorRibbon = actor.emitters[0]! as RibbonEmitterSimulation;
     actorRibbon.attachPointSource(ribbonWidth => swingingBladeSample(Math.min(stepIndex, 20), ribbonWidth));
-    for (; stepIndex < 30; stepIndex += 1) actor.step(stepSeconds, STATIONARY_OWNER);
+    for (; stepIndex < 30; stepIndex += 1) actor.step(stepSeconds, createEmitterActorLivePose());
     const heldPoints = actorRibbon.ribbonPoints().length;
     expect(heldPoints).toBeGreaterThan(1);
     applyEmitterNative(actor, { name: "Kill" });
-    for (let decayStep = 0; decayStep < 30; decayStep += 1) actor.step(stepSeconds, STATIONARY_OWNER);
+    for (let decayStep = 0; decayStep < 30; decayStep += 1) actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actorRibbon.ribbonPoints().length).toBeLessThan(heldPoints);
     expect(createEmitterSimulation(ribbonRecord, createEmitterRandomStream(1, 0, 0)).kind).toBe("ribbon");
   });
@@ -162,13 +163,13 @@ describe("RibbonEmitter simulation", () => {
     const actorRibbon = actor.emitters[0]! as RibbonEmitterSimulation;
     actorRibbon.attachPointSource(ribbonWidth => swingingBladeSample(bladeSweepIndex, ribbonWidth));
     expect(actorRibbon.bDecaying).toBe(false);
-    actor.step(stepSeconds, STATIONARY_OWNER);
+    actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actorRibbon.ribbonPoints()).toHaveLength(1);
     expect(actorRibbon.bDecaying).toBe(true);
-    while (actorRibbon.ribbonPoints().length < 2) { bladeSweepIndex += 1; actor.step(stepSeconds, STATIONARY_OWNER); }
+    while (actorRibbon.ribbonPoints().length < 2) { bladeSweepIndex += 1; actor.step(stepSeconds, createEmitterActorLivePose()); }
     expect(actorRibbon.bDecaying).toBe(false);
     applyEmitterNative(actor, { name: "Kill" });
-    actor.step(stepSeconds, STATIONARY_OWNER);
+    actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actorRibbon.bDecaying).toBe(true);
   });
 
@@ -176,10 +177,10 @@ describe("RibbonEmitter simulation", () => {
     const actor = createEmitterActorSimulation({ actor: parseEmitterActorRecord(fixture.actor), emitters: [ribbonRecord], sessionSeed: 1, effectSerial: 0 });
     const actorRibbon = actor.emitters[0]! as RibbonEmitterSimulation;
     actorRibbon.attachPointSource(ribbonWidth => swingingBladeSample(1, ribbonWidth));
-    actor.step(stepSeconds, STATIONARY_OWNER);
+    actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actorRibbon.ribbonPoints().length).toBe(1);
     applyEmitterNative(actor, { name: "Kill" });
-    for (let decayStep = 0; decayStep < 30; decayStep += 1) actor.step(stepSeconds, STATIONARY_OWNER);
+    for (let decayStep = 0; decayStep < 30; decayStep += 1) actor.step(stepSeconds, createEmitterActorLivePose());
     expect(actorRibbon.ribbonPoints().length).toBe(1);
   });
 
@@ -188,7 +189,7 @@ describe("RibbonEmitter simulation", () => {
     for (let stepIndex = 0; stepIndex < 70; stepIndex += 1) advanceStep();
     const pointsBeforeReset = ribbon.ribbonPoints(), numPointsBeforeReset = ribbon.numPoints;
     expect(numPointsBeforeReset).toBeLessThan(ribbonRecord.NumPoints);
-    ribbon.reset(standaloneStepContext(ribbon));
+    ribbon.reset();
     expect(ribbon.ribbonPoints()).toEqual(pointsBeforeReset);
     expect(ribbon.numPoints).toBe(numPointsBeforeReset);
   });

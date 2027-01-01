@@ -3,12 +3,12 @@ import type { PresentationClock } from "../../shared/presentationClock";
 import { PARTICLE_CONSTANTS } from "./sim/emitterConstants";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "./sim/emitterActor";
 import type { EmitterActorRecord, ParticleEmitterRecord } from "./sim/emitterRecords";
-import type { OwnerPose } from "./sim/particleState";
+import type { EmitterActorLivePose } from "./sim/emitterActorLivePose";
 
 export interface EffectSchedulerSettings {
   readonly clock: PresentationClock;
   readonly sessionSeed: number;
-  readonly sampleOwner: (ownerKey: string) => OwnerPose;
+  readonly sampleOwner: (ownerKey: string) => EmitterActorLivePose;
 }
 
 export interface ScheduledEffect {

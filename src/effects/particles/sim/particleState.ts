@@ -8,7 +8,6 @@ export interface ParticleColumns {
   readonly capacity: number;
   readonly location: Float32Array;
   readonly oldLocation: Float32Array;
-  readonly startLocation: Float32Array;
   readonly velocity: Float32Array;
   readonly velocityMultiplier: Float32Array;
   readonly sprayAcceleration: Float32Array;
@@ -19,6 +18,7 @@ export interface ParticleColumns {
   readonly revolutionCenter: Float32Array;
   readonly revolutionRate: Float32Array;
   readonly revolutionMultiplier: Float32Array;
+  readonly storedRotation: Int32Array;
   readonly colorMultiplier: Float32Array;
   readonly color: Float32Array;
   readonly time: Float32Array;
@@ -38,8 +38,6 @@ export interface EmitterCounters {
   resetTimerSeconds: number;
   inactive: boolean;
   inactiveSeconds: number;
-  lastStepSeconds: number;
-  lastOwnerLocation: Vector3;
   disabled: boolean;
   dead: boolean;
   warmedUp: boolean;
@@ -47,9 +45,13 @@ export interface EmitterCounters {
   spawnOnTrigger: number;
 }
 
-export interface OwnerPose {
+export interface EmitterActorPose {
   readonly location: Vector3;
   readonly rotation: Rotator;
+}
+
+export interface OwnerPose extends EmitterActorPose {
+  readonly velocity: Vector3;
 }
 
 export interface EmitterClassOverrides {
@@ -69,7 +71,6 @@ export interface EmitterRuntime {
 
 export interface EmitterStepContext {
   readonly owner: OwnerPose;
-  readonly emitterRotation: Rotator;
   readonly globalOffset: Vector3;
   readonly actorAutoReset: boolean;
   readonly actorAutoDestroy: boolean;
@@ -80,10 +81,10 @@ export function createParticleColumns(capacity: number): ParticleColumns {
   const vectorColumn = () => new Float32Array(capacity * 3);
   return {
     capacity,
-    location: vectorColumn(), oldLocation: vectorColumn(), startLocation: vectorColumn(), velocity: vectorColumn(),
+    location: vectorColumn(), oldLocation: vectorColumn(), velocity: vectorColumn(),
     velocityMultiplier: vectorColumn(), sprayAcceleration: vectorColumn(), startSize: vectorColumn(), size: vectorColumn(),
     startSpin: vectorColumn(), spinRate: vectorColumn(), revolutionCenter: vectorColumn(), revolutionRate: vectorColumn(),
-    revolutionMultiplier: vectorColumn(), colorMultiplier: vectorColumn(), color: new Float32Array(capacity * 4),
+    revolutionMultiplier: vectorColumn(), storedRotation: new Int32Array(capacity * 3), colorMultiplier: vectorColumn(), color: new Float32Array(capacity * 4),
     time: new Float32Array(capacity), maxLifetime: new Float32Array(capacity), mass: new Float32Array(capacity),
     subdivision: new Int32Array(capacity), flags: new Uint8Array(capacity),
   };
@@ -92,7 +93,7 @@ export function createParticleColumns(capacity: number): ParticleColumns {
 export function createEmitterCounters(disabled: boolean): EmitterCounters {
   return {
     activeSlots: 0, nextSlot: 0, spawnFraction: 0, otherEmitterCursor: 0, delaySeconds: 0, initialized: false, resetTimerSeconds: 0,
-    inactive: false, inactiveSeconds: 0, lastStepSeconds: 0, lastOwnerLocation: { x: 0, y: 0, z: 0 }, disabled, dead: false, warmedUp: false,
+    inactive: false, inactiveSeconds: 0, disabled, dead: false, warmedUp: false,
     killPending: false, spawnOnTrigger: 0,
   };
 }
@@ -107,6 +108,18 @@ export function writeSlotVector(column: Float32Array, slot: number, vector: Vect
   column[offset] = Math.fround(vector.x);
   column[offset + 1] = Math.fround(vector.y);
   column[offset + 2] = Math.fround(vector.z);
+}
+
+export function readSlotRotator(column: Int32Array, slot: number): Rotator {
+  const offset = slot * 3;
+  return { pitch: column[offset]!, yaw: column[offset + 1]!, roll: column[offset + 2]! };
+}
+
+export function writeSlotRotator(column: Int32Array, slot: number, rotator: Rotator): void {
+  const offset = slot * 3;
+  column[offset] = rotator.pitch;
+  column[offset + 1] = rotator.yaw;
+  column[offset + 2] = rotator.roll;
 }
 
 export function readSlotColor(columns: ParticleColumns, slot: number): readonly [number, number, number, number] {

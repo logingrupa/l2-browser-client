@@ -56,7 +56,7 @@ import { provideCollisionCellContext } from "../scene/world/movement/collisionCe
 import { createCollisionWorld } from "../scene/world/movement/core/collisionWorld";
 import { committedMovementRules } from "./committedMovementRules";
 import { wireWorldEnvironment } from "./worldEnvironmentWiring";
-import { installTransparentRenderingOrder } from "./transparentRenderingOrder";
+import { emitterActorTranslucentSortKeySourceGap, installTransparentRenderingOrder } from "./transparentRenderingOrder";
 import { sandboxNpcAppearances } from "./sandboxNpcAppearances";
 import { spawnSandboxTargetFromCatalog } from "./sandboxTargetNpc";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
@@ -275,7 +275,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     cameraRig.attachEffectInspectionCamera(effects);
     const displayGamma = attachDisplayGammaPostProcess(camera, displayGammaAttachedByQuery(window.location?.search ?? ""));
     boundaryReleases.push(() => displayGamma.dispose());
-    const worldSourceGaps = sandboxWorldSourceGaps(flames.loadedSectionListsNoFlamePlacements, flames.gap);
+    const worldSourceGaps = [...sandboxWorldSourceGaps(flames.loadedSectionListsNoFlamePlacements, flames.gap), emitterActorTranslucentSortKeySourceGap];
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
       archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
       locomotionClips, pawnLocomotion: localPlayerLocomotion, specialAttackPreview, world, audio: nativeAudio, footsteps, localFootstepGround,

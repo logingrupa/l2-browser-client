@@ -3,7 +3,8 @@ import { expect } from "vitest";
 import { compareFloat32ByUlp, readGoldenTrace, writeGoldenTrace, type GoldenTrace } from "../../support/goldenTrace";
 import type { EmitterSourceRecord } from "../../../src/effects/particles/sim/emitterRecords";
 import type { ParticleEmitterSimulation } from "../../../src/effects/particles/sim/particleEmitter";
-import { readSlotColor, readSlotVector, type EmitterStepContext, type OwnerPose } from "../../../src/effects/particles/sim/particleState";
+import { createEmitterActorLivePose, type EmitterActorLivePose } from "../../../src/effects/particles/sim/emitterActorLivePose";
+import { readSlotColor, readSlotVector, type EmitterActorPose, type EmitterStepContext, type OwnerPose } from "../../../src/effects/particles/sim/particleState";
 
 export const PARTICLE_FIXTURE_FOLDER = "tests/fixtures/particles";
 export const PARTICLE_TRACE_COLUMNS = [
@@ -37,11 +38,18 @@ export function readSyntheticParticleFixture(fixtureName: string): SyntheticPart
   };
 }
 
-export const STATIONARY_OWNER: OwnerPose = { location: { x: 0, y: 0, z: 0 }, rotation: { pitch: 0, yaw: 0, roll: 0 } };
+export const STATIONARY_OWNER: OwnerPose = Object.freeze({ location: Object.freeze({ x: 0, y: 0, z: 0 }), rotation: Object.freeze({ pitch: 0, yaw: 0, roll: 0 }),
+  velocity: Object.freeze({ x: 0, y: 0, z: 0 }) });
+
+export function placedActorPose(pose: EmitterActorPose): EmitterActorLivePose {
+  const actorPose = createEmitterActorLivePose();
+  actorPose.place(pose);
+  return actorPose;
+}
 
 export function standaloneStepContext(simulation: ParticleEmitterSimulation, owner: OwnerPose = STATIONARY_OWNER): EmitterStepContext {
   return {
-    owner, emitterRotation: { pitch: 0, yaw: 0, roll: 0 }, globalOffset: { x: 0, y: 0, z: 0 },
+    owner, globalOffset: { x: 0, y: 0, z: 0 },
     actorAutoReset: false, actorAutoDestroy: false, siblings: [simulation.runtime],
   };
 }

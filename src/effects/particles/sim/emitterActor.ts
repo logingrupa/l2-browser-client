@@ -1,12 +1,11 @@
 import type { Vector3 } from "../../../shared/math/vector3";
 import { createRandomStream, deriveStreamSeed, type RandomStream } from "../../../shared/random";
-import { COORDINATE_SYSTEM } from "./emitterConstants";
 import { EmitterRecordError, type EmitterActorRecord, type ParticleEmitterRecord, type Rotator } from "./emitterRecords";
 import { createMeshEmitterSimulation, type MeshEmitterSimulation } from "./meshEmitter";
 import { createEmitterRandomStream, type EmitterStepOutcome, type UnportedEmitterFeature } from "./particleEmitter";
-import { IDENTITY_ROTATOR } from "./particleRotation";
 import { drawRange, drawRangeVector } from "./particleSpawn";
-import type { EmitterStepContext, OwnerPose } from "./particleState";
+import type { EmitterActorLivePose } from "./emitterActorLivePose";
+import type { EmitterStepContext } from "./particleState";
 import { createRibbonEmitterSimulation, type RibbonEmitterSimulation } from "./ribbonEmitter";
 import { createSpriteEmitterSimulation, type SpriteEmitterSimulation } from "./spriteEmitter";
 
@@ -29,11 +28,10 @@ export interface EmitterActorSimulation {
   readonly emitters: readonly EmitterSimulation[];
   readonly destroyed: boolean;
   readonly globalOffset: Vector3;
-  readonly emitterRotation: Rotator;
   readonly lastEmitterOutcomes: readonly EmitterStepOutcome[];
   readonly featureGaps: readonly EmitterFeatureGap[];
   readonly unresolvedFields: readonly string[];
-  step(stepSeconds: number, owner: OwnerPose): ActorStepOutcome;
+  step(stepSeconds: number, actorPose: EmitterActorLivePose): ActorStepOutcome;
   replaceActorRecord(next: EmitterActorRecord, unresolvedField: string | null): void;
 }
 
@@ -55,11 +53,19 @@ function requireEmitterOrder(actor: EmitterActorRecord, emitters: readonly Parti
 
 function listUnresolvedFields(actor: EmitterActorRecord, emitters: readonly ParticleEmitterRecord[]): string[] {
   const unresolved: string[] = [];
+  const drawsMeshParticles = emitters.some(emitter => emitter.emitterClass === "Engine.MeshEmitter");
   if (actor.AutoReplay) unresolved.push("AutoReplay");
   if (actor.VisibleLimit.max > 0) unresolved.push("VisibleLimit");
   if (actor.DrawScale3D.x !== 1 || actor.DrawScale3D.y !== 1 || actor.DrawScale3D.z !== 1) unresolved.push("DrawScale3D");
-  if (emitters.some(emitter => emitter.CoordinateSystem === COORDINATE_SYSTEM.absolute)) unresolved.push("CoordinateSystem=Absolute");
+  if (actor.bRotEmitter) unresolved.push("bRotEmitter=per-fixed-step");
+  if (drawsMeshParticles && (actor.PrePivot.x !== 0 || actor.PrePivot.y !== 0 || actor.PrePivot.z !== 0)) unresolved.push("PrePivot");
   return unresolved;
+}
+
+function rotationStep(rotationPerSecond: Rotator, scaledStepSeconds: number): Rotator {
+  const stepSeconds = Math.fround(scaledStepSeconds);
+  const stepUnits = (unitsPerSecond: number) => Math.trunc(unitsPerSecond * stepSeconds);
+  return { pitch: stepUnits(rotationPerSecond.pitch), yaw: stepUnits(rotationPerSecond.yaw), roll: stepUnits(rotationPerSecond.roll) };
 }
 
 export function createEmitterActorSimulation(input: EmitterActorSimulationInput): EmitterActorSimulation {
@@ -70,22 +76,18 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
   const emitters = input.emitters.map((record, ordinal) => createEmitterSimulation(record, createEmitterRandomStream(sessionSeed, effectSerial, ordinal)));
   const siblings = emitters.map(emitter => emitter.runtime);
   let initialized = false, destroyed = false, resetTimerSeconds = 0, lifeSpanElapsedSeconds = 0;
-  let globalOffset: Vector3 = { x: 0, y: 0, z: 0 }, emitterRotation: Rotator = IDENTITY_ROTATOR;
+  let globalOffset: Vector3 = { x: 0, y: 0, z: 0 };
   let lastEmitterOutcomes: EmitterStepOutcome[] = [];
   const drawGlobalOffsetAndResetTimer = () => {
     globalOffset = drawRangeVector(actorStream, actor.GlobalOffsetRange);
     resetTimerSeconds = drawRange(actorStream, actor.TimeTillResetRange);
   };
-  const stepContext = (owner: OwnerPose): EmitterStepContext => ({
-    owner, emitterRotation, globalOffset, actorAutoReset: actor.AutoReset, actorAutoDestroy: actor.AutoDestroy, siblings,
-  });
   const unresolvedFields = listUnresolvedFields(actor, input.emitters);
   return {
     get record() { return actor; },
     emitters,
     get destroyed() { return destroyed; },
     get globalOffset() { return globalOffset; },
-    get emitterRotation() { return emitterRotation; },
     get lastEmitterOutcomes() { return lastEmitterOutcomes; },
     featureGaps: emitters.flatMap(emitter => emitter.unportedFeatures.map(feature => ({ ...feature, emitter: emitter.record.object }))),
     unresolvedFields,
@@ -93,18 +95,15 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
       actor = next;
       if (unresolvedField !== null && !unresolvedFields.includes(unresolvedField)) unresolvedFields.push(unresolvedField);
     },
-    step(stepSeconds, owner) {
+    step(stepSeconds, actorPose) {
       if (destroyed) return "destroyed";
       const scaledStepSeconds = stepSeconds * actor.SpeedRate;
       if (!initialized) { drawGlobalOffsetAndResetTimer(); initialized = true; }
-      if (actor.bRotEmitter) {
-        emitterRotation = {
-          pitch: emitterRotation.pitch + actor.RotPerSecond.pitch * scaledStepSeconds,
-          yaw: emitterRotation.yaw + actor.RotPerSecond.yaw * scaledStepSeconds,
-          roll: emitterRotation.roll + actor.RotPerSecond.roll * scaledStepSeconds,
-        };
-      }
-      const context = stepContext(owner);
+      if (actor.bRotEmitter) actorPose.turnBy(rotationStep(actor.RotPerSecond, scaledStepSeconds));
+      const context: EmitterStepContext = {
+        owner: actorPose, globalOffset,
+        actorAutoReset: actor.AutoReset, actorAutoDestroy: actor.AutoDestroy, siblings,
+      };
       lastEmitterOutcomes = emitters.map(emitter => emitter.step(scaledStepSeconds, context));
       const anyRunning = lastEmitterOutcomes.includes("running"), anyDelayed = lastEmitterOutcomes.includes("delayed");
       const anyEnabled = lastEmitterOutcomes.some(outcome => outcome !== "disabled");
@@ -113,8 +112,7 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
         resetTimerSeconds -= scaledStepSeconds;
         if (resetTimerSeconds <= 0) {
           drawGlobalOffsetAndResetTimer();
-          const resetContext = stepContext(owner);
-          emitters.forEach(emitter => emitter.reset(resetContext));
+          emitters.forEach(emitter => emitter.reset());
         }
       }
       lifeSpanElapsedSeconds += stepSeconds;

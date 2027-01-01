@@ -12,6 +12,7 @@ import { parseEmitterRecord, type EmitterSourceRecord } from "../../src/effects/
 import { createRandomStream, deriveStreamSeed } from "../../src/shared/random";
 import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import { readSyntheticParticleFixture, standaloneStepContext } from "./support/particleFixtures";
+import { sizeTwoPlaneGeometryBox } from "./support/particleGeometryBoxes";
 
 const spriteSource = readSyntheticParticleFixture("synthetic-sprite").components[0]!;
 const meshSource = readSyntheticParticleFixture("synthetic-mesh").components[0]!;
@@ -94,7 +95,7 @@ describe("particle material binding through the UE2 material library", () => {
 
 describe("particle instance buffers from simulator state", () => {
   it("writes mesh particles as T * R * S in browser axes and the simulator colour", () => {
-    const emitter = steppedEmitter(meshSource, 30), buffers = createParticleInstanceBuffers(emitter.columns.capacity);
+    const emitter = steppedEmitter(meshSource, 30), buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox);
     const count = writeParticleInstances(emitter, buffers);
     expect(count).toBe(emitter.liveSlots().length); expect(count).toBeGreaterThan(0);
     const slot = emitter.liveSlots()[0]!, offset = 0;
@@ -109,7 +110,7 @@ describe("particle instance buffers from simulator state", () => {
   it("writes camera-facing sprite half extents in metres, roll and the column-major atlas cell", () => {
     const emitter = steppedEmitter(withOverrides(spriteSource, { UseDirectionAs: 7 }), 20);
     if (emitter.kind !== "sprite") throw new Error("the synthetic sprite fixture is not a sprite emitter");
-    const buffers = createParticleInstanceBuffers(emitter.columns.capacity), count = writeParticleInstances(emitter, buffers);
+    const buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox), count = writeParticleInstances(emitter, buffers);
     expect(count).toBeGreaterThan(0);
     const slot = emitter.liveSlots()[0]!, cell = emitter.atlasCell(slot);
     const halfExtent = sourcePositionToWorld({ x: emitter.columns.size[slot * 3]!, y: 0, z: emitter.columns.size[slot * 3 + 1]! });
@@ -119,10 +120,10 @@ describe("particle instance buffers from simulator state", () => {
   });
 
   it("applies a colour and atlas override and refuses more live particles than instances", () => {
-    const emitter = steppedEmitter(meshSource, 30), buffers = createParticleInstanceBuffers(emitter.columns.capacity);
-    writeParticleInstances(emitter, buffers, { emitterRotation: { pitch: 0, yaw: 0, roll: 0 }, cameraSourceLocation: null, colourOverride: [1, 0, 0, 1], atlasOverride: [.5, .5, .5, 0] });
+    const emitter = steppedEmitter(meshSource, 30), buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox);
+    writeParticleInstances(emitter, buffers, { actorRotation: { pitch: 0, yaw: 0, roll: 0 }, cameraSourceLocation: null, colourOverride: [1, 0, 0, 1], atlasOverride: [.5, .5, .5, 0] });
     expect(Array.from(buffers.colours.subarray(0, 4))).toEqual([1, 0, 0, 1]);
     expect(Array.from(buffers.atlasRectangles.subarray(0, 4))).toEqual([.5, .5, .5, 0]);
-    expect(() => writeParticleInstances(emitter, createParticleInstanceBuffers(1))).toThrow("live particles for 1 instances");
+    expect(() => writeParticleInstances(emitter, createParticleInstanceBuffers(1, sizeTwoPlaneGeometryBox))).toThrow("live particles for 1 instances");
   });
 });

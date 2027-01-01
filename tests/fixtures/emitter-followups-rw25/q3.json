@@ -1,0 +1,933 @@
+{
+  "item": 3,
+  "request": "RW-25 question 3",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\pet-returns.json": "e5e4cee3cc0342f403a77565eb30ff01b4cb76f225f7c9df91ebce983f2a1e4f"
+  },
+  "pseudocode": "pawn not drawn:  no FDynamicActor::Render of the pawn, so no SetAttachmentLocation 0x106bc1e0 and no draw of the attached effect\n  AEmitter::Tick still runs:  EmitterRotation adds RotPerSecond * dt;  births at the actor's last Location\npawn drawn again:  SetAttachmentLocation writes the new pose;  the effect is drawn with it in the same frame\n  Relative:  world = Rotation(actor) * Translation(actor), so it follows\n  Independent, Spray:  identity, so they show where they were born",
+  "claims": [
+    {
+      "id": "RW25-3",
+      "question": "Placed at once. World space particles stay where they were born",
+      "answer": "Yes, it is placed at the new pose at once. In the first tick in which the pet was drawn again the placement ran before the effect was drawn, and that draw used the new pose. In the capture the pet was hidden for 140 ticks, 0.92 s. The effect actor stood at [10732.4, 95262.01, -3427.75] all that time, and the first draw afterwards had it at [10723.26, 95298.52, -3427.79].\nParticles born while hidden: 37 RotTicks (Spray), 25 TrailCore (Spray), 1 MC1 (Relative), 9 MeshNeedle (Independent), 1 MC2 (Relative). Every one was born with the stale pose.\n- Independent and Spray: they stay where they were born and are drawn there when the pet returns, if they are still alive. The first draw showed the Independent MeshNeedle particles at [10732.4, 95262.01, -3427.75], 37.6 units from the effect. Nothing moves them to the new pose.\n- Relative: they jump to the new pose with the actor, as their stored location is local.\nThe update does not pause while hidden: births, movement and ages go on. Only the draw is missing. That holds when SecondsBeforeInactive is 0, as in all emitters of this capture. The births of the tick in which the pet comes back still use the stale pose, because the update runs before the placement (RW-22).\nWhile hidden, the yaw of this effect added up from RotPerSecond, to 73636. Spray births in that time are turned by it. The first placement set the rotation back to 0.",
+      "pseudocode": "pawn not drawn:  no FDynamicActor::Render of the pawn, so no SetAttachmentLocation 0x106bc1e0 and no draw of the attached effect\n  AEmitter::Tick still runs:  EmitterRotation adds RotPerSecond * dt;  births at the actor's last Location\npawn drawn again:  SetAttachmentLocation writes the new pose;  the effect is drawn with it in the same frame\n  Relative:  world = Rotation(actor) * Translation(actor), so it follows\n  Independent, Spray:  identity, so they show where they were born",
+      "addresses": [
+        "0x106bc1e0",
+        "0x1065aaa0",
+        "0x1065adfa",
+        "0x106096f0"
+      ],
+      "fixture": {
+        "inputs": [
+          "Skill casts, with the fixture of RW-22",
+          "Offline viewer, no server session.",
+          "The fixture moved the pet out of the view and back."
+        ],
+        "outputs": [
+          "actor pose and particles per tick"
+        ]
+      },
+      "replayCount": 9,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc1e0",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1065aaa0",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1065adfa",
+          "bytesHex": "e805b8caff",
+          "disasm": "call 0x10306604"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106096f0",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\pet-returns.json",
+          "fileSha256": "e5e4cee3cc0342f403a77565eb30ff01b4cb76f225f7c9df91ebce983f2a1e4f",
+          "rowIndex": "rows 21",
+          "decodedValues": {
+            "tick": 22,
+            "time": 0.16781400050967932,
+            "drawn": true,
+            "owner": {
+              "location": [
+                10716,
+                95258.8828125,
+                -3429.786376953125
+              ],
+              "rotation": [
+                0,
+                1718,
+                0
+              ]
+            },
+            "actorAtUpdate": {
+              "location": [
+                10732.4248046875,
+                95257.7890625,
+                -3427.74169921875
+              ],
+              "rotation": [
+                0,
+                526,
+                0
+              ]
+            },
+            "actorAtDraw": {
+              "location": [
+                10732.4033203125,
+                95262.0078125,
+                -3427.745361328125
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ]
+            },
+            "births": [
+              {
+                "emitter": "SpriteEmitter21",
+                "assetName": "TrailCore",
+                "coordinateSystem": 4,
+                "particle": 5,
+                "location": [
+                  10750.40234375,
+                  95258.6953125,
+                  -3417.74169921875
+                ],
+                "actor": {
+                  "location": [
+                    10732.4248046875,
+                    95257.7890625,
+                    -3427.74169921875
+                  ],
+                  "rotation": [
+                    0,
+                    526,
+                    0
+                  ]
+                }
+              }
+            ],
+            "particles": [
+              [
+                "SpriteEmitter18",
+                1,
+                false,
+                0.16681396961212158,
+                [
+                  18,
+                  0,
+                  10
+                ],
+                [
+                  10750.403319835663,
+                  95262.0078125,
+                  -3417.745361328125
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                1,
+                false,
+                0.14281399548053741,
+                [
+                  10751.982421875,
+                  95172.984375,
+                  -3418.388427734375
+                ],
+                [
+                  10751.982421875,
+                  95172.984375,
+                  -3418.388427734375
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                2,
+                false,
+                0.11781401187181473,
+                [
+                  10750.7705078125,
+                  95186.7734375,
+                  -3416.821044921875
+                ],
+                [
+                  10750.7705078125,
+                  95186.7734375,
+                  -3416.821044921875
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                3,
+                false,
+                0.09281399846076965,
+                [
+                  10751.6298828125,
+                  95206.1015625,
+                  -3419.19970703125
+                ],
+                [
+                  10751.6298828125,
+                  95206.1015625,
+                  -3419.19970703125
+                ]
+              ],
+              [
+                "SpriteEmitter21",
+                1,
+                false,
+                0.13448065519332886,
+                [
+                  10750.396484375,
+                  95177.046875,
+                  -3417.645263671875
+                ],
+                [
+                  10750.396484375,
+                  95177.046875,
+                  -3417.645263671875
+                ]
+              ],
+              [
+                "SpriteEmitter21",
+                2,
+                false,
+                0.10114734619855881,
+                [
+                  10750.486328125,
+                  95197.0546875,
+                  -3417.6708984375
+                ],
+                [
+                  10750.486328125,
+                  95197.0546875,
+                  -3417.6708984375
+                ]
+              ],
+              [
+                "SpriteEmitter21",
+                3,
+                false,
+                0.06781400740146637,
+                [
+                  10750.462890625,
+                  95219.640625,
+                  -3417.6982421875
+                ],
+                [
+                  10750.462890625,
+                  95219.640625,
+                  -3417.6982421875
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\pet-returns.json",
+          "fileSha256": "e5e4cee3cc0342f403a77565eb30ff01b4cb76f225f7c9df91ebce983f2a1e4f",
+          "rowIndex": "rows 22",
+          "decodedValues": {
+            "tick": 23,
+            "time": 0.17396710067987442,
+            "drawn": false,
+            "owner": {
+              "location": [
+                10716,
+                95262.7265625,
+                -3429.786376953125
+              ],
+              "rotation": [
+                0,
+                1781,
+                0
+              ]
+            },
+            "actorAtUpdate": {
+              "location": [
+                10732.4033203125,
+                95262.0078125,
+                -3427.745361328125
+              ],
+              "rotation": [
+                0,
+                492,
+                0
+              ]
+            },
+            "actorAtDraw": null,
+            "births": [],
+            "particles": [
+              [
+                "SpriteEmitter18",
+                1,
+                false,
+                0.1729670763015747,
+                [
+                  18,
+                  0,
+                  10
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                1,
+                false,
+                0.14896710216999054,
+                [
+                  10752.013671875,
+                  95173.1015625,
+                  -3418.455322265625
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                2,
+                false,
+                0.12396711111068726,
+                [
+                  10750.76171875,
+                  95186.90625,
+                  -3416.8203125
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                3,
+                false,
+                0.09896709769964218,
+                [
+                  10751.689453125,
+                  95206.203125,
+                  -3419.313232421875
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter21",
+                1,
+                false,
+                0.14063376188278198,
+                [
+                  10750.376953125,
+                  95177.1484375,
+                  -3417.645263671875
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter21",
+                2,
+                false,
+                0.10730044543743134,
+                [
+                  10750.4716796875,
+                  95197.15625,
+                  -3417.6708984375
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter21",
+                3,
+                false,
+                0.0739671066403389,
+                [
+                  10750.4501953125,
+                  95219.7421875,
+                  -3417.6982421875
+                ],
+                null
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\pet-returns.json",
+          "fileSha256": "e5e4cee3cc0342f403a77565eb30ff01b4cb76f225f7c9df91ebce983f2a1e4f",
+          "rowIndex": "rows 161",
+          "decodedValues": {
+            "tick": 162,
+            "time": 1.0892182025127113,
+            "drawn": false,
+            "owner": {
+              "location": [
+                10716,
+                95323.2421875,
+                -3429.786376953125
+              ],
+              "rotation": [
+                0,
+                11154,
+                0
+              ]
+            },
+            "actorAtUpdate": {
+              "location": [
+                10732.4033203125,
+                95262.0078125,
+                -3427.745361328125
+              ],
+              "rotation": [
+                0,
+                73636,
+                0
+              ]
+            },
+            "actorAtDraw": null,
+            "births": [],
+            "particles": [
+              [
+                "SpriteEmitter18",
+                1,
+                false,
+                1.0882177352905273,
+                [
+                  18,
+                  0,
+                  10
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                1,
+                false,
+                1.0642178058624268,
+                [
+                  10741.2978515625,
+                  95189.5078125,
+                  -3442.33349609375
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                2,
+                false,
+                1.0392178297042847,
+                [
+                  10738.072265625,
+                  95201.71875,
+                  -3437.30712890625
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                3,
+                false,
+                1.0142179727554321,
+                [
+                  10741.640625,
+                  95222.7421875,
+                  -3445.51708984375
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                7,
+                true,
+                0.9142180681228638,
+                [
+                  10732.7734375,
+                  95277.546875,
+                  -3432.03564453125
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                8,
+                true,
+                0.8892180919647217,
+                [
+                  10726.7568359375,
+                  95278.6796875,
+                  -3431.664306640625
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                9,
+                true,
+                0.8642181754112244,
+                [
+                  10732.193359375,
+                  95282.4609375,
+                  -3439.586181640625
+                ],
+                null
+              ],
+              [
+                "SpriteEmitter19",
+                10,
+                true,
+                0.8392181992530823,
+                [
+                  10728.7099609375,
+                  95276.78125,
+                  -3434.141845703125
+                ],
+                null
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\pet-returns.json",
+          "fileSha256": "e5e4cee3cc0342f403a77565eb30ff01b4cb76f225f7c9df91ebce983f2a1e4f",
+          "rowIndex": "rows 162",
+          "decodedValues": {
+            "tick": 163,
+            "time": 1.153073105495423,
+            "drawn": true,
+            "owner": {
+              "location": [
+                10716,
+                95283.328125,
+                -3429.786376953125
+              ],
+              "rotation": [
+                0,
+                11807,
+                0
+              ]
+            },
+            "actorAtUpdate": {
+              "location": [
+                10732.4033203125,
+                95262.0078125,
+                -3427.745361328125
+              ],
+              "rotation": [
+                0,
+                78744,
+                0
+              ]
+            },
+            "actorAtDraw": {
+              "location": [
+                10723.255859375,
+                95298.515625,
+                -3427.787841796875
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ]
+            },
+            "births": [
+              {
+                "emitter": "SpriteEmitter19",
+                "assetName": "RotTicks",
+                "coordinateSystem": 4,
+                "particle": 44,
+                "location": [
+                  10736.703125,
+                  95279.1484375,
+                  -3417.054931640625
+                ],
+                "actor": {
+                  "location": [
+                    10732.4033203125,
+                    95262.0078125,
+                    -3427.745361328125
+                  ],
+                  "rotation": [
+                    0,
+                    78744,
+                    0
+                  ]
+                }
+              },
+              {
+                "emitter": "SpriteEmitter19",
+                "assetName": "RotTicks",
+                "coordinateSystem": 4,
+                "particle": 45,
+                "location": [
+                  10738.2119140625,
+                  95279.2734375,
+                  -3417.27001953125
+                ],
+                "actor": {
+                  "location": [
+                    10732.4033203125,
+                    95262.0078125,
+                    -3427.745361328125
+                  ],
+                  "rotation": [
+                    0,
+                    78744,
+                    0
+                  ]
+                }
+              },
+              {
+                "emitter": "SpriteEmitter19",
+                "assetName": "RotTicks",
+                "coordinateSystem": 4,
+                "particle": 46,
+                "location": [
+                  10737.7958984375,
+                  95279.171875,
+                  -3417.780029296875
+                ],
+                "actor": {
+                  "location": [
+                    10732.4033203125,
+                    95262.0078125,
+                    -3427.745361328125
+                  ],
+                  "rotation": [
+                    0,
+                    78744,
+                    0
+                  ]
+                }
+              }
+            ],
+            "particles": [
+              [
+                "SpriteEmitter18",
+                1,
+                false,
+                1.1520726680755615,
+                [
+                  18,
+                  0,
+                  10
+                ],
+                [
+                  10741.255859851837,
+                  95298.515625,
+                  -3417.787841796875
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                1,
+                false,
+                1.128072738647461,
+                [
+                  10739.7412109375,
+                  95190.109375,
+                  -3444.693603515625
+                ],
+                [
+                  10739.7412109375,
+                  95190.109375,
+                  -3444.693603515625
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                2,
+                false,
+                1.1030727624893188,
+                [
+                  10736.5986328125,
+                  95202.09375,
+                  -3439.626220703125
+                ],
+                [
+                  10736.5986328125,
+                  95202.09375,
+                  -3439.626220703125
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                3,
+                false,
+                1.0780729055404663,
+                [
+                  10740.0078125,
+                  95223.3671875,
+                  -3447.9052734375
+                ],
+                [
+                  10740.0078125,
+                  95223.3671875,
+                  -3447.9052734375
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                7,
+                true,
+                0.978073000907898,
+                [
+                  10731.458984375,
+                  95277.5703125,
+                  -3434.279541015625
+                ],
+                [
+                  10731.458984375,
+                  95277.5703125,
+                  -3434.279541015625
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                8,
+                true,
+                0.9530730247497559,
+                [
+                  10725.361328125,
+                  95278.2109375,
+                  -3433.897705078125
+                ],
+                [
+                  10725.361328125,
+                  95278.2109375,
+                  -3433.897705078125
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                9,
+                true,
+                0.9280730485916138,
+                [
+                  10730.568359375,
+                  95282.421875,
+                  -3441.927490234375
+                ],
+                [
+                  10730.568359375,
+                  95282.421875,
+                  -3441.927490234375
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                10,
+                true,
+                0.9030730724334717,
+                [
+                  10727.4912109375,
+                  95276.4140625,
+                  -3436.402587890625
+                ],
+                [
+                  10727.4912109375,
+                  95276.4140625,
+                  -3436.402587890625
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\pet-returns.json",
+          "fileSha256": "e5e4cee3cc0342f403a77565eb30ff01b4cb76f225f7c9df91ebce983f2a1e4f",
+          "rowIndex": "rows 163",
+          "decodedValues": {
+            "tick": 164,
+            "time": 1.1615699059329927,
+            "drawn": true,
+            "owner": {
+              "location": [
+                10716,
+                95278.015625,
+                -3429.786376953125
+              ],
+              "rotation": [
+                0,
+                11894,
+                0
+              ]
+            },
+            "actorAtUpdate": {
+              "location": [
+                10723.255859375,
+                95298.515625,
+                -3427.787841796875
+              ],
+              "rotation": [
+                0,
+                679,
+                0
+              ]
+            },
+            "actorAtDraw": {
+              "location": [
+                10723.1279296875,
+                95293.2734375,
+                -3427.7890625
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ]
+            },
+            "births": [],
+            "particles": [
+              [
+                "SpriteEmitter18",
+                1,
+                false,
+                1.160569429397583,
+                [
+                  18,
+                  0,
+                  10
+                ],
+                [
+                  10741.127929210663,
+                  95293.2734375,
+                  -3417.7890625
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                1,
+                false,
+                1.1365694999694824,
+                [
+                  10739.5361328125,
+                  95190.1796875,
+                  -3444.95458984375
+                ],
+                [
+                  10739.5361328125,
+                  95190.1796875,
+                  -3444.95458984375
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                2,
+                false,
+                1.1115695238113403,
+                [
+                  10736.40625,
+                  95202.1328125,
+                  -3439.8828125
+                ],
+                [
+                  10736.40625,
+                  95202.1328125,
+                  -3439.8828125
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                3,
+                false,
+                1.0865696668624878,
+                [
+                  10739.7919921875,
+                  95223.4453125,
+                  -3448.16943359375
+                ],
+                [
+                  10739.7919921875,
+                  95223.4453125,
+                  -3448.16943359375
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                7,
+                true,
+                0.9865698218345642,
+                [
+                  10731.291015625,
+                  95277.5703125,
+                  -3434.528076171875
+                ],
+                [
+                  10731.291015625,
+                  95277.5703125,
+                  -3434.528076171875
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                8,
+                true,
+                0.9615698456764221,
+                [
+                  10725.1865234375,
+                  95278.1484375,
+                  -3434.145263671875
+                ],
+                [
+                  10725.1865234375,
+                  95278.1484375,
+                  -3434.145263671875
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                9,
+                true,
+                0.93656986951828,
+                [
+                  10730.359375,
+                  95282.3984375,
+                  -3442.1865234375
+                ],
+                [
+                  10730.359375,
+                  95282.3984375,
+                  -3442.1865234375
+                ]
+              ],
+              [
+                "SpriteEmitter19",
+                10,
+                true,
+                0.9115698933601379,
+                [
+                  10727.3369140625,
+                  95276.359375,
+                  -3436.653076171875
+                ],
+                [
+                  10727.3369140625,
+                  95276.359375,
+                  -3436.653076171875
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "Only a pawn that left the view was run. Other reasons for not drawing, such as distance or hiding, were not.",
+    "Spray particles born while hidden were still alive at the return and are in the replay."
+  ]
+}

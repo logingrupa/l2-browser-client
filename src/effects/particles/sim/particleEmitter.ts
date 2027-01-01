@@ -27,7 +27,7 @@ export interface ParticleEmitterSimulation {
   readonly storageSpace: ParticleStorageSpace;
   readonly unportedFeatures: readonly UnportedEmitterFeature[];
   step(stepSeconds: number, context: EmitterStepContext): EmitterStepOutcome;
-  reset(context: EmitterStepContext): void;
+  reset(): void;
   markDrawn(): void;
   liveSlots(): number[];
 }
@@ -70,7 +70,6 @@ export function listEmitterFeatureChecks(record: ParticleEmitterRecord): Emitter
     featureCheck("UseSkeletalLocationAs", record.UseSkeletalLocationAs, record.UseSkeletalLocationAs !== 0),
     featureCheck("SpawnFromOtherEmitter", record.SpawnFromOtherEmitter, record.SpawnFromOtherEmitter >= 0),
     featureCheck("UseRotationFrom", record.UseRotationFrom, record.UseRotationFrom === ROTATION_SOURCE.normal),
-    featureCheck("CoordinateSystem", record.CoordinateSystem, record.CoordinateSystem === COORDINATE_SYSTEM.relativeRotation),
     featureCheck("WeatherEffect", record.WeatherEffect, record.WeatherEffect),
     ...listSpriteFeatureChecks(record),
     ...listMeshFeatureChecks(record),
@@ -86,23 +85,21 @@ export function listUnportedEmitterFeatures(record: ParticleEmitterRecord): Unpo
     .map(({ property, value }) => ({ reason: emitterFeatureGapReason(property), property, value }));
 }
 
-function particleStorageSpace(coordinateSystem: number): ParticleStorageSpace {
-  const spawnAddsOwnerLocation = coordinateSystem === COORDINATE_SYSTEM.independent || coordinateSystem === COORDINATE_SYSTEM.spray;
-  return spawnAddsOwnerLocation ? "world" : "owner";
+export function particleStorageSpace(coordinateSystem: number): ParticleStorageSpace {
+  return coordinateSystem === COORDINATE_SYSTEM.relative ? "owner" : "world";
 }
 
-function restartEmitter(runtime: EmitterRuntime, context: EmitterStepContext): void {
+function restartEmitter(runtime: EmitterRuntime): void {
   const { record, stream, columns, counters } = runtime;
   counters.activeSlots = counters.nextSlot = counters.otherEmitterCursor = 0;
   counters.dead = counters.warmedUp = false;
   counters.delaySeconds = drawRange(stream, record.InitialDelayRange);
   counters.resetTimerSeconds = drawRange(stream, record.AutoResetTimeRange);
-  counters.lastOwnerLocation = context.owner.location;
   columns.flags.fill(0);
 }
 
-function initializeEmitter(runtime: EmitterRuntime, context: EmitterStepContext): void {
-  restartEmitter(runtime, context);
+function initializeEmitter(runtime: EmitterRuntime): void {
+  restartEmitter(runtime);
   runtime.counters.initialized = true;
   runtime.classOverrides?.afterInitialize(runtime);
 }
@@ -118,7 +115,6 @@ function initialDelayHoldsStep(counters: EmitterCounters, stepSeconds: number): 
 
 function warmUp(runtime: EmitterRuntime, context: EmitterStepContext): void {
   const { record, counters } = runtime;
-  counters.lastOwnerLocation = context.owner.location;
   if (record.WarmupTicksPerSecond !== 0 && record.RelativeWarmupTime !== 0) {
     const warmupTicksPerSecond = Math.fround(record.WarmupTicksPerSecond);
     const warmupSeconds = Math.fround(rangeCenter(record.LifetimeRange) * Math.fround(record.RelativeWarmupTime));
@@ -140,7 +136,7 @@ function stepDeadEmitter(runtime: EmitterRuntime, stepSeconds: number, context: 
   counters.resetTimerSeconds = secondsUntilReset;
   if (secondsUntilReset <= 0) {
     counters.resetTimerSeconds = drawRange(stream, record.AutoResetTimeRange);
-    restartEmitter(runtime, context);
+    restartEmitter(runtime);
   }
 }
 
@@ -151,7 +147,7 @@ function inactivePastLimit({ record, counters }: EmitterRuntime): boolean {
 function stepEmitter(runtime: EmitterRuntime, stepSeconds: number, context: EmitterStepContext): EmitterStepOutcome {
   const { counters } = runtime;
   if (counters.disabled) return "disabled";
-  if (!counters.initialized) initializeEmitter(runtime, context);
+  if (!counters.initialized) initializeEmitter(runtime);
   if (initialDelayHoldsStep(counters, stepSeconds)) return "delayed";
   if (!counters.warmedUp) warmUp(runtime, context);
   if (counters.dead) {
@@ -173,7 +169,7 @@ export function createParticleEmitterSimulation(record: ParticleEmitterRecord, s
     get columns() { return runtime.columns; },
     runtime, counters, storageSpace: particleStorageSpace(record.CoordinateSystem), unportedFeatures: listUnportedEmitterFeatures(record),
     step: (stepSeconds, context) => stepEmitter(runtime, stepSeconds, context),
-    reset: context => restartEmitter(runtime, context),
+    reset: () => restartEmitter(runtime),
     markDrawn: () => { counters.inactive = false; },
     liveSlots: () => listLiveSlots(runtime.columns, counters),
   };

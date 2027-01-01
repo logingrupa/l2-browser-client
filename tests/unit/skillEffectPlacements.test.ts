@@ -43,6 +43,13 @@ describe("LocateEffect placement decode", () => {
     expect(casting).toMatchObject({ status: "placed", placement: { attachMethod: "none", useCharacterRotation: true, unappliedFields: ["SpawnDelay", "bSizeScale"] } });
   });
 
+  it("decodes the LocateEffect stages without reading the emitter actor record, whose bRotEmitter no placement rule needs since RW-25 q4 settled the relative trailer", () => {
+    const manifest = structuredClone(servedIceBoltManifest);
+    const castingActor = manifest.actors.find(actor => actor.object === castingActorObject)!;
+    castingActor.effectiveProperties = { ...castingActor.effectiveProperties, bRotEmitter: 1 };
+    expect(recordedLocateEffectPlacements(manifest)).toEqual(recordedLocateEffectPlacements(servedIceBoltManifest));
+  });
+
   it("names a LocateEffect stage other than CastingActions and ShotActions instead of placing it", () => {
     const manifest = withCastingStage(stage => { stage.stage = "ChannelingActions"; });
     expect(recordedLocateEffectPlacements(manifest)[0]).toEqual({ status: "unplaced", actorObject: castingActorObject, sourceStage: "ChannelingActions",

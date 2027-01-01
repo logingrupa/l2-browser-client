@@ -17,8 +17,9 @@ const servedPowerStrikeBundle = await loadCastSkillEffectBundle(servedPowerStrik
 vi.unstubAllGlobals();
 const CLIP = "SpAtk01_1HS";
 const DURATION = 47 / 30;
-type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
-  start: Mock<EmitterActorPlayback["start"]>; advance: Mock<EmitterActorPlayback["advance"]>; finish(): void };
+type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance" | "place" | "draw" | "hide"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
+  start: Mock<EmitterActorPlayback["start"]>; advance: Mock<EmitterActorPlayback["advance"]>; place: Mock<EmitterActorPlayback["place"]>; draw: Mock<EmitterActorPlayback["draw"]>;
+  hide: Mock<EmitterActorPlayback["hide"]>; finish(): void };
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); vi.restoreAllMocks(); });
 
@@ -26,9 +27,9 @@ function fixture() {
   const engine = new NullEngine(), scene = new Scene(engine), lifetime = new AbortController();
   releases.push(() => { scene.dispose(); engine.dispose(); });
   const rig = new TransformNode("original-rig", scene), hand = new TransformNode("qualified-hand", scene);
-  hand.parent = rig;
-  let valid = true;
-  const state: NativeInitEffectFrame = { anchor: { root: hand, isValid: () => valid }, sequence: 0, action: null,
+  hand.parent = rig; hand.position.set(1, 2, 3);
+  let valid = true, ownerLastDrawnFrameId: number | null = null;
+  const state: NativeInitEffectFrame = { anchor: { root: hand, isValid: () => valid, ownerLastDrawnFrameId: () => ownerLastDrawnFrameId }, sequence: 0, action: null,
     animation: "idle", alive: true, clock: { clip: "Wait", mode: "loop", elapsedSeconds: 0, updateSerial: 0, firedNotifies: [],
       durationSeconds: 1, playing: true, completed: false } };
   const bundle: EffectBundle = { manifest: structuredClone(servedPowerStrikeBundle.manifest), manifestSha256: servedPowerStrikeBundle.manifestSha256,
@@ -37,7 +38,8 @@ function fixture() {
     const root = new TransformNode("owned-init-playback", scene); root.setEnabled(false);
     let playing = false;
     return {
-      root, components: [], get playing() { return playing; },
+      root, components: [], get playing() { return playing; }, place: vi.fn<EmitterActorPlayback["place"]>(), moveTo: () => undefined,
+      draw: vi.fn<EmitterActorPlayback["draw"]>(() => root.setEnabled(playing)), hide: vi.fn<EmitterActorPlayback["hide"]>(() => root.setEnabled(false)),
       start: vi.fn<EmitterActorPlayback["start"]>(() => { playing = true; root.setEnabled(true); }), stop: vi.fn(() => { playing = false; root.setEnabled(false); }),
       advance: vi.fn<EmitterActorPlayback["advance"]>(), compileMaterials: async () => undefined, setPins: vi.fn<EmitterActorPlayback["setPins"]>(), liveParticles: () => playing ? 5 : 0, bounds: () => null,
       applyNative: () => { throw new Error("the init preview applies no emitter native"); },
@@ -57,16 +59,18 @@ function fixture() {
   function start(seconds = 0) { state.sequence++; state.action = "special-attack"; state.animation = "attack"; clock(seconds); preview.update(); }
   const playback = async (index = 0) => await prepare.mock.results[index]!.value as FakePlayback;
   return { engine, scene, lifetime, rig, hand, state, bundle, preview, prepare, prepared, clock, start, playback,
-    invalidate: () => { valid = false; }, replace: () => { state.anchor = { root: new TransformNode("replacement-hand", scene), isValid: () => true }; } };
+    invalidate: () => { valid = false; }, drawOwner: () => { ownerLastDrawnFrameId = (ownerLastDrawnFrameId ?? 0) + 1; },
+    replace: () => { state.anchor = { root: new TransformNode("replacement-hand", scene), isValid: () => true, ownerLastDrawnFrameId: () => null }; } };
 }
 
 describe("simulated source-clock init preview lifecycle", () => {
-  it("allocates nothing while off, then arms the init actor of the bundle on the hand without starting an action", async () => {
+  it("allocates nothing while off, then arms the init actor of the bundle at the hand pose without parenting it or starting an action", async () => {
     const f = fixture(); f.preview.update(); expect(f.prepare).not.toHaveBeenCalled();
     expect(f.preview.snapshot()).toMatchObject({ status: "off", runs: 0, pending: false });
     await f.preview.setEnabled(true); const playback = await f.playback();
     expect(f.prepare.mock.calls[0]![2]).toMatchObject({ actorObject: "lineageeffect.s_u002_a", emitterObjects: null });
-    expect(playback.root.parent).toBe(f.hand); expect(playback.start).not.toHaveBeenCalled();
+    expect(playback.root.parent).toBeNull(); expect(playback.start).not.toHaveBeenCalled();
+    expect(playback.place).toHaveBeenLastCalledWith({ location: { x: 100, y: 300, z: 200 }, rotation: { pitch: 0, yaw: 0, roll: 0 } });
     expect(f.preview.snapshot()).toMatchObject({ status: "armed", enabled: true, runs: 0, actorObject: "lineageeffect.s_u002_a" });
     expect(f.state.action).toBeNull(); expect(f.bundle.readResource).not.toHaveBeenCalled();
   });
@@ -78,7 +82,24 @@ describe("simulated source-clock init preview lifecycle", () => {
     f.clock(.7, { playing: false }); f.preview.update(); expect(playback.advance).toHaveBeenLastCalledWith(0);
     f.start(.1); expect(playback.start).toHaveBeenCalledTimes(2); expect(playback.advance).toHaveBeenLastCalledWith(.1);
     expect(f.preview.snapshot()).toMatchObject({ status: "playing", runs: 2, generation: 2, sourceSeconds: .1 });
-    expect(f.prepare).toHaveBeenCalledOnce(); expect(playback.root.parent).toBe(f.hand);
+    expect(f.prepare).toHaveBeenCalledOnce(); expect(playback.root.parent).toBeNull();
+    expect(playback.place.mock.invocationCallOrder.at(-1)).toBeLessThan(playback.advance.mock.invocationCallOrder.at(-1)!);
+  });
+
+  it("places the running init actor on the hand only after the fighter drew, after the simulator update and before the draw (q1 'Actor on a bone'), "
+    + "and keeps it undrawn while the fighter went undrawn (q3.json claim RW25-3: no FDynamicActor::Render 0x1065aaa0 of a hidden pawn)", async () => {
+    const f = fixture(); await f.preview.setEnabled(true); const playback = await f.playback();
+    f.start(.2);
+    const placementsAtStart = playback.place.mock.calls.length;
+    f.hand.position.set(4, 2, 3); f.clock(.3); f.preview.update();
+    expect(playback.place).toHaveBeenCalledTimes(placementsAtStart);
+    expect(playback.advance).toHaveBeenCalledTimes(2); expect(playback.draw).not.toHaveBeenCalled(); expect(playback.hide).toHaveBeenCalledTimes(2);
+    expect(playback.root.isEnabled()).toBe(false);
+    f.drawOwner(); f.clock(.4); f.preview.update();
+    expect(playback.place).toHaveBeenLastCalledWith({ location: { x: 400, y: 300, z: 200 }, rotation: { pitch: 0, yaw: 0, roll: 0 } });
+    expect(playback.advance.mock.invocationCallOrder.at(-1)).toBeLessThan(playback.place.mock.invocationCallOrder.at(-1)!);
+    expect(playback.place.mock.invocationCallOrder.at(-1)).toBeLessThan(playback.draw.mock.invocationCallOrder.at(-1)!);
+    expect(playback.root.isEnabled()).toBe(true);
   });
 
   it("does not join an action already playing when enabled", async () => {

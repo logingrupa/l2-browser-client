@@ -4,9 +4,9 @@ import type { SkillCastStageTransition } from "../../src/animation/skillCastStag
 import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
 import { skillEffectActorAnimByOwnerUnportedGap } from "../../src/effects/skillDispatchEffectCast";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
-import { stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
+import { renderedStubPresentations, stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
 import {
-  enrolledPowerStrikeManifest, flushLoads, handWorldPosition, initActorObject, pc5InitCallWords, presentedPowerStrike, releasePresentedPowerStrikes, servedMusverenCollisionRadius,
+  actorLocationFrameOf, enrolledPowerStrikeManifest, flushLoads, handWorldPosition, initActorObject, pc5InitCallWords, presentedPowerStrike, releasePresentedPowerStrikes, servedMusverenCollisionRadius,
   servedPowerStrikeManifest, shotActorObject, sixtyHertzFrameSeconds, skillEffectActorRootOf, withDispatchObservations, withInitPlacement,
 } from "./support/powerStrikeDispatchPresentationHarness";
 import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast } from "./support/skillSoundStagesHarness";
@@ -50,23 +50,6 @@ describe("skill cast dispatch effects", () => {
       `${shotActorObject}.MeshEmitter15 emitter-feature-unported:WeatherEffect`, `${initActorObject}.MeshEmitter2 emitter-feature-unported:UseCollision`]);
   });
 
-  it("attaches the init actor to the caster Weapon_R_Bone, follows the bone each frame and applies neither the bone scale nor DrawScale", async () => {
-    const { presentation, hand, stage, advanceFrames, actorRoot, actorOf } = presentedPowerStrike();
-    await presentation.present(powerStrikeCast);
-    stage(initTransition);
-    await flushLoads();
-    const root = actorRoot(initActorObject)!;
-    expect(root.position.asArray()).toEqual(handWorldPosition(hand).asArray());
-    hand.position.set(1.5, 2, -1);
-    advanceFrames(1);
-    expect(root.position.subtract(handWorldPosition(hand)).length()).toBeLessThan(1e-6);
-    expect(root.parent).toBeNull();
-    root.computeWorldMatrix(true);
-    expect(root.absoluteScaling.asArray()).toEqual([1, 1, 1]);
-    expect(actorOf(initActorObject)).toMatchObject({ stage: "init", status: "playing", spawnLocation: [0, 0, 0], drawScaleAppliedToParticles: false,
-      attachBone: { boneName: "Weapon_R_Bone", fixtureBoneName: "Weapon_R_Bone", fixtureBoneIndex: 33, lost: false } });
-  });
-
   it("destroys the init actor by its LifeSpan on step 65 at 60 Hz for ShotTime 1.08 and keeps the authored lifetimes while the adjust gate is unpublished", async () => {
     const { presentation, stage, advanceFrames, actorRoot, actorOf } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
@@ -81,22 +64,24 @@ describe("skill cast dispatch effects", () => {
     expect(presentation.effectsInspection().liveActors).toBe(0);
   });
 
-  it("places p_u004_a at target - forward * R / 2 with the caster-to-target rotation for the served Musveren radius, unattached", async () => {
-    const { presentation, stage, actorRoot, actorOf } = presentedPowerStrike();
+  it("places p_u004_a at target - forward * R / 2 with the caster-to-target rotation for the served Musveren radius, unattached, and draws its emitters with that rotation", async () => {
+    const { presentation, stage, actorRoot, actorOf, advanceFrames } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
     stage(initTransition);
     stage(shotTransition);
     await flushLoads();
+    advanceFrames(1);
     expect(servedMusverenCollisionRadius).toBe(18);
     const shot = actorOf(shotActorObject);
     expect(shot).toMatchObject({ stage: "shot", attachBone: null, lifeSpan: null, spawnRotation: { pitch: 0, yaw: 16383, roll: 0 } });
     expect(shot.spawnLocation[0]).toBeCloseTo(-0.0034514565, 9);
     expect(shot.spawnLocation.slice(1)).toEqual([91, 0]);
     const root = actorRoot(shotActorObject)!, worldLocation = sourcePositionToWorld({ x: shot.spawnLocation[0], y: 91, z: 0 } satisfies SourcePosition);
-    expect(root.position.subtract(new Vector3(worldLocation.x, worldLocation.y, worldLocation.z)).length()).toBeLessThan(1e-9);
-    const forward = Vector3.TransformNormal(Vector3.Right(), root.computeWorldMatrix(true));
-    expect(forward.x).toBeCloseTo(0.00038349518, 6);
-    expect(forward.z).toBeCloseTo(1, 6);
+    expect(actorLocationFrameOf(root).position.subtract(new Vector3(worldLocation.x, worldLocation.y, worldLocation.z)).length()).toBeLessThan(1e-9);
+    expect(root.computeWorldMatrix(true).isIdentity()).toBe(true);
+    const shotRenders = renderedStubPresentations.filter(render => render.componentObject.startsWith(`${shotActorObject}.`));
+    expect(new Set(shotRenders.map(render => render.componentObject))).toEqual(new Set(["SpriteEmitter9", "MeshEmitter15", "MeshEmitter16"].map(symbol => `${shotActorObject}.${symbol}`)));
+    expect(shotRenders.map(render => render.presentation.actorRotation)).toEqual(shotRenders.map(() => shot.spawnRotation));
   });
 
   it("enrolls the init actor in the caster EffectActor references by the pc5 words 13 and 14, names the assumed vfunc+0x2b0 term and the stages whose words are unpublished", async () => {
@@ -201,6 +186,21 @@ describe("skill cast dispatch effects", () => {
     let remainingSeconds = Math.fround(1.08);
     for (let frame = 0; frame < 3; frame += 1) remainingSeconds = Math.fround(remainingSeconds - Math.fround(sixtyHertzFrameSeconds));
     expect(actorOf(initActorObject).lifeSpan).toMatchObject({ ticks: 3, remainingSeconds });
+  });
+
+  it("lists a dispatch actor whose emitter actor record does not parse as not drawn at presentation, leaves it unplaced at its stage and spawns the other actor", async () => {
+    const malformed = structuredClone(enrolledPowerStrikeManifest), initActor = malformed.actors.find(actor => actor.object === initActorObject)!;
+    initActor.properties = { ...initActor.properties, SpeedRate: -1 };
+    initActor.effectiveProperties = { ...initActor.effectiveProperties, SpeedRate: -1 };
+    const reason = `Emitter record ${initActorObject}: SpeedRate -1 must not be negative.`;
+    const { presentation, stage, lastCast } = presentedPowerStrike(malformed);
+    const inspection = await presentation.present(powerStrikeCast);
+    expect(inspection).toMatchObject({ emitterActors: 1, notDrawn: [{ object: initActorObject, reason }] });
+    stage(initTransition);
+    stage(shotTransition);
+    await flushLoads();
+    expect(lastCast().unplaced).toEqual([{ status: "unplaced", actorObject: initActorObject, stage: "init", reason }]);
+    expect(lastCast().actors.map(actor => [actor.actorObject, actor.status])).toEqual([[shotActorObject, "playing"]]);
   });
 
   it("stops counting an actor whose playback failed as live before the next frame", async () => {
@@ -332,8 +332,8 @@ describe("skill cast dispatch effects", () => {
     }
   });
 
-  it("spawns s_u002_a and p_u004_a of a warm second cast with prepared playbacks that draw particles on their stage frames", async () => {
-    const { presentation, stage, advanceFrames, actorRoot, actorOf } = presentedPowerStrike();
+  it("spawns s_u002_a and p_u004_a of a warm second cast with prepared playbacks that draw particles on their stage frames, the init actor placed on the caster drawn the frame before its first update", async () => {
+    const { presentation, hand, stage, advanceFrames, actorRoot, actorOf } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
     stage(initTransition);
     stage(shotTransition);
@@ -344,8 +344,10 @@ describe("skill cast dispatch effects", () => {
     await presentation.present(warmCast);
     stage(initTransition, warmCast);
     expect(actorOf(initActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttachedAfterSeconds: 0 });
+    hand.position.set(1.5, 2, -1);
     advanceFrames(1);
     expect(actorOf(initActorObject).particles.peakLiveParticles).toBeGreaterThan(0);
+    expect(actorOf(initActorObject)).toMatchObject({ location: handWorldPosition(hand).asArray(), attachBone: { lost: false, ownerUndrawnUpdates: 0 } });
     expect(actorRoot(initActorObject)!.isEnabled()).toBe(true);
     stage(shotTransition, warmCast);
     expect(actorOf(shotActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttachedAfterSeconds: 0 });

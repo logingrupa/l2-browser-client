@@ -3,9 +3,9 @@
   "seed": 1,
   "stepSeconds": 0.016666666666666666,
   "stepLimit": 600,
-  "simulatorVersion": 2,
+  "simulatorVersion": 4,
   "traceSha256ByActor": {
-    "lineageeffect.p_u004_a": "4a9f6b96ef0f960a0a7472a515ae11f502999b500a88e1085607ef3fc885c0e9",
-    "lineageeffect.s_u002_a": "12d77de3568330ff750faf8a268a1b87dec476f133f20bb493a64a86b80ccbaf"
+    "lineageeffect.p_u004_a": "a407c3114f3e9cc1abb8ff2693db5d19e0b82d80e5406cc0a9664f2864fffeb1",
+    "lineageeffect.s_u002_a": "756b91d4ed336767ab34ae3d5b7ba3843f202f2e44cfb4cbd2fd057ef3c7fc90"
   }
 }

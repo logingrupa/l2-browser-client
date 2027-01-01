@@ -8,7 +8,7 @@ function registryWithRightHands() {
   const engine = new NullEngine(), scene = new Scene(engine);
   const anchors = new Map(["local-player", "native-musveren"].map(entityId => {
     const root = new TransformNode(`${entityId} right hand`, scene);
-    return [entityId, { root, isValid: () => !root.isDisposed() }] as const;
+    return [entityId, { root, isValid: () => !root.isDisposed(), ownerLastDrawnFrameId: () => null }] as const;
   }));
   const attachmentAnchor = vi.fn((entityId: string, anchorId: string) => anchorId === "right-hand" ? anchors.get(entityId) ?? null : null);
   return { anchors, attachmentAnchor, release: () => { scene.dispose(); engine.dispose(); } };

@@ -78,7 +78,7 @@ A slot holds Location, OldLocation, StartLocation, Velocity, VelocityMultiplier,
 
 From `lineage2js/src/assets/decoders/object3d-decoder.ts:239-286`:
 1. On the first tick, draw `GlobalOffset = RV(GlobalOffsetRange)` and `ResetTimer = R(TimeTillResetRange)`.
-2. With bRotEmitter, the emitter rotation advances by `RotPerSecond * h'`. It is relative to the actor's initial rotation.
+2. With bRotEmitter, the emitter rotation advances by `RotPerSecond * h'`, relative to the actor's initial rotation. Interlude differs: fx.rot-emitter (RW-22 q1, RW-25 q3, q4).
 3. Step every emitter in array order. Each step returns disabled, delayed, dead or running.
 4. Destroy the actor when AutoDestroy is set, the list is not empty, no emitter returned running, at least one is enabled and none is delayed. bStatic, bNoDelete or bDeleteMe refuses destruction. The reference also refuses when Role is not authority and bNetTemporary is false. Locally spawned effects are authority. The Interlude default bNoDelete=true means map emitters never auto-destroy. Both Power Strike actors set bNoDelete=False.
 5. Otherwise, when no emitter returned running, AutoReset is set and AutoDestroy is not, `ResetTimer -= h'`. At zero or below, redraw GlobalOffset and ResetTimer, reset every emitter and re-arm the first-particle SpawnSound.
@@ -102,14 +102,14 @@ From `base-emitter.ts:1124-1156` and `1000-1041`, at the start of `Update(dt)`:
 1. Rate. While `Active < MaxParticles`, the rate is `MaxParticles / LC` with AutomaticInitialSpawning, else InitialParticlesPerSecond. After that it is ParticlesPerSecond. Add SpawnOnTriggerPPS while `SpawnOnTrigger > 0`.
 2. Count, only when `rate > 0` and not KillPending: `a = Frac + dt * rate`, `n = trunc(a)`, `Frac = a - n`, `s = 1 / rate`. Clamp n to `[0, MaxParticles]`. If SpawnOnTrigger is nonzero, also clamp n to it and subtract n from it.
 3. Ages. Particle i, counted from 0, is born with age `dt - (1 - Frac_old) * s - i * s`, so births spread evenly across the step. It goes into slot Next with JustSpawned. Then `Active = max(Active, Next + 1)` and `Next = (Next + 1) mod MaxParticles`.
-4. Independent path. If the owner moved more than 1 uu since the last update, shift particle i by `(oldOwner - owner) * (1 - (i + 1) / n)`.
+4. Independent path. If the owner moved more than 1 uu since the last update, shift particle i by `(oldOwner - owner) * (1 - (i + 1) / n)`. Interlude differs: every birth of a step reads one actor pose, with no interpolation (RW-22 q1, PARTICLE_SEMANTICS.md fx.birth-placement).
 5. Deferred. If not KillPending, spawn `min(Deferred, MaxParticles)` particles at age 0 and clear Deferred.
 
 ### Spawning one particle
 
 `Spawn(slot, age, flags, offset)` runs these steps in order (`base-emitter.ts:682-998`):
 1. Skip when MaxParticles is 0, KillPending is set or `LifetimeRange.Max <= 0`. The actor's first particle since reset plays the actor SpawnSound.
-2. `Location = StartLocationOffset` and `Velocity = RV(StartVelocityRange)`. Spray captures the emitter Acceleration. With IndependentSprayAccel the reference maps it through the 3x3 part of the inverse emitter world matrix (world to emitter, inverse scale included), so the vector stays in world axes once the particle is placed.
+2. `Location = StartLocationOffset` and `Velocity = RV(StartVelocityRange)`. Spray captures the emitter Acceleration. With IndependentSprayAccel the reference maps it through the 3x3 part of the inverse emitter world matrix (world to emitter, inverse scale included), so the vector stays in world axes once the particle is placed. Interlude: fx.birth-placement (RW-25 q5), the kept Spray acceleration is turned by the birth A.Rotation unless IndependentSprayAccel.
 3. Shape. Box adds `RV(StartLocationRange)`. Sphere adds a random unit vector times `R(SphereRadiusRange)`. Polar draws `(t, q, r) = RV(StartLocationPolarRange)` with t and q in degrees and adds `r * (sin q cos t, sin q sin t, cos q)` about source +Z. All adds box, sphere and polar in that order.
 4. MeshSpawning and UseSkeletalLocationAs are gaps.
 5. `Other += 1` on every spawn. If `AddLocationFromOtherEmitter >= 0` and that sibling has `Active > 0`, add the sibling's Location at index `Other mod sibling.Active`. Sibling indices clamp to the last emitter.
@@ -117,10 +117,10 @@ From `base-emitter.ts:1124-1156` and `1000-1041`, at the start of `Update(dt)`:
 7. Draw `RevolutionCenter = RV(RevolutionCenterOffsetRange)` and `RevolutionRate = RV(RevolutionsPerSecondRange)`. Add GlobalOffset unless the caller passes the no-global-offset spawn flag, then add the caller offset. Set `OldLocation = StartLocation = Location`.
 8. Draw ColorMultiplier from ColorMultiplierRange, `MaxLifetime = R(LifetimeRange)`, `Time = age + R(InitialTimeRange)` and `Mass = R(StartMassRange)`. Draw `StartSize = RV(StartSizeRange)`. UniformSize copies X into Y and Z. `Size = StartSize`.
 9. `Velocity += A * age`. A is the Spray capture, the emitter Acceleration in world axes for Independent, or the emitter Acceleration otherwise. VelocityMultiplier and RevolutionMultiplier start at (1, 1, 1).
-10. UseRotationFrom rotates Velocity as in step 6. Spray then rotates Location and Velocity by the actor's emitter rotation.
-11. GetVelocityDirectionFrom. `d = normalize(Location)`, negated unless the system is Relative or Spray. StartPositionAndOwner sets `Velocity = -Velocity * d` and OwnerAndStartPosition sets `Velocity = Velocity * d`, both componentwise. AddRadial adds `d * R(StartVelocityRadialRange)`.
+10. UseRotationFrom rotates Velocity as in step 6. Spray then rotates Location and Velocity by the actor's emitter rotation. Interlude: the Spray turn uses the integer actor rotation A.Rotation (fx.rot-emitter) and runs after step 11 (fx.birth-placement, RW-22 q1, RW-25 q1).
+11. GetVelocityDirectionFrom. `d = normalize(Location)`, negated unless the system is Relative or Spray. StartPositionAndOwner sets `Velocity = -Velocity * d` and OwnerAndStartPosition sets `Velocity = Velocity * d`, both componentwise. AddRadial adds `d * R(StartVelocityRadialRange)`. RW-25 settled the native rule (PARTICLE_SEMANTICS.md fx.velocity-direction): the client runs this before the Spray turn, with d = SafeNormal(L) for Relative and Spray and SafeNormal(A.Location - L) for the others.
 12. If `AddVelocityFromOtherEmitter >= 0` and that sibling has `Active > 0`, add `RV(AddVelocityMultiplierRange) * sibling.Velocity[Other mod sibling.Active]` componentwise.
-13. Independent with `age > 0`: `Location -= ownerVelocity * age`, where `ownerVelocity = (owner - oldOwner) / clamp(lastStep, 0.001, 1)`. Then every system adds `Location += Velocity * age`.
+13. Independent with `age > 0`: `Location -= ownerVelocity * age`, where `ownerVelocity = (owner - oldOwner) / clamp(lastStep, 0.001, 1)`. Then every system adds `Location += Velocity * age`. Interlude differs: Independent, RelativeRotation and Spray add `A.Location + age * A.Velocity`, the actor's own Velocity with the opposite sign and no clamp (RW-22 q1, fx.birth-placement).
 14. `Mass = 1 / Mass` when nonzero.
 15. Draw `StartSpin = RV(StartSpinRange)` and `SpinRate = RV(SpinsPerSecondRange)`. Per axis, negate SpinRate when that SpinCCWorCW component is greater than a fresh draw. Multiply both by 65535.
 16. Subdivision. With UseRandomSubdivision it is `trunc(Start + (End - Start) * u())` when SubdivisionEnd is set, else `trunc(u() * U * V)`. Otherwise it is -1 and the cell follows age.
@@ -139,10 +139,10 @@ For each slot below `min(MaxParticles, Active)` (`base-emitter.ts:1159-1191`):
 Per live slot (`base-emitter.ts:1209-1253`):
 1. The slot moves unless NoTick is set. Relative slots always move. A JustSpawned slot clears the flag and skips motion this step.
 2. `Velocity += A * dt`, with A as in spawn step 9. Spray uses the slot's captured value.
-3. Independent: `Location -= ownerDisplacement`, the owner's move since the last update. This keeps the particle fixed in the world while it is stored relative to the owner.
+3. Independent: `Location -= ownerDisplacement`, the owner's move since the last update. This keeps the particle fixed in the world while it is stored relative to the owner. Interlude differs: UpdateParticles 0x10605DC0 adds no owner movement to a living particle, which is stored as drawn (fx.birth-placement, fx.world-space-storage).
 4. `OldLocation = Location`, then `Location += Velocity * VelocityMultiplier * dt` componentwise.
 5. With UseRevolution, rotate `Location - RevolutionCenter` about X, then Y, then Z. Each angle starts from `RevolutionRate * RevolutionMultiplier * dt * 65535`, is truncated to an integer and quantized to the sine table (row fx.revolution-angle). The reference then takes the exact sine and cosine of the quantized angle. `src/shared/math/rotator.ts` records which rule this use follows.
-6. Collision is a gap. With it, a collided particle slower than MinSquaredVelocity would get NoTick.
+6. Collision is a gap. With it, a collided particle slower than MinSquaredVelocity would get NoTick. In the client Relative never collides and ignores that flag (RW-25 q1, 0x106062e5).
 
 ### Curves
 
@@ -195,10 +195,10 @@ The placement layer calls the natives. The simulator only exposes them. In the r
 
 ### Coordinate systems
 
-- Relative particles live in the owner frame and draw with the owner's current transform times the emitter rotation.
-- Independent offsets and velocities use world axes, because the emitter rotation is cancelled. The per-step owner displacement keeps the particles fixed in the world.
-- Spray particles are born in the emitter frame, rotated by the emitter rotation, and stay fixed in the world afterwards. The reference stores them emitter-local and re-bases live slots through `Mnew^-1 * Mold` whenever the emitter matrix changes (`base-emitter.ts:1064-1087`).
-- Absolute has no special path in the reference, so it behaves like Relative there. RelativeRotation has no reference code. Both wait for the census and POL-04.
+- Relative particles live in the owner frame and draw with the owner's current transform times the emitter rotation. Interlude: Rotation(A.Rotation) * Translation(A.Location) read at draw time (fx.world-space-storage).
+- Independent offsets and velocities use world axes, because the emitter rotation is cancelled. The per-step owner displacement keeps the particles fixed in the world. Interlude: born at A.Location, stored as drawn, no owner displacement (fx.birth-placement, fx.world-space-storage).
+- Spray particles are born in the emitter frame, rotated by the emitter rotation, and stay fixed in the world afterwards. The reference stores them emitter-local and re-bases live slots through `Mnew^-1 * Mold` whenever the emitter matrix changes (`base-emitter.ts:1064-1087`). Interlude: born turned by A.Rotation and stored as drawn, never re-based (fx.birth-placement, fx.world-space-storage).
+- Absolute has no special path in the reference, so it behaves like Relative there. RelativeRotation has no reference code. RW-22 settled the native rules for every system (PARTICLE_SEMANTICS.md fx.birth-placement and fx.world-space-storage); no shipped emitter uses Absolute or RelativeRotation.
 - Actor DrawScale does not scale particles. The reference cancels it with `1 / DrawScale` on each emitter (`base-emitter.ts:634-636`). DrawScale3D still scales the particle space (`lineage2js/src/assets/unreal/un-emitter.ts:201, 233`). Power Strike uses DrawScale 0.05 and 0.02 with DrawScale3D (1, 1, 1).
 
 ### Sprite and mesh presentation
@@ -255,7 +255,6 @@ Our split follows VIS-01. The walk in [02-bsp-visibility.md](02-bsp-visibility.m
 | fx.warmup | `ticks = floor(WarmupTicksPerSecond * LC * RelativeWarmupTime)` of `1 / WarmupTicksPerSecond`; skipped when either input is <= 0; reruns after each Reset | `base-emitter.ts:663-677, 331, 1608-1614` | unconfirmed | Reference rule |
 | fx.auto-initial-rate | `MaxParticles / LC` while `Active < MaxParticles` | `base-emitter.ts:1127-1135` | unconfirmed | Reference rule |
 | fx.birth-ages | `age_i = dt - (1 - Frac_old) / rate - i / rate`; count clamped to MaxParticles and to SpawnOnTrigger | `base-emitter.ts:1008-1027`; UParticleEmitter::SpawnParticles 0x10302775 -> 0x10605B40 | unconfirmed | Reference rule |
-| fx.independent-spawn-path | Owner velocity `= displacement / clamp(lastStep, 0.001, 1)`. The path shift runs only when the owner moved more than 1 uu. | `base-emitter.ts:918, 1023` | unconfirmed | Reference rule |
 | fx.respawn-age | `(Time - MaxLifetime + R(InitialTimeRange)) mod MaxLifetime`, then Spawn adds another `R(InitialTimeRange)`; no motion that step | `base-emitter.ts:1171-1190, 853` | unconfirmed | Reference rule, double draw included |
 | fx.velocity-loss | `Velocity -= Velocity * RV(VelocityLossRange) * dt` componentwise, fresh draw per particle per step, after the MaxAbsVelocity clamp | `base-emitter.ts:1492-1499` | unconfirmed | Reference rule |
 | fx.curve-phase | `p = frac(r * (Repeats + 1))`; implied identity key at time 0 | `base-emitter.ts:1281, 1312, 1357, 1387` | unconfirmed | Reference rule |
@@ -371,14 +370,14 @@ Phase 2 runs every unconfirmed row at its runtime default. Static reading of the
 
 `compileEmitterConfig(component, actor)` returns `{ config, unresolved }` or `{ gaps }`.
 - The config is a discriminated union by kind in source units, seconds and rotator units, with enums resolved through the Interlude labels. It adds no default beyond the class defaults, which arrive tagged authored, class-default or ue-zero from `scripts/native_assets_lib/class_defaults.py`.
-- A gap blocks the emitter. `emitter-class-unported:<class>` covers Beam and VertMesh until Phase 5, Spark, Trail and unknown classes. `emitter-feature-unported:<property>` covers UseCollision, UseCollisionPlanes, UseActorForces, MeshSpawning, UseSkeletalLocationAs, SpawnFromOtherEmitter, UseRotationFrom=Normal, CoordinateSystem=RelativeRotation and WeatherEffect.
+- A gap blocks the emitter. `emitter-class-unported:<class>` covers Beam and VertMesh until Phase 5, Spark, Trail and unknown classes. `emitter-feature-unported:<property>` covers UseCollision, UseCollisionPlanes, UseActorForces, MeshSpawning, UseSkeletalLocationAs, SpawnFromOtherEmitter, UseRotationFrom=Normal and WeatherEffect.
 - Actors registers both reasons in `recipes/actors/gap-reasons.json` with a listVersion bump. The actors effect-bundle step writes the gap rows.
-- An unresolved field plays with a reference or assumed rule, and the coverage report lists it. The list is AutoReplay, VisibleLimit, VisibilityInterpRange, OpacityRatio, CoordinateSystem=Absolute, non-unit DrawScale3D, the SetSizeScale gate, the skill 3 RibbonSet attach and every unconfirmed row. Power Strike sets AutoReplay=true, so it plays with AutoReplay listed.
+- An unresolved field plays with a reference or assumed rule, and the coverage report lists it. The list is AutoReplay, VisibleLimit, VisibilityInterpRange, OpacityRatio, bRotEmitter=per-fixed-step, a nonzero PrePivot on an actor with a MeshEmitter, non-unit DrawScale3D, the SetSizeScale gate, the skill 3 RibbonSet attach and every unconfirmed row. Power Strike sets AutoReplay=true, so it plays with AutoReplay listed.
 
 ### Scheduler and callers
 
 - `effectScheduler.ts` reads frame `dt` from `src/shared/presentationClock.ts`, which owns pause and seek. It steps through `src/shared/fixedStep.ts` at `PARTICLE_STEP_SECONDS`, 1/60 s, our choice under ARCH-04. It runs at most 8 steps per frame and drops the backlog, as the reference does. Movement consumes raw `dt` with its own substeps, so this step is particles-only. Replays drive the presentation clock at a fixed `dt`.
-- It holds the live effect actors and their seeds. Each step it asks an injected `OwnerSampler` for every owner's location and rotation in source space, and for bone points for ribbons. The sim derives owner velocity from displacement.
+- It holds the live effect actors and their seeds. Each step it reads the effect actor pose that the playback owns, in source space: A.Location, the integer A.Rotation and the actor's own Velocity, 0 on trailer and attached actors (RW-22 q1 3c1a05e3). No owner velocity comes from displacement.
 - It passes back which emitters were drawn last frame, which SecondsBeforeInactive needs. That is presentation feedback under ARCH-04.
 - The skill placement layer turns GameWorldAdapter skill events into commands: `spawnEffect(template, owner, { sizeScale, speedRate, delay, lifetime })`, `kill` and `trigger`. Neither the scheduler nor the placement layer decides hits or damage (ARCH-01, ARCH-02).
 
@@ -496,7 +495,7 @@ The shipped Translucent and Brighten mapping is the reverse of the reference pai
 - ColorScaleRepeats: Repeats + 1 cycles (reference) or the total cycle count (our InitTimeline.ts:26)? Power Strike uses 15 and 20.
 - Is the regular size factor `1 / (1 + Time)`, and what does UseRegularSizeScale do without UseSizeScale?
 - Polar start: is X the azimuth and Y the inclination about +Z, or does ProjectionNormal orient the shape? Does SetSizeScale really scale the polar angles?
-- Native or reference artefact: the velocity-direction sign per coordinate system, the opacity quirk for zero-rate emitters, the double InitialTimeRange on respawn, the single-key curve rule and the past-last-key fallback?
+- Native or reference artefact: the opacity quirk for zero-rate emitters, the double InitialTimeRange on respawn, the single-key curve rule and the past-last-key fallback?
 - Do actor DrawScale and DrawScale3D affect particle positions or sizes?
 - Atlas order, SubdivisionEnd exclusivity, and how UseSubdivisionScale with SubdivisionScale times the cells.
 - Native timestep: does AEmitter::Tick clamp DeltaTime? Does a 1/60 s step look right at 120 Hz, or do we need render interpolation between OldLocation and Location?
@@ -507,7 +506,6 @@ The shipped Translucent and Brighten mapping is the reverse of the reference pai
 - Does the UModel GLB keep native static-mesh vertex order for MeshSpawning, or does the converter need a raw vertex stream?
 - Which export carries UVertMesh frames, and at what rate?
 - Particle texture animation clock: particle age or emitter clock? The reference uses age for mesh particles and the emitter clock for instanced sprites. 01-materials-fog.md tracks the same question for textureFrames.ts.
-- What do PTCS_Absolute and PTCS_RelativeRotation do natively, and does content use them?
 - Weather emitters (WeatherEffect in 3 maps, LevelOfWeather, CheckLevelOfWeather, ParticleChoice, WeatherRangeTime): what are the density rules, and which option drives them?
 - Emitter light (EL_*) and quake (bUseQuake, Shake*): which lane owns them, lighting or camera?
 - Does Interlude skill 3 attach the RibbonSet weapon trail, and where does the weapon length come from?

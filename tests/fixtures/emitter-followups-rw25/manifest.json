@@ -1,0 +1,17 @@
+{
+  "algorithm": "SHA-256",
+  "files": {
+    "births.jsonl": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+    "oriented-first-frames.json": "f3092fe8855173e4fb68c1961dbd2cf5126c9329dd60fdfb08d4ad2cc77cd8ad",
+    "pet-returns.json": "e5e4cee3cc0342f403a77565eb30ff01b4cb76f225f7c9df91ebce983f2a1e4f",
+    "q1.json": "b0a84bc8015b2ace351d8b2b4d8d2098a8e8b5c4f7a705c18e202f4743d95cb0",
+    "q2.json": "fdcb6cf5cf588f6f9fef95b0ba42a23f7e7df366cbf7b129ac6e6a62d31ea63b",
+    "q3.json": "175869cd2289fb347e28753d28d3a2af4cd97483a32b68cc7d4f588d1f7c6a71",
+    "q4.json": "2095e55a48f4074f5b94170e199b1d4d2eae964a81f855e36c10e76d9293fb33",
+    "q5.json": "0b10fea2b670dde5c244bf374e4a8bb47068fc461d9c51de166e00e7f18c3b07",
+    "q6.json": "cce23a6b8ee1ca80822b9b8658a8d96fb2d9b0d7d5f6d997252508c7836c39a0",
+    "rotating-trailers.json": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+    "rw22-compared-births.json": "fe8817fea4549d2e5afd9ee54375c0441aae9b3142dbd45459ea558be67b3470",
+    "shipped-spray.json": "9f22e4addd2ec302bcbfd2b816be6380e2f8e0507ab532a25bb048b3faab46c3"
+  }
+}

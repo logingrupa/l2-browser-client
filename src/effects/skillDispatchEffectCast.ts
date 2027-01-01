@@ -15,7 +15,7 @@ import {
 } from "./skillDispatchPlacements";
 import { sourcePlacementPose } from "./skillEffectActorPoses";
 import type { LocateEffectPlacement } from "./skillEffectPlacements";
-import { skillEffectShotAssociatedTargetsUnportedGap } from "./locateEffectGapNames";
+import { skillEffectBoneAttachOpenGaps, skillEffectShotAssociatedTargetsUnportedGap } from "./locateEffectGapNames";
 
 interface SkillCastRightHandBone {
   readonly boneName: string;
@@ -102,7 +102,7 @@ function effectActorEnrollmentGaps(placement: SkillInitDispatchPlacement | Skill
 function initActorGaps(placement: SkillInitDispatchPlacement): string[] {
   return [...placementGapNames(placement), ...effectActorEnrollmentGaps(placement),
     `skill-effect-attach-none-name-fallback-unported:bone-index-${placement.attachNoneNameFallbackBoneIndex}`,
-    "skill-effect-bone-frame-glb-joint-assumed",
+    "skill-effect-bone-frame-glb-joint-assumed", ...skillEffectBoneAttachOpenGaps,
     ...placement.sizeScaleArg4 !== null && placement.sizeScaleArg4 !== 0 ? ["skill-effect-size-scale-unapplied:extra-factor-unresolved"] : []];
 }
 
@@ -161,7 +161,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       if (bone === null) { unplaced.push({ actorObject, stage: "init", reason: rightHandBoneUnavailableReason }); continue; }
       const shotTimeSeconds = Math.fround(stage.shotTimeSeconds);
       const actor = spawn({ actorObject, stage: "init", spawnLocation: stage.caster.location, spawnRotation: null,
-        attachment: { ...bone, fixture: placement.attachFixture }, placedPose: sourcePlacementPose(stage.caster.location, unrotated), trailPose: null,
+        attachment: { ...bone, fixture: placement.attachFixture }, placedPose: sourcePlacementPose(stage.caster.location, unrotated), trail: null,
         lifeSpan: { initialSeconds: shotTimeSeconds, remainingSeconds: stage.lifeSpanSeconds, destroyThresholdSeconds: placement.lifeSpanDestroyThresholdSeconds,
           ticks: stage.lifeSpanTicks },
         adjustLife: { rule: "dispatch-adjust-life-gate", gate: placement.adjustLifeGate, lifeSeconds: Math.fround(shotTimeSeconds + placement.particleLifetimeOffsetSeconds),
@@ -183,7 +183,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       if (stage.target === null) { unplaced.push({ actorObject, stage: "shot", reason: shotTargetUnavailableReason }); continue; }
       const shot = nativeSkillShotPlacement(stage.caster.location, stage.target.location, stage.target.collisionRadiusUnits);
       spawn({ actorObject, stage: "shot", spawnLocation: shot.location, spawnRotation: shot.rotation, attachment: null,
-        placedPose: sourcePlacementPose(shot.location, shot.rotation), trailPose: null, lifeSpan: null, adjustLife: null, elapsedSeconds: stage.elapsedSeconds,
+        placedPose: sourcePlacementPose(shot.location, shot.rotation), trail: null, lifeSpan: null, adjustLife: null, elapsedSeconds: stage.elapsedSeconds,
         gaps: shotActorGaps(placement) }, placement.effectActorEnrollment);
     }
     if (stage.pending === finalizeClearPending) releaseReferencesAtFinalize();

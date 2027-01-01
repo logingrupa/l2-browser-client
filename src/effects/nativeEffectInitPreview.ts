@@ -1,12 +1,14 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import { dispatchStageActor, type EffectBundle } from "./nativeEffectComponents";
-import type { EffectAnchorView } from "./nativeEffectComponentPreview";
+import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
+import { placePlaybackOnAnchor } from "./nativeEffectComponentPreview";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
+import { followBoneWhileItsOwnerDraws, type SkillEffectBoneFollower } from "./skillEffectBoneFollower";
 
 export interface NativeInitEffectFrame {
-  anchor: EffectAnchorView | null;
+  anchor: NativeBoneAnchorView | null;
   clock: NativeActorClock | null;
   sequence: number;
   action: string | null;
@@ -19,13 +21,14 @@ type Status = "off" | "loading" | "armed" | "playing" | "completed" | "failed" |
 export function createNativeEffectInitPreview(scene: Scene, bundle: EffectBundle, sourceClip: string,
   frame: () => NativeInitEffectFrame, signal: AbortSignal, prepare: typeof loadEmitterActorPlayback = loadEmitterActorPlayback) {
   let disposed = false, enabled = false, request = 0, loading: AbortController | null = null;
-  let playback: EmitterActorPlayback | null = null, attached: EffectAnchorView | null = null, actorObject: string | null = null;
+  let playback: EmitterActorPlayback | null = null, attached: NativeBoneAnchorView | null = null, actorObject: string | null = null;
+  let boneFollower: SkillEffectBoneFollower | null = null;
   let status: Status = "off", error: string | null = null, interruption: string | null = null;
   let observedSequence = -1, generation: number | null = null, running = false, runs = 0, sourceSeconds = 0, sourceDuration = 0;
   const listeners = new Set<() => void>();
   const publish = () => { for (const listener of listeners) listener(); };
   const change = (next: Status) => { if (status !== next) { status = next; publish(); } };
-  const clear = () => { playback?.dispose(); playback = null; attached = null; running = false; };
+  const clear = () => { playback?.dispose(); playback = null; attached = null; boneFollower = null; running = false; };
   const hide = () => { playback?.stop(); running = false; };
   const fail = (failure: unknown) => {
     clear(); enabled = false;
@@ -61,7 +64,7 @@ export function createNativeEffectInitPreview(scene: Scene, bundle: EffectBundle
           throw new Error("The source hand changed while preparing init effects.");
         }
         playback = candidate; candidate = null; attached = latest.anchor;
-        playback.root.parent = attached.root;
+        placePlaybackOnAnchor(playback, attached);
         observedSequence = latest.sequence; change("armed");
       } catch (failure) {
         candidate?.dispose();
@@ -87,6 +90,7 @@ export function createNativeEffectInitPreview(scene: Scene, bundle: EffectBundle
           observedSequence = current.sequence;
           if (special) {
             generation = current.sequence; running = true; runs++; interruption = null; sourceSeconds = 0; sourceDuration = clock.durationSeconds;
+            placePlaybackOnAnchor(playback, attached); boneFollower = followBoneWhileItsOwnerDraws(attached);
             playback.start(); change("playing");
           } else if (running) {
             interruption = "action-changed"; hide(); change("armed");
@@ -104,6 +108,9 @@ export function createNativeEffectInitPreview(scene: Scene, bundle: EffectBundle
         }
         playback.advance(clock.elapsedSeconds - sourceSeconds);
         sourceSeconds = clock.elapsedSeconds;
+        const placement = boneFollower!.placeWhereTheOwnerDrew();
+        if (placement.status === "placed") playback.place(placement.pose.actor);
+        boneFollower!.drawUnlessTheOwnerWentUndrawn(playback);
         if (!playback.playing) { running = false; change("completed"); }
       } catch (failure) { fail(failure); }
     },

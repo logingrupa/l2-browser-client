@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { locateEffectSpawnRotation, locateEffectWorldOffset, type LocateEffectOffsetInput } from "../../src/effects/skillEffectActorPoses";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Scene } from "@babylonjs/core/scene";
+import { rotatorAxes } from "../../src/shared/math/rotator";
+import { boneActorPose, locateEffectSpawnRotation, locateEffectWorldOffset, type LocateEffectOffsetInput } from "../../src/effects/skillEffectActorPoses";
 import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectServedOriginZRoundedGap } from "../../src/effects/locateEffectGapNames";
 
 const verifiedMagicOriginZMesh = "Magic.MMagic_m000_f";
@@ -52,5 +57,26 @@ describe("LocateEffect cylinder offset", () => {
 
   it("zeroes the spawn pitch and keeps yaw and roll", () => {
     expect(locateEffectSpawnRotation({ pitch: pitchUnits, yaw: 123, roll: 7 })).toEqual({ pitch: 0, yaw: 123, roll: 7 });
+  });
+});
+
+describe("bone actor pose for the emitter actor", () => {
+  it("reads a bone's world location and its OrthoRotation rotator, whose axes are the bone's axes to the sine-table step (rule test on arbitrary non-game inputs)", () => {
+    const engine = new NullEngine(), scene = new Scene(engine);
+    const rotator = { pitch: 1024, yaw: 8192, roll: 512 }, axes = rotatorAxes(rotator);
+    const worldAxis = (axis: { x: number; y: number; z: number }) => new Vector3(axis.x, axis.z, axis.y);
+    const bone = new TransformNode("bone", scene);
+    bone.position.set(107.16, -34.54, 949.14);
+    bone.rotationQuaternion = Quaternion.FromRotationMatrix(Matrix.FromXYZAxesToRef(worldAxis(axes.forward), worldAxis(axes.up), worldAxis(axes.right), Matrix.Identity()));
+    const pose = boneActorPose({ root: bone, isValid: () => true })!;
+    expect(pose.actor.location.x).toBeCloseTo(10716, 1);
+    expect(pose.actor.location.y).toBeCloseTo(94914, 1);
+    expect(pose.actor.location.z).toBeCloseTo(-3454, 1);
+    const readAxes = rotatorAxes(pose.actor.rotation), sineTableStepRadians = 4 * 2 * Math.PI / rotatorUnitsPerTurn;
+    for (const axis of ["forward", "right", "up"] as const) for (const component of ["x", "y", "z"] as const) {
+      expect(Math.abs(readAxes[axis][component] - axes[axis][component])).toBeLessThan(2 * sineTableStepRadians);
+    }
+    expect(boneActorPose({ root: bone, isValid: () => false })).toBeNull();
+    scene.dispose(); engine.dispose();
   });
 });

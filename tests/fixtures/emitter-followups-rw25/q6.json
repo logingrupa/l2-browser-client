@@ -1,0 +1,318 @@
+{
+  "item": 6,
+  "request": "RW-25 question 6",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client\\system\\Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\oriented-first-frames.json": "f3092fe8855173e4fb68c1961dbd2cf5126c9329dd60fdfb08d4ad2cc77cd8ad"
+  },
+  "pseudocode": "SpawnParticle 0x10604190:\n  switch CoordinateSystem:  0, 3 add actor.Location to L here\n  OldLocation(+0xc) = L;  StartLocation copy(+0x78) = L                        // 0x10604c4b, for 1, 2 and 4 still local\n  ...\n  CoordinateSystem == 4:  L = L turned + actor.Location + ..                    // 0x10605096, OldLocation is not written again\n  L += age * V\nUpdateParticles:  a particle born in this update is not moved, so OldLocation stays\n  from the next update on:  OldLocation = Location before the step              // 0x10606439\nUSpriteEmitter::FillVertexBuffer 0x106efd60:\n  dir = UseDirectionAs(+0x4d0) == 4 ? ProjectionNormal(+0x4ec) : Normalize(Location - OldLocation)\n  1 Up, 5 UpAndNormal:  up = dir * Size.Y;   right = Size.X * normal(dir x (Location - camera)), or dir x ProjectionNormal for 5",
+  "claims": [
+    {
+      "id": "RW25-6",
+      "question": "The first frame points along the actor's world position. Later frames are right",
+      "answer": "Yes, 109 of the 278 shipped Spray sprite emitters: 103 use PTDU_Up (1), 5 use PTDU_Normal (4) and 1 uses PTDU_UpAndNormal (5).\nFor 1 and 5 the first frame is wrong in the client, as you suspected. The sprite is aligned to normal(Location - OldLocation). At birth OldLocation is stored before the Spray step, so it is the local start point, while Location is already in the world. Their difference is almost the actor's world position. So in its first drawn frame every new sprite points along the line from the world origin to the actor. The place and the size are right. The next update sets OldLocation to the last Location, and from the second frame on the direction is the real movement.\nLive with the shipped mb_frintessa_ghost_drain on an actor at [10795.96, 94970.12, -3454.99], emitter without spin: first draw, axis [0.113, 0.993, -0.036] and [0.113, 0.993, -0.036] for two particles, equal to the direction of the actor's position. Second draw [0.133, 0.991, 0.0] and [0.489, 0.872, 0.0], their directions of movement. 360 quads without spin fit the rule in all frames.\nPTDU_Normal does not use the movement. It takes ProjectionNormal and is right from the first frame.\nYou rarely notice it: 101 of the 109 emitters have FadeIn, so the new sprite is very faint in that frame. The 8 without FadeIn show it: e_lava_golem.SpriteEmitter17, e_lava_golem.SpriteEmitter35, e_u071_a.SpriteEmitter3, e_u076_r.SpriteEmitter1, mb_frintessa_ghost_drain.SpriteEmitter160, mb_frintessa_ghost_drain.SpriteEmitter167, mb_frintessa_ghost_drain.SpriteEmitter184, mb_valakas_trample_ca.SpriteEmitter30.\nIndependent stores OldLocation after the actor's location was added, and Relative draws in local space, so both are right from the first frame. Their direction then is that of age * velocity.",
+      "pseudocode": "SpawnParticle 0x10604190:\n  switch CoordinateSystem:  0, 3 add actor.Location to L here\n  OldLocation(+0xc) = L;  StartLocation copy(+0x78) = L                        // 0x10604c4b, for 1, 2 and 4 still local\n  ...\n  CoordinateSystem == 4:  L = L turned + actor.Location + ..                    // 0x10605096, OldLocation is not written again\n  L += age * V\nUpdateParticles:  a particle born in this update is not moved, so OldLocation stays\n  from the next update on:  OldLocation = Location before the step              // 0x10606439\nUSpriteEmitter::FillVertexBuffer 0x106efd60:\n  dir = UseDirectionAs(+0x4d0) == 4 ? ProjectionNormal(+0x4ec) : Normalize(Location - OldLocation)\n  1 Up, 5 UpAndNormal:  up = dir * Size.Y;   right = Size.X * normal(dir x (Location - camera)), or dir x ProjectionNormal for 5",
+      "addresses": [
+        "0x10604c06",
+        "0x10604c62",
+        "0x10606439",
+        "0x106efd60",
+        "0x106f01c2"
+      ],
+      "fixture": {
+        "inputs": [
+          "Skill casts, with the fixture of RW-22",
+          "Offline viewer, no server session.",
+          "The Notify of the Ice Bolt cast was given another effect class, and the actor's yaw was set to 8192."
+        ],
+        "outputs": [
+          "quad axes per draw"
+        ]
+      },
+      "replayCount": 10,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604c06",
+          "bytesHex": "f64570017522d907d88378040000d91fd9837c040000d84704d95f04d98380040000d84708d95f08d9078b4574d800d91fd94004d84704d95f04d94008d84708d95f088b0f894f0c8b57048957108b47088947148b0f894f788b5704",
+          "disasm": "test byte ptr [ebp + 0x70], 1; jne 0x10604c2e; fld dword ptr [edi]; fadd dword ptr [ebx + 0x478]; fstp dword ptr [edi]; fld dword ptr [ebx + 0x47c]; fadd dword ptr [edi + 4]; fstp dword ptr [edi + 4]; fld dword ptr [ebx + 0x480]; fadd dword ptr [edi + 8]; fstp dword ptr [edi + 8]; fld dword ptr [edi]; mov eax, dword ptr [ebp + 0x74]; fadd dword ptr [eax]; fstp dword ptr [edi]; fld dword ptr [eax + 4]; fadd dword ptr [edi + 4]; fstp dword ptr [edi + 4]; fld dword ptr [eax + 8]; fadd dword ptr [edi + 8]; fstp dword ptr [edi + 8]; mov ecx, dword ptr [edi]; mov dword ptr [edi + 0xc], ecx; mov edx, dword ptr [edi + 4]; mov dword ptr [edi + 0x10], edx; mov eax, dword ptr [edi + 8]; mov dword ptr [edi + 0x14], eax; mov ecx, dword ptr [edi]; mov dword ptr [edi + 0x78], ecx; mov edx, dword ptr [edi + 4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604c62",
+          "bytesHex": "89577c",
+          "disasm": "mov dword ptr [edi + 0x7c], edx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10606439",
+          "bytesHex": "8b0f894f0c8b5704895710",
+          "disasm": "mov ecx, dword ptr [edi]; mov dword ptr [edi + 0xc], ecx; mov edx, dword ptr [edi + 4]; mov dword ptr [edi + 0x10], edx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106efd60",
+          "bytesHex": "81ecb4030000",
+          "disasm": "sub esp, 0x3b4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106f01c2",
+          "bytesHex": "ddd8d907d8670c7551d99c24fc0100008b9424fc010000d94704d86710d99c24000200008b842400020000d94708d86714",
+          "disasm": "fstp st(0); fld dword ptr [edi]; fsub dword ptr [edi + 0xc]; jne 0x106f021c; fstp dword ptr [esp + 0x1fc]; mov edx, dword ptr [esp + 0x1fc]; fld dword ptr [edi + 4]; fsub dword ptr [edi + 0x10]; fstp dword ptr [esp + 0x200]; mov eax, dword ptr [esp + 0x200]; fld dword ptr [edi + 8]; fsub dword ptr [edi + 0x14]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.u",
+          "fileSha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+          "rowIndex": 2766,
+          "byteOffset": 259002,
+          "bytesHex": "acacaca4f68ef58ef48efb8efa8ef98ef88eff8e",
+          "decodedValues": {
+            "object": "Engine.SpriteEmitter.EParticleDirectionUsage",
+            "values": {
+              "0": "PTDU_None",
+              "1": "PTDU_Up",
+              "2": "PTDU_Right",
+              "3": "PTDU_Forward",
+              "4": "PTDU_Normal",
+              "5": "PTDU_UpAndNormal",
+              "6": "PTDU_RightAndNormal",
+              "7": "PTDU_Scale"
+            },
+            "xorKey": 172,
+            "decodedHex": "000000085a225922582257225622552254225322"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\oriented-first-frames.json",
+          "fileSha256": "f3092fe8855173e4fb68c1961dbd2cf5126c9329dd60fdfb08d4ad2cc77cd8ad",
+          "rowIndex": "rows 20",
+          "decodedValues": {
+            "tick": 43,
+            "drawOfThisEmitter": 1,
+            "emitter": "SpriteEmitter27",
+            "assetName": "smoke",
+            "spinParticles": false,
+            "particle": 0,
+            "age": 0.06909539550542831,
+            "location": [
+              10796.9931640625,
+              94978.875,
+              -3454.986328125
+            ],
+            "oldLocation": [
+              3.3623359203338623,
+              2.7357428073883057,
+              5.308471947472948e-16
+            ],
+            "locationMinusOld": [
+              10793.630828142166,
+              94976.13925719261,
+              -3454.986328125
+            ],
+            "unitDirection": [
+              0.11284516790855818,
+              0.9929558044398349,
+              -0.03612116427981868
+            ],
+            "velocity": [
+              7.947463035583496,
+              60.08320236206055,
+              3.562815817245929e-15
+            ],
+            "quadUpAxis": [
+              0.1128467462392722,
+              0.992955429182969,
+              -0.03612654867649389
+            ],
+            "size": [
+              2.888854742050171,
+              8.144562721252441,
+              2.895707607269287
+            ],
+            "color": "0xe2383838",
+            "actor": [
+              10795.9609375,
+              94970.1171875,
+              -3454.986328125
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\oriented-first-frames.json",
+          "fileSha256": "f3092fe8855173e4fb68c1961dbd2cf5126c9329dd60fdfb08d4ad2cc77cd8ad",
+          "rowIndex": "rows 21",
+          "decodedValues": {
+            "tick": 43,
+            "drawOfThisEmitter": 1,
+            "emitter": "SpriteEmitter27",
+            "assetName": "smoke",
+            "spinParticles": false,
+            "particle": 1,
+            "age": 0.06889539211988449,
+            "location": [
+              10800.0166015625,
+              94978.5625,
+              -3454.986328125
+            ],
+            "oldLocation": [
+              4.1327385902404785,
+              1.7229878902435303,
+              5.483384780476553e-16
+            ],
+            "locationMinusOld": [
+              10795.88386297226,
+              94976.83951210976,
+              -3454.986328125
+            ],
+            "unitDirection": [
+              0.11286760239568684,
+              0.9929532676447715,
+              -0.0361208056806556
+            ],
+            "velocity": [
+              33.99232482910156,
+              60.95953369140625,
+              2.305581330778843e-15
+            ],
+            "quadUpAxis": [
+              0.11291261362427478,
+              0.9929479746316187,
+              -0.03612563299793668
+            ],
+            "size": [
+              3.3127546310424805,
+              9.152901649475098,
+              2.0890049934387207
+            ],
+            "color": "0xe2383838",
+            "actor": [
+              10795.9609375,
+              94970.1171875,
+              -3454.986328125
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\oriented-first-frames.json",
+          "fileSha256": "f3092fe8855173e4fb68c1961dbd2cf5126c9329dd60fdfb08d4ad2cc77cd8ad",
+          "rowIndex": "rows 25",
+          "decodedValues": {
+            "tick": 44,
+            "drawOfThisEmitter": 2,
+            "emitter": "SpriteEmitter27",
+            "assetName": "smoke",
+            "spinParticles": false,
+            "particle": 0,
+            "age": 0.07837119698524475,
+            "location": [
+              10797.0673828125,
+              94979.4296875,
+              -3454.986328125
+            ],
+            "oldLocation": [
+              10796.9931640625,
+              94978.875,
+              -3454.986328125
+            ],
+            "locationMinusOld": [
+              0.07421875,
+              0.5546875,
+              0.0
+            ],
+            "unitDirection": [
+              0.13262091442435744,
+              0.991166834118882,
+              0.0
+            ],
+            "velocity": [
+              8.063565254211426,
+              59.80601119995117,
+              3.5437658345039433e-15
+            ],
+            "quadUpAxis": [
+              0.1325867902788999,
+              0.9911713994277371,
+              0.0
+            ],
+            "size": [
+              2.9485225677490234,
+              8.312784194946289,
+              2.955516815185547
+            ],
+            "color": "0xdd373737",
+            "actor": [
+              10795.9609375,
+              94971.5078125,
+              -3454.986328125
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\oriented-first-frames.json",
+          "fileSha256": "f3092fe8855173e4fb68c1961dbd2cf5126c9329dd60fdfb08d4ad2cc77cd8ad",
+          "rowIndex": "rows 26",
+          "decodedValues": {
+            "tick": 44,
+            "drawOfThisEmitter": 2,
+            "emitter": "SpriteEmitter27",
+            "assetName": "smoke",
+            "spinParticles": false,
+            "particle": 1,
+            "age": 0.07817119359970093,
+            "location": [
+              10800.33203125,
+              94979.125,
+              -3454.986328125
+            ],
+            "oldLocation": [
+              10800.0166015625,
+              94978.5625,
+              -3454.986328125
+            ],
+            "locationMinusOld": [
+              0.3154296875,
+              0.5625,
+              0.0
+            ],
+            "unitDirection": [
+              0.48911050360707553,
+              0.8722218268658685,
+              0.0
+            ],
+            "velocity": [
+              33.916236877441406,
+              60.87922286987305,
+              2.2959922825412137e-15
+            ],
+            "quadUpAxis": [
+              0.4891093990846903,
+              0.8722224462412173,
+              0.0
+            ],
+            "size": [
+              3.3812081813812256,
+              9.342034339904785,
+              2.132171630859375
+            ],
+            "color": "0xdd373737",
+            "actor": [
+              10795.9609375,
+              94971.5078125,
+              -3454.986328125
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "PTDU_UpAndNormal (one shipped Spray emitter) was read in code only. It uses the same difference."
+  ]
+}

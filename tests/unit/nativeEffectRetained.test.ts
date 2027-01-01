@@ -34,12 +34,12 @@ async function expectComponentPlaysWithoutMutatingRecords(bundle: EffectBundle, 
     expect(loaded.meshes.every(mesh => (mesh.metadata as { nativeEmitterOrdinal: number }).nativeEmitterOrdinal === component.emitterOrdinal)).toBe(true);
     expect(loaded.materials.map(binding => binding.inspect().babylonAlphaMode)).toEqual(loaded.materials.map(() => alphaModeByDrawStyle[loaded.record.DrawStyle]));
     const emitter = createEmitterSimulation(parseEmitterRecord(component), createRandomStream(deriveStreamSeed(1, "test", [component.object])));
-    const context = { owner: { location: { x: 0, y: 0, z: 0 }, rotation: { pitch: 0, yaw: 0, roll: 0 } }, emitterRotation: { pitch: 0, yaw: 0, roll: 0 },
+    const context = { owner: { location: { x: 0, y: 0, z: 0 }, rotation: { pitch: 0, yaw: 0, roll: 0 }, velocity: { x: 0, y: 0, z: 0 } },
       globalOffset: { x: 0, y: 0, z: 0 }, actorAutoReset: false, actorAutoDestroy: false, siblings: [emitter.runtime] };
     let renderedPeak = 0;
     for (let step = 0; step < 120; step += 1) {
       emitter.step(1 / 60, context);
-      renderedPeak = Math.max(renderedPeak, loaded.render(emitter, { levelSeconds: step / 60, emitterRotation: { pitch: 0, yaw: 0, roll: 0 }, pinnedFrame: null, colourOverride: null }));
+      renderedPeak = Math.max(renderedPeak, loaded.render(emitter, { levelSeconds: step / 60, actorRotation: { pitch: 0, yaw: 0, roll: 0 }, pinnedFrame: null, colourOverride: null }));
     }
     expect(renderedPeak).toBeGreaterThan(0);
     const serialized = SceneSerializer.Serialize(scene);

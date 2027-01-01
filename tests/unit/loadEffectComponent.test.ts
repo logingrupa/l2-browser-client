@@ -73,12 +73,12 @@ function close(actual: readonly number[], expected: readonly number[]) {
 function steppedEmitter(component: EffectComponent, steps: number) {
   const record = parseEmitterRecord(component);
   const emitter = createEmitterSimulation(record, createRandomStream(deriveStreamSeed(7, "test", ["load-effect-component"])));
-  const context = { owner: { location: { x: 0, y: 0, z: 0 }, rotation: { pitch: 0, yaw: 0, roll: 0 } }, emitterRotation: { pitch: 0, yaw: 0, roll: 0 },
+  const context = { owner: { location: { x: 0, y: 0, z: 0 }, rotation: { pitch: 0, yaw: 0, roll: 0 }, velocity: { x: 0, y: 0, z: 0 } },
     globalOffset: { x: 0, y: 0, z: 0 }, actorAutoReset: false, actorAutoDestroy: false, siblings: [emitter.runtime] };
   for (let step = 0; step < steps; step += 1) emitter.step(1 / 60, context);
   return emitter;
 }
-const presentation = { levelSeconds: 0, emitterRotation: { pitch: 0, yaw: 0, roll: 0 }, pinnedFrame: null, colourOverride: null };
+const presentation = { levelSeconds: 0, actorRotation: { pitch: 0, yaw: 0, roll: 0 }, pinnedFrame: null, colourOverride: null };
 
 describe("simulator-driven effect component", () => {
   it("bakes authored node transforms into the original primitive buffers and renders live particles as thin instances", async () => {
@@ -263,6 +263,7 @@ describe("a mesh emitter that keeps its static mesh materials", () => {
     const playback = await loadEmitterActorPlayback(value.scene, value.bundle, { actorObject: "Effects.Actor", emitterObjects: null, sessionSeed: 3 }, value.signal.signal);
     playback.start();
     for (let frame = 0; frame < 3; frame += 1) playback.advance(1 / 30);
+    playback.draw();
     const [spriteComponent, meshComponent] = playback.components;
     expect(spriteComponent!.meshes[0]!.thinInstanceCount).toBeGreaterThan(0);
     expect(meshComponent!.meshes).toEqual([]);

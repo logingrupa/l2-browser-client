@@ -42,7 +42,7 @@ function rig() {
   joint.rotationQuaternion = new Quaternion(-0.526139, -0.501185, -0.476663, -0.494756).normalize();
   const anchorRoot = new TransformNode("anchor", scene);
   anchorRoot.parent = joint;
-  const anchor: NativeBoneAnchor = { root: anchorRoot, isValid: () => !anchorRoot.isDisposed(), inspection: () => { throw new Error("unused"); },
+  const anchor: NativeBoneAnchor = { root: anchorRoot, isValid: () => !anchorRoot.isDisposed(), ownerLastDrawnFrameId: () => null, inspection: () => { throw new Error("unused"); },
     dispose: () => anchorRoot.dispose(true) };
   return { scene, entity, joint, anchorRoot, anchor };
 }
