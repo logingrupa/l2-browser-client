@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
-import type { MeleeAttackActionState } from "../../src/animation/meleeAttackAction";
+import type { PawnNativeActionState } from "../../src/animation/meleeAttackAction";
 import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
@@ -109,7 +109,7 @@ describe("one melee owner for every pawn against the RW-5 live attacks", () => {
 
   it("runs states 4, 6, 0 for a throw without a type 6 clip, PlayAnim returning 0, and keeps state 4 while channel 0 holds no clip", () => {
     const withoutClip = servedMelee(npcFamilies("atk01", "atk01", "atk01", oneHanded), throwing, drawing([]), everyRateRowAbsentAnimationRates);
-    const states: MeleeAttackActionState[] = [attackAndFirstTick(withoutClip, "Wait_Hand_MFighter").action];
+    const states: PawnNativeActionState[] = [attackAndFirstTick(withoutClip, "Wait_Hand_MFighter").action];
     for (let tick = 0; tick < 3; tick += 1) states.push(withoutClip.tickNativeActionProcess(channelZero("Wait_Hand_MFighter")).action);
     expect(states.map(state => "attackState" in state ? state.attackState : 0)).toEqual([4, 6, 0, 0]);
     expect(npcAttacksRw5.throwStates["char throw"]).toEqual(["1->4", "4->6", "6->0"]);

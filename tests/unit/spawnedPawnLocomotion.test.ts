@@ -264,6 +264,22 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     expect(characterInspection(spawned, character.id).namedGaps.map(gap => gap.name)).not.toContain("spawned-pawn-handler-stops-unported");
   });
 
+  it("keeps a stance served after a die and revive that arrived before its model loaded, and waits on AtkWait_Hand after Rebirth", async () => {
+    wire();
+    const character = spawnedCharacter("character-0-1");
+    adapter.spawn(character);
+    adapter.emit({ type: "die", entityId: character.id });
+    adapter.emit({ type: "revive", entityId: character.id });
+    adapter.emit({ type: "auto-attack-start", entityId: character.id });
+    await settleWeaponTypeReads();
+    const visual = await createVisual(character);
+    expect(characterInspection(spawned, character.id).locomotion).toMatchObject({ combatStance: true, waitPose: { dead: false } });
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Rebirth_MFighter" });
+    visual.animation.update(secondsPastTweenedFixtureClip);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "AtkWait_Hand_MFighter", looping: true });
+  });
+
   it("sets a loaded character's combat stance off on its own die and leaves another pawn's stance alone", async () => {
     wire();
     const dying = spawnedCharacter("character-0-1"), fighting = spawnedCharacter("character-0-2");

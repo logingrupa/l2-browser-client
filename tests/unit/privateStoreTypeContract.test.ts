@@ -113,10 +113,12 @@ describe("private store type contract (RW16-1)", () => {
     adapter.dispose();
   });
 
-  it("names the pending runtime consumer on every pawn's wait pose gaps, citing plan 96 (b) and the delivery", () => {
-    const pending = pawnWaitTypeStandingGaps.find(gap => gap.name === "pawn-private-store-action-unported");
-    expect(pending?.detail).toContain("96-wait-movement-plan.md (b) Private store type");
-    expect(pending?.detail).toContain("types 1, 3, 5 and 8 set action 9 (+0x62c) and type 7 sets 10");
-    expect(pending?.detail).toContain(privateStoreTypeServedSource);
+  it("retires the pending runtime consumer and names the reader limits on every pawn's wait pose gaps, citing the delivery", () => {
+    const gapNames = pawnWaitTypeStandingGaps.map(gap => gap.name);
+    expect(gapNames).not.toContain("pawn-private-store-action-unported");
+    const limits = pawnWaitTypeStandingGaps.find(gap => gap.name === "pawn-private-store-reader-limits");
+    expect(limits?.detail).toContain("a resend of the same type, which natively runs NActionStop again and sets 9 or 10 again, is not modelled");
+    expect(limits?.detail).toContain("q1.json unresolved[0] and unresolved[1]");
+    expect(limits?.detail).toContain(privateStoreTypeServedSource);
   });
 });

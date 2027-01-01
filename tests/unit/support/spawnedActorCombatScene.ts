@@ -1,4 +1,4 @@
-import type { MeleeAttackActionState } from "../../../src/animation/meleeAttackAction";
+import type { PawnNativeActionState } from "../../../src/animation/meleeAttackAction";
 import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/nativeActorChannelZero";
 import { nativeClipNotifiesOfClip, parseActorClipEvents, type ActorClipEvent } from "../../../src/assets/native/actorClipEvents";
 import type { WeaponAnimTypeRead } from "../../../src/assets/native/skillAnimationSelection";
@@ -63,7 +63,7 @@ export const servedOneHandedAttackEvents = parseActorClipEvents([
 ]);
 export const fighterAttackEvents = fighterAttackEventsWithVoice({ Random: 50, Volume: 250, Radius: 30 });
 
-export const swordAttackPlayingClip = (clip: string): MeleeAttackActionState =>
+export const swordAttackPlayingClip = (clip: string): PawnNativeActionState =>
   ({ process: "SwordAttackProcess", action: 1, attackState: 3, clip, attackShotCount: 1, targetHeld: true });
 
 export function oneShotNotifiesFiredInOneUpdate(events: readonly ActorClipEvent[], clip: string, previousElapsedSeconds: number,
@@ -95,7 +95,7 @@ interface CombatSceneOptions {
   readonly draws?: number[];
   readonly fighter?: Partial<WorldEntity>;
   readonly fighterWeaponType?: WeaponAnimTypeRead;
-  readonly fighterMeleeAttackAction?: MeleeAttackActionState;
+  readonly fighterMeleeAttackAction?: PawnNativeActionState;
   readonly target?: WorldEntity;
   readonly npcAttacker?: boolean;
   readonly attackerBundle?: NativeCombatAudioBundle;

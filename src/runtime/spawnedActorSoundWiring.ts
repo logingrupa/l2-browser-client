@@ -1,5 +1,5 @@
 import type { ActorClipListing } from "../animation/actorClipPlayback";
-import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
+import type { PawnNativeActionState } from "../animation/meleeAttackAction";
 import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import {
@@ -47,7 +47,7 @@ export interface SpawnedActorSoundsOptions {
   readonly handnessOfItem: WeaponHandnessOfItem;
   readonly clipEvents: (entityId: string) => readonly ActorClipEvent[] | null;
   readonly clipClock: (entityId: string) => NativeActorClock | null;
-  readonly meleeAttackActionOf: (entityId: string) => MeleeAttackActionState | null;
+  readonly meleeAttackActionOf: (entityId: string) => PawnNativeActionState | null;
   readonly location: (entityId: string) => WorldAudioVector | null;
   readonly listener: () => WorldAudioVector | null;
   readonly signal: AbortSignal;

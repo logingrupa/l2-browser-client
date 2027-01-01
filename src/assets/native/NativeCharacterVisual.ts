@@ -52,7 +52,7 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
   "local-player": "object-id", "remote-player": "direct-class-id",
 };
 
-export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess" | "runMagicCancel" | "noteChannelZeroClipStarted">;
+export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "action" | "tickNativeActionProcess" | "runMagicCancel" | "noteChannelZeroClipStarted">;
 
 export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "checkSameAnim" | "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "tickFalling"
   | "playMagicCancelWait"
@@ -158,7 +158,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     return { clip: clock.clip, rate: this.actor.playRate, completed: clock.completed, isLoadedClip: this.isLoadedClip };
   }
   private checkSameAnimBeforeAnimationUpdate(): void {
-    const outcome = this.pawnMovement.locomotion.checkSameAnim(this.actor.channelZeroState());
+    const outcome = this.pawnMovement.locomotion.checkSameAnim(this.actor.channelZeroState(), this.pawnMovement.meleeAttack.action());
     if (outcome.kind === "freeze") this.actor.freezeChannelZeroAt(outcome.position);
   }
   private tickFallingPawn(deltaSeconds: number): void {

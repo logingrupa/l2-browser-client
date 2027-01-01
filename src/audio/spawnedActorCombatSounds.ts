@@ -1,4 +1,4 @@
-import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
+import type { PawnNativeActionState } from "../animation/meleeAttackAction";
 import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify } from "../assets/native/nativeClipNotifies";
@@ -35,7 +35,7 @@ export interface SpawnedActorCombatActor {
   readonly sounds: CombatActorBundle | null;
   readonly attackVoice: CombatActorBundle | null;
   readonly weaponType: WeaponAnimTypeRead | null;
-  readonly meleeAttackAction: MeleeAttackActionState | null;
+  readonly meleeAttackAction: PawnNativeActionState | null;
 }
 
 export interface SpawnedActorCombatSoundRecord {
@@ -122,15 +122,15 @@ function settingsDetail(settings: CombatPlaySoundSettings): string {
   return `${settings.source}: Vol ${settings.volume}, Radius ${settings.radiusUnits}`;
 }
 
-function attackShotReachesActionAttack(action: MeleeAttackActionState | null): boolean {
+function attackShotReachesActionAttack(action: PawnNativeActionState | null): boolean {
   return action?.process === "SwordAttackProcess" && action.attackState === 3 && action.attackShotCount !== 0;
 }
 
-function attackItemNotifyPlays(action: MeleeAttackActionState | null): boolean {
+function attackItemNotifyPlays(action: PawnNativeActionState | null): boolean {
   return action !== null && action.process !== "untraced" && (action.action === 1 || action.action === 2);
 }
 
-function meleeAttackActionReadText(action: MeleeAttackActionState | null): string {
+function meleeAttackActionReadText(action: PawnNativeActionState | null): string {
   if (action === null) return "no melee action read";
   return action.process === "untraced" ? `action untraced (${action.reason})` : `${action.process} action ${action.action}`;
 }

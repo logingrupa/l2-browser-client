@@ -1,4 +1,4 @@
-import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
+import type { PawnNativeActionState } from "../animation/meleeAttackAction";
 import type { MeleeAttackAnimation } from "../animation/meleeAttackAnimation";
 import type { SpawnedPawnLocomotion } from "./spawnedPawnLocomotion";
 
@@ -8,6 +8,6 @@ export interface MeleeAttackActionSourcesOfPawns {
   readonly spawnedPawnLocomotion: Pick<SpawnedPawnLocomotion, "meleeAttackActionOf">;
 }
 
-export function meleeAttackActionOfPawns(sources: MeleeAttackActionSourcesOfPawns): (entityId: string) => MeleeAttackActionState | null {
+export function meleeAttackActionOfPawns(sources: MeleeAttackActionSourcesOfPawns): (entityId: string) => PawnNativeActionState | null {
   return entityId => entityId === sources.localPlayerId ? sources.localPlayerMeleeAttack.action() : sources.spawnedPawnLocomotion.meleeAttackActionOf(entityId);
 }

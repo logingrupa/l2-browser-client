@@ -1,11 +1,12 @@
 import type { MeleeAttackAnimationChoice, MeleeAttackOnAttackRead } from "../assets/native/meleeAttackAnimationSelection";
+import type { PrivateStoreAction } from "./privateStoreAction";
 
 export const throwAttackEndAnswers = "rea-in/20261227-throw-end-ta1 (manifest 88a86060, Engine.dll 4dd2f63c)";
 export const npcAttackAnswers = "rea-deliveries/20261230-npc-attacks-rw5 (manifest 9d717dde, Engine.dll 4dd2f63c)";
 const bowAttackNoneClipUntracedReason = "bow-attack-none-clip-untraced";
 export const attackProjectileArrivalUnportedReason = "attack-projectile-arrival-unported";
 
-export type MeleeAttackActionState =
+export type PawnNativeActionState =
   | { readonly process: "none"; readonly action: 0; readonly targetHeld: boolean }
   | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 1; readonly targetHeld: true }
   | { readonly process: "SwordAttackProcess"; readonly action: 1; readonly attackState: 3; readonly clip: string; readonly attackShotCount: number;
@@ -16,10 +17,11 @@ export type MeleeAttackActionState =
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 1; readonly targetHeld: true }
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 4 | 6; readonly targetHeld: true }
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 4; readonly clip: string; readonly targetHeld: true }
+  | { readonly process: "private-store"; readonly action: PrivateStoreAction; readonly targetHeld: true }
   | { readonly process: "untraced"; readonly reason: string };
 
-export const idleMeleeAttackAction: MeleeAttackActionState = { process: "none", action: 0, targetHeld: false };
-const actionClearedWithTargetHeld: MeleeAttackActionState = { process: "none", action: 0, targetHeld: true };
+export const idleMeleeAttackAction: PawnNativeActionState = { process: "none", action: 0, targetHeld: false };
+const actionClearedWithTargetHeld: PawnNativeActionState = { process: "none", action: 0, targetHeld: true };
 
 export const meleeAttackActionSource = "The action is pawn +0x62c, the attack state the byte pawn +0x394 and the target pawn +0x63c; NActionProcess "
   + "0x10631df0 runs after UpdateMovementAnimation on every tick. With action 0 and the target still set it calls NActionStop at 0x10631e2f (returning to "
@@ -63,11 +65,11 @@ export const meleeAttackNActionStopSource = "OnDie 0x10490b50, and OnChangeWaitT
   + "requests the wait clip, which the handler's own clip replaces at once (rea-deliveries/20261229-sit-death-rw3, manifest 5184585a, q2.json "
   + "e3d9cae9). The port clears the action and the target, so no attack plays after death or a wait type change.";
 
-export function meleeAttackHoldsNativeAction(state: MeleeAttackActionState): boolean {
+export function pawnHoldsNativeAction(state: PawnNativeActionState): boolean {
   return state.process !== "none" && state.process !== "untraced";
 }
 
-export function meleeAttackActionAfterNActionStop(): MeleeAttackActionState {
+export function meleeAttackActionAfterNActionStop(): PawnNativeActionState {
   return idleMeleeAttackAction;
 }
 
@@ -78,11 +80,11 @@ export const meleeAttackMagicCancelSource = "MagicCancel 0x10512760, which OnRec
   + "+0x644 and the projectile list +0x38c, so a sword attack cut before its AttackShot plays no hit and the next UpdateMovementAnimation starts "
   + `AtkWait at tween 0.2 (${magicCancelRw9Answers} q3.json, cases.json melee before and after the hit). The port clears the action and the target.`;
 
-export function meleeAttackActionAfterMagicCancel(): MeleeAttackActionState {
+export function meleeAttackActionAfterMagicCancel(): PawnNativeActionState {
   return idleMeleeAttackAction;
 }
 
-export function meleeAttackActionAfterOnAttack(onAttack: MeleeAttackOnAttackRead): MeleeAttackActionState {
+export function meleeAttackActionAfterOnAttack(onAttack: MeleeAttackOnAttackRead): PawnNativeActionState {
   if (onAttack.status === "gap") return { process: "untraced", reason: onAttack.reason };
   switch (onAttack.process) {
     case "SwordAttackProcess": return { process: "SwordAttackProcess", action: 1, attackState: 1, targetHeld: true };
@@ -91,7 +93,7 @@ export function meleeAttackActionAfterOnAttack(onAttack: MeleeAttackOnAttackRead
   }
 }
 
-function actionAfterStateOne(choice: MeleeAttackAnimationChoice, attackShotCountOfClip: (clip: string) => number): MeleeAttackActionState {
+function actionAfterStateOne(choice: MeleeAttackAnimationChoice, attackShotCountOfClip: (clip: string) => number): PawnNativeActionState {
   if (choice.status === "gap") return { process: "untraced", reason: choice.reason };
   switch (choice.process) {
     case "SwordAttackProcess": return choice.status === "keep-current" ? idleMeleeAttackAction
@@ -103,17 +105,17 @@ function actionAfterStateOne(choice: MeleeAttackAnimationChoice, attackShotCount
   }
 }
 
-type SwordAttackActionPastStateOne = Exclude<Extract<MeleeAttackActionState, { process: "SwordAttackProcess" }>, { attackState: 1 }>;
+type SwordAttackActionPastStateOne = Exclude<Extract<PawnNativeActionState, { process: "SwordAttackProcess" }>, { attackState: 1 }>;
 
-function swordAttackActionAfterNativeTick(state: SwordAttackActionPastStateOne, channelZeroClip: string | null): MeleeAttackActionState {
+function swordAttackActionAfterNativeTick(state: SwordAttackActionPastStateOne, channelZeroClip: string | null): PawnNativeActionState {
   if (channelZeroClip === state.clip) return state;
   if (state.attackState === 3 && state.attackShotCount <= 0) return { process: "SwordAttackProcess", action: 1, attackState: 5, clip: state.clip, targetHeld: true };
   return idleMeleeAttackAction;
 }
 
-type ThrowAttackActionPastStateOne = Exclude<Extract<MeleeAttackActionState, { process: "ThrowAttackProcess" }>, { attackState: 1 }>;
+type ThrowAttackActionPastStateOne = Exclude<Extract<PawnNativeActionState, { process: "ThrowAttackProcess" }>, { attackState: 1 }>;
 
-function throwAttackActionAfterNativeTick(state: ThrowAttackActionPastStateOne, channelZeroClip: string | null): MeleeAttackActionState {
+function throwAttackActionAfterNativeTick(state: ThrowAttackActionPastStateOne, channelZeroClip: string | null): PawnNativeActionState {
   if ("clip" in state) return channelZeroClip === state.clip ? state : actionClearedWithTargetHeld;
   if (state.attackState === 6) return actionClearedWithTargetHeld;
   return channelZeroClip === null ? state : { ...state, attackState: 6 };
@@ -125,10 +127,10 @@ export interface MeleeAttackChannelZeroRead {
   readonly attackShotCountOfClip: (clip: string) => number;
 }
 
-export function meleeAttackActionAfterNativeTick(state: MeleeAttackActionState, channelZero: MeleeAttackChannelZeroRead,
-  selectAttackInStateOne: () => MeleeAttackAnimationChoice): MeleeAttackActionState {
+export function meleeAttackActionAfterNativeTick(state: PawnNativeActionState, channelZero: MeleeAttackChannelZeroRead,
+  selectAttackInStateOne: () => MeleeAttackAnimationChoice): PawnNativeActionState {
   if (state.process === "none") return idleMeleeAttackAction;
-  if (state.process === "untraced") return state;
+  if (state.process === "untraced" || state.process === "private-store") return state;
   if (state.attackState === 1) {
     return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction : actionAfterStateOne(selectAttackInStateOne(), channelZero.attackShotCountOfClip);
   }

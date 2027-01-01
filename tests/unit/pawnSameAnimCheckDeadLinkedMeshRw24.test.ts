@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { idleMeleeAttackAction } from "../../src/animation/meleeAttackAction";
 import { linkedSkeletalMeshOfItem, noLinkedSkeletalMesh, type PawnLinkedSkeletalMeshRead } from "../../src/animation/pawnLinkedSkeletalMesh";
 import { createPawnLocomotionAnimation, type PawnChannelZero } from "../../src/animation/pawnLocomotionAnimation";
 import type { PawnSameAnimChannel } from "../../src/animation/pawnSameAnimCheck";
@@ -144,7 +145,7 @@ function replayDeadPawn(caseName: string, linkedSkeletalMesh: PawnLinkedSkeletal
   for (let index = 1; index < rows.length; index += 1) {
     const previous = rows[index - 1]!, row = rows[index]!;
     expect(row[0], "consecutive ticks").toBe(previous[0] + 1);
-    const outcome = locomotion.checkSameAnim(sameAnimChannelLeftBy(previous, frameCount));
+    const outcome = locomotion.checkSameAnim(sameAnimChannelLeftBy(previous, frameCount), idleMeleeAttackAction);
     expect(locomotion.inspection().sameAnim, `${caseName} tick ${row[0]}`).toEqual({ samePoseStat: row[7], sameAnim: (row[6] & 2) === 2 });
     const freezes = previous[5] !== 0 && row[5] === 0;
     expect(outcome.kind === "freeze", `${caseName} tick ${row[0]} FreezeAnimAt`).toBe(freezes);
@@ -162,11 +163,11 @@ function turnTheCorpse(replay: ReturnType<typeof replayDeadPawn>) {
   const { deadCase, locomotion, rows, frameCount } = replay, last = rows.at(-1)!;
   const deltaSeconds = last[1] - rows.at(-2)![1];
   const turnedYawRadians = sourceHeadingToWorldYaw(deliveryTurnHeadingUnitsPerSecond * deltaSeconds);
-  locomotion.checkSameAnim(sameAnimChannelLeftBy(last, frameCount));
+  locomotion.checkSameAnim(sameAnimChannelLeftBy(last, frameCount), idleMeleeAttackAction);
   const whileTurning = locomotion.tickStationary({ deltaSeconds, yawRadians: turnedYawRadians, channel: channelZeroOf(last[3], last[5], false) });
   const clipWhileTurning = whileTurning.kind === "play" ? whileTurning.clip : last[3];
   locomotion.checkSameAnim(whileTurning.kind === "play" ? { clip: clipWhileTurning, position: 0, channelRate: whileTurning.pacing.rate, frameCount, animating: true }
-    : sameAnimChannelLeftBy(last, frameCount));
+    : sameAnimChannelLeftBy(last, frameCount), idleMeleeAttackAction);
   const afterTheTurn = locomotion.tickStationary({ deltaSeconds, yawRadians: turnedYawRadians, channel: channelZeroOf(clipWhileTurning, last[5], false) });
   return { clipWhileTurning, clipAfterTheTurn: afterTheTurn.kind === "play" ? afterTheTurn.clip : clipWhileTurning };
 }
