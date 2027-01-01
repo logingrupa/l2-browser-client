@@ -1,0 +1,12 @@
+{
+  "algorithm": "SHA-256",
+  "files": {
+    "dead-with-linked-mesh.json": "1ed26e41591e10d6b2bd14ec13a0b8cbfb2490133a7af27e5d5b3c904d4e5dd7",
+    "live-rows.jsonl": "f8fd876e4886919ec5f5af13dc0587d500dc70d87f4716040ec5f93363d4fbf9",
+    "q1.json": "aee3f7fce8640a0efac7ba766ba1a45fc3ca37825183af3164df44cd04011e78",
+    "q2.json": "39c564a9dc06db4fda77ff2918117495e08737ddcada5ca86f9f55e262535f35",
+    "q3.json": "b01622c5dd58080bffab0b0b9b0927691bc2dc7f53758331cbf6558f77fdd6b4",
+    "slow-walk-facing.json": "db4a7812c11ea915b5dabcc5f293606db1ceb1a808383a4e91e2c4a161179d79",
+    "stop-remote-player.json": "addc10f0a3ce1d298a24fb127c86c645116511eb0f63fa69ef8ab09f62a17dbc"
+  }
+}

@@ -64,7 +64,6 @@ export interface PawnMovementRules {
   readonly runMoveType: number;
   readonly localPlayerYawRate: number;
   readonly otherPawnYawRate: number;
-  readonly snapDistance: number;
   readonly teleportRaise: number;
   readonly spawnTrace: SpawnTraceRules;
   readonly serverPositionIsFeet: boolean;
@@ -215,7 +214,6 @@ export function parseMovementNativeRules(document: unknown): MovementNativeRules
       runMoveType,
       localPlayerYawRate: numberRule("movement.yawRate.localPlayer"),
       otherPawnYawRate: numberRule("movement.yawRate.otherPawn"),
-      snapDistance: numberRule("movement.snapThresholds"),
       teleportRaise: numberRule("movement.teleportRaise"),
       spawnTrace: { raise: numberRule("movement.spawnTrace.raise"), drop: numberRule("movement.spawnTrace.drop") },
       serverPositionIsFeet: booleanRule("movement.serverPositionIsFeet"),

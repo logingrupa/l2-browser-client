@@ -6,7 +6,7 @@ import {
   type PawnLocomotionAnimationInspection,
 } from "../animation/pawnLocomotionAnimation";
 import { requireServedPawnSpeedRate } from "../animation/servedPawnSpeedRate";
-import { npcTeleportUnservedGap } from "../animation/pawnWaitTypeNamedGaps";
+import { npcStopMoveControllerTurnUnverifiedGap, npcTeleportUnservedGap } from "../animation/pawnWaitTypeNamedGaps";
 import {
   characterSpawnMoveTypeUnservedGap, npcAnimationFamiliesUnservedNamedGap, npcSpawnMoveTypeUnservedGap,
   spawnedPawnMoveRecordUnservedGap, type PawnLocomotionNamedGap,
@@ -91,7 +91,7 @@ function pawnKindNamedGaps(spawned: SpawnedPawn): readonly PawnLocomotionNamedGa
   if (spawned.pawn === "character") return spawned.gait === null ? [characterSpawnMoveTypeUnservedGap] : [];
   const familiesUnserved = spawned.families !== null && typeof spawned.families() === "string";
   return [...(familiesUnserved ? [npcAnimationFamiliesUnservedNamedGap] : []), ...(spawned.gait === null ? [npcSpawnMoveTypeUnservedGap] : []),
-    npcTeleportUnservedGap];
+    npcTeleportUnservedGap, npcStopMoveControllerTurnUnverifiedGap];
 }
 
 function inspectSpawnedPawn(entityId: string, spawned: SpawnedPawn): SpawnedPawnLocomotionInspection {

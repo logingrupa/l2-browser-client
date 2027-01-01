@@ -172,6 +172,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   const replacePlacedSimulation = (entityId: string, pawn: PresentedPawn, simulation: PawnSimulation) => {
     pawnsByEntityId.set(entityId, { ...pawn, simulation, unplacedSpawnPosition: null, pendingServerPoint: null });
   };
+  const withMoveStopped = (simulation: PawnSimulation): PawnSimulation => ({ ...simulation, goal: null, moveTimerSeconds: 0 });
   const placedAt = (simulation: PawnSimulation, location: Vector3): PawnSimulation => ({
     ...simulation, body: { ...simulation.body, location, velocity: ZERO_VELOCITY, floor: null, restsInFloorBand: false },
   });
@@ -246,10 +247,10 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const pawn = requirePawn(entityId);
     requirePosition(position, `entity ${entityId} stop position`);
     const yaw = requireHeading(heading, entityId);
-    const stopLocation = centreOf(position, pawn.simulation.body.collisionHeight);
-    const snaps = !pawnTraits(entityId).isLocalPlayer && distanceBetween(pawn.simulation.body.location, stopLocation) > rules.pawn.snapDistance;
-    if (snaps) replacePlacedSimulation(entityId, pawn, { ...placedAt(pawn.simulation, stopLocation), yaw, goal: null, moveTimerSeconds: 0 });
-    else replaceSimulation(entityId, pawn, { ...pawn.simulation, yaw, goal: null, moveTimerSeconds: 0 });
+    if (deadEntityIds.has(entityId)) return;
+    if (pawnTraits(entityId).isLocalPlayer) { replaceSimulation(entityId, pawn, { ...withMoveStopped(pawn.simulation), yaw }); return; }
+    const adjusted = adjustedToServerPoint(entityId, pawn, pawn.simulation, float32Vector(position));
+    pawnsByEntityId.set(entityId, { ...adjusted, simulation: withMoveStopped(adjusted.simulation) });
   }
 
   function applyValidateLocation(entityId: string, position: SourcePosition, heading: number): void {
@@ -278,7 +279,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const { collisionHeight } = pawn.simulation.body;
     const raised = float32Vector({ x: position.x, y: position.y, z: (collisionHeight + rules.pawn.teleportRaise) + position.z });
     const placed = placedAt(pawn.simulation, raised);
-    replacePlacedSimulation(entityId, pawn, { ...placed, body: { ...placed.body, mode: "falling" }, goal: null, moveTimerSeconds: 0 });
+    replacePlacedSimulation(entityId, pawn, { ...withMoveStopped(placed), body: { ...placed.body, mode: "falling" } });
   }
 
   function withSpawnPlaced(pawn: PresentedPawn): PresentedPawn {
@@ -298,7 +299,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const sample = { nowSeconds, location: pawn.simulation.body.location, isMoving: pawn.simulation.goal !== null };
     const outcome = advancePositionReports(pawn.reports, sample, rules);
     const isStuck = outcome.reports.includes("cannot-move");
-    const simulation = isStuck ? { ...pawn.simulation, goal: null, moveTimerSeconds: 0 } : pawn.simulation;
+    const simulation = isStuck ? withMoveStopped(pawn.simulation) : pawn.simulation;
     for (const report of outcome.reports) reportIntent(movementIntentOf(report, simulation));
     return { ...pawn, simulation, reports: outcome.state };
   }
@@ -375,7 +376,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     stopMove(entityId) {
       const pawn = pawnsByEntityId.get(entityId);
       if (pawn === undefined) return;
-      const simulation: PawnSimulation = { ...pawn.simulation, goal: null, moveTimerSeconds: 0 };
+      const simulation = withMoveStopped(pawn.simulation);
       if (!pawnTraits(entityId).isLocalPlayer) { replaceSimulation(entityId, pawn, simulation); return; }
       reportIntent(movementIntentOf("report-position", simulation));
       pawnsByEntityId.set(entityId, { ...pawn, simulation, reports: INITIAL_POSITION_REPORT_STATE });

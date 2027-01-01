@@ -157,10 +157,10 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.applyEvent(moveEvent("remote", { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }));
     advanceFrames(30);
     presenter.applyEvent({ type: "stop", entityId: "remote", position: { x: 40, y: 0, z: feetZ }, heading: 8192 });
-    expect(pawnOf(presenter, "remote")).toMatchObject({ hasMoveGoal: false, heading: 8192 });
+    expect(pawnOf(presenter, "remote")).toMatchObject({ hasMoveGoal: false, heading: 0 });
     const stopped = pawnOf(presenter, "remote");
     presenter.applyEvent({ type: "correct", entityId: "remote", position: { x: 64, y: 32, z: feetZ }, heading: 100 });
-    expect(pawnOf(presenter, "remote")).toMatchObject({ feetPosition: stopped.feetPosition, heading: 8192, hasMoveGoal: true });
+    expect(pawnOf(presenter, "remote")).toMatchObject({ feetPosition: stopped.feetPosition, heading: 0, hasMoveGoal: true });
     advanceFrames(60);
     const walked = pawnOf(presenter, "remote");
     expect(walked.hasMoveGoal).toBe(false);
