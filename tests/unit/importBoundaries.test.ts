@@ -41,19 +41,19 @@ describe("src/world import boundary", () => {
 });
 
 describe("concrete adapter importers", () => {
+  const concreteAdapterImportersOutsideRuntime = listTypeScriptModules("src")
+    .filter(modulePath => !modulePath.startsWith("src/runtime/") && !concreteAdapterModules.includes(modulePath))
+    .flatMap(modulePath => readSourceImports(modulePath)
+      .filter(sourceImport => sourceImport.resolvedModulePath !== null && concreteAdapterModules.includes(sourceImport.resolvedModulePath))
+      .map(sourceImport => `${modulePath} -> ${sourceImport.specifier}`));
+  const runtimeAdapterImports = listTypeScriptModules("src/runtime").flatMap(modulePath => readSourceImports(modulePath)
+    .filter(sourceImport => sourceImport.resolvedModulePath === "src/world/NativeSliceAdapter.ts"));
+
   it("are only the runtime and the adapter modules themselves", () => {
-    const sourceModules = listTypeScriptModules("src");
-    const disallowedImporters = sourceModules
-      .filter(modulePath => !modulePath.startsWith("src/runtime/") && !concreteAdapterModules.includes(modulePath))
-      .flatMap(modulePath => readSourceImports(modulePath)
-        .filter(sourceImport => sourceImport.resolvedModulePath !== null && concreteAdapterModules.includes(sourceImport.resolvedModulePath))
-        .map(sourceImport => `${modulePath} -> ${sourceImport.specifier}`));
-    expect(disallowedImporters).toEqual([]);
+    expect(concreteAdapterImportersOutsideRuntime).toEqual([]);
   });
 
   it("still sees the runtime importing the native slice adapter", () => {
-    const runtimeAdapterImports = listTypeScriptModules("src/runtime").flatMap(modulePath => readSourceImports(modulePath)
-      .filter(sourceImport => sourceImport.resolvedModulePath === "src/world/NativeSliceAdapter.ts"));
     expect(runtimeAdapterImports.length).toBeGreaterThan(0);
   });
 });
