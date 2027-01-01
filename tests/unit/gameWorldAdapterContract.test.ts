@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import type { LocomotionMode, PawnWaitType, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import type { LocomotionMode, PawnWaitType, PrivateStoreType, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import type { SourcePosition } from "../../src/world/sourceFrame";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
@@ -21,7 +21,7 @@ describe("GameWorldAdapter contract", () => {
       | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc"
       | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "cancel-skill-cast" | "set-health" | "attack" | "set-auto-attack" | "spawn-character" | "play-clip"
       | "report-position" | "cannot-move" | "teleport-local" | "set-server-time" | "set-environment-ssq-info" | "set-environment-red-sky"
-      | "set-wait-type" | "die" | "revive" | "set-move-type"
+      | "set-wait-type" | "die" | "revive" | "set-move-type" | "set-private-store-type"
     >();
     expectTypeOf<Extract<WorldCommand, { readonly type: "teleport-local" }>>()
       .toEqualTypeOf<{ readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }>();
@@ -66,6 +66,13 @@ describe("GameWorldAdapter contract", () => {
       .toEqualTypeOf<{ readonly type: "set-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "die" }>>().toEqualTypeOf<{ readonly type: "die"; readonly entityId: string }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "revive" }>>().toEqualTypeOf<{ readonly type: "revive"; readonly entityId: string }>();
+  });
+
+  it("carries the served private store type 0 to 8 on the entity and its sandbox command with the entity and the type", () => {
+    expectTypeOf<PrivateStoreType>().toEqualTypeOf<0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8>();
+    expectTypeOf<WorldEntity["privateStoreType"]>().toEqualTypeOf<PrivateStoreType | undefined>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "set-private-store-type" }>>()
+      .toEqualTypeOf<{ readonly type: "set-private-store-type"; readonly entityId: string; readonly privateStoreType: PrivateStoreType }>();
   });
 
   it("carries MagicSkillCanceld with the caster only and its sandbox command with an optional caster", () => {

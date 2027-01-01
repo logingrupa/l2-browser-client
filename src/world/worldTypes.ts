@@ -33,6 +33,7 @@ export interface WorldEntity {
   readonly attackSpeedRate?: number;
   readonly moveMultiplier?: number;
   readonly castSpeedRate?: number;
+  readonly privateStoreType?: PrivateStoreType;
 }
 
 export interface WorldEntry {
@@ -40,6 +41,7 @@ export interface WorldEntry {
 }
 
 export type PawnWaitType = "sit" | "stand" | "fake-death" | "fake-death-end";
+export type PrivateStoreType = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export type WorldEvent =
   | { readonly type: "spawn"; readonly entity: WorldEntity; readonly collision: SourceCollisionCylinder | null }
@@ -105,6 +107,7 @@ export type WorldCommand =
   | { readonly type: "die"; readonly entityId: string }
   | { readonly type: "revive"; readonly entityId: string }
   | { readonly type: "set-move-type"; readonly entityId: string; readonly mode: LocomotionMode }
+  | { readonly type: "set-private-store-type"; readonly entityId: string; readonly privateStoreType: PrivateStoreType }
   | { readonly type: "report-position"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "cannot-move"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }

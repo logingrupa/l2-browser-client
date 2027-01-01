@@ -1,6 +1,7 @@
 import { npcLocomotionAnswers, runWalkRateAnswers, type PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 import { nativeActionStopRw6Answers } from "./skillCastNativeActionStopGaps";
 import { fallAnimationNameUnservedReason } from "../assets/native/pawnLocomotionAnimationSelection";
+import { privateStoreTypeServedSource } from "../world/privateStoreType";
 
 export const waitPoseAnswers = `${runWalkRateAnswers} q2.json ebae235e, pose-sequence.json 1b0bf2a4, rw2-pose.jsonl de646388`;
 
@@ -153,11 +154,18 @@ const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wai
   + "0x10496521 write WaitType and only NpcInfo writes bDead (0x10495492); no entity field carries them yet, so every pawn spawns standing (WaitType "
   + "1) and alive, also after a CharInfo resend." };
 
+const privateStoreActionUnportedGap: PawnLocomotionNamedGap = { name: "pawn-private-store-action-unported", detail: "The world entity "
+  + "carries the served privateStoreType (0 to 8) and the sandbox sends it with set-private-store-type, but its runtime consumer is pending "
+  + "(skill-cast/96-wait-movement-plan.md (b) Private store type): the reader calls NActionStop first, types 1, 3, 5 and 8 set action 9 (+0x62c) "
+  + "and type 7 sets 10, with +0x63c the pawn itself; type 0 runs NActionStop only while the action is 9; a sitting pawn then freezes on SitWait[w] "
+  + "on the second tick (off under 0x2000) and a standing one is not held. No pawn reads the field yet, so every store type leaves the action and "
+  + `the clip as they are (${privateStoreTypeServedSource}).` };
+
 export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, updateMovementAnimTypeTwoUnportedGap,
   waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap, localPlayerStopMoveExtrasUnportedGap,
   nActionStopSkillCastUnportedGap, adjustPawnLocationFarMoveUnportedGap, movingWithoutMoveRecordGap, sameAnimExceptionsUnportedGap,
   sameAnimLinkedMeshOtherItemsUncapturedGap, teleportOwnPawnSeamlessUnportedGap, teleportSelectedActorClearUnportedGap,
-  teleportTickPhysicsOrderGap, fallRateWaterVolumeUnmodelledGap, spawnWaitTypeUnservedGap];
+  teleportTickPhysicsOrderGap, fallRateWaterVolumeUnmodelledGap, spawnWaitTypeUnservedGap, privateStoreActionUnportedGap];
 
 const waitAnimationClipUnresolvedGapPrefix = "wait-anim-clip-unresolved";
 

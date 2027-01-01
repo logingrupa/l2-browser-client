@@ -1,8 +1,8 @@
 import { sourcedNpcAttackSpeedRate } from "./acisAttackSpeedRates";
 import { leftHandEquipmentSlot, rightHandEquipmentSlot } from "./handEquipmentSlots";
-import { commandRejectedEvent, isLineageIdentifier } from "./sandboxCommands";
+import { isLineageIdentifier, rejectedSandboxEntityChange, type SandboxEntityChange } from "./sandboxCommands";
 import type { WorldPosition } from "./sourceFrame";
-import type { BodyPartEquipmentSlot, LocomotionMode, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
+import type { BodyPartEquipmentSlot, LocomotionMode, WorldCommand, WorldEntity } from "./worldTypes";
 
 type SpawnNpcCommand = Extract<WorldCommand, { readonly type: "spawn-npc" }>;
 type SpawnCharacterCommand = Extract<WorldCommand, { readonly type: "spawn-character" }>;
@@ -74,11 +74,10 @@ export function createSpawnedCharacterEntity(command: SpawnCharacterCommand, spa
   });
 }
 
-export function moveTypeChange(entities: ReadonlyMap<string, WorldEntity>, command: SetMoveTypeCommand):
-  { readonly event: WorldEvent; readonly changedEntity: WorldEntity | null } {
-  if (!isLocomotionMode(command.mode)) return { event: commandRejectedEvent(command.type, moveTypeNotKnownReason), changedEntity: null };
+export function moveTypeChange(entities: ReadonlyMap<string, WorldEntity>, command: SetMoveTypeCommand): SandboxEntityChange {
+  if (!isLocomotionMode(command.mode)) return rejectedSandboxEntityChange(command.type, moveTypeNotKnownReason);
   const entity = entities.get(command.entityId);
-  if (!entity) return { event: commandRejectedEvent(command.type, moveTypeEntityUnknownReason), changedEntity: null };
-  if (entity.kind === "local-player") return { event: commandRejectedEvent(command.type, moveTypeOfLocalPlayerReason), changedEntity: null };
+  if (!entity) return rejectedSandboxEntityChange(command.type, moveTypeEntityUnknownReason);
+  if (entity.kind === "local-player") return rejectedSandboxEntityChange(command.type, moveTypeOfLocalPlayerReason);
   return { event: { type: "change-move-type", entityId: entity.id, mode: command.mode }, changedEntity: { ...entity, locomotion: command.mode } };
 }
