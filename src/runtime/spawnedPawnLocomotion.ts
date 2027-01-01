@@ -161,6 +161,7 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       die() { spawned.combatStance = false; applyOrKeepUntilModelLoad(spawned, ({ locomotion }) => locomotion.die()); },
       revive() { applyOrKeepUntilModelLoad(spawned, ({ locomotion }) => locomotion.revive()); },
       acceptMove() { applyOrKeepUntilModelLoad(spawned, ({ locomotion }) => locomotion.acceptMove()); },
+      playAnimation(kind, clip) { spawned.modelOwners?.locomotion.playAnimation(kind, clip); },
     }, spawnedPawnHandlerStops(spawned), spawnedPawnPrivateStoreReader(spawned)));
     releases.push(followServedAttackSpeedRate(options.adapter, [spawnEvent], entity.id, {
       setServedAttackSpeedRate(served) {

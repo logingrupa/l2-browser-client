@@ -354,12 +354,13 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
       "pawn-throw-run-clip-untraced", "pawn-wait-override-unported", "pawn-rider-animations-unported",
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
       "pawn-weapon-type-own-player-mode-unported", "fall-anim-name-unserved", "pawn-sit-stand-anim-rate-unserved",
-      "pawn-update-movement-anim-type-two-unported", "pawn-wait-pose-weapon-variants-uncaptured",
+      "pawn-wait-pose-weapon-variants-uncaptured",
       "pawn-die-abnormal-appendix-and-wyvern-unported", "local-player-stop-move-extras-unported", "pawn-nactionstop-skill-cast-unported",
       "adjust-pawn-location-far-move-unported", "pawn-moving-without-move-record", "pawn-same-anim-exceptions-unported",
       "pawn-same-anim-linked-mesh-other-items-uncaptured", "pawn-teleport-own-pawn-seamless-unported",
       "pawn-teleport-selected-actor-clear-unported", "pawn-teleport-tick-physics-order", "pawn-fall-rate-water-volume-unmodelled", "pawn-spawn-wait-type-unserved",
-      "pawn-private-store-reader-limits", "pawn-play-animation-event-unconsumed", "pawn-same-anim-linked-skeletal-mesh-unread"]);
+      "pawn-private-store-reader-limits", "pawn-play-animation-social-anim-name-one-unserved",
+      "pawn-play-animation-unresolved-cases", "pawn-same-anim-linked-skeletal-mesh-unread"]);
     const chairPose = locomotionWith().inspection().namedGaps.find(gap => gap.name === "pawn-wait-pose-unported")?.detail;
     expect(chairPose).toContain("WaitType 4 (the chair) selects ChairWaitAnimName[w]");
     expect(chairPose).not.toContain("SitWaitAnimName");

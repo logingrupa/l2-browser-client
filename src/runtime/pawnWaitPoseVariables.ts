@@ -14,6 +14,7 @@ const waitTypeNames: Readonly<Record<PawnControllerWaitType, string>> = {
 const updateMovementAnimGateTexts: Readonly<Record<PawnUpdateMovementAnimType, string>> = {
   0: "0 (clear: UpdateMovementAnimation runs)",
   1: "1 (set by a play-once clip: a standing pawn skips UpdateMovementAnimation until AnimEnd)",
+  2: "2 (set by ExPlayAnimation: a standing or moving pawn skips UpdateMovementAnimation until AnimEnd, and a move keeps the clip)",
 };
 
 const waitTypeSource = `Controller +0x435 WaitType: ${onChangeWaitTypeHandler} writes it past its same wait type check, an accepted move sets 0, 2 or 4 `

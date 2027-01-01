@@ -145,7 +145,8 @@ describe("skill cast native action stop", () => {
 
 function fakeLocomotion(acceptsWaitTypeChange: boolean, calls: string[]) {
   return { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn(), revive: vi.fn(), acceptMove: vi.fn(), acceptsWaitTypeChange: () => acceptsWaitTypeChange,
-    changeWaitType: vi.fn((_change: PawnWaitType) => { calls.push("changeWaitType"); }), die: vi.fn(() => { calls.push("die"); }) };
+    changeWaitType: vi.fn((_change: PawnWaitType) => { calls.push("changeWaitType"); }), die: vi.fn(() => { calls.push("die"); }),
+    playAnimation: vi.fn() };
 }
 
 describe("skill cast native action stop from the local player's server inputs", () => {

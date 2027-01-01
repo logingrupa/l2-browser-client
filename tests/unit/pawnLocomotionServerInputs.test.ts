@@ -22,7 +22,7 @@ const sourcePosition = { x: 0, y: 0, z: 0 };
 function fakeLocomotion(acceptsWaitTypeChange = true) {
   return { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn(), acceptsWaitTypeChange: () => acceptsWaitTypeChange,
     changeWaitType: vi.fn((_change: PawnWaitType) => undefined), die: vi.fn(),
-    revive: vi.fn(), acceptMove: vi.fn() };
+    revive: vi.fn(), acceptMove: vi.fn(), playAnimation: vi.fn((_kind: number, _clip: string) => undefined) };
 }
 
 function recordedHandlerStops(calls: string[]) {
@@ -121,6 +121,16 @@ describe("pawn locomotion server inputs of the local player", () => {
     expect(calls).toEqual(["stopMove", "stopNativeAction"]);
     adapter.emit({ type: "revive", entityId: localPlayer.id });
     expect(locomotion.inspection().waitPose).toMatchObject({ dead: false, waitType: 0 });
+  });
+
+  it("RW16-4 passes its own play-animation kind and clip to the locomotion owner with no handler stop, and nothing from another pawn (OnPlayAnimation 0x1048db00 calls no NActionStop)", () => {
+    const adapter = fakeAdapter(), calls: string[] = [], locomotion = fakeLocomotion();
+    followPawnLocomotionServerInputs(adapter, [], localPlayer.id, locomotion, recordedHandlerStops(calls), { readPrivateStoreType() {} });
+    adapter.emit({ type: "play-animation", entityId: monster.id, kind: 0, clip: "Social_bow_MFighter" });
+    adapter.emit({ type: "play-animation", entityId: localPlayer.id, kind: 0, clip: "Social_bow_MFighter" });
+    adapter.emit({ type: "play-animation", entityId: localPlayer.id, kind: 1, clip: "" });
+    expect(locomotion.playAnimation.mock.calls).toEqual([[0, "Social_bow_MFighter"], [1, ""]]);
+    expect(calls).toEqual([]);
   });
 });
 

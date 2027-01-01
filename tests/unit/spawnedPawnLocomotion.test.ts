@@ -25,7 +25,7 @@ import {
 } from "./support/nativeAnimationFamiliesFixture";
 
 const servedLocomotionClips = ["Run_Hand_MFighter", "Wait_Hand_MFighter", "Run_1HS_MFighter", "Wait_1HS_MFighter", "AtkWait_Hand_MFighter", "Walk_Hand_MFighter",
-  "Walk_1HS_MFighter", ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
+  "Walk_1HS_MFighter", "Social_nod_MFighter", ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
 const servedFamiliesBytes = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
   ...servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterOneHandWalkReference, ...servedMFighterHandWaitPoseReferences]))
   .files.get(animationFamiliesFile)!;
@@ -290,5 +290,22 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     adapter.emit({ type: "die", entityId: dying.id });
     expect(characterInspection(spawned, dying.id).locomotion).toMatchObject({ combatStance: false, waitPose: { dead: true } });
     expect(characterInspection(spawned, fighting.id).locomotion).toMatchObject({ combatStance: true, waitPose: { dead: false } });
+  });
+
+  it("RW16-4 drops a play-animation that arrived before its model loaded and plays its own kind 0 clip once the model is loaded, not another pawn's", async () => {
+    wire();
+    const played = spawnedCharacter("character-0-1"), other = spawnedCharacter("character-0-2");
+    adapter.spawn(played); adapter.spawn(other);
+    adapter.emit({ type: "play-animation", entityId: played.id, kind: 0, clip: "Social_nod_MFighter" });
+    await settleWeaponTypeReads();
+    const visual = await createVisual(played), otherVisual = await createVisual(other);
+    visual.animation.update(0); otherVisual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", looping: true });
+    adapter.emit({ type: "play-animation", entityId: played.id, kind: 0, clip: "Social_nod_MFighter" });
+    visual.animation.update(0); otherVisual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Social_nod_MFighter", looping: false });
+    expect(otherVisual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter" });
+    expect(characterInspection(spawned, played.id).locomotion?.waitPose.updateMovementAnimType).toBe(2);
+    expect(characterInspection(spawned, played.id).namedGaps.map(gap => gap.name)).toContain("pawn-play-animation-unresolved-cases");
   });
 });
