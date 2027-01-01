@@ -148,7 +148,7 @@ function spawnParticleOnce(runtime: EmitterRuntime, slot: number, ageSeconds: nu
   if (locationSibling && locationSibling.counters.activeSlots > 0) {
     localLocation = addVectors(localLocation, readSlotVector(locationSibling.columns.location, counters.otherEmitterCursor % locationSibling.counters.activeSlots));
   }
-  localLocation = rotateFromSource(record, context, localLocation);
+  localLocation = float32Vector(rotateFromSource(record, context, localLocation));
   const revolutionCenterOffset = drawRangeVector(stream, record.RevolutionCenterOffsetRange), revolutionRate = drawRangeVector(stream, record.RevolutionsPerSecondRange);
   const colorMultiplier = drawRangeVector(stream, record.ColorMultiplierRange);
   const maxLifetime = drawRange(stream, record.LifetimeRange);

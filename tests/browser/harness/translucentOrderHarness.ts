@@ -49,7 +49,6 @@ async function livePowerStrike(scene: Scene): Promise<{ playback: EmitterActorPl
   playback.start();
   for (let step = 0; step < playbackStepLimit && playback.liveParticles() === 0; step += 1) playback.advance(playbackStepSeconds);
   for (let step = 0; step < 6; step += 1) playback.advance(playbackStepSeconds);
-  playback.draw();
   if (playback.liveParticles() === 0) throw new Error(`${actor.object} emitted no particle in ${playbackStepLimit} steps`);
   return { playback, actorObject: actor.object };
 }
@@ -86,13 +85,16 @@ async function drawPowerStrikeAroundWaterSheet(): Promise<TranslucentOrderHarnes
   scene.useRightHandedSystem = true;
   scene.clearColor = new Color4(0, 0, 0, 1);
   installTransparentRenderingOrder(scene);
+  const camera = new FreeCamera("translucent-order-camera", Vector3.Zero(), scene);
   const { playback, actorObject } = await livePowerStrike(scene);
+  playback.draw();
   const bounds = playback.bounds();
   if (bounds === null) throw new Error(`${actorObject} has no particle bounds`);
   const centre = bounds.minimum.add(bounds.maximum).scale(.5), extent = Math.max(bounds.maximum.subtract(bounds.minimum).length(), .5);
   const viewDistance = extent * 3;
-  const camera = new FreeCamera("translucent-order-camera", centre.add(new Vector3(0, 0, viewDistance)), scene);
+  camera.position.copyFrom(centre.add(new Vector3(0, 0, viewDistance)));
   camera.setTarget(centre);
+  playback.draw();
   engine.runRenderLoop(() => scene.render());
   const waterMaterial = new StandardMaterial("water sheet stand-in", scene);
   waterMaterial.disableLighting = true;
@@ -102,6 +104,7 @@ async function drawPowerStrikeAroundWaterSheet(): Promise<TranslucentOrderHarnes
   const waterSheet = MeshBuilder.CreatePlane("water sheet stand-in", { size: extent * 8 }, scene);
   waterSheet.material = waterMaterial;
   waterSheet.position.copyFrom(centre.add(new Vector3(0, 0, viewDistance / 2)));
+  await scene.whenReadyAsync();
   const inFront = await measureRed(scene, "in-front");
   waterSheet.position.copyFrom(centre.add(new Vector3(0, 0, -extent * 2)));
   const behind = await measureRed(scene, "behind");
