@@ -11,7 +11,6 @@ interface SkillSoundStageCall {
   readonly trigger: string;
   readonly nativeActor: SkillSoundNativeActor;
   readonly oncePerCast: boolean;
-  readonly actionAttackBefore: boolean;
 }
 
 type SkillSoundStageCallRead = SkillSoundStageCall | { readonly unplayed: string } | null;
@@ -26,10 +25,10 @@ export const skillSoundStageRouteSource = `PlaySkillSound 0x104ee5a0 confirmed $
 const legacyShotStatePending = 2;
 const pendingTwoVerifiedShotCaseSkillIds: ReadonlySet<number> = new Set([3, 30, 36, 48, 100, 120, 190, 223, 245, 255, 260]);
 
-const legacyInitCall: SkillSoundStageCall = { stage: 1, trigger: "cast-start", nativeActor: "init-effect-actor", oncePerCast: true, actionAttackBefore: false };
-const legacyShotCall: SkillSoundStageCall = { stage: 2, trigger: "attack-shot-notify", nativeActor: "caster", oncePerCast: true, actionAttackBefore: false };
-const agentTriggerCastingCall: SkillSoundStageCall = { stage: 1, trigger: "agent-trigger-casting", nativeActor: "caster", oncePerCast: false, actionAttackBefore: false };
-const agentTriggerShotCall: SkillSoundStageCall = { stage: 2, trigger: "agent-trigger-shot", nativeActor: "caster", oncePerCast: false, actionAttackBefore: true };
+const legacyInitCall: SkillSoundStageCall = { stage: 1, trigger: "cast-start", nativeActor: "init-effect-actor", oncePerCast: true };
+const legacyShotCall: SkillSoundStageCall = { stage: 2, trigger: "attack-shot-notify", nativeActor: "caster", oncePerCast: true };
+const agentTriggerCastingCall: SkillSoundStageCall = { stage: 1, trigger: "agent-trigger-casting", nativeActor: "caster", oncePerCast: false };
+const agentTriggerShotCall: SkillSoundStageCall = { stage: 2, trigger: "agent-trigger-shot", nativeActor: "caster", oncePerCast: false };
 
 function legacyStageCallOf(transition: SkillCastStageTransition, skillId: number): SkillSoundStageCallRead {
   if (transition.kind === "init") return legacyInitCall;

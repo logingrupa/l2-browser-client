@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
-import { triggerShotActionAttackOf, triggerShotActionAttackSource } from "../../src/audio/triggerShotActionAttack";
+import { describe, expect, it } from "vitest";
+import { followTriggerShotActionAttacks, triggerShotActionAttackOf, triggerShotActionAttackSource } from "../../src/audio/triggerShotActionAttack";
 import type { SkillCastEvent } from "../../src/audio/spawnedActorCombatSounds";
 import { combatScene } from "./support/spawnedActorCombatScene";
-import { agentDispatchPath, initTransition, powerStrikeCast, settle, shotTransition, wireSounds } from "./support/skillSoundStagesHarness";
+import { agentDispatchPath, initTransition, legacyDispatchPath, shotTransition } from "./support/skillSoundStagesHarness";
+import type { SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
+import type { SkillEffectDispatchPath } from "../../src/effects/castSkillIndex";
 
 const rw11ManifestSha256 = "afdbb0c056869234";
 
@@ -52,14 +54,19 @@ describe(`TriggerShot Action_Attack (${triggerShotActionAttackSource})`, () => {
       .toEqual(["Ice Bolt 1184, hit list [0]", "skill 100, hit list [0]", "trail, 1237, caster moves"]);
   });
 
-  it("forces the critical branch, plays the critical then the damage sound on the primary, then the stage 2 sounds, and never the defense sound", () => {
+  it("plays the forced critical then the damage sound on the primary target only, in the order and with the damage sound of the native Ice Bolt TriggerShot", () => {
     const iceBolt = calls.find(call => call.caseName === "Ice Bolt 1184, hit list [0]")!;
-    expect(iceBolt.events.find(event => event.event === "Action_Attack" && event.value === "enter")).toMatchObject({ critical: 1 });
-    const order = iceBolt.events.filter(event => event.event === "sound started" || event.event === "sound getter" || event.event === "PlaySkillSound")
-      .map(event => event.event === "PlaySkillSound" ? `PlaySkillSound ${String(event.value)}` : `${event.event} on ${event.on}`);
-    expect(order).toEqual(["sound started on primary", "sound getter on primary", "sound started on primary", "PlaySkillSound 2", "sound started on caster",
-      "sound started on caster"]);
-    expect(iceBolt.events.some(event => event.event === "sound getter" && event.value === "GetDefenseItemSound")).toBe(false);
+    expect(iceBolt.events.find(event => event.event === "Action_Attack" && event.value === "enter")).toMatchObject({ critical: 1, target: "primary" });
+    const actionAttack = iceBolt.events.slice(iceBolt.events.findIndex(event => event.event === "Action_Attack" && event.value === "enter"),
+      iceBolt.events.findIndex(event => event.event === "Action_Attack" && event.value === "leave"));
+    const nativeSounds = actionAttack.filter(event => event.event === "sound started").map(event => ({ on: event.on, sound: String(event.value) }));
+    expect(nativeSounds).toEqual([{ on: "primary", sound: "Sound SkillSound.critical_hit.critical_hit_02" }, { on: "primary", sound: "Sound MonSound.gremlin.gremlin_dmg_1" }]);
+    expect(actionAttack.some(event => event.event === "sound getter" && event.value === "GetDefenseItemSound")).toBe(false);
+    const scene = combatScene({ draws: [0, 0] });
+    scene.combat.triggerShotActionAttack(castOf(iceBolt));
+    const records = scene.combat.inspection().recent;
+    expect(records.map(record => [record.role, record.pawnId, record.notify])).toEqual([["critical", scene.target.id, "TriggerShot"], ["damage", scene.target.id, "TriggerShot"]]);
+    expect(scene.voices.map(voice => voice.key)).toEqual(["key:MonSound.gremlin_dmg_1"]);
   });
 
   it("names why a TriggerShot runs no Action_Attack", () => {
@@ -68,11 +75,12 @@ describe(`TriggerShot Action_Attack (${triggerShotActionAttackSource})`, () => {
     expect(triggerShotActionAttackOf(castOf({ firstShortList: [0], primaryTarget: null }))).toEqual({ status: "skipped", reason: "trigger-shot-primary-target-absent" });
   });
 
-  it("lists the unbuilt critical sound and plays the target damage sound, with no defense record", () => {
+  it("lists the unbuilt critical sound and plays the target damage sound, with no defense record, and records why a skipped TriggerShot plays nothing", () => {
     const scene = combatScene({ draws: [0, 0] });
     scene.combat.triggerShotActionAttack(castOf({ firstShortList: [0], primaryTarget: "primary" }));
-    expect(scene.records().map(([role, outcome, detail]) => [role, outcome, role === "critical" ? detail : expect.any(String)])).toEqual([
-      ["critical", "listed", "equipped-item-bundles-not-built:[EtcSound] CriticalSound"], ["damage", "played", expect.any(String)]]);
+    expect(scene.records()).toEqual([["critical", "listed", "equipped-item-bundles-not-built:[EtcSound] CriticalSound"],
+      ["damage", "played", expect.stringContaining("npcgrp.damage_sound")]]);
+    expect(scene.combat.inspection().triggerShotActionAttackRoute).toEqual({ name: "agent-trigger-shot-action-attack-on-first-short-zero", detail: triggerShotActionAttackSource });
     expect(scene.combat.inspection().namedGaps.map(gap => gap.name)).not.toContain("agent-trigger-shot-action-attack-unported");
     const skipped = combatScene({ draws: [] });
     skipped.combat.triggerShotActionAttack(castOf({ firstShortList: [], primaryTarget: "primary" }));
@@ -80,23 +88,22 @@ describe(`TriggerShot Action_Attack (${triggerShotActionAttackSource})`, () => {
     expect(skipped.voices).toEqual([]);
   });
 
-  it("calls Action_Attack before the stage 2 sounds of each agent TriggerShot, and never on the SkillEffectShot path", async () => {
-    const calledWith: { readonly cast: SkillCastEvent; readonly voicesBefore: number }[] = [];
-    const agent = wireSounds({ effectDispatchPath: () => agentDispatchPath, triggerShotActionAttack: vi.fn(cast => { calledWith.push({ cast, voicesBefore: agent.voices.length }); }) });
-    agent.cast();
-    await settle();
-    agent.stage(initTransition);
-    const voicesAfterCasting = agent.voices.length;
-    agent.stage(shotTransition);
-    agent.stage(shotTransition);
-    expect(calledWith).toEqual([{ cast: powerStrikeCast, voicesBefore: voicesAfterCasting }, { cast: powerStrikeCast, voicesBefore: expect.any(Number) }]);
-    expect(agent.voices.length).toBeGreaterThan(voicesAfterCasting);
-    const legacyHook = vi.fn();
-    const legacy = wireSounds({ triggerShotActionAttack: legacyHook });
-    legacy.cast();
-    await settle();
-    legacy.stage(initTransition);
-    legacy.stage(shotTransition);
-    expect(legacyHook).not.toHaveBeenCalled();
+  it("runs Action_Attack on every shot stage of an agent-path cast and on no init stage, no legacy-path shot and no unavailable stages", () => {
+    const listeners: ((notice: SkillCastStageNotice) => void)[] = [];
+    const stages = { subscribeStages: (listener: (notice: SkillCastStageNotice) => void) => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } };
+    const paths = new Map<number, SkillEffectDispatchPath>([[1184, agentDispatchPath], [3, legacyDispatchPath]]);
+    const ran: SkillCastEvent[] = [];
+    const unfollow = followTriggerShotActionAttacks(stages, skill => paths.get(skill.skillId)!, cast => { ran.push(cast); });
+    const iceBolt = castOf({ firstShortList: [0], primaryTarget: "primary" }), powerStrike = { ...iceBolt, skillId: 3 };
+    const notify = (notice: SkillCastStageNotice) => { for (const listener of [...listeners]) listener(notice); };
+    notify({ event: iceBolt, transition: initTransition });
+    notify({ event: iceBolt, transition: shotTransition });
+    notify({ event: iceBolt, transition: shotTransition });
+    notify({ event: powerStrike, transition: shotTransition });
+    notify({ event: iceBolt, stagesUnavailable: "skill-anim-token-undecoded:D" });
+    expect(ran).toEqual([iceBolt, iceBolt]);
+    unfollow();
+    notify({ event: iceBolt, transition: shotTransition });
+    expect(ran).toHaveLength(2);
   });
 });

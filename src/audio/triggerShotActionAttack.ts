@@ -1,3 +1,5 @@
+import type { SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
+import type { SkillEffectComponentIdentity, SkillEffectDispatchPath } from "../effects/castSkillIndex";
 import type { WorldEvent } from "../world/worldTypes";
 
 type SkillCastEvent = Extract<WorldEvent, { readonly type: "skill-cast" }>;
@@ -17,4 +19,12 @@ export function triggerShotActionAttackOf(cast: SkillCastEvent): TriggerShotActi
   if (firstValue !== 0) return { status: "skipped", reason: `trigger-shot-first-short-not-zero:${firstValue}` };
   if (cast.targetId === undefined) return { status: "skipped", reason: "trigger-shot-primary-target-absent" };
   return { status: "runs", primaryTargetId: cast.targetId };
+}
+
+export function followTriggerShotActionAttacks(stages: Pick<SkillCastAnimationWiring, "subscribeStages">,
+  effectDispatchPath: (skill: SkillEffectComponentIdentity) => SkillEffectDispatchPath, runActionAttack: (cast: SkillCastEvent) => void): () => void {
+  return stages.subscribeStages(notice => {
+    if (!("transition" in notice) || notice.transition.kind !== "shot") return;
+    if (effectDispatchPath(notice.event).status === "agent") runActionAttack(notice.event);
+  });
 }

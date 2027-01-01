@@ -11,7 +11,7 @@ import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNative
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
-  appRandPercentRange, attackHitBranch, attackItemOutsideSwordOrBowActionRoute, attackShotOutsideSwordActionRoute, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
+  agentTriggerShotActionAttackRoute, appRandPercentRange, attackHitBranch, attackItemOutsideSwordOrBowActionRoute, attackShotOutsideSwordActionRoute, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
   defenseSoundSettings, isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, skillCastDroppedAttackRoute,
   spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes, type AttackHitBranch, type CombatNamedRoute, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
@@ -62,6 +62,7 @@ export interface SpawnedActorCombatSoundsInspection {
   readonly recent: readonly SpawnedActorCombatSoundRecord[];
   readonly namedGaps: readonly CombatNamedRoute[];
   readonly verifiedSilentRoutes: readonly CombatNamedRoute[];
+  readonly triggerShotActionAttackRoute: CombatNamedRoute;
   readonly randomSource: string;
 }
 
@@ -333,7 +334,8 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     release,
     inspection: () => ({ policy: "spawned-actor-combat-sounds", played, dropped, pendingAttackers: [...pendingByAttacker.keys()],
       recent: recent.map(record => ({ ...record })), namedGaps: spawnedActorCombatNamedGaps,
-      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, randomSource: nativeAppRandSource }),
+      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, triggerShotActionAttackRoute: agentTriggerShotActionAttackRoute,
+      randomSource: nativeAppRandSource }),
     dispose() {
       if (disposed) return;
       disposed = true;

@@ -50,7 +50,6 @@ export interface SkillSoundStagesContext {
   readonly casterMeshClass: string | null;
   readonly listener: () => WorldAudioVector | null;
   readonly nowSeconds: () => number;
-  readonly triggerShotActionAttack: (event: SkillCastEvent) => void;
 }
 
 export interface SkillSoundMemberInspection {
@@ -353,7 +352,6 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
     if (call === null) return;
     if ("unplayed" in call) { addGapOnce(cast.gaps, call.unplayed); return; }
     if (call.oncePerCast && cast.firedStages.some(fired => fired.stage === call.stage)) return;
-    if (call.actionAttackBefore) context.triggerShotActionAttack(cast.event);
     const fired: FiredStage = { stage: call.stage, trigger: call.trigger, nativeActor: call.nativeActor, firedAtSeconds: context.nowSeconds(),
       startLocation: worldAudioVectorOf(context.casterLocation()), follow: call.nativeActor === "init-effect-actor" ? context.initEffectActorFollower(cast.event) : followCaster };
     cast.firedStages.push(fired);

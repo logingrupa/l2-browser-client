@@ -77,7 +77,7 @@ export function wireSounds(patch: Partial<SkillSoundStagesContext> = {}) {
     rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
     loadRowBundle, mixer, casterLocation: () => state.caster, initEffectActorFollower: () => () => state.initEffectActor,
     effectDispatchPath: () => legacyDispatchPath, casterMeshClass: reviewedFighterMeshClass,
-    listener: () => state.listener, nowSeconds: () => state.now, triggerShotActionAttack: vi.fn(),
+    listener: () => state.listener, nowSeconds: () => state.now,
     ...patch,
   });
   const cast = (event: SkillCastEvent = powerStrikeCast) => { for (const listener of [...castListeners]) listener(event); };

@@ -75,7 +75,7 @@ const skillEffectShotUpstreamGatesGap: CombatNamedRoute = { name: "skill-effect-
   detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "
     + "(verified-ca2 Refuted), so skill effect shots play no hit sound here; the Power Strike 3:1 case is verified silent (SS-1 q3)." };
 
-const agentTriggerShotActionAttackRoute: CombatNamedRoute = { name: "agent-trigger-shot-action-attack-on-first-short-zero",
+export const agentTriggerShotActionAttackRoute: CombatNamedRoute = { name: "agent-trigger-shot-action-attack-on-first-short-zero",
   detail: triggerShotActionAttackSource };
 
 const nonTargetedSkillCastPendingAttackDropGap: CombatNamedRoute = { name: "non-targeted-skill-cast-pending-attack-drop-untraced",
