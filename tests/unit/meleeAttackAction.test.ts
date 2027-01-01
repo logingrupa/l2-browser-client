@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   idleMeleeAttackAction, meleeAttackActionAfterNActionStop, meleeAttackActionAfterNativeTick, meleeAttackActionAfterOnAttack, meleeAttackActionSource,
-  meleeAttackMagicCancelSource, meleeAttackNActionStopSource, type MeleeAttackActionState,
+  meleeAttackMagicCancelSource, meleeAttackNActionStopSource, type PawnNativeActionState,
 } from "../../src/animation/meleeAttackAction";
 import { createMeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
@@ -27,7 +27,7 @@ const noneSwordName: MeleeAttackAnimationChoice = { status: "keep-current", proc
 const oneAttackShotPerSwordClip = (clip: string) => clip.includes("_1HS_") ? 1 : -1;
 const keptChannelZero = (clip: string | null) => ({ clip, replacedSinceAttackEvent: false, attackShotCountOfClip: oneAttackShotPerSwordClip });
 const noSwordDraw = (): MeleeAttackAnimationChoice => { throw new Error("state 1 drew outside a sword attack state 1"); };
-const nativeFieldsOf = (state: MeleeAttackActionState): Omit<ThrowEndNativeTickRow, "tick" | "totalShots"> => {
+const nativeFieldsOf = (state: PawnNativeActionState): Omit<ThrowEndNativeTickRow, "tick" | "totalShots"> => {
   if (state.process === "untraced") throw new Error(`untraced action ${state.reason}`);
   return { action: state.action, attackState: "attackState" in state ? state.attackState : 0, targetHeld: state.targetHeld };
 };

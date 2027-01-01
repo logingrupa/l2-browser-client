@@ -1,5 +1,5 @@
 import type { PawnLocomotionAnimationChoice } from "../assets/native/pawnLocomotionAnimationSelection";
-import type { MeleeAttackActionState } from "./meleeAttackAction";
+import type { PawnNativeActionState } from "./meleeAttackAction";
 import { pawnStateChangeTweenSeconds, type PawnAnimationRate } from "./pawnMovementAnimationRates";
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 
@@ -26,7 +26,7 @@ export interface MeleeAttackStopWaitRequest {
   readonly replacedBy: string | null;
 }
 
-export function meleeAttackStopWaitRequestOf(action: MeleeAttackActionState, channelZeroClip: string | null,
+export function meleeAttackStopWaitRequestOf(action: PawnNativeActionState, channelZeroClip: string | null,
   currentWaitAnimation: () => PawnCurrentWaitAnimation): MeleeAttackStopWaitRequest | null {
   if (action.process !== "SwordAttackProcess" && action.process !== "BowAttackProcess") return null;
   if (!("clip" in action) || action.clip !== channelZeroClip) return null;

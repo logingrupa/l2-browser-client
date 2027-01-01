@@ -1,5 +1,5 @@
 import { createMeleeAttackAnimation, type MeleeAttackAnimation, type MeleeAttackAnimationInspection } from "../animation/meleeAttackAnimation";
-import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
+import type { PawnNativeActionState } from "../animation/meleeAttackAction";
 import type { PawnWaitPose } from "../animation/pawnWaitTypeAnimation";
 import {
   createPawnLocomotionAnimation, type NpcSpeedInput, type PawnAnimationFamiliesOrFailure, type PawnLocomotionAnimation,
@@ -47,7 +47,7 @@ export interface SpawnedPawnLocomotionInspection {
 
 export interface SpawnedPawnLocomotion extends SpawnedPawnAnimationInputs {
   inspection(): readonly SpawnedPawnLocomotionInspection[];
-  meleeAttackActionOf(entityId: string): MeleeAttackActionState | null;
+  meleeAttackActionOf(entityId: string): PawnNativeActionState | null;
   walkSequenceOf(entityId: string): PawnWalkSequenceLookup;
   waitPoseOf(entityId: string): PawnWaitPose | null;
   dispose(): void;

@@ -8,7 +8,7 @@ import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelectio
 import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
 import {
   attackProjectileArrivalUnportedReason, idleMeleeAttackAction, meleeAttackActionAfterMagicCancel, meleeAttackActionAfterNActionStop, meleeAttackActionAfterNativeTick, meleeAttackActionAfterOnAttack, meleeAttackActionSource,
-  meleeAttackMagicCancelSource, meleeAttackNActionStopSource, npcAttackAnswers, throwAttackEndAnswers, type MeleeAttackActionState, type MeleeAttackChannelZeroRead,
+  meleeAttackMagicCancelSource, meleeAttackNActionStopSource, npcAttackAnswers, throwAttackEndAnswers, type PawnNativeActionState, type MeleeAttackChannelZeroRead,
 } from "./meleeAttackAction";
 import {
   attackAnimRateUnservedGap, attackPlayAnimPacing, attackPlayRateSource, attackRateAnswers, attackSpeedRateUnservedGap,
@@ -84,14 +84,14 @@ export interface MeleeAttackAnimationInspection {
   readonly last: MeleeAttackAnimationChoice | null;
   readonly lastPlayAnim: MeleeAttackClipPlay | null;
   readonly attackSpeedRate: number | null;
-  readonly action: MeleeAttackActionState;
+  readonly action: PawnNativeActionState;
   readonly attackStopWaitRequest: MeleeAttackStopWaitRequest | null;
   readonly namedGaps: readonly MeleeAttackNamedGap[];
   readonly source: string;
 }
 
 export interface MeleeAttackChannelZeroStep {
-  readonly action: MeleeAttackActionState;
+  readonly action: PawnNativeActionState;
   readonly clipToPlay: MeleeAttackClipPlay | null;
 }
 
@@ -101,7 +101,7 @@ export interface MeleeAttackNativeTick extends MeleeAttackChannelZeroRead {
 
 export interface MeleeAttackAnimation {
   runOnAttack(): void;
-  action(): MeleeAttackActionState;
+  action(): PawnNativeActionState;
   tickNativeActionProcess(tick: MeleeAttackNativeTick): MeleeAttackChannelZeroStep;
   stopNativeAction(): void;
   noteChannelZeroClipStarted(clip: string): void;

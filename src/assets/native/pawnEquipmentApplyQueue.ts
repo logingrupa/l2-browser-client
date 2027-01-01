@@ -1,4 +1,4 @@
-import { meleeAttackHoldsNativeAction } from "../../animation/meleeAttackAction";
+import { pawnHoldsNativeAction } from "../../animation/meleeAttackAction";
 import type { MeleeAttackAnimation } from "../../animation/meleeAttackAnimation";
 
 export type EquipmentApplyPawn = "user-pawn" | "npc-pawn";
@@ -40,6 +40,6 @@ export function createPawnEquipmentApplyQueue(pawn: EquipmentApplyPawn): PawnEqu
 
 export function createMeleeHeldPawnEquipmentApplyQueue(pawn: EquipmentApplyPawn, meleeAttack: Pick<MeleeAttackAnimation, "action">): PawnEquipmentApplyQueue {
   const queue = createPawnEquipmentApplyQueue(pawn);
-  queue.addNativeActionHolder(() => meleeAttackHoldsNativeAction(meleeAttack.action()));
+  queue.addNativeActionHolder(() => pawnHoldsNativeAction(meleeAttack.action()));
   return queue;
 }
