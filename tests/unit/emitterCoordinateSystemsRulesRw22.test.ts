@@ -53,14 +53,27 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
     expect(firstBirths.map(slot => readSlotVector(emitter.columns.location, slot))).toEqual(firstLocations);
   });
 
-  it("spawns RelativeRotation like Independent in world storage and stores A.Rotation, with no feature gap", () => {
+  it("spawns RelativeRotation like Independent in world storage and stores A.Rotation, and keeps its feature gap until the identity draw leaves the effect root", () => {
     const actor = stillSpriteActor(COORDINATE_SYSTEM.relativeRotation), emitter = actor.emitters[0]!;
     actor.step(stepSeconds, movedPose);
-    expect(actor.featureGaps.map(gap => gap.property)).not.toContain("CoordinateSystem");
+    expect(actor.featureGaps.map(gap => gap.reason)).toContain("emitter-feature-unported:CoordinateSystem");
+    expect(stillSpriteActor(COORDINATE_SYSTEM.independent).featureGaps.map(gap => gap.reason)).not.toContain("emitter-feature-unported:CoordinateSystem");
     expect(emitter.storageSpace).toBe("world");
     const slot = emitter.liveSlots()[0]!;
     expectVectorClose(readSlotVector(emitter.columns.location, slot), addVectors(startLocationOffset, movedPose.location));
     expect(readSlotRotator(emitter.columns.storedRotation, slot)).toEqual(movedPose.rotation);
+  });
+
+  it.each([COORDINATE_SYSTEM.independent, COORDINATE_SYSTEM.relativeRotation])("measures GetVelocityDirectionFrom of system %i from the birth location relative to the actor, not from the world origin (rule test with non-game inputs; no RW-22 birth covers it)", coordinateSystem => {
+    const startPositionAndOwner = 1, startSpeed = 90;
+    const actor = stillSpriteActor(coordinateSystem, {}, {
+      GetVelocityDirectionFrom: startPositionAndOwner, StartLocationOffset: { X: 0, Y: 0, Z: 4 },
+      StartVelocityRange: { X: zeroRange, Y: zeroRange, Z: { Min: startSpeed, Max: startSpeed } },
+    });
+    const farPose: OwnerPose = { location: { x: 10000, y: 90000, z: -3000 }, rotation: STATIONARY_OWNER.rotation, velocity: { x: 0, y: 0, z: 0 } };
+    actor.step(stepSeconds, farPose);
+    const emitter = actor.emitters[0]!;
+    expect(readSlotVector(emitter.columns.velocity, emitter.liveSlots()[0]!)).toEqual({ x: 0, y: 0, z: startSpeed });
   });
 
   it("spawns Absolute at its offset with no actor location and stores it for the identity draw, which stays unresolved until the draw leaves the effect root", () => {

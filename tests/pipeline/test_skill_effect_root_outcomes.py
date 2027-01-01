@@ -158,12 +158,12 @@ class ConvertedRootEmitterFeatureTests(unittest.TestCase):
 
     def test_every_unported_feature_of_every_component_is_listed_and_the_first_names_the_root(self):
         components = [staged_component('fx.a.SpriteEmitter0', 'Engine.SpriteEmitter', {'assetId': 't'}, {'WeatherEffect': True, 'UseDirectionAs': 1, 'SpinParticles': True}),
-                      staged_component('fx.a.MeshEmitter1', 'Engine.MeshEmitter', None, {'UseMeshBlendMode': True}, BOUND_MESH)]
+                      staged_component('fx.a.MeshEmitter1', 'Engine.MeshEmitter', None, {'CoordinateSystem': 3, 'UseMeshBlendMode': True}, BOUND_MESH)]
         outcome = self.root_outcomes_of(components)[VISUAL_ROOT]
         self.assertEqual(outcome['reason'], 'emitter-feature-unported:WeatherEffect')
         self.assertEqual([f"{gap['emitter']} {gap['reason']}" for gap in outcome['emitterFeatureGaps']], [
             'fx.a.SpriteEmitter0 emitter-feature-unported:WeatherEffect', 'fx.a.SpriteEmitter0 emitter-feature-unported:UseDirectionAs',
-            'fx.a.MeshEmitter1 emitter-feature-unported:UseMeshBlendMode'])
+            'fx.a.MeshEmitter1 emitter-feature-unported:CoordinateSystem', 'fx.a.MeshEmitter1 emitter-feature-unported:UseMeshBlendMode'])
 
 
 def agent_binding_row(skill_id, level, visual_root, sound_row_ordinal):

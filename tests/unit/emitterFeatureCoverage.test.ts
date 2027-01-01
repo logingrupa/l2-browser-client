@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DIRECTION_USAGE, ROTATION_SOURCE } from "../../src/effects/particles/sim/emitterConstants";
+import { COORDINATE_SYSTEM, DIRECTION_USAGE, ROTATION_SOURCE } from "../../src/effects/particles/sim/emitterConstants";
 import { parseEmitterRecord, type EmitterSourceRecord, type ParticleEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { listEmitterFeatureChecks, listUnportedEmitterFeatures } from "../../src/effects/particles/sim/particleEmitter";
 import { CAMERA_FACING_DIRECTION_USAGES } from "../../src/effects/particles/sim/spriteOrientation";
@@ -22,7 +22,7 @@ interface FeatureCoverageRecipe { readonly schemaVersion: number; readonly listV
 
 const recipe = JSON.parse(readFileSync("recipes/actors/emitter-feature-coverage.json", "utf8")) as FeatureCoverageRecipe;
 const classFixtures = ["synthetic-sprite", "synthetic-mesh", "synthetic-ribbon"].map(name => readSyntheticParticleFixture(name).components[0]!);
-const typeScriptConstants: Readonly<Record<string, unknown>> = { ROTATION_SOURCE, DIRECTION_USAGE, CAMERA_FACING_DIRECTION_USAGES };
+const typeScriptConstants: Readonly<Record<string, unknown>> = { ROTATION_SOURCE, COORDINATE_SYSTEM, DIRECTION_USAGE, CAMERA_FACING_DIRECTION_USAGES };
 
 const isComposite = (condition: FeatureCondition): condition is CompositeCondition => condition.test === "all-of" || condition.test === "any-of";
 
