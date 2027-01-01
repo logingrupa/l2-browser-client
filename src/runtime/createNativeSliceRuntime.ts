@@ -219,7 +219,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     localPawnLocation = localPawn.location;
     const presentedLocalPlayer = (): WorldEntity | null => {
       const entity = registry.localPlayer, pose = entity ? movement.pose(entity.id) : null;
-      return entity && pose ? { ...entity, position: pose.feetPosition, animation: pose.isMoving ? "run" : entity.animation } : entity;
+      return entity && pose ? { ...entity, position: pose.feetPosition, animation: pose.hasMoveGoal ? "run" : entity.animation } : entity;
     };
     const doors = movers ? createNativeDoorInteractions(scene, movers.targets, {
       player: presentedLocalPlayer, playerDead: () => localPlayerLocomotion.isDead(), dispatch: command => adapter.dispatch(command),

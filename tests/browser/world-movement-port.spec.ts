@@ -57,7 +57,7 @@ async function walkByPointer(page: Page, screenshotPath: string, press: (x: numb
   await expect.poll(async () => (await snapshot(page)).movement.dispatchedIntentCounts["report-position"], { timeout: walkTimeout }).toBeGreaterThan(0);
   await expect.poll(async () => {
     const { movement } = await snapshot(page);
-    return movement.presenter.pawns.find(pawn => pawn.entityId === "local-player")?.isMoving ?? true;
+    return movement.presenter.pawns.find(pawn => pawn.entityId === "local-player")?.hasMoveGoal ?? true;
   }, { timeout: walkTimeout }).toBe(false);
   const end = await snapshot(page);
   writeFileSync(walkRecordPath(screenshotPath), JSON.stringify({ start, destination, end: { player: end.player.position, authoritative: end.player.authoritativePosition,

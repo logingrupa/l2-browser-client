@@ -44,3 +44,4 @@ recipes/actors/projectile-stick-lifetimes.json text eol=lf
 tests/fixtures/skill-visuals-rw11/** -text
 tests/fixtures/trail-origin-rw23/** -text
 tests/fixtures/wait-movement-rw16/** -text
+tests/fixtures/wait-movement-rw13/** -text

@@ -85,7 +85,7 @@ describe("world movement wiring", () => {
     expect(movement.inspection().collisionCells).toMatchObject({ status: "loading", requiredCellCount: 0, residentCellCount: 0, missingCellIds: [] });
     adapter.dispatch({ type: "move-local", position: { x: 2, y: 0, z: 0 } });
     advanceFrames(30);
-    expect(movement.pose(localPlayerId)).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, isMoving: true });
+    expect(movement.pose(localPlayerId)).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, movementAnimationBranch: "standing", hasMoveGoal: true });
     await settle();
     expect(movement.inspection().collisionCells).toMatchObject({ status: "resident", failure: null, requiredCellCount: 1, residentCellCount: 1, missingCellIds: [],
       load: { tileId: fixtureTileId, residentCellIds: [fixtureCellId], chunkGaps: [] } });
@@ -115,7 +115,7 @@ describe("world movement wiring", () => {
   it("poses the initial local pawn and a spawned NPC at their simulated cylinder centre without any move record", async () => {
     const { adapter, movement, advanceFrames, settle } = await wiredWorld();
     const unplaced = movement.pose(localPlayerId)!;
-    expect(unplaced).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, location: { x: 0, z: 0 }, isMoving: false });
+    expect(unplaced).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, location: { x: 0, z: 0 }, movementAnimationBranch: "standing" });
     expect(unplaced.location.y).toBeCloseTo(.23, 6);
     await settle();
     advanceFrames(2);
@@ -177,13 +177,13 @@ describe("world movement wiring", () => {
     adapter.dispatch({ type: "move-local", position: { x: 2, y: 0, z: 0 } });
     advanceFrames(90);
     const midway = movement.pose(localPlayerId)!;
-    expect(midway.isMoving).toBe(true);
+    expect(midway).toMatchObject({ movementAnimationBranch: "moving", hasMoveGoal: true });
     expect(midway.feetPosition.x).toBeGreaterThan(.3);
     expect(reportsIn(commands).map(command => command.type)).toContain("report-position");
     expect(playerOf(adapter).position.x).toBeGreaterThan(0);
     advanceFrames(60 * 6);
     const arrived = movement.pose(localPlayerId)!;
-    expect(arrived.isMoving).toBe(false);
+    expect(arrived).toMatchObject({ movementAnimationBranch: "standing", hasMoveGoal: false });
     expect(arrived.feetPosition.x).toBeCloseTo(2, 1);
     expect(arrived.feetPosition.y).toBeCloseTo(0, 1);
     expect(playerOf(adapter).position.x).toBeCloseTo(arrived.feetPosition.x, 5);

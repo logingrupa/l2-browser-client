@@ -14,7 +14,8 @@ function familiesReading(sitDeathRead: NativeFamilyClipRead): NativeAnimationFam
     "SitDeathAnimName[0]": sitDeathRead,
     "SitDeathWaitAnimName[0]": sitDeathRead.status === "bound" ? { status: "bound", clip: "deathotherwait" } : sitDeathRead,
   };
-  return { weaponTypes: () => [0], weaponTypeName: () => "WT_HAND", clipOfKey: key => reads[key] ?? { status: "none" } };
+  return { weaponTypes: () => [0], weaponTypeName: () => "WT_HAND", clipOfKey: key => reads[key] ?? { status: "none" },
+    servesFamily: () => false };
 }
 
 const deadWaitAt = (families: NativeAnimationFamilyClips, waitType: typeof sittingWaitType | typeof standingWaitType | typeof fakeDeathWaitType) =>

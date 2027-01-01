@@ -5,6 +5,7 @@ const readableFamilies: NativeAnimationFamilyClips = {
   weaponTypes: () => [],
   weaponTypeName: () => null,
   clipOfKey: () => ({ status: "none" }),
+  servesFamily: () => false,
 };
 
 describe("animationFamilyClipsOrUnavailableReason", () => {

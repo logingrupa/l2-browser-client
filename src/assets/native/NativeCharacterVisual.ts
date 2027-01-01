@@ -27,6 +27,7 @@ import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
 import type { ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { convertedActorForwardAxis } from "./convertedActorForwardAxis";
 import type { PawnEquipmentApplyQueue } from "./pawnEquipmentApplyQueue";
+import type { PawnMovementAnimationBranch } from "../../scene/world/movement/core/pawnMovementAnimationBranch";
 
 export type NativeCharacterAssetLoader = (signal: AbortSignal) => Promise<AssetPackage>;
 
@@ -53,7 +54,8 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 
 export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess" | "runMagicCancel" | "noteChannelZeroClipStarted">;
 
-export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "checkSameAnim" | "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicCancelWait"
+export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "checkSameAnim" | "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "tickFalling"
+  | "playMagicCancelWait"
   | "noteNonLocomotionClipTookChannelZero" | "setLinkedSkeletalMesh" | "isDead" | "takePendingStopMove">;
 
 export interface PawnAnimationOwners {
@@ -105,6 +107,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private requested: AnimationState = "idle";
   private actionPreview: SourceActionPreview | undefined;
   private showing: ChannelZeroShowing = "idle";
+  private movementAnimationBranch: PawnMovementAnimationBranch = "standing";
   private previewClip: string | null = null;
   private completedPreviewClock: NativeActorClock | null = null;
   private channelZeroClipStarts = 0;
@@ -158,7 +161,14 @@ class NativeActorDriver implements CharacterAnimationDriver {
     const outcome = this.pawnMovement.locomotion.checkSameAnim(this.actor.channelZeroState());
     if (outcome.kind === "freeze") this.actor.freezeChannelZeroAt(outcome.position);
   }
+  private tickFallingPawn(deltaSeconds: number): void {
+    const request = this.pawnMovement.locomotion.tickFalling({ deltaSeconds, yawRadians: this.pawnMovement.yawRadians(), channel: this.channelZero() });
+    const displayed = isPawnMovementState(this.showing) ? this.showing : this.movementStateOfRequestedState();
+    if (request.kind !== "keep" && request.kind !== "set-rate") this.keepShowingCurrentSequence(displayed);
+    this.applyPawnChannelRequest(request, displayed);
+  }
   private tickPawnMovement(deltaSeconds: number): void {
+    if (this.movementAnimationBranch === "falling") { this.tickFallingPawn(deltaSeconds); return; }
     const { locomotion: animation, yawRadians, gait } = this.pawnMovement, shown = this.showing, channel = this.channelZero();
     if (!isPawnMovementState(shown)) {
       this.applyPawnChannelRequest(animation.tickKeepingActionClip({ deltaSeconds, yawRadians: yawRadians(), moving: this.requested === "run", channel }),
@@ -229,6 +239,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     }
     this.actionPreview = action;
   }
+  setMovementAnimationBranch(branch: PawnMovementAnimationBranch): void { this.movementAnimationBranch = branch; }
   setState(state: AnimationState, retrigger = false): AnimationState {
     if ((this.dead && state !== "idle") || (state === this.requested && !retrigger)) return this.requested;
     this.requested = state;

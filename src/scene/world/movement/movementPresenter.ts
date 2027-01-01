@@ -13,6 +13,7 @@ import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type
 import { advancePawnSimulation, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
 import { headingTowards } from "./pawnHeadingTowards";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
+import { movementAnimationBranchOfBody, type PawnMovementAnimationBranch } from "./core/pawnMovementAnimationBranch";
 import type { PawnSpeedGap, PawnSpeeds } from "./core/pawnVelocity";
 import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionReportState } from "./core/positionReports";
 
@@ -41,7 +42,8 @@ export interface MovementPawnInspection {
   readonly heading: number;
   readonly mode: PawnPhysicsMode;
   readonly floor: CollisionPrimitive | null;
-  readonly isMoving: boolean;
+  readonly hasMoveGoal: boolean;
+  readonly movementAnimationBranch: PawnMovementAnimationBranch;
   readonly heldReason: MovementHeldReason | null;
   readonly readiness: CollisionReadiness | null;
   readonly lastFloorMiss: MovementFloorMiss | null;
@@ -393,7 +395,8 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
         pawns: [...pawnsByEntityId].map(([entityId, pawn]) => ({
           entityId, location: pawn.simulation.body.location, feetPosition: feetOf(pawn.simulation), collisionRadius: pawn.simulation.body.collisionRadius,
           heading: pawn.simulation.yaw,
-          mode: pawn.simulation.body.mode, floor: pawn.simulation.body.floor, isMoving: pawn.simulation.goal !== null, heldReason: pawn.heldReason,
+          mode: pawn.simulation.body.mode, floor: pawn.simulation.body.floor, hasMoveGoal: pawn.simulation.goal !== null,
+          movementAnimationBranch: movementAnimationBranchOfBody(pawn.simulation.body), heldReason: pawn.heldReason,
           readiness: pawn.readiness, lastFloorMiss: pawn.lastFloorMiss,
         })),
       };

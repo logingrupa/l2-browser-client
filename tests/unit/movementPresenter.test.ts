@@ -57,7 +57,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     expect(pawnOf(presenter, localPlayerId).heading).toBe(1500);
     advanceFrames(240);
     const pawn = pawnOf(presenter, localPlayerId);
-    expect(pawn.isMoving).toBe(false);
+    expect(pawn.hasMoveGoal).toBe(false);
     expect(pawn.heading).toBe(16384);
     expect(Math.abs(pawn.feetPosition.y - 200)).toBeLessThanOrEqual(pawnRules.pawn.arrivalSlack);
     expect(pawn).toMatchObject({ mode: "walking", heldReason: null, floor: { kind: "volume" } });
@@ -92,7 +92,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     const cannotMove = intents.filter(entry => entry.intent.type === "cannot-move");
     expect(cannotMove).toHaveLength(1);
     const pawn = pawnOf(presenter, localPlayerId);
-    expect(pawn.isMoving).toBe(false);
+    expect(pawn.hasMoveGoal).toBe(false);
     expect(pawn.feetPosition.x).toBeLessThan(100 - 9);
     expect(pawn.feetPosition.y).toBe(0);
     expect(cannotMove[0]!.intent).toEqual({ type: "cannot-move", position: pawn.feetPosition, heading: 0 });
@@ -105,7 +105,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 300, y: 0, z: feetZ }));
     advanceFrames(90);
     expect(pawnOf(presenter, localPlayerId)).toMatchObject({
-      heldReason: "collision-not-ready", isMoving: true, feetPosition: { x: 0, y: 0, z: feetZ },
+      heldReason: "collision-not-ready", hasMoveGoal: true, feetPosition: { x: 0, y: 0, z: feetZ },
     });
     expect(intents).toEqual([]);
   });
@@ -115,7 +115,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.applyEvent(moveEvent(localPlayerId, { x: 4200, y: 0, z: feetZ }, { x: 4500, y: 0, z: feetZ }));
     advanceFrames(90);
     expect(pawnOf(presenter, localPlayerId)).toMatchObject({
-      heldReason: "collision-cell-absent", isMoving: true, feetPosition: { x: 4200, y: 0, z: feetZ },
+      heldReason: "collision-cell-absent", hasMoveGoal: true, feetPosition: { x: 4200, y: 0, z: feetZ },
     });
     expect(intents).toEqual([]);
   });
@@ -126,7 +126,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.applyEvent(moveEvent(localPlayerId, { x: cellFootprintMaximumX - 6, y: 0, z: feetZ }, { x: 4500, y: 0, z: feetZ }));
     advanceFrames(90);
     const pawn = pawnOf(presenter, localPlayerId);
-    expect(pawn).toMatchObject({ heldReason: "collision-cell-absent", isMoving: true, mode: "walking", readiness: "no-collision-cell" });
+    expect(pawn).toMatchObject({ heldReason: "collision-cell-absent", hasMoveGoal: true, mode: "walking", readiness: "no-collision-cell" });
     expect(pawn.feetPosition.x).toBeGreaterThan(cellFootprintMaximumX - 6);
     expect(pawn.feetPosition.x).toBeLessThan(cellFootprintMaximumX);
     expect(intents.filter(entry => entry.intent.type === "cannot-move")).toEqual([]);
@@ -137,7 +137,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: -300 }, { x: 0, y: 0, z: -400 }));
     advanceFrames(90);
     expect(pawnOf(presenter, localPlayerId)).toMatchObject({
-      heldReason: "speed-unresolved", isMoving: true, feetPosition: { x: 0, y: 0, z: -300 },
+      heldReason: "speed-unresolved", hasMoveGoal: true, feetPosition: { x: 0, y: 0, z: -300 },
     });
     expect(intents).toEqual([]);
   });
@@ -146,7 +146,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
     presenter.applyEvent({ ...moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 0, y: 200, z: feetZ }), speeds: { walk: 80, run: 115 } } as WorldEvent);
     advanceFrames(60);
-    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: "move-multiplier-unserved", isMoving: true, feetPosition: { x: 0, y: 0 } });
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: "move-multiplier-unserved", hasMoveGoal: true, feetPosition: { x: 0, y: 0 } });
     expect(intents).toEqual([]);
   });
 
@@ -154,11 +154,11 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]), unservedPawnRunStart("chargrp-not-in-catalog"));
     presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 0, y: 200, z: feetZ }, pawnRules.pawn.runMoveType));
     advanceFrames(60);
-    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: "chargrp-walk-anim-frame-unserved", isMoving: true, feetPosition: { x: 0, y: 0 } });
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: "chargrp-walk-anim-frame-unserved", hasMoveGoal: true, feetPosition: { x: 0, y: 0 } });
     expect(intents).toEqual([]);
     presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 0, y: 200, z: feetZ }, pawnRules.pawn.walkMoveType));
     advanceFrames(60);
-    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: null, isMoving: true });
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: null, hasMoveGoal: true });
     expect(pawnOf(presenter, localPlayerId).feetPosition.y).toBeGreaterThan(70);
   });
 
@@ -172,7 +172,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     expect(pawnOf(presenter, localPlayerId).heldReason).toBe("speed-unresolved");
     presenter.applyEvent(swimMove);
     advanceFrames(1);
-    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: null, isMoving: true });
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ heldReason: null, hasMoveGoal: true });
     expect(intents.filter(entry => entry.intent.type === "cannot-move")).toEqual([]);
   });
 
@@ -194,32 +194,51 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.applyEvent(moveEvent("remote", { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }));
     advanceFrames(30);
     presenter.applyEvent({ type: "stop", entityId: "remote", position: { x: 40, y: 0, z: feetZ }, heading: 8192 });
-    expect(pawnOf(presenter, "remote")).toMatchObject({ isMoving: false, heading: 8192 });
+    expect(pawnOf(presenter, "remote")).toMatchObject({ hasMoveGoal: false, heading: 8192 });
     presenter.applyEvent({ type: "correct", entityId: "remote", position: { x: 64, y: 32, z: feetZ }, heading: 100 });
     expect(pawnOf(presenter, "remote")).toMatchObject({ feetPosition: { x: 64, y: 32, z: feetZ }, heading: 100 });
     presenter.applyEvent({ type: "teleport", entityId: "remote", position: { x: -300, y: 50, z: 0 } });
     expect(pawnOf(presenter, "remote").mode).toBe("falling");
     advanceFrames(60);
-    expect(pawnOf(presenter, "remote")).toMatchObject({ mode: "walking", isMoving: false });
+    expect(pawnOf(presenter, "remote")).toMatchObject({ mode: "walking", hasMoveGoal: false });
     expect(pawnOf(presenter, "remote").feetPosition.z).toBeLessThan(5);
   });
 
   it("RW13-8 OnTeleportToLocation 0x1049b7f0 places the centre at f32((H + 10) + z), with H added once (rw13 q8.json b4864ea8)", () => {
     const { presenter } = presenterOn(boxVolumeWorld([floorSlab(0)]));
     presenter.applyEvent(spawnEvent("npc-1", { x: 0, y: 0, z: 0 }, { radius: 9, height: syntheticPawnHalfHeight }));
-    presenter.applyEvent({ type: "teleport", entityId: "npc-1", position: { x: -300, y: 50, z: -3453 } });
+    presenter.applyEvent({ type: "teleport", entityId: "npc-1", position: { x: -300, y: 50, z: -40 } });
     const teleported = pawnOf(presenter, "npc-1");
-    expect(teleported.location).toEqual({ x: -300, y: 50, z: -3420 });
-    expect(teleported.feetPosition.z).toBe(-3453 + pawnRules.pawn.teleportRaise);
+    expect(teleported.location).toEqual({ x: -300, y: 50, z: syntheticPawnHalfHeight + pawnRules.pawn.teleportRaise - 40 });
+    expect(teleported.feetPosition.z).toBe(pawnRules.pawn.teleportRaise - 40);
+  });
+
+  it("RW13-8 movementAnimationBranch follows the whole velocity (0x10624d46) and hasMoveGoal follows the goal: teleport standing, fall, land standing", () => {
+    const { presenter, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent(spawnEvent("npc-1", { x: 0, y: 0, z: 0 }, { radius: 9, height: syntheticPawnHalfHeight }));
+    presenter.applyEvent({ type: "teleport", entityId: "npc-1", position: { x: -300, y: 50, z: 0 } });
+    expect(pawnOf(presenter, "npc-1")).toMatchObject({ mode: "falling", movementAnimationBranch: "standing", hasMoveGoal: false });
+    advanceFrames(1);
+    expect(pawnOf(presenter, "npc-1")).toMatchObject({ mode: "falling", movementAnimationBranch: "falling", hasMoveGoal: false });
+    advanceFrames(60);
+    expect(pawnOf(presenter, "npc-1")).toMatchObject({ mode: "walking", movementAnimationBranch: "standing", hasMoveGoal: false });
+  });
+
+  it("RW13-8 a pawn with a move goal and zero velocity reads standing, and moving once the walk gives it a velocity", () => {
+    const { presenter, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent(moveEvent("remote", { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }));
+    expect(pawnOf(presenter, "remote")).toMatchObject({ hasMoveGoal: true, movementAnimationBranch: "standing" });
+    advanceFrames(2);
+    expect(pawnOf(presenter, "remote")).toMatchObject({ hasMoveGoal: true, movementAnimationBranch: "moving", mode: "walking" });
   });
 
   it("gives a spawned pawn with no move event its simulated location: the spawn trace, then the walking settle", () => {
     const { presenter, advanceFrames } = presenterOn(bspFloorWorld(0));
     presenter.applyEvent(spawnEvent("npc-1", { x: 0, y: 0, z: 0 }, { radius: 9, height: syntheticPawnHalfHeight }));
-    expect(pawnOf(presenter, "npc-1")).toMatchObject({ location: { x: 0, y: 0, z: syntheticPawnHalfHeight }, feetPosition: { x: 0, y: 0, z: 0 }, isMoving: false, heading: 16384 });
+    expect(pawnOf(presenter, "npc-1")).toMatchObject({ location: { x: 0, y: 0, z: syntheticPawnHalfHeight }, feetPosition: { x: 0, y: 0, z: 0 }, hasMoveGoal: false, heading: 16384 });
     advanceFrames(2);
     const settled = pawnOf(presenter, "npc-1");
-    expect(settled).toMatchObject({ mode: "walking", heldReason: null, isMoving: false, floor: { kind: "bsp-tree" } });
+    expect(settled).toMatchObject({ mode: "walking", heldReason: null, hasMoveGoal: false, floor: { kind: "bsp-tree" } });
     expect(settled.location.z).toBeCloseTo(rm12FloorFixture("BSP", "downward-settle").locationZNominal, 4);
     expect(settled.feetPosition.z).toBeCloseTo(settled.location.z - syntheticPawnHalfHeight, 4);
   });
@@ -255,11 +274,11 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }, pawnRules.pawn.runMoveType));
     advanceFrames(30);
     const running = pawnOf(presenter, localPlayerId);
-    expect(running.isMoving).toBe(true);
+    expect(running.hasMoveGoal).toBe(true);
     presenter.stopMove(localPlayerId);
-    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ isMoving: false, feetPosition: running.feetPosition, heading: running.heading });
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ hasMoveGoal: false, feetPosition: running.feetPosition, heading: running.heading });
     advanceFrames(60);
-    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ isMoving: false, feetPosition: running.feetPosition, heading: running.heading });
+    expect(pawnOf(presenter, localPlayerId)).toMatchObject({ hasMoveGoal: false, feetPosition: running.feetPosition, heading: running.heading });
     expect(() => presenter.stopMove("no-such-pawn")).not.toThrow();
   });
 });

@@ -19,7 +19,7 @@ export interface BorderWalkFrame extends BorderWalkPosition {
   readonly floorKind: string | null;
   readonly heldReason: string | null;
   readonly readiness: string | null;
-  readonly isMoving: boolean;
+  readonly hasMoveGoal: boolean;
   readonly lastFloorMiss: BorderWalkFloorMiss | null;
 }
 

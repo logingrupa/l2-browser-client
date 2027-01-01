@@ -214,7 +214,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
   it("keeps the last played clip for the inspection after a tick that keeps the sequence channel 0 already plays", () => {
     const locomotion = locomotionWith();
     expect(locomotion.inspection().lastPlayed).toEqual({ run: null, walk: null, standingWait: null, turn: null, waitTypeTransition: null, playWaiting: null,
-      magicCancelWait: null });
+      magicCancelWait: null, fall: null });
     expect(locomotion.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run" })).toMatchObject({ kind: "play", clip: "Run_Hand_MFighter" });
     expect(locomotion.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "run" })).toEqual({ kind: "keep" });
     expect(locomotion.inspection().run).toEqual({ status: "keep-current", key: "RunAnimName[0]", cause: "channel-sequence-already-playing" });

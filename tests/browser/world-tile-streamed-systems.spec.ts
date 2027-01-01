@@ -123,7 +123,7 @@ async function walkOneHop(page: Page, direction: PlanarPoint) {
     if (heights.length === 0) { attempts.push(`${offsetMetres} m: no collision surface`); continue; }
     const height = heights.reduce((nearest, candidate) => Math.abs(candidate - start.position.y) < Math.abs(nearest - start.position.y) ? candidate : nearest);
     await page.evaluate(position => window.__nativeSlice!.dispatch({ type: "move-local", position }), { x: to.x, y: height, z: to.z });
-    await expect.poll(async () => (await streamedSnapshot(page)).pawn?.isMoving ?? true, { timeout: hopTimeout, intervals: [250] }).toBe(false);
+    await expect.poll(async () => (await streamedSnapshot(page)).pawn?.hasMoveGoal ?? true, { timeout: hopTimeout, intervals: [250] }).toBe(false);
     const end = await streamedSnapshot(page);
     const progress = (end.position.x - from.x) * direction.x + (end.position.z - from.z) * direction.z;
     if (progress >= minimumHopProgressMetres) return;

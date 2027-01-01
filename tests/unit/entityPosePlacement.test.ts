@@ -29,7 +29,7 @@ describe("entity root placement from the movement pose", () => {
       dispatch() {}, dispose() {} };
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture({ minimumY: -.75, skinned: true,
       verticalMotion: { idle: [.25, .25], attack: [0, 1], death: [0, -1] } }));
-    const pose: EntityMovementPose = { location: { x: 3, y: 4.255, z: -2 }, orientationRadians: 1.25, isMoving: false };
+    const pose: EntityMovementPose = { location: { x: 3, y: 4.255, z: -2 }, orientationRadians: 1.25, movementAnimationBranch: "standing" };
     const movementPose = vi.fn(() => hasPose ? pose : null), locomotion = bareHandedLocalPlayerLocomotion(asset);
     registry = new EntityRegistry(scene, adapter, {} as HTMLElement, () => {}, {
       createVisual: nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: bareHandedLocalPlayerAnimationOwners(asset, locomotion) }]]),

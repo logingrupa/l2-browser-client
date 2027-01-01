@@ -1,13 +1,16 @@
+import type { PawnMovementAnimationBranch } from "../scene/world/movement/core/pawnMovementAnimationBranch";
 import type { AnimationState } from "../world/worldTypes";
 
 export interface CharacterAnimationDriver {
   readonly playback?: CharacterPlayback;
   setState(state: AnimationState, retrigger?: boolean): AnimationState;
+  setMovementAnimationBranch(branch: PawnMovementAnimationBranch): void;
   update(deltaTimeSeconds: number): void;
   dispose(): void;
 }
 
-export const motionlessCharacterAnimationDriver: CharacterAnimationDriver = { setState: state => state, update() {}, dispose() {} };
+export const motionlessCharacterAnimationDriver: CharacterAnimationDriver = { setState: state => state, setMovementAnimationBranch() {}, update() {},
+  dispose() {} };
 
 export interface CharacterPlayback {
   readonly activeClip: string;
@@ -31,6 +34,10 @@ export class CharacterAnimator {
   setState(state: AnimationState, retrigger = false): void {
     if (this.isDisposed || (this.currentState === state && !retrigger)) return;
     this.currentState = this.driver.setState(state, retrigger);
+  }
+
+  setMovementAnimationBranch(branch: PawnMovementAnimationBranch): void {
+    if (!this.isDisposed) this.driver.setMovementAnimationBranch(branch);
   }
 
   update(deltaTimeSeconds: number): void {

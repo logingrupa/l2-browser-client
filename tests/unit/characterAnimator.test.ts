@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { CharacterAnimator, type CharacterAnimationDriver } from "../../src/animation/CharacterAnimator";
+import type { PawnMovementAnimationBranch } from "../../src/scene/world/movement/core/pawnMovementAnimationBranch";
 import type { AnimationState } from "../../src/world/worldTypes";
 
 function recordingDriver(keptState: (state: AnimationState) => AnimationState = state => state) {
-  const calls: { setState: [AnimationState, boolean | undefined][]; update: number[]; disposed: number } = { setState: [], update: [], disposed: 0 };
+  const calls: { setState: [AnimationState, boolean | undefined][]; branches: PawnMovementAnimationBranch[]; update: number[]; disposed: number } = {
+    setState: [], branches: [], update: [], disposed: 0 };
   const driver: CharacterAnimationDriver = {
     setState(state, retrigger) { calls.setState.push([state, retrigger]); return keptState(state); },
+    setMovementAnimationBranch(branch) { calls.branches.push(branch); },
     update(seconds) { calls.update.push(seconds); },
     dispose() { calls.disposed += 1; },
   };
@@ -36,6 +39,12 @@ describe("character animator", () => {
     expect(animator.state).toBe("idle");
   });
 
+  it("RW13-8 forwards each movement animation branch the pose reads from the velocity to the driver", () => {
+    const { driver, calls } = recordingDriver(), animator = new CharacterAnimator(driver);
+    animator.setMovementAnimationBranch("falling"); animator.setMovementAnimationBranch("standing");
+    expect(calls.branches).toEqual(["falling", "standing"]);
+  });
+
   it("rejects elapsed times that are not finite and non-negative", () => {
     const { driver, calls } = recordingDriver(), animator = new CharacterAnimator(driver);
     expect(() => animator.update(Number.NaN)).toThrow(RangeError);
@@ -55,10 +64,10 @@ describe("character animator", () => {
   it("ignores state and time after disposal and disposes a late replacement driver", () => {
     const first = recordingDriver(), late = recordingDriver(), animator = new CharacterAnimator(first.driver);
     animator.dispose(); animator.dispose();
-    animator.setState("run"); animator.update(1);
+    animator.setState("run"); animator.setMovementAnimationBranch("falling"); animator.update(1);
     animator.replaceDriver(late.driver);
-    expect(first.calls).toEqual({ setState: [], update: [], disposed: 1 });
+    expect(first.calls).toEqual({ setState: [], branches: [], update: [], disposed: 1 });
     expect(animator.state).toBe("idle");
-    expect(late.calls).toEqual({ setState: [], update: [], disposed: 1 });
+    expect(late.calls).toEqual({ setState: [], branches: [], update: [], disposed: 1 });
   });
 });

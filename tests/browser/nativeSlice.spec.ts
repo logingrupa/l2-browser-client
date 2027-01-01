@@ -197,7 +197,7 @@ test("native packages retain rigs, play the served NPC death and revive clips or
   for (const actor of settledEntities) {
     const collisionSurfaceY = await page.evaluate(position => window.__nativeSlice!.collisionFloorBelow!(position), actor.position);
     const pawn = presentedPawns.find(candidate => candidate.entityId === actor.id)!;
-    expect(pawn).toMatchObject({ mode: "walking", heldReason: null, isMoving: false });
+    expect(pawn).toMatchObject({ mode: "walking", heldReason: null, hasMoveGoal: false });
     const rootAboveRayHit = rootAboveRayHitBeyondCollisionHeight.get(pawn.floor!.kind)!;
     expect(rootAboveRayHit).toBeDefined();
     expect(actor.position.y - collisionSurfaceY!).toBeCloseTo((collisionHeightByEntityId.get(actor.id)! + rootAboveRayHit) / 100, 4);

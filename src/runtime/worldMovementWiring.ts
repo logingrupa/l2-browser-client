@@ -10,6 +10,7 @@ import type { CollisionPointBounds, CollisionWorld, CollisionWorldInspection } f
 import { collisionLevelSourceBounds, firstCollisionBelow, topmostCollisionInColumn, type WorldBounds } from "../scene/world/collisionLevelBounds";
 import type { MovementNativeRules } from "../scene/world/movement/core/movementRules";
 import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
+import type { PawnMovementAnimationBranch } from "../scene/world/movement/core/pawnMovementAnimationBranch";
 import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
 import { singleLineCheck } from "../scene/world/movement/core/lineCheck";
@@ -38,7 +39,8 @@ export interface MovementPose {
   readonly location: WorldPosition;
   readonly feetPosition: WorldPosition;
   readonly orientationRadians: number;
-  readonly isMoving: boolean;
+  readonly movementAnimationBranch: PawnMovementAnimationBranch;
+  readonly hasMoveGoal: boolean;
 }
 
 export interface MovementStandingFloor {
@@ -152,7 +154,8 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     pose(entityId) {
       const pawn = pawnOf(entityId);
       if (pawn === null) return null;
-      return { location: sourcePositionToWorld(pawn.location), feetPosition: sourcePositionToWorld(pawn.feetPosition), orientationRadians: sourceHeadingToWorldYaw(pawn.heading), isMoving: pawn.isMoving };
+      return { location: sourcePositionToWorld(pawn.location), feetPosition: sourcePositionToWorld(pawn.feetPosition), orientationRadians: sourceHeadingToWorldYaw(pawn.heading),
+        movementAnimationBranch: pawn.movementAnimationBranch, hasMoveGoal: pawn.hasMoveGoal };
     },
     sourceCylinder: entityId => presenter.pawnSourceCylinder(entityId),
     standingFloor(entityId) {

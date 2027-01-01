@@ -13,10 +13,13 @@ const deathWaitAnimationField = "DeathWaitAnimName";
 const sitDeathWaitAnimationField = "SitDeathWaitAnimName";
 const deathAnimationField = "DeathAnimName";
 const sitDeathAnimationField = "SitDeathAnimName";
+const fallAnimationField = "FallAnimName";
 export const runAnimationReasonPrefix = "run-anim";
 export const walkAnimationReasonPrefix = "walk-anim";
 export const turnAnimationReasonPrefix = "turn-anim";
 export const standingWaitAnimationReasonPrefix = "wait-anim";
+export const fallAnimationReasonPrefix = "fall-anim";
+export const fallAnimationNameUnservedReason = `${fallAnimationReasonPrefix}-name-unserved`;
 
 export const sittingWaitType = 0, standingWaitType = 1, fakeDeathWaitType = 2;
 export type PawnControllerWaitType = typeof sittingWaitType | typeof standingWaitType | typeof fakeDeathWaitType;
@@ -79,6 +82,18 @@ export function selectTurnAnimation(weaponType: WeaponAnimTypeRead | null, famil
   currentClip: string | null): PawnLocomotionAnimationChoice {
   return keepChannelSequenceWhenSame(selectWeaponTypeSequence(weaponType, families, turnAnimationReasonPrefix, (current, read) =>
     pawnPlayAnimSequenceOfKey(read, `${turnAnimationField}[${current}]`, turnAnimationReasonPrefix)), currentClip);
+}
+
+function fallOrWaitSequence(weaponType: number, families: NativeAnimationFamilyClips): PawnPlayAnimSequence {
+  const fallKey = `${fallAnimationField}[${weaponType}]`;
+  if (!families.servesFamily(fallAnimationField)) return { status: "gap", key: fallKey, reason: fallAnimationNameUnservedReason };
+  const fall = pawnPlayAnimSequenceOfKey(families, fallKey, fallAnimationReasonPrefix);
+  return fall.status === "keep-current" ? pawnPlayAnimSequenceOfKey(families, `${waitAnimationField}[${weaponType}]`, fallAnimationReasonPrefix) : fall;
+}
+
+export function selectFallAnimation(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string,
+  currentClip: string | null): PawnLocomotionAnimationChoice {
+  return keepChannelSequenceWhenSame(selectWeaponTypeSequence(weaponType, families, fallAnimationReasonPrefix, fallOrWaitSequence), currentClip);
 }
 
 function namesSitDeathRow(read: NativeFamilyClipRead): boolean {

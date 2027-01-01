@@ -19,6 +19,7 @@ export interface NativeAnimationFamilyClips {
   weaponTypes(): readonly number[];
   weaponTypeName(weaponType: number): string | null;
   clipOfKey(key: string): NativeFamilyClipRead;
+  servesFamily(family: string): boolean;
 }
 
 export interface NativeAnimationFamilyClipsDocument {
@@ -87,10 +88,12 @@ export function readAnimationFamilyClipsDocument(document: unknown, invalid: Inv
 export function animationFamilyClipsOfDocument(document: NativeAnimationFamilyClipsDocument,
   clipOfUnreferencedKey: (key: string) => NativeFamilyClipRead): NativeAnimationFamilyClips {
   const weaponTypes = [...document.weaponTypeNames.keys()].sort((first, second) => first - second);
+  const servedFamilies = new Set([...document.clipsOfKeys.keys()].map(familyOfAnimationFamilyKey));
   return {
     weaponTypes: () => weaponTypes,
     weaponTypeName: weaponType => document.weaponTypeNames.get(weaponType) ?? null,
     clipOfKey: key => document.clipsOfKeys.get(key) ?? clipOfUnreferencedKey(key),
+    servesFamily: family => servedFamilies.has(family),
   };
 }
 

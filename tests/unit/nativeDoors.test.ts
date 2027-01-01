@@ -52,7 +52,7 @@ function fixture(origin: WorldPosition = { x: .75, y: 0, z: -1.5 }) {
     player: () => {
       const entity = adapter.getInitialState().find(candidate => candidate.id === "local-player") ?? null;
       const pawn = presenter.inspection().pawns.find(candidate => candidate.entityId === "local-player");
-      return entity && pawn ? { ...entity, position: sourcePositionToWorld(pawn.feetPosition), animation: pawn.isMoving ? "run" : entity.animation } : entity;
+      return entity && pawn ? { ...entity, position: sourcePositionToWorld(pawn.feetPosition), animation: pawn.hasMoveGoal ? "run" : entity.animation } : entity;
     }, playerDead: () => playerDead, dispatch,
     onCommand: listener => adapter.subscribeCommands(listener), onEvent: listener => adapter.subscribe(listener), paused: () => adapter.isPaused,
   }, navigation, { radius: .09, height: 1.5 }, text => status.push(text));

@@ -13,7 +13,7 @@ const strip = tileSeamStrip(-16384, 16384, 128, 256);
 const nativeTicks: readonly Sm1WalkTick[] = [[10, 500, 0, 100, unrealPhysicsWalking], [11, 0, 0, 150, unrealPhysicsWalking], [12, -500, 0, 200, unrealPhysicsWalking]];
 
 const walkingFrame = (x: number, z: number, lastFloorMiss: BorderWalkFloorMiss | null = null): BorderWalkFrame =>
-  ({ x, y: 0, z, mode: "walking", floorKind: "terrain", heldReason: null, readiness: "ready", isMoving: true, lastFloorMiss });
+  ({ x, y: 0, z, mode: "walking", floorKind: "terrain", heldReason: null, readiness: "ready", hasMoveGoal: true, lastFloorMiss });
 const floorMissAt = (x: number, y = 0): BorderWalkFloorMiss => ({ location: { x, y, z: 0 }, terrainWindowOrigin: { x: -16384, y: 65536 } });
 
 function westwardCheck(frames: readonly BorderWalkFrame[], borderQuadEdgeBitsServed: boolean): SeamCrossingCheck {
@@ -105,7 +105,7 @@ describe("tile border walk rules", () => {
 describe("tile border fall rules", () => {
   const bspRestCentreZ = -16357.599609375, lastRowY = 98176, tileEdgeY = 98304;
   const frameAt = (y: number, overrides: Partial<BorderWalkFrame> = {}): BorderWalkFrame =>
-    ({ x: -140000, y, z: -4998.7, mode: "walking", floorKind: "terrain", heldReason: null, readiness: "ready", isMoving: true, lastFloorMiss: null, ...overrides });
+    ({ x: -140000, y, z: -4998.7, mode: "walking", floorKind: "terrain", heldReason: null, readiness: "ready", hasMoveGoal: true, lastFloorMiss: null, ...overrides });
   const miss = floorMissAt(-140000, 98180);
   const fallingFrames = [frameAt(98000), frameAt(98180, { mode: "falling", floorKind: null, lastFloorMiss: miss }),
     frameAt(98500, { mode: "falling", floorKind: null, lastFloorMiss: miss, z: -12000 })];
