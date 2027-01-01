@@ -1,4 +1,6 @@
 import type { WorldEntity } from "../../world/worldTypes";
+import { linkedSkeletalMeshEquipmentReadPendingReason, noLinkedSkeletalMesh, unresolvedLinkedSkeletalMesh,
+  type PawnLinkedSkeletalMeshRead } from "../../animation/pawnLinkedSkeletalMesh";
 import type { NativeActor } from "./NativeActor";
 import { equippedBodyPartItemIds } from "./equippedBodyPartItemIds";
 import { armorRenderSlots, confirmArmorCellPackage, isArmorFieldEquipmentSlot, readArmorCellPackageIdentity, readArmorMeshTypeOfProfile,
@@ -48,7 +50,8 @@ export class NativeEquippedArmorRenderSlots {
   private presentedDefaultParts = false;
 
   constructor(private readonly source: NativeEquippedItemSource, private readonly lifetime: AbortSignal,
-    private readonly reportDiagnostic: (diagnostic: string) => void, private readonly onArmorPartBound: () => void) {}
+    private readonly reportDiagnostic: (diagnostic: string) => void, private readonly onArmorPartBound: () => void,
+    private readonly reportLinkedSkeletalMesh: (read: PawnLinkedSkeletalMeshRead) => void) {}
 
   update(actor: NativeActor, equipment: WorldEntity["equipment"], character: EquippedItemCharacter): void {
     const armorItems = equippedArmorFieldItems(equipment), presentationKey = JSON.stringify(armorItems);
@@ -56,6 +59,7 @@ export class NativeEquippedArmorRenderSlots {
     this.presentationKey = presentationKey;
     this.request?.abort();
     this.failure = null;
+    this.reportLinkedSkeletalMesh(armorItems.length === 0 ? noLinkedSkeletalMesh : unresolvedLinkedSkeletalMesh(linkedSkeletalMeshEquipmentReadPendingReason));
     if (armorItems.length === 0 && !this.presentedDefaultParts) { this.request = null; return; }
     const request = new AbortController(), signal = AbortSignal.any([request.signal, this.lifetime]);
     this.request = request;
@@ -63,6 +67,7 @@ export class NativeEquippedArmorRenderSlots {
       if (signal.aborted) return;
       this.failure = `armor render slots ${errorText(error)}`;
       this.reportDiagnostic(this.failure);
+      this.reportLinkedSkeletalMesh(unresolvedLinkedSkeletalMesh(this.failure));
     });
   }
 
@@ -76,6 +81,7 @@ export class NativeEquippedArmorRenderSlots {
       return lookup;
     };
     const resolution = resolveArmorRenderSlots(equipment, armorMeshTypeOfCharacter(character), lookupOfItem);
+    this.reportLinkedSkeletalMesh(resolution.linkedSkeletalMesh);
     const steps = armorRenderSlotSteps(resolution, readCharacterDefaultBodyParts(character.asset));
     this.presentedDefaultParts = true;
     await Promise.all(steps.map(step => this.presentStep(actor, step, signal).catch((error: unknown) => {

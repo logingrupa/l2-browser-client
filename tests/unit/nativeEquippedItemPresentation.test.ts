@@ -31,7 +31,7 @@ const leftBoneAnchorProfile: BoneAnchorProfile = { sourceObject: "Fixture.Upper"
 const mfighterWeaponAttach: PawnWeaponAttachInputs = { rowOfItem: servedWeapongrpRowOfItem, collision: servedMFighterCollision };
 
 async function presentedSlots(equipment: WorldEntity["equipment"], character: EquippedItemCharacter, lookups: ReadonlyMap<number, NativeCatalogLookup>) {
-  return (await weaponRenderSlotSteps(equipment, character)).map(step => step.kind === "gap" ? step.diagnostic
+  return (await weaponRenderSlotSteps(equipment, character)).steps.map(step => step.kind === "gap" ? step.diagnostic
     : { slot: step.route.slot, presentation: presentWeaponAttachRoute(step, lookups.get(step.route.itemId)!, character) });
 }
 

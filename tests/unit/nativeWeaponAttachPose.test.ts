@@ -22,7 +22,7 @@ const servedSwordTransform: WeaponArchiveMeshTransform = { meshOrigin: [0, 0, 0]
   bakedParentMatrix: servedBastardSwordMeshTransform.gltfParentMatrix };
 
 async function swordRoute(): Promise<WeaponAttachRenderSlotRoute> {
-  const [route] = await resolveWeaponAttachRenderSlots({ "body-part:7": 7826 }, servedWeapongrpRowOfItem, "object-id");
+  const [route] = (await resolveWeaponAttachRenderSlots({ "body-part:7": 7826 }, servedWeapongrpRowOfItem, "object-id")).slots;
   if (route?.status !== "routed") throw new Error("sword 7826 in R does not route to render slot 10");
   return route;
 }

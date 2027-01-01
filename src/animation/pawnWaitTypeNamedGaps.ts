@@ -62,12 +62,21 @@ const sameAnimExceptionsUnportedGap: PawnLocomotionNamedGap = { name: "pawn-same
   + "unhold without a new clip only the wait rate check of UpdateMovementAnimation (SetAnimRate) resumes the clip, so with no served moveMultiplier "
   + `the clip stays frozen (${waitMovementRw13Rw16Answers}: RW13-1 q1.json 1ba48635, RW16-2 q2.json 1b9de641; ${sitDeathRw3Answers} q3.json 49298ae8).` };
 
-const sameAnimLinkedSkeletalMeshUnportedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-linked-skeletal-mesh-unported", detail: "CheckSameAnim "
-  + "walks the pawn+0x66c list from the last entry and clears bSameAnim, keeping SamePoseStat, when an entry is a UExtraSkeletalMeshInstance whose "
-  + "64-bit +0xb4|+0xb8 is 0 (je 0x1062a319); stock draws never set it (SetOwner 0x10363110 and SetClient 0x10676800 ran 0 times in 7611 draws), so a "
-  + "player wearing armor 6408 (the skirt on the seven female bodies), fishing rods 6529 to 6534 or 7560, or bows 7575 to 7578 or 8220 never freezes "
-  + "when dead or in a store. SetPawnResource fills that list only for players; the port builds no such list, because the armor _add route and the "
-  + `weapon add_bone route are unported, so those players freeze here (${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5, linked-mesh.json 6cef0415).` };
+const sameAnimLinkedSkeletalMeshSource = "CheckSameAnim walks the pawn+0x66c list from the last entry and takes the CLEAR, keeping SamePoseStat, "
+  + "when an entry is a UExtraSkeletalMeshInstance whose 64-bit +0xb4|+0xb8 is 0 (je 0x1062a319); stock draws never set it (SetOwner 0x10363110 and "
+  + "SetClient 0x10676800 ran 0 times in 7611 draws), and SetPawnResource fills that list only for players, from an armor _add cell with a mesh "
+  + "(6408, the skirt on the seven female bodies) or a weapongrp row with add_bone (fishing rods 6529 to 6534 and 7560, bows 7575 to 7578 and 8220)";
+
+const sameAnimLinkedMeshInstanceClassUnverifiedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-linked-mesh-instance-class-unverified",
+  detail: `${sameAnimLinkedSkeletalMeshSource}. The port blocks the hold for every such item; the skirt FFighter_m013_l_ad00 and the bow `
+  + "draconic_bow_m00_wp were seen as ExtraSkeletalMeshInstance, the fishing rods' instance class was not shown, and no dead player with a "
+  + `linked mesh was captured (${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5, linked-mesh.json 6cef0415).` };
+
+export function sameAnimLinkedSkeletalMeshUnreadGap(reasons: readonly string[]): PawnLocomotionNamedGap {
+  return { name: "pawn-same-anim-linked-skeletal-mesh-unread", detail: `${sameAnimLinkedSkeletalMeshSource}. This player's armor or weapon read `
+    + `is not resolved (${reasons.join(", ")}), so the port cannot tell whether the list holds an entry and lets the hold run `
+    + `(${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5).` };
+}
 
 const teleportWaitTypeWriteUntracedGap: PawnLocomotionNamedGap = { name: "pawn-teleport-wait-type-write-untraced", detail: "The teleport "
   + "handler writes WaitType 0 (0x1049b9ac); when and what it plays is not traced, so a teleport leaves WaitType alone." };
@@ -86,7 +95,7 @@ const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wai
 export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, updateMovementAnimTypeTwoUnportedGap,
   waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap, localPlayerStopMoveExtrasUnportedGap,
   nActionStopSkillCastUnportedGap, remotePawnWaitTypeLocationSnapUnportedGap, movingWithoutMoveRecordGap, sameAnimExceptionsUnportedGap,
-  sameAnimLinkedSkeletalMeshUnportedGap, teleportWaitTypeWriteUntracedGap, spawnWaitTypeUnservedGap];
+  sameAnimLinkedMeshInstanceClassUnverifiedGap, teleportWaitTypeWriteUntracedGap, spawnWaitTypeUnservedGap];
 
 const waitAnimationClipUnresolvedGapPrefix = "wait-anim-clip-unresolved";
 

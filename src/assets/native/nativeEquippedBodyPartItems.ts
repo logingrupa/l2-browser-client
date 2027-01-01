@@ -1,4 +1,6 @@
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
+import { combineLinkedSkeletalMeshReads, linkedSkeletalMeshEquipmentReadPendingReason, noLinkedSkeletalMesh, unresolvedLinkedSkeletalMesh,
+  type PawnLinkedSkeletalMeshRead } from "../../animation/pawnLinkedSkeletalMesh";
 import type { NativeActor, NativeBoneAnchor, NativeBoneAnchorInspection } from "./NativeActor";
 import { bodyPartItemGapReason, presentWeaponAttachRoute, renderSlotDiagnostic, weaponRenderSlotSteps, type EquippedItemCharacter,
   type WeaponRenderSlotStep } from "./nativeEquippedItemPresentation";
@@ -49,10 +51,24 @@ export class NativeEquippedBodyPartItems {
   private canonicalSlotOrder: readonly BodyPartEquipmentSlot[] = [];
   private weaponHands: WeaponHandsPresentation | null = null;
   private readonly armorRenderSlots: NativeEquippedArmorRenderSlots;
+  private armorLinkedSkeletalMesh: PawnLinkedSkeletalMeshRead = noLinkedSkeletalMesh;
+  private weaponLinkedSkeletalMesh: PawnLinkedSkeletalMeshRead = noLinkedSkeletalMesh;
 
   constructor(private readonly source: NativeEquippedItemSource, private readonly lifetime: AbortSignal, private readonly reportDiagnostic: (diagnostic: string) => void,
-    onArmorPartBound: () => void) {
-    this.armorRenderSlots = new NativeEquippedArmorRenderSlots(source, lifetime, reportDiagnostic, onArmorPartBound);
+    onArmorPartBound: () => void, private readonly reportLinkedSkeletalMesh: (read: PawnLinkedSkeletalMeshRead) => void) {
+    this.armorRenderSlots = new NativeEquippedArmorRenderSlots(source, lifetime, reportDiagnostic, onArmorPartBound, read => {
+      this.armorLinkedSkeletalMesh = read;
+      this.reportCombinedLinkedSkeletalMesh();
+    });
+  }
+
+  private reportCombinedLinkedSkeletalMesh(): void {
+    this.reportLinkedSkeletalMesh(combineLinkedSkeletalMeshReads([this.armorLinkedSkeletalMesh, this.weaponLinkedSkeletalMesh]));
+  }
+
+  private recordWeaponLinkedSkeletalMesh(read: PawnLinkedSkeletalMeshRead): void {
+    this.weaponLinkedSkeletalMesh = read;
+    this.reportCombinedLinkedSkeletalMesh();
   }
 
   update(actor: NativeActor, equipment: WorldEntity["equipment"], character: EquippedItemCharacter): void {
@@ -65,6 +81,7 @@ export class NativeEquippedBodyPartItems {
     if (this.weaponHands?.presentationKey === handsKey) return;
     this.removeWeaponHands();
     if (handsKey) this.presentWeaponHands(actor, equipment, character, handsKey);
+    else this.recordWeaponLinkedSkeletalMesh(noLinkedSkeletalMesh);
   }
 
   private requestSignal(request: AbortController): AbortSignal {
@@ -85,8 +102,10 @@ export class NativeEquippedBodyPartItems {
     const request = new AbortController(), signal = this.requestSignal(request);
     const hands: WeaponHandsPresentation = { presentationKey, request, attachments: [] };
     this.weaponHands = hands;
-    void weaponRenderSlotSteps(equipment, character).then(steps => {
+    this.recordWeaponLinkedSkeletalMesh(unresolvedLinkedSkeletalMesh(linkedSkeletalMeshEquipmentReadPendingReason));
+    void weaponRenderSlotSteps(equipment, character).then(({ steps, linkedSkeletalMesh }) => {
       signal.throwIfAborted();
+      this.recordWeaponLinkedSkeletalMesh(linkedSkeletalMesh);
       for (const step of steps) {
         const attachment: WeaponRenderSlotAttachment = { slot: step.kind === "present" ? step.route.slot : null, diagnostic: null, anchor: null, model: null,
           weaponPose: null };
@@ -101,6 +120,7 @@ export class NativeEquippedBodyPartItems {
       const attachment: WeaponRenderSlotAttachment = { slot: null, diagnostic: null, anchor: null, model: null, weaponPose: null };
       hands.attachments.push(attachment);
       this.recordDiagnostic(attachment, `weapon render slots ${errorText(error)}`);
+      this.recordWeaponLinkedSkeletalMesh(unresolvedLinkedSkeletalMesh(`weapon render slots ${errorText(error)}`));
     });
   }
 

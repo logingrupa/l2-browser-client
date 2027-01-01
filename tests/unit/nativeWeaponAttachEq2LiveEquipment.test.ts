@@ -31,7 +31,7 @@ function renderSlotOutcome(read: WeaponAttachRenderSlotRead): number | string {
 }
 
 async function objectIdRenderSlots(classIdsByField: WeaponAttachEq2LiveEquipmentSet["classIdsByField"]) {
-  return resolveWeaponAttachRenderSlots(equipmentOfSet(classIdsByField), servedWeapongrpRowOfItem, "object-id");
+  return (await resolveWeaponAttachRenderSlots(equipmentOfSet(classIdsByField), servedWeapongrpRowOfItem, "object-id")).slots;
 }
 
 function setOfMatrix(matrix: WeaponAttachEq2LiveMatrix): WeaponAttachEq2LiveEquipmentSet {

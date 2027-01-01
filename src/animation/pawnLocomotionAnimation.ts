@@ -28,6 +28,8 @@ import {
   createPawnSameAnimCheck, pawnSameAnimCheckSource, type PawnSameAnimChannel, type PawnSameAnimInspection, type PawnSameAnimOutcome,
 } from "./pawnSameAnimCheck";
 import { createPawnWaitTypeAnimation, type PawnPlayOnceRequest, type PawnWaitTypeAnimation, type PawnWaitTypeInspection } from "./pawnWaitTypeAnimation";
+import { sameAnimLinkedSkeletalMeshUnreadGap } from "./pawnWaitTypeNamedGaps";
+import { linkedSkeletalMeshEquipmentReadPendingReason, unresolvedLinkedSkeletalMesh, type PawnLinkedSkeletalMeshRead } from "./pawnLinkedSkeletalMesh";
 import { magicStopWaitRequestClipsOf, magicStopWaitRequestSlotOf } from "./skillCastMagicStopWaitRequest";
 import { magicCancelRw9Answers } from "./meleeAttackAction";
 import type { PawnCurrentWaitAnimation } from "./meleeAttackStopWaitRequest";
@@ -120,6 +122,7 @@ export interface PawnLocomotionAnimationInspection {
   readonly magicCancelWait: PawnLocomotionAnimationChoice | null;
   readonly waitPose: PawnWaitTypeInspection;
   readonly sameAnim: PawnSameAnimInspection;
+  readonly linkedSkeletalMesh: PawnLinkedSkeletalMeshRead | null;
   readonly combatStance: boolean;
   readonly curWeaponType: number | null;
   readonly moveMultiplier: number | null;
@@ -140,6 +143,7 @@ export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "ac
   playMagicCancelWait(channel: PawnChannelZero): PawnChannelRequest;
   currentWaitAnimation(): PawnCurrentWaitAnimation;
   noteNonLocomotionClipTookChannelZero(): void;
+  setLinkedSkeletalMesh(read: PawnLinkedSkeletalMeshRead): void;
   die(): void;
   setCombatStance(active: boolean): void;
   setServedMoveMultiplier(moveMultiplier: unknown): void;
@@ -283,6 +287,8 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     return transition.request;
   };
   const sameAnimCheck = createPawnSameAnimCheck();
+  let linkedSkeletalMesh: PawnLinkedSkeletalMeshRead | null = options.npcPawn === undefined
+    ? unresolvedLinkedSkeletalMesh(linkedSkeletalMeshEquipmentReadPendingReason) : null;
   const runChannelZeroHandlerPlays = (tickChannel: PawnChannelZero): ChannelZeroHandlerPlays => {
     const waiting = tickChannel.completed ? runAnimEndOnChannelZero(tickChannel) : null;
     const channel = channelAfterPlayWaiting(tickChannel, waiting);
@@ -300,7 +306,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   return {
     checkSameAnim(channel) {
       const holds = channel !== null && options.npcPawn === undefined && waitPose.liesOnDeathWaitPastFrameZero(channel.clip, channel.position);
-      return sameAnimCheck.check(holds, channel);
+      return sameAnimCheck.check({ holds, linkedSkeletalMeshBlocks: linkedSkeletalMesh?.status === "linked", channel });
     },
     tickStationary(tick) {
       const plays = runChannelZeroHandlerPlays(tick.channel);
@@ -332,6 +338,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     currentWaitAnimation: () => ({ choice: selectCurrentWait(), rate: rates().wait }),
     noteNonLocomotionClipTookChannelZero() { channelZeroHoldsConstructionClip = false; waitPose.clearUpdateMovementAnimGate(); },
     acceptsWaitTypeChange: change => waitPose.acceptsWaitTypeChange(change),
+    setLinkedSkeletalMesh(read) { if (linkedSkeletalMesh !== null) linkedSkeletalMesh = read; },
     changeWaitType: change => waitPose.changeWaitType(change),
     die() { combatStance = false; waitPose.die(); },
     revive: () => waitPose.revive(),
@@ -348,13 +355,13 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
       const runStart = options.runStart(), currentRateFactors = rateFactors(), currentRates = pawnMovementAnimationRatesOfFactors(currentRateFactors);
       const waitPoseInspection = waitPose.inspection();
       return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, magicCancelWait, waitPose: waitPoseInspection,
-        sameAnim: sameAnimCheck.inspection(), combatStance, curWeaponType: servedWeaponType(),
+        sameAnim: sameAnimCheck.inspection(), linkedSkeletalMesh, combatStance, curWeaponType: servedWeaponType(),
         moveMultiplier, elapsedMoveSeconds, runStart, rates: currentRates, rateFactors: currentRateFactors,
         namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
           ...(channelZeroHoldsConstructionClip ? [constructionClipUntracedGap] : []),
           ...(moveMultiplier === null ? [moveMultiplierUnservedGap] : []), ...rateGaps(currentRates),
           actionClipGateUntracedGap, ...(runStart.kind === "unserved" ? [runStart.gap] : []), ...pawnLocomotionStandingGaps,
-          ...waitPoseInspection.namedGaps],
+          ...waitPoseInspection.namedGaps, ...(linkedSkeletalMesh?.status === "unresolved" ? [sameAnimLinkedSkeletalMeshUnreadGap(linkedSkeletalMesh.reasons)] : [])],
         source: `${pawnLocomotionSelectionSource} ${waitPoseInspection.source} ${pawnSameAnimCheckSource}` };
     },
   };

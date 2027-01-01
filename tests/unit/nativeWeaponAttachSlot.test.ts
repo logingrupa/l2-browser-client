@@ -22,7 +22,7 @@ function renderSlotItems(reads: readonly WeaponAttachRenderSlotRead[]): Record<n
 }
 
 const resolveItems = async (equipment: WorldEntity["equipment"], idMode: WeaponAttachIdMode, rowOfItem: WeaponHandnessOfItem = servedWeapongrpRowOfItem) =>
-  renderSlotItems(await resolveWeaponAttachRenderSlots(equipment, rowOfItem, idMode));
+  renderSlotItems((await resolveWeaponAttachRenderSlots(equipment, rowOfItem, idMode)).slots);
 
 describe("weapon attach render slots 10..13", () => {
   it.each([
@@ -37,13 +37,13 @@ describe("weapon attach render slots 10..13", () => {
     });
 
   it("routes each slot under its bone property with mesh element 0 and the selector rule of its id mode", async () => {
-    const [ten, , , thirteen] = await resolveWeaponAttachRenderSlots({ "body-part:7": 7826, "body-part:8": 20 }, servedWeapongrpRowOfItem, "direct-class-id");
+    const [ten, , , thirteen] = (await resolveWeaponAttachRenderSlots({ "body-part:7": 7826, "body-part:8": 20 }, servedWeapongrpRowOfItem, "direct-class-id")).slots;
     expect(ten).toEqual({ status: "routed", slot: 10, idMode: "direct-class-id", field: "right-hand", equipmentSlot: "body-part:7", itemId: 7826, handness: 1,
       boneProperty: "RightHandBone", meshElement: 0, rule: weaponAttachSelectorRule("direct-class-id", 10),
       namedGaps: ["user-item-field-writer-unverified", "weapon-hide-right-hand-throw-unported", "weapon-slot-skin-last-texture-unported", equipmentApplyWeaponRoutesUntracedGap] });
     expect(thirteen).toMatchObject({ status: "routed", slot: 13, field: "left-hand", equipmentSlot: "body-part:8", itemId: 20, handness: 0,
       boneProperty: "LeftArmBone", meshElement: 0 });
-    const [bow] = (await resolveWeaponAttachRenderSlots({ "body-part:14": 13 }, servedWeapongrpRowOfItem, "object-id")).filter(read => read.status === "routed");
+    const [bow] = (await resolveWeaponAttachRenderSlots({ "body-part:14": 13 }, servedWeapongrpRowOfItem, "object-id")).slots.filter(read => read.status === "routed");
     expect(bow).toMatchObject({ slot: 11, field: "both-hands", boneProperty: "LeftHandBone", meshElement: 0,
       namedGaps: ["user-item-field-writer-unverified", "weapon-slot-skin-last-texture-unported", equipmentApplyWeaponRoutesUntracedGap] });
     expect(thirteen).toMatchObject({ namedGaps: ["user-item-field-writer-unverified", equipmentApplyWeaponRoutesUntracedGap] });
@@ -90,7 +90,7 @@ describe("weapon attach render slots 10..13", () => {
 
   it("routes a handness 3 row in B to slot 10 with mesh element 0 and to slot 11 with mesh element 1", async () => {
     for (const idMode of idModes) {
-      const reads = await resolveWeaponAttachRenderSlots({ "body-part:14": 1299 }, servedWeapongrpRowOfItem, idMode);
+      const reads = (await resolveWeaponAttachRenderSlots({ "body-part:14": 1299 }, servedWeapongrpRowOfItem, idMode)).slots;
       expect(reads.map(read => read.status === "routed" ? [read.slot, read.meshElement, read.boneProperty] : read.status))
         .toEqual([[10, 0, "RightHandBone"], [11, 1, "LeftHandBone"], "empty", "empty"]);
     }
@@ -107,14 +107,28 @@ describe("weapon attach render slots 10..13", () => {
   ] as const)("gives %s the scope gap on each render slot that chooses it, or on every slot that could choose a negative ID, never a skip to the next field",
     async (_label, equipment, itemId, reason, directGapSlots, objectGapSlots) => {
       for (const [idMode, gapSlots] of [["direct-class-id", directGapSlots], ["object-id", objectGapSlots]] as const) {
-        const reads = await resolveWeaponAttachRenderSlots(equipment, rowsWithNonWeapon, idMode);
+        const reads = (await resolveWeaponAttachRenderSlots(equipment, rowsWithNonWeapon, idMode)).slots;
         expect(reads.filter(read => read.status === "gap")).toEqual(gapSlots.map(slot => ({ status: "gap", slot, itemId, reason })));
       }
     });
 
   it("keeps slot 10 on the scope gap of a non-weapon R row, not on the sword in B", async () => {
-    const [ten] = await resolveWeaponAttachRenderSlots({ "body-part:7": nonWeaponItemId, "body-part:14": 7826 }, rowsWithNonWeapon, "object-id");
+    const [ten] = (await resolveWeaponAttachRenderSlots({ "body-part:7": nonWeaponItemId, "body-part:14": 7826 }, rowsWithNonWeapon, "object-id")).slots;
     expect(ten).toEqual({ status: "gap", slot: 10, itemId: nonWeaponItemId, reason: `weapon-attach-row-outside-selector-scope:${nonWeaponItemId}` });
+  });
+
+  it("RW16-3: reads the chosen add_bone row as a linked skeletal mesh, a weapon without one as none, and an unresolved row as unresolved", async () => {
+    for (const idMode of idModes) {
+      const linkedOf = async (equipment: WorldEntity["equipment"]) => (await resolveWeaponAttachRenderSlots(equipment, rowsWithNonWeapon, idMode)).linkedSkeletalMesh;
+      expect(await linkedOf({ "body-part:14": 6529 })).toEqual({ status: "linked", itemIds: [6529] });
+      expect(await linkedOf({ "body-part:7": 7826, "body-part:8": 20 })).toEqual({ status: "none" });
+      expect(await linkedOf({ "body-part:14": 253 })).toEqual({ status: "none" });
+      expect(await linkedOf({ "body-part:7": 7826, "body-part:8": 99999 })).toEqual({ status: "none" });
+      expect(await linkedOf({ "body-part:7": 7826, "body-part:8": unresolvedItemId }))
+        .toEqual({ status: "unresolved", reasons: [`weapon item ${unresolvedItemId} weapongrp-not-in-catalog`] });
+      expect(await linkedOf({ "body-part:7": -5, "body-part:14": 7826 }))
+        .toEqual({ status: "unresolved", reasons: ["weapon item -5 weapon-attach-row-outside-selector-scope:-5"] });
+    }
   });
 
   it("ignores items outside the hand fields", async () => {

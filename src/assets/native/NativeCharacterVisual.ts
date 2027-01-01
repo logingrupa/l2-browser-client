@@ -54,7 +54,7 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess" | "runMagicCancel" | "noteChannelZeroClipStarted">;
 
 export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "checkSameAnim" | "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicCancelWait"
-  | "noteNonLocomotionClipTookChannelZero" | "isDead" | "takePendingStopMove">;
+  | "noteNonLocomotionClipTookChannelZero" | "setLinkedSkeletalMesh" | "isDead" | "takePendingStopMove">;
 
 export interface PawnAnimationOwners {
   readonly locomotion: PawnLocomotionTicks;
@@ -273,6 +273,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     let characterAsset: AssetPackage | undefined;
     let unpublishedDriverOwningCleanup: NativeActorDriver | undefined;
     let equipmentApply: PawnEquipmentApplyQueue | undefined, unsubscribeSetPawnResource: (() => void) | undefined;
+    let locomotionOfModel: PawnLocomotionTicks | undefined;
     const anchors: { id: string; handle: NativeBoneAnchor }[] = [];
     let placement: TransformNode | undefined, initialized = false, readySettled = false, loadFailureDiagnostic: string | null = null;
     let resolveReady!: () => void, rejectReady!: (error: unknown) => void;
@@ -293,7 +294,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       for (const mesh of owner.ownedMeshes()) { mesh.isPickable = mesh.getTotalVertices() > 0; mesh.metadata = { ...mesh.metadata, clientEntityId: initial.id }; }
     };
     const bodyPartItems = new NativeEquippedBodyPartItems(equippedItemSource, lifetime.signal, message => status?.(message),
-      () => { if (actor && !disposed) tagMeshes(actor); });
+      () => { if (actor && !disposed) tagMeshes(actor); }, read => locomotionOfModel?.setLinkedSkeletalMesh(read));
     const dispose = () => {
       if (disposed) return;
       disposed = true; lifetime.abort();
@@ -304,7 +305,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       bodyPartItems.dispose();
       for (const anchor of anchors) anchor.handle.dispose();
       actor?.dispose(); placement?.dispose(); root.dispose();
-      actor = undefined; driver = undefined; unpublishedDriverOwningCleanup = undefined; initialized = false;
+      actor = undefined; driver = undefined; unpublishedDriverOwningCleanup = undefined; initialized = false; locomotionOfModel = undefined;
       scene.onDisposeObservable.remove(observer);
     };
     const observer = scene.onDisposeObservable.add(dispose);
@@ -333,6 +334,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
         : spawnedPawns?.locomotionOfPawn(initial.id, animationFamiliesOfProfile(profile, asset), profile.animationRates);
       if (!pawnMovement) throw new Error(`${initial.displayName}: no pawn locomotion owner drives its native model.`);
       equipmentApply = pawnMovement.equipmentApply;
+      locomotionOfModel = pawnMovement.locomotion;
       unsubscribeSetPawnResource = equipmentApply.subscribeSetPawnResource(updateBodyPartItems);
       const specialAttackClip = profile.specialAttackClip;
       if (specialAttackClip && !loaded.clips.some(clip => clip.name === specialAttackClip)) throw new Error(`Native profile clip ${specialAttackClip} is missing.`);

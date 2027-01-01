@@ -67,7 +67,7 @@ describe(`armor bound by raw bone index on the served ${armorRawBoneIndexFixture
     const { bootsCell } = servedArmorRawBoneIndex, boots = servedArmorItem(bootsCell.itemId);
     const source = armorEquippedItemSource(new Map([[bootsCell.itemId, servedBootsLookup()]]), new Map([[bootsCell.catalogId, await servedArmorPackage(boots)]]));
     const lifetime = new AbortController(), reportDiagnostic = vi.fn<(diagnostic: string) => void>(), onArmorPartBound = vi.fn();
-    const slots = new NativeEquippedArmorRenderSlots(source, lifetime.signal, reportDiagnostic, onArmorPartBound);
+    const slots = new NativeEquippedArmorRenderSlots(source, lifetime.signal, reportDiagnostic, onArmorPartBound, () => {});
     const bodySkeletons = [...scene.skeletons];
     slots.update(actor, { "body-part:12": bootsCell.itemId }, { asset: body, armorProfile: maleFighterArmorProfile });
     await vi.waitFor(() => expect(slots.inspection()[0]!.status).toBe("bound"));

@@ -1,4 +1,5 @@
 import type { AssetPackage } from "../package/readAssetPackage";
+import { combineLinkedSkeletalMeshReads, unresolvedLinkedSkeletalMesh, type PawnLinkedSkeletalMeshRead } from "../../animation/pawnLinkedSkeletalMesh";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import { describeNativeCatalogLookup, itemCatalogRecordSlotMismatchReason, parseItemModelRecordId, type NativeCatalogLookup } from "./nativeCatalogIndex";
 import { resolveNativeCharacterBoneAnchor, type BoneAnchorProfile } from "./nativeCharacterBoneAnchor";
@@ -36,6 +37,11 @@ export type WeaponRenderSlotStep =
   | { readonly kind: "present"; readonly route: WeaponAttachRenderSlotRoute; readonly scale: WeaponAttachScale }
   | { readonly kind: "gap"; readonly diagnostic: string };
 
+export interface WeaponRenderSlotSteps {
+  readonly steps: readonly WeaponRenderSlotStep[];
+  readonly linkedSkeletalMesh: PawnLinkedSkeletalMeshRead;
+}
+
 const weaponBodyPartRouteUndecodedReasonPrefix = "weapon-attach-body-part-route-undecoded:";
 
 export function renderSlotDiagnostic(slot: WeaponAttachRenderSlot | ArmorRenderSlot, diagnostic: string): string {
@@ -72,18 +78,22 @@ export function bodyPartItemGapReason(slot: BodyPartEquipmentSlot, lookup: Nativ
   return `${lookup.key} gap: ${reasonPrefix}${read.bodyPart}`;
 }
 
-export async function weaponRenderSlotSteps(equipment: WorldEntity["equipment"], character: EquippedItemCharacter): Promise<readonly WeaponRenderSlotStep[]> {
+export async function weaponRenderSlotSteps(equipment: WorldEntity["equipment"], character: EquippedItemCharacter): Promise<WeaponRenderSlotSteps> {
   const weaponAttach = character.weaponAttach;
   if (!weaponAttach) {
-    return sortedEquippedHandSlotItemIds(equipment).map(itemId => ({ kind: "gap", diagnostic: `item:${itemId} gap: ${remotePawnWeaponAttachUnwiredReason}` }));
+    const itemIds = sortedEquippedHandSlotItemIds(equipment);
+    return { steps: itemIds.map(itemId => ({ kind: "gap", diagnostic: `item:${itemId} gap: ${remotePawnWeaponAttachUnwiredReason}` })),
+      linkedSkeletalMesh: combineLinkedSkeletalMeshReads(itemIds.map(itemId =>
+        unresolvedLinkedSkeletalMesh(`weapon item ${itemId} ${remotePawnWeaponAttachUnwiredReason}`))) };
   }
-  const reads = await resolveWeaponAttachRenderSlots(equipment, weaponAttach.rowOfItem, weaponAttach.idMode);
+  const { slots, linkedSkeletalMesh } = await resolveWeaponAttachRenderSlots(equipment, weaponAttach.rowOfItem, weaponAttach.idMode);
   const scale = weaponAttachScale(weaponAttach.collision);
-  return reads.flatMap((read): WeaponRenderSlotStep[] => {
+  const steps = slots.flatMap((read): WeaponRenderSlotStep[] => {
     if (read.status === "empty") return [];
     if (read.status === "gap") return [{ kind: "gap", diagnostic: renderSlotDiagnostic(read.slot, `item:${read.itemId} gap: ${read.reason}`) }];
     return [{ kind: "present", route: read, scale }];
   });
+  return { steps, linkedSkeletalMesh };
 }
 
 export function presentWeaponAttachRoute(step: Extract<WeaponRenderSlotStep, { readonly kind: "present" }>, lookup: NativeCatalogLookup,
