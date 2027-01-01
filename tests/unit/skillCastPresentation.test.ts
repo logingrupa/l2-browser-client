@@ -9,7 +9,7 @@ import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponen
 import type { EffectBundle, EffectClassRecord, EffectComponent, EffectStageRecord } from "../../src/effects/nativeEffectComponents";
 
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
-import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../../src/scene/world/movement/movementPresenter";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap } from "../../src/effects/locateEffectGapNames";
 
@@ -44,7 +44,7 @@ const actorObject = spriteFixture.actor.object;
 const releases: (() => void)[] = [];
 const casterCylinder: MovementSourceCylinder = { location: { x: 10, y: 20, z: 30 }, collisionRadiusUnits: 9, yawUnits: 0 };
 const castSourcesWithoutTarget = { rightHandBone: () => null, pawnCylinder: (entityId: string) => entityId === "local-player" ? casterCylinder : null,
-  pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }) };
+  pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null, originZ: null }) };
 const attachOnNone = 0, attachOnRightHand = 1, attachOnOutOfRange = 8;
 const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: 1, magicType: 2 };
 const shotTransition: SkillCastStageTransition = { kind: "shot", atSeconds: 1, clipSeconds: .5, notifyClipSeconds: .5, pending: 2 };
@@ -99,7 +99,7 @@ function presentedSkill(skillId: number, level: number, stages: readonly EffectS
   bundlesByManifestSha256.set(manifestSha256, syntheticBundle(manifestSha256, stages));
   const presentation = createSkillCastPresentation({ scene, catalogIndex: catalogIndexOf([convertedSkill(skillId, level, namedGaps)]),
     castSkillIndex: buildCastSkillIndex([effectComponentRecord(skillId, level, manifestSha256)]), dispatch: castSourcesWithoutTarget,
-    signal: new AbortController().signal });
+    signal: new AbortController().signal, packetKeepsRunningCast: () => false });
   releases.push(() => presentation.dispose());
   const lastCast = () => presentation.effectsInspection().lastCast!;
   const playbackRootsInScene = () => scene.transformNodes.filter(node => node.name === `Emitter actor playback: ${actorObject}` && !node.isDisposed());
@@ -107,7 +107,7 @@ function presentedSkill(skillId: number, level: number, stages: readonly EffectS
 }
 
 function castOf(skillId: number, level: number, targetId?: string): SkillCastEvent {
-  return { type: "skill-cast", casterId: "local-player", skillId, level, hitTimeMilliseconds: 1080, ...targetId === undefined ? {} : { targetId } };
+  return { type: "skill-cast", casterId: "local-player", skillId, level, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], ...targetId === undefined ? {} : { targetId } };
 }
 
 function flushLoads(): Promise<void> {
@@ -129,13 +129,12 @@ describe("skill cast presentation", () => {
     expect(lastCast().effectActorReferences).toEqual([actorObject]);
   });
 
-  it("destroys the referenced EffectActor at a native action stop as MagicStop 0x10512384 does, and leaves a superseded end to the next cast", async () => {
+  it("destroys the referenced EffectActor at a native action stop as MagicStop 0x10512384 does", async () => {
     const { presentation, lastCast } = presentedSkill(7, 2, [casterStage(actorObject)]);
     const cast = castOf(7, 2);
     await presentation.present(cast);
     presentation.observeStage({ event: cast, transition: initTransition });
     await flushLoads();
-    presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .5, reason: "superseded", effectEntries: "superseding-cast-magic-stop-unported" } });
     const gapsBeforeStop = lastCast().gaps;
     expect(lastCast()).toMatchObject({ actors: [{ actorObject, status: "playing" }], effectActorReferences: [actorObject] });
     presentation.observeStage({ event: cast, transition: { kind: "ended", atSeconds: .5, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" } });
@@ -259,13 +258,12 @@ describe("skill cast presentation", () => {
     expect(lastCast().actors).toMatchObject([{ actorObject, stage: "init", status: "playing" }]);
   });
 
-  it("ignores the stages of a superseded cast and destroys every spawned actor when the presentation is disposed", async () => {
+  it("keeps the actors of a superseded cast that no stop reached and destroys every spawned actor when the presentation is disposed", async () => {
     const { presentation, lastCast, playbackRootsInScene } = presentedSkill(11, 1, [casterStage(actorObject)]);
     const first = castOf(11, 1), second = castOf(11, 1);
     await presentation.present(first);
     presentation.observeStage({ event: first, transition: initTransition });
     await presentation.present(second);
-    presentation.observeStage({ event: first, transition: initTransition });
     expect(lastCast().actors).toEqual([]);
     presentation.observeStage({ event: second, transition: initTransition });
     await flushLoads();

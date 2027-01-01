@@ -1,6 +1,6 @@
 import { readAssetPackage, sha256, type AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
 import { pawnStateChangeTweenSeconds, playWaitingTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
-import { nativeClipStartOf, nativeUpdateAnimationClipOf, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartOf, nativeUpdateAnimationClipOf, type NativeClipTiming } from "../../src/assets/package/nativeClipStart";
 import { runUpdateAnimationRounds, updateAnimationRoundLimit } from "../../src/assets/package/nativeUpdateAnimationRounds";
 import { storedPackage } from "./assetPackageFixture";
 import { channelPositionAfterUpdate, tweenZeroOneShotStartPosition } from "./rw17bChannelPosition";

@@ -4,7 +4,7 @@ import type { WorldEvent } from "../../src/world/worldTypes";
 
 const canceledEvent: WorldEvent = { type: "skill-cast-canceled", casterId: "local-player" };
 const dieEvent: WorldEvent = { type: "die", entityId: "local-player" };
-const castEvent: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
+const castEvent: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] };
 
 describe("ordered world event emission", () => {
   it("delivers at once while no reserved slot is pending", () => {

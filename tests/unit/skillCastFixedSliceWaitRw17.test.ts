@@ -5,7 +5,7 @@ import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools
 import { startSkillCastStages } from "../../src/animation/skillCastStageRunner";
 import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
-import { nativeClipStartOf } from "../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartOf } from "../../src/assets/package/nativeClipStart";
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";

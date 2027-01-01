@@ -115,7 +115,7 @@ function fakeClipPlayer(clipNames: readonly string[]): ActorClipPlayer {
   let previewing: string | null = null;
   return {
     play: clipName => { previewing = clipName; },
-    get previewing() { return previewing; }, previewClock: null, magicCancel: () => undefined,
+    get previewing() { return previewing; }, previewClock: null, magicCancel: () => undefined, releaseChannelZeroToMovementUpdate: () => undefined,
     listing: { clips: clipNames.map(name => ({ name, durationSeconds: 1, events: [] })), eventsWithoutClip: [] },
   };
 }

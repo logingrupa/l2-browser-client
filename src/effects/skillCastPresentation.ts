@@ -30,6 +30,7 @@ export interface SkillCastPresentationContext {
   readonly castSkillIndex: CastSkillIndex;
   readonly dispatch: Omit<SkillDispatchEffectSources, "adopt">;
   readonly signal: AbortSignal;
+  readonly packetKeepsRunningCast: (event: SkillCastEvent) => boolean;
 }
 
 export interface SkillCastNotDrawn { readonly object: string; readonly reason: string }
@@ -55,6 +56,7 @@ export interface SkillEffectBundlePreloadFailure {
 export interface SkillCastEffectsInspection {
   readonly casts: number;
   readonly liveActors: number;
+  readonly supersededCastsAwaitingTheirEnd: number;
   readonly preparedActorPlaybacks: readonly string[];
   readonly playbackPreparationFailures: readonly SkillEffectPlaybackPreparationFailure[];
   readonly bundlePreloadFailures: readonly SkillEffectBundlePreloadFailure[];
@@ -92,6 +94,7 @@ type ActorEmitterFeatureRead =
 
 const skillEffectPlacementUnresolvedReason = "skill-effect-placement-unresolved";
 const skillCastSupersededReason = "skill-cast-superseded";
+export const skillCastPacketKeepsRunningCastReason = "skill-cast-packet-keeps-running-cast:no-NActionStop-dead-caster-type-0-negative-hit-time-or-no-row:RW-12.1";
 const dispatchActorEmittersUnportedReason = "skill-effect-dispatch-actor-emitters-unported";
 const initEffectActorPresentationAbsentReason = "skill-effect-init-actor-presentation-absent";
 
@@ -180,6 +183,7 @@ function notDrawnOf(bundle: EffectBundle, placements: StagePlacements): SkillCas
 export function createSkillCastPresentation(context: SkillCastPresentationContext): SkillCastPresentation {
   const { scene, catalogIndex, castSkillIndex, signal } = context;
   const presentationsByCaster = new Map<string, CasterPresentation>();
+  const presentationsAwaitingTheirEnd = new Set<CasterPresentation>();
   const liveActors = new Set<SkillDispatchEffectActor>();
   const dispatchSources: SkillDispatchEffectSources = { ...context.dispatch, adopt: actor => { if (actor.alive) liveActors.add(actor); } };
   const effectResources = createEffectResourceCache();
@@ -190,19 +194,35 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
   let disposed = false, dispatchCasts = 0, latestDispatch: SkillDispatchEffectCast | null = null;
   let latestPreloadKey: string | null = null, preloadedManifestSha256: string | null = null;
 
+  const releasePresentation = (presentation: CasterPresentation, release: SkillDispatchEffectCastRelease) => {
+    presentationsAwaitingTheirEnd.delete(presentation);
+    presentation.dispatch.release(release);
+    presentation.controller.abort();
+  };
+
   const releaseCaster = (casterId: string, release: SkillDispatchEffectCastRelease) => {
     const presentation = presentationsByCaster.get(casterId);
     if (!presentation) return;
     presentationsByCaster.delete(casterId);
-    presentation.dispatch.release(release);
-    presentation.controller.abort();
+    releasePresentation(presentation, release);
   };
+
+  const supersedeCaster = (casterId: string) => {
+    const presentation = presentationsByCaster.get(casterId);
+    if (!presentation) return;
+    presentationsByCaster.delete(casterId);
+    if (!presentation.dispatch.started || presentation.dispatch.ended) releasePresentation(presentation, "superseded");
+    else presentationsAwaitingTheirEnd.add(presentation);
+  };
+
+  const livePresentations = () => [...presentationsByCaster.values(), ...presentationsAwaitingTheirEnd];
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     signal.removeEventListener("abort", dispose);
     for (const casterId of [...presentationsByCaster.keys()]) releaseCaster(casterId, "released");
+    for (const presentation of [...presentationsAwaitingTheirEnd]) releasePresentation(presentation, "released");
     for (const actor of [...liveActors].reverse()) actor.destroy("presentation-released");
     liveActors.clear();
     preloadLifetime.abort();
@@ -223,7 +243,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     const previous = preloadedManifestSha256;
     preloadedManifestSha256 = bundle.manifestSha256;
     if (previous === null || previous === bundle.manifestSha256) return;
-    if ([...presentationsByCaster.values()].some(presentation => presentation.bundleManifestSha256 === previous)) return;
+    if (livePresentations().some(presentation => presentation.bundleManifestSha256 === previous)) return;
     preparedPlaybacks.releaseBundlePlaybacks(previous);
   };
 
@@ -260,7 +280,10 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       }
       const record = lookupCastSkill(castSkillIndex, event.skillId, event.level);
       if (!record) throw new Error(`Skill cast presentation: ${key} is converted in the catalog index but has no effect component record.`);
-      releaseCaster(event.casterId, "superseded");
+      if (context.packetKeepsRunningCast(event)) {
+        return { ...answered, reason: skillCastPacketKeepsRunningCastReason, emitterActors: 0, placements: [], notDrawn: [], featureGaps: [], namedGaps: lookup.namedGaps };
+      }
+      supersedeCaster(event.casterId);
       const dispatch = startSkillDispatchEffectCast({ cast: ++dispatchCasts, casterId: event.casterId, targetId: event.targetId ?? null,
         skill: `${event.skillId}:${event.level}` }, dispatchSources);
       latestDispatch = dispatch;
@@ -274,6 +297,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       } catch (failure) {
         if (!presentation.controller.signal.aborted) {
           if (presentationsByCaster.get(event.casterId) === presentation) releaseCaster(event.casterId, "released");
+          else if (presentationsAwaitingTheirEnd.has(presentation)) releasePresentation(presentation, "released");
           throw failure;
         }
         return { ...answered, reason: skillCastSupersededReason, emitterActors: 0, placements: [], notDrawn: [], featureGaps: [], namedGaps: lookup.namedGaps };
@@ -287,8 +311,10 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     },
     observeStage(notice) {
       if (disposed || "stagesUnavailable" in notice) return;
-      const presentation = presentationsByCaster.get(notice.event.casterId);
-      if (presentation?.event === notice.event) presentation.dispatch.observe(notice.transition);
+      const presentation = livePresentations().find(live => live.event === notice.event);
+      if (presentation === undefined) return;
+      presentation.dispatch.observe(notice.transition);
+      if (presentationsAwaitingTheirEnd.has(presentation) && presentation.dispatch.ended) releasePresentation(presentation, "superseded");
     },
     initEffectActorFollower(event) {
       const presentation = presentationsByCaster.get(event.casterId);
@@ -301,11 +327,12 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     },
     effectDispatchPath: skill => skillEffectDispatchPathOf(castSkillIndex, skill),
     effectsInspection: () => ({ casts: dispatchCasts, liveActors: [...liveActors].filter(actor => actor.alive).length,
+      supersededCastsAwaitingTheirEnd: presentationsAwaitingTheirEnd.size,
       preparedActorPlaybacks: preparedPlaybacks.preparedActorObjects(), playbackPreparationFailures: preparedPlaybacks.preparationFailures(),
       bundlePreloadFailures: [...bundlePreloadFailures.values()], lastCast: latestDispatch?.inspection() ?? null }),
     advance(elapsedSeconds) {
       if (disposed) return;
-      for (const presentation of presentationsByCaster.values()) presentation.dispatch.update(elapsedSeconds);
+      for (const presentation of livePresentations()) presentation.dispatch.update(elapsedSeconds);
       for (const actor of [...liveActors]) {
         actor.update(elapsedSeconds);
         if (!actor.alive) liveActors.delete(actor);

@@ -20,7 +20,7 @@ import {
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
-import { bareHandedSpawnedPawns, localPlayerAnimationOwnersOf, type BareHandedSpawnedPawns } from "./support/nativeVisualPawnLocomotionFixture";
+import { bareHandedSpawnedPawns, localPlayerAnimationOwnersOf, type BareHandedSpawnedPawns, currentWaitAnimationUnreadInTest } from "./support/nativeVisualPawnLocomotionFixture";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterMeleeAttackReferences,
   servedMFighterRunAndWaitReferences, servedMFighterWeaponTypes,
@@ -55,7 +55,7 @@ const fighterAttackEventRecords = fighterAttackEvents.map(event => ({ animationS
 describe("local player UpdateMovementAnimation ticks on the native character", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation, weaponTypeRead: WeaponAnimTypeRead | null;
   let spawnedPawns: BareHandedSpawnedPawns;
-  const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ animationRates: undefined,
+  const meleeAttackOnCurrentWeaponType = (pawnPackage = servedFamiliesPackage) => createMeleeAttackAnimation({ currentWaitAnimation: currentWaitAnimationUnreadInTest, animationRates: undefined,
     families: memoizedAnimationFamilyClipsOrFailure(pawnPackage), weaponType: () => weaponTypeRead, appRand: () => 0 });
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub,
     meleeAttack: MeleeAttackAnimation = meleeAttackOnCurrentWeaponType(servedFamiliesWithMeleeAttacksPackage), animationEvents: readonly unknown[] = []) => {

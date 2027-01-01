@@ -29,6 +29,7 @@ export interface SpawnedActorSoundsEntry {
 export interface SpawnedActorSounds {
   entries(): readonly SpawnedActorSoundsEntry[];
   combatInspection(): SpawnedActorCombatSoundsInspection;
+  triggerShotActionAttack(cast: Extract<WorldEvent, { readonly type: "skill-cast" }>): void;
   subscribe(listener: () => void): () => void;
   update(): void;
   dispose(): void;
@@ -268,6 +269,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
   return {
     entries: () => [...soundsByEntity.values()].map(entryOf),
     combatInspection: () => combat.inspection(),
+    triggerShotActionAttack: cast => combat.triggerShotActionAttack(cast),
     subscribe(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

@@ -8,7 +8,7 @@ import type { NativeCatalogIndex } from "../../../src/assets/native/nativeCatalo
 import { buildCastSkillIndex } from "../../../src/effects/castSkillIndex";
 import { parseEffectManifest, type EffectManifest } from "../../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../../src/effects/skillCastPresentation";
-import type { MovementSourceCylinder } from "../../../src/runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../../../src/scene/world/movement/movementPresenter";
 import { resetStubbedPowerStrikeBundles, servedPowerStrikeManifestSha256, stubbedPowerStrikeBundles } from "./powerStrikeDispatchEffectStubs";
 import { powerStrikeCast } from "./skillSoundStagesHarness";
 
@@ -61,7 +61,7 @@ export function skillEffectActorRootOf(node: TransformNode): string | null {
 
 export function presentedPowerStrike(manifest: EffectManifest = enrolledPowerStrikeManifest) {
   stubbedPowerStrikeBundles.manifest = structuredClone(manifest);
-  const engine = new NullEngine(), scene = new Scene(engine);
+  const engine = new NullEngine(), scene = new Scene(engine), packetsKeepingTheRunningCast = new Set<SkillCastEvent>();
   presentationReleases.push(() => { scene.dispose(); engine.dispose(); });
   const rig = new TransformNode("caster rig", scene), hand = new TransformNode("Weapon_R_Bone anchor", scene);
   rig.scaling.setAll(2);
@@ -72,10 +72,10 @@ export function presentedPowerStrike(manifest: EffectManifest = enrolledPowerStr
     ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius, yawUnits: 0 }],
   ]);
   const runtimeRelease = new AbortController();
-  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal,
+  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal, packetKeepsRunningCast: event => packetsKeepingTheRunningCast.has(event),
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:3:level:1:raw-source-dispatch", manifestSha256: servedPowerStrikeManifestSha256,
       manifest: `/l2/effects/${servedPowerStrikeManifestSha256}/manifest.json` }]),
-    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }),
+    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null, originZ: null }),
       rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed() } } : null } });
   presentationReleases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition, event: SkillCastEvent = powerStrikeCast) => presentation.observeStage({ event, transition });
@@ -83,7 +83,7 @@ export function presentedPowerStrike(manifest: EffectManifest = enrolledPowerStr
   const actorRoot = (actorObject: string) => scene.transformNodes.find(node => skillEffectActorRootOf(node) === actorObject && !node.isDisposed()) ?? null;
   const lastCast = () => presentation.effectsInspection().lastCast!;
   const actorOf = (actorObject: string) => lastCast().actors.find(actor => actor.actorObject === actorObject)!;
-  return { scene, rig, hand, presentation, runtimeRelease, stage, advanceFrames, actorRoot, lastCast, actorOf };
+  return { scene, rig, hand, presentation, runtimeRelease, stage, advanceFrames, actorRoot, lastCast, actorOf, packetsKeepingTheRunningCast };
 }
 
 export function flushLoads(): Promise<void> {

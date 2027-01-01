@@ -1,7 +1,7 @@
 import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
-import type { MovementSourceCylinder } from "../runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../scene/world/movement/movementPresenter";
 import { locateEffectActorSpawn, locateEffectCastingLifeSeconds, type LocateEffectPawn } from "./locateEffectSpawns";
 import { nativeSkillShotPlacement } from "./nativeEffectShotPlacement";
 import type { SkillEffectPlaybackLoad } from "./preparedSkillEffectPlaybacks";
@@ -57,6 +57,8 @@ export interface SkillDispatchEffectCastInspection {
 export type SkillDispatchEffectCastRelease = "superseded" | "released";
 
 export interface SkillDispatchEffectCast {
+  readonly started: boolean;
+  readonly ended: boolean;
   observe(transition: SkillCastStageTransition): void;
   placementsReady(placements: readonly SkillDispatchActorPlacement[], locatePlacements: readonly LocateEffectPlacement[], loadPlayback: SkillDispatchPlaybackLoader): void;
   update(elapsedSeconds: number): void;
@@ -77,7 +79,6 @@ type FiredStage =
 type EndedTransition = Extract<SkillCastStageTransition, { kind: "ended" }>;
 
 export const skillEffectActorAnimByOwnerUnportedGap = "skill-effect-actor-anim-by-owner-unported:Actor.bAnimByOwner+0x2e4&0x8000";
-const supersedingCastMagicStopUnportedGap = "skill-effect-superseding-cast-magic-stop-unported:OnReceiveMagicSkillUse-0x1049c848-NActionStop-MagicStop-0x10512160";
 const finalizeClearPending = 2;
 const finalizeCleanupSupersededGap = `skill-effect-finalize-cleanup-superseded-unapplied:${supersededFinalizeDestroyCleanup}`;
 const normalCastEndCleanupUnpublishedGap = "skill-effect-normal-cast-end-cleanup-unpublished";
@@ -146,7 +147,8 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     elapsedSeconds: number }) => {
     for (const placement of locatePlacements.filter(located => located.stage === stage)) {
       const read = locateEffectActorSpawn(placement, { caster: locatePawnOf(identity.casterId, moment.caster), targetId: identity.targetId,
-        target: locatePawnOf(identity.targetId, moment.target), castingLifeSeconds: moment.castingLifeSeconds, elapsedSeconds: moment.elapsedSeconds });
+        target: locatePawnOf(identity.targetId, moment.target), castingLifeSeconds: moment.castingLifeSeconds, elapsedSeconds: moment.elapsedSeconds,
+        pawnNow: sources.pawnCylinder });
       if (read.status === "unplaced") unplaced.push({ actorObject: placement.actorObject, stage, reason: read.reason });
       else spawn(read.spawn, true);
     }
@@ -159,7 +161,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       if (bone === null) { unplaced.push({ actorObject, stage: "init", reason: rightHandBoneUnavailableReason }); continue; }
       const shotTimeSeconds = Math.fround(stage.shotTimeSeconds);
       const actor = spawn({ actorObject, stage: "init", spawnLocation: stage.caster.location, spawnRotation: null,
-        attachment: { ...bone, fixture: placement.attachFixture }, placedPose: sourcePlacementPose(stage.caster.location, unrotated),
+        attachment: { ...bone, fixture: placement.attachFixture }, placedPose: sourcePlacementPose(stage.caster.location, unrotated), trailPose: null,
         lifeSpan: { initialSeconds: shotTimeSeconds, remainingSeconds: stage.lifeSpanSeconds, destroyThresholdSeconds: placement.lifeSpanDestroyThresholdSeconds,
           ticks: stage.lifeSpanTicks },
         adjustLife: { rule: "dispatch-adjust-life-gate", gate: placement.adjustLifeGate, lifeSeconds: Math.fround(shotTimeSeconds + placement.particleLifetimeOffsetSeconds),
@@ -181,7 +183,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
       if (stage.target === null) { unplaced.push({ actorObject, stage: "shot", reason: shotTargetUnavailableReason }); continue; }
       const shot = nativeSkillShotPlacement(stage.caster.location, stage.target.location, stage.target.collisionRadiusUnits);
       spawn({ actorObject, stage: "shot", spawnLocation: shot.location, spawnRotation: shot.rotation, attachment: null,
-        placedPose: sourcePlacementPose(shot.location, shot.rotation), lifeSpan: null, adjustLife: null, elapsedSeconds: stage.elapsedSeconds,
+        placedPose: sourcePlacementPose(shot.location, shot.rotation), trailPose: null, lifeSpan: null, adjustLife: null, elapsedSeconds: stage.elapsedSeconds,
         gaps: shotActorGaps(placement) }, placement.effectActorEnrollment);
     }
     if (stage.pending === finalizeClearPending) releaseReferencesAtFinalize();
@@ -222,6 +224,8 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     return null;
   };
   return {
+    get started() { return fired.some(stage => stage.kind === "init"); },
+    get ended() { return fired.some(stage => stage.kind === "normal-end" || stage.kind === "magic-stop" || stage.kind === "magic-cancel"); },
     observe(transition) {
       if (released !== null) return;
       const stage = firedStageOf(transition);
@@ -259,6 +263,6 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     },
     inspection: () => ({ cast: identity.cast, skill: identity.skill, status: released ?? (placements === null ? "loading" : "placed"),
       actors: spawned.map(actor => actor.inspection()), unplaced: [...unplaced], effectActorReferences: effectActorReferences.map(actor => actor.actorObject),
-      gaps: [supersedingCastMagicStopUnportedGap, skillEffectActorAnimByOwnerUnportedGap, ...gaps] }),
+      gaps: [skillEffectActorAnimByOwnerUnportedGap, ...gaps] }),
   };
 }

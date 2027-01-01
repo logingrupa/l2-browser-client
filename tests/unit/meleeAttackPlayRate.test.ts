@@ -10,6 +10,7 @@ import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterMeleeAttackReferences } from "./support/nativeAnimationFamiliesFixture";
 import { attackRateAr1 } from "../fixtures/attackRateAr1Fixture";
 import { servedMFighterAnimationRates } from "../fixtures/servedAnimationRatesFixture";
+import { currentWaitAnimationUnreadInTest } from "./support/nativeVisualPawnLocomotionFixture";
 
 const meleeWeaponTypes: ReadonlySet<number> = new Set([1, 3]);
 const bowWeaponType = 5;
@@ -17,7 +18,7 @@ const servedFamiliesPackage = packageWithAnimationFamilies(animationFamiliesDocu
 const swordChannelZero = { clip: "AtkWait_1HS_MFighter", replacedSinceAttackEvent: false, isLoadedClip: () => true, attackShotCountOfClip: () => 1 };
 
 function oneHandedSwordMelee(animationRates: NativeAnimationRates | undefined = undefined) {
-  return createMeleeAttackAnimation({ animationRates, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage), appRand: () => 0, weaponType: () => ({ status: "resolved", weaponType: 1 }) });
+  return createMeleeAttackAnimation({ currentWaitAnimation: currentWaitAnimationUnreadInTest, animationRates, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage), appRand: () => 0, weaponType: () => ({ status: "resolved", weaponType: 1 }) });
 }
 
 describe("attack PlayAnim rate and tween (AR-1 q1, q4, q6)", () => {

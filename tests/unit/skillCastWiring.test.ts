@@ -13,7 +13,7 @@ import { powerStrikeRowJoin, servedPowerStrikeRowBundleKey, servedPowerStrikeRow
 import { sandboxCasterContext, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
 
 const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
-const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
+const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] };
 
 function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWiring: (emit: (event: WorldEvent) => void) => void = () => undefined) {
   const listeners: ((event: WorldEvent) => void)[] = [];
@@ -28,17 +28,19 @@ function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWi
   const animation = wireSkillCastAnimation({
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }),
+      loadedMagicTypeOfSkill: () => ({ status: "resolved", magicType: 3 }),
       hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
-    clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext() });
+    clips: { play: () => null, actorClipListing: () => null, previewClock: () => null, releaseChannelZeroToMovementUpdate: () => undefined }, ...sandboxCasterContext() });
   betweenAnimationAndCastWiring(emit);
   const wiring = wireSkillCast({ adapter, casterId: "local-player", animation,
     presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => pendingSkillEffectActorSpawn, effectDispatchPath,
-      effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }),
+      effectsInspection: () => ({ casts: 0, liveActors: 0, supersededCastsAwaitingTheirEnd: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }),
       advance } : null,
-    presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
+    presentationFailure: presentationAvailable ? null : "the effect components could not be prepared", packetKeepsRunningCast: () => false,
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
       loadRowBundle, mixer: { register: () => undefined, release: () => undefined, prepare: () => Promise.resolve(true), decodedDurationSeconds: () => null, startVoice: () => null, stopOwner },
       casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0 },
+    triggerShotActionAttack: () => undefined,
   });
   return { wiring, animation, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner, effectDispatchPath, emit };
 }

@@ -10,6 +10,7 @@ export interface NativeClipPreviewHub extends ActorClipListingSource {
   play(entityId: string, clip: string, request?: ActorClipPlayRequest): PlayRefusalReasonOrNullWhenPlaying;
   previewClock(entityId: string): NativeActorClock | null;
   magicCancel(entityId: string): void;
+  releaseChannelZeroToMovementUpdate(entityId: string): void;
   actorClipPlayer(entityId: string): ActorClipPlayer | undefined;
   register(entityId: string, player: ActorClipPlayer): UnregisterPreviewPlayer;
 }
@@ -22,6 +23,7 @@ export function createNativeClipPreviewHub(): NativeClipPreviewHub {
     previewing: entityId => players.get(entityId)?.previewing ?? null,
     previewClock: entityId => players.get(entityId)?.previewClock ?? null,
     magicCancel: entityId => { players.get(entityId)?.magicCancel(); },
+    releaseChannelZeroToMovementUpdate: entityId => { players.get(entityId)?.releaseChannelZeroToMovementUpdate(); },
     actorClipEntityIds: () => [...players.keys()],
     actorClipListing: entityId => players.get(entityId)?.listing ?? null,
     register(entityId, player) {

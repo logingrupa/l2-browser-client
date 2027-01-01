@@ -11,11 +11,10 @@ import { locateEffectCastingLifeRule, locateEffectCastingLifeSeconds } from "../
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
-import { verifiedLocateEffectMeshOriginZ } from "../../src/effects/skillEffectActorPoses";
 
-import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../../src/scene/world/movement/movementPresenter";
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
-import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const servedIceBoltManifestSha256 = "e6ccf433fb6234b13ba3f365ed6425da8f8bfd5bc812aea7a3ceba4ee98a78cc";
 const servedIceBoltManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedIceBoltManifestSha256}/manifest.json`, "utf8")));
@@ -23,8 +22,9 @@ const castingActorObject = "lineageeffect.el_ice_bolt_ca", shotActorObject = "li
 const verifiedIceBoltShotTimeSeconds = Math.fround(2.84660983);
 const unresolvedImageRouteReason = "effect-primitive-texture-unresolved:unproved-or-different-image-route";
 const verifiedFixtureDrawScale = 1;
-const verifiedMagicCaster: NativePawnSkeletalOwner = { meshIdentity: "Magic.MMagic_m000_f", drawScale: verifiedFixtureDrawScale };
-const fighterCaster: NativePawnSkeletalOwner = { meshIdentity: "Fighter.MFighter_m000_f", drawScale: verifiedFixtureDrawScale };
+const verifiedMagicOriginZ = 25.299999237060547;
+const verifiedMagicCaster: NativePawnSkeletalOwner = { meshIdentity: "Magic.MMagic_m000_f", drawScale: verifiedFixtureDrawScale, originZ: verifiedMagicOriginZ };
+const fighterCaster: NativePawnSkeletalOwner = { meshIdentity: "Fighter.MFighter_m000_f", drawScale: verifiedFixtureDrawScale, originZ: null };
 const reaFacingAwayCasterYawUnits = 49152;
 const casterYawAfterTurnUnits = 16383;
 const reaFacingAwaySpawnRotation = { pitch: 0, yaw: 16383, roll: 0 };
@@ -48,7 +48,7 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundles.manifest = null; });
 
-const iceBoltCast: SkillCastEvent = { type: "skill-cast", casterId: "local-player", skillId: 1184, level: 1, hitTimeMilliseconds: 3100, targetId: "native-musveren" };
+const iceBoltCast: SkillCastEvent = { type: "skill-cast", casterId: "local-player", skillId: 1184, level: 1, hitTimeMilliseconds: 3100, magicSkillUseFirstShortList: [], targetId: "native-musveren" };
 const selfTargetedIceBoltCast: SkillCastEvent = { ...iceBoltCast, targetId: "local-player" };
 const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: verifiedIceBoltShotTimeSeconds, magicType: servedIceBoltMagicType };
 
@@ -70,11 +70,11 @@ function presentedIceBolt(casterSkeletalOwner: NativePawnSkeletalOwner) {
     ["local-player", { location: reaCasterLocation, collisionRadiusUnits: 9, yawUnits: reaFacingAwayCasterYawUnits }],
     ["native-musveren", { location: reaTargetLocation, collisionRadiusUnits: 18, yawUnits: 0 }],
   ]);
-  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: new AbortController().signal,
+  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: new AbortController().signal, packetKeepsRunningCast: () => false,
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:1184:level:1:skill-root", manifestSha256: servedIceBoltManifestSha256,
       manifest: `/l2/effects/${servedIceBoltManifestSha256}/manifest.json` }]),
     dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, rightHandBone: () => null,
-      pawnSkeletalOwner: entityId => entityId === "local-player" ? casterSkeletalOwner : { meshIdentity: null, drawScale: null } } });
+      pawnSkeletalOwner: entityId => entityId === "local-player" ? casterSkeletalOwner : { meshIdentity: null, drawScale: null, originZ: null } } });
   releases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition, event: SkillCastEvent = iceBoltCast) => presentation.observeStage({ event, transition });
   const lastCast = () => presentation.effectsInspection().lastCast!;
@@ -109,7 +109,7 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     expect(casting).toMatchObject({ stage: "init", status: "playing", spawnLocation: [100, 200, 300], spawnRotation: reaFacingAwaySpawnRotation,
       attachBone: null, lifeSpan: null, failure: null,
       adjustLife: { status: "adjusted", lifeSeconds: Math.fround(verifiedIceBoltShotTimeSeconds + locateEffectCastingLifeRule.shotTimeOffsetSeconds) } });
-    expect(casting.gaps).toEqual(expect.arrayContaining([locateEffectTrailFollowUnportedGap, locateEffectCastingEffectScaleUnresolvedGap,
+    expect(casting.gaps).toEqual(expect.arrayContaining([locateEffectCastingEffectScaleUnresolvedGap,
       locateEffectSizeScaleRadiusUnresolvedGap, locateEffectOriginZUnresolvedGap(fighterCaster.meshIdentity)]));
     expect(actorOf(shotActorObject)).toBeUndefined();
     expect(lastCast().effectActorReferences).toEqual([castingActorObject]);
@@ -132,7 +132,7 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     expect(pendingOne.lastCast().effectActorReferences).toEqual([castingActorObject, shotActorObject]);
     const shot = pendingOne.actorOf(shotActorObject)!;
     expect(shot).toMatchObject({ stage: "shot", spawnLocation: [100, 240, 300], spawnRotation: reaFacingAwaySpawnRotation, adjustLife: { status: "not-applicable" } });
-    expect(shot.gaps).toEqual(expect.arrayContaining([locateEffectTrailFollowUnportedGap, locateEffectShotPendingGateUnverifiedGap,
+    expect(shot.gaps).toEqual(expect.arrayContaining([locateEffectShotPendingGateUnverifiedGap,
       skillEffectShotAssociatedTargetsUnportedGap]));
     expect(shot.gaps).not.toContain(locateEffectCastingEffectScaleUnresolvedGap);
     const pendingTwo = presentedIceBolt(fighterCaster);
@@ -143,12 +143,12 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     expect(pendingTwo.lastCast().effectActorReferences).toEqual([]);
   });
 
-  it("drops el_ice_bolt_ca 25.3 units below the caster on the verified MMagic_m000_f fixture and names no Origin.Z gap", async () => {
+  it("drops el_ice_bolt_ca 25.3 units below the caster from the served MMagic_m000_f Origin.Z and names no unresolved Origin.Z gap", async () => {
     const { presentation, stage, actorOf } = presentedIceBolt(verifiedMagicCaster);
     await presentation.present(iceBoltCast);
     stage(initTransition);
     const casting = actorOf(castingActorObject)!;
-    expect(casting.spawnLocation).toEqual([100, 200, Math.fround(300 - verifiedLocateEffectMeshOriginZ[0]!.originZ)]);
+    expect(casting.spawnLocation).toEqual([100, 200, Math.fround(300 - verifiedMagicOriginZ)]);
     expect(casting.gaps).not.toContain(locateEffectOriginZUnresolvedGap(verifiedMagicCaster.meshIdentity));
     expect(casting.gaps).not.toContain(locateEffectOwnerDrawScaleUnresolvedGap);
   });

@@ -15,6 +15,7 @@ import {
 import { nativeActorClockOf } from "./support/nativeActorClockFixture";
 import { attackClip, baseEntity, combatScene, fighterAttackEvents, fighterBundle, oneShotNotifiesFiredInOneUpdate } from "./support/spawnedActorCombatScene";
 import { everyRateRowAbsentAnimationRates, syntheticNpcFamilyClips } from "./support/syntheticNpcAnimationFamilies";
+import { currentWaitAnimationUnreadInTest } from "./support/nativeVisualPawnLocomotionFixture";
 
 const weaponTypeSlots = 8;
 const servedAttackSpeedRate = npcAttacksRw5.attackSpeedRate;
@@ -37,7 +38,7 @@ function npcRatesWithOneRow(array: "Atk01AnimRate", weaponType: number, text: st
 }
 
 function servedMelee(families: NativeAnimationFamilyClips, weaponType: number, appRand: () => number, animationRates: NativeAnimationRates): MeleeAttackAnimation {
-  const melee = createMeleeAttackAnimation({ families: () => families, weaponType: () => ({ status: "resolved", weaponType }), appRand, animationRates });
+  const melee = createMeleeAttackAnimation({ currentWaitAnimation: currentWaitAnimationUnreadInTest, families: () => families, weaponType: () => ({ status: "resolved", weaponType }), appRand, animationRates });
   melee.setServedAttackSpeedRate(servedAttackSpeedRate);
   return melee;
 }

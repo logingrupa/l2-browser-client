@@ -44,6 +44,7 @@ import { createNpcgrpNpcSpeedOfNpc } from "../assets/native/npcgrpNpcSpeed";
 import { readCastSkillIndex } from "../effects/castSkillIndex";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
 import { wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
+import { packetKeepsRunningCast } from "../animation/skillCastPacketNativeActionStop";
 import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
@@ -56,7 +57,7 @@ import { wireWorldEnvironment } from "./worldEnvironmentWiring";
 import { installTransparentRenderingOrder } from "./transparentRenderingOrder";
 import { sandboxNpcAppearances } from "./sandboxNpcAppearances";
 import { spawnSandboxTargetFromCatalog } from "./sandboxTargetNpc";
-import type { WorldEntity } from "../world/worldTypes";
+import type { WorldEntity, WorldEvent } from "../world/worldTypes";
 import type { WorldPosition } from "../world/sourceFrame";
 import { createCollisionWorldNavigation } from "./collisionWorldNavigation";
 import { attachDisplayGammaPostProcess, displayGammaAttachedByQuery } from "../materials/ue2/babylon/displayGammaPostProcess";
@@ -188,7 +189,9 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     let registry: EntityRegistry;
     const skillCastAnimation = wireSkillCastAnimation({ casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
       casterEquipment: () => registry.entity(localPlayerId)?.equipment, casterTurn: movement.skillCastTurn(localPlayerId),
-      casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear, casterEquipmentApply: localPlayerAnimation.equipmentApply });
+      casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear, casterEquipmentApply: localPlayerAnimation.equipmentApply,
+      casterMeleeAttack: localPlayerAnimation.meleeAttack, casterStopMove: () => movement.stopMove(localPlayerId),
+      casterDead: () => localPlayerAnimation.locomotion.isDead() });
     boundaryReleases.push(() => skillCastAnimation.release());
     boundaryReleases.push(localPlayerAnimation.followServerInputs(adapter, adapter.initialSpawnEvents(), () => movement.stopMove(localPlayerId),
       skillCastAnimation));
@@ -235,16 +238,20 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     validateLifetime();
     registry.update(0);
     const localPlayerSkeletalOwner = readNativePlayerSkeletalOwner(playerProfile, fighter);
+    const localPacketKeepsRunningCast = (event: Extract<WorldEvent, { readonly type: "skill-cast" }>) => packetKeepsRunningCast(event,
+      skillCastTables.loadedMagicTypeOfSkill, event.casterId === localPlayerId && localPlayerAnimation.locomotion.isDead());
     const effects = await createNativeSliceEffects({ scene, registry, catalogIndex, castSkillIndex,
       casterRightHandBone: rightHandBoneAnchor.binding ? { entityId: localPlayerId, boneName: rightHandBoneAnchor.binding.boneName } : null,
       pawnCylinder: entityId => movement.sourceCylinder(entityId),
       pawnSkeletalOwner: entityId => entityId === localPlayerId ? localPlayerSkeletalOwner : unboundNativePawnSkeletalOwner,
+      packetKeepsRunningCast: localPacketKeepsRunningCast,
       specialAttackClip: specialAttackPreview.clip, signal, validateLifetime, addRelease });
     const { skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, animation: skillCastAnimation, presentation: skillCast,
-      presentationFailure: effects.skillCastFailure,
+      presentationFailure: effects.skillCastFailure, packetKeepsRunningCast: localPacketKeepsRunningCast,
       sound: { ...servedSkillSoundRows(catalogIndex, signal), mixer: audio, casterLocation: localPawn.location, casterMeshClass: rightHandBoneAnchor.sourceClass,
-        listener: localPawnListener, nowSeconds: () => performance.now() / 1000 } });
+        listener: localPawnListener, nowSeconds: () => performance.now() / 1000 },
+      triggerShotActionAttack: cast => spawnedActorSounds.triggerShotActionAttack(cast) });
     boundaryReleases.push(() => skillCasts.release());
     const materialOverrides = createNativeMaterialOverrides(scene, settings.materialOverrideEnabled ? {
       entityId: settings.materialEntityId ?? "local-player",

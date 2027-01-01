@@ -1,5 +1,5 @@
 import type { NativeActorClock, NativeActorFiredNotify } from "../../../src/assets/native/nativeActorChannelZero";
-import { nativeClipStartOf, nativeUpdateAnimationClipOf, type NativeClipStart } from "../../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartOf, nativeUpdateAnimationClipOf, type NativeClipStart } from "../../../src/assets/package/nativeClipStart";
 import { runUpdateAnimationRounds, type NativeClipNotify } from "../../../src/assets/package/nativeUpdateAnimationRounds";
 
 let lastUpdateSerial = 0;

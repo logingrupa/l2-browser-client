@@ -110,7 +110,8 @@ describe("the port's clip-end tick on the WT_HAND family, replaying the RW-18 sw
     locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage),
       weaponType: handWeaponType, runStart: () => npcRunsFromFirstTick });
     meleeAttack = createMeleeAttackAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesWithMeleeAttacksPackage),
-      weaponType: handWeaponType, appRand: () => 0 });
+      weaponType: handWeaponType, appRand: () => 0,
+      currentWaitAnimation: () => locomotion.currentWaitAnimation() });
     const fixture = await nativeVisualFixture({ additionalClipNames: servedClips });
     const asset = withAttackShot ? { ...fixture, manifest: { ...fixture.manifest, animationEvents: [attackShotRecord] } } : fixture;
     visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, meleeAttack) }]]),

@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { wireSkillCastAnimation, type SkillCastAnimationWiring } from "../../src/animation/skillCastAnimationWiring";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
-import type { NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import type { NativeClipTiming } from "../../src/assets/package/nativeClipStart";
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
@@ -31,7 +31,7 @@ const lastKeyClipTiming = { durationSeconds: 28 / 15, frameCount: 28 };
 const lastKeyNormalizedTime = Math.fround(27 / 28);
 const lastKeyAttackShot = { ...fixtureAttackShot, normalizedTime: lastKeyNormalizedTime, sourceFrames: lastKeyClipTiming.frameCount, sourceRate: 15,
   timeSeconds: lastKeyNormalizedTime * lastKeyClipTiming.durationSeconds };
-const untargetedFixtureCast = { type: "skill-cast", casterId: initial.id, skillId: 3, level: 1, hitTimeMilliseconds: 1200 } as const satisfies WorldEvent;
+const untargetedFixtureCast = { type: "skill-cast", casterId: initial.id, skillId: 3, level: 1, hitTimeMilliseconds: 1200, magicSkillUseFirstShortList: [] } as const satisfies WorldEvent;
 const fixtureCast = { ...untargetedFixtureCast, targetId: "fixture-target" } as const satisfies WorldEvent;
 const fixtureFamilyReference = (key: string, clip: string) => ({ key, reference: clip, status: "exact", matchingExportedClips: [{ name: clip }] });
 const fixtureFamilyReferences = [
@@ -39,7 +39,7 @@ const fixtureFamilyReferences = [
   fixtureFamilyReference("CastMidAnimName[1]", nativeVisualClips.run), fixtureFamilyReference("CastEndAnimName[1]", nativeVisualClips.death),
   fixtureFamilyReference("MagicThrowAnimName[1]", nativeVisualClips.attack), fixtureFamilyReference("RunAnimName[1]", nativeVisualClips.run),
 ];
-const fixtureSlicedCast = { ...fixtureCast, skillId: 1184, hitTimeMilliseconds: 4000 } as const satisfies WorldEvent;
+const fixtureSlicedCast = { ...fixtureCast, skillId: 1184, hitTimeMilliseconds: 4000, magicSkillUseFirstShortList: [] } as const satisfies WorldEvent;
 const frameSeconds = 1 / 30;
 
 async function settle() {
@@ -70,6 +70,7 @@ describe("skill cast stages driven by a native character", () => {
     const casterWiring = wireSkillCastAnimation({ casterId: initial.id,
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
+        loadedMagicTypeOfSkill: () => ({ status: "resolved", magicType }),
         hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) }, clips: hub, ...sandboxCasterContext() });
     wiringToRelease = casterWiring;
     casterWiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);

@@ -70,14 +70,15 @@ describe("server boundary invariants", () => {
       .map(sourceImport => sourceImport.typeOnly)).toEqual([true, false]);
   });
 
-  it("carries only the cast identity and the server hit time on a skill-cast event, no client-computed outcome", () => {
-    expectTypeOf<keyof SkillCastEvent>().toEqualTypeOf<"type" | "casterId" | "skillId" | "level" | "hitTimeMilliseconds" | "targetId">();
+  it("carries only the cast identity, the server hit time and the MagicSkillUse first short list as served on a skill-cast event, no client-computed outcome", () => {
+    expectTypeOf<keyof SkillCastEvent>().toEqualTypeOf<"type" | "casterId" | "skillId" | "level" | "hitTimeMilliseconds" | "magicSkillUseFirstShortList" | "targetId">();
     expectTypeOf<SkillCastEvent>().toEqualTypeOf<{
       readonly type: "skill-cast";
       readonly casterId: string;
       readonly skillId: number;
       readonly level: number;
       readonly hitTimeMilliseconds: number;
+      readonly magicSkillUseFirstShortList: readonly number[];
       readonly targetId?: string;
     }>();
   });

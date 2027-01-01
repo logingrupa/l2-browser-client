@@ -7,10 +7,12 @@ type CastCommand = Parameters<NativeSlice["dispatch"]>[0];
 
 export type CastFrameMoment =
   | { readonly kind: "cast-seconds"; readonly castSeconds: number; readonly drawnActorObject: string | null }
-  | { readonly kind: "shot"; readonly drawnActorObject: string };
+  | { readonly kind: "shot"; readonly drawnActorObject: string }
+  | { readonly kind: "cast-seconds-after-shot"; readonly castSecondsAfterShot: number; readonly drawnActorObject: string };
 
 export interface CastSliceStart {
   readonly slice: number;
+  readonly clip: string;
   readonly atSeconds: number;
 }
 
@@ -25,6 +27,7 @@ export interface CapturedCastFrame {
   readonly shotTransitionCastSeconds: number | null;
   readonly shotPastNotifyCastSeconds: number | null;
   readonly sliceStarts: readonly CastSliceStart[];
+  readonly castTickEndSeconds: readonly number[];
   readonly framesHeldBeforeDrawn: number | null;
   readonly heldEffectActors: readonly HeldSkillEffectActor[];
   readonly effectActors: readonly EffectActorFrame[];
@@ -58,12 +61,15 @@ async function captureFramesInPage(request: CastFrameCaptureRequest): Promise<Ca
       reader.readAsDataURL(blob);
     });
   };
+  const castTickEndSeconds: number[] = [];
+  const recordCastTickEnd = (castSeconds: number) => { if (castTickEndSeconds.at(-1) !== castSeconds) castTickEndSeconds.push(castSeconds); };
   const describeFrame = async (frameCopy: OffscreenCanvas, held: HeldCastFrame<OffscreenCanvas> | null): Promise<CapturedCastFrame> => {
+    if (held !== null) recordCastTickEnd(held.castSeconds);
     const snapshot = nativeSlice.snapshot(), schedule = snapshot.skillCast?.animation.schedule, effects = snapshot.skillCast?.effects;
     const shot = schedule?.status === "scheduled" ? schedule.transitions.find(transition => transition.kind === "shot") : undefined;
     const shotPastNotifyCastSeconds = schedule?.status === "scheduled" && shot?.kind === "shot" ? (shot.clipSeconds - shot.notifyClipSeconds) / schedule.playRate : null;
     const sliceStarts = schedule?.status === "scheduled"
-      ? schedule.transitions.flatMap(transition => transition.kind === "slice" ? [{ slice: transition.slice, atSeconds: transition.atSeconds }] : []) : [];
+      ? schedule.transitions.flatMap(transition => transition.kind === "slice" ? [{ slice: transition.slice, clip: transition.clip, atSeconds: transition.atSeconds }] : []) : [];
     const playingActors = (effects && "lastCast" in effects ? effects.lastCast?.actors ?? [] : []).filter(actor => actor.status === "playing");
     const actorObjects = [...new Set(playingActors.map(actor => actor.actorObject))];
     const variants = actorObjects.length === 0 ? [] : await captureFrameVariants([{ kind: "as-drawn" },
@@ -73,7 +79,7 @@ async function captureFramesInPage(request: CastFrameCaptureRequest): Promise<Ca
         .map(actor => worldPositionScreenPoint(actor.location[0], actor.location[1], actor.location[2])),
       pixelsDrawnByActor: variants[index + 1]!.pixelsDifferingFromFirst }));
     return { castSeconds: held?.castSeconds ?? null, shotTransitionCastSeconds: shot?.atSeconds ?? null, shotPastNotifyCastSeconds, sliceStarts,
-      framesHeldBeforeDrawn: held?.framesHeldBeforeDrawn ?? null,
+      castTickEndSeconds: [...castTickEndSeconds], framesHeldBeforeDrawn: held?.framesHeldBeforeDrawn ?? null,
       heldEffectActors: held?.effectActors ?? [], effectActors,
       camera: snapshot.camera ? { target: snapshot.camera.target, alpha: snapshot.camera.alpha, beta: snapshot.camera.beta, radius: snapshot.camera.radius } : null,
       canvasSize: { width: frameCopy.width, height: frameCopy.height }, pngDataUrl: await encodePng(frameCopy) };
@@ -101,16 +107,41 @@ async function captureFramesInPage(request: CastFrameCaptureRequest): Promise<Ca
   });
   await runWarmUpCastToItsEnd();
   const cast = (nativeSlice.snapshot().skillCast?.animation.played ?? 0) + 1, frames: CapturedCastFrame[] = [];
+  let recordingCastTickEnds = true, castClock: { readonly castSeconds: number } | null = null;
+  const recordCastTickEndEachFrame = () => {
+    if (!recordingCastTickEnds) return;
+    if (castClock === null) {
+      const animation = nativeSlice.snapshot().skillCast?.animation;
+      if (animation?.played === cast && animation.schedule?.status === "scheduled") castClock = animation.schedule;
+    }
+    if (castClock !== null) recordCastTickEnd(castClock.castSeconds);
+    requestAnimationFrame(recordCastTickEndEachFrame);
+  };
+  let castDispatched = false;
+  const holdAndDispatchOnce = (held: ReturnType<typeof holdCastClock>) => {
+    if (!castDispatched) { castDispatched = true; nativeSlice.dispatch(castCommand); requestAnimationFrame(recordCastTickEndEachFrame); }
+    return held;
+  };
+  const shotTransitionCastSeconds = () => {
+    const schedule = nativeSlice.snapshot().skillCast?.animation.schedule;
+    const shot = schedule?.status === "scheduled" ? schedule.transitions.find(transition => transition.kind === "shot") : undefined;
+    if (shot === undefined) throw new Error(`Cast ${cast} held at its shot has no shot transition.`);
+    return shot.atSeconds;
+  };
+  const stopOf = async (moment: CastFrameMoment) => {
+    if (moment.kind === "shot") return { cast, kind: "shot" } as const;
+    if (moment.kind === "cast-seconds") return { cast, kind: "cast-seconds", castSeconds: moment.castSeconds } as const;
+    await holdAndDispatchOnce(holdCastClock({ drawnActorObject: null, stop: { cast, kind: "shot" } }));
+    return { cast, kind: "cast-seconds", castSeconds: shotTransitionCastSeconds() + moment.castSecondsAfterShot } as const;
+  };
   try {
-    for (const [index, moment] of moments.entries()) {
-      const heldFrame = holdCastClock({ drawnActorObject: moment.drawnActorObject,
-        stop: moment.kind === "shot" ? { cast, kind: "shot" } : { cast, kind: "cast-seconds", castSeconds: moment.castSeconds } });
-      if (index === 0) nativeSlice.dispatch(castCommand);
-      const held = await heldFrame;
+    for (const moment of moments) {
+      const stop = await stopOf(moment);
+      const held = await holdAndDispatchOnce(holdCastClock({ drawnActorObject: moment.drawnActorObject, stop }));
       frames.push(await describeFrame(held.frameCopy, held));
     }
     return frames;
-  } finally { releaseCastClock(); }
+  } finally { recordingCastTickEnds = false; releaseCastClock(); }
 }
 
 export async function captureNoCastFrame(page: Page): Promise<CapturedCastFrame> {

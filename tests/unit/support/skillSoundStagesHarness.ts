@@ -14,7 +14,7 @@ import { powerStrikeRowJoin, servedPowerStrikeRowBundle, servedPowerStrikeRowEnt
 import { servedAttackShot167Record, servedPowerStrikeMagicType } from "./servedSpecialAttackClipFixture";
 
 export const localPlayerId = "local-player";
-export const untargetedPowerStrikeCast: SkillCastEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
+export const untargetedPowerStrikeCast: SkillCastEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] };
 export const powerStrikeCast: SkillCastEvent = { ...untargetedPowerStrikeCast, targetId: "native-musveren" };
 export const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: Math.fround(1.08), magicType: servedPowerStrikeMagicType };
 export const shotTransition: Extract<SkillCastStageTransition, { kind: "shot" }> = { kind: "shot", atSeconds: 1.08,
@@ -72,7 +72,7 @@ export function wireSounds(patch: Partial<SkillSoundStagesContext> = {}) {
   const loadRowBundle = vi.fn((_entityCatalogKey: string) => Promise.resolve<SpawnedActorSoundsOutcome>({ bundle: servedPowerStrikeRowBundle(), reason: null }));
   const sounds = wireSkillSoundStages({
     adapter: { subscribe: listener => { castListeners.push(listener); return () => { castListeners.splice(castListeners.indexOf(listener), 1); }; } },
-    casterId: localPlayerId,
+    casterId: localPlayerId, packetKeepsRunningCast: () => false,
     stageTransitions: { subscribeStages: listener => { stageListeners.push(listener); return () => { stageListeners.splice(stageListeners.indexOf(listener), 1); }; } },
     rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
     loadRowBundle, mixer, casterLocation: () => state.caster, initEffectActorFollower: () => () => state.initEffectActor,

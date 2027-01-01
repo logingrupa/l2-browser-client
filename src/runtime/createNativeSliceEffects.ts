@@ -3,13 +3,13 @@ import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
 import type { CastSkillIndexRead } from "../effects/castSkillIndex";
-import { createSkillCastPresentation, type SkillCastPresentation } from "../effects/skillCastPresentation";
+import { createSkillCastPresentation, type SkillCastPresentation, type SkillCastPresentationContext } from "../effects/skillCastPresentation";
 import type { SkillDispatchEffectSources } from "../effects/skillDispatchEffectCast";
 import { loadNativeEffectComponents } from "../effects/nativeEffectComponents";
 import { createNativeEffectComponentPreview, type NativeEffectComponentPreview } from "../effects/nativeEffectComponentPreview";
 import { createNativeEffectInitPreview, type NativeEffectInitPreview } from "../effects/nativeEffectInitPreview";
 import { failureText } from "./settledTasks";
-import type { MovementSourceCylinder } from "./worldMovementWiring";
+import type { MovementSourceCylinder } from "../scene/world/movement/movementPresenter";
 
 export interface NativeSliceEffects {
   effectComponents: NativeEffectComponentPreview | null;
@@ -27,6 +27,7 @@ export interface NativeSliceEffectInputs {
   casterRightHandBone: CasterRightHandBoneBinding | null;
   pawnCylinder: (entityId: string) => MovementSourceCylinder | null;
   pawnSkeletalOwner: (entityId: string) => NativePawnSkeletalOwner;
+  packetKeepsRunningCast: SkillCastPresentationContext["packetKeepsRunningCast"];
   specialAttackClip: string | null;
   signal: AbortSignal;
   validateLifetime: () => void;
@@ -52,10 +53,10 @@ export function registryRightHandBone(registry: Pick<EntityRegistry, "attachment
 const localPlayerAlive = (registry: EntityRegistry) => () => (registry.localPlayer?.health ?? 0) > 0;
 
 function createRegistrySkillCastPresentation(inputs: NativeSliceEffectInputs): Pick<NativeSliceEffects, "skillCast" | "skillCastFailure"> {
-  const { scene, registry, catalogIndex, castSkillIndex, signal, casterRightHandBone, pawnCylinder, pawnSkeletalOwner } = inputs;
+  const { scene, registry, catalogIndex, castSkillIndex, signal, casterRightHandBone, pawnCylinder, pawnSkeletalOwner, packetKeepsRunningCast } = inputs;
   if (castSkillIndex.status === "refused") return { skillCast: null, skillCastFailure: castSkillIndex.reason };
   try {
-    const skillCast = createSkillCastPresentation({ scene, catalogIndex, castSkillIndex: castSkillIndex.index, signal,
+    const skillCast = createSkillCastPresentation({ scene, catalogIndex, castSkillIndex: castSkillIndex.index, signal, packetKeepsRunningCast,
       dispatch: { pawnCylinder, pawnSkeletalOwner, rightHandBone: registryRightHandBone(registry, casterRightHandBone) } });
     inputs.addRelease(() => skillCast.dispose());
     return { skillCast, skillCastFailure: null };

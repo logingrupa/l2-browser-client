@@ -13,7 +13,9 @@ export function recordedCasterTurn(): { readonly calls: string[]; readonly caste
   return { calls, casterTurn: { start: targetEntityId => { calls.push(`start:${targetEntityId}`); }, end: () => { calls.push("end"); } } };
 }
 
-export function sandboxCasterContext(): Pick<SkillCastAnimationContext, "casterTurn" | "casterLastSliceOverride" | "casterEquipmentApply"> {
+export function sandboxCasterContext(): Pick<SkillCastAnimationContext, "casterTurn" | "casterLastSliceOverride" | "casterEquipmentApply"
+  | "casterMeleeAttack" | "casterStopMove" | "casterDead"> {
   return { casterTurn: recordedCasterTurn().casterTurn, casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear,
-    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn") };
+    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn"), casterMeleeAttack: { stopNativeAction: () => undefined },
+    casterStopMove: () => undefined, casterDead: () => false };
 }

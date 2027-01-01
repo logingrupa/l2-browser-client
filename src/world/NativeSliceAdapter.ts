@@ -1,6 +1,6 @@
 import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
-import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip, isCastableSkillCommand,
+import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip, isCastableSkillCommand, magicSkillUseFirstShortListRejectionReason,
   isLineageIdentifier, isLocalPlayerAttack, isSettableAnimationState, lifeStateEvent, reportedPositionRejectionReason, resolveAttackParticipants,
   setAnimationNotIdleOrRunReason, skillCastCanceledEvent, skillCastEvent, unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
 import { createOrderedWorldEventEmission } from "./orderedWorldEventEmission";
@@ -231,6 +231,8 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   }
   private castSkill(command: CastSkillCommand): void {
     if (!isCastableSkillCommand(command)) return;
+    const listRejection = magicSkillUseFirstShortListRejectionReason(command.magicSkillUseFirstShortList);
+    if (listRejection !== null) { this.orderedEvents.reserveSlot()(commandRejectedEvent(command.type, listRejection)); return; }
     const entitiesAtDispatch = new Map(this.entities), deadEntityIdsAtDispatch = new Set(this.deadEntityIds);
     const emitCastOutcome = this.orderedEvents.reserveSlot();
     void this.skillHitTime(command.skillId, command.level).then(hitTime => emitCastOutcome(hitTime.status === "unresolved"

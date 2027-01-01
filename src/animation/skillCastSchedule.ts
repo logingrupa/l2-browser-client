@@ -21,7 +21,7 @@ export const skillCastScheduleGaps = [
 const untargetedCastMagicType = 11;
 const fixedRateMagicType = 13;
 const fixedPlayRate = 1;
-const castStyleWithoutMagicInfo = 0;
+export const castStyleWithoutMagicInfo = 0;
 const shortestAcceleratedWindowSeconds = 0.0001;
 const slicesThatShortenTheFirstDue = 2;
 

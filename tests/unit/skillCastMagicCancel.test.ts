@@ -79,7 +79,7 @@ async function settle() {
 }
 
 function castEventOf(cancelCase: Rw6CancelCase): WorldEvent {
-  return { type: "skill-cast", casterId, skillId: cancelCase.skillId, level: 1, hitTimeMilliseconds: cancelCase.hitMilliseconds, targetId: rw6Gremlin };
+  return { type: "skill-cast", casterId, skillId: cancelCase.skillId, level: 1, hitTimeMilliseconds: cancelCase.hitMilliseconds, magicSkillUseFirstShortList: [], targetId: rw6Gremlin };
 }
 
 function waitRequestOfCaseRow([clip, rate, tweenSeconds]: readonly [string, number, number, number, string]): PawnChannelRequest {
@@ -110,11 +110,13 @@ function wireSwordCaster(cast: SwordCast) {
   const { calls: turnCalls, casterTurn } = recordedCasterTurn();
   const wiring = wireSkillCastAnimation({ casterId, casterPackage: swordCasterPackage, casterEquipment: () => rw6SwordEquipment,
     tables: { animationTokenOfSkill: cast.animationToken ?? (() => Promise.resolve({ status: "resolved", token: cast.token })),
-      magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: cast.magicType }), hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
+      magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: cast.magicType }),
+      loadedMagicTypeOfSkill: () => ({ status: "resolved", magicType: cast.magicType }), hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
       handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
-    clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => casterClip?.clock ?? null },
+    clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => casterClip?.clock ?? null, releaseChannelZeroToMovementUpdate: () => undefined },
     casterTurn, casterLastSliceOverride: cast.lastSliceOverride ?? localPlayerLastSliceOverrideFlagClear,
-    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn") });
+    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn"), casterMeleeAttack: { stopNativeAction: () => undefined },
+    casterStopMove: () => undefined, casterDead: () => false });
   wiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);
   wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   wiring.subscribeStages(notice => { notices.push(notice); });

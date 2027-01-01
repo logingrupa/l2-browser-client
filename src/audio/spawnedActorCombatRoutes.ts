@@ -1,4 +1,5 @@
 import type { AttackNotify } from "../assets/native/nativeClipNotifies";
+import { triggerShotActionAttackSource } from "./triggerShotActionAttack";
 import { reviewedPowerStrikeSkill, type SkillEffectComponentIdentity } from "../effects/castSkillIndex";
 import type { WorldEntity } from "../world/worldTypes";
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSelection, NativeCombatSoundSet } from "./loadNativeCombatAudio";
@@ -74,10 +75,8 @@ const skillEffectShotUpstreamGatesGap: CombatNamedRoute = { name: "skill-effect-
   detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "
     + "(verified-ca2 Refuted), so skill effect shots play no hit sound here; the Power Strike 3:1 case is verified silent (SS-1 q3)." };
 
-const agentTriggerShotActionAttackGap: CombatNamedRoute = { name: "agent-trigger-shot-action-attack-unported",
-  detail: "SS-1 q3 (q3.json 7183f91d, Engine.dll 4dd2f63c 0x104ed5b0): an Agent skill's TriggerShot runs "
-    + "Action_Attack(primary,1,0,0,1,0,0,1) once after its shot-action loop, a critical then target damage sound route; it waits on the [EtcSound] bundles of branch 5 "
-    + "and plays nothing here." };
+export const agentTriggerShotActionAttackRoute: CombatNamedRoute = { name: "agent-trigger-shot-action-attack-on-first-short-zero",
+  detail: triggerShotActionAttackSource };
 
 const nonTargetedSkillCastPendingAttackDropGap: CombatNamedRoute = { name: "non-targeted-skill-cast-pending-attack-drop-untraced",
   detail: `A skill cast without a target drops the caster's pending attack as a port rule, not a native trace: ${skillAttackDropSource} traces only the `
@@ -93,7 +92,6 @@ export const spawnedActorCombatNamedGaps: readonly CombatNamedRoute[] = [
   skillEffectShotUpstreamGatesGap,
   { name: "process-hit-wall-defense-not-ported", detail: "processHitWall 0x104e2e30 also calls GetDefenseItemSound (0x104e31a4), routing on instigator+0x634 with no random (verified-ca2 Corrected); "
     + "projectile hits play no defense sound here." },
-  agentTriggerShotActionAttackGap,
   nonTargetedSkillCastPendingAttackDropGap,
   { name: "attack-miss-live-capture-pending", detail: "The miss rule is the static SS-1 q4 answer (q4.json 5d89523c); a live miss breakpoint capture is pending." },
 ];
@@ -102,7 +100,7 @@ export function skillCastDroppedAttackRoute(cast: SkillEffectComponentIdentity &
   const targeted = cast.targetId !== undefined;
   const powerStrikeShot = cast.skillId === reviewedPowerStrikeSkill.skillId && cast.level === reviewedPowerStrikeSkill.level;
   const dropRoute = targeted ? targetedSkillCastStopsPendingAttackRoute : nonTargetedSkillCastPendingAttackDropGap;
-  const shotRoute = powerStrikeShot ? skillShotHitSoundRoute.name : `${skillEffectShotUpstreamGatesGap.name} or ${agentTriggerShotActionAttackGap.name}`;
+  const shotRoute = powerStrikeShot ? skillShotHitSoundRoute.name : `${skillEffectShotUpstreamGatesGap.name} or ${agentTriggerShotActionAttackRoute.name}`;
   return { verifiedSilent: targeted && powerStrikeShot, detail: `${dropRoute.name}: ${shotRoute}` };
 }
 

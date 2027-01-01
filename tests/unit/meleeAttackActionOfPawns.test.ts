@@ -13,6 +13,7 @@ import {
   actorBundle, attackClip, baseEntity, fighterAttackEvents, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers, oneShotNotifiesFiredInOneUpdate,
 } from "./support/spawnedActorCombatScene";
 import { everyRateRowAbsentAnimationRates, syntheticNpcFamilyClips } from "./support/syntheticNpcAnimationFamilies";
+import { currentWaitAnimationUnreadInTest } from "./support/nativeVisualPawnLocomotionFixture";
 
 const localPlayerId = "local-player";
 const bareHandWeaponType = 0;
@@ -34,7 +35,7 @@ describe("melee attack action reader of the local player and the spawned pawns",
     const gremlin: WorldEntity = baseEntity("npc-20001-1", { kind: "monster", npcId: 20001, animation: "attack", animationSequence: 1 });
     adapter.spawn(gremlin);
     await settleWeaponTypeReads();
-    const localPlayerMeleeAttack = createMeleeAttackAnimation({ families: () => swordFamilies, appRand: () => 0, animationRates: everyRateRowAbsentAnimationRates,
+    const localPlayerMeleeAttack = createMeleeAttackAnimation({ currentWaitAnimation: currentWaitAnimationUnreadInTest, families: () => swordFamilies, appRand: () => 0, animationRates: everyRateRowAbsentAnimationRates,
       weaponType: () => ({ status: "resolved", weaponType: bareHandWeaponType }) });
     const gremlinMeleeAttack = spawnedPawnLocomotion.locomotionOfPawn(gremlin.id, () => swordFamilies, everyRateRowAbsentAnimationRates).meleeAttack;
     const meleeAttackActionOf = meleeAttackActionOfPawns({ localPlayerId, localPlayerMeleeAttack, spawnedPawnLocomotion });

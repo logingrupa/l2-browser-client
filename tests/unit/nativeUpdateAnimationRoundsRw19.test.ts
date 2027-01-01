@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { runUpdateAnimationRounds, type NativeClipNotify, type UpdateAnimationChannel } from "../../src/assets/package/nativeUpdateAnimationRounds";
-import { nativeChannelRate, nativeLastPosition, tweenZeroStartPosition } from "../../src/assets/package/nativeClipPlayback";
+import { nativeChannelRate, nativeLastPosition, tweenZeroStartPosition } from "../../src/assets/package/nativeClipStart";
 import { expectSameFloat32 } from "./support/float32Bits";
 
 const rw19ManifestSha256 = "02513dd246a22170";

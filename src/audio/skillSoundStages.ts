@@ -40,6 +40,7 @@ const casterMeshTypeSelectionPattern = /-caster-mesh-type-(\d+)$/;
 export interface SkillSoundStagesContext {
   readonly adapter: Pick<GameWorldAdapter, "subscribe">;
   readonly casterId: string;
+  readonly packetKeepsRunningCast: (event: SkillCastEvent) => boolean;
   readonly stageTransitions: Pick<SkillCastAnimationWiring, "subscribeStages">;
   readonly rows: Pick<SkillSoundRowCatalog, "select">;
   readonly loadRowBundle: (entityCatalogKey: string) => Promise<SpawnedActorSoundsOutcome>;
@@ -359,7 +360,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   };
 
   const unsubscribeCasts = context.adapter.subscribe(event => {
-    if (!released && event.type === "skill-cast" && event.casterId === context.casterId) begin(event);
+    if (!released && event.type === "skill-cast" && event.casterId === context.casterId && !context.packetKeepsRunningCast(event)) begin(event);
   });
   const unsubscribeStages = context.stageTransitions.subscribeStages(fire);
 

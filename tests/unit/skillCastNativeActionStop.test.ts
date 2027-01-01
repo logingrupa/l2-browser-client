@@ -6,7 +6,7 @@ import {
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { skillSoundStageCallOf } from "../../src/audio/skillSoundStageRoutes";
 import { createLocalPlayerAnimation } from "../../src/runtime/localPlayerAnimation";
-import { followPawnLocomotionServerInputs, type ServerInputWaitTypeOutcome } from "../../src/runtime/pawnLocomotionServerInputs";
+import { followPawnLocomotionServerInputs } from "../../src/runtime/pawnLocomotionServerInputs";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { PawnWaitType, WorldEvent } from "../../src/world/worldTypes";
 import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
@@ -99,7 +99,8 @@ describe("skill cast native action stop", () => {
 
   it("names the stop callers, the dropped loading selection and the shared MagicStop body parts it does not port on every scheduled cast, and retires the settled RW-6 gaps", async () => {
     const { wiring } = await runningPowerStrike();
-    expect(skillCastNativeActionStopGaps).toEqual(["skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
+    expect(skillCastNativeActionStopGaps).toEqual([
+      "skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
       "skill-cast-native-action-stop-loading-selection-dropped:init-stage-suppressed:InitSkillProcess-before-NActionStop",
       "skill-cast-native-action-stop-skill-input-wait-unmodelled:NACT_SKILLINPUTWAIT-6-returns-at-once",
       "skill-cast-magic-skill-launched-unmodelled:dead-caster-returns-0-at-0x104925b0-and-0x1049c410"]);
@@ -142,38 +143,38 @@ describe("skill cast native action stop", () => {
   });
 });
 
-function fakeLocomotion(outcome: ServerInputWaitTypeOutcome, calls: string[]) {
-  return { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn(), revive: vi.fn(), acceptMove: vi.fn(),
-    changeWaitType: vi.fn((_change: PawnWaitType) => { calls.push("changeWaitType"); return outcome; }), die: vi.fn(() => { calls.push("die"); }) };
+function fakeLocomotion(acceptsWaitTypeChange: boolean, calls: string[]) {
+  return { setCombatStance: vi.fn(), setServedMoveMultiplier: vi.fn(), revive: vi.fn(), acceptMove: vi.fn(), acceptsWaitTypeChange: () => acceptsWaitTypeChange,
+    changeWaitType: vi.fn((_change: PawnWaitType) => { calls.push("changeWaitType"); }), die: vi.fn(() => { calls.push("die"); }) };
 }
 
 describe("skill cast native action stop from the local player's server inputs", () => {
-  async function followedRunningCast(outcome: ServerInputWaitTypeOutcome) {
+  async function followedRunningCast(acceptsWaitTypeChange: boolean) {
     const running = await runningPowerStrike(), calls: string[] = [];
     followPawnLocomotionServerInputs({ subscribe: listener => { running.listeners.push(listener); return () => undefined; } }, [], localPlayerId,
-      fakeLocomotion(outcome, calls), { stopMove: () => { calls.push("stopMove"); },
+      fakeLocomotion(acceptsWaitTypeChange, calls), { stopMove: () => { calls.push("stopMove"); },
         stopNativeAction: () => { calls.push("stopNativeAction"); running.wiring.stopNativeAction(); } });
     const endReasons = () => running.stages().flatMap(transition => transition.kind === "ended" ? [transition.reason] : []);
     return { ...running, calls, endReasons };
   }
 
-  it("stops the cast on die before the death clip plays", async () => {
-    const { emit, calls, endReasons } = await followedRunningCast("handled");
+  it("stops the cast on die after bDead is set and before the death clip plays, as OnDie does", async () => {
+    const { emit, calls, endReasons } = await followedRunningCast(true);
     emit({ type: "die", entityId: localPlayerId });
-    expect(calls).toEqual(["stopMove", "stopNativeAction", "die"]);
+    expect(calls).toEqual(["die", "stopMove", "stopNativeAction"]);
     expect(endReasons()).toEqual(["native-action-stop"]);
   });
 
-  it("stops the cast on a handled wait type change after the sit clip, pinning the port's clip then stop order", async () => {
-    const { emit, calls, endReasons } = await followedRunningCast("handled");
+  it("stops the cast on an accepted wait type change before the wait type changes, as OnChangeWaitType calls NActionStop before its Sit PlayAnim (RW-12 q2)", async () => {
+    const { emit, calls, endReasons } = await followedRunningCast(true);
     const sit: WorldEvent = { type: "change-wait-type", entityId: localPlayerId, waitType: "sit", position: sourcePosition };
     emit(sit);
-    expect(calls).toEqual(["changeWaitType", "stopMove", "stopNativeAction"]);
+    expect(calls).toEqual(["stopMove", "stopNativeAction", "changeWaitType"]);
     expect(endReasons()).toEqual(["native-action-stop"]);
   });
 
   it("keeps the cast running on the same wait type", async () => {
-    const { emit, calls, endReasons } = await followedRunningCast("same-wait-type");
+    const { emit, calls, endReasons } = await followedRunningCast(false);
     emit({ type: "change-wait-type", entityId: localPlayerId, waitType: "stand", position: sourcePosition });
     expect(calls).toEqual(["changeWaitType"]);
     expect(endReasons()).toEqual([]);

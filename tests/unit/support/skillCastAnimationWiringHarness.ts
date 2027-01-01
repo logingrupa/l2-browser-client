@@ -12,7 +12,7 @@ import { sandboxCasterContext, servedSkillWithoutHitOffsetAgent } from "./skillC
 
 export const localPlayerId = "local-player";
 const servedItem7826Handness: WeaponHandnessRead = { status: "listed", record: { tag: 0, handness: 1, addBone: 0 } };
-export const untargetedPowerStrikeCast: WorldEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
+export const untargetedPowerStrikeCast: WorldEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] };
 export const powerStrikeCast: WorldEvent = { ...untargetedPowerStrikeCast, targetId: "native-musveren" };
 export const casterListing: ActorClipListing = { clips: [servedSpecialAttackClip(), { name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] };
 export const frameSeconds = 1 / 60;
@@ -23,8 +23,8 @@ function listedClip(clip: string) {
   return listed;
 }
 
-export async function settle() {
-  for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+export function settle(): Promise<void> {
+  return new Promise(resolve => { setTimeout(resolve, 0); });
 }
 
 export function deferredToken() {
@@ -34,7 +34,7 @@ export function deferredToken() {
 }
 
 export function servedTables(magicType: SkillMagicTypeRead = { status: "resolved", magicType: servedPowerStrikeMagicType }): SkillCastAnimationContext["tables"] {
-  return { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve(magicType),
+  return { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve(magicType), loadedMagicTypeOfSkill: () => magicType,
     hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
     handnessOfItem: () => Promise.resolve(servedItem7826Handness) };
 }
@@ -49,7 +49,7 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
     casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()),
     casterEquipment: () => equipment,
     tables: { ...servedTables(), animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }) },
-    clips: { play, actorClipListing: () => casterListing, previewClock: () => clock },
+    clips: { play, actorClipListing: () => casterListing, previewClock: () => clock, releaseChannelZeroToMovementUpdate: () => undefined },
     ...sandboxCasterContext(),
     ...patch,
   });

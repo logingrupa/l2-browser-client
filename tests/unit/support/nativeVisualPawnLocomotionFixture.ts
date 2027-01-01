@@ -1,4 +1,5 @@
 import { createMeleeAttackAnimation, type MeleeAttackAnimation } from "../../../src/animation/meleeAttackAnimation";
+import type { PawnCurrentWaitAnimation } from "../../../src/animation/meleeAttackStopWaitRequest";
 import { createPawnLocomotionAnimation, type PawnAnimationFamiliesOrFailure, type PawnLocomotionAnimation } from "../../../src/animation/pawnLocomotionAnimation";
 import type { PawnAnimationOwners, PawnLocomotionTicks, SpawnedPawnAnimationInputs } from "../../../src/assets/native/NativeCharacterVisual";
 import { createMeleeHeldPawnEquipmentApplyQueue } from "../../../src/assets/native/pawnEquipmentApplyQueue";
@@ -38,8 +39,13 @@ export function bareHandedLocalPlayerLocomotion(asset: AssetPackage): PawnLocomo
 
 const firstAppRandDraw = () => 0;
 
-export function bareHandedMeleeAttack(families: PawnAnimationFamiliesOrFailure, animationRates: NativeAnimationRates | undefined = undefined): MeleeAttackAnimation {
-  return createMeleeAttackAnimation({ families, weaponType: () => ({ status: "resolved", weaponType: 0 }), appRand: firstAppRandDraw, animationRates });
+export const currentWaitAnimationUnreadInTest = (): PawnCurrentWaitAnimation => ({ choice: { status: "gap", reason: "current-wait-unread-in-test" },
+  rate: { status: "unserved", missingInputs: ["current-wait-unread-in-test"] } });
+
+export function bareHandedMeleeAttack(families: PawnAnimationFamiliesOrFailure, animationRates: NativeAnimationRates | undefined = undefined,
+  currentWaitAnimation: () => PawnCurrentWaitAnimation = currentWaitAnimationUnreadInTest): MeleeAttackAnimation {
+  return createMeleeAttackAnimation({ families, weaponType: () => ({ status: "resolved", weaponType: 0 }), appRand: firstAppRandDraw, animationRates,
+    currentWaitAnimation });
 }
 
 export function localPlayerAnimationOwnersOf(locomotion: PawnLocomotionTicks, meleeAttack: MeleeAttackAnimation): PawnAnimationOwners {
@@ -47,7 +53,7 @@ export function localPlayerAnimationOwnersOf(locomotion: PawnLocomotionTicks, me
 }
 
 export function bareHandedLocalPlayerAnimationOwners(asset: AssetPackage, locomotion: PawnLocomotionAnimation = bareHandedLocalPlayerLocomotion(asset)): PawnAnimationOwners {
-  return localPlayerAnimationOwnersOf(locomotion, bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(asset)));
+  return localPlayerAnimationOwnersOf(locomotion, bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(asset), undefined, () => locomotion.currentWaitAnimation()));
 }
 
 const bareHandedSpawnGait: LocomotionMode = "run";

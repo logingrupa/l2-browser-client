@@ -24,7 +24,7 @@ describe("skill dispatch effect actor particles", () => {
     const engine = new NullEngine(), scene = new Scene(engine);
     new FreeCamera("particle camera", Vector3.Zero(), scene);
     const actor = spawnSkillDispatchEffectActor({ actorObject: "lineageeffect.p_u004_a", stage: "shot", spawnLocation: { x: 0, y: 0, z: 0 },
-      spawnRotation: { pitch: 0, yaw: 0, roll: 0 }, attachment: null, placedPose: { position: Vector3.Zero(), rotation: Quaternion.Identity() },
+      spawnRotation: { pitch: 0, yaw: 0, roll: 0 }, attachment: null, placedPose: { position: Vector3.Zero(), rotation: Quaternion.Identity() }, trailPose: null,
       lifeSpan: null, adjustLife: null, elapsedSeconds: 0, gaps: [] });
     const { mesh, playback } = playbackWithOneMesh(scene, [3, 7, 2]);
     mesh.parent = playback.root;

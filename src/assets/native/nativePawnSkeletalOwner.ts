@@ -7,9 +7,10 @@ import { ue2ObjectPathPattern } from "./nativeCatalogRecords";
 export interface NativePawnSkeletalOwner {
   readonly meshIdentity: string | null;
   readonly drawScale: number | null;
+  readonly originZ: number | null;
 }
 
-export const unboundNativePawnSkeletalOwner: NativePawnSkeletalOwner = { meshIdentity: null, drawScale: null };
+export const unboundNativePawnSkeletalOwner: NativePawnSkeletalOwner = { meshIdentity: null, drawScale: null, originZ: null };
 
 const classMeshProperty = "Mesh";
 const skeletalMeshClass = "SkeletalMesh";
@@ -35,6 +36,26 @@ export function readNativePawnClassMeshIdentity(asset: AssetPackage): string | n
   return meshIdentities[0] ?? null;
 }
 
+function meshOriginZOfPart(asset: AssetPackage, part: unknown): number | null {
+  const transform = isPlainRecord(part) && isPlainRecord(part.nativeMeshTransform) ? part.nativeMeshTransform : null;
+  if (transform === null) return null;
+  const origin = transform.MeshOrigin;
+  if (!Array.isArray(origin) || origin.length !== 3 || !origin.every(value => typeof value === "number" && Number.isFinite(value))) {
+    throw new Error(`Native pawn model ${asset.manifest.id} serves a nativeMeshTransform.MeshOrigin that is no finite 3-vector.`);
+  }
+  return origin[2] as number;
+}
+
+export function readNativePawnMeshOriginZ(asset: AssetPackage, meshIdentity: string): number | null {
+  const metadata = readActorModelProvenanceMetadata(asset);
+  if (metadata === null || !Array.isArray(metadata.parts)) return null;
+  const meshParts = metadata.parts.filter(part => isPlainRecord(part) && typeof part.sourceObject === "string"
+    && part.sourceObject.toLowerCase() === meshIdentity.toLowerCase());
+  const originZs = [...new Set(meshParts.flatMap(part => meshOriginZOfPart(asset, part) ?? []))];
+  if (originZs.length > 1) throw new Error(`Native pawn model ${asset.manifest.id} serves more than one MeshOrigin for ${meshIdentity}: ${originZs.join(", ")}.`);
+  return originZs[0] ?? null;
+}
+
 export function readNativePlayerDrawScale(profile: Pick<NativePlayerProfile, "sourceEvidence">): number | null {
   const classChain = profile.sourceEvidence.classChain;
   const presentation = isPlainRecord(classChain) && isPlainRecord(classChain.presentation) ? classChain.presentation : null;
@@ -43,5 +64,6 @@ export function readNativePlayerDrawScale(profile: Pick<NativePlayerProfile, "so
 }
 
 export function readNativePlayerSkeletalOwner(profile: Pick<NativePlayerProfile, "sourceEvidence">, asset: AssetPackage): NativePawnSkeletalOwner {
-  return { meshIdentity: readNativePawnClassMeshIdentity(asset), drawScale: readNativePlayerDrawScale(profile) };
+  const meshIdentity = readNativePawnClassMeshIdentity(asset);
+  return { meshIdentity, drawScale: readNativePlayerDrawScale(profile), originZ: meshIdentity === null ? null : readNativePawnMeshOriginZ(asset, meshIdentity) };
 }

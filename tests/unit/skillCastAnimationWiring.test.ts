@@ -175,7 +175,7 @@ describe("skill cast animation wiring", () => {
 
   const unannouncedCases: readonly (readonly [string, WorldEntity["equipment"], Partial<SkillCastAnimationContext>, string])[] = [
     ["the bare-handed selection gap", undefined, {}, "skill-anim-family-value-none:SpAtk01AnimName[0]"],
-    ["an unlisted caster clip set", { "body-part:7": 7826 }, { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null } },
+    ["an unlisted caster clip set", { "body-part:7": 7826 }, { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null, releaseChannelZeroToMovementUpdate: () => undefined } },
       "skill-anim-caster-clips-unlisted"],
   ];
   it.each(unannouncedCases)("announces the stages of a cast as unavailable with %s instead of announcing nothing", async (_label, equipment, patch, reason) => {
@@ -189,7 +189,7 @@ describe("skill cast animation wiring", () => {
 
   it(`records a slice 0 play the caster refuses as a selection gap in the first MagicProcess tick after announcing its init, as for any slice (${firstMagicProcessTickSource})`, async () => {
     const { wiring, emit, runFirstMagicProcessTick } = wireWith({ "body-part:7": 7826 }, "S",
-      { clips: { play: () => "caster not spawned", actorClipListing: () => casterListing, previewClock: () => null } });
+      { clips: { play: () => "caster not spawned", actorClipListing: () => casterListing, previewClock: () => null, releaseChannelZeroToMovementUpdate: () => undefined } });
     const notices: SkillCastStageNotice[] = [];
     wiring.subscribeStages(notice => { notices.push(notice); });
     emit(powerStrikeCast);
@@ -216,8 +216,8 @@ describe("skill cast animation wiring", () => {
     showClip(servedAttackShot167Record.timeSeconds);
     showClip(servedAttackShot167Record.timeSeconds + .1);
     expect(firstCastTransitions.map(transition => transition.kind)).toEqual(["init", "slice", "ended"]);
-    expect(endedNotices).toEqual([{ event: powerStrikeCast, transition: { kind: "ended", atSeconds: .5, reason: "superseded",
-      effectEntries: "superseding-cast-magic-stop-unported" } }]);
+    expect(endedNotices).toEqual([{ event: powerStrikeCast, transition: { kind: "ended", atSeconds: .5, reason: "native-action-stop",
+      effectEntries: "destroyed-by-magic-stop" } }]);
     expect(wiring.inspection().skill).toBe("3:2");
     expect(stages().map(transition => transition.kind)).toEqual(["init", "slice", "shot"]);
   });
@@ -238,7 +238,7 @@ describe("skill cast animation wiring", () => {
 
   it("names a selected clip the caster listing does not hold as a schedule gap without playing", async () => {
     const play = vi.fn(() => null);
-    const { wiring, emit } = wireWith({ "body-part:7": 7826 }, "S", { clips: { play, previewClock: () => null,
+    const { wiring, emit } = wireWith({ "body-part:7": 7826 }, "S", { clips: { play, previewClock: () => null, releaseChannelZeroToMovementUpdate: () => undefined,
       actorClipListing: () => ({ clips: [{ name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] }) } });
     emit(powerStrikeCast);
     await settle();
@@ -264,11 +264,11 @@ describe("skill cast animation wiring", () => {
   });
 
   it("names an unloaded caster, a play refusal and a caster package without animation families as gaps", async () => {
-    const unloaded = wireWith({ "body-part:7": 7826 }, "S", { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null } });
+    const unloaded = wireWith({ "body-part:7": 7826 }, "S", { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null, releaseChannelZeroToMovementUpdate: () => undefined } });
     unloaded.emit(powerStrikeCast);
     await settle();
     expect(unloaded.wiring.inspection()).toMatchObject({ played: 0, schedule: { status: "gap", reason: "skill-anim-caster-clips-unlisted" } });
-    const refused = wireWith({ "body-part:7": 7826 }, "S", { clips: { play: () => "The native model was replaced.", actorClipListing: () => casterListing, previewClock: () => null } });
+    const refused = wireWith({ "body-part:7": 7826 }, "S", { clips: { play: () => "The native model was replaced.", actorClipListing: () => casterListing, previewClock: () => null, releaseChannelZeroToMovementUpdate: () => undefined } });
     refused.emit(powerStrikeCast);
     await settle();
     refused.runFirstMagicProcessTick();
@@ -293,7 +293,7 @@ describe("skill cast animation wiring", () => {
       schedule: null });
   });
 
-  it("plays only the latest cast when an earlier selection settles after it", async () => {
+  it("drops an earlier cast still reading its selection at a later accepted packet's NActionStop, so only the later cast plays (RW12-1)", async () => {
     const tokens = [deferredToken(), deferredToken()];
     let tokenReads = 0;
     const { wiring, play, emit, runFirstMagicProcessTick } = wireWith({ "body-part:7": 7826 }, "S", { tables: {

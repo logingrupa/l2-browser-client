@@ -1,3 +1,4 @@
+import { supersedingCastRw12Answer } from "../../src/animation/skillCastNativeActionStopGaps";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
@@ -41,8 +42,8 @@ describe("cast clock hold", () => {
     stopReached = false; schedule = scheduledAtHalfSecond; actors = []; copies = 0; dispatchStatus = "placed"; dispatchGaps = [];
     sources = {
       animation: { holdClock: vi.fn(), releaseClock: vi.fn(), clockStopReached: () => stopReached,
-        inspection: () => ({ casts: 1, played: 1, skill: "3:1", token: "S", selection: null, schedule, castSpeedRate: null }) },
-      effects: () => ({ casts: 1, liveActors: actors.length, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], preloadTriggerGaps: [],
+        inspection: () => ({ casts: 1, played: 1, skill: "3:1", token: "S", selection: null, schedule, castSpeedRate: null, supersedingGaps: [], packetStopSource: supersedingCastRw12Answer }) },
+      effects: () => ({ casts: 1, liveActors: actors.length, supersededCastsAwaitingTheirEnd: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], preloadTriggerGaps: [],
         lastCast: { cast: 1, skill: "3:1", status: dispatchStatus, actors, unplaced: [], effectActorReferences: [], gaps: dispatchGaps } }),
     };
   });
