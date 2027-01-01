@@ -15,8 +15,9 @@ import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
 import { singleLineCheck } from "../scene/world/movement/core/lineCheck";
 import {
-  createMovementPresenter, MovementPresenterError, type MovementIntent, type MovementSourceCylinder, type MovementPresenterInspection, type MovementWalkTrace,
+  createMovementPresenter, type MovementIntent, type MovementSourceCylinder, type MovementPresenterInspection, type MovementWalkTrace,
 } from "../scene/world/movement/movementPresenter";
+import { MovementPresenterError } from "../scene/world/movement/movementRecordValidation";
 import type { TileCollisionLoad } from "./tileCollisionCells";
 import type { CollisionPrimitive } from "../scene/world/movement/core/collisionTrace";
 import type { StaticPlacementIdOfExport } from "../scene/world/nativeTileStaticPlacements";
@@ -84,7 +85,8 @@ export interface WorldMovement {
   release(): void;
 }
 
-const presentedRecordTypes: ReadonlySet<WorldEvent["type"]> = new Set(["spawn", "move", "stop", "correct", "teleport", "despawn"]);
+const presentedRecordTypes: ReadonlySet<WorldEvent["type"]> = new Set(["spawn", "move", "stop", "correct", "teleport", "change-wait-type", "die", "revive",
+  "despawn"]);
 const rotatorUnitsPerHalfTurn = 32768;
 const groundQueryLimit = 64;
 

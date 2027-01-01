@@ -1,53 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { SourcePosition, WorldPosition } from "../../src/world/sourceFrame";
-import type { SourceCollisionCylinder, WorldEvent } from "../../src/world/worldTypes";
-import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
-import {
-  createMovementPresenter, MovementPresenterError, type MovementIntent, type MovementPresenter,
-} from "../../src/scene/world/movement/movementPresenter";
+import type { SourcePosition } from "../../src/world/sourceFrame";
+import type { WorldEvent } from "../../src/world/worldTypes";
+import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import { MovementPresenterError } from "../../src/scene/world/movement/movementRecordValidation";
 import { rm12FloorFixture } from "../fixtures/movement/pawnFloorPlacementRm12";
 import { blockingBox, boxVolumeWorld, bspFloorWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, waterBox } from "../fixtures/movement/pawnWorldFixtures";
-import { npcRunsFromFirstTick, unservedPawnRunStart, type PawnRunStart } from "../../src/scene/world/movement/core/pawnRunStart";
-
-const frameSeconds = 1 / 60;
-const localPlayerId = "local-player";
-const feetZ = 3;
-
-interface TimedIntent {
-  readonly frame: number;
-  readonly intent: MovementIntent;
-}
-
-function presenterOn(world: CollisionWorld, runStart: PawnRunStart = npcRunsFromFirstTick) {
-  const intents: TimedIntent[] = [];
-  let frame = 0;
-  const presenter = createMovementPresenter({
-    collisionWorld: world, rules: pawnRules, reportIntent: intent => intents.push({ frame, intent }),
-    pawnTraits: entityId => ({ isLocalPlayer: entityId === localPlayerId, runStart, flies: false }),
-  });
-  const advanceFrames = (frameCount: number) => {
-    for (let index = 0; index < frameCount; index += 1) {
-      frame += 1;
-      presenter.advance(frameSeconds);
-    }
-  };
-  return { presenter, intents, advanceFrames };
-}
-
-const moveEvent = (entityId: string, origin: SourcePosition, destination: SourcePosition, moveType = 0): WorldEvent => ({
-  type: "move", entityId, origin, destination, moveType, speeds: { walk: 80, run: 115, nonAttackSpeedRate: 1 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
-});
+import { unservedPawnRunStart } from "../../src/scene/world/movement/core/pawnRunStart";
+import { feetZ, localPlayerId, moveEvent, pawnOf, presenterOn, spawnEvent } from "./support/movementPresenterFixture";
 
 const swimmingMoveEvent = (entityId: string, origin: SourcePosition, destination: SourcePosition): WorldEvent => ({
   type: "move", entityId, origin, destination, moveType: 0, speeds: { walk: 80, run: 115, swimWalk: 50, swimRun: 70, nonAttackSpeedRate: 1 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
 });
-
-const spawnEvent = (entityId: string, position: WorldPosition, collision: SourceCollisionCylinder | null): WorldEvent => ({
-  type: "spawn", collision,
-  entity: { id: entityId, kind: "monster", displayName: entityId, position, orientationRadians: 0, health: 100, maximumHealth: 100, animation: "idle" },
-});
-
-const pawnOf =(presenter: MovementPresenter, entityId: string) => presenter.inspection().pawns.find(pawn => pawn.entityId === entityId)!;
 
 describe("movementPresenter applies server movement through the MOVE-01 port", () => {
   it("walks a pawn to its move goal along the floor, turning at the local yaw rate, and stops there", () => {

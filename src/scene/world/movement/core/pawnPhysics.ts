@@ -34,7 +34,7 @@ export interface PawnSimulation {
   readonly speedGap: PawnSpeedGap | null;
 }
 
-const speedEnvironmentByMode: Readonly<Record<PawnPhysicsMode, PawnSpeedEnvironment>> = {
+export const speedEnvironmentByMode: Readonly<Record<PawnPhysicsMode, PawnSpeedEnvironment>> = {
   walking: "ground", falling: "ground", swimming: "water", flying: "air",
 };
 

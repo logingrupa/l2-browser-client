@@ -10,12 +10,16 @@ import { restsOnLevelBottom } from "../collisionLevelBounds";
 import type { MovementNativeRules } from "./core/movementRules";
 import { singleLineCheck } from "./core/lineCheck";
 import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type PawnPhysicsMode } from "./core/pawnBody";
+import { adjustPawnLocationToServerPoint, groundLocationUnderServerPoint, placedKeepingMotion } from "./core/adjustPawnLocationToServerPoint";
 import { advancePawnSimulation, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
 import { headingTowards } from "./pawnHeadingTowards";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
 import { movementAnimationBranchOfBody, type PawnMovementAnimationBranch } from "./core/pawnMovementAnimationBranch";
-import type { PawnSpeedGap, PawnSpeeds } from "./core/pawnVelocity";
+import type { PawnSpeedGap } from "./core/pawnVelocity";
 import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionReportState } from "./core/positionReports";
+import {
+  MovementPresenterError, readPawnSpeeds, requireHeading, requireMoveEvent, requirePosition, requireSpawnEvent, type MoveEvent, type SpawnEvent,
+} from "./movementRecordValidation";
 
 export type MovementIntent = Extract<WorldCommand, { readonly type: "report-position" | "cannot-move" }>;
 
@@ -94,13 +98,6 @@ export interface MovementSourceCylinder {
   readonly yawUnits: number;
 }
 
-export class MovementPresenterError extends Error {
-  constructor(message: string) {
-    super(`Movement presenter: ${message}`);
-    this.name = "MovementPresenterError";
-  }
-}
-
 interface PresentedPawn {
   readonly simulation: PawnSimulation;
   readonly reports: PositionReportState;
@@ -108,14 +105,11 @@ interface PresentedPawn {
   readonly lastMoveResult: MovementMoveResult | null;
   readonly fallStartPosition: SourcePosition | null;
   readonly unplacedSpawnPosition: SourcePosition | null;
+  readonly pendingServerPoint: Vector3 | null;
   readonly readiness: CollisionReadiness | null;
   readonly lastFloorMiss: MovementFloorMiss | null;
 }
 
-type MoveEvent = Extract<WorldEvent, { readonly type: "move" }>;
-type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
-
-const headingUnitsPerTurn = 65536;
 const fallsWhereNeighbourTerrainIsAbsent = (readiness: Exclude<CollisionReadiness, "ready">): readiness is Exclude<CollisionReadiness, "ready" | CollisionHoldReadiness> =>
   readiness.startsWith(terrainWindowNeighbourDetachedPrefix) || readiness.startsWith(terrainWindowNeighbourUnavailablePrefix);
 
@@ -124,62 +118,6 @@ function heldReasonOfReadiness(readiness: CollisionReadiness): MovementHeldReaso
   if (readiness === "cell-not-resident") return "collision-not-ready";
   if (readiness === "no-collision-cell") return "collision-cell-absent";
   return readiness;
-}
-const optionalSpeedKeys = ["swimWalk", "swimRun", "flyWalk", "flyRun"] as const;
-
-function requirePosition(position: SourcePosition, label: string): void {
-  if (!Number.isFinite(position.x) || !Number.isFinite(position.y) || !Number.isFinite(position.z)) {
-    throw new MovementPresenterError(`${label} must hold finite source units.`);
-  }
-}
-
-function requireHeading(heading: number, entityId: string): number {
-  if (!Number.isInteger(heading)) throw new MovementPresenterError(`entity ${entityId} heading ${heading} must be an integer.`);
-  return heading & (headingUnitsPerTurn - 1);
-}
-
-function requireSpeed(speeds: Readonly<Record<string, number>>, key: string, entityId: string): number {
-  const speed = speeds[key];
-  if (speed === undefined || !Number.isFinite(speed) || speed < 0) throw new MovementPresenterError(`entity ${entityId} needs a finite, non-negative speed ${key}.`);
-  return speed;
-}
-
-function optionalSpeed(speeds: Readonly<Record<string, number>>, key: string, entityId: string): number | null {
-  return speeds[key] === undefined ? null : requireSpeed(speeds, key, entityId);
-}
-
-function readPawnSpeeds(event: MoveEvent): PawnSpeeds {
-  const [swimWalk, swimRun, flyWalk, flyRun] = optionalSpeedKeys.map(key => optionalSpeed(event.speeds, key, event.entityId)) as [number | null, number | null, number | null, number | null];
-  return {
-    walk: requireSpeed(event.speeds, "walk", event.entityId), run: requireSpeed(event.speeds, "run", event.entityId),
-    swimWalk, swimRun, flyWalk, flyRun, nonAttackSpeedRate: optionalSpeed(event.speeds, "nonAttackSpeedRate", event.entityId),
-  };
-}
-
-function requireCollisionCylinder(collision: SourceCollisionCylinder, entityId: string): void {
-  const { radius, height } = collision;
-  if (!Number.isFinite(radius) || !Number.isFinite(height) || radius < 0 || height < 0) {
-    throw new MovementPresenterError(`entity ${entityId} needs a finite, non-negative collision radius and height.`);
-  }
-}
-
-function requireSpawnEvent(event: SpawnEvent): void {
-  const { id, position, orientationRadians } = event.entity;
-  if (typeof id !== "string" || id.length === 0) throw new MovementPresenterError("a spawn record needs a non-empty entity id.");
-  requirePosition(position, `entity ${id} spawn position`);
-  if (!Number.isFinite(orientationRadians)) throw new MovementPresenterError(`entity ${id} spawn orientation must be finite.`);
-  if (event.collision !== null) requireCollisionCylinder(event.collision, id);
-}
-
-function requireMoveEvent(event: MoveEvent): void {
-  if (typeof event.entityId !== "string" || event.entityId.length === 0) throw new MovementPresenterError("a move record needs a non-empty entity id.");
-  requirePosition(event.origin, `entity ${event.entityId} move origin`);
-  requirePosition(event.destination, `entity ${event.entityId} move destination`);
-  if (!Number.isInteger(event.moveType)) throw new MovementPresenterError(`entity ${event.entityId} moveType ${event.moveType} must be an integer.`);
-  requireCollisionCylinder(event.collision, event.entityId);
-  if (event.offset !== undefined && (!Number.isFinite(event.offset) || event.offset < 0)) {
-    throw new MovementPresenterError(`entity ${event.entityId} move offset must be finite and non-negative.`);
-  }
 }
 
 const distanceBetween = (left: Vector3, right: Vector3) => Math.hypot(left.x - right.x, left.y - right.y, left.z - right.z);
@@ -202,6 +140,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   const context: PawnPhysicsContext = { world: collisionWorld, rules, surroundings: {} };
   const pawnsByEntityId = new Map<string, PresentedPawn>();
   const skillCastTurnTargetByEntityId = new Map<string, string | null>();
+  const deadEntityIds = new Set<string>();
   let nowSeconds = 0;
 
   const feetHeight = (collisionHeight: number) => rules.pawn.serverPositionIsFeet ? collisionHeight : 0;
@@ -223,7 +162,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     pawnsByEntityId.set(entityId, { ...pawn, simulation });
   };
   const replacePlacedSimulation = (entityId: string, pawn: PresentedPawn, simulation: PawnSimulation) => {
-    pawnsByEntityId.set(entityId, { ...pawn, simulation, unplacedSpawnPosition: null });
+    pawnsByEntityId.set(entityId, { ...pawn, simulation, unplacedSpawnPosition: null, pendingServerPoint: null });
   };
   const placedAt = (simulation: PawnSimulation, location: Vector3): PawnSimulation => ({
     ...simulation, body: { ...simulation.body, location, velocity: ZERO_VELOCITY, floor: null, restsInFloorBand: false },
@@ -233,12 +172,24 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   });
   const presentedPawn = (simulation: PawnSimulation, unplacedSpawnPosition: SourcePosition | null): PresentedPawn => ({
     simulation, reports: INITIAL_POSITION_REPORT_STATE, heldReason: null, lastMoveResult: null, fallStartPosition: null, unplacedSpawnPosition,
-    readiness: null, lastFloorMiss: null,
+    pendingServerPoint: null, readiness: null, lastFloorMiss: null,
   });
+  const groundCollisionIsResident = (point: Vector3) => heldReasonOfReadiness(collisionWorld.collisionReadiness(point)) === null;
+
+  function adjustedToServerPoint(entityId: string, pawn: PresentedPawn, simulation: PawnSimulation, serverPoint: Vector3): PresentedPawn {
+    const subject = { isLocalPlayer: pawnTraits(entityId).isLocalPlayer, isDead: deadEntityIds.has(entityId) };
+    const adjustment = adjustPawnLocationToServerPoint(context, simulation, serverPoint, subject, groundCollisionIsResident);
+    switch (adjustment.kind) {
+      case "kept": return { ...pawn, simulation };
+      case "awaits-ground-collision": return { ...pawn, simulation, pendingServerPoint: serverPoint };
+      case "placed": return { ...pawn, simulation: adjustment.simulation, unplacedSpawnPosition: null, pendingServerPoint: null };
+    }
+  }
 
   function applySpawn(event: SpawnEvent): void {
     requireSpawnEvent(event);
     const { id, position, orientationRadians } = event.entity;
+    deadEntityIds.delete(id);
     if (event.collision === null) { pawnsByEntityId.delete(id); return; }
     const incomingPosition = float32Vector(worldPositionToSource(position));
     const simulation: PawnSimulation = {
@@ -251,6 +202,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   function applyMove(event: MoveEvent): void {
     requireMoveEvent(event);
     const { entityId } = event;
+    if (deadEntityIds.has(entityId)) return;
     const speeds = readPawnSpeeds(event);
     const collisionHeight = event.collision.height;
     const origin = centreOf(event.origin, collisionHeight);
@@ -262,11 +214,15 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
       return;
     }
     const simulation = existing.simulation;
-    const resized = { ...simulation, body: { ...simulation.body, collisionRadius: event.collision.radius, collisionHeight } };
-    const snaps = existing.unplacedSpawnPosition !== null ||
-      (!pawnTraits(entityId).isLocalPlayer && distanceBetween(resized.body.location, origin) > rules.pawn.snapDistance);
-    if (snaps) replacePlacedSimulation(entityId, existing, { ...placedAt(resized, origin), goal });
-    else replaceSimulation(entityId, existing, { ...resized, goal });
+    const resized = { ...simulation, body: { ...simulation.body, collisionRadius: event.collision.radius, collisionHeight }, goal };
+    if (existing.unplacedSpawnPosition !== null) { replacePlacedSimulation(entityId, existing, placedAt(resized, origin)); return; }
+    pawnsByEntityId.set(entityId, adjustedToServerPoint(entityId, existing, resized, float32Vector(event.origin)));
+  }
+
+  function applyWaitTypeLocation(entityId: string, position: SourcePosition): void {
+    requirePosition(position, `entity ${entityId} wait type position`);
+    const pawn = pawnsByEntityId.get(entityId);
+    if (pawn !== undefined) pawnsByEntityId.set(entityId, adjustedToServerPoint(entityId, pawn, pawn.simulation, float32Vector(position)));
   }
 
   function applyStop(entityId: string, position: SourcePosition, heading: number): void {
@@ -300,6 +256,12 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const { body } = pawn.simulation;
     const location = placeSpawnedPawn(context, body, pawn.unplacedSpawnPosition);
     return { ...pawn, simulation: { ...pawn.simulation, body: { ...body, location } }, unplacedSpawnPosition: null };
+  }
+
+  function withServerPointPlaced(pawn: PresentedPawn): PresentedPawn {
+    if (pawn.pendingServerPoint === null) return pawn;
+    const location = groundLocationUnderServerPoint(context, pawn.simulation.body, pawn.pendingServerPoint);
+    return { ...pawn, simulation: placedKeepingMotion(pawn.simulation, location), pendingServerPoint: null };
   }
 
   function emitReports(entityId: string, pawn: PresentedPawn): PresentedPawn {
@@ -342,7 +304,10 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const readiness = collisionWorld.collisionReadiness({ x: location.x, y: location.y });
     const heldReason = heldReasonOfReadiness(readiness);
     if (heldReason !== null) return holdPawn({ ...presented, readiness }, heldReason);
-    const pawn = withSpawnPlaced({ ...presented, readiness });
+    const pendingReadiness = presented.pendingServerPoint === null ? readiness : collisionWorld.collisionReadiness(presented.pendingServerPoint);
+    const pendingHeldReason = heldReasonOfReadiness(pendingReadiness);
+    if (pendingHeldReason !== null) return holdPawn({ ...presented, readiness: pendingReadiness }, pendingHeldReason);
+    const pawn = withServerPointPlaced(withSpawnPlaced({ ...presented, readiness }));
     const traits = pawnTraits(entityId);
     const turning = { ...pawn.simulation, skillCastTurn: skillCastTurnOf(entityId, pawn.simulation) };
     const simulation = advancePawnSimulation(context, turning, traits, frameSeconds);
@@ -367,7 +332,11 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
         case "stop": return applyStop(event.entityId, event.position, event.heading);
         case "correct": return applyCorrection(event.entityId, event.position, event.heading);
         case "teleport": return applyTeleport(event.entityId, event.position);
-        case "despawn": pawnsByEntityId.delete(event.entityId); skillCastTurnTargetByEntityId.delete(event.entityId); return;
+        case "change-wait-type": return applyWaitTypeLocation(event.entityId, event.position);
+        case "die": deadEntityIds.add(event.entityId); return;
+        case "revive": deadEntityIds.delete(event.entityId); return;
+        case "despawn":
+          pawnsByEntityId.delete(event.entityId); skillCastTurnTargetByEntityId.delete(event.entityId); deadEntityIds.delete(event.entityId); return;
         default: return;
       }
     },

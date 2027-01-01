@@ -74,6 +74,25 @@ async function settledMovement(level: WiredLevel) {
   return movement;
 }
 
+async function wiredRemotePawnWorld() {
+  const engine = new NullEngine(), scene = new Scene(engine);
+  const camera = new ArcRotateCamera("follow", Math.PI / 2, Math.PI / 3, 4, new Vector3(0, 1, 0), scene);
+  const listeners = new Set<(event: WorldEvent) => void>();
+  const adapter = { subscribe: (listener: (event: WorldEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, dispatch: () => {} };
+  const remoteSpawn: Extract<WorldEvent, { readonly type: "spawn" }> = { type: "spawn", collision: { radius: 9, height: 23 },
+    entity: { id: "remote", kind: "monster", displayName: "remote", position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, health: 100, maximumHealth: 100, animation: "idle" } };
+  const loader = boxCellLoader([floorSlab(0)]);
+  const movement = wireWorldMovement({ adapter, initialSpawns: [remoteSpawn], camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
+    staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+  releases.push(() => { movement.release(); scene.dispose(); engine.dispose(); });
+  loader.resolveLoad();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  for (let frame = 0; frame < 30; frame += 1) movement.advance(frameSeconds);
+  const emit = (event: WorldEvent) => { for (const listener of listeners) listener(event); };
+  const remoteFeet = () => movement.inspection().presenter.pawns.find(pawn => pawn.entityId === "remote")!.feetPosition;
+  return { movement, emit, remoteFeet };
+}
+
 const terrainAtFloorZero = { minimum: { x: -1, y: 0, z: -1 }, maximum: { x: 1, y: 0, z: 1 } };
 
 const playerOf = (adapter: NativeSliceAdapter) => adapter.getInitialState().find(entity => entity.id === localPlayerId)!;
@@ -368,6 +387,18 @@ describe("world movement wiring", () => {
     camera.update();
     expect(movement.inspection().followCamera).toMatchObject({ desiredRadius: 4, hitDistance: null });
     expect(camera.radius).toBeCloseTo(4, 5);
+  });
+
+  it("RW13-6 hands change-wait-type, die and revive records to the presenter, which snaps only a living remote pawn beyond 200 units (rw13 q6.json f3608ac2)", async () => {
+    const { movement, emit, remoteFeet } = await wiredRemotePawnWorld();
+    const standing = remoteFeet();
+    emit({ type: "die", entityId: "remote" });
+    emit({ type: "change-wait-type", entityId: "remote", waitType: "sit", position: { x: 250, y: 0, z: 0 } });
+    expect(remoteFeet()).toEqual(standing);
+    emit({ type: "revive", entityId: "remote" });
+    emit({ type: "change-wait-type", entityId: "remote", waitType: "sit", position: { x: 250, y: 0, z: 0 } });
+    expect(remoteFeet()).toMatchObject({ x: 250, y: 0 });
+    expect(movement.inspection().rejectedRecordCount).toBe(0);
   });
 
   it("grounds a presented position on the collision surface below its step height and answers straight walks for the door approach", async () => {
