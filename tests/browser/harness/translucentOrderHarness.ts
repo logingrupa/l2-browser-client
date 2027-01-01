@@ -104,6 +104,7 @@ async function drawPowerStrikeAroundWaterSheet(): Promise<TranslucentOrderHarnes
   const waterSheet = MeshBuilder.CreatePlane("water sheet stand-in", { size: extent * 8 }, scene);
   waterSheet.material = waterMaterial;
   waterSheet.position.copyFrom(centre.add(new Vector3(0, 0, viewDistance / 2)));
+  await scene.whenReadyAsync();
   const inFront = await measureRed(scene, "in-front");
   waterSheet.position.copyFrom(centre.add(new Vector3(0, 0, -extent * 2)));
   const behind = await measureRed(scene, "behind");
