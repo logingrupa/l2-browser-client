@@ -98,8 +98,8 @@ describe("Emitter actor rules", () => {
       LifetimeRange: { Min: 3, Max: 3 }, StartLocationOffset: { X: 10, Y: 0, Z: 0 },
     });
     for (let stepIndex = 0; stepIndex < 60; stepIndex += 1) actor.step(stepSeconds, STATIONARY_OWNER);
-    expect(actor.rotation).toEqual({ pitch: 0, yaw: 60 * Math.trunc(Math.fround(16384 * Math.fround(stepSeconds))), roll: 0 });
-    expect(actor.rotation.yaw).toBe(16380);
+    expect(actor.actorRotation(STATIONARY_OWNER.rotation)).toEqual({ pitch: 0, yaw: 60 * Math.trunc(Math.fround(16384 * Math.fround(stepSeconds))), roll: 0 });
+    expect(actor.actorRotation({ pitch: 0, yaw: 100, roll: 0 }).yaw).toBe(16480);
     const emitter = actor.emitters[0]!, firstSpawn = readSlotVector(emitter.columns.location, 0), lastSpawn = readSlotVector(emitter.columns.location, 59);
     expect(emitter.storageSpace).toBe("world");
     expect(firstSpawn.x).toBeCloseTo(10, 1);

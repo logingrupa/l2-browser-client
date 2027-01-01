@@ -1,15 +1,20 @@
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
+import { orthoRotation, type SourceVector } from "../assets/native/nativeWeaponAttachTransform";
 import { rotatorAxes, type RotatorUnits } from "../shared/math/rotator";
 import type { Vector3 as SourceVector3 } from "../shared/math/vector3";
-import { sourcePositionToWorld, type SourcePosition } from "../world/sourceFrame";
+import { sourcePositionToWorld, writeWorldPositionAsSource, type MutableSourcePosition, type SourcePosition } from "../world/sourceFrame";
 import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectServedOriginZRoundedGap } from "./locateEffectGapNames";
+
+interface SkillEffectEmitterActorPose {
+  readonly location: MutableSourcePosition;
+  rotation: RotatorUnits;
+}
 
 export interface SkillEffectActorPose {
   readonly position: Vector3;
-  readonly rotation: Quaternion;
+  readonly actor: SkillEffectEmitterActorPose;
 }
 
 export interface LocateEffectOwnerCylinder {
@@ -31,10 +36,13 @@ export interface LocateEffectWorldOffset {
 
 const zeroOffset: SourceVector3 = { x: 0, y: 0, z: 0 };
 
-const placementMatrix = Matrix.Identity(), placementForwardAxis = Vector3.Zero(), placementUpAxis = Vector3.Zero(), placementRightAxis = Vector3.Zero();
+export const skillEffectBoneRotationOrthoRotationAssumedGap = "skill-effect-bone-rotation-orthorotation-assumed";
 
-function writeSourceAxisInWorld(axis: SourceVector3, target: Vector3): Vector3 {
-  return target.set(axis.x, axis.z, axis.y);
+const boneRotationMatrix = Matrix.Identity();
+
+function sourceAxisOfBoneRow(rowIndex: number): SourceVector {
+  const row = boneRotationMatrix.getRow(rowIndex)!;
+  return [row.x, row.z, row.y];
 }
 
 export function locateEffectSpawnRotation(rotation: RotatorUnits): RotatorUnits {
@@ -72,29 +80,23 @@ export function locateEffectWorldOffset(input: LocateEffectOffsetInput): LocateE
   return turnedLocateEffectOffset(locateEffectScaledOffset(input), input.relativeToCylinder, input.rotation);
 }
 
-export function boneOrthoPose(anchor: NativeBoneAnchorView): SkillEffectActorPose | null {
+export function boneActorPose(anchor: NativeBoneAnchorView): SkillEffectActorPose | null {
   if (!anchor.isValid()) return null;
   const scale = new Vector3(), rotation = new Quaternion(), position = new Vector3();
-  return anchor.root.computeWorldMatrix(true).decompose(scale, rotation, position) ? { position, rotation: rotation.normalize() } : null;
+  if (!anchor.root.computeWorldMatrix(true).decompose(scale, rotation, position)) return null;
+  rotation.normalize().toRotationMatrix(boneRotationMatrix);
+  return { position, actor: { location: writeWorldPositionAsSource(position, { x: 0, y: 0, z: 0 }),
+    rotation: orthoRotation({ xAxis: sourceAxisOfBoneRow(0), yAxis: sourceAxisOfBoneRow(2), zAxis: sourceAxisOfBoneRow(1) }) } };
 }
 
 export function writeSourcePlacementPose(location: SourcePosition, rotation: RotatorUnits, pose: SkillEffectActorPose): SkillEffectActorPose {
-  const world = sourcePositionToWorld(location), axes = rotatorAxes(rotation);
-  Matrix.FromXYZAxesToRef(writeSourceAxisInWorld(axes.forward, placementForwardAxis), writeSourceAxisInWorld(axes.up, placementUpAxis),
-    writeSourceAxisInWorld(axes.right, placementRightAxis), placementMatrix);
+  const world = sourcePositionToWorld(location);
   pose.position.set(world.x, world.y, world.z);
-  Quaternion.FromRotationMatrixToRef(placementMatrix, pose.rotation);
-  pose.rotation.normalize();
+  pose.actor.location.x = location.x; pose.actor.location.y = location.y; pose.actor.location.z = location.z;
+  pose.actor.rotation = rotation;
   return pose;
 }
 
 export function sourcePlacementPose(location: SourcePosition, rotation: RotatorUnits): SkillEffectActorPose {
-  return writeSourcePlacementPose(location, rotation, { position: Vector3.Zero(), rotation: Quaternion.Identity() });
-}
-
-export function placeActorRoot(root: TransformNode, pose: SkillEffectActorPose): void {
-  root.parent = null;
-  root.position.copyFrom(pose.position);
-  root.rotationQuaternion = root.rotationQuaternion === null ? pose.rotation.clone() : root.rotationQuaternion.copyFrom(pose.rotation);
-  root.scaling.setAll(1);
+  return writeSourcePlacementPose(location, rotation, { position: Vector3.Zero(), actor: { location: { x: 0, y: 0, z: 0 }, rotation } });
 }

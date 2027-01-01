@@ -26,6 +26,7 @@ export interface Rw22EmitterSetup {
   readonly startLocationShape: number;
   readonly startVelocityRange: readonly number[];
   readonly globalOffset478: Rw22Triple;
+  readonly warmup418: readonly [number, number];
 }
 
 export interface Rw22SetupRow {
@@ -45,6 +46,7 @@ export interface Rw22SpawnedParticle {
   readonly start: Rw22Triple;
   readonly revolutionCenter: Rw22Triple;
   readonly storedRotation: Rw22Triple;
+  readonly time: number;
 }
 
 export interface Rw22SpawnEntry {
@@ -75,13 +77,15 @@ export interface Rw22ReplayRow {
   readonly tick: number;
   readonly dt: number;
   readonly actorAtUpdate: Rw22Pose;
+  readonly actorAtDraw: Rw22Pose | null;
   readonly births: readonly { readonly order: string; readonly particle: number; readonly ageAtEndOfUpdate: number; readonly stored: Rw22Triple }[];
   readonly particles: readonly (readonly [string, number, number, Rw22Triple, Rw22Triple | null])[];
 }
 
 export interface Rw22Replay {
   readonly effect: string;
-  readonly emitters: readonly { readonly emitter: string; readonly coordinateSystem: number; readonly startLocationOffset: Rw22Triple }[];
+  readonly scene: string;
+  readonly emitters: readonly { readonly emitter: string; readonly cls: "MeshEmitter" | "SpriteEmitter"; readonly coordinateSystem: number; readonly startLocationOffset: Rw22Triple }[];
   readonly rows: readonly Rw22ReplayRow[];
 }
 
@@ -91,10 +95,62 @@ export interface Rw22SpawnCheck {
   readonly largestGap: number;
 }
 
+export interface Rw22DrawnParticle {
+  readonly index: number;
+  readonly location: Rw22Triple;
+  readonly size: Rw22Triple;
+  readonly spinStart: Rw22Triple;
+  readonly spinRate: Rw22Triple;
+  readonly time: number;
+  readonly storedRotation: Rw22Triple;
+}
+
+export interface Rw22DrawRow {
+  readonly label: string;
+  readonly tick: number;
+  readonly draw: string;
+  readonly emitter: string;
+  readonly drawnBy: "Mesh" | "Sprite";
+  readonly coordinateSystem: number;
+  readonly pose: Rw22Pose;
+  readonly world: readonly (readonly number[])[];
+  readonly particles: readonly Rw22DrawnParticle[];
+}
+
 export interface Rw22LiveRows {
   readonly setups: readonly Rw22SetupRow[];
   readonly ticks: readonly Rw22TickRow[];
+  readonly draws: readonly Rw22DrawRow[];
   readonly forced: Rw22ForcedRow;
+}
+
+export interface Rw22DrawCheck {
+  readonly rule: string;
+  readonly coordinateSystem: number;
+  readonly count: number;
+  readonly largestGap: number;
+}
+
+export interface Rw22MeshOrientationCheck {
+  readonly rule: string;
+  readonly coordinateSystem: number;
+  readonly matrices: number;
+  readonly largestGapRelativeToSize: number;
+}
+
+export interface Rw22MovementCheck {
+  readonly rule: string;
+  readonly scene: string;
+  readonly steps: number;
+  readonly largestGap: number;
+}
+
+export interface Rw22Checks {
+  readonly spawn: readonly Rw22SpawnCheck[];
+  readonly draw: readonly Rw22DrawCheck[];
+  readonly meshOrientation: readonly Rw22MeshOrientationCheck[];
+  readonly movement: readonly Rw22MovementCheck[];
+  readonly note: string;
 }
 
 function emitterCoordsRw22FixtureBytes(fileName: string): Buffer {
@@ -117,6 +173,7 @@ export function readEmitterCoordsRw22LiveRows(): Rw22LiveRows {
   return {
     setups: rows.filter(row => "setup" in row) as unknown as Rw22SetupRow[],
     ticks: rows.filter(row => "tickOf" in row) as unknown as Rw22TickRow[],
+    draws: rows.filter(row => "drawnBy" in row) as unknown as Rw22DrawRow[],
     forced: forced[0]!,
   };
 }
@@ -125,8 +182,8 @@ export function readEmitterCoordsRw22Replay(fileName: string): Rw22Replay {
   return JSON.parse(pinnedEmitterCoordsRw22FixtureText(fileName)) as Rw22Replay;
 }
 
-export function readEmitterCoordsRw22SpawnChecks(): readonly Rw22SpawnCheck[] {
-  return (JSON.parse(pinnedEmitterCoordsRw22FixtureText("checks.json")) as { spawn: Rw22SpawnCheck[] }).spawn;
+export function readEmitterCoordsRw22Checks(): Rw22Checks {
+  return JSON.parse(pinnedEmitterCoordsRw22FixtureText("checks.json")) as Rw22Checks;
 }
 
 export function rw22Vector([x, y, z]: Rw22Triple): Vector3 {

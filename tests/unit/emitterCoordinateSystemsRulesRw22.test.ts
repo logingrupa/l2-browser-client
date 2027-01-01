@@ -53,11 +53,10 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
     expect(firstBirths.map(slot => readSlotVector(emitter.columns.location, slot))).toEqual(firstLocations);
   });
 
-  it("spawns RelativeRotation like Independent in world storage and stores A.Rotation, and keeps its feature gap until the identity draw leaves the effect root", () => {
+  it("spawns RelativeRotation like Independent in world storage and stores A.Rotation, with no feature gap now that it draws with identity", () => {
     const actor = stillSpriteActor(COORDINATE_SYSTEM.relativeRotation), emitter = actor.emitters[0]!;
     actor.step(stepSeconds, movedPose);
-    expect(actor.featureGaps.map(gap => gap.reason)).toContain("emitter-feature-unported:CoordinateSystem");
-    expect(stillSpriteActor(COORDINATE_SYSTEM.independent).featureGaps.map(gap => gap.reason)).not.toContain("emitter-feature-unported:CoordinateSystem");
+    expect(actor.featureGaps.map(gap => gap.reason)).not.toContain("emitter-feature-unported:CoordinateSystem");
     expect(emitter.storageSpace).toBe("world");
     const slot = emitter.liveSlots()[0]!;
     expectVectorClose(readSlotVector(emitter.columns.location, slot), addVectors(startLocationOffset, movedPose.location));
@@ -76,12 +75,12 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
     expect(readSlotVector(emitter.columns.velocity, emitter.liveSlots()[0]!)).toEqual({ x: 0, y: 0, z: startSpeed });
   });
 
-  it("spawns Absolute at its offset with no actor location and stores it for the identity draw, which stays unresolved until the draw leaves the effect root", () => {
+  it("spawns Absolute at its offset with no actor location and stores it for the identity draw, with no unresolved field", () => {
     const actor = stillSpriteActor(COORDINATE_SYSTEM.absolute), emitter = actor.emitters[0]!;
     actor.step(stepSeconds, movedPose);
     expect(emitter.storageSpace).toBe("world");
     expect(readSlotVector(emitter.columns.location, emitter.liveSlots()[0]!)).toEqual(startLocationOffset);
-    expect(actor.unresolvedFields).toEqual(["CoordinateSystem=Absolute"]);
+    expect(actor.unresolvedFields).toEqual([]);
   });
 
   it("turns a Spray birth by A.Rotation, the placement rotation plus the bRotEmitter units, and keeps OldLocation local and the revolution centre unturned", () => {
@@ -90,7 +89,7 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
     const emitter = actor.emitters[0]!;
     actor.step(stepSeconds, movedPose);
     const actorRotation = { pitch: 0, yaw: movedPose.rotation.yaw + Math.trunc(Math.fround(16384 * Math.fround(stepSeconds))), roll: 0 };
-    expect(actor.rotation).toEqual(actorRotation);
+    expect(actor.actorRotation(movedPose.rotation)).toEqual(actorRotation);
     const slot = emitter.liveSlots()[0]!;
     expectVectorClose(readSlotVector(emitter.columns.location, slot), addVectors(float32Vector(rotateByAxes(startLocationOffset, rotatorAxes(actorRotation))), movedPose.location));
     expect(readSlotVector(emitter.columns.oldLocation, slot)).toEqual(startLocationOffset);
@@ -112,7 +111,7 @@ describe("A.Rotation of a bRotEmitter actor against the RW-22 replays (AEmitter:
     const actorYaws: number[] = [];
     for (const row of replay.rows) {
       actor.step(row.dt, STATIONARY_OWNER);
-      actorYaws.push(actor.rotation.yaw);
+      actorYaws.push(actor.actorRotation(STATIONARY_OWNER.rotation).yaw);
     }
     expect(actorYaws).toEqual(replay.rows.map(row => row.actorAtUpdate.rotation[1]));
     expect(replay.rows.every(row => row.actorAtUpdate.rotation[0] === 0 && row.actorAtUpdate.rotation[2] === 0)).toBe(true);

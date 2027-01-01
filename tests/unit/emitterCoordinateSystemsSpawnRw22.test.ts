@@ -6,12 +6,12 @@ import type { OwnerPose } from "../../src/effects/particles/sim/particleState";
 import { rotatorAxes } from "../../src/shared/math/rotator";
 import { addVectors, scaleVector, subtractVectors, type Vector3 } from "../../src/shared/math/vector3";
 import {
-  isRw22SpawnEntry, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, readEmitterCoordsRw22SpawnChecks, rw22OwnerPose, rw22Rotator, rw22Vector,
+  isRw22SpawnEntry, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, readEmitterCoordsRw22Checks, rw22OwnerPose, rw22Rotator, rw22Vector,
   type Rw22EmitterSetup, type Rw22ReplayRow, type Rw22SetupRow, type Rw22SpawnEntry, type Rw22Triple,
 } from "./support/emitterCoordsRw22Fixture";
 
 const liveRows = readEmitterCoordsRw22LiveRows();
-const spawnChecks = readEmitterCoordsRw22SpawnChecks();
+const spawnChecks = readEmitterCoordsRw22Checks().spawn;
 const zeroVector: Vector3 = { x: 0, y: 0, z: 0 };
 const float32StepNear95000 = 2 ** -7;
 const trackedParticlesPerEmitter = 4;

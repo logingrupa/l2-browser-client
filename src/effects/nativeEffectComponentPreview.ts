@@ -3,9 +3,16 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { effectFrames, effectObject, type EffectBundle, type EffectComponent, type EffectFrame } from "./nativeEffectComponents";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
+import { boneActorPose } from "./skillEffectActorPoses";
 
 export interface EffectAnchorView { readonly root: TransformNode; isValid(): boolean }
 export interface EffectSelection { component: string | null; frame: number | null; colorKey: number | null }
+
+export function placePlaybackOnAnchor(playback: EmitterActorPlayback, anchor: EffectAnchorView): void {
+  const pose = boneActorPose(anchor);
+  if (pose === null) throw new Error("The source attachment has no world pose.");
+  playback.place(pose.actor);
+}
 
 function colourKeyOverride(component: EffectComponent, index: number | null): readonly [number, number, number, number] | null {
   if (index === null) return null;
@@ -71,7 +78,7 @@ export function createNativeEffectComponentPreview(scene: Scene, bundle: EffectB
         const latest = anchor();
         if (!latest?.isValid() || latest.root !== origin.root || !alive()) throw new Error("The source attachment changed while loading the component.");
         current = candidate; candidate = null; attached = latest;
-        current.root.parent = latest.root;
+        placePlaybackOnAnchor(current, latest);
         applyPins();
         current.start(); state = "ready";
         for (const mesh of current.components.flatMap(loaded => loaded.meshes)) mesh.onBeforeRenderObservable.add(() => {
@@ -98,6 +105,7 @@ export function createNativeEffectComponentPreview(scene: Scene, bundle: EffectB
         clear(); state = "failed"; error = "The effect's source attachment is no longer owned by this character."; publish(); return;
       }
       const visible = alive(), next = visible ? "ready" : "hidden";
+      placePlaybackOnAnchor(current, latest);
       if (!current.playing) { current.start(); replays++; }
       current.advance(scene.getEngine().getDeltaTime() / 1000);
       current.root.setEnabled(visible && current.liveParticles() > 0);

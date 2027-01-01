@@ -6,7 +6,7 @@ import { skillEffectActorAnimByOwnerUnportedGap } from "../../src/effects/skillD
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { stubbedPowerStrikeBundles } from "./support/powerStrikeDispatchEffectStubs";
 import {
-  enrolledPowerStrikeManifest, flushLoads, handWorldPosition, initActorObject, pc5InitCallWords, presentedPowerStrike, releasePresentedPowerStrikes, servedMusverenCollisionRadius,
+  actorLocationFrameOf, enrolledPowerStrikeManifest, flushLoads, handWorldPosition, initActorObject, pc5InitCallWords, presentedPowerStrike, releasePresentedPowerStrikes, servedMusverenCollisionRadius,
   servedPowerStrikeManifest, shotActorObject, sixtyHertzFrameSeconds, skillEffectActorRootOf, withDispatchObservations, withInitPlacement,
 } from "./support/powerStrikeDispatchPresentationHarness";
 import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast } from "./support/skillSoundStagesHarness";
@@ -55,14 +55,16 @@ describe("skill cast dispatch effects", () => {
     await presentation.present(powerStrikeCast);
     stage(initTransition);
     await flushLoads();
-    const root = actorRoot(initActorObject)!;
-    expect(root.position.asArray()).toEqual(handWorldPosition(hand).asArray());
+    const root = actorRoot(initActorObject)!, actorLocationFrame = actorLocationFrameOf(root);
+    expect(actorOf(initActorObject).location).toEqual(handWorldPosition(hand).asArray());
+    expect(actorLocationFrame.position.subtract(handWorldPosition(hand)).length()).toBeLessThan(1e-9);
     hand.position.set(1.5, 2, -1);
     advanceFrames(1);
-    expect(root.position.subtract(handWorldPosition(hand)).length()).toBeLessThan(1e-6);
+    expect(actorLocationFrame.position.subtract(handWorldPosition(hand)).length()).toBeLessThan(1e-6);
     expect(root.parent).toBeNull();
-    root.computeWorldMatrix(true);
-    expect(root.absoluteScaling.asArray()).toEqual([1, 1, 1]);
+    expect(root.computeWorldMatrix(true).isIdentity()).toBe(true);
+    expect(actorLocationFrame.computeWorldMatrix(true).getRotationMatrix().isIdentity()).toBe(true);
+    expect(actorLocationFrame.absoluteScaling.asArray()).toEqual([1, 1, 1]);
     expect(actorOf(initActorObject)).toMatchObject({ stage: "init", status: "playing", spawnLocation: [0, 0, 0], drawScaleAppliedToParticles: false,
       attachBone: { boneName: "Weapon_R_Bone", fixtureBoneName: "Weapon_R_Bone", fixtureBoneIndex: 33, lost: false } });
   });
@@ -93,10 +95,8 @@ describe("skill cast dispatch effects", () => {
     expect(shot.spawnLocation[0]).toBeCloseTo(-0.0034514565, 9);
     expect(shot.spawnLocation.slice(1)).toEqual([91, 0]);
     const root = actorRoot(shotActorObject)!, worldLocation = sourcePositionToWorld({ x: shot.spawnLocation[0], y: 91, z: 0 } satisfies SourcePosition);
-    expect(root.position.subtract(new Vector3(worldLocation.x, worldLocation.y, worldLocation.z)).length()).toBeLessThan(1e-9);
-    const forward = Vector3.TransformNormal(Vector3.Right(), root.computeWorldMatrix(true));
-    expect(forward.x).toBeCloseTo(0.00038349518, 6);
-    expect(forward.z).toBeCloseTo(1, 6);
+    expect(actorLocationFrameOf(root).position.subtract(new Vector3(worldLocation.x, worldLocation.y, worldLocation.z)).length()).toBeLessThan(1e-9);
+    expect(root.computeWorldMatrix(true).isIdentity()).toBe(true);
   });
 
   it("enrolls the init actor in the caster EffectActor references by the pc5 words 13 and 14, names the assumed vfunc+0x2b0 term and the stages whose words are unpublished", async () => {

@@ -6,8 +6,8 @@ import { createNativeEffectComponentPreview } from "../../src/effects/nativeEffe
 import type { EffectBundle, EffectComponent } from "../../src/effects/nativeEffectComponents";
 import type { EmitterActorPlayback, loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
 
-type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
-  start: Mock<EmitterActorPlayback["start"]>; advance: Mock<EmitterActorPlayback["advance"]> };
+type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance" | "place"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
+  start: Mock<EmitterActorPlayback["start"]>; advance: Mock<EmitterActorPlayback["advance"]>; place: Mock<EmitterActorPlayback["place"]> };
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); vi.restoreAllMocks(); });
 function fixture() {
@@ -28,7 +28,7 @@ function fixture() {
     root.setEnabled(false);
     let playing = false;
     return {
-      root, components: [], get playing() { return playing; },
+      root, components: [], get playing() { return playing; }, place: vi.fn<EmitterActorPlayback["place"]>(),
       start: vi.fn<EmitterActorPlayback["start"]>(() => { playing = true; }), stop: vi.fn(() => { playing = false; }), advance: vi.fn<EmitterActorPlayback["advance"]>(), compileMaterials: async () => undefined, setPins: vi.fn<EmitterActorPlayback["setPins"]>(),
       liveParticles: () => playing ? 3 : 0, bounds: () => null,
       applyNative: () => { throw new Error("the component preview applies no emitter native"); },
@@ -46,13 +46,15 @@ function fixture() {
 }
 
 describe("simulated source-component presentation", () => {
-  it("starts off, then plays only the selected emitter of its actor through the simulator on the hand", async () => {
+  it("starts off, then plays only the selected emitter of its actor through the simulator at the hand pose, leaving the world frame unparented", async () => {
     const f = fixture(); expect(f.preview.snapshot()).toMatchObject({ status: "off", selection: { component: null }, pending: false });
     expect(f.load).not.toHaveBeenCalled();
     await f.preview.select("Effect.Component");
     expect(f.load.mock.calls[0]![2]).toMatchObject({ actorObject: "Effect", emitterObjects: ["Effect.Component"] });
     const handle = await f.handle();
-    expect(handle.root.parent).toBe(f.anchorRoot); expect(handle.start).toHaveBeenCalledOnce();
+    expect(handle.root.parent).toBeNull(); expect(handle.start).toHaveBeenCalledOnce();
+    expect(handle.place).toHaveBeenLastCalledWith({ location: { x: 200, y: 400, z: 300 }, rotation: { pitch: 0, yaw: 0, roll: 0 } });
+    expect(handle.place.mock.invocationCallOrder[0]).toBeLessThan(handle.start.mock.invocationCallOrder[0]!);
     expect(handle.setPins).toHaveBeenCalledWith({ pinnedFrame: null, colourOverride: null });
     expect(f.preview.snapshot()).toMatchObject({ status: "ready", sourceComponent: "Effect.Component", stages: ["init"],
       selection: { frame: null, colorKey: null }, nativeSkillVerified: false, draws: 0 });
@@ -60,7 +62,9 @@ describe("simulated source-component presentation", () => {
 
   it("advances the simulator each frame, replays a finished burst and hides on death", async () => {
     const f = fixture(); await f.preview.select("Effect.Component"); const handle = await f.handle();
-    f.preview.update(); expect(handle.advance).toHaveBeenCalledOnce(); expect(handle.root.isEnabled()).toBe(true);
+    f.anchorRoot.position.set(5, 3, 4); f.preview.update(); expect(handle.advance).toHaveBeenCalledOnce(); expect(handle.root.isEnabled()).toBe(true);
+    expect(handle.place).toHaveBeenLastCalledWith({ location: { x: 500, y: 400, z: 300 }, rotation: { pitch: 0, yaw: 0, roll: 0 } });
+    expect(handle.place.mock.invocationCallOrder.at(-1)).toBeLessThan(handle.advance.mock.invocationCallOrder[0]!);
     handle.stop(); f.preview.update(); expect(handle.start).toHaveBeenCalledTimes(2); expect(f.preview.snapshot().replays).toBe(1);
     f.kill(); f.preview.update(); expect(handle.root.isEnabled()).toBe(false); expect(f.preview.snapshot().status).toBe("hidden");
     f.revive(); f.preview.update(); expect(handle.root.isEnabled()).toBe(true); expect(f.preview.snapshot().status).toBe("ready");

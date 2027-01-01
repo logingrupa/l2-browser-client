@@ -1,7 +1,7 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { NativeActorClock } from "../assets/native/nativeActorChannelZero";
 import { dispatchStageActor, type EffectBundle } from "./nativeEffectComponents";
-import type { EffectAnchorView } from "./nativeEffectComponentPreview";
+import { placePlaybackOnAnchor, type EffectAnchorView } from "./nativeEffectComponentPreview";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
 
@@ -61,7 +61,7 @@ export function createNativeEffectInitPreview(scene: Scene, bundle: EffectBundle
           throw new Error("The source hand changed while preparing init effects.");
         }
         playback = candidate; candidate = null; attached = latest.anchor;
-        playback.root.parent = attached.root;
+        placePlaybackOnAnchor(playback, attached);
         observedSequence = latest.sequence; change("armed");
       } catch (failure) {
         candidate?.dispose();
@@ -83,6 +83,7 @@ export function createNativeEffectInitPreview(scene: Scene, bundle: EffectBundle
           !Number.isFinite(clock.durationSeconds) || clock.durationSeconds <= 0 || clock.elapsedSeconds > clock.durationSeconds + 1e-8)) {
           throw new Error("The original action clock is invalid.");
         }
+        placePlaybackOnAnchor(playback, attached);
         if (current.sequence !== observedSequence) {
           observedSequence = current.sequence;
           if (special) {

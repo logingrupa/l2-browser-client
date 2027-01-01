@@ -7,7 +7,7 @@ import type { RotatorUnits } from "../shared/math/rotator";
 import type { SourcePosition, WorldPosition } from "../world/sourceFrame";
 import type { EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
 import type { SkillAdjustLifeGate, SkillDispatchAttachFixture, SkillDispatchStage } from "./skillDispatchPlacements";
-import { boneOrthoPose, placeActorRoot, type SkillEffectActorPose } from "./skillEffectActorPoses";
+import { boneActorPose, skillEffectBoneRotationOrthoRotationAssumedGap, type SkillEffectActorPose } from "./skillEffectActorPoses";
 
 export type SkillEffectActorEnd = "life-span" | "auto-destroy" | "magic-stop" | "magic-cancel" | "presentation-released" | "playback-failed";
 
@@ -181,17 +181,17 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
   };
   const followAttachment = () => {
     if (spawn.attachment === null || attachmentLost) return;
-    const bonePose = boneOrthoPose(spawn.attachment.anchor);
+    const bonePose = boneActorPose(spawn.attachment.anchor);
     if (bonePose === null) { attachmentLost = true; return; }
     pose = bonePose;
-    if (playback !== null) placeActorRoot(playback.root, pose);
+    playback?.place(pose.actor);
   };
   const followTrail = () => {
     if (spawn.trailPose === null || trailOwnerLost) return;
     const ownerPose = spawn.trailPose();
     if (ownerPose === null) { trailOwnerLost = true; return; }
     pose = ownerPose;
-    if (playback !== null) placeActorRoot(playback.root, pose);
+    playback?.place(pose.actor);
   };
   const lifeSpanEnded = () => spawn.lifeSpan !== null && lifeSpanRemainingSeconds! <= spawn.lifeSpan.destroyThresholdSeconds;
   followAttachment();
@@ -210,7 +210,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       playbackAttachedAfterSeconds = elapsedSeconds;
       loaded.root.metadata = { skillEffectActorObject: spawn.actorObject };
       countDrawnFrames(loaded, () => { drawnFrames += 1; });
-      placeActorRoot(loaded.root, pose);
+      loaded.place(pose.actor);
       loaded.start();
       if (spawn.adjustLife !== null) adjustLife = adjustedLife(spawn.adjustLife, loaded);
       if (elapsedSeconds > 0) loaded.advance(elapsedSeconds);
@@ -249,7 +249,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       location: pointOf(pose.position),
       lifeSpan: spawn.lifeSpan === null ? null : { ...spawn.lifeSpan, remainingSeconds: lifeSpanRemainingSeconds!, ticks },
       adjustLife, particles: { peakLiveParticles, drawnFrames }, playbackLoad, playbackAttachedAfterSeconds, drawScaleAppliedToParticles: false, particleDtScaledBySpeedRate: true, failure,
-      gaps: [...spawn.gaps, ...playbackLoad === "cold" ? [skillEffectColdLoadLatencyGap] : [],
+      gaps: [...spawn.gaps, ...spawn.attachment === null ? [] : [skillEffectBoneRotationOrthoRotationAssumedGap], ...playbackLoad === "cold" ? [skillEffectColdLoadLatencyGap] : [],
         ...playbackAttachedAfterSeconds !== null && playbackAttachedAfterSeconds > 0 ? [skillEffectLateAttachGap] : []],
     }),
   };

@@ -1,5 +1,5 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { sceneViewFogFor } from "../../../scene/world/sceneViewFog";
 import { createPresentationClock } from "../../../shared/presentationClock";
@@ -8,8 +8,10 @@ import type { EffectBundle, EffectFrame } from "../../nativeEffectComponents";
 import { createEffectScheduler, type ScheduledEffect } from "../effectScheduler";
 import { applyEmitterNative, type EmitterNativeOutcome } from "../sim/emitterNatives";
 import { parseEmitterActorRecord, parseEmitterRecord, type EmitterActorRecord } from "../sim/emitterRecords";
+import { particleStorageSpace } from "../sim/particleEmitter";
 import { IDENTITY_ROTATOR } from "../sim/particleRotation";
 import type { OwnerPose } from "../sim/particleState";
+import { createEmitterDrawFrames, emitterDrawFrame, placeActorLocationFrame, type EmitterActorPose } from "./emitterDrawFrames";
 import { refreshedParticleMeshBox, uploadParticleInstances } from "./particleInstances";
 
 export interface EmitterActorPlaybackSettings {
@@ -43,6 +45,7 @@ export interface EmitterActorPlayback {
   readonly root: TransformNode;
   readonly components: readonly LoadedEffectComponent[];
   readonly playing: boolean;
+  place(pose: EmitterActorPose): void;
   start(): void;
   stop(): void;
   advance(elapsedSeconds: number): void;
@@ -55,7 +58,8 @@ export interface EmitterActorPlayback {
   dispose(): void;
 }
 
-const stationaryOwner: OwnerPose = { location: { x: 0, y: 0, z: 0 }, rotation: IDENTITY_ROTATOR, velocity: { x: 0, y: 0, z: 0 } };
+const trailerAndAttachedActorVelocity = { x: 0, y: 0, z: 0 } as const;
+const actorPoseAtOrigin: OwnerPose = { location: { x: 0, y: 0, z: 0 }, rotation: IDENTITY_ROTATOR, velocity: trailerAndAttachedActorVelocity };
 const unpinned: EmitterActorPlaybackPins = { pinnedFrame: null, colourOverride: null };
 
 function requirePlayback(condition: unknown, message: string): asserts condition {
@@ -81,14 +85,14 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     return component;
   });
   const emitterRecords = componentRecords.map(component => parseEmitterRecord(component));
-  const root = new TransformNode(`Emitter actor playback: ${actor.object}`, scene);
-  root.id = `native-emitter-actor:${root.uniqueId}`; root.doNotSerialize = true; root.setEnabled(false);
+  const frames = createEmitterDrawFrames(scene, `Emitter actor playback: ${actor.object}`), root = frames.worldFrame;
+  root.id = `native-emitter-actor:${root.uniqueId}`; root.setEnabled(false);
   const components: LoadedEffectComponent[] = [];
   try {
-    for (const component of componentRecords) {
+    for (const [index, component] of componentRecords.entries()) {
       const loaded = await loadEffectComponent(scene, bundle, component, signal);
       components.push(loaded);
-      loaded.root.parent = root; loaded.root.setEnabled(true);
+      loaded.root.parent = emitterDrawFrame(frames, particleStorageSpace(emitterRecords[index]!.CoordinateSystem)); loaded.root.setEnabled(true);
     }
   } catch (error) {
     for (const loaded of components) loaded.dispose();
@@ -99,7 +103,8 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     for (const component of components) for (const material of component.materials) material.setFog(fog);
   }) ?? null;
   const clock = createPresentationClock();
-  const scheduler = createEffectScheduler({ clock, sessionSeed: settings.sessionSeed, sampleOwner: () => stationaryOwner });
+  let actorPose = actorPoseAtOrigin;
+  const scheduler = createEffectScheduler({ clock, sessionSeed: settings.sessionSeed, sampleOwner: () => actorPose });
   let effect: ScheduledEffect | null = null, pins = unpinned, disposed = false;
   let simulatedSeconds = 0, simulationSteps = 0, peakLiveParticles = 0;
   const liveByEmitter = () => effect && !effect.actor.destroyed ? effect.actor.emitters.map(emitter => emitter.liveSlots().length) : components.map(() => 0);
@@ -109,9 +114,10 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
   };
   const renderEffect = () => {
     const live = effect && !effect.actor.destroyed ? effect : null;
+    placeActorLocationFrame(frames, actorPose.location);
     components.forEach((component, index) => {
       const emitter = live?.actor.emitters[index];
-      if (emitter) component.render(emitter, { levelSeconds: clock.levelSeconds, actorRotation: live!.actor.rotation, ...pins });
+      if (emitter) component.render(emitter, { levelSeconds: clock.levelSeconds, actorRotation: live!.actor.actorRotation(actorPose.rotation), ...pins });
       else for (const mesh of component.meshes) uploadParticleInstances(mesh, 0);
     });
     const total = liveByEmitter().reduce((sum, count) => sum + count, 0);
@@ -121,6 +127,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
   const playback: EmitterActorPlayback = {
     root, components,
     get playing() { return effect !== null && !effect.actor.destroyed; },
+    place(pose) { actorPose = { location: pose.location, rotation: pose.rotation, velocity: trailerAndAttachedActorVelocity }; },
     start() {
       requirePlayback(!disposed, "the playback is disposed.");
       clock.seek(0);

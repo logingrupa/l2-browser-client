@@ -70,7 +70,6 @@ export function listEmitterFeatureChecks(record: ParticleEmitterRecord): Emitter
     featureCheck("UseSkeletalLocationAs", record.UseSkeletalLocationAs, record.UseSkeletalLocationAs !== 0),
     featureCheck("SpawnFromOtherEmitter", record.SpawnFromOtherEmitter, record.SpawnFromOtherEmitter >= 0),
     featureCheck("UseRotationFrom", record.UseRotationFrom, record.UseRotationFrom === ROTATION_SOURCE.normal),
-    featureCheck("CoordinateSystem", record.CoordinateSystem, record.CoordinateSystem === COORDINATE_SYSTEM.relativeRotation),
     featureCheck("WeatherEffect", record.WeatherEffect, record.WeatherEffect),
     ...listSpriteFeatureChecks(record),
     ...listMeshFeatureChecks(record),
@@ -86,7 +85,7 @@ export function listUnportedEmitterFeatures(record: ParticleEmitterRecord): Unpo
     .map(({ property, value }) => ({ reason: emitterFeatureGapReason(property), property, value }));
 }
 
-function particleStorageSpace(coordinateSystem: number): ParticleStorageSpace {
+export function particleStorageSpace(coordinateSystem: number): ParticleStorageSpace {
   return coordinateSystem === COORDINATE_SYSTEM.relative ? "owner" : "world";
 }
 

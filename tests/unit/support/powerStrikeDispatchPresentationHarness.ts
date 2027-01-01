@@ -90,6 +90,12 @@ export function flushLoads(): Promise<void> {
   return new Promise(resolve => { setTimeout(resolve, 0); });
 }
 
+export function actorLocationFrameOf(playbackRoot: TransformNode): TransformNode {
+  const frame = playbackRoot.getChildTransformNodes(true).find(node => node.name === `Actor location of ${playbackRoot.name}`);
+  if (frame === undefined) throw new Error(`${playbackRoot.name} has no actor location frame.`);
+  return frame;
+}
+
 export function handWorldPosition(hand: TransformNode): Vector3 {
   return hand.computeWorldMatrix(true).getTranslation();
 }

@@ -1,6 +1,5 @@
 import type { Vector3 } from "../../../shared/math/vector3";
 import { createRandomStream, deriveStreamSeed, type RandomStream } from "../../../shared/random";
-import { COORDINATE_SYSTEM } from "./emitterConstants";
 import { EmitterRecordError, type EmitterActorRecord, type ParticleEmitterRecord, type Rotator } from "./emitterRecords";
 import { createMeshEmitterSimulation, type MeshEmitterSimulation } from "./meshEmitter";
 import { createEmitterRandomStream, type EmitterStepOutcome, type UnportedEmitterFeature } from "./particleEmitter";
@@ -29,7 +28,7 @@ export interface EmitterActorSimulation {
   readonly emitters: readonly EmitterSimulation[];
   readonly destroyed: boolean;
   readonly globalOffset: Vector3;
-  readonly rotation: Rotator;
+  actorRotation(placementRotation: Rotator): Rotator;
   readonly lastEmitterOutcomes: readonly EmitterStepOutcome[];
   readonly featureGaps: readonly EmitterFeatureGap[];
   readonly unresolvedFields: readonly string[];
@@ -53,12 +52,11 @@ function requireEmitterOrder(actor: EmitterActorRecord, emitters: readonly Parti
   }
 }
 
-function listUnresolvedFields(actor: EmitterActorRecord, emitters: readonly ParticleEmitterRecord[]): string[] {
+function listUnresolvedFields(actor: EmitterActorRecord): string[] {
   const unresolved: string[] = [];
   if (actor.AutoReplay) unresolved.push("AutoReplay");
   if (actor.VisibleLimit.max > 0) unresolved.push("VisibleLimit");
   if (actor.DrawScale3D.x !== 1 || actor.DrawScale3D.y !== 1 || actor.DrawScale3D.z !== 1) unresolved.push("DrawScale3D");
-  if (emitters.some(emitter => emitter.CoordinateSystem === COORDINATE_SYSTEM.absolute)) unresolved.push("CoordinateSystem=Absolute");
   if (actor.bRotEmitter) unresolved.push("bRotEmitter=per-fixed-step");
   return unresolved;
 }
@@ -81,19 +79,19 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
   const emitters = input.emitters.map((record, ordinal) => createEmitterSimulation(record, createEmitterRandomStream(sessionSeed, effectSerial, ordinal)));
   const siblings = emitters.map(emitter => emitter.runtime);
   let initialized = false, destroyed = false, resetTimerSeconds = 0, lifeSpanElapsedSeconds = 0;
-  let globalOffset: Vector3 = { x: 0, y: 0, z: 0 }, emitterRotation: Rotator = IDENTITY_ROTATOR, rotation: Rotator = IDENTITY_ROTATOR;
+  let globalOffset: Vector3 = { x: 0, y: 0, z: 0 }, emitterRotation: Rotator = IDENTITY_ROTATOR;
   let lastEmitterOutcomes: EmitterStepOutcome[] = [];
   const drawGlobalOffsetAndResetTimer = () => {
     globalOffset = drawRangeVector(actorStream, actor.GlobalOffsetRange);
     resetTimerSeconds = drawRange(actorStream, actor.TimeTillResetRange);
   };
-  const unresolvedFields = listUnresolvedFields(actor, input.emitters);
+  const unresolvedFields = listUnresolvedFields(actor);
   return {
     get record() { return actor; },
     emitters,
     get destroyed() { return destroyed; },
     get globalOffset() { return globalOffset; },
-    get rotation() { return rotation; },
+    actorRotation: placementRotation => addRotators(placementRotation, emitterRotation),
     get lastEmitterOutcomes() { return lastEmitterOutcomes; },
     featureGaps: emitters.flatMap(emitter => emitter.unportedFeatures.map(feature => ({ ...feature, emitter: emitter.record.object }))),
     unresolvedFields,
@@ -106,9 +104,8 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
       const scaledStepSeconds = stepSeconds * actor.SpeedRate;
       if (!initialized) { drawGlobalOffsetAndResetTimer(); initialized = true; }
       if (actor.bRotEmitter) emitterRotation = addRotators(emitterRotation, rotationStep(actor.RotPerSecond, scaledStepSeconds));
-      rotation = addRotators(placement.rotation, emitterRotation);
       const context: EmitterStepContext = {
-        owner: { location: placement.location, rotation, velocity: placement.velocity }, globalOffset,
+        owner: { location: placement.location, rotation: addRotators(placement.rotation, emitterRotation), velocity: placement.velocity }, globalOffset,
         actorAutoReset: actor.AutoReset, actorAutoDestroy: actor.AutoDestroy, siblings,
       };
       lastEmitterOutcomes = emitters.map(emitter => emitter.step(scaledStepSeconds, context));
