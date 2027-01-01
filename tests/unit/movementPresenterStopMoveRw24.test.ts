@@ -3,9 +3,10 @@ import type { SourcePosition } from "../../src/world/sourceFrame";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { createPawnLocomotionAnimation, type PawnChannelRequest, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import { ordinaryGroundWaitTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
-import { onStopMoveRw24Source } from "../../src/animation/pawnWaitTypeNamedGaps";
+import { npcStopMoveControllerTurnUnverifiedGap, onStopMoveRw24Source } from "../../src/animation/pawnWaitTypeNamedGaps";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { ADJUST_PAWN_LOCATION_CONSTANTS } from "../../src/scene/world/movement/core/adjustPawnLocationToServerPoint";
+import { headingOfDirection } from "../../src/scene/world/movement/core/pawnRotation";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { MovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import { boxVolumeWorld, flatTerrainWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, terrainQuadCentre } from "../fixtures/movement/pawnWorldFixtures";
@@ -51,6 +52,7 @@ interface StopRemotePlayerCase {
 
 const stopRemotePlayerCases = (JSON.parse(pinnedMovementFollowupsRw24FixtureText("stop-remote-player.json")) as { cases: readonly StopRemotePlayerCase[] }).cases;
 const remotePlayerId = "remote-player";
+const npcId = "npc-monster";
 const frameSeconds = 1 / 60;
 const runUpFrames = 60;
 const turnUpFrames = 12;
@@ -74,13 +76,21 @@ const runMoveOf = (origin: SourcePosition, destination: SourcePosition, entityId
   speeds: { walk: 40, run: 120, nonAttackSpeedRate: 1 }, collision: { radius: 9, height: syntheticPawnHalfHeight },
 });
 
+function nativeRunDirectionOf(stopCase: StopRemotePlayerCase) {
+  const [velocityX, velocityY] = callNamed(stopCase, "enter OnStopMove").velocity;
+  const speed = Math.hypot(velocityX, velocityY);
+  return { x: velocityX / speed, y: velocityY / speed, z: 0 };
+}
+
+function nativeTurnsBeforeStop(stopCase: StopRemotePlayerCase): boolean {
+  const enterStopMove = callNamed(stopCase, "enter OnStopMove");
+  return yawOf(enterStopMove.rotation) !== yawOf(enterStopMove.desiredRotation);
+}
+
 function runningRemotePlayer(stopCase: StopRemotePlayerCase) {
   const level = presenterOn(flatTerrainWorld(0));
-  const enterStopMove = callNamed(stopCase, "enter OnStopMove");
-  const [velocityX, velocityY] = enterStopMove.velocity;
-  const speed = Math.hypot(velocityX, velocityY);
-  const direction = { x: velocityX / speed, y: velocityY / speed };
-  const turnsBeforeStop = yawOf(enterStopMove.rotation) !== yawOf(enterStopMove.desiredRotation);
+  const direction = nativeRunDirectionOf(stopCase);
+  const turnsBeforeStop = nativeTurnsBeforeStop(stopCase);
   const firstRun = turnsBeforeStop ? { x: 0, y: 1 } : direction;
   level.presenter.applyEvent(runMoveOf({ x: terrainQuadCentre.x - firstRun.x * runUpDistance, y: terrainQuadCentre.y - firstRun.y * runUpDistance, z: feetZ },
     { x: terrainQuadCentre.x + firstRun.x * goalDistance, y: terrainQuadCentre.y + firstRun.y * goalDistance, z: feetZ }));
@@ -143,6 +153,7 @@ describe(`movementPresenter runs StopMove 0x47 for a remote player as OnStopMove
       const beforeStop = pawnOf(presenter, remotePlayerId);
       expect(beforeStop).toMatchObject({ hasMoveGoal: true, movementAnimationBranch: "moving" });
       expect(beforeStop.heading).not.toBe(stopCase.packet.heading);
+      expect(beforeStop.heading === headingOfDirection(nativeRunDirectionOf(stopCase))).toBe(!nativeTurnsBeforeStop(stopCase));
 
       const stopPoint = stopPointOf(presenter, stopCase);
       presenter.applyEvent({ type: "stop", entityId: remotePlayerId, position: stopPoint, heading: stopCase.packet.heading });
@@ -178,18 +189,35 @@ describe(`movementPresenter runs StopMove 0x47 for a remote player as OnStopMove
     });
   }
 
-  it("RW24-1 a dead pawn's StopMove is ignored whole: no snap, no stop and no turn (OnStopMove 0x10491c9e, read in code only, q1.json unresolved[0])", () => {
+  it("RW24-1 a dead pawn's StopMove changes nothing: no snap, no goal cleared and no turn (OnStopMove 0x10491c9e, read in code only, q1.json unresolved[0])", () => {
     const stopCase = stopRemotePlayerCases.find(row => row.farMoveActorCalled)!;
-    const { presenter, advanceFrames } = runningRemotePlayer(stopCase);
+    const { presenter } = runningRemotePlayer(stopCase);
     presenter.applyEvent({ type: "die", entityId: remotePlayerId });
-    const running = pawnOf(presenter, remotePlayerId);
+    const beforeStop = pawnOf(presenter, remotePlayerId);
     presenter.applyEvent({ type: "stop", entityId: remotePlayerId, position: stopPointOf(presenter, stopCase), heading: stopCase.packet.heading });
-    expect(pawnOf(presenter, remotePlayerId)).toEqual(running);
-    advanceFrames(1);
-    expect(pawnOf(presenter, remotePlayerId)).toMatchObject({ hasMoveGoal: true, movementAnimationBranch: "moving" });
+    expect(pawnOf(presenter, remotePlayerId)).toEqual(beforeStop);
   });
 
-  it("RW24-1 a stop record of the local player keeps its feet, as AdjustPawnLocation returns for the own pawn, and turns it to the record heading the sandbox sends", () => {
+  it(`an NPC stopped in the middle of a turn holds the yaw the stop finds, because AController::StopMove leaves no turn target (${npcStopMoveControllerTurnUnverifiedGap.name})`, () => {
+    const stopCase = stopRemotePlayerCases.find(row => nativeTurnsBeforeStop(row))!;
+    const { presenter, advanceFrames } = presenterOn(flatTerrainWorld(0));
+    presenter.applyEvent(runMoveOf({ x: terrainQuadCentre.x, y: terrainQuadCentre.y - runUpDistance, z: feetZ },
+      { x: terrainQuadCentre.x, y: terrainQuadCentre.y + goalDistance, z: feetZ }, npcId));
+    advanceFrames(runUpFrames);
+    const direction = nativeRunDirectionOf(stopCase);
+    const { feetPosition } = pawnOf(presenter, npcId);
+    presenter.applyEvent(runMoveOf(feetPosition, { x: feetPosition.x + direction.x * goalDistance, y: feetPosition.y + direction.y * goalDistance, z: feetPosition.z }, npcId));
+    advanceFrames(turnUpFrames);
+    const beforeStop = pawnOf(presenter, npcId);
+    expect(beforeStop.heading).not.toBe(headingOfDirection(direction));
+    presenter.applyEvent({ type: "stop", entityId: npcId, position: beforeStop.feetPosition, heading: stopCase.packet.heading });
+    advanceFrames(runUpFrames);
+    expect(pawnOf(presenter, npcId)).toMatchObject({ hasMoveGoal: false, movementAnimationBranch: "standing", heading: beforeStop.heading });
+  });
+});
+
+describe("movementPresenter keeps the local player stop named by local-player-stop-move-extras-unported", () => {
+  it("a stop record of the local player keeps its feet, as AdjustPawnLocation returns for the own pawn, and still takes the record heading the sandbox sends", () => {
     const { presenter, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
     presenter.applyEvent(runMoveOf({ x: 0, y: 0, z: feetZ }, { x: 0, y: goalDistance, z: feetZ }, localPlayerId));
     advanceFrames(runUpFrames);

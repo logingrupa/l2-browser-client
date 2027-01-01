@@ -133,10 +133,12 @@ export const npcTeleportUnservedGap: PawnLocomotionNamedGap = { name: "npc-telep
   + `sends a TeleportToLocation only for the local player, so no NPC teleport is served (${teleportRw13Source}; ${npcLocomotionAnswers} q2.json b33b6a21).` };
 
 export const npcStopMoveControllerTurnUnverifiedGap: PawnLocomotionNamedGap = { name: "npc-stop-move-controller-turn-unverified", detail: "StopMove "
-  + "0x47 ignores its heading, and AController::StopMove 0x1056cdd0 sets DesiredRotation to Rotation and Acceleration to 0 for every pawn, so the "
-  + "port keeps an NPC's yaw where the stop finds it, as for a player. Only players were run: APlayerController::Tick turns the pawn only while a "
-  + "latent action runs (0x105d5246), but the AController and AIController tick 0x105d2110 has no such test, so whether it turns an NPC after "
-  + `the stop is unverified (${onStopMoveRw24Source}, unresolved[1]).` };
+  + "0x47 never reads its heading for any pawn, and OnStopMove calls the controller's StopMove (vtable +0x320), which in AController::StopMove "
+  + "0x1056cdd0 sets MoveTarget and Focus to null, FocalPoint to the pawn's location, DesiredRotation to Rotation and bRotateToDesired to 0. "
+  + "No turn target outlives the stop, so the port holds an NPC's yaw where the stop finds it and keeps no move heading to finish the turn "
+  + "toward. Only player pawns were run, where APlayerController::Tick turns the pawn only while a latent action runs (0x105d5246); the "
+  + "AController and AIController tick 0x105d2110 has no such test, so what turns an NPC after the stop, if anything, is unverified "
+  + `(${onStopMoveRw24Source}, unresolved[1]).` };
 
 const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wait-type-unserved", detail: "NpcInfo 0x10495476 and CharInfo "
   + "0x10496521 write WaitType and only NpcInfo writes bDead (0x10495492); no entity field carries them yet, so every pawn spawns standing (WaitType "
