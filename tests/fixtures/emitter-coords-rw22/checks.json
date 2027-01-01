@@ -1,0 +1,354 @@
+{
+  "spawn": [
+    {
+      "rule": "stored location right after the birth = the formula of q1",
+      "coordinateSystem": 0,
+      "name": "PTCS_Independent",
+      "particles": 34,
+      "largestGap": 0.003876509697875008
+    },
+    {
+      "rule": "stored location right after the birth = the formula of q1",
+      "coordinateSystem": 1,
+      "name": "PTCS_Relative",
+      "particles": 78,
+      "largestGap": 4.382998071150723e-07
+    },
+    {
+      "rule": "stored location right after the birth = the formula of q1",
+      "coordinateSystem": 2,
+      "name": "PTCS_Absolute",
+      "particles": 24,
+      "largestGap": 9.455560565641008e-07
+    },
+    {
+      "rule": "stored location right after the birth = the formula of q1",
+      "coordinateSystem": 3,
+      "name": "PTCS_RelativeRotation",
+      "particles": 19,
+      "largestGap": 0.0038373779971152544
+    },
+    {
+      "rule": "stored location right after the birth = the formula of q1",
+      "coordinateSystem": 4,
+      "name": "PTCS_Spray",
+      "particles": 414,
+      "largestGap": 0.0074486145604169
+    }
+  ],
+  "draw": [
+    {
+      "rule": "mesh matrix translation",
+      "coordinateSystem": 0,
+      "count": 435,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "mesh matrix translation",
+      "coordinateSystem": 1,
+      "count": 5112,
+      "largestGap": 0.0039006892911856994
+    },
+    {
+      "rule": "mesh matrix translation",
+      "coordinateSystem": 4,
+      "count": 278,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "sprite quad centre = stored location",
+      "coordinateSystem": 0,
+      "count": 335,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "sprite quad centre = stored location",
+      "coordinateSystem": 1,
+      "count": 10049,
+      "largestGap": 1.9073486328125e-06
+    },
+    {
+      "rule": "sprite quad centre = stored location",
+      "coordinateSystem": 2,
+      "count": 330,
+      "largestGap": 7.152557373046875e-07
+    },
+    {
+      "rule": "sprite quad centre = stored location",
+      "coordinateSystem": 3,
+      "count": 335,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "sprite quad centre = stored location",
+      "coordinateSystem": 4,
+      "count": 9538,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "sprite world matrix",
+      "coordinateSystem": 0,
+      "count": 219,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "sprite world matrix",
+      "coordinateSystem": 1,
+      "count": 4290,
+      "largestGap": 6.538572550063293e-08
+    },
+    {
+      "rule": "sprite world matrix",
+      "coordinateSystem": 2,
+      "count": 223,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "sprite world matrix",
+      "coordinateSystem": 3,
+      "count": 219,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "sprite world matrix",
+      "coordinateSystem": 4,
+      "count": 3364,
+      "largestGap": 0.0
+    }
+  ],
+  "meshOrientation": [
+    {
+      "rule": "matrix = size, spin, then nothing else",
+      "coordinateSystem": 0,
+      "matrices": 435,
+      "largestGapRelativeToSize": 8.588819839788555e-08
+    },
+    {
+      "rule": "matrix = size, spin, then actor rotation",
+      "coordinateSystem": 1,
+      "matrices": 5112,
+      "largestGapRelativeToSize": 1.6090887131687874e-07
+    },
+    {
+      "rule": "matrix = size, spin, then stored rotation",
+      "coordinateSystem": 4,
+      "matrices": 278,
+      "largestGapRelativeToSize": 0.00025780551948573676
+    }
+  ],
+  "movement": [
+    {
+      "rule": "step of a living particle = velocity * dt, system 0, plain",
+      "scene": "empower on the tag soulshot1, pet wolf leaves the view",
+      "steps": 320,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 0, plain",
+      "scene": "empower on the tag soulshot1, pet wolf moves",
+      "steps": 200,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 0, plain",
+      "scene": "empower on the tag soulshot1, pet wolf runs",
+      "steps": 210,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 0, plain",
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "steps": 325,
+      "largestGap": 0.0038995905945049536
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 1, plain",
+      "scene": "empower on the tag soulshot1, pet wolf leaves the view",
+      "steps": 1192,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 1, plain",
+      "scene": "empower on the tag soulshot1, pet wolf moves",
+      "steps": 1005,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 1, plain",
+      "scene": "empower on the tag soulshot1, pet wolf runs",
+      "steps": 1096,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 1, plain",
+      "scene": "ice bolt cast, caster moves",
+      "steps": 1657,
+      "largestGap": 4.788461360760721e-07
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 1, plain",
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "steps": 898,
+      "largestGap": 4.803442266165803e-07
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 1, plain",
+      "scene": "ice bolt shot, target moves",
+      "steps": 2404,
+      "largestGap": 4.785603575641062e-07
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 1, plain",
+      "scene": "ice bolt shot, target runs",
+      "steps": 2385,
+      "largestGap": 4.781962834599085e-07
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 1, plain",
+      "scene": "stun attack on the right hand, caster moves",
+      "steps": 1124,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 2, plain",
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "steps": 320,
+      "largestGap": 9.52790768504741e-07
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 3, plain",
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "steps": 325,
+      "largestGap": 0.003903843898260373
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 4, plain",
+      "scene": "ice bolt cast, caster moves",
+      "steps": 1738,
+      "largestGap": 0.003903361353956636
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 4, plain",
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "steps": 596,
+      "largestGap": 0.003897519734792354
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 4, plain",
+      "scene": "ice bolt shot, target moves",
+      "steps": 1584,
+      "largestGap": 0.003903152289413958
+    },
+    {
+      "rule": "step of a living particle = velocity * dt, system 4, plain",
+      "scene": "ice bolt shot, target runs",
+      "steps": 1476,
+      "largestGap": 0.00390486544866242
+    }
+  ],
+  "timing": [
+    {
+      "rule": "attached: location at the update = location at the end of the frame before",
+      "scene": "empower on the tag soulshot1, pet wolf leaves the view",
+      "ticks": 356,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "attached: location at the update = location at the end of the frame before",
+      "scene": "empower on the tag soulshot1, pet wolf moves",
+      "ticks": 300,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "attached: location at the update = location at the end of the frame before",
+      "scene": "empower on the tag soulshot1, pet wolf runs",
+      "ticks": 333,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "attached: location at the update = location at the end of the frame before",
+      "scene": "stun attack on the right hand, caster moves",
+      "ticks": 112,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "attached: pose at draw = pose after the placement",
+      "scene": "empower on the tag soulshot1, pet wolf leaves the view",
+      "ticks": 658,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "attached: pose at draw = pose after the placement",
+      "scene": "empower on the tag soulshot1, pet wolf moves",
+      "ticks": 2107,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "attached: pose at draw = pose after the placement",
+      "scene": "empower on the tag soulshot1, pet wolf runs",
+      "ticks": 2338,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "attached: pose at draw = pose after the placement",
+      "scene": "stun attack on the right hand, caster moves",
+      "ticks": 452,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "attached: ticks without a placement",
+      "scene": "empower on the tag soulshot1, pet wolf leaves the view",
+      "ticks": 263,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "trailer: location at the update minus owner location of the same tick, spread",
+      "scene": "ice bolt cast, caster moves",
+      "ticks": 522,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "trailer: location at the update minus owner location of the same tick, spread",
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "ticks": 370,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "trailer: location at the update minus owner location of the same tick, spread",
+      "scene": "ice bolt shot, target moves",
+      "ticks": 449,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "trailer: location at the update minus owner location of the same tick, spread",
+      "scene": "ice bolt shot, target runs",
+      "ticks": 434,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "trailer: pose at draw = pose after the tick",
+      "scene": "ice bolt cast, caster moves",
+      "ticks": 3285,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "trailer: pose at draw = pose after the tick",
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "ticks": 2337,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "trailer: pose at draw = pose after the tick",
+      "scene": "ice bolt shot, target moves",
+      "ticks": 2578,
+      "largestGap": 0.0
+    },
+    {
+      "rule": "trailer: pose at draw = pose after the tick",
+      "scene": "ice bolt shot, target runs",
+      "ticks": 2469,
+      "largestGap": 0.0
+    }
+  ],
+  "note": "World coordinates near 95000 have a float32 step of 0.0078, which is the size of the gaps in the world space systems."
+}

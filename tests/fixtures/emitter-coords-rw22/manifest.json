@@ -1,0 +1,17 @@
+{
+  "algorithm": "SHA-256",
+  "files": {
+    "checks.json": "4d24d6fc991544c32534e94830232a053d612d661272693ae1f3df64755febed",
+    "live-rows.jsonl": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+    "q1.json": "3c1a05e3e8224fa1d9758982e0a1a198dd720cfa2f8c9a001b7799fd101f293e",
+    "replay-empower-on-pet-leaves-view.json": "40653736b2152fbe61a409d9514f19624f371aa5054e64c24b35bbcd713cad80",
+    "replay-empower-on-pet-moves.json": "0439d654027b67e9ca5f7648791e04cea493511b7634df50724083d447d4dcd9",
+    "replay-empower-on-pet-runs.json": "67b27ecc26eb3f42312e1b05a18dbf60fc86f086f718c8ef96bb005d8ce2e9a4",
+    "replay-ice-bolt-cast-caster-moves.json": "7a0d16ce6a0657848c5ec14e1fce7eeef46499dcbb5c42a45e89952d77c58d20",
+    "replay-ice-bolt-shot-target-moves.json": "246e435462a67ad68813ff61db729ed491fb3fd3167ddb82af7b177f9a4eafff",
+    "replay-ice-bolt-shot-target-runs.json": "338c5279ce1b0c11532cfbd659e4577940d174c3e06fb51167414fe15bb147d8",
+    "replay-stun-attack-on-hand-caster-moves.json": "4ab4b33406183134f5a1ac20d6e61ba4a77133d0e666653f03f1670db2ec10d2",
+    "replay-systems-set-by-hand.json": "258c009ad87f3cadba7b9e0f06c58679e309ae5b69ec99433f32dccc88e04176",
+    "shipped-coordinate-systems.json": "e92f78619d16c45070c60cfb00afc377bda8e343391e968baff08dfa8174b9f7"
+  }
+}
