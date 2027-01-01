@@ -23,8 +23,8 @@ function listedClip(clip: string) {
   return listed;
 }
 
-export async function settle() {
-  for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+export function settle(): Promise<void> {
+  return new Promise(resolve => { setTimeout(resolve, 0); });
 }
 
 export function deferredToken() {

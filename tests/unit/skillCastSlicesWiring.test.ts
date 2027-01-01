@@ -3,7 +3,7 @@ import type { ActorClipListing, ActorClipPlayRequest } from "../../src/animation
 import type { NativeClipClockStepper } from "./support/nativeActorClockFixture";
 import { castClipClockStepperOfPlay } from "./support/castClipClock";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
-import { magicStopWaitPoseBlendUnmeasuredGap, skillCastCasterDeadRefusal, supersedingCastRw12Answer, supersedingTypeZeroTransientCaseUnportedGap } from "../../src/animation/skillCastNativeActionStopGaps";
+import { loadingSelectionDroppedAtMagicCancelGap, magicStopWaitPoseBlendUnmeasuredGap, skillCastCasterDeadRefusal, supersedingCastRw12Answer, supersedingTypeZeroTransientCaseUnportedGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import {
@@ -29,8 +29,8 @@ const f32Digits = 6;
 const undecodedTokenCast: WorldEvent = { ...iceBoltCast, skillId: 1 } as WorldEvent;
 const castEndFinishedOnce = { clip: "CastEnd_MMagic", rate: 1, tweenSeconds: 0, loop: false };
 
-async function settle() {
-  for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+function settle(): Promise<void> {
+  return new Promise(resolve => { setTimeout(resolve, 0); });
 }
 
 interface FTokenCaster {
@@ -208,7 +208,7 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1, token: "D", selection: { status: "gap", reason: "skill-anim-token-undecoded:D" } });
   });
 
-  it("keeps the stop of an accepted packet that a later packet made stale before its reads resolved, as the native client stops at packet receipt (RW12-1)", async () => {
+  it("processes packets in arrival order, so a type 0 packet read with an accepted one leaves the accepted cast running, and keeps each gap once (RW12-1)", async () => {
     const { wiring, emit, runFor, meleeAttackStops, moveStops, channelReleases } = wireIceBolt();
     const endedReasons: string[] = [];
     wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason); });
@@ -221,10 +221,29 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(endedReasons).toEqual(["native-action-stop"]);
     expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([2, 2]);
     expect(channelReleases).not.toHaveBeenCalled();
-    expect(wiring.inspection()).toMatchObject({ casts: 3, played: 1, supersedingGaps: [supersedingTypeZeroTransientCaseUnportedGap] });
+    expect(wiring.inspection()).toMatchObject({ casts: 3, played: 2, skill: "2036:1", supersedingGaps: [supersedingTypeZeroTransientCaseUnportedGap] });
     emit({ ...iceBoltCast, skillId: potionStyleSkillId } as WorldEvent);
     await settle();
     expect(wiring.inspection().supersedingGaps).toEqual([supersedingTypeZeroTransientCaseUnportedGap]);
+  });
+
+  it("drops a packet whose reads a later MagicSkillCanceled overtook, with no late StopMove, melee stop or cast", async () => {
+    const { wiring, emit, runFor, meleeAttackStops, moveStops } = wireIceBolt();
+    const endedReasons: string[] = [], unavailable: string[] = [];
+    wiring.subscribeStages(notice => {
+      if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason);
+      else if ("stagesUnavailable" in notice) unavailable.push(notice.stagesUnavailable);
+    });
+    emit(iceBoltCast);
+    await settle();
+    runFor(2.1);
+    emit({ ...iceBoltCast, level: 2 } as WorldEvent);
+    emit({ type: "skill-cast-canceled", casterId: localPlayerId });
+    await settle();
+    expect(endedReasons).toEqual(["magic-cancel"]);
+    expect(unavailable).toEqual([loadingSelectionDroppedAtMagicCancelGap]);
+    expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([1, 1]);
+    expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1 });
   });
 
   it("ignores every packet for a dead caster, with no stop, no prime and no cast, as OnReceiveMagicSkillUse returns first (RW12-1)", async () => {
