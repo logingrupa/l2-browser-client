@@ -1,0 +1,9 @@
+{
+  "algorithm": "SHA-256",
+  "files": {
+    "live-notify.jsonl": "40786f4c9b3aaae3eda9cb72a5d884ea7e94e5d67f5c55af59bfcfdec9b741a5",
+    "owner-meshes.json": "baa34b434bbcfbbd001e4040f37b23c191d1b53db32eff2681ef164250739c03",
+    "q1.json": "b47dbb6f9412b9d38d94caca2f92597eb946857804b86f56336fbb57a3f17652",
+    "z-offset-trails.json": "81b82d4bc9a80e00aea89474305a73d33f9e02d0402c72a2acde6e5c47fff272"
+  }
+}

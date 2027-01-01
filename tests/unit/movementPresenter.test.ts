@@ -63,6 +63,14 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     expect(pawn).toMatchObject({ mode: "walking", heldReason: null, floor: { kind: "volume" } });
   });
 
+  it("reads one pawn's source cylinder by id, and none for a pawn it does not present", () => {
+    const { presenter } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 0, y: 200, z: feetZ }));
+    const pawn = pawnOf(presenter, localPlayerId);
+    expect(presenter.pawnSourceCylinder(localPlayerId)).toEqual({ location: { ...pawn.location }, collisionRadiusUnits: pawn.collisionRadius, yawUnits: pawn.heading });
+    expect(presenter.pawnSourceCylinder("not-presented")).toBeNull();
+  });
+
   it("reports the local position every second while moving plus once after the stop", () => {
     const { presenter, intents, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(0)]));
     presenter.applyEvent(moveEvent(localPlayerId, { x: 0, y: 0, z: feetZ }, { x: 400, y: 0, z: feetZ }));

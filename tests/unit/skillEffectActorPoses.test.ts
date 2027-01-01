@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { locateEffectSpawnRotation, locateEffectWorldOffset, verifiedLocateEffectMeshOriginZ, type LocateEffectOffsetInput } from "../../src/effects/skillEffectActorPoses";
-import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap } from "../../src/effects/locateEffectGapNames";
+import { locateEffectSpawnRotation, locateEffectWorldOffset, type LocateEffectOffsetInput } from "../../src/effects/skillEffectActorPoses";
+import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectServedOriginZRoundedGap } from "../../src/effects/locateEffectGapNames";
 
-const verifiedMagicOriginZMesh = verifiedLocateEffectMeshOriginZ[0]!.meshIdentity;
+const verifiedMagicOriginZMesh = "Magic.MMagic_m000_f";
+const verifiedMagicOriginZ = 25.299999237060547;
 const verifiedIceBoltFixtureDzUnits = -25.299999237060547;
 const verifiedFixtureDrawScale = 1;
 const unrotated = { pitch: 0, yaw: 0, roll: 0 };
@@ -12,17 +13,17 @@ const rotatorUnitsPerTurn = 65536;
 
 function iceBoltCastingOffset(patch: Partial<LocateEffectOffsetInput> = {}): LocateEffectOffsetInput {
   return { offset: { x: 0, y: 0, z: -1 }, relativeToCylinder: true, rotation: unrotated,
-    owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: verifiedMagicOriginZMesh, drawScale: verifiedFixtureDrawScale } }, ...patch };
+    owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: verifiedMagicOriginZMesh, drawScale: verifiedFixtureDrawScale, originZ: verifiedMagicOriginZ } }, ...patch };
 }
 
 describe("LocateEffect cylinder offset", () => {
-  it("reproduces the verified Ice Bolt casting fixture dz -25.3 from MMagic_m000_f Origin.Z at the owner DrawScale 1", () => {
-    expect(locateEffectWorldOffset(iceBoltCastingOffset())).toEqual({ offset: { x: 0, y: 0, z: verifiedIceBoltFixtureDzUnits }, gaps: [] });
+  it("reproduces the verified Ice Bolt casting fixture dz -25.3 from the served MMagic_m000_f Origin.Z (pc1b 0x41ca6666 at mesh+0x98) at the owner DrawScale 1", () => {
+    expect(locateEffectWorldOffset(iceBoltCastingOffset())).toEqual({ offset: { x: 0, y: 0, z: verifiedIceBoltFixtureDzUnits }, gaps: [locateEffectServedOriginZRoundedGap] });
   });
 
   it("scales Origin.Z by the owner DrawScale", () => {
-    expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: verifiedMagicOriginZMesh, drawScale: 2 } } })))
-      .toEqual({ offset: { x: 0, y: 0, z: Math.fround(verifiedIceBoltFixtureDzUnits * 2) }, gaps: [] });
+    expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: verifiedMagicOriginZMesh, drawScale: 2, originZ: verifiedMagicOriginZ } } })))
+      .toEqual({ offset: { x: 0, y: 0, z: Math.fround(verifiedIceBoltFixtureDzUnits * 2) }, gaps: [locateEffectServedOriginZRoundedGap] });
   });
 
   it("skips the cylinder math for a zero raw offset and uses the raw offset when bRelativeToCylinder is false", () => {
@@ -40,12 +41,12 @@ describe("LocateEffect cylinder offset", () => {
     expect(turned.z).toBeCloseTo(9 * Math.sin(pitchRadians), 5);
   });
 
-  it("names an Origin.Z that is only verified for MMagic_m000_f and an unresolved owner DrawScale, and leaves the Z term out", () => {
-    expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: "Fighter.MFighter_m000_f", drawScale: 1 } } })))
+  it("names an Origin.Z the served model does not carry and an unresolved owner DrawScale, and leaves the Z term out", () => {
+    expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: "Fighter.MFighter_m000_f", drawScale: 1, originZ: null } } })))
       .toEqual({ offset: { x: 0, y: 0, z: 0 }, gaps: [locateEffectOriginZUnresolvedGap("Fighter.MFighter_m000_f")] });
-    expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: verifiedMagicOriginZMesh, drawScale: null } } })))
+    expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: verifiedMagicOriginZMesh, drawScale: null, originZ: verifiedMagicOriginZ } } })))
       .toEqual({ offset: { x: 0, y: 0, z: 0 }, gaps: [locateEffectOwnerDrawScaleUnresolvedGap] });
-    expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: null, drawScale: null } } })).gaps)
+    expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: null, drawScale: null, originZ: null } } })).gaps)
       .toEqual([locateEffectOriginZUnresolvedGap(null), locateEffectOwnerDrawScaleUnresolvedGap]);
   });
 

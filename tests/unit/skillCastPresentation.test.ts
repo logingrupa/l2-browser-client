@@ -9,7 +9,7 @@ import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponen
 import type { EffectBundle, EffectClassRecord, EffectComponent, EffectStageRecord } from "../../src/effects/nativeEffectComponents";
 
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
-import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../../src/scene/world/movement/movementPresenter";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap } from "../../src/effects/locateEffectGapNames";
 
@@ -44,7 +44,7 @@ const actorObject = spriteFixture.actor.object;
 const releases: (() => void)[] = [];
 const casterCylinder: MovementSourceCylinder = { location: { x: 10, y: 20, z: 30 }, collisionRadiusUnits: 9, yawUnits: 0 };
 const castSourcesWithoutTarget = { rightHandBone: () => null, pawnCylinder: (entityId: string) => entityId === "local-player" ? casterCylinder : null,
-  pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }) };
+  pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null, originZ: null }) };
 const attachOnNone = 0, attachOnRightHand = 1, attachOnOutOfRange = 8;
 const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: 1, magicType: 2 };
 const shotTransition: SkillCastStageTransition = { kind: "shot", atSeconds: 1, clipSeconds: .5, notifyClipSeconds: .5, pending: 2 };

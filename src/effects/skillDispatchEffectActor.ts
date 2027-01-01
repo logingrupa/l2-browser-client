@@ -73,6 +73,7 @@ export interface SkillDispatchEffectActorSpawn {
   readonly spawnRotation: RotatorUnits | null;
   readonly attachment: SkillEffectAttachment | null;
   readonly placedPose: SkillEffectActorPose;
+  readonly trailPose: (() => SkillEffectActorPose | null) | null;
   readonly lifeSpan: SkillLifeSpanCountdown | null;
   readonly adjustLife: SkillAdjustLifeRequest | null;
   readonly elapsedSeconds: number;
@@ -87,6 +88,7 @@ export interface SkillDispatchEffectActorInspection {
   readonly spawnLocation: readonly [number, number, number];
   readonly spawnRotation: RotatorUnits | null;
   readonly attachBone: { readonly boneName: string; readonly fixtureBoneName: string; readonly fixtureBoneIndex: number; readonly lost: boolean } | null;
+  readonly trailOwnerLost: boolean | null;
   readonly location: readonly [number, number, number];
   readonly lifeSpan: SkillLifeSpanCountdown | null;
   readonly adjustLife: SkillAdjustLifeOutcome;
@@ -166,7 +168,7 @@ function pointOf(position: { readonly x: number; readonly y: number; readonly z:
 export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpawn): SkillDispatchEffectActor {
   const lifetime = new AbortController();
   let alive = true, end: SkillEffectActorEnd | null = null, failure: string | null = null, playback: EmitterActorPlayback | null = null;
-  let pose = spawn.placedPose, attachmentLost = false, elapsedSeconds = spawn.elapsedSeconds, ticks = spawn.lifeSpan?.ticks ?? 0;
+  let pose = spawn.placedPose, attachmentLost = false, trailOwnerLost = false, elapsedSeconds = spawn.elapsedSeconds, ticks = spawn.lifeSpan?.ticks ?? 0;
   let lifeSpanRemainingSeconds = spawn.lifeSpan?.remainingSeconds ?? null, peakLiveParticles = 0, drawnFrames = 0;
   let playbackLoad: SkillEffectPlaybackLoadKind | null = null, playbackAttachedAfterSeconds: number | null = null;
   const sampleLiveParticles = () => { if (playback !== null) peakLiveParticles = Math.max(peakLiveParticles, playback.liveParticles()); };
@@ -184,8 +186,16 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
     pose = bonePose;
     if (playback !== null) placeActorRoot(playback.root, pose);
   };
+  const followTrail = () => {
+    if (spawn.trailPose === null || trailOwnerLost) return;
+    const ownerPose = spawn.trailPose();
+    if (ownerPose === null) { trailOwnerLost = true; return; }
+    pose = ownerPose;
+    if (playback !== null) placeActorRoot(playback.root, pose);
+  };
   const lifeSpanEnded = () => spawn.lifeSpan !== null && lifeSpanRemainingSeconds! <= spawn.lifeSpan.destroyThresholdSeconds;
   followAttachment();
+  followTrail();
   if (lifeSpanEnded()) destroy("life-span");
   const actor: SkillDispatchEffectActor = {
     actorObject: spawn.actorObject,
@@ -222,6 +232,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
         if (lifeSpanEnded()) { destroy("life-span"); return; }
       }
       followAttachment();
+      followTrail();
       elapsedSeconds += frameSeconds;
       if (playback === null) return;
       playback.advance(frameSeconds);
@@ -234,6 +245,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       spawnLocation: pointOf(spawn.spawnLocation), spawnRotation: spawn.spawnRotation,
       attachBone: spawn.attachment === null ? null : { boneName: spawn.attachment.boneName, fixtureBoneName: spawn.attachment.fixture.boneName,
         fixtureBoneIndex: spawn.attachment.fixture.boneIndex, lost: attachmentLost },
+      trailOwnerLost: spawn.trailPose === null ? null : trailOwnerLost,
       location: pointOf(pose.position),
       lifeSpan: spawn.lifeSpan === null ? null : { ...spawn.lifeSpan, remainingSeconds: lifeSpanRemainingSeconds!, ticks },
       adjustLife, particles: { peakLiveParticles, drawnFrames }, playbackLoad, playbackAttachedAfterSeconds, drawScaleAppliedToParticles: false, particleDtScaledBySpeedRate: true, failure,

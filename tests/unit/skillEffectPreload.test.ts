@@ -10,7 +10,7 @@ import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponen
 import { parseEffectManifest, type EffectBundle, type EffectComponent } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation } from "../../src/effects/skillCastPresentation";
 import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
-import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../../src/scene/world/movement/movementPresenter";
 import { initTransition, powerStrikeCast, shotTransition } from "./support/skillSoundStagesHarness";
 
 const servedManifestSha256 = "909dd1150cd5caa109723f86f9f7ebe054d5b55795f6b22b27a47dbb02cfc6dd";
@@ -68,7 +68,7 @@ function preloadablePowerStrike() {
   const runtimeRelease = new AbortController();
   const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal, packetKeepsRunningCast: () => false,
     castSkillIndex: buildCastSkillIndex([effectComponentRecord(1, servedManifestSha256), effectComponentRecord(3, secondBundleManifestSha256)]),
-    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }),
+    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null, originZ: null }),
       rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed() } } : null } });
   releases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition) => presentation.observeStage({ event: powerStrikeCast, transition });

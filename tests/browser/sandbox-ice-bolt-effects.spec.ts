@@ -10,7 +10,7 @@ import {
   servedGreaterMusverenEntityId, servedHitOffsetAgentOfSkill, withContext,
 } from "./support/sandboxCastPicker";
 import { expectedIceBoltTimingAtServedCastSpeed } from "./support/servedIceBoltCastTiming";
-import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectServedOriginZRoundedGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const castingActorObject = "lineageeffect.el_ice_bolt_ca";
@@ -22,9 +22,8 @@ const castingMomentSeconds = 1.5;
 const shotMomentSeconds = 3;
 const unresolvedIceTextureReason = "effect-primitive-texture-unresolved:unproved-or-different-image-route";
 const servedFighterClassMesh = "Fighter.MFighter_m000_f";
-const castingActorGaps = [locateEffectTrailFollowUnportedGap, locateEffectCastingEffectScaleUnresolvedGap, locateEffectSizeScaleRadiusUnresolvedGap,
-  locateEffectOriginZUnresolvedGap(servedFighterClassMesh)];
-const shotActorGaps = [locateEffectTrailFollowUnportedGap, locateEffectShotPendingGateUnverifiedGap, skillEffectShotAssociatedTargetsUnportedGap];
+const castingActorGaps = [locateEffectCastingEffectScaleUnresolvedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectServedOriginZRoundedGap];
+const shotActorGaps = [locateEffectShotPendingGateUnverifiedGap, skillEffectShotAssociatedTargetsUnportedGap];
 const targetedCastAbsentGaps = [locateEffectProjectileBranchUnportedGap, locateEffectPawnPitchRollUnheldGap];
 
 const iceBoltSkill = { skillId: 1184, level: 1 } as const;
@@ -115,6 +114,7 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           expect(shot).toMatchObject({ stage: "shot", failure: null, attachBone: null });
           expect(shot.gaps).toEqual(expect.arrayContaining(shotActorGaps));
           expect([...casting.gaps, ...shot.gaps].filter(gap => targetedCastAbsentGaps.includes(gap))).toEqual([]);
+          expect(casting.gaps).not.toContain(locateEffectOriginZUnresolvedGap(servedFighterClassMesh));
           expect(pageErrors).toEqual([]);
         });
       });
