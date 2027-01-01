@@ -11,7 +11,7 @@ import type { ActorClipPacing } from "./actorClipPlayback";
 import type { PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 import { pacingAtRate, pawnStateChangeTweenSeconds, type PawnAnimationRate } from "./pawnMovementAnimationRates";
 import {
-  pawnWaitTypeStandingGaps, sitDeathRw3Answers, sitStandAnimRateUnservedGap, waitAnimationClipUnresolvedGap, waitPoseAnswers,
+  pawnWaitTypeStandingGaps, sitDeathRw3Answers, sitStandAnimRateUnservedGap, waitAnimationClipUnresolvedGap, waitMovementRw13Rw16Answers, waitPoseAnswers,
 } from "./pawnWaitTypeNamedGaps";
 
 const playOnceUpdateMovementAnimType = 1;
@@ -71,7 +71,7 @@ export interface PawnWaitTypeAnimation {
   restoreWaitPose(pose: PawnWaitPose): void;
   currentWaitInputs(combatStance: boolean): PawnCurrentWaitInputs;
   skipsStandingMovementUpdate(): boolean;
-  liesOnDeathWaitPastFirstFrame(clip: string | null, elapsedSeconds: number): boolean;
+  liesOnDeathWaitPastFrameZero(clip: string | null, position: number): boolean;
   clearUpdateMovementAnimGate(): void;
   takePendingTransition(isLoadedClip: (clip: string) => boolean): PawnWaitTypeTransition | null;
   inspection(): PawnWaitTypeInspection;
@@ -109,9 +109,9 @@ const pawnWaitTypeSource = `${onChangeWaitTypeHandler} (user, type, location) re
   + "0x10617200 checks bDead first: GetDeathWaitAnimName 0x10614c60 when dead or at WaitType 2, SitWait[w] at WaitType 0. GetDeathAnimName 0x10614b70 "
   + "and GetDeathWaitAnimName give SitDeathAnimName (+0xe6c)[w] and SitDeathWaitAnimName (+0xe8c)[w] at WaitType 0 when the name is not None, which "
   + "only range_golem (LineageMonster.int) serves, and Death[w] and DeathWait[w] otherwise, so a player dies sitting on Death[w] "
-  + `(${sitDeathRw3Answers} q1.json f388d0c2). CheckSameAnim 0x1062a250 sets bSameAnim while a player lies on `
-  + "DeathWait past frame 0, dead or at WaitType 2, and UpdateMovementAnimation then returns at once, so a dead player neither turns nor runs "
-  + "(q3.json 49298ae8). "
+  + `(${sitDeathRw3Answers} q1.json f388d0c2). CheckSameAnim 0x1062a250 holds a player that is not bNpc and lies on `
+  + "GetDeathWaitAnimName() with GetCurAnimFrame(0) above 0, dead or at WaitType 2 (0x1062a451 to 0x1062a4a6), so a tween's negative frame does not "
+  + `count (${waitMovementRw13Rw16Answers}: RW13-1 q1.json 1ba48635). `
   + playWaitingAnimateStandingSource;
 
 export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOptions): PawnWaitTypeAnimation {
@@ -154,10 +154,10 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
     restoreWaitPose(pose) { waitType = pose.waitType; dead = pose.dead; },
     currentWaitInputs: combatStance => ({ combatStance, waitType, dead }),
     skipsStandingMovementUpdate: () => updateMovementAnimType !== clearedUpdateMovementAnimType,
-    liesOnDeathWaitPastFirstFrame(clip, elapsedSeconds) {
+    liesOnDeathWaitPastFrameZero(clip, position) {
       if (pending !== null || (!dead && waitType !== fakeDeathWaitType)) return false;
       const deathWait = selectCurrentWaitAnimation(options.weaponType(), options.families(), { combatStance: false, waitType, dead });
-      return deathWait.status === "play" && deathWait.clip === clip && elapsedSeconds > 0;
+      return deathWait.status === "play" && deathWait.clip === clip && position > 0;
     },
     clearUpdateMovementAnimGate() { updateMovementAnimType = clearedUpdateMovementAnimType; },
     takePendingTransition(isLoadedClip) {

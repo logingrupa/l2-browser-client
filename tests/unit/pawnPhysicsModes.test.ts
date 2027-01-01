@@ -4,6 +4,7 @@ import type { CollisionWorld } from "../../src/scene/world/movement/core/collisi
 import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import type { PawnBody } from "../../src/scene/world/movement/core/pawnBody";
 import { advancePawnSimulation, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
+import { INITIAL_PAWN_CATCH_UP } from "../../src/scene/world/movement/core/pawnCatchUpTerm";
 import { twoWallAdjust } from "../../src/scene/world/movement/core/pawnStepUp";
 import type { PawnSpeeds } from "../../src/scene/world/movement/core/pawnVelocity";
 import type { GoldenTrace } from "../support/goldenTrace";
@@ -21,7 +22,7 @@ const modeCodes: Readonly<Record<PawnBody["mode"], number>> = { walking: 0, fall
 
 function simulationOf(body: PawnBody, destination: Vector3 | null): PawnSimulation {
   const goal = destination === null ? null : { destination, offset: 0, runs: false, speeds: allSpeeds };
-  return { body, yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0, speedGap: null };
+  return { body, yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
 }
 
 function runFrames(world: CollisionWorld, simulation: PawnSimulation, traits: PawnTraits, frameCount: number): PawnSimulation[] {

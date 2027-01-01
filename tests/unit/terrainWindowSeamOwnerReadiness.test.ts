@@ -6,7 +6,7 @@ import {
 import { createTerrainWindowVertices } from "../../src/scene/world/movement/core/terrainWindowVertices";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import type { WorldEvent } from "../../src/world/worldTypes";
-import { pawnRules, syntheticPawnHalfHeight } from "../fixtures/movement/pawnWorldFixtures";
+import { pawnRules, syntheticPawnHalfHeight, standingPawnValidateLocationGate } from "../fixtures/movement/pawnWorldFixtures";
 import { servedTerrainBorder, servedTerrainBorderCell, servedTerrainBorderOwnership } from "../fixtures/movement/servedTerrainBorderFixtures";
 import { sm1MainTerrain } from "../fixtures/movement/sm1TerrainWindowFixtures";
 import { sm1BorderWalks } from "../fixtures/movement/sm1BorderWalkFixtures";
@@ -38,7 +38,7 @@ function seamWorld(): CollisionWorld {
 
 function westwardPawn(world: CollisionWorld, startX: number) {
   const presenter = createMovementPresenter({ collisionWorld: world, rules: pawnRules, reportIntent: () => {},
-    pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
+    validateLocationGateOf: standingPawnValidateLocationGate, pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
   const feetZ = seamFloorCentreZ - syntheticPawnHalfHeight;
   presenter.applyEvent({ type: "move", entityId: localPlayerId, origin: { x: startX, y: seamRowY, z: feetZ }, destination: { x: -600, y: seamRowY, z: feetZ },
     moveType: 0, speeds: walkSpeeds, collision: { radius: 9, height: syntheticPawnHalfHeight } } satisfies WorldEvent);
@@ -121,7 +121,7 @@ describe("border quad corner readiness on the w4 west to east leg, main 19_20 (w
 
   function eastwardPawn(world: CollisionWorld) {
     const presenter = createMovementPresenter({ collisionWorld: world, rules: pawnRules, reportIntent: () => {},
-      pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
+      validateLocationGateOf: standingPawnValidateLocationGate, pawnTraits: () => ({ isLocalPlayer: true, runStart: npcRunsFromFirstTick, flies: false }) });
     const feetZ = lastWalkingFrame.z - syntheticPawnHalfHeight;
     presenter.applyEvent({ type: "move", entityId: localPlayerId, origin: { x: lastWalkingFrame.x, y: seamRowY, z: feetZ }, destination: { x: 600, y: seamRowY, z: feetZ },
       moveType: 0, speeds: walkSpeeds, collision: { radius: 9, height: syntheticPawnHalfHeight } } satisfies WorldEvent);

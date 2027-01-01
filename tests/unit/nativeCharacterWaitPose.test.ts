@@ -4,6 +4,8 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
+import { freezeAnimAtPosition } from "../../src/animation/pawnSameAnimCheck";
+import { nativeChannelRate } from "../../src/assets/package/nativeClipStart";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
@@ -12,7 +14,9 @@ import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRu
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
-import { nativeVisualClips, nativeVisualFixture, nativeVisualWaitFrameOnAnimEndLeftover } from "../fixtures/nativeVisualFixture";
+import {
+  nativeVisualClips, nativeVisualClipTiming, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualWaitFrameOnAnimEndLeftover,
+} from "../fixtures/nativeVisualFixture";
 import { waitPoseRw2 } from "../fixtures/waitPoseRw2Fixture";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
@@ -20,8 +24,11 @@ import {
 } from "./support/nativeAnimationFamiliesFixture";
 import { bareHandedMeleeAttack, localPlayerAnimationOwnersOf } from "./support/nativeVisualPawnLocomotionFixture";
 
+const fallAnimNameServedWithoutHandValueReference = { key: "FallAnimName[5]", line: 40, reference: "synthetic_unmatched", selectionPath: "unverified",
+  status: "missing", matchingExportedClips: [] };
 const servedWaitPosePackage = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
-  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences, ...servedMFighterMeleeAttackReferences]));
+  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences, ...servedMFighterMeleeAttackReferences,
+  fallAnimNameServedWithoutHandValueReference]));
 const servedClips = ["Wait_Hand_MFighter", "Run_Hand_MFighter", "Walk_Hand_MFighter", "AtkWait_Hand_MFighter", "Atk01_Hand_MFighter",
   ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
@@ -82,6 +89,41 @@ describe("wait pose transitions on the local player's native character", () => {
         updateSeconds: [secondsPastTweenedFixtureClip] }) });
     expect(cueStarts).toEqual(["Wait_Hand_MFighter", waitPoseRw2.die.clip, waitPoseRw2.deathWait.clip, waitPoseRw2.revive.clip,
       waitPoseRw2.reviveWait.clip]);
+  });
+
+  it("RW16-2: freezes DeathWait at the clamped channel rate on the second check past frame 0 and starts no clip until the revive", () => {
+    visual.animation.update(0);
+    locomotion.die();
+    visual.animation.update(0);
+    visual.animation.update(secondsPastTweenedFixtureClip);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
+    const { durationSeconds, frameCount } = nativeVisualClipTiming;
+    const frozenFrame = freezeAnimAtPosition(Math.fround(nativeChannelRate(waitPoseRw2.deathWait.rate, durationSeconds) * frameCount), frameCount)
+      * durationSeconds * nativeVisualFixtureFramesPerSecond;
+    const framesOfHalfSecondUpdates = Array.from({ length: 4 }, () => { visual.animation.update(.5); return visual.animation.playback?.frame; });
+    expect(framesOfHalfSecondUpdates.slice(1)).toEqual([frozenFrame, frozenFrame, frozenFrame]);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
+    expect(locomotion.inspection().sameAnim).toEqual({ samePoseStat: 2, sameAnim: true });
+    expect(cueStarts).toEqual(["Wait_Hand_MFighter", waitPoseRw2.die.clip, waitPoseRw2.deathWait.clip]);
+    locomotion.revive();
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.revive.clip, frame: 0, looping: false });
+    expect(locomotion.inspection().sameAnim).toEqual({ samePoseStat: 0, sameAnim: false });
+  });
+
+  it("RW13-8 a dead pawn on the falling branch replaces Death with WaitAnimName[w] at tween 0.1, then lands on DeathWait at tween 0.2", () => {
+    visual.animation.update(0);
+    locomotion.die();
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.die.clip, looping: false });
+    visual.animation.setMovementAnimationBranch("falling");
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", looping: true });
+    expect(locomotion.inspection().lastPlayed.fall).toEqual({ key: "WaitAnimName[0]", clip: "Wait_Hand_MFighter" });
+    visual.animation.setMovementAnimationBranch("standing");
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.deathWait.clip, looping: true });
+    expect(locomotion.inspection().lastPlayed.standingWait).toEqual({ key: "DeathWaitAnimName[0]", clip: waitPoseRw2.deathWait.clip });
   });
 
   it("dies while running on Death, then DeathWait, and revives on Rebirth, then Wait, after the stop move sets the pawn idle", () => {

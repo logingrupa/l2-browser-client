@@ -1,0 +1,2363 @@
+{
+  "remote store start: sit packet": [
+    {
+      "ms": 2123,
+      "begin16": "MFighter 20_20.MFighter1",
+      "clip": "Wait_1HS_MFighter",
+      "rate": 0.3,
+      "frame": 0.1731,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": []
+    },
+    {
+      "ms": 2123,
+      "act16": "ChangeWaitType 0x2f, 0",
+      "before": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.1731,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 2123,
+      "act16": "ChangeWaitType 0x2f, 0 handled",
+      "after": {
+        "clip": "Sit_MFighter",
+        "rate": 0.373,
+        "frame": -0.0244,
+        "last14": 0.9756,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 1,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote store start: CharInfo with store 1": [
+    {
+      "ms": 5323,
+      "act16": "CharInfo 0x03, store byte 1",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0.4286,
+        "frame": 0.1178,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 5323,
+      "act16": "CharInfo 0x03, store byte 1 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0.4286,
+        "frame": 0.1178,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote store change: CharInfo with store 0": [
+    {
+      "ms": 5925,
+      "act16": "CharInfo 0x03, store byte 0",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 5926,
+      "act16": "CharInfo 0x03, store byte 0 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote CharInfo with store 3": [
+    {
+      "ms": 6527,
+      "act16": "CharInfo 0x03, store byte 3",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0.4286,
+        "frame": 0.6842,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 6527,
+      "act16": "CharInfo 0x03, store byte 3 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0.4286,
+        "frame": 0.6842,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote CharInfo with store 5": [
+    {
+      "ms": 6781,
+      "act16": "CharInfo 0x03, store byte 5",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 6782,
+      "act16": "CharInfo 0x03, store byte 5 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote CharInfo with store 8": [
+    {
+      "ms": 7031,
+      "act16": "CharInfo 0x03, store byte 8",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 7032,
+      "act16": "CharInfo 0x03, store byte 8 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote CharInfo with store 7": [
+    {
+      "ms": 7285,
+      "act16": "CharInfo 0x03, store byte 7",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 7285,
+      "act16": "CharInfo 0x03, store byte 7 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote CharInfo with store 0": [
+    {
+      "ms": 7537,
+      "act16": "CharInfo 0x03, store byte 0",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 7537,
+      "act16": "CharInfo 0x03, store byte 0 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote CharInfo with store 2": [
+    {
+      "ms": 7790,
+      "act16": "CharInfo 0x03, store byte 2",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 7790,
+      "act16": "CharInfo 0x03, store byte 2 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote CharInfo with store 4": [
+    {
+      "ms": 8041,
+      "act16": "CharInfo 0x03, store byte 4",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 8041,
+      "act16": "CharInfo 0x03, store byte 4 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote CharInfo with store 6": [
+    {
+      "ms": 8290,
+      "act16": "CharInfo 0x03, store byte 6",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 8290,
+      "act16": "CharInfo 0x03, store byte 6 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "remote stand packet after store 7": [
+    {
+      "ms": 8543,
+      "act16": "ChangeWaitType 0x2f, 1",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0,
+        "frame": 0.4286,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 8545,
+      "act16": "ChangeWaitType 0x2f, 1 handled",
+      "after": {
+        "clip": "Stand_MFighter",
+        "rate": 0.3706,
+        "frame": -0.0244,
+        "last14": 0.9756,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 1,
+        "type710": 1,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "own observer start packet": [
+    {
+      "ms": 9648,
+      "begin16": "MFighter 20_20.MFighter0",
+      "clip": "Wait_Hand_MFighter",
+      "rate": 0.3,
+      "frame": 0.6746,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": []
+    },
+    {
+      "ms": 9648,
+      "act16": "ObserverStart 0xdf",
+      "before": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.6746,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 9648,
+      "act16": "ObserverStart 0xdf handled",
+      "after": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.6746,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "own UserInfo with store 7": [
+    {
+      "ms": 10251,
+      "act16": "UserInfo 0x04, store byte 7",
+      "before": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.8557,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 10252,
+      "act16": "UserInfo 0x04, store byte 7 handled",
+      "after": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.8557,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 10252,
+      "user2b0": 7
+    }
+  ],
+  "own UserInfo with store 0": [
+    {
+      "ms": 10852,
+      "act16": "UserInfo 0x04, store byte 0",
+      "before": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.0359,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 10852,
+      "act16": "UserInfo 0x04, store byte 0 handled",
+      "after": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.0359,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 10852,
+      "user2b0": 0
+    }
+  ],
+  "own observer end packet": [
+    {
+      "ms": 11452,
+      "act16": "ObserverEnd 0xe0",
+      "before": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.2159,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 11452,
+      "act16": "ObserverEnd 0xe0 handled",
+      "after": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.2159,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "own UserInfo with store 1": [
+    {
+      "ms": 12054,
+      "act16": "UserInfo 0x04, store byte 1",
+      "before": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.3962,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 10,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 12054,
+      "act16": "UserInfo 0x04, store byte 1 handled",
+      "after": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.3962,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 12054,
+      "user2b0": 1
+    }
+  ],
+  "own UserInfo with store 0 again": [
+    {
+      "ms": 12456,
+      "act16": "UserInfo 0x04, store byte 0",
+      "before": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.5169,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 12456,
+      "act16": "UserInfo 0x04, store byte 0 handled",
+      "after": {
+        "clip": "Wait_Hand_MFighter",
+        "rate": 0.3,
+        "frame": 0.5169,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 12456,
+      "user2b0": 0
+    }
+  ],
+  "remote dies": [
+    {
+      "ms": 2121,
+      "begin16": "MFighter 20_20.MFighter1",
+      "clip": "Wait_1HS_MFighter",
+      "rate": 0.3,
+      "frame": 0.1732,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": []
+    },
+    {
+      "ms": 2121,
+      "act16": "OnDie",
+      "before": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.1732,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 2121,
+      "act16": "OnDie handled",
+      "after": {
+        "clip": "Death_MFighter",
+        "rate": 0.2941,
+        "frame": -0.0196,
+        "last14": 0.9804,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 1,
+        "waitType435": 1,
+        "flags41c": 1,
+        "linked66c": []
+      }
+    }
+  ],
+  "flags": [
+    {
+      "ms": 1221,
+      "gpu16": "before",
+      "GL2GPUSkinning": 1,
+      "GL2Shader": 0
+    }
+  ],
+  "spawn draconic bow 7575 in the two-hand field": [
+    {
+      "ms": 1324,
+      "begin16": "MFighter 20_20.MFighter1",
+      "clip": "Wait_Bow_MFighter",
+      "rate": 0.3,
+      "frame": 0.0001,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 0,
+      "flags41c": 0,
+      "linked66c": [
+        {
+          "slot44": 11,
+          "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+          "instance": "ExtraSkeletalMeshInstance",
+          "b4": 0,
+          "b8": 0
+        }
+      ]
+    }
+  ],
+  "spawn draconic bow, standing": [
+    {
+      "ms": 2730,
+      "begin16": "MFighter 20_20.MFighter2",
+      "clip": "Wait_Bow_MFighter",
+      "rate": 0.3,
+      "frame": 0.0001,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": [
+        {
+          "slot44": 11,
+          "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+          "instance": "ExtraSkeletalMeshInstance",
+          "b4": 0,
+          "b8": 0
+        }
+      ]
+    }
+  ],
+  "draconic bow, standing, CharInfo with store 1": [
+    {
+      "ms": 3929,
+      "act16": "CharInfo 0x03, store byte 1",
+      "before": {
+        "clip": "Wait_Bow_MFighter",
+        "rate": 0.3,
+        "frame": 0.2617,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 11,
+            "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    },
+    {
+      "ms": 3930,
+      "act16": "CharInfo 0x03, store byte 1 handled",
+      "after": {
+        "clip": "Wait_Bow_MFighter",
+        "rate": 0.3,
+        "frame": 0.2617,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 11,
+            "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "spawn skirt 6408 on FFighter": [
+    {
+      "ms": 4856,
+      "begin16": "FFighter 20_20.FFighter0",
+      "clip": "Wait_1HS_FFighter",
+      "rate": 0.303,
+      "frame": 0.0001,
+      "last14": 0.9697,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 0,
+      "flags41c": 0,
+      "linked66c": [
+        {
+          "slot44": 1,
+          "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+          "instance": "ExtraSkeletalMeshInstance",
+          "b4": 0,
+          "b8": 0
+        }
+      ]
+    }
+  ],
+  "spawn skirt, GPU skinning": [
+    {
+      "ms": 6238,
+      "begin16": "FFighter 20_20.FFighter1",
+      "clip": "Wait_1HS_FFighter",
+      "rate": 0.303,
+      "frame": 0.0001,
+      "last14": 0.9697,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": [
+        {
+          "slot44": 1,
+          "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+          "instance": "ExtraSkeletalMeshInstance",
+          "b4": 0,
+          "b8": 0
+        }
+      ]
+    }
+  ],
+  "skirt, GPU skinning, sit packet": [
+    {
+      "ms": 7738,
+      "act16": "ChangeWaitType 0x2f, 0",
+      "before": {
+        "clip": "Wait_1HS_FFighter",
+        "rate": 0.303,
+        "frame": 0.3556,
+        "last14": 0.9697,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    },
+    {
+      "ms": 7739,
+      "act16": "ChangeWaitType 0x2f, 0 handled",
+      "after": {
+        "clip": "Sit_FFighter",
+        "rate": 0.3771,
+        "frame": -0.0192,
+        "last14": 0.9808,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 1,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "skirt, GPU skinning, CharInfo with store 1": [
+    {
+      "ms": 11143,
+      "act16": "CharInfo 0x03, store byte 1",
+      "before": {
+        "clip": "SitWait_FFighter",
+        "rate": 0.375,
+        "frame": 0.1852,
+        "last14": 0.875,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    },
+    {
+      "ms": 11143,
+      "act16": "CharInfo 0x03, store byte 1 handled",
+      "after": {
+        "clip": "SitWait_FFighter",
+        "rate": 0.375,
+        "frame": 0.1852,
+        "last14": 0.875,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "skirt in the store, fixture sets +0xb4 to 1": [
+    {
+      "ms": 12048,
+      "force16": "fixture writes the low word of the linked instance +0xb4",
+      "value": 1,
+      "after": {
+        "clip": "SitWait_FFighter",
+        "rate": 0.375,
+        "frame": 0.5245,
+        "last14": 0.875,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 1,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "skirt in the store, fixture sets +0xb4 to 0": [
+    {
+      "ms": 12748,
+      "force16": "fixture writes the low word of the linked instance +0xb4",
+      "value": 0,
+      "after": {
+        "clip": "SitWait_FFighter",
+        "rate": 0,
+        "frame": 0.375,
+        "last14": 0.875,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 2,
+        "stage16c4": 2,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "GPU skinning off": [
+    {
+      "ms": 13657,
+      "gpu16": "before",
+      "GL2GPUSkinning": 1,
+      "GL2Shader": 0
+    }
+  ],
+  "spawn bow, CPU skinning": [
+    {
+      "ms": 13759,
+      "begin16": "MFighter 20_20.MFighter3",
+      "clip": "Wait_Bow_MFighter",
+      "rate": 0.3,
+      "frame": 0.0001,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": [
+        {
+          "slot44": 11,
+          "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+          "instance": "ExtraSkeletalMeshInstance",
+          "b4": 0,
+          "b8": 0
+        }
+      ]
+    }
+  ],
+  "bow, CPU skinning, sit packet": [
+    {
+      "ms": 15259,
+      "act16": "ChangeWaitType 0x2f, 0",
+      "before": {
+        "clip": "Wait_Bow_MFighter",
+        "rate": 0.3,
+        "frame": 0.3524,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 11,
+            "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    },
+    {
+      "ms": 15259,
+      "act16": "ChangeWaitType 0x2f, 0 handled",
+      "after": {
+        "clip": "Sit_MFighter",
+        "rate": 0.373,
+        "frame": -0.0244,
+        "last14": 0.9756,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 1,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 11,
+            "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "bow, CPU skinning, CharInfo with store 1": [
+    {
+      "ms": 18461,
+      "act16": "CharInfo 0x03, store byte 1",
+      "before": {
+        "clip": "SitWait_MFighter",
+        "rate": 0.4286,
+        "frame": 0.1168,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 11,
+            "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    },
+    {
+      "ms": 18461,
+      "act16": "CharInfo 0x03, store byte 1 handled",
+      "after": {
+        "clip": "SitWait_MFighter",
+        "rate": 0.4286,
+        "frame": 0.1168,
+        "last14": 0.8571,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 11,
+            "mesh": "SkeletalMesh LineageWeapons.draconic_bow_m00_wp",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "spawn skirt, CPU skinning": [
+    {
+      "ms": 19571,
+      "begin16": "FFighter 20_20.FFighter2",
+      "clip": "Wait_1HS_FFighter",
+      "rate": 0.303,
+      "frame": 0.0001,
+      "last14": 0.9697,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": [
+        {
+          "slot44": 1,
+          "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+          "instance": "ExtraSkeletalMeshInstance",
+          "b4": 0,
+          "b8": 0
+        }
+      ]
+    }
+  ],
+  "skirt, CPU skinning, sit packet": [
+    {
+      "ms": 21070,
+      "act16": "ChangeWaitType 0x2f, 0",
+      "before": {
+        "clip": "Wait_1HS_FFighter",
+        "rate": 0.303,
+        "frame": 0.3559,
+        "last14": 0.9697,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    },
+    {
+      "ms": 21070,
+      "act16": "ChangeWaitType 0x2f, 0 handled",
+      "after": {
+        "clip": "Sit_FFighter",
+        "rate": 0.3771,
+        "frame": -0.0192,
+        "last14": 0.9808,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 1,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "skirt, CPU skinning, CharInfo with store 1": [
+    {
+      "ms": 24471,
+      "act16": "CharInfo 0x03, store byte 1",
+      "before": {
+        "clip": "SitWait_FFighter",
+        "rate": 0.375,
+        "frame": 0.1859,
+        "last14": 0.875,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    },
+    {
+      "ms": 24472,
+      "act16": "CharInfo 0x03, store byte 1 handled",
+      "after": {
+        "clip": "SitWait_FFighter",
+        "rate": 0.375,
+        "frame": 0.1859,
+        "last14": 0.875,
+        "loop30": 1,
+        "action62c": 9,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 0,
+        "flags41c": 0,
+        "linked66c": [
+          {
+            "slot44": 1,
+            "mesh": "SkeletalMesh Fighter.FFighter_m013_l_ad00",
+            "instance": "ExtraSkeletalMeshInstance",
+            "b4": 0,
+            "b8": 0
+          }
+        ]
+      }
+    }
+  ],
+  "GPU skinning on again": [
+    {
+      "ms": 25577,
+      "gpu16": "before",
+      "GL2GPUSkinning": 0,
+      "GL2Shader": 0
+    }
+  ],
+  "ExPlayAnimation kind 0": [
+    {
+      "ms": 2126,
+      "begin16": "MFighter 20_20.MFighter1",
+      "clip": "Wait_1HS_MFighter",
+      "rate": 0.3,
+      "frame": 0.1737,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": []
+    },
+    {
+      "ms": 2126,
+      "act16": "ExPlayAnimation 0xfe:0x59, kind 0, name Social_bow_MFighter",
+      "before": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.1737,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 2126,
+      "onPlayAnimation16": {
+        "unused": 1,
+        "kind": 0,
+        "name": "Social_bow_MFighter"
+      },
+      "caller": "Engine.dll!0x1042b375"
+    },
+    {
+      "ms": 2126,
+      "act16": "ExPlayAnimation 0xfe:0x59, kind 0, name Social_bow_MFighter handled",
+      "after": {
+        "clip": "Social_bow_MFighter",
+        "rate": 0.25,
+        "frame": -0.0417,
+        "last14": 0.9583,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 2,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "ExPlayAnimation kind 1": [
+    {
+      "ms": 3629,
+      "act16": "ExPlayAnimation 0xfe:0x59, kind 1, name None",
+      "before": {
+        "clip": "Social_bow_MFighter",
+        "rate": 0.25,
+        "frame": 0.2997,
+        "last14": 0.9583,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 2,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 3629,
+      "onPlayAnimation16": {
+        "unused": 1,
+        "kind": 1,
+        "name": "None"
+      },
+      "caller": "Engine.dll!0x1042b375"
+    },
+    {
+      "ms": 3629,
+      "act16": "ExPlayAnimation 0xfe:0x59, kind 1, name None handled",
+      "after": {
+        "clip": "Social_bow_MFighter",
+        "rate": 0.25,
+        "frame": 0.2997,
+        "last14": 0.9583,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 2,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "ExPlayAnimation kind 2": [
+    {
+      "ms": 5132,
+      "act16": "ExPlayAnimation 0xfe:0x59, kind 2, name Social_bow_MFighter",
+      "before": {
+        "clip": "Social_bow_MFighter",
+        "rate": 0.25,
+        "frame": 0.6753,
+        "last14": 0.9583,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 2,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 5132,
+      "onPlayAnimation16": {
+        "unused": 1,
+        "kind": 2,
+        "name": "Social_bow_MFighter"
+      },
+      "caller": "Engine.dll!0x1042b375"
+    },
+    {
+      "ms": 5132,
+      "act16": "ExPlayAnimation 0xfe:0x59, kind 2, name Social_bow_MFighter handled",
+      "after": {
+        "clip": "Social_bow_MFighter",
+        "rate": 0.25,
+        "frame": 0.6753,
+        "last14": 0.9583,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 2,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "slow walk type": [
+    {
+      "ms": 1942,
+      "begin16": "MFighter 20_20.MFighter1",
+      "clip": "Wait_1HS_MFighter",
+      "rate": 0.15,
+      "frame": 0.0564,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": []
+    },
+    {
+      "ms": 1942,
+      "act16": "OnChangeMoveType 0",
+      "before": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.15,
+        "frame": 0.0564,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 1942,
+      "act16": "OnChangeMoveType 0 handled",
+      "after": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.15,
+        "frame": 0.0564,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "slow walk, server 150 behind": [
+    {
+      "ms": 2345,
+      "act16": "OnMoveToLocation",
+      "before": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.15,
+        "frame": 0.1169,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 2345,
+      "addMoveTo16": [
+        10586,
+        94834,
+        -3430.1619,
+        10236,
+        94834,
+        -3430.1619
+      ],
+      "caller": "Engine.dll!0x104942fb"
+    },
+    {
+      "ms": 2345,
+      "act16": "OnMoveToLocation handled",
+      "after": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.15,
+        "frame": 0.1169,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "server point 25 across, 20 up": [
+    {
+      "ms": 2135,
+      "begin16": "MFighter 20_20.MFighter1",
+      "clip": "Wait_1HS_MFighter",
+      "rate": 0.3,
+      "frame": 0.1775,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": []
+    },
+    {
+      "ms": 2135,
+      "act16": "OnValidateLocation, 25 across, 20 up",
+      "before": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.1775,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 2135,
+      "onValidateLocation16": [
+        10681,
+        94914,
+        -3409.7864
+      ],
+      "location": [
+        10656,
+        94914,
+        -3429.7864
+      ],
+      "distance2D": 25,
+      "distance3D": 32.0156
+    },
+    {
+      "ms": 2135,
+      "addMoveTo16": [
+        10681,
+        94914,
+        -3409.7864,
+        10681,
+        94914,
+        -3409.7864
+      ],
+      "caller": "Engine.dll!0x1048f3ae"
+    },
+    {
+      "ms": 2135,
+      "onValidateLocation16": "done",
+      "location": [
+        10656,
+        94914,
+        -3429.7864
+      ],
+      "term6d0": 0
+    },
+    {
+      "ms": 2135,
+      "act16": "OnValidateLocation, 25 across, 20 up handled",
+      "after": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.1775,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "server point 1.5 across, 20 up": [
+    {
+      "ms": 3638,
+      "act16": "OnValidateLocation, 1.5 across, 20 up",
+      "before": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.269,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 3638,
+      "onValidateLocation16": [
+        10673.5596,
+        94914,
+        -3409.7864
+      ],
+      "location": [
+        10672.0596,
+        94914,
+        -3429.7864
+      ],
+      "distance2D": 1.5,
+      "distance3D": 20.0562
+    },
+    {
+      "ms": 3638,
+      "onValidateLocation16": "done",
+      "location": [
+        10672.0596,
+        94914,
+        -3429.7864
+      ],
+      "term6d0": 0
+    },
+    {
+      "ms": 3638,
+      "act16": "OnValidateLocation, 1.5 across, 20 up handled",
+      "after": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.269,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "server point 1.5 across, 0 up": [
+    {
+      "ms": 4541,
+      "act16": "OnValidateLocation, 1.5 across, 0 up",
+      "before": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.5402,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 4541,
+      "onValidateLocation16": [
+        10673.5596,
+        94914,
+        -3429.7864
+      ],
+      "location": [
+        10672.0596,
+        94914,
+        -3429.7864
+      ],
+      "distance2D": 1.5,
+      "distance3D": 1.5
+    },
+    {
+      "ms": 4541,
+      "onValidateLocation16": "done",
+      "location": [
+        10672.0596,
+        94914,
+        -3429.7864
+      ],
+      "term6d0": 0
+    },
+    {
+      "ms": 4541,
+      "act16": "OnValidateLocation, 1.5 across, 0 up handled",
+      "after": {
+        "clip": "Wait_1HS_MFighter",
+        "rate": 0.3,
+        "frame": 0.5402,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ],
+  "landmark tick": [
+    {
+      "ms": 5644,
+      "begin16": "MFighter 20_20.MFighter0",
+      "clip": "Wait_Hand_MFighter",
+      "rate": 0.3,
+      "frame": 0.8093,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": []
+    }
+  ],
+  "landmark 25 across, 20 up": [
+    {
+      "ms": 5954,
+      "landmark16": "AddLandMark",
+      "spawned": "e_u093_a 20_20.e_u093_a0",
+      "location": [
+        10561,
+        95034,
+        -3409.7864
+      ],
+      "pawn": [
+        10536,
+        95034,
+        -3429.7864
+      ]
+    },
+    {
+      "ms": 5961,
+      "landmarkTick16": 1,
+      "target8": {
+        "name": "e_u093_a 20_20.e_u093_a0",
+        "location": [
+          10561,
+          95034,
+          -3409.7864
+        ]
+      },
+      "arrival12": null,
+      "distance2D": 25,
+      "distance3D": 32.0156
+    },
+    {
+      "ms": 5965,
+      "landmarkTick16": 2,
+      "target8": {
+        "name": "e_u093_a 20_20.e_u093_a0",
+        "location": [
+          10561,
+          95034,
+          -3409.7864
+        ]
+      },
+      "arrival12": null,
+      "distance2D": 25,
+      "distance3D": 32.0156
+    },
+    {
+      "ms": 5969,
+      "landmarkTick16": 3,
+      "target8": {
+        "name": "e_u093_a 20_20.e_u093_a0",
+        "location": [
+          10561,
+          95034,
+          -3409.7864
+        ]
+      },
+      "arrival12": null,
+      "distance2D": 25,
+      "distance3D": 32.0156
+    },
+    {
+      "ms": 5974,
+      "landmarkTick16": 4,
+      "target8": {
+        "name": "e_u093_a 20_20.e_u093_a0",
+        "location": [
+          10561,
+          95034,
+          -3409.7864
+        ]
+      },
+      "arrival12": null,
+      "distance2D": 25,
+      "distance3D": 32.0156
+    },
+    {
+      "ms": 5979,
+      "landmarkTick16": 5,
+      "target8": {
+        "name": "e_u093_a 20_20.e_u093_a0",
+        "location": [
+          10561,
+          95034,
+          -3409.7864
+        ]
+      },
+      "arrival12": null,
+      "distance2D": 25,
+      "distance3D": 32.0156
+    },
+    {
+      "ms": 5983,
+      "landmarkTick16": 6,
+      "target8": {
+        "name": "e_u093_a 20_20.e_u093_a0",
+        "location": [
+          10561,
+          95034,
+          -3409.7864
+        ]
+      },
+      "arrival12": null,
+      "distance2D": 25,
+      "distance3D": 32.0156
+    }
+  ],
+  "landmark 25 across, 0 up": [
+    {
+      "ms": 6447,
+      "landmark16": "AddLandMark",
+      "spawned": "e_u093_a 20_20.e_u093_a1",
+      "location": [
+        10561,
+        95034,
+        -3429.7864
+      ],
+      "pawn": [
+        10536,
+        95034,
+        -3429.7864
+      ]
+    },
+    {
+      "ms": 6452,
+      "landmarkTick16": 1,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b0",
+        "location": [
+          10561,
+          95034,
+          -3429.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6456,
+      "landmarkTick16": 2,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b0",
+        "location": [
+          10561,
+          95034,
+          -3429.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6463,
+      "landmarkTick16": 3,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b0",
+        "location": [
+          10561,
+          95034,
+          -3429.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6468,
+      "landmarkTick16": 4,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b0",
+        "location": [
+          10561,
+          95034,
+          -3429.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6472,
+      "landmarkTick16": 5,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b0",
+        "location": [
+          10561,
+          95034,
+          -3429.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6477,
+      "landmarkTick16": 6,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b0",
+        "location": [
+          10561,
+          95034,
+          -3429.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    }
+  ],
+  "landmark 25 across, 15 up": [
+    {
+      "ms": 6951,
+      "landmark16": "AddLandMark",
+      "spawned": "e_u093_a 20_20.e_u093_a2",
+      "location": [
+        10561,
+        95034,
+        -3414.7864
+      ],
+      "pawn": [
+        10536,
+        95034,
+        -3429.7864
+      ]
+    },
+    {
+      "ms": 6957,
+      "landmarkTick16": 1,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b1",
+        "location": [
+          10561,
+          95034,
+          -3414.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6963,
+      "landmarkTick16": 2,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b1",
+        "location": [
+          10561,
+          95034,
+          -3414.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6967,
+      "landmarkTick16": 3,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b1",
+        "location": [
+          10561,
+          95034,
+          -3414.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6972,
+      "landmarkTick16": 4,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b1",
+        "location": [
+          10561,
+          95034,
+          -3414.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6977,
+      "landmarkTick16": 5,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b1",
+        "location": [
+          10561,
+          95034,
+          -3414.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    },
+    {
+      "ms": 6982,
+      "landmarkTick16": 6,
+      "target8": null,
+      "arrival12": {
+        "name": "e_u093_b 20_20.e_u093_b1",
+        "location": [
+          10561,
+          95034,
+          -3414.7864
+        ]
+      },
+      "distance2D": null,
+      "distance3D": null
+    }
+  ],
+  "lobby override": [
+    {
+      "ms": 1219,
+      "begin16": "MFighter 20_20.MFighter0",
+      "clip": "Wait_Hand_MFighter",
+      "rate": 0.3,
+      "frame": 0.0761,
+      "last14": 0.9,
+      "loop30": 1,
+      "action62c": 0,
+      "same164c": 0,
+      "stage16c4": 0,
+      "gate70c": 0,
+      "type710": 0,
+      "waitType435": 1,
+      "flags41c": 0,
+      "linked66c": []
+    }
+  ],
+  "second lobby clip": [
+    {
+      "ms": 3720,
+      "act16": "PlayAnim(0, social_spwait02_MFighter, 1, 0.3, 0, 1)",
+      "before": {
+        "clip": "Social_SpWait01_MFighter",
+        "rate": 0.3,
+        "frame": 0.6891,
+        "last14": 0.9,
+        "loop30": 1,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 0,
+        "type710": 0,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    },
+    {
+      "ms": 3721,
+      "act16": "PlayAnim(0, social_spwait02_MFighter, 1, 0.3, 0, 1) handled",
+      "after": {
+        "clip": "Social_SpWait02_MFighter",
+        "rate": 0.4286,
+        "frame": -0.0714,
+        "last14": 0.9286,
+        "loop30": 0,
+        "action62c": 0,
+        "same164c": 0,
+        "stage16c4": 0,
+        "gate70c": 1,
+        "type710": 1,
+        "waitType435": 1,
+        "flags41c": 0,
+        "linked66c": []
+      }
+    }
+  ]
+}

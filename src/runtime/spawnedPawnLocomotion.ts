@@ -1,11 +1,12 @@
 import { createMeleeAttackAnimation, type MeleeAttackAnimation, type MeleeAttackAnimationInspection } from "../animation/meleeAttackAnimation";
 import type { MeleeAttackActionState } from "../animation/meleeAttackAction";
+import type { PawnWaitPose } from "../animation/pawnWaitTypeAnimation";
 import {
   createPawnLocomotionAnimation, type NpcSpeedInput, type PawnAnimationFamiliesOrFailure, type PawnLocomotionAnimation,
   type PawnLocomotionAnimationInspection,
 } from "../animation/pawnLocomotionAnimation";
 import { requireServedPawnSpeedRate } from "../animation/servedPawnSpeedRate";
-import { npcDeadTeleportFallUnportedGap } from "../animation/pawnWaitTypeNamedGaps";
+import { npcTeleportUnservedGap } from "../animation/pawnWaitTypeNamedGaps";
 import {
   characterSpawnMoveTypeUnservedGap, npcAnimationFamiliesUnservedNamedGap, npcSpawnMoveTypeUnservedGap,
   spawnedPawnMoveRecordUnservedGap, type PawnLocomotionNamedGap,
@@ -15,7 +16,7 @@ import type { NpcSpeedOfNpc, NpcSpeedRead } from "../assets/native/npcgrpNpcSpee
 import { createMeleeHeldPawnEquipmentApplyQueue, type PawnEquipmentApplyQueue } from "../assets/native/pawnEquipmentApplyQueue";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
-import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
+import type { PawnRunStart, PawnWalkSequenceLookup } from "../scene/world/movement/core/pawnRunStart";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { LocomotionMode, WorldEvent } from "../world/worldTypes";
 import { followServedAttackSpeedRate } from "./servedSpeedRateServerInputs";
@@ -47,6 +48,8 @@ export interface SpawnedPawnLocomotionInspection {
 export interface SpawnedPawnLocomotion extends SpawnedPawnAnimationInputs {
   inspection(): readonly SpawnedPawnLocomotionInspection[];
   meleeAttackActionOf(entityId: string): MeleeAttackActionState | null;
+  walkSequenceOf(entityId: string): PawnWalkSequenceLookup;
+  waitPoseOf(entityId: string): PawnWaitPose | null;
   dispose(): void;
 }
 
@@ -88,7 +91,7 @@ function pawnKindNamedGaps(spawned: SpawnedPawn): readonly PawnLocomotionNamedGa
   if (spawned.pawn === "character") return spawned.gait === null ? [characterSpawnMoveTypeUnservedGap] : [];
   const familiesUnserved = spawned.families !== null && typeof spawned.families() === "string";
   return [...(familiesUnserved ? [npcAnimationFamiliesUnservedNamedGap] : []), ...(spawned.gait === null ? [npcSpawnMoveTypeUnservedGap] : []),
-    npcDeadTeleportFallUnportedGap];
+    npcTeleportUnservedGap];
 }
 
 function inspectSpawnedPawn(entityId: string, spawned: SpawnedPawn): SpawnedPawnLocomotionInspection {
@@ -194,6 +197,12 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
     },
     inspection: () => [...spawnedPawns].map(([entityId, spawned]) => inspectSpawnedPawn(entityId, spawned)),
     meleeAttackActionOf: entityId => spawnedPawns.get(entityId)?.meleeAttack?.action() ?? null,
+    waitPoseOf: entityId => spawnedPawns.get(entityId)?.locomotion?.currentWaitPose() ?? null,
+    walkSequenceOf(entityId) {
+      const spawned = spawnedPawns.get(entityId);
+      if (spawned === undefined) return { kind: "unresolved", reason: `${entityId}-has-no-spawned-pawn` };
+      return spawned.locomotion?.walkSequence() ?? { kind: "unresolved", reason: `${entityId}-model-unloaded` };
+    },
     dispose() {
       unsubscribe();
       for (const entityId of [...spawnedPawns.keys()]) release(entityId);

@@ -5,6 +5,7 @@ import { flyPawn } from "./pawnFlying";
 import { headingOfDirection, normalYawRate, skillCastYawRate, turnYawTowards, yawStepForTick } from "./pawnRotation";
 import type { PawnRunStart } from "./pawnRunStart";
 import { calculatePawnVelocity, currentPawnSpeed, hasPawnArrived, type PawnSpeedEnvironment, type PawnSpeedGap, type PawnSpeeds } from "./pawnVelocity";
+import { catchUpAfterPawnTick, type PawnCatchUpState } from "./pawnCatchUpTerm";
 import { swimPawn } from "./pawnSwimming";
 import { walkPawn } from "./pawnWalking";
 
@@ -32,9 +33,10 @@ export interface PawnSimulation {
   readonly goal: PawnMoveGoal | null;
   readonly moveTimerSeconds: number;
   readonly speedGap: PawnSpeedGap | null;
+  readonly catchUp: PawnCatchUpState;
 }
 
-const speedEnvironmentByMode: Readonly<Record<PawnPhysicsMode, PawnSpeedEnvironment>> = {
+export const speedEnvironmentByMode: Readonly<Record<PawnPhysicsMode, PawnSpeedEnvironment>> = {
   walking: "ground", falling: "ground", swimming: "water", flying: "air",
 };
 
@@ -61,16 +63,24 @@ function runPawnMode(context: PawnPhysicsContext, body: PawnBody, desiredVelocit
   return continuesInNewMode ? runPawnMode(context, step.body, desiredVelocity, step.unusedSeconds, traits, nestedCalls + 1) : step.body;
 }
 
-function advanceOneTick(context: PawnPhysicsContext, simulation: PawnSimulation, traits: PawnTraits, tickSeconds: number): PawnSimulation {
+function mediumSpeedOfTick(simulation: PawnSimulation, goal: PawnMoveGoal, environment: PawnSpeedEnvironment, traits: PawnTraits,
+  frameMoveTimerSeconds: number): number | PawnSpeedGap {
+  const { mediumSpeedOverride, rebuiltSpeed } = simulation.catchUp;
+  if (mediumSpeedOverride !== null && mediumSpeedOverride.environment === environment) return mediumSpeedOverride.speed;
+  return currentPawnSpeed({
+    speeds: goal.speeds, environment, runs: goal.runs, moveTimerSeconds: frameMoveTimerSeconds, runStart: traits.runStart, catchUpSpeed: rebuiltSpeed,
+  });
+}
+
+function advanceOneTick(context: PawnPhysicsContext, simulation: PawnSimulation, traits: PawnTraits, tickSeconds: number,
+  frameMoveTimerSeconds: number): PawnSimulation {
   const { goal } = simulation;
   const mode = resolvePawnMode(context, simulation.body, traits);
   const body: PawnBody = mode === simulation.body.mode ? simulation.body : { ...simulation.body, mode, floor: null, restsInFloorBand: false };
   const environment = speedEnvironmentByMode[body.mode];
   const measuresVertical = environment !== "ground";
   const moveTimerSeconds = goal === null ? 0 : Math.fround(simulation.moveTimerSeconds + tickSeconds);
-  const speed = goal === null ? 0 : currentPawnSpeed({
-    speeds: goal.speeds, environment, runs: goal.runs, moveTimerSeconds: simulation.moveTimerSeconds, runStart: traits.runStart,
-  });
+  const speed = goal === null ? 0 : mediumSpeedOfTick(simulation, goal, environment, traits, frameMoveTimerSeconds);
   if (typeof speed === "string") return { ...simulation, speedGap: speed };
   const desiredVelocity = goal === null ? ZERO_VELOCITY : calculatePawnVelocity({
     location: body.location, destination: goal.destination, offset: goal.offset, speed, tickSeconds, measuresVertical,
@@ -81,17 +91,19 @@ function advanceOneTick(context: PawnPhysicsContext, simulation: PawnSimulation,
   const desiredYaw = turnsTowardMove ? headingOfDirection(desiredVelocity) : skillCastTurn?.desiredYaw ?? null;
   const yawRate = skillCastTurn === null ? normalYawRate(traits.isLocalPlayer, context.rules) : skillCastYawRate;
   const yaw = desiredYaw === null ? simulation.yaw : turnYawTowards(simulation.yaw, desiredYaw, yawStepForTick(tickSeconds, traits.isLocalPlayer, yawRate));
-  return { body: movedBody, yaw, skillCastTurn, goal: hasArrived ? null : goal, moveTimerSeconds: hasArrived ? 0 : moveTimerSeconds, speedGap: null };
+  return { body: movedBody, yaw, skillCastTurn, goal: hasArrived ? null : goal, moveTimerSeconds: hasArrived ? 0 : moveTimerSeconds, speedGap: null,
+    catchUp: simulation.catchUp };
 }
 
 export function advancePawnSimulation(context: PawnPhysicsContext, simulation: PawnSimulation, traits: PawnTraits, frameSeconds: number): PawnSimulation {
   const { frameCap, maximumIterations, maximumTick } = context.rules.pawn.substeps;
-  let remainingSeconds = Math.min(frameSeconds, frameCap), current = simulation;
+  const pawnTickSeconds = Math.min(frameSeconds, frameCap);
+  let remainingSeconds = pawnTickSeconds, current = simulation;
   for (let iteration = 0; remainingSeconds > 0 && iteration < maximumIterations; iteration += 1) {
     const tickSeconds = current.body.mode === "walking" || remainingSeconds <= maximumTick ? remainingSeconds : Math.min(maximumTick, remainingSeconds / 2);
-    current = advanceOneTick(context, current, traits, tickSeconds);
+    current = advanceOneTick(context, current, traits, tickSeconds, simulation.moveTimerSeconds);
     if (current.speedGap !== null) return current;
     remainingSeconds -= tickSeconds;
   }
-  return current;
+  return { ...current, catchUp: catchUpAfterPawnTick(current.catchUp, pawnTickSeconds) };
 }

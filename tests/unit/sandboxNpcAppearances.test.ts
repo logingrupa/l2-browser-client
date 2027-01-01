@@ -43,7 +43,8 @@ describe("sandbox NPC appearances", () => {
   });
 
   it("hands the served profile family clips to the pawn locomotion owner instead of the package", async () => {
-    const animationFamilyClips: NativeAnimationFamilyClips = { weaponTypes: () => [0], weaponTypeName: () => "WT_HAND", clipOfKey: () => ({ status: "none" }) };
+    const animationFamilyClips: NativeAnimationFamilyClips = { weaponTypes: () => [0], weaponTypeName: () => "WT_HAND", clipOfKey: () => ({ status: "none" }),
+      servesFamily: () => false };
     const sources = await laneSources(new Map([["npc:20001", { ...gremlinProfile, animationFamilyClips }]]));
     sandboxNpcAppearances(sources)(gremlinRecord);
     expect(sources.characterProfiles.get("native-npc:20001")?.profileServedAnimationFamilies).toBe(animationFamilyClips);

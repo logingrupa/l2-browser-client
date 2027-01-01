@@ -4,7 +4,8 @@ import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfi
 import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import type { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import type { PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
-import { validateLocationSpeedUnportedGap } from "../animation/pawnLocomotionNamedGaps";
+import { pawnCatchUpNamedGaps } from "../animation/pawnCatchUpNamedGaps";
+import { pawnCatchUpTermSource } from "../scene/world/movement/core/pawnCatchUpTerm";
 import { describePawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import { isNativeSliceAdapterWithSourcedSpeed, type NativeSliceAdapter, type NativeSliceAdapterWithSourcedSpeed } from "../world/NativeSliceAdapter";
 import type { EntityRegistry } from "../entities/EntityRegistry";
@@ -126,7 +127,7 @@ function movementSpeedVariable(adapter: NativeSliceAdapter, sourceUnitsPerMetre:
       + `${(speed.walkMetresPerSecond * speed.moveMultiplier).toFixed(2)} | run ${(speed.runMetresPerSecond * speed.moveMultiplier).toFixed(2)} m/s `
       + `at moveMultiplier ${speed.moveMultiplier.toFixed(2)}; run start: ${runStartDescription}`,
     source: `${speed.source} ÷ sourceUnitsPerMetre ${sourceUnitsPerMetre}. Speeds are server data (no client file holds them). `
-      + `${validateLocationSpeedUnportedGap.name}: ${validateLocationSpeedUnportedGap.detail}`,
+      + `Catch-up term: ${pawnCatchUpTermSource} ${pawnCatchUpNamedGaps.map(gap => `${gap.name}: ${gap.detail}`).join(" ")}`,
     status: "presentation" };
 }
 

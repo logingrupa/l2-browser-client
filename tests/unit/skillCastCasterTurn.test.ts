@@ -5,7 +5,7 @@ import { headingTowards } from "../../src/scene/world/movement/pawnHeadingToward
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
-import { boxVolumeWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, syntheticPawnRadius } from "../fixtures/movement/pawnWorldFixtures";
+import { boxVolumeWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, syntheticPawnRadius, standingPawnValidateLocationGate } from "../fixtures/movement/pawnWorldFixtures";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { powerStrikeCast, settle, wireWith } from "./support/skillCastAnimationWiringHarness";
 
@@ -23,7 +23,7 @@ function spawnEvent(id: string, kind: WorldEntity["kind"], feet: SourcePosition)
 
 function casterFacingPlusXWithTarget() {
   const presenter = createMovementPresenter({ collisionWorld: boxVolumeWorld([floorSlab(0)]), rules: pawnRules, reportIntent: () => undefined,
-    pawnTraits: entityId => ({ isLocalPlayer: entityId === casterId, runStart: npcRunsFromFirstTick, flies: false }) });
+    validateLocationGateOf: standingPawnValidateLocationGate, pawnTraits: entityId => ({ isLocalPlayer: entityId === casterId, runStart: npcRunsFromFirstTick, flies: false }) });
   presenter.applyEvent(spawnEvent(casterId, "local-player", casterFeet));
   presenter.applyEvent(spawnEvent(targetId, "monster", targetFeetAlongPlusY));
   const pawnOf = (entityId: string) => presenter.inspection().pawns.find(pawn => pawn.entityId === entityId)!;

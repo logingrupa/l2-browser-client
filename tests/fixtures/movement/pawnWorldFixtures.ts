@@ -2,6 +2,7 @@ import type { Vector3 } from "../../../src/shared/math/vector3";
 import type { CollisionWorld } from "../../../src/scene/world/movement/core/collisionWorld";
 import type { PawnBody, PawnPhysicsContext } from "../../../src/scene/world/movement/core/pawnBody";
 import type { MovementNativeRules } from "../../../src/scene/world/movement/core/movementRules";
+import type { PawnValidateLocationGate } from "../../../src/scene/world/movement/core/pawnValidateLocation";
 import { nativeSliceSpeedProfile } from "../../../src/world/nativeSliceSpeedProfile";
 import { boxHalfExtent } from "../../support/nativeTileCollisionFixture";
 import {
@@ -16,6 +17,7 @@ export const syntheticPawnHalfHeight = 23;
 export const pawnRules: MovementNativeRules = committedMovementRules();
 export const committedMoveTypes = { walk: pawnRules.pawn.walkMoveType, run: pawnRules.pawn.runMoveType };
 export const sourcedHumanFighterSpeed = nativeSliceSpeedProfile("LineageWarrior.MFighter", 100);
+export const standingPawnValidateLocationGate = (): PawnValidateLocationGate => ({ waitTypeIsStanding: true, holdsNativeAction: false });
 
 interface BoxPhysicsFields {
   readonly water: boolean | null;

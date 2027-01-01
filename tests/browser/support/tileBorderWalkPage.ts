@@ -74,7 +74,7 @@ const pawnPlacementState = (page: Page) => page.evaluate(localPlayerId => {
   const pawn = window.__nativeSlice!.snapshot().movement?.presenter.pawns.find(entry => entry.entityId === localPlayerId) ?? null;
   if (pawn === null) return "no local pawn";
   if (pawn.heldReason !== null) return `held ${pawn.heldReason}`;
-  if (pawn.isMoving || (pawn.mode !== "walking" && pawn.mode !== "swimming")) return `${pawn.mode}${pawn.isMoving ? ", moving" : ""}`;
+  if (pawn.hasMoveGoal || (pawn.mode !== "walking" && pawn.mode !== "swimming")) return `${pawn.mode}${pawn.hasMoveGoal ? ", moving" : ""}`;
   return "placed";
 }, localPlayerId);
 
@@ -119,7 +119,7 @@ export async function walkLeg(page: Page, destination: SourceTriple, endConditio
         : { location: { x: pawn.lastFloorMiss.location.x, y: pawn.lastFloorMiss.location.y, z: pawn.lastFloorMiss.location.z },
           terrainWindowOrigin: pawn.lastFloorMiss.terrainWindowOrigin };
       return { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z, mode: pawn.mode, floorKind: pawn.floor?.kind ?? null,
-        heldReason: pawn.heldReason, readiness: pawn.readiness, isMoving: pawn.isMoving, lastFloorMiss };
+        heldReason: pawn.heldReason, readiness: pawn.readiness, hasMoveGoal: pawn.hasMoveGoal, lastFloorMiss };
     };
     const startFrame = sampleFrame();
     const startFloorMiss = JSON.stringify(startFrame?.lastFloorMiss ?? null);
@@ -127,8 +127,8 @@ export async function walkLeg(page: Page, destination: SourceTriple, endConditio
     const frames: BorderWalkFrame[] = [];
     const startedAt = performance.now();
     const hasEnded = (frame: BorderWalkFrame) => {
-      if (endCondition === "rests-on-bsp") return frame.mode === "walking" && frame.floorKind === "bsp-tree" && !frame.isMoving;
-      const arrived = !frame.isMoving && frame.heldReason === null && (frame.mode === "walking" || frame.mode === "swimming");
+      if (endCondition === "rests-on-bsp") return frame.mode === "walking" && frame.floorKind === "bsp-tree" && !frame.hasMoveGoal;
+      const arrived = !frame.hasMoveGoal && frame.heldReason === null && (frame.mode === "walking" || frame.mode === "swimming");
       return arrived || (endCondition === "arrives-or-misses" && JSON.stringify(frame.lastFloorMiss) !== startFloorMiss);
     };
     return new Promise<{ frames: BorderWalkFrame[]; timedOut: boolean }>(resolve => {

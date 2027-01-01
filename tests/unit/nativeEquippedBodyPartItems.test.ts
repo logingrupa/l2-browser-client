@@ -11,7 +11,9 @@ import type { NativeEquippedItemSource } from "../../src/assets/native/nativeEqu
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
-import { servedBastardSwordMeshTransform, servedMFighterCollision } from "../fixtures/weaponAttachFixture";
+import { servedBastardSwordMeshTransform, servedMFighterCollision, servedWeapongrpRowOfItem } from "../fixtures/weaponAttachFixture";
+import { linkedSkeletalMeshEquipmentReadPendingReason, type PawnLinkedSkeletalMeshRead } from "../../src/animation/pawnLinkedSkeletalMesh";
+import type { WeaponHandnessOfItem } from "../../src/assets/native/weapongrpHandness";
 
 interface Deferred<Value> {
   readonly promise: Promise<Value>;
@@ -39,13 +41,13 @@ function drainPendingCallbacks(): Promise<void> {
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); vi.restoreAllMocks(); });
 
-async function fixture() {
+async function fixture(rowOfItem: WeaponHandnessOfItem = oneHandedWeaponRows.rowOfItem) {
   const engine = new NullEngine(), scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
   const lifetime = new AbortController();
   releases.push(() => { lifetime.abort(); scene.dispose(); engine.dispose(); });
   const characterAsset = await nativeVisualFixture({ skinned: true });
   const character = await NativeActor.create(scene, characterAsset, unlistedActorMaterialPrograms, lifetime.signal);
-  const localPlayerCharacter: EquippedItemCharacter = { asset: characterAsset, boneAnchorProfile, weaponAttach: { ...oneHandedWeaponRows, idMode: "object-id" } };
+  const localPlayerCharacter: EquippedItemCharacter = { asset: characterAsset, boneAnchorProfile, weaponAttach: { ...oneHandedWeaponRows, rowOfItem, idMode: "object-id" } };
   releases.push(() => character.dispose());
   const weapon = await nativeVisualFixture({ skinned: true, parts: ["Sword"], material: "sword",
     provenanceMetadata: { nativeMeshTransform: servedBastardSwordMeshTransform } });
@@ -63,18 +65,32 @@ async function fixture() {
       return model.promise;
     },
   };
-  const diagnostics: string[] = [];
-  const items = new NativeEquippedBodyPartItems(source, lifetime.signal, diagnostic => diagnostics.push(diagnostic), () => {});
+  const diagnostics: string[] = [], linkedSkeletalMeshReads: PawnLinkedSkeletalMeshRead[] = [];
+  const items = new NativeEquippedBodyPartItems(source, lifetime.signal, diagnostic => diagnostics.push(diagnostic), () => {},
+    read => linkedSkeletalMeshReads.push(read));
   releases.push(() => items.dispose());
   const createdModels = vi.spyOn(character, "createAttachedActor");
   const modelCreationsSettled = async () => { await Promise.allSettled(createdModels.mock.results.map(result => result.value)); await drainPendingCallbacks(); };
   const baseline = { meshes: scene.meshes.length, transformNodes: scene.transformNodes.length };
-  return { scene, lifetime, character, weapon, source, items, diagnostics, pendingLookups, pendingModels, lookupRequests, modelRequests,
+  return { scene, lifetime, character, weapon, source, items, diagnostics, linkedSkeletalMeshReads, pendingLookups, pendingModels, lookupRequests, modelRequests,
     modelCreationsSettled, baseline, equip: (equipment: Partial<Record<"body-part:6" | "body-part:7" | "body-part:14", number>>) => items.update(character, equipment, localPlayerCharacter),
     lookupRequested: (...itemIds: number[]) => vi.waitFor(() => expect(lookupRequests).toEqual(itemIds)) };
 }
 
 describe("native equipped body-part item lifecycle", () => {
+  it("RW16-3: reports the fishing rod 6529 add_bone row as a linked skeletal mesh after a pending read, and no linked mesh once unequipped", async () => {
+    const f = await fixture(servedWeapongrpRowOfItem);
+    const pending: PawnLinkedSkeletalMeshRead = { status: "unresolved", reasons: [linkedSkeletalMeshEquipmentReadPendingReason] };
+    f.equip({ "body-part:14": 6529 });
+    await vi.waitFor(() => expect(f.linkedSkeletalMeshReads.at(-1)).toEqual({ status: "linked", itemIds: [6529] }));
+    expect(f.linkedSkeletalMeshReads).toEqual([{ status: "none" }, pending, { status: "linked", itemIds: [6529] }]);
+    f.equip({});
+    expect(f.linkedSkeletalMeshReads.at(-1)).toEqual({ status: "none" });
+    f.equip({ "body-part:7": 2 });
+    await vi.waitFor(() => expect(f.linkedSkeletalMeshReads.at(-1)).toEqual({ status: "none" }));
+    expect(f.linkedSkeletalMeshReads.slice(-2)).toEqual([pending, { status: "none" }]);
+  });
+
   it("attaches a converted weapon under the hand anchor on its render slot and disposes the anchor and model on dispose", async () => {
     const f = await fixture();
     f.equip({ "body-part:7": 1 });

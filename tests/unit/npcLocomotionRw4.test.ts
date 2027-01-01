@@ -3,6 +3,7 @@ import {
   createPawnLocomotionAnimation, type NpcPawnInputs, type NpcSpeedInput, type PawnLocomotionAnimation, type PawnMovementTick,
 } from "../../src/animation/pawnLocomotionAnimation";
 import { ordinaryGroundWaitTweenSeconds, pawnStateChangeTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import type { PawnSameAnimChannel } from "../../src/animation/pawnSameAnimCheck";
 import type { NativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import type { NpcSpeedRead } from "../../src/assets/native/npcgrpNpcSpeed";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
@@ -21,6 +22,7 @@ const gremlinFamilies = syntheticNpcFamilyClips(gremlinSlotsRw4, npcFamiliesKeyA
 const traderWithTurnFamilies = syntheticNpcFamilyClips({ ...traderSlotsRw4, TurnAnimName: ["walk_hand", "walk_hand", "walk_hand"] }, ["DeathStandAnimName"]);
 const servedMoveMultiplier = 1;
 const yawOverOneUnitPerMillisecond = 2 * .1 * 1000 * Math.PI / 32768;
+const deathWaitPastFrameZero: PawnSameAnimChannel = { clip: "deathwait_Hand", position: .5, channelRate: 1, frameCount: 2, animating: true };
 
 interface NpcLocomotionHarness {
   readonly locomotion: PawnLocomotionAnimation;
@@ -38,9 +40,9 @@ function npcLocomotion(families: NativeAnimationFamilyClips, npcSpeed: NpcSpeedI
 
 const servedNpcSpeedOf = (npcId: number): NpcSpeedRead => ({ status: "factor", npcSpeed: npcSpeedRw4[npcId]! });
 
-function tickOn(clip: string | null, overrides: Partial<PawnMovementTick> & { readonly elapsedSeconds?: number; readonly completed?: boolean } = {}): PawnMovementTick {
-  const { elapsedSeconds = 0, completed = false, ...tick } = overrides;
-  return { deltaSeconds: .1, yawRadians: 0, channel: { clip, rate: 1, elapsedSeconds, completed, isLoadedClip: () => true }, ...tick };
+function tickOn(clip: string | null, overrides: Partial<PawnMovementTick> & { readonly completed?: boolean } = {}): PawnMovementTick {
+  const { completed = false, ...tick } = overrides;
+  return { deltaSeconds: .1, yawRadians: 0, channel: { clip, rate: 1, completed, isLoadedClip: () => true }, ...tick };
 }
 
 const loop = (clip: string, rate: number, tweenSeconds: number) => ({ kind: "play", clip, pacing: { rate, tweenSeconds } });
@@ -94,7 +96,7 @@ describe("NPC UpdateMovementAnimation after a weapon type resend, RW-4 q1 (q1.js
     const running = trader.locomotion.tickMoving({ ...tickOn("Wait_Hand"), gait: "run" });
     expect(running).toEqual(loop(runStart.clip, Math.fround(runStart.rate), Math.fround(runStart.tweenSeconds)));
     trader.setWeaponType(1);
-    expect(trader.locomotion.tickMoving({ ...tickOn("Run_Hand", { elapsedSeconds: .3 }), gait: "run" }))
+    expect(trader.locomotion.tickMoving({ ...tickOn("Run_Hand"), gait: "run" }))
       .toEqual(loop(runningSwitch.clip, Math.fround(runningSwitch.rate), pawnStateChangeTweenSeconds));
     expect(pawnStateChangeTweenSeconds).toBe(Math.fround(runningSwitch.tweenSeconds));
   });
@@ -102,10 +104,10 @@ describe("NPC UpdateMovementAnimation after a weapon type resend, RW-4 q1 (q1.js
   it("keeps the clip on the same name (1HS to 2HS), on a None slot (pole) and for the gremlin, whose families serve type 0 only", () => {
     const trader = npcLocomotion(traderFamilies, servedNpcSpeedOf(traderNpcId));
     trader.setWeaponType(2);
-    expect(trader.locomotion.tickStationary(tickOn("wait_1HS", { elapsedSeconds: .5 }))).toEqual({ kind: "keep" });
+    expect(trader.locomotion.tickStationary(tickOn("wait_1HS"))).toEqual({ kind: "keep" });
     expect(trader.locomotion.inspection().standingWait).toEqual({ status: "play", key: "WaitAnimName[2]", clip: "wait_1HS" });
     trader.setWeaponType(4);
-    expect(trader.locomotion.tickStationary(tickOn("wait_1HS", { elapsedSeconds: .6 }))).toEqual({ kind: "keep" });
+    expect(trader.locomotion.tickStationary(tickOn("wait_1HS"))).toEqual({ kind: "keep" });
     expect(trader.locomotion.tickMoving({ ...tickOn("Wait_Hand"), gait: "run" })).toEqual({ kind: "set-rate", rate: Math.fround(1.2) });
     expect(trader.locomotion.inspection().run).toEqual({ status: "keep-current", key: "RunAnimName[4]", cause: "none-name" });
     const gremlin = npcLocomotion(gremlinFamilies, servedNpcSpeedOf(gremlinNpcId));
@@ -120,7 +122,7 @@ describe("NPC UpdateMovementAnimation after a weapon type resend, RW-4 q1 (q1.js
     trader.locomotion.die();
     expect(trader.locomotion.tickStationary(tickOn("Wait_Hand"))).toMatchObject({ kind: "play-once", clip: "Death_Hand" });
     trader.setWeaponType(1);
-    expect(trader.locomotion.tickStationary(tickOn("Death_Hand", { elapsedSeconds: .2 }))).toEqual({ kind: "keep" });
+    expect(trader.locomotion.tickStationary(tickOn("Death_Hand"))).toEqual({ kind: "keep" });
     expect(trader.locomotion.tickStationary(tickOn("Death_Hand", { completed: true }))).toMatchObject({ kind: "play-waiting", clip: "deathwait_Hand" });
     expect(trader.locomotion.inspection().playWaiting).toEqual({ status: "play", key: "DeathWaitAnimName[1]", clip: "deathwait_Hand" });
   });
@@ -181,7 +183,7 @@ describe("NPC AutoAttackStart and AutoAttackStop only set and clear the stance, 
     npc.locomotion.setCombatStance(true);
     const runClip = moving.kind === "play" ? moving.clip : null;
     expect(runClip).toBe(clips.startWhileMoving[0]);
-    expect(npc.locomotion.tickMoving({ ...tickOn(runClip, { elapsedSeconds: .2 }), gait: "run" }).kind).not.toBe("play");
+    expect(npc.locomotion.tickMoving({ ...tickOn(runClip), gait: "run" }).kind).not.toBe("play");
     expect(npc.locomotion.tickStationary(tickOn(runClip))).toMatchObject({ kind: "play", clip: clips.startWhileMoving[1] });
     npc.locomotion.die(); npc.locomotion.setCombatStance(true);
     npc.locomotion.tickStationary(tickOn(clips.startWhileMoving[1]));
@@ -202,8 +204,10 @@ describe("a dead NPC's stationary path, which CheckSameAnim 0x1062a250 does not 
       pawn.locomotion.die();
       pawn.locomotion.tickStationary(tickOn("Wait_Hand"));
       pawn.locomotion.tickStationary(tickOn("Death_Hand", { completed: true }));
-      pawn.locomotion.tickStationary(tickOn("deathwait_Hand", { elapsedSeconds: .5 }));
-      return pawn.locomotion.tickStationary(tickOn("deathwait_Hand", { elapsedSeconds: .6, yawRadians: yawOverOneUnitPerMillisecond }));
+      pawn.locomotion.checkSameAnim(deathWaitPastFrameZero);
+      pawn.locomotion.tickStationary(tickOn("deathwait_Hand"));
+      pawn.locomotion.checkSameAnim(deathWaitPastFrameZero);
+      return pawn.locomotion.tickStationary(tickOn("deathwait_Hand", { yawRadians: yawOverOneUnitPerMillisecond }));
     };
     expect(deadOnDeathWait(true)).toEqual(loop("walk_hand", 1, pawnStateChangeTweenSeconds));
     expect(deadOnDeathWait(false)).toEqual({ kind: "keep" });
@@ -214,8 +218,8 @@ describe("a dead NPC's stationary path, which CheckSameAnim 0x1062a250 does not 
     trader.locomotion.die();
     trader.locomotion.tickStationary(tickOn("Wait_Hand"));
     trader.locomotion.tickStationary(tickOn("Death_Hand", { completed: true }));
-    trader.locomotion.tickStationary(tickOn("deathwait_Hand", { elapsedSeconds: .5 }));
-    expect(trader.locomotion.tickStationary(tickOn("deathwait_Hand", { elapsedSeconds: .6, yawRadians: yawOverOneUnitPerMillisecond }))).toEqual({ kind: "keep" });
+    trader.locomotion.tickStationary(tickOn("deathwait_Hand"));
+    expect(trader.locomotion.tickStationary(tickOn("deathwait_Hand", { yawRadians: yawOverOneUnitPerMillisecond }))).toEqual({ kind: "keep" });
     expect(trader.locomotion.inspection().turn).toEqual({ status: "gap", reason: "turn-anim-clip-unresolved:TurnAnimName[0]:animation-family-key-absent" });
   });
 });

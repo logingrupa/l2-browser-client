@@ -3,6 +3,7 @@ import type { Vector3 } from "../../src/shared/math/vector3";
 import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import type { PawnBody } from "../../src/scene/world/movement/core/pawnBody";
 import { advancePawnSimulation, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
+import { INITIAL_PAWN_CATCH_UP } from "../../src/scene/world/movement/core/pawnCatchUpTerm";
 import { headingOfDirection, normalYawRate, turnYawTowards, yawStepForTick } from "../../src/scene/world/movement/core/pawnRotation";
 import { npcRunsFromFirstTick, pawnRunStartOfWalkAnimFrame, unservedPawnRunStart } from "../../src/scene/world/movement/core/pawnRunStart";
 import { calculatePawnVelocity, currentPawnSpeed, hasPawnArrived, type PawnSpeeds } from "../../src/scene/world/movement/core/pawnVelocity";
@@ -25,7 +26,7 @@ const remotePawn: PawnTraits = { isLocalPlayer: false, runStart: npcRunsFromFirs
 const localPlayer: PawnTraits = { isLocalPlayer: true, runStart: servedRunStart, flies: false };
 
 function simulationTowards(body: PawnBody, destination: Vector3, runs: boolean): PawnSimulation {
-  return { body, yaw: 0, skillCastTurn: null, goal: { destination, offset: 0, runs, speeds: groundSpeeds }, moveTimerSeconds: 0, speedGap: null };
+  return { body, yaw: 0, skillCastTurn: null, goal: { destination, offset: 0, runs, speeds: groundSpeeds }, moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
 }
 
 function advanceFrames(simulation: PawnSimulation, traits: PawnTraits, frameCount: number, world = boxVolumeWorld([floorSlab(0)])): PawnSimulation[] {
@@ -70,7 +71,7 @@ describe("calcVelocity, GetCurSpeed and arrival", () => {
   });
 
   it("walks until MoveTimer passes the served WalkAnimFrameInMove / 30 for a non-npc pawn and runs at once for an npc", () => {
-    const query = { speeds: groundSpeeds, environment: "ground" as const, runs: true, runStart: servedRunStart };
+    const query = { speeds: groundSpeeds, environment: "ground" as const, runs: true, runStart: servedRunStart, catchUpSpeed: 0 };
     expect(servedRunStart).toEqual({ kind: "walks-until-limit", walkAnimFrameInMove: 12, limitSeconds: 12 / 30 });
     expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.4 })).toBe(80);
     expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.41 })).toBe(115);
@@ -79,7 +80,7 @@ describe("calcVelocity, GetCurSpeed and arrival", () => {
   });
 
   it("holds a running ground move on the chargrp-walk-anim-frame-unserved gap, but walks and swims without the run start", () => {
-    const query = { speeds: { ...groundSpeeds, swimWalk: 50, swimRun: 50 }, environment: "ground" as const, runs: true, moveTimerSeconds: 3,
+    const query = { speeds: { ...groundSpeeds, swimWalk: 50, swimRun: 50 }, environment: "ground" as const, runs: true, moveTimerSeconds: 3, catchUpSpeed: 0,
       runStart: unservedPawnRunStart("chargrp-not-in-catalog") };
     expect(currentPawnSpeed(query)).toBe("chargrp-walk-anim-frame-unserved");
     expect(currentPawnSpeed({ ...query, runs: false })).toBe(80);
@@ -87,14 +88,14 @@ describe("calcVelocity, GetCurSpeed and arrival", () => {
   });
 
   it("scales by NonAttackSpeedRate and leaves an environment without speeds unresolved", () => {
-    const query = { speeds: { ...groundSpeeds, nonAttackSpeedRate: 1.5 }, environment: "ground" as const, runs: false, runStart: npcRunsFromFirstTick, moveTimerSeconds: 0 };
+    const query = { speeds: { ...groundSpeeds, nonAttackSpeedRate: 1.5 }, environment: "ground" as const, runs: false, runStart: npcRunsFromFirstTick, moveTimerSeconds: 0, catchUpSpeed: 0 };
     expect(currentPawnSpeed(query)).toBe(120);
     expect(currentPawnSpeed({ ...query, environment: "water" })).toBe("speed-unresolved");
   });
 
   it("scales the run and the walk phase of a run start by the served move multiplier, as the SPD-1 pawn tick sets GroundSpeed", () => {
     const moveMultiplier = Math.fround(1.1);
-    const query = { speeds: { ...groundSpeeds, nonAttackSpeedRate: moveMultiplier }, environment: "ground" as const, runs: true, runStart: servedRunStart };
+    const query = { speeds: { ...groundSpeeds, nonAttackSpeedRate: moveMultiplier }, environment: "ground" as const, runs: true, runStart: servedRunStart, catchUpSpeed: 0 };
     expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.41 })).toBe(Math.fround(115 * moveMultiplier));
     expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.41 })).toBeCloseTo(126.5, 4);
     expect(currentPawnSpeed({ ...query, moveTimerSeconds: 0.4 })).toBeCloseTo(88, 4);

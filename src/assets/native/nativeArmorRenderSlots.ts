@@ -1,4 +1,6 @@
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
+import { combineLinkedSkeletalMeshReads, linkedSkeletalMeshOfItem, noLinkedSkeletalMesh, unresolvedLinkedSkeletalMesh,
+  type PawnLinkedSkeletalMeshRead } from "../../animation/pawnLinkedSkeletalMesh";
 import type { AssetPackage } from "../package/readAssetPackage";
 import { readActorModelSlotZeroMaterialRoot, servedSlotMaterialRootRule } from "./actorMaterialPrograms";
 import type { NativeArmorMeshTypeCell, NativeArmorMeshTypeRead } from "./nativeArmorMeshType";
@@ -154,6 +156,12 @@ export interface ArmorRenderSlotsResolution {
   readonly gaps: readonly ArmorEquipmentGap[];
   readonly rule: string;
   readonly namedGaps: readonly string[];
+  readonly linkedSkeletalMesh: PawnLinkedSkeletalMeshRead;
+}
+
+interface ResolvedArmorSlot {
+  readonly read: ArmorRenderSlotRead;
+  readonly linkedSkeletalMesh: PawnLinkedSkeletalMeshRead;
 }
 
 export interface ArmorCellPackageIdentity {
@@ -252,10 +260,11 @@ function addMeshNamedGaps(itemId: number, cell: NativeArmorMeshTypeCell): readon
 }
 
 function resolveArmorSlot(slot: ArmorRenderSlot, slotItem: ArmorSlotItem | null, meshTypeOfProfile: ArmorMeshTypeOfProfile,
-  lookupOfItem: (itemId: number) => NativeCatalogLookup): ArmorRenderSlotRead {
-  if (slotItem === null) return { status: "default", slot, itemId: null, reason: null };
+  lookupOfItem: (itemId: number) => NativeCatalogLookup): ResolvedArmorSlot {
+  if (slotItem === null) return { read: { status: "default", slot, itemId: null, reason: null }, linkedSkeletalMesh: noLinkedSkeletalMesh };
   const { item, element } = slotItem, itemId = item.itemId;
-  const keepDefault = (reason: string): ArmorRenderSlotDefault => ({ status: "default", slot, itemId, reason });
+  const keepDefault = (reason: string): ResolvedArmorSlot => ({ read: { status: "default", slot, itemId, reason },
+    linkedSkeletalMesh: unresolvedLinkedSkeletalMesh(`armor item ${itemId} ${reason}`) });
   if (meshTypeOfProfile.status === "gap") return keepDefault(meshTypeOfProfile.reason);
   const record = readArmorItemRecord(item, lookupOfItem(itemId));
   if (record.status === "default") return keepDefault(record.reason);
@@ -268,8 +277,10 @@ function resolveArmorSlot(slot: ArmorRenderSlot, slotItem: ArmorSlotItem | null,
   const cell = armorMeshTypeRead.armorMeshType.cells?.find(candidate => candidate.element === element);
   if (cell === undefined) return keepDefault(`armor-element-cell-unserved:${itemId}:${element}`);
   const namedGaps = addMeshNamedGaps(itemId, cell);
-  if (cell.primaryMesh === null) return { status: "empty", slot, itemId, catalogId, element, namedGaps };
-  return { status: "cell", slot, itemId, catalogId, element, primaryMesh: cell.primaryMesh, primaryTexture: cell.primaryTexture, namedGaps };
+  const linkedSkeletalMesh = cell.addMesh === null ? noLinkedSkeletalMesh : linkedSkeletalMeshOfItem(itemId);
+  if (cell.primaryMesh === null) return { read: { status: "empty", slot, itemId, catalogId, element, namedGaps }, linkedSkeletalMesh };
+  return { read: { status: "cell", slot, itemId, catalogId, element, primaryMesh: cell.primaryMesh, primaryTexture: cell.primaryTexture, namedGaps },
+    linkedSkeletalMesh };
 }
 
 function textureSetCharactersAfterMarker(texture: string | null, marker: string): string | null {
@@ -301,9 +312,11 @@ export function resolveArmorRenderSlots(equipment: WorldEntity["equipment"], mes
   lookupOfItem: (itemId: number) => NativeCatalogLookup): ArmorRenderSlotsResolution {
   const { armorItems, gaps } = equippedArmorFieldItems(equipment);
   const chest = chestFieldItem(armorItems);
-  const resolvedSlots = armorRenderSlots.map(slot => resolveArmorSlot(slot, armorSlotItem(slot, armorItems, chest), meshTypeOfProfile, lookupOfItem));
+  const resolved = armorRenderSlots.map(slot => resolveArmorSlot(slot, armorSlotItem(slot, armorItems, chest), meshTypeOfProfile, lookupOfItem));
+  const resolvedSlots = resolved.map(({ read }) => read);
   const slots = resolvedSlots.map(read => read.slot === glovesRenderSlot ? applyElfGloveSwap(resolvedSlots[chestRenderSlot], read) : read);
-  return { slots, gaps, rule: armorRenderSlotRule, namedGaps: armorRenderSlotNamedGaps };
+  return { slots, gaps, rule: armorRenderSlotRule, namedGaps: armorRenderSlotNamedGaps,
+    linkedSkeletalMesh: combineLinkedSkeletalMeshReads(resolved.map(({ linkedSkeletalMesh }) => linkedSkeletalMesh)) };
 }
 
 function sameObjectName(left: string, right: string): boolean {

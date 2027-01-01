@@ -3,7 +3,7 @@ import { NativeSliceAdapter, isNativeSliceAdapterWithSourcedSpeed } from "../../
 import { ACIS_HUMAN_FIGHTER_SPEED, nativeSliceSpeedProfile, type NativeSliceSpeedProfile } from "../../src/world/nativeSliceSpeedProfile";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
-import { boxVolumeWorld, committedMoveTypes, floorSlab, pawnRules } from "../fixtures/movement/pawnWorldFixtures";
+import { boxVolumeWorld, committedMoveTypes, floorSlab, pawnRules, standingPawnValidateLocationGate } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
@@ -83,7 +83,7 @@ describe("native slice walk/run speed (aCis server data)", () => {
     const value = adapter();
     const presenter = createMovementPresenter({
       collisionWorld: boxVolumeWorld([floorSlab(0)]), rules: pawnRules, reportIntent: () => undefined,
-      pawnTraits: () => ({ isLocalPlayer: false, runStart: npcRunsFromFirstTick, flies: false }),
+      validateLocationGateOf: standingPawnValidateLocationGate, pawnTraits: () => ({ isLocalPlayer: false, runStart: npcRunsFromFirstTick, flies: false }),
     });
     value.subscribe(event => presenter.applyEvent(event));
     value.dispatch({ type: "move-local", origin: { x: 0, y: .03, z: 0 }, position: { x: 0, y: .03, z: 10 } });

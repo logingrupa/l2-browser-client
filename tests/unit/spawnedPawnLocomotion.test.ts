@@ -21,13 +21,14 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 import { waitPoseRw2 } from "../fixtures/waitPoseRw2Fixture";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
-  servedMFighterRunAndWaitReferences,
+  servedMFighterOneHandWalkReference, servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
 
 const servedLocomotionClips = ["Run_Hand_MFighter", "Wait_Hand_MFighter", "Run_1HS_MFighter", "Wait_1HS_MFighter", "AtkWait_Hand_MFighter", "Walk_Hand_MFighter",
-  ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
+  "Walk_1HS_MFighter", ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
 const servedFamiliesBytes = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
-  ...servedMFighterHandCombatWaitWalkAndTurnReferences, ...servedMFighterHandWaitPoseReferences])).files.get(animationFamiliesFile)!;
+  ...servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterOneHandWalkReference, ...servedMFighterHandWaitPoseReferences]))
+  .files.get(animationFamiliesFile)!;
 const sourcePosition = { x: 0, y: 0, z: 0 };
 const secondsPastTweenedFixtureClip = 2.2;
 const servedHandnessOneItemId = 7826;
@@ -46,7 +47,8 @@ describe("spawned character UpdateMovementAnimation through the local player's l
   let runStarts: PawnRunStarts;
   const visuals: CharacterVisual[] = [];
   const wire = (handnessOfItem: WeaponHandnessOfItem = handnessOneWeapon) => {
-    runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: servedChargrpRowZeroWalkAnimFrame, rules: pawnRules });
+    runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: servedChargrpRowZeroWalkAnimFrame, rules: pawnRules,
+      walkSequenceOf: entityId => spawned.walkSequenceOf(entityId) });
     spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem, npcSpeedOfNpc: npcSpeedOfNoNpc, runStartOf: runStarts.runStartOf,
       appRand: () => 0 });
   };
@@ -84,6 +86,19 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_1HS_MFighter", frame: 0 });
     expect(characterInspection(spawned, character.id)).toMatchObject({ weaponType: { status: "resolved", weaponType: 1 },
       locomotion: { lastPlayed: { standingWait: { key: "WaitAnimName[1]", clip: "Wait_1HS_MFighter" }, run: { key: "RunAnimName[1]", clip: "Run_1HS_MFighter" } } } });
+  });
+
+  it("RW13-5 looks up WalkAnimName[w] on its own locomotion once the model loads, unresolved for an unknown entity and before the model loads", async () => {
+    wire();
+    const character = spawnedCharacter("character-0-1", swordInRightHand);
+    adapter.spawn(character);
+    await settleWeaponTypeReads();
+    expect(spawned.walkSequenceOf("character-9-1")).toEqual({ kind: "unresolved", reason: "character-9-1-has-no-spawned-pawn" });
+    expect(spawned.walkSequenceOf(character.id)).toEqual({ kind: "unresolved", reason: "character-0-1-model-unloaded" });
+    expect(runStarts.runStartOf(character.id)).toEqual({ kind: "walks-until-limit", walkAnimFrameInMove: 12, limitSeconds: 0.4 });
+    await createVisual(character);
+    expect(spawned.walkSequenceOf(character.id)).toEqual({ kind: "found" });
+    expect(characterInspection(spawned, character.id).namedGaps.map(gap => gap.name)).not.toContain("pawn-walk-sequence-lookup-unresolved");
   });
 
   it("waits on AtkWait_Hand between its own AutoAttackStart and AutoAttackStop, keeping a stance that arrived before its model loaded", async () => {

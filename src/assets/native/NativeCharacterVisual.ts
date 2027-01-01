@@ -27,6 +27,7 @@ import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
 import type { ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { convertedActorForwardAxis } from "./convertedActorForwardAxis";
 import type { PawnEquipmentApplyQueue } from "./pawnEquipmentApplyQueue";
+import type { PawnMovementAnimationBranch } from "../../scene/world/movement/core/pawnMovementAnimationBranch";
 
 export type NativeCharacterAssetLoader = (signal: AbortSignal) => Promise<AssetPackage>;
 
@@ -53,8 +54,9 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 
 export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "tickNativeActionProcess" | "runMagicCancel" | "noteChannelZeroClipStarted">;
 
-export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "playMagicCancelWait"
-  | "noteNonLocomotionClipTookChannelZero" | "isDead" | "takePendingStopMove">;
+export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "checkSameAnim" | "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "tickFalling"
+  | "playMagicCancelWait"
+  | "noteNonLocomotionClipTookChannelZero" | "setLinkedSkeletalMesh" | "isDead" | "takePendingStopMove">;
 
 export interface PawnAnimationOwners {
   readonly locomotion: PawnLocomotionTicks;
@@ -105,6 +107,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private requested: AnimationState = "idle";
   private actionPreview: SourceActionPreview | undefined;
   private showing: ChannelZeroShowing = "idle";
+  private movementAnimationBranch: PawnMovementAnimationBranch = "standing";
   private previewClip: string | null = null;
   private completedPreviewClock: NativeActorClock | null = null;
   private channelZeroClipStarts = 0;
@@ -152,9 +155,20 @@ class NativeActorDriver implements CharacterAnimationDriver {
   }
   private channelZero(): PawnChannelZero {
     const clock = this.actor.clock();
-    return { clip: clock.clip, rate: this.actor.playRate, elapsedSeconds: clock.elapsedSeconds, completed: clock.completed, isLoadedClip: this.isLoadedClip };
+    return { clip: clock.clip, rate: this.actor.playRate, completed: clock.completed, isLoadedClip: this.isLoadedClip };
+  }
+  private checkSameAnimBeforeAnimationUpdate(): void {
+    const outcome = this.pawnMovement.locomotion.checkSameAnim(this.actor.channelZeroState());
+    if (outcome.kind === "freeze") this.actor.freezeChannelZeroAt(outcome.position);
+  }
+  private tickFallingPawn(deltaSeconds: number): void {
+    const request = this.pawnMovement.locomotion.tickFalling({ deltaSeconds, yawRadians: this.pawnMovement.yawRadians(), channel: this.channelZero() });
+    const displayed = isPawnMovementState(this.showing) ? this.showing : this.movementStateOfRequestedState();
+    if (request.kind !== "keep" && request.kind !== "set-rate") this.keepShowingCurrentSequence(displayed);
+    this.applyPawnChannelRequest(request, displayed);
   }
   private tickPawnMovement(deltaSeconds: number): void {
+    if (this.movementAnimationBranch === "falling") { this.tickFallingPawn(deltaSeconds); return; }
     const { locomotion: animation, yawRadians, gait } = this.pawnMovement, shown = this.showing, channel = this.channelZero();
     if (!isPawnMovementState(shown)) {
       this.applyPawnChannelRequest(animation.tickKeepingActionClip({ deltaSeconds, yawRadians: yawRadians(), moving: this.requested === "run", channel }),
@@ -225,6 +239,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     }
     this.actionPreview = action;
   }
+  setMovementAnimationBranch(branch: PawnMovementAnimationBranch): void { this.movementAnimationBranch = branch; }
   setState(state: AnimationState, retrigger = false): AnimationState {
     if ((this.dead && state !== "idle") || (state === this.requested && !retrigger)) return this.requested;
     this.requested = state;
@@ -233,6 +248,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     return state;
   }
   update(seconds: number): void {
+    this.checkSameAnimBeforeAnimationUpdate();
     const previous = this.actor.clock();
     this.actor.update(seconds);
     const advanced = this.actor.clock();
@@ -268,6 +284,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     let characterAsset: AssetPackage | undefined;
     let unpublishedDriverOwningCleanup: NativeActorDriver | undefined;
     let equipmentApply: PawnEquipmentApplyQueue | undefined, unsubscribeSetPawnResource: (() => void) | undefined;
+    let locomotionOfModel: PawnLocomotionTicks | undefined;
     const anchors: { id: string; handle: NativeBoneAnchor }[] = [];
     let placement: TransformNode | undefined, initialized = false, readySettled = false, loadFailureDiagnostic: string | null = null;
     let resolveReady!: () => void, rejectReady!: (error: unknown) => void;
@@ -288,7 +305,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       for (const mesh of owner.ownedMeshes()) { mesh.isPickable = mesh.getTotalVertices() > 0; mesh.metadata = { ...mesh.metadata, clientEntityId: initial.id }; }
     };
     const bodyPartItems = new NativeEquippedBodyPartItems(equippedItemSource, lifetime.signal, message => status?.(message),
-      () => { if (actor && !disposed) tagMeshes(actor); });
+      () => { if (actor && !disposed) tagMeshes(actor); }, read => locomotionOfModel?.setLinkedSkeletalMesh(read));
     const dispose = () => {
       if (disposed) return;
       disposed = true; lifetime.abort();
@@ -299,7 +316,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       bodyPartItems.dispose();
       for (const anchor of anchors) anchor.handle.dispose();
       actor?.dispose(); placement?.dispose(); root.dispose();
-      actor = undefined; driver = undefined; unpublishedDriverOwningCleanup = undefined; initialized = false;
+      actor = undefined; driver = undefined; unpublishedDriverOwningCleanup = undefined; initialized = false; locomotionOfModel = undefined;
       scene.onDisposeObservable.remove(observer);
     };
     const observer = scene.onDisposeObservable.add(dispose);
@@ -328,6 +345,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
         : spawnedPawns?.locomotionOfPawn(initial.id, animationFamiliesOfProfile(profile, asset), profile.animationRates);
       if (!pawnMovement) throw new Error(`${initial.displayName}: no pawn locomotion owner drives its native model.`);
       equipmentApply = pawnMovement.equipmentApply;
+      locomotionOfModel = pawnMovement.locomotion;
       unsubscribeSetPawnResource = equipmentApply.subscribeSetPawnResource(updateBodyPartItems);
       const specialAttackClip = profile.specialAttackClip;
       if (specialAttackClip && !loaded.clips.some(clip => clip.name === specialAttackClip)) throw new Error(`Native profile clip ${specialAttackClip} is missing.`);

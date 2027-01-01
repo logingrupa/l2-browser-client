@@ -1,4 +1,4 @@
-import { createNativeClipPlayback, type NativeClipPlayback } from "../package/nativeClipPlayback";
+import { createNativeClipPlayback, type NativeClipChannelState, type NativeClipPlayback } from "../package/nativeClipPlayback";
 import type { UpdateAnimationLeftover } from "../package/nativeUpdateAnimationRounds";
 import { sourcePacedClipPlay, type ActorClipPacing } from "../../animation/actorClipPlayback";
 import { nativeClipNotifiesOfClip, type ActorClipEvent } from "./actorClipEvents";
@@ -19,6 +19,10 @@ export interface NativeActorClock {
   readonly durationSeconds: number;
   readonly playing: boolean;
   readonly completed: boolean;
+}
+
+export interface NativeActorChannelState extends NativeClipChannelState {
+  readonly clip: string;
 }
 
 interface NativeActorChannelZeroSnapshot {
@@ -60,7 +64,7 @@ export class NativeActorChannelZero {
       throw new Error("Native clip rate must be finite and positive and its tween finite and non-negative.");
     }
     if (!this.base.clips.has(name)) throw new Error(`Native part has no exact clip ${name}.`);
-    if (mode === "loop" && this.currentClip === name && this.currentMode === "loop" && this.base.playback?.playing === true) {
+    if (mode === "loop" && this.currentClip === name && this.currentMode === "loop" && this.channelState()?.animating === true) {
       this.currentPacing = pacing;
       return false;
     }
@@ -69,11 +73,22 @@ export class NativeActorChannelZero {
     return true;
   }
 
-  get playRate(): number { return this.currentPacing.rate; }
+  get playRate(): number { return this.base.playback?.frozen === true ? 0 : this.currentPacing.rate; }
 
   setPlayRate(rate: number): void {
     if (!(Number.isFinite(rate) && rate > 0)) throw new Error("Native clip rate must be finite and positive.");
     this.currentPacing = { ...this.currentPacing, rate };
+    this.base.playback?.unfreeze();
+  }
+
+  freezeAt(position: number): void {
+    if (!this.released) this.base.playback?.freezeAt(position);
+  }
+
+  channelState(): NativeActorChannelState | null {
+    const playback = this.base.playback;
+    if (this.released || playback === undefined || this.currentClip === undefined) return null;
+    return { clip: this.currentClip, ...playback.channelStateAt(this.currentPacing.rate) };
   }
 
   pause(): void { this.base.playback?.pause(); }

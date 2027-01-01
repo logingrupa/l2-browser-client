@@ -271,8 +271,12 @@ test.describe("chargrp characters on the integration store", () => {
         expect(runClip).toBe(`Run_1HS_${templateSection}`);
         expect(await spawnedCharacterLastPlayed(page, character.id, "walk")).toEqual({ key: "WalkAnimName[1]", clip: `Walk_1HS_${templateSection}` });
         await page.screenshot({ path: resolve(locomotionEvidenceDirectory, `remote-run-1hs-${device}.png`) });
-        expect(await page.evaluate(id => (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id)?.namedGaps
-          .map(gap => gap.name), character.id)).toEqual(expect.arrayContaining(["pawn-run-start-walk-sequence-check-unported"]));
+        const walkStartGate = await page.evaluate(id => {
+          const spawned = (window.__nativeSlice!.snapshot().spawnedPawnLocomotion ?? []).find(row => row.entityId === id);
+          return { runStartKind: spawned?.locomotion?.runStart.kind ?? null, namedGaps: spawned?.namedGaps.map(gap => gap.name) ?? [] };
+        }, character.id);
+        expect(walkStartGate.runStartKind).toBe("walks-until-limit");
+        expect(walkStartGate.namedGaps).not.toContain("pawn-walk-sequence-lookup-unresolved");
       });
     }
   });

@@ -1,4 +1,6 @@
 import { attackProjectileArrivalUnportedReason } from "../../animation/meleeAttackAction";
+import { combineLinkedSkeletalMeshReads, linkedSkeletalMeshOfItem, noLinkedSkeletalMesh, unresolvedLinkedSkeletalMesh,
+  type PawnLinkedSkeletalMeshRead } from "../../animation/pawnLinkedSkeletalMesh";
 import type { BodyPartEquipmentSlot, WorldEntity } from "../../world/worldTypes";
 import type { ActorClassDefaultBoneProperty } from "./nativeCharacterBoneAnchor";
 import { userItemFieldWriterUnverifiedGap } from "./nativeEquipmentGapNames";
@@ -126,9 +128,20 @@ export interface WeaponAttachRenderSlotEmpty {
 
 export type WeaponAttachRenderSlotRead = WeaponAttachRenderSlotRoute | WeaponAttachRenderSlotGap | WeaponAttachRenderSlotEmpty;
 
+export interface WeaponAttachRenderSlotsResolution {
+  readonly slots: readonly WeaponAttachRenderSlotRead[];
+  readonly linkedSkeletalMesh: PawnLinkedSkeletalMeshRead;
+}
+
+interface ResolvedRenderSlot {
+  readonly read: WeaponAttachRenderSlotRead;
+  readonly linkedSkeletalMesh: PawnLinkedSkeletalMeshRead;
+}
+
 type HandFieldRead =
   | { readonly scope: "inside"; readonly field: WeaponAttachField; readonly item: EquippedHandSlotItem; readonly record: WeaponHandnessRecord }
-  | { readonly scope: "outside"; readonly field: WeaponAttachField; readonly item: EquippedHandSlotItem; readonly reason: string };
+  | { readonly scope: "outside"; readonly field: WeaponAttachField; readonly item: EquippedHandSlotItem; readonly reason: string;
+    readonly linkedSkeletalMesh: PawnLinkedSkeletalMeshRead };
 
 type HandFieldReads = Readonly<Record<WeaponAttachField, HandFieldRead | null>>;
 type MeshElementOfHandness = (handness: number) => WeaponAttachMeshElement | null;
@@ -150,11 +163,13 @@ function fieldsSlotCouldChoose(slot: WeaponAttachRenderSlot, idMode: WeaponAttac
 
 async function readHandField(field: WeaponAttachField, item: EquippedHandSlotItem | null, rowOfItem: WeaponHandnessOfItem): Promise<HandFieldRead | null> {
   if (item === null || item.itemId === 0) return null;
-  const outsideScope = (reason: string): HandFieldRead => ({ scope: "outside", field, item, reason });
-  if (item.itemId < 0) return outsideScope(`weapon-attach-row-outside-selector-scope:${item.itemId}`);
+  const outsideScope = (reason: string, linkedSkeletalMesh: PawnLinkedSkeletalMeshRead): HandFieldRead => ({ scope: "outside", field, item, reason,
+    linkedSkeletalMesh });
+  const outsideScopeReason = `weapon-attach-row-outside-selector-scope:${item.itemId}`;
+  if (item.itemId < 0) return outsideScope(outsideScopeReason, unresolvedLinkedSkeletalMesh(`weapon item ${item.itemId} ${outsideScopeReason}`));
   const read = await rowOfItem(item.itemId);
-  if (read.status === "unresolved") return outsideScope(read.reason);
-  if (read.status === "unlisted" || read.record.tag !== weaponRecordTag) return outsideScope(`weapon-attach-row-outside-selector-scope:${item.itemId}`);
+  if (read.status === "unresolved") return outsideScope(read.reason, unresolvedLinkedSkeletalMesh(`weapon item ${item.itemId} ${read.reason}`));
+  if (read.status === "unlisted" || read.record.tag !== weaponRecordTag) return outsideScope(outsideScopeReason, noLinkedSkeletalMesh);
   return { scope: "inside", field, item, record: read.record };
 }
 
@@ -182,26 +197,34 @@ function chooseSlotField(slot: WeaponAttachRenderSlot, fields: HandFieldReads, i
   return chooseFirstPresentField(fields, fieldsSlotCouldChoose(slot, idMode), elementZeroWhen(handness => handness === handTypeHandness));
 }
 
-function readRenderSlot(slot: WeaponAttachRenderSlot, fields: HandFieldReads, idMode: WeaponAttachIdMode): WeaponAttachRenderSlotRead {
+function readRenderSlot(slot: WeaponAttachRenderSlot, fields: HandFieldReads, idMode: WeaponAttachIdMode): ResolvedRenderSlot {
+  const withoutLinkedMesh = (read: WeaponAttachRenderSlotRead): ResolvedRenderSlot => ({ read, linkedSkeletalMesh: noLinkedSkeletalMesh });
   const negativeField = fieldsSlotCouldChoose(slot, idMode).map(field => fields[field]).find(read => read !== null && read.item.itemId < 0);
-  if (negativeField?.scope === "outside") return { status: "gap", slot, itemId: negativeField.item.itemId, reason: negativeField.reason };
+  if (negativeField?.scope === "outside") {
+    return { read: { status: "gap", slot, itemId: negativeField.item.itemId, reason: negativeField.reason }, linkedSkeletalMesh: negativeField.linkedSkeletalMesh };
+  }
   const choice = chooseSlotField(slot, fields, idMode);
-  if (choice === null) return { status: "empty", slot };
+  if (choice === null) return withoutLinkedMesh({ status: "empty", slot });
   const { chosen, meshElementOf } = choice, itemId = chosen.item.itemId;
-  if (chosen.scope === "outside") return { status: "gap", slot, itemId, reason: chosen.reason };
+  if (chosen.scope === "outside") return { read: { status: "gap", slot, itemId, reason: chosen.reason }, linkedSkeletalMesh: chosen.linkedSkeletalMesh };
   const meshElement = meshElementOf(chosen.record.handness);
-  if (meshElement === null) return { status: "empty", slot };
-  if (chosen.record.addBone !== 0) return { status: "gap", slot, itemId, reason: `weapon-attach-add-bone-route-unported:${itemId}` };
-  if (chosen.record.handness === dualFistHandness) return { status: "gap", slot, itemId, reason: `weapon-attach-dual-fist-glove-alias-unserved:${itemId}` };
-  return { status: "routed", slot, idMode, field: chosen.field, equipmentSlot: chosen.item.slot, itemId, handness: chosen.record.handness,
-    boneProperty: bonePropertyOfRenderSlot[slot], meshElement, rule: weaponAttachSelectorRule(idMode, slot), namedGaps: weaponAttachRouteNamedGapsOfSlot[slot] };
+  if (meshElement === null) return withoutLinkedMesh({ status: "empty", slot });
+  if (chosen.record.addBone !== 0) {
+    return { read: { status: "gap", slot, itemId, reason: `weapon-attach-add-bone-route-unported:${itemId}` }, linkedSkeletalMesh: linkedSkeletalMeshOfItem(itemId) };
+  }
+  if (chosen.record.handness === dualFistHandness) {
+    return withoutLinkedMesh({ status: "gap", slot, itemId, reason: `weapon-attach-dual-fist-glove-alias-unserved:${itemId}` });
+  }
+  return withoutLinkedMesh({ status: "routed", slot, idMode, field: chosen.field, equipmentSlot: chosen.item.slot, itemId, handness: chosen.record.handness,
+    boneProperty: bonePropertyOfRenderSlot[slot], meshElement, rule: weaponAttachSelectorRule(idMode, slot), namedGaps: weaponAttachRouteNamedGapsOfSlot[slot] });
 }
 
 export async function resolveWeaponAttachRenderSlots(equipment: WorldEntity["equipment"], rowOfItem: WeaponHandnessOfItem,
-  idMode: WeaponAttachIdMode): Promise<readonly WeaponAttachRenderSlotRead[]> {
+  idMode: WeaponAttachIdMode): Promise<WeaponAttachRenderSlotsResolution> {
   const items = equippedHandFieldItems(equipment);
   const [rightHand, leftHand, bothHands] = await Promise.all([readHandField("right-hand", items.rightHand, rowOfItem),
     readHandField("left-hand", items.leftHand, rowOfItem), readHandField("both-hands", items.bothHands, rowOfItem)]);
   const fields: HandFieldReads = { "right-hand": rightHand, "left-hand": leftHand, "both-hands": bothHands };
-  return weaponAttachRenderSlots.map(slot => readRenderSlot(slot, fields, idMode));
+  const resolved = weaponAttachRenderSlots.map(slot => readRenderSlot(slot, fields, idMode));
+  return { slots: resolved.map(({ read }) => read), linkedSkeletalMesh: combineLinkedSkeletalMeshReads(resolved.map(({ linkedSkeletalMesh }) => linkedSkeletalMesh)) };
 }

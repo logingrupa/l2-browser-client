@@ -39,6 +39,8 @@ import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
 import { loadChargrpWalkAnimFrames } from "../assets/native/chargrpWalkAnimFrames";
 import { followPawnRunStarts } from "./pawnRunStarts";
+import { walkSequenceOfPawn } from "./walkSequenceOfPawn";
+import { validateLocationGateOfPawns } from "./validateLocationGateOfPawns";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { createNpcgrpNpcSpeedOfNpc } from "../assets/native/npcgrpNpcSpeed";
 import { readCastSkillIndex } from "../effects/castSkillIndex";
@@ -170,18 +172,20 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
     const pawnRunStarts = followPawnRunStarts({ adapter, initialSpawns: adapter.initialSpawnEvents(), walkAnimFrameOfRow: chargrpWalkAnimFrameOfRow,
-      rules: committedMovementRules });
+      rules: committedMovementRules, walkSequenceOf: entityId => walkSequenceOfPawn({ localPlayerId, localPlayerLocomotion, spawnedPawnLocomotion }, entityId) });
     boundaryReleases.push(() => pawnRunStarts.release());
     const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem,
       npcSpeedOfNpc: createNpcgrpNpcSpeedOfNpc(fetchServedNativeTable, signal),
       runStartOf: pawnRunStarts.runStartOf, appRand });
     boundaryReleases.push(() => spawnedPawnLocomotion.dispose());
+    const meleeAttackActionOf = meleeAttackActionOfPawns({ localPlayerId, localPlayerMeleeAttack: meleeAttack, spawnedPawnLocomotion });
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: committedMovementRules, localPlayerId, collisionWorld,
       loadCollisionCells: world.loadCollisionCells, staticPlacementIdOf: world.staticPlacementIdOf,
       loadedBounds: { get minimum() { return section.minimum; }, get maximum() { return section.maximum; } },
       runStartOf: pawnRunStarts.runStartOf,
+      validateLocationGateOf: validateLocationGateOfPawns({ localPlayerId, localPlayerLocomotion, spawnedPawnLocomotion, meleeAttackActionOf }),
       signal: movementLifetime.signal });
     boundaryReleases.push(() => movement.release());
     const clipPreview = createNativeClipPreviewHub();
@@ -212,14 +216,14 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const spawnedActorSounds = wireSpawnedActorSounds({ adapter, initialSpawns: adapter.initialSpawnEvents(), catalogIndex, mixer: audio, signal,
       actionCueClips: entityId => actionCues.admittedClipsOf(entityId), appRand, handnessOfItem: skillCastTables.handnessOfItem,
       clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId),
-      meleeAttackActionOf: meleeAttackActionOfPawns({ localPlayerId, localPlayerMeleeAttack: meleeAttack, spawnedPawnLocomotion }),
+      meleeAttackActionOf,
       location: entityId => { const pawn = movement.pose(entityId)?.location; return pawn ? [pawn.x, pawn.y, pawn.z] : null; }, listener: localPawnListener });
     boundaryReleases.push(() => spawnedActorSounds.dispose());
     localPlayerFocus = () => registry.localPlayerPosition;
     localPawnLocation = localPawn.location;
     const presentedLocalPlayer = (): WorldEntity | null => {
       const entity = registry.localPlayer, pose = entity ? movement.pose(entity.id) : null;
-      return entity && pose ? { ...entity, position: pose.feetPosition, animation: pose.isMoving ? "run" : entity.animation } : entity;
+      return entity && pose ? { ...entity, position: pose.feetPosition, animation: pose.hasMoveGoal ? "run" : entity.animation } : entity;
     };
     const doors = movers ? createNativeDoorInteractions(scene, movers.targets, {
       player: presentedLocalPlayer, playerDead: () => localPlayerLocomotion.isDead(), dispatch: command => adapter.dispatch(command),

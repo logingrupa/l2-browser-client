@@ -1,0 +1,27 @@
+import { catchUpTermDelivery } from "../scene/world/movement/core/pawnCatchUpTerm";
+import type { PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
+
+export const pawnCatchUpNamedGaps: readonly PawnLocomotionNamedGap[] = [
+  { name: "validate-location-wait-pose-unknown", detail: "OnValidateLocation 0x1048f050 returns when Controller +0x41c bit 0 (bDead) is set or "
+    + "WaitType +0x435 is not 1. A spawned pawn whose model has not loaded keeps its wait type changes queued and has no WaitType yet, so its "
+    + `correct record is ignored until the model loads (${catchUpTermDelivery}).` },
+  { name: "validate-location-idle-speed-unserved", detail: "An idle remote pawn with action 0 and a 2D server distance above 2 and below 200 walks "
+    + "to the server point at GetCurSpeed(-1) * m after T = 0 and AddMoveTo(server, server) (0x1048f325 to 0x1048f3a9, RW16-6 '25 across, 20 up'). "
+    + "A spawned pawn that never received a move record has no walk, run or multiplier input (spawned-pawn-move-record-unserved), so it stays." },
+  { name: "validate-location-native-action-partial", detail: "The idle branch does nothing when pawn action +0x62c is not 0. Only the attack "
+    + "actions (meleeAttackAction) feed that test; the skill cast, private store 9 and observe 10 actions are not wired to movement yet." },
+  { name: "validate-location-own-pawn-teleport-untraced", detail: "The own pawn is teleported to the point by 0x10310708 and takes the heading "
+    + "(+0x1cc, 0x1048f580). The port places its centre on the point with zero velocity and keeps its goal; whether 0x10310708 raises it, keeps "
+    + "the move or stops it was not traced." },
+  { name: "validate-location-move-toward-unported", detail: "A pawn in MoveToward (latent 503) measures the ValidateLocation difference from "
+    + "MoveTarget +0x3f0 and does nothing when MoveTarget is null (0x1048f23b); the presenter moves only to destinations and ignores move.targetId." },
+  { name: "catch-up-negative-speed-facing-unresolved", detail: "Under a negative medium speed the native Acceleration stays toward the target "
+    + "(RW16-5, -2048) while the pawn walks away; the RW16 ticks carry no yaw, so the port keeps turning toward its velocity." },
+  { name: "catch-up-term-held-with-pawn", detail: "The native pawn tick has no hold. While the presenter holds a pawn (collision not resident, a "
+    + "speed gap) its MoveTimer and T do not count, and T counts the same capped frame seconds (movement.substeps.frameCap) as the physics." },
+  { name: "catch-up-velocity-limit-offset", detail: "CalcVelocity 0x10639950 replaces the velocity by d / dt when |Velocity| * dt > |d| with no "
+    + "offset term; the port keeps the move offset and compares against distance - offset." },
+  { name: "local-player-stuck-rule-under-catch-up", detail: "A catch-up term can bring the local player's medium speed to 0 or near it while "
+    + "its goal stays. The native pawn then walks in place until T runs out; the port keeps the lineage2js stuck rule (report.stuckRule), which "
+    + "sends cannot-move and drops the goal after less than 2 units in 0.6 s." },
+];

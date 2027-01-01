@@ -28,6 +28,7 @@ export function followPawnLocomotionServerInputs(adapter: Pick<GameWorldAdapter,
         if (locomotion.acceptsWaitTypeChange(event.waitType)) stopMoveAndNativeAction();
         return locomotion.changeWaitType(event.waitType);
       case "die": locomotion.die(); return stopMoveAndNativeAction();
+      case "teleport": return stopMoveAndNativeAction();
       case "revive": return locomotion.revive();
       default: return;
     }

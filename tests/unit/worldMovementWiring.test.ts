@@ -18,7 +18,7 @@ import {
   collisionTileArrays, emptyChunkArrays, fixtureCellId, fixtureTileId, floorTreeArrays, subtractiveHallSpan, subtractiveHallTreeArrays, type BoxVolumeDeclaration,
 } from "../fixtures/movement/movementCollisionFixtures";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
-import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
+import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed, standingPawnValidateLocationGate } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 
@@ -61,7 +61,7 @@ async function wiredWorld({ boxes = [floorSlab(0)], loadedTerrainBounds = loaded
   adapter.subscribeCommands(command => commands.push(command));
   const loader = boxCellLoader(boxes, bspTreeArrays);
   const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
-    staticPlacementIdOf: fixturePlacementJoin, loadedBounds: loadedTerrainBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+    staticPlacementIdOf: fixturePlacementJoin, loadedBounds: loadedTerrainBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
   releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
   const advanceFrames = (count: number) => { for (let frame = 0; frame < count; frame += 1) movement.advance(frameSeconds); };
   const settle = async () => { loader.resolveLoad(); await new Promise(resolve => setTimeout(resolve, 0)); };
@@ -72,6 +72,25 @@ async function settledMovement(level: WiredLevel) {
   const { movement, settle } = await wiredWorld(level);
   await settle();
   return movement;
+}
+
+async function wiredRemotePawnWorld() {
+  const engine = new NullEngine(), scene = new Scene(engine);
+  const camera = new ArcRotateCamera("follow", Math.PI / 2, Math.PI / 3, 4, new Vector3(0, 1, 0), scene);
+  const listeners = new Set<(event: WorldEvent) => void>();
+  const adapter = { subscribe: (listener: (event: WorldEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, dispatch: () => {} };
+  const remoteSpawn: Extract<WorldEvent, { readonly type: "spawn" }> = { type: "spawn", collision: { radius: 9, height: 23 },
+    entity: { id: "remote", kind: "monster", displayName: "remote", position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, health: 100, maximumHealth: 100, animation: "idle" } };
+  const loader = boxCellLoader([floorSlab(0)]);
+  const movement = wireWorldMovement({ adapter, initialSpawns: [remoteSpawn], camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
+    staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
+  releases.push(() => { movement.release(); scene.dispose(); engine.dispose(); });
+  loader.resolveLoad();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  for (let frame = 0; frame < 30; frame += 1) movement.advance(frameSeconds);
+  const emit = (event: WorldEvent) => { for (const listener of listeners) listener(event); };
+  const remoteFeet = () => movement.inspection().presenter.pawns.find(pawn => pawn.entityId === "remote")!.feetPosition;
+  return { movement, emit, remoteFeet };
 }
 
 const terrainAtFloorZero = { minimum: { x: -1, y: 0, z: -1 }, maximum: { x: 1, y: 0, z: 1 } };
@@ -85,7 +104,7 @@ describe("world movement wiring", () => {
     expect(movement.inspection().collisionCells).toMatchObject({ status: "loading", requiredCellCount: 0, residentCellCount: 0, missingCellIds: [] });
     adapter.dispatch({ type: "move-local", position: { x: 2, y: 0, z: 0 } });
     advanceFrames(30);
-    expect(movement.pose(localPlayerId)).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, isMoving: true });
+    expect(movement.pose(localPlayerId)).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, movementAnimationBranch: "standing", hasMoveGoal: true });
     await settle();
     expect(movement.inspection().collisionCells).toMatchObject({ status: "resident", failure: null, requiredCellCount: 1, residentCellCount: 1, missingCellIds: [],
       load: { tileId: fixtureTileId, residentCellIds: [fixtureCellId], chunkGaps: [] } });
@@ -115,7 +134,7 @@ describe("world movement wiring", () => {
   it("poses the initial local pawn and a spawned NPC at their simulated cylinder centre without any move record", async () => {
     const { adapter, movement, advanceFrames, settle } = await wiredWorld();
     const unplaced = movement.pose(localPlayerId)!;
-    expect(unplaced).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, location: { x: 0, z: 0 }, isMoving: false });
+    expect(unplaced).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, location: { x: 0, z: 0 }, movementAnimationBranch: "standing" });
     expect(unplaced.location.y).toBeCloseTo(.23, 6);
     await settle();
     advanceFrames(2);
@@ -177,13 +196,13 @@ describe("world movement wiring", () => {
     adapter.dispatch({ type: "move-local", position: { x: 2, y: 0, z: 0 } });
     advanceFrames(90);
     const midway = movement.pose(localPlayerId)!;
-    expect(midway.isMoving).toBe(true);
+    expect(midway).toMatchObject({ movementAnimationBranch: "moving", hasMoveGoal: true });
     expect(midway.feetPosition.x).toBeGreaterThan(.3);
     expect(reportsIn(commands).map(command => command.type)).toContain("report-position");
     expect(playerOf(adapter).position.x).toBeGreaterThan(0);
     advanceFrames(60 * 6);
     const arrived = movement.pose(localPlayerId)!;
-    expect(arrived.isMoving).toBe(false);
+    expect(arrived).toMatchObject({ movementAnimationBranch: "standing", hasMoveGoal: false });
     expect(arrived.feetPosition.x).toBeCloseTo(2, 1);
     expect(arrived.feetPosition.y).toBeCloseTo(0, 1);
     expect(playerOf(adapter).position.x).toBeCloseTo(arrived.feetPosition.x, 5);
@@ -191,6 +210,33 @@ describe("world movement wiring", () => {
     expect(inspection.lastLocalDestination).toEqual({ x: 2, y: 0, z: 0 });
     expect(inspection.dispatchedIntentCounts["report-position"]).toBe(reportsIn(commands).filter(command => command.type === "report-position").length);
     expect(inspection.dispatchedIntentCounts["cannot-move"]).toBe(0);
+  });
+
+  it("RW13-9: movement.stopMove on the local player dispatches one report-position on the next advance and no cadence report after it (q9.json cb42b4bc)", async () => {
+    const { adapter, commands, movement, advanceFrames, settle } = await wiredWorld();
+    await settle();
+    adapter.dispatch({ type: "move-local", position: { x: 2, y: 0, z: 0 } });
+    advanceFrames(90);
+    const reportsBeforeStop = reportsIn(commands).length, countBeforeStop = movement.inspection().dispatchedIntentCounts["report-position"];
+    movement.stopMove(localPlayerId);
+    expect(reportsIn(commands)).toHaveLength(reportsBeforeStop);
+    advanceFrames(1);
+    expect(reportsIn(commands)).toHaveLength(reportsBeforeStop + 1);
+    const stopped = movement.inspection().presenter.pawns.find(pawn => pawn.entityId === localPlayerId)!;
+    advanceFrames(120);
+    expect(reportsIn(commands).slice(reportsBeforeStop)).toEqual([{ type: "report-position", position: stopped.feetPosition, heading: stopped.heading }]);
+    expect(movement.inspection().dispatchedIntentCounts["report-position"]).toBe(countBeforeStop + 1);
+  });
+
+  it("RW13-9: holds a local stop report queued while the cells load until the first resident advance (events.json 399213bf case a)", async () => {
+    const { commands, movement, advanceFrames, settle } = await wiredWorld();
+    movement.stopMove(localPlayerId);
+    const queuedPawn = movement.inspection().presenter.pawns.find(pawn => pawn.entityId === localPlayerId)!;
+    advanceFrames(3);
+    expect(reportsIn(commands)).toEqual([]);
+    await settle();
+    advanceFrames(1);
+    expect(reportsIn(commands)).toEqual([{ type: "report-position", position: queuedPawn.feetPosition, heading: queuedPawn.heading }]);
   });
 
   it("stops the pawn at a wall and reports cannot-move instead of routing around it", async () => {
@@ -202,19 +248,22 @@ describe("world movement wiring", () => {
     expect(reportsIn(commands).some(command => command.type === "cannot-move")).toBe(true);
   });
 
-  it("does not advance any pawn when the cell load fails, and names the failure", async () => {
+  it("does not advance any pawn or send a queued stop report when the cell load fails, and names the failure", async () => {
     const engine = new NullEngine(), scene = new Scene(engine);
     const camera = new ArcRotateCamera("follow", 0, 1, 4, Vector3.Zero(), scene);
     const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
     const movement: WorldMovement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(),
       loadCollisionCells: () => Promise.reject(new Error("tile 90_90 collision is not staged")), staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId,
-      runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+      runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
     releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(movement.inspection().collisionCells).toMatchObject({ status: "failed", failure: "tile 90_90 collision is not staged" });
     adapter.dispatch({ type: "move-local", position: { x: 2, y: 0, z: 0 } });
     movement.advance(1);
     expect(movement.pose(localPlayerId)!.feetPosition.x).toBe(0);
+    movement.stopMove(localPlayerId);
+    movement.advance(1);
+    expect(movement.inspection().dispatchedIntentCounts["report-position"]).toBe(0);
   });
 
   it("treats a loader that leaves the cells to a streaming section as resident with no whole-tile load", async () => {
@@ -222,7 +271,7 @@ describe("world movement wiring", () => {
     const camera = new ArcRotateCamera("follow", 0, 1, 4, Vector3.Zero(), scene);
     const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: () => Promise.resolve(null),
-      staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+      staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
     releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(movement.inspection().collisionCells).toMatchObject({ status: "resident", failure: null, load: null });
@@ -294,7 +343,7 @@ describe("world movement wiring", () => {
     let emit!: (event: WorldEvent) => void;
     const movement = wireWorldMovement({ initialSpawns: [], camera, rules: pawnRules, collisionWorld: createCollisionWorld(),
       adapter: { subscribe(listener) { emit = listener; return () => {}; }, dispatch() {} },
-      loadCollisionCells: boxCellLoader([floorSlab(0)]).load, staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, signal: new AbortController().signal });
+      loadCollisionCells: boxCellLoader([floorSlab(0)]).load, staticPlacementIdOf: noStaticPlacementIds, loadedBounds, localPlayerId, runStartOf: () => npcRunsFromFirstTick, validateLocationGateOf: standingPawnValidateLocationGate, signal: new AbortController().signal });
     releases.push(() => { movement.release(); scene.dispose(); engine.dispose(); });
     expect(() => emit({ type: "stop", entityId: "nobody", position: { x: 0, y: 0, z: 0 }, heading: 0 })).not.toThrow();
     expect(() => emit({ type: "move", entityId: "remote", origin: { x: Number.NaN, y: 0, z: 0 }, destination: { x: 0, y: 0, z: 0 }, moveType: 1,
@@ -338,6 +387,18 @@ describe("world movement wiring", () => {
     camera.update();
     expect(movement.inspection().followCamera).toMatchObject({ desiredRadius: 4, hitDistance: null });
     expect(camera.radius).toBeCloseTo(4, 5);
+  });
+
+  it("RW13-6 hands change-wait-type, die and revive records to the presenter, which snaps only a living remote pawn beyond 200 units (rw13 q6.json f3608ac2)", async () => {
+    const { movement, emit, remoteFeet } = await wiredRemotePawnWorld();
+    const standing = remoteFeet();
+    emit({ type: "die", entityId: "remote" });
+    emit({ type: "change-wait-type", entityId: "remote", waitType: "sit", position: { x: 250, y: 0, z: 0 } });
+    expect(remoteFeet()).toEqual(standing);
+    emit({ type: "revive", entityId: "remote" });
+    emit({ type: "change-wait-type", entityId: "remote", waitType: "sit", position: { x: 250, y: 0, z: 0 } });
+    expect(remoteFeet()).toMatchObject({ x: 250, y: 0 });
+    expect(movement.inspection().rejectedRecordCount).toBe(0);
   });
 
   it("grounds a presented position on the collision surface below its step height and answers straight walks for the door approach", async () => {

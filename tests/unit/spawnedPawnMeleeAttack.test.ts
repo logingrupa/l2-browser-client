@@ -54,7 +54,8 @@ describe("spawned pawns run the local player's OnAttack owner", () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); adapter = fakeSpawnedPawnAdapter(); appRandDraws = [];
     npcPackage = await nativeVisualFixture({ additionalClipNames: syntheticNpcFamilyClipNames(servedSlots).filter(name => !Object.values(nativeVisualClips)
       .includes(name as never)) });
-    runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: () => ({ status: "unserved", reason: "npc-has-no-chargrp-row" }), rules: pawnRules });
+    runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: () => ({ status: "unserved", reason: "npc-has-no-chargrp-row" }), rules: pawnRules,
+      walkSequenceOf: entityId => spawned.walkSequenceOf(entityId) });
     spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem: unlistedHandness, npcSpeedOfNpc: npcSpeedOfNoNpc,
       runStartOf: runStarts.runStartOf, appRand: () => {
         const draw = appRandDraws.shift();

@@ -1,5 +1,6 @@
 import { npcLocomotionAnswers, runWalkRateAnswers, type PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 import { nativeActionStopRw6Answers } from "./skillCastNativeActionStopGaps";
+import { fallAnimationNameUnservedReason } from "../assets/native/pawnLocomotionAnimationSelection";
 
 export const waitPoseAnswers = `${runWalkRateAnswers} q2.json ebae235e, pose-sequence.json 1b0bf2a4, rw2-pose.jsonl de646388`;
 
@@ -19,17 +20,29 @@ const waitPoseWeaponVariantsUncapturedGap: PawnLocomotionNamedGap = { name: "paw
 
 export const sitDeathRw3Answers = "rea-deliveries/20261229-sit-death-rw3 (manifest 5184585a, Engine.dll 4dd2f63c)";
 
+export const waitMovementRw13Rw16Answers = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) and "
+  + "rea-deliveries/20261231-wait-movement-rw16 (manifest 1f836275), Engine.dll 4dd2f63c";
+
 const dieAbnormalAppendixAndWyvernUnportedGap: PawnLocomotionNamedGap = { name: "pawn-die-abnormal-appendix-and-wyvern-unported",
   detail: "OnDie 0x10490b50 also calls DeleteAllAbnormalState 0x10313250 (the abnormal state objects +0x165c, AbnormalVisualEffectLifeTime +0x17d8 "
     + "to 0) and DeleteAllAppendixEffect 0x10305af1 (the appendix effects +0x1694, AppendixEffectType +0x17dc to 0), and a rider whose RidePawn +0x718 "
     + "has CurRideType +0x71c 2 (the wyvern) queues two actions; DisableSpineRotation 0x103141e6 does nothing in this build. No abnormal state, "
     + `appendix effect or mount is served, so none of them is ported (${sitDeathRw3Answers} q2.json e3d9cae9).` };
 
-const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "local-player-stop-move-extras-unported", detail: "The local "
-  + "player's StopMove 0x1056d240 also calls DeleteLandMark(0), clears the keyboard, joypad and permanent move flags and, online, sends packet 0x48 "
-  + "with position and yaw; OnChangeWaitType type 0 also resets keyboard moving or, online, sends FinishRotating and clears bTurning, and OnDie "
-  + "clears bTurning (+0x6dc bit 1). The port clears only the move goal and the action, so none of them is ported "
-  + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
+const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "local-player-stop-move-extras-unported", detail: "The port "
+  + "runs StopMove as the move goal clear and, for the local player, one report-position with no cadence report after it. Native 0x48 goes "
+  + "out inside StopMove, before PlayAnim (events.json case a, ms 807); the port queues the report with the stop-time feet and yaw and sends it on "
+  + "the first advance with resident collision, so a StopMove while the cells load sends it late, and after a failed load never. "
+  + "With no goal the yaw holds and no velocity is driven, which covers DesiredRotation = Rotation and Acceleration 0. Native 0x48 sends the "
+  + "cylinder centre truncated by ftol 0x107a6660 and the raw Rotation.Yaw (case a [72,10555,95034,-3429,0,0], floor 23 lower); the "
+  + "port sends f32 feet and a 16-bit yaw. OnTeleportToLocation runs StopMove before FarMoveActor, but the port places the pawn first, so a "
+  + "teleport's report carries the placed location. Not ported: DeleteLandMark(0), the +0xa08 and +0xa18 keyboard, joypad and permanent bits, "
+  + "the camera walk AirSpeed and Destination, and the base clears of bNotRotationMoving, bIsWalking (+0x14e8 bit 2), +0x2f8 bit 14, pawn +0x88 "
+  + "bit 0, Focus, FocalPoint, MoveTarget and ReservedMove*; remote pawns run AController::StopMove on sit, stand, die and teleport (callers "
+  + "0x1049bc32, 0x10490be3 and 0x1049b84f, 78 NPC teleport rows in events.json) but serve no goal, so the port skips it; a teleport's "
+  + "placement still clears the presenter goal. StopMove does not clear bTurning (+0x6dc bit 1): OnChangeWaitType type 0 sends "
+  + "FinishRotating 0x4b and clears it at 0x1049bcae, and OnDie clears it; the port has no turning flag "
+  + `(${sitDeathRw3Answers} q2.json e3d9cae9; ${waitMovementRw13Rw16Answers}: RW13-9 q9.json cb42b4bc, events.json 399213bf, RW13-8 q8.json b4864ea8).` };
 
 const nActionStopSkillCastUnportedGap: PawnLocomotionNamedGap = { name: "pawn-nactionstop-skill-cast-unported", detail: "OnChangeWaitType, past "
   + "its same wait type check, and OnDie call NActionStop 0x10630720, whose action 5 call 0x103035b2 jumps to MagicStop 0x10512160. The port ends "
@@ -40,32 +53,78 @@ const nActionStopSkillCastUnportedGap: PawnLocomotionNamedGap = { name: "pawn-na
   + "same call (wait pose blend not measured; none on MagicThrow or SpAtk) "
   + `(${sitDeathRw3Answers} q2.json e3d9cae9; ${nativeActionStopRw6Answers} q1, q2, q5, q9).` };
 
-const remotePawnWaitTypeLocationSnapUnportedGap: PawnLocomotionNamedGap = { name: "remote-pawn-wait-type-location-snap-unported",
-  detail: "OnChangeWaitType passes its location to AdjustPawnLocation 0x1048e300 before the same wait type check: another player's pawn that is "
-    + "alive, more than 200 units from its feet in 3D and holds no reserved move points (+0x424 0) is moved there through FarMoveActor and placed on "
-    + "the ground under it; the local player's pawn never moves (live: 150 units stayed, 250 snapped, dead stayed). The sandbox sends each "
-    + `entity's own position, so the snap never triggers, and the port does not run it (${sitDeathRw3Answers} q6.json 6aaac43b).` };
+const adjustPawnLocationFarMoveUnportedGap: PawnLocomotionNamedGap = { name: "adjust-pawn-location-far-move-unported",
+  detail: "The movement presenter runs AdjustPawnLocation 0x1048e300 on a change-wait-type and a move origin (adjustPawnLocationToServerPoint). "
+    + "Not ported: the FindSpot and encroachment refusal of FarMoveActor 0x105c0360 (a snap into a static mesh, time 0 at the trace start, stayed "
+    + "put natively and moves in the port), bJustTeleported, SetZone and the attached actors; ReservedMovePoint +0x424, which nothing in Engine.dll "
+    + "adds to. Environment +0x778 is not served, so a pawn in the swimming or flying mode takes the point, an inference from the live water case "
+    + "(falling, Environment 0, traced). A stop keeps the Lineage2JS 200-unit snap with no trace, because no delivery routes OnStopMove through "
+    + "AdjustPawnLocation; a move of a pawn whose spawn trace has not run still places it at the move origin with no trace; a trace onto a cell "
+    + "that is not resident puts the feet on the server point and holds the pawn until the cell is resident, then traces (native traces at once, "
+    + "with the level loaded); later records measure the 200 units from there, and outside every cell footprint the pawn stays held on the point "
+    + "as collision-cell-absent. The 200, 20, 30, 30 and 30 are code rows until the movement "
+    + `recipe promotes them (${waitMovementRw13Rw16Answers}: RW13-6 q6.json f3608ac2, events.json 399213bf; ${sitDeathRw3Answers} q6.json 6aaac43b).` };
 
 const movingWithoutMoveRecordGap: PawnLocomotionNamedGap = { name: "pawn-moving-without-move-record", detail: "An accepted move sets WaitType "
   + "0, 2 or 4 back to 1 with no Stand clip. A pawn set to run through set-animation, and every spawned pawn, moves with no move record "
   + "(createNativeSliceRuntime.ts), so its WaitType stays: a sitting pawn moves on its movement clips and stops back on SitWait[w], and a fake dead "
-  + "player stays on DeathWait[w] once it is past frame 0 (bSameAnim)." };
+  + "player stays on DeathWait[w], frozen after two checks past frame 0 (bSameAnim)." };
 
-const sameAnimExceptionsUnportedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-exceptions-unported", detail: "CheckSameAnim 0x1062a250 "
-  + "sets bSameAnim (+0x164c bit 1) while a player lies on DeathWait past frame 0, dead or at WaitType 2, and UpdateMovementAnimation then returns at "
-  + "once (live: a dead player played no turn). By the code it skips swimming pawns and pawns with bLongDeathWaitAnim (+0x164c bit 2), and also sets "
-  + "bSameAnim for a sitting pawn on SitWait whose action state +0x62c is 9 or 10. No swim, bLongDeathWaitAnim or action state is served, so the "
-  + `port stops only a dead or fake dead player on DeathWait[w] past frame 0 (${sitDeathRw3Answers} q3.json 49298ae8).` };
+const sameAnimExceptionsUnportedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-exceptions-unported", detail: "The port runs CheckSameAnim "
+  + "0x1062a250 only for a player lying on DeathWait[w] past frame 0, dead or at WaitType 2: SamePoseStat counts two checks, then FreezeAnimAt holds "
+  + "channel 0 and UpdateMovementAnimation returns at once. Not ported: the CLEAR for bRide, a missing mesh instance or not IsRendered (vtable +0x218, "
+  + "so an off-screen corpse freezes here and not natively); Controller null; action 9 or 10 without 0x2000 holding SitWait[w] at WaitType 0 (the "
+  + "private store); 0x400 or 0x800 holding any clip; the swim skip at Physics 3; the GL2UseSkipAnim and GL2KeepMinFrameRate return of 1. After an "
+  + "unhold without a new clip only the wait rate check of UpdateMovementAnimation (SetAnimRate) resumes the clip, so with no served moveMultiplier "
+  + `the clip stays frozen (${waitMovementRw13Rw16Answers}: RW13-1 q1.json 1ba48635, RW16-2 q2.json 1b9de641; ${sitDeathRw3Answers} q3.json 49298ae8).` };
 
-const teleportWaitTypeWriteUntracedGap: PawnLocomotionNamedGap = { name: "pawn-teleport-wait-type-write-untraced", detail: "The teleport "
-  + "handler writes WaitType 0 (0x1049b9ac); when and what it plays is not traced, so a teleport leaves WaitType alone." };
+const sameAnimLinkedSkeletalMeshSource = "CheckSameAnim walks the pawn+0x66c list from the last entry and takes the CLEAR, keeping SamePoseStat, "
+  + "when an entry is a UExtraSkeletalMeshInstance whose 64-bit +0xb4|+0xb8 is 0 (je 0x1062a319); stock draws never set it (SetOwner 0x10363110 and "
+  + "SetClient 0x10676800 ran 0 times in 7611 draws), and SetPawnResource fills that list only for players, from an armor _add cell with a mesh "
+  + "(6408, the skirt on the seven female bodies) or a weapongrp row with add_bone (fishing rods 6529 to 6534 and 7560, bows 7575 to 7578 and 8220)";
 
-export const npcDeadTeleportFallUnportedGap: PawnLocomotionNamedGap = { name: "npc-dead-teleport-fall-unported", detail: "OnMoveToLocation "
-  + "0x104941f6 and the OnMoveToPawn, OnMoveToActor, OnMoveBackwardToLocation, OnFlyToLocation, OnValidateLocation, OnStopMove and AdjustPawnLocation "
-  + "handlers return on bDead, so a dead pawn's move never reaches its locomotion and the port drops it at the input; UpdateMovementAnimation has no "
-  + "bDead test on its moving path. OnTeleportToLocation 0x1049b7a0 has none either: it places a dead NPC 10 units above the sent point, the corpse "
-  + "falls on FallAnimName[w] or WaitAnimName[w] for about 0.12 s, then returns to DeathWait[w] (live on 20001 and 30001). No NPC teleport is "
-  + `served, so the fall is not ported (${npcLocomotionAnswers} q2.json b33b6a21).` };
+const sameAnimLinkedMeshInstanceClassUnverifiedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-linked-mesh-instance-class-unverified",
+  detail: `${sameAnimLinkedSkeletalMeshSource}. The port blocks the hold for every such item; the skirt FFighter_m013_l_ad00 and the bow `
+  + "draconic_bow_m00_wp were seen as ExtraSkeletalMeshInstance, the fishing rods' instance class was not shown, and no dead player with a "
+  + `linked mesh was captured (${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5, linked-mesh.json 6cef0415).` };
+
+export function sameAnimLinkedSkeletalMeshUnreadGap(reasons: readonly string[]): PawnLocomotionNamedGap {
+  return { name: "pawn-same-anim-linked-skeletal-mesh-unread", detail: `${sameAnimLinkedSkeletalMeshSource}. This player's armor or weapon read `
+    + `is not resolved (${reasons.join(", ")}), so the port cannot tell whether the list holds an entry and lets the hold run `
+    + `(${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5).` };
+}
+
+const teleportRw13Source = `${waitMovementRw13Rw16Answers}: RW13-8 q8.json b4864ea8`;
+
+const teleportOwnPawnSeamlessUnportedGap: PawnLocomotionNamedGap = { name: "pawn-teleport-own-pawn-seamless-unported", detail: "Only the "
+  + "player's own pawn in seamless mode runs 0x1049b8dc to 0x1049b9c0 of OnTeleportToLocation 0x1049b7a0: the fade or L2_Teleport, "
+  + "ResetMusicControll (+0x328), the observer +0xa48 and WaitType 4 to 0 at 0x1049b9ac. Any other teleport calls FarMoveActor and returns, so it "
+  + `writes no WaitType; the port writes none for any pawn (${teleportRw13Source}).` };
+
+const teleportSelectedActorClearUnportedGap: PawnLocomotionNamedGap = { name: "pawn-teleport-selected-actor-clear-unported", detail: "A "
+  + "teleport of a pawn with a controller calls SetSelectedActor(0) (vtable +0x360) before StopMove and clears bAttackIntend (+0x41c bit 2) "
+  + "before NActionStop. The port runs StopMove and NActionStop, but neither the selected actor nor bAttackIntend has an owner, so both stay "
+  + `(${teleportRw13Source}).` };
+
+const teleportTickPhysicsOrderGap: PawnLocomotionNamedGap = { name: "pawn-teleport-tick-physics-order", detail: "OnTeleportToLocation "
+  + "leaves Physics 1 (events.json 4110 ms physics34 1); the next pawn tick shows Physics 2 with velocity 0 and no base (ticks.jsonl tick 1052), "
+  + "and the fall velocity starts one tick later (tick 1053, v.z -5.248). What sets Physics 2 with no motion is not traced, so the port sets "
+  + `the fall in the handler and the first advance already moves the pawn, one tick early (${teleportRw13Source}).` };
+
+const fallRateWaterVolumeUnmodelledGap: PawnLocomotionNamedGap = { name: "pawn-fall-rate-water-volume-unmodelled", detail: "The Physics 2 "
+  + "branch of UpdateMovementAnimation (0x10625210 to 0x106252ed) scales the rate +0x6b4 by clamp(1 - 0.5 * +0x300 / H, 0, 1) when "
+  + `PhysicsVolume +0x4c0 bit 0 is set and H != 0. No physics volume flag is modelled, so the fall plays at +0x6b4 (${teleportRw13Source}).` };
+
+export const fallAnimNameUnservedGap: PawnLocomotionNamedGap = { name: fallAnimationNameUnservedReason, detail: "The Physics 2 branch "
+  + "of UpdateMovementAnimation (0x10625210 to 0x106252ed) plays FallAnimName[w] (+0x7ec, property-names.json f11ccd87) when it is not None, else "
+  + "WaitAnimName[w] (+0x86c). This pawn's animation families serve no FallAnimName row, so None cannot be told from a name, and every falling tick "
+  + `keeps the clip channel 0 already plays (${teleportRw13Source}).` };
+
+export const npcTeleportUnservedGap: PawnLocomotionNamedGap = { name: "npc-teleport-unserved", detail: "OnMoveToLocation 0x104941f6 "
+  + "and the OnMoveToPawn, OnMoveToActor, OnMoveBackwardToLocation, OnFlyToLocation, OnValidateLocation, OnStopMove and AdjustPawnLocation "
+  + "handlers return on bDead, so the movement presenter drops a dead pawn's move record and its AdjustPawnLocation. OnTeleportToLocation 0x1049b7a0 has no bDead test: it places a dead NPC at f32((H + 10) + z), the corpse falls on FallAnimName[w] or WaitAnimName[w] with tween 0.1 for about "
+  + "0.12 s, then DeathWait[w] returns with tween 0.2 (live on 20001 and 30001). The port runs that teleport and fall for any pawn, but the sandbox "
+  + `sends a TeleportToLocation only for the local player, so no NPC teleport is served (${teleportRw13Source}; ${npcLocomotionAnswers} q2.json b33b6a21).` };
 
 const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wait-type-unserved", detail: "NpcInfo 0x10495476 and CharInfo "
   + "0x10496521 write WaitType and only NpcInfo writes bDead (0x10495492); no entity field carries them yet, so every pawn spawns standing (WaitType "
@@ -73,8 +132,9 @@ const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wai
 
 export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, updateMovementAnimTypeTwoUnportedGap,
   waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap, localPlayerStopMoveExtrasUnportedGap,
-  nActionStopSkillCastUnportedGap, remotePawnWaitTypeLocationSnapUnportedGap, movingWithoutMoveRecordGap, sameAnimExceptionsUnportedGap,
-  teleportWaitTypeWriteUntracedGap, spawnWaitTypeUnservedGap];
+  nActionStopSkillCastUnportedGap, adjustPawnLocationFarMoveUnportedGap, movingWithoutMoveRecordGap, sameAnimExceptionsUnportedGap,
+  sameAnimLinkedMeshInstanceClassUnverifiedGap, teleportOwnPawnSeamlessUnportedGap, teleportSelectedActorClearUnportedGap,
+  teleportTickPhysicsOrderGap, fallRateWaterVolumeUnmodelledGap, spawnWaitTypeUnservedGap];
 
 const waitAnimationClipUnresolvedGapPrefix = "wait-anim-clip-unresolved";
 

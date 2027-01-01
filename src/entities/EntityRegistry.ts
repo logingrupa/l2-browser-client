@@ -8,6 +8,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { AnimationState, WorldEntity, WorldEvent } from "../world/worldTypes";
 import type { WorldPosition } from "../world/sourceFrame";
+import type { PawnMovementAnimationBranch } from "../scene/world/movement/core/pawnMovementAnimationBranch";
 import { PositionInterpolator } from "../interpolation/PositionInterpolator";
 import type { CharacterVisual, CharacterVisualFactory } from "../assets/CharacterVisual";
 import { EntityLabel } from "../ui/EntityLabel";
@@ -25,7 +26,7 @@ interface EntityPresentation {
 export interface EntityMovementPose {
   readonly location: WorldPosition;
   readonly orientationRadians: number;
-  readonly isMoving: boolean;
+  readonly movementAnimationBranch: PawnMovementAnimationBranch;
 }
 
 interface EntityPresentationOptions {
@@ -35,7 +36,7 @@ interface EntityPresentationOptions {
 }
 
 function animationWithMovement(animation: AnimationState, pose: EntityMovementPose | null): AnimationState {
-  return pose !== null && pose.isMoving && animation !== "attack" ? "run" : animation;
+  return pose !== null && pose.movementAnimationBranch === "moving" && animation !== "attack" ? "run" : animation;
 }
 
 function labelDiagnosticOf(presentation: EntityPresentation): string | null {
@@ -187,6 +188,7 @@ export class EntityRegistry {
       if (pose) {
         presentation.visual.root.position.set(pose.location.x, pose.location.y, pose.location.z);
         presentation.visual.root.rotation.y = pose.orientationRadians;
+        presentation.visual.animation.setMovementAnimationBranch(pose.movementAnimationBranch);
         presentation.visual.animation.setState(animationWithMovement(presentation.entity.animation, pose));
       } else {
         presentation.visual.root.position.set(interpolatedPosition.x, interpolatedPosition.y, interpolatedPosition.z);

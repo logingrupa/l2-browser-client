@@ -40,7 +40,7 @@ const footstepState = (page: Page) => page.evaluate(() => {
   const pawn = snapshot.movement?.presenter.pawns.find(entry => entry.entityId === "local-player") ?? null;
   return { collision: snapshot.collisionCells?.status ?? "loading", placementSounds: snapshot.nativeAudio?.footstepPlacementSounds ?? null,
     recent: snapshot.nativeAudio?.footsteps.recent ?? [], gaps: (snapshot.worldSourceGaps ?? []).map(sourceGap => sourceGap.gap),
-    feet: pawn?.feetPosition ?? null, floor: pawn?.floor ?? null, moving: pawn?.isMoving ?? false, collisionRadius: pawn?.collisionRadius ?? null };
+    feet: pawn?.feetPosition ?? null, floor: pawn?.floor ?? null, moving: pawn?.hasMoveGoal ?? false, collisionRadius: pawn?.collisionRadius ?? null };
 });
 
 async function openTile(page: Page, pageErrors: string[]): Promise<void> {

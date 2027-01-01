@@ -1,3 +1,4 @@
+import type { PawnWalkSequenceLookup } from "../../scene/world/movement/core/pawnRunStart";
 import type { NativeAnimationFamilyClips, NativeFamilyClipRead } from "./nativeAnimationFamilyClips";
 import { isAnimationFamilyGapReason } from "./npcAnimationFamilyGapNames";
 import { pawnPlayAnimSequenceOfKey, type PawnPlayAnimSequence } from "./pawnPlayAnimSequence";
@@ -13,10 +14,13 @@ const deathWaitAnimationField = "DeathWaitAnimName";
 const sitDeathWaitAnimationField = "SitDeathWaitAnimName";
 const deathAnimationField = "DeathAnimName";
 const sitDeathAnimationField = "SitDeathAnimName";
+const fallAnimationField = "FallAnimName";
 export const runAnimationReasonPrefix = "run-anim";
 export const walkAnimationReasonPrefix = "walk-anim";
 export const turnAnimationReasonPrefix = "turn-anim";
 export const standingWaitAnimationReasonPrefix = "wait-anim";
+export const fallAnimationReasonPrefix = "fall-anim";
+export const fallAnimationNameUnservedReason = `${fallAnimationReasonPrefix}-name-unserved`;
 
 export const sittingWaitType = 0, standingWaitType = 1, fakeDeathWaitType = 2;
 export type PawnControllerWaitType = typeof sittingWaitType | typeof standingWaitType | typeof fakeDeathWaitType;
@@ -47,8 +51,25 @@ function runSequence(weaponType: number, families: NativeAnimationFamilyClips): 
   return pawnPlayAnimSequenceOfKey(families, `${runAnimationField}[${weaponType}]`, runAnimationReasonPrefix);
 }
 
+function walkAnimationKeyOf(weaponType: number): string {
+  return `${walkAnimationField}[${weaponType}]`;
+}
+
 function walkSequence(weaponType: number, families: NativeAnimationFamilyClips): PawnPlayAnimSequence {
-  return pawnPlayAnimSequenceOfKey(families, `${walkAnimationField}[${weaponType}]`, walkAnimationReasonPrefix);
+  return pawnPlayAnimSequenceOfKey(families, walkAnimationKeyOf(weaponType), walkAnimationReasonPrefix);
+}
+
+const foundWalkSequence: PawnWalkSequenceLookup = Object.freeze({ kind: "found" });
+
+export function findPawnWalkSequence(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string): PawnWalkSequenceLookup {
+  const current = readCurrentWeaponTypeFamilies(weaponType, families, walkAnimationReasonPrefix);
+  if ("reason" in current) return { kind: "unresolved", reason: current.reason };
+  const key = walkAnimationKeyOf(current.weaponType);
+  const read = current.families.clipOfKey(key);
+  if (read.status === "bound") return foundWalkSequence;
+  if (read.status === "none") return { kind: "not-found", key, familyStatus: "unreferenced" };
+  if (read.referenceStatus === "missing") return { kind: "not-found", key, familyStatus: "missing" };
+  return { kind: "unresolved", reason: `${walkAnimationReasonPrefix}-sequence-lookup-unresolved:${key}:${read.referenceStatus}` };
 }
 
 export function selectWeaponTypeSequence(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string, reasonPrefix: string,
@@ -79,6 +100,22 @@ export function selectTurnAnimation(weaponType: WeaponAnimTypeRead | null, famil
   currentClip: string | null): PawnLocomotionAnimationChoice {
   return keepChannelSequenceWhenSame(selectWeaponTypeSequence(weaponType, families, turnAnimationReasonPrefix, (current, read) =>
     pawnPlayAnimSequenceOfKey(read, `${turnAnimationField}[${current}]`, turnAnimationReasonPrefix)), currentClip);
+}
+
+export function servesFallAnimationName(families: NativeAnimationFamilyClips): boolean {
+  return families.servesFamily(fallAnimationField);
+}
+
+function fallOrWaitSequence(weaponType: number, families: NativeAnimationFamilyClips): PawnPlayAnimSequence {
+  const fallKey = `${fallAnimationField}[${weaponType}]`;
+  if (!servesFallAnimationName(families)) return { status: "gap", key: fallKey, reason: fallAnimationNameUnservedReason };
+  const fall = pawnPlayAnimSequenceOfKey(families, fallKey, fallAnimationReasonPrefix);
+  return fall.status === "keep-current" ? pawnPlayAnimSequenceOfKey(families, `${waitAnimationField}[${weaponType}]`, fallAnimationReasonPrefix) : fall;
+}
+
+export function selectFallAnimation(weaponType: WeaponAnimTypeRead | null, families: NativeAnimationFamilyClips | string,
+  currentClip: string | null): PawnLocomotionAnimationChoice {
+  return keepChannelSequenceWhenSame(selectWeaponTypeSequence(weaponType, families, fallAnimationReasonPrefix, fallOrWaitSequence), currentClip);
 }
 
 function namesSitDeathRow(read: NativeFamilyClipRead): boolean {

@@ -1,0 +1,2075 @@
+{
+  "item": 7,
+  "request": "RW-13 question 7",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+    "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7"
+  },
+  "pseudocode": "OnMoveToLocation 0x10494090 (user, target, server) from packet 0x01, reader 0x104245f0, ddddddd: id, target x y z, server x y z\n  NActionStop;  remote pawn: AdjustPawnLocation(pawn, server);  Controller.AddMoveTo(server, target)        // 0x104942f6\nAController::AddMoveTo 0x1056c2a0 (server, target):\n  s = GetCurSpeed(-1);  if s <= 0: T = V = 0, return\n  L = |target - server| (2D);  p = |target - Location| (2D);  m = +0x6b4\n  if L <= 0 or m <= 0: T = V = 0\n  else:  ValidateLocationMoveTime(+0x6d0) = T = L / s * m;   ValidateLocationSpeed(+0x6d4) = V = (p - L) / T\n  MoveTo(target)\n\npawn tick 0x105d404f:\n  if GIsL2NetLogin != 0 and Controller != null and T != 0:  T -= dt;  if T <= 0: V = 0, T = 0               // 0x105d4056 to 0x105d4098\n  GroundSpeed(+0x1550) = GetCurSpeed(0) * m + V;  WaterSpeed(+0x1554) = GetCurSpeed(1) * m + V;  AirSpeed(+0x1558) = GetCurSpeed(2) * m + V      // every tick, also offline\n\nOnValidateLocation 0x1048f050 (user, server, heading) from packet 0x61, reader 0x10424b60, ddddd: id, x, y, z, heading\n  bDead or WaitType != 1: return\n  own pawn: L2_Teleport to the point, yaw = heading;  return\n  AdjustPawnLocation(pawn, server);  s = GetCurSpeed(-1)\n  Controller in a MoveTo (latent action 501):  T = 3.0;  speed of the medium = s * m + (|Destination - Location| - |Destination - server|) / 3\n  in a MoveToward (503): the same with MoveTarget.Location\n  otherwise, action(+0x62c) == 0:  e = |Location - server|\n      2 < e < 200: T = 0;  speed of the medium = s * m;  AddMoveTo(server, server)\n      e >= 200: the same ground trace as in AdjustPawnLocation, FarMoveActor\nAPawn::MoveToLocation 0x105d1af0 (target, server), vtable +0x32c:  T = 3.0;  speed of the medium = s * m + (|target - Location| - |target - server|) / 3;  MoveTo(target).  No native caller was found.",
+  "claims": [
+    {
+      "id": "RW13-7",
+      "question": "The catch-up term is fixed when the move starts and runs out by time",
+      "answer": "(a) Three functions call AddMoveTo: OnMoveToLocation (0x104942f6), OnMoveBackwardToLocation (0x1048eb4a) and OnValidateLocation (0x1048f3a9). The first argument is the server position, the last three d of the packet, the second is the target, the first three.\n(b) The countdown is at 0x105d4056 to 0x105d4098. It runs only when logged in. T and V are cleared together. The three speeds are rebuilt every tick after it, so any value written into +0x1550 lives for one tick.\n(c) OnValidateLocation sets T to 3 and writes the corrected speed into +0x1550, but not into +0x6d4. Live the pawn did one tick with 133.3 units a second and was back at 120 in the next one. So the correction of a moving pawn has almost no effect. The only lasting effect is the new T, which can keep an older V longer or shorter.\n(d) In all 8 runs T and V match the formulas. T uses the speed at the moment of the packet. For a run this is the walk speed 40, because the run starts with the walk clip, so T is much longer than the move: 4.5 s for 180 units. The term stays on after the switch to 120 (128.9 and 113.8). With multiplier 1.1 T is 10 percent longer, not shorter. T goes on counting after the pawn has arrived. A second AddMoveTo replaces T and V at once. A negative V gives a speed below normal and nothing keeps it above 0.",
+      "pseudocode": "OnMoveToLocation 0x10494090 (user, target, server) from packet 0x01, reader 0x104245f0, ddddddd: id, target x y z, server x y z\n  NActionStop;  remote pawn: AdjustPawnLocation(pawn, server);  Controller.AddMoveTo(server, target)        // 0x104942f6\nAController::AddMoveTo 0x1056c2a0 (server, target):\n  s = GetCurSpeed(-1);  if s <= 0: T = V = 0, return\n  L = |target - server| (2D);  p = |target - Location| (2D);  m = +0x6b4\n  if L <= 0 or m <= 0: T = V = 0\n  else:  ValidateLocationMoveTime(+0x6d0) = T = L / s * m;   ValidateLocationSpeed(+0x6d4) = V = (p - L) / T\n  MoveTo(target)\n\npawn tick 0x105d404f:\n  if GIsL2NetLogin != 0 and Controller != null and T != 0:  T -= dt;  if T <= 0: V = 0, T = 0               // 0x105d4056 to 0x105d4098\n  GroundSpeed(+0x1550) = GetCurSpeed(0) * m + V;  WaterSpeed(+0x1554) = GetCurSpeed(1) * m + V;  AirSpeed(+0x1558) = GetCurSpeed(2) * m + V      // every tick, also offline\n\nOnValidateLocation 0x1048f050 (user, server, heading) from packet 0x61, reader 0x10424b60, ddddd: id, x, y, z, heading\n  bDead or WaitType != 1: return\n  own pawn: L2_Teleport to the point, yaw = heading;  return\n  AdjustPawnLocation(pawn, server);  s = GetCurSpeed(-1)\n  Controller in a MoveTo (latent action 501):  T = 3.0;  speed of the medium = s * m + (|Destination - Location| - |Destination - server|) / 3\n  in a MoveToward (503): the same with MoveTarget.Location\n  otherwise, action(+0x62c) == 0:  e = |Location - server|\n      2 < e < 200: T = 0;  speed of the medium = s * m;  AddMoveTo(server, server)\n      e >= 200: the same ground trace as in AdjustPawnLocation, FarMoveActor\nAPawn::MoveToLocation 0x105d1af0 (target, server), vtable +0x32c:  T = 3.0;  speed of the medium = s * m + (|target - Location| - |target - server|) / 3;  MoveTo(target).  No native caller was found.",
+      "addresses": [
+        "0x1056c2a0",
+        "0x1056c304",
+        "0x1056c378",
+        "0x105d404f",
+        "0x105d40bb",
+        "0x1048f050",
+        "0x1048f0c3",
+        "0x1048f143",
+        "0x1048f1b9",
+        "0x1048f23b",
+        "0x1048f2b2",
+        "0x1048f325",
+        "0x1048f395",
+        "0x1048f3f6",
+        "0x1048f466",
+        "0x1048f4bc",
+        "0x1048f52b",
+        "0x1048f580",
+        "0x105d1af0",
+        "0x105d1b70",
+        "0x105d1bef",
+        "0x105d1c5f",
+        "0x105d1ccd",
+        "0x105d1d3b",
+        "0x105d1daf",
+        "0x105d1e1e",
+        "0x105d1e80",
+        "0x105d1ee2",
+        "0x105d1f62",
+        "0x105d1fc7",
+        "0x104245f0",
+        "0x10424646",
+        "0x104246a9",
+        "0x104246fc",
+        "0x10424b60",
+        "0x10424bba",
+        "0x10424c13",
+        "0x1061eaf0",
+        "0x1061eb5e",
+        "0x1061ebc3",
+        "0x1048eb4a",
+        "0x1048f3a9",
+        "0x104942f6"
+      ],
+      "fixture": {
+        "inputs": [
+          "server position",
+          "target",
+          "speed",
+          "multiplier",
+          "Offline viewer, no server session. CharInfo, NpcInfo, AutoAttackStart, AutoAttackStop, TeleportToLocation and ValidateLocation packets were built by the fixture and given to the client's own packet readers. OnDie, OnRevive, OnChangeWaitType, OnMoveToLocation and OnChangeMoveType were called as the packet handlers call them. The network send was replaced by a recorder."
+        ],
+        "outputs": [
+          "+0x6d0",
+          "+0x6d4",
+          "+0x1550",
+          "velocity"
+        ]
+      },
+      "replayCount": 77,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1056c2a0",
+          "bytesHex": "83ec0c568bf18b8ebc03000085c90f840b0100006affe80276daffd95c2404d9eed8542404dfe0f6c4050f8ad70000008d442414ddd8508d4c242451e8c177daffd95c24108b86bc0300008d5424285205bc01000050e8a777daffd95c241cd9ee83c410",
+          "disasm": "sub esp, 0xc; push esi; mov esi, ecx; mov ecx, dword ptr [esi + 0x3bc]; test ecx, ecx; je 0x1056c3bf; push -1; call 0x103138bd; fstp dword ptr [esp + 4]; fldz ; fcom dword ptr [esp + 4]; fnstsw ax; test ah, 5; jp 0x1056c3a7; lea eax, [esp + 0x14]; fstp st(0); push eax; lea ecx, [esp + 0x24]; push ecx; call 0x10313aa2; fstp dword ptr [esp + 0x10]; mov eax, dword ptr [esi + 0x3bc]; lea edx, [esp + 0x28]; push edx; add eax, 0x1bc; push eax; call 0x10313aa2; fstp dword ptr [esp + 0x1c]; fldz ; add esp, 0x10"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1056c304",
+          "bytesHex": "d9442408d8d1dfe0f6c44175498b8ebc030000d9c9d891b4060000dfe0f6c4057a38ddd8d9c0d8742404d889b4060000d999d00600008b86bc030000d86c240cd95c240cd944240cd8b0d0060000d998d4060000eb1eddd8eb02ddd98b8ebc030000d991d00600008b96bc030000d99ad4060000",
+          "disasm": "fld dword ptr [esp + 8]; fcom st(1); fnstsw ax; test ah, 0x41; jne 0x1056c35a; mov ecx, dword ptr [esi + 0x3bc]; fxch st(1); fcom dword ptr [ecx + 0x6b4]; fnstsw ax; test ah, 5; jp 0x1056c35e; fstp st(0); fld st(0); fdiv dword ptr [esp + 4]; fmul dword ptr [ecx + 0x6b4]; fstp dword ptr [ecx + 0x6d0]; mov eax, dword ptr [esi + 0x3bc]; fsubr dword ptr [esp + 0xc]; fstp dword ptr [esp + 0xc]; fld dword ptr [esp + 0xc]; fdiv dword ptr [eax + 0x6d0]; fstp dword ptr [eax + 0x6d4]; jmp 0x1056c378; fstp st(0); jmp 0x1056c360; fstp st(1); mov ecx, dword ptr [esi + 0x3bc]; fst dword ptr [ecx + 0x6d0]; mov edx, dword ptr [esi + 0x3bc]; fstp dword ptr [edx + 0x6d4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1056c378",
+          "bytesHex": "d9e88b54242451d91c248b4c24246a0083ec0c8bc489088b4c243c8950048948088bcee854cbd9ff5e83c40cc218008b96bc030000d992d00600008b86bc030000d998d40600005e83c40cc21800",
+          "disasm": "fld1 ; mov edx, dword ptr [esp + 0x24]; push ecx; fstp dword ptr [esp]; mov ecx, dword ptr [esp + 0x24]; push 0; sub esp, 0xc; mov eax, esp; mov dword ptr [eax], ecx; mov ecx, dword ptr [esp + 0x3c]; mov dword ptr [eax + 4], edx; mov dword ptr [eax + 8], ecx; mov ecx, esi; call 0x10308ef4; pop esi; add esp, 0xc; ret 0x18; mov edx, dword ptr [esi + 0x3bc]; fst dword ptr [edx + 0x6d0]; mov eax, dword ptr [esi + 0x3bc]; fstp dword ptr [eax + 0x6d4]; pop esi; add esp, 0xc; ret 0x18"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d404f",
+          "bytesHex": "a1fcdbd811d9ee833800744583bed814000000743cd896d0060000dfe0f6c4447b2fd986d0060000d8642424d95c2414d9442414d996d0060000d8d9dfe0f6c4417a0ed996d4060000d99ed0060000eb02ddd86a008bcee812f8d3ffd88eb40600006a018bced886d4060000",
+          "disasm": "mov eax, dword ptr [0x11d8dbfc]; fldz ; cmp dword ptr [eax], 0; je 0x105d40a0; cmp dword ptr [esi + 0x14d8], 0; je 0x105d40a0; fcom dword ptr [esi + 0x6d0]; fnstsw ax; test ah, 0x44; jnp 0x105d40a0; fld dword ptr [esi + 0x6d0]; fsub dword ptr [esp + 0x24]; fstp dword ptr [esp + 0x14]; fld dword ptr [esp + 0x14]; fst dword ptr [esi + 0x6d0]; fcomp st(1); fnstsw ax; test ah, 0x41; jp 0x105d40a0; fst dword ptr [esi + 0x6d4]; fstp dword ptr [esi + 0x6d0]; jmp 0x105d40a2; fstp st(0); push 0; mov ecx, esi; call 0x103138bd; fmul dword ptr [esi + 0x6b4]; push 1; mov ecx, esi; fadd dword ptr [esi + 0x6d4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d40bb",
+          "bytesHex": "d99e50150000e8f7f7d3ffd88eb40600006a028bced886d4060000d99e54150000e8dcf7d3fff686dc06000002d88eb4060000d886d4060000d99e58150000",
+          "disasm": "fstp dword ptr [esi + 0x1550]; call 0x103138bd; fmul dword ptr [esi + 0x6b4]; push 2; mov ecx, esi; fadd dword ptr [esi + 0x6d4]; fstp dword ptr [esi + 0x1554]; call 0x103138bd; test byte ptr [esi + 0x6dc], 2; fmul dword ptr [esi + 0x6b4]; fadd dword ptr [esi + 0x6d4]; fstp dword ptr [esi + 0x1558]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f050",
+          "bytesHex": "83ec545355568b74246485f6578be90f84360500008b8e0402000085c90f84280500008b81d814000085c00f841a050000f6801c040000010f850d05000080b835040000010f85000500008b45548b50388b028b503c3b8abc0300000f84ac0400008b7c246c8b5c24708b54247483ec0c8bc4",
+          "disasm": "sub esp, 0x54; push ebx; push ebp; push esi; mov esi, dword ptr [esp + 0x64]; test esi, esi; push edi; mov ebp, ecx; je 0x1048f59b; mov ecx, dword ptr [esi + 0x204]; test ecx, ecx; je 0x1048f59b; mov eax, dword ptr [ecx + 0x14d8]; test eax, eax; je 0x1048f59b; test byte ptr [eax + 0x41c], 1; jne 0x1048f59b; cmp byte ptr [eax + 0x435], 1; jne 0x1048f59b; mov eax, dword ptr [ebp + 0x54]; mov edx, dword ptr [eax + 0x38]; mov eax, dword ptr [edx]; mov edx, dword ptr [eax + 0x3c]; cmp ecx, dword ptr [edx + 0x3bc]; je 0x1048f55e; mov edi, dword ptr [esp + 0x6c]; mov ebx, dword ptr [esp + 0x70]; mov edx, dword ptr [esp + 0x74]; sub esp, 0xc; mov eax, esp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f0c3",
+          "bytesHex": "8938518958048bcd895008e8735fe8ff8b8e040200006affe8dd47e8ffd95c24688b86040200008b88d8140000ff15f8dbd811817828f50100008b86040200000f85cb0000008b90d81400008d88bc0100005181c2f403000052e88049e8ffdd5c24188b8e040200008b91d81400008d4424745081c2f403000052e85f49e8ff",
+          "disasm": "mov dword ptr [eax], edi; push ecx; mov dword ptr [eax + 4], ebx; mov ecx, ebp; mov dword ptr [eax + 8], edx; call 0x10315046; mov ecx, dword ptr [esi + 0x204]; push -1; call 0x103138bd; fstp dword ptr [esp + 0x68]; mov eax, dword ptr [esi + 0x204]; mov ecx, dword ptr [eax + 0x14d8]; call dword ptr [0x11d8dbf8]; cmp dword ptr [eax + 0x28], 0x1f5; mov eax, dword ptr [esi + 0x204]; jne 0x1048f1d4; mov edx, dword ptr [eax + 0x14d8]; lea ecx, [eax + 0x1bc]; push ecx; add edx, 0x3f4; push edx; call 0x10313aa2; fstp qword ptr [esp + 0x18]; mov ecx, dword ptr [esi + 0x204]; mov edx, dword ptr [ecx + 0x14d8]; lea eax, [esp + 0x74]; push eax; add edx, 0x3f4; push edx; call 0x10313aa2"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f143",
+          "bytesHex": "dc6c24208b860402000083c410d95c2478d905fc228810d998d00600008b8e0402000083b97807000001d944247875298bf1d8b6d0060000b801000000d986b4060000d84c2468dec1d99e541500005f5e5d5b83c454c214008bd183ba78070000028bf2d8b6d0060000d986b4060000d84c2468dec1",
+          "disasm": "fsubr qword ptr [esp + 0x20]; mov eax, dword ptr [esi + 0x204]; add esp, 0x10; fstp dword ptr [esp + 0x78]; fld dword ptr [0x108822fc]; fstp dword ptr [eax + 0x6d0]; mov ecx, dword ptr [esi + 0x204]; cmp dword ptr [ecx + 0x778], 1; fld dword ptr [esp + 0x78]; jne 0x1048f19c; mov esi, ecx; fdiv dword ptr [esi + 0x6d0]; mov eax, 1; fld dword ptr [esi + 0x6b4]; fmul dword ptr [esp + 0x68]; faddp st(1); fstp dword ptr [esi + 0x1554]; pop edi; pop esi; pop ebp; pop ebx; add esp, 0x54; ret 0x14; mov edx, ecx; cmp dword ptr [edx + 0x778], 2; mov esi, edx; fdiv dword ptr [esi + 0x6d0]; fld dword ptr [esi + 0x6b4]; fmul dword ptr [esp + 0x68]; faddp st(1)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f1b9",
+          "bytesHex": "0f85f9000000d99e58150000b8010000005f5e5d5b83c454c214008b88d8140000ff15f8dbd811817828f70100000f85e00000008b8e040200008b91d814000083baf0030000000f84950300008bc18b90d81400008d88bc0100008b82f00300005105bc01000050e87c48e8ffdd5c24188b96040200008b82d81400008d4c247451",
+          "disasm": "jne 0x1048f2b8; fstp dword ptr [esi + 0x1558]; mov eax, 1; pop edi; pop esi; pop ebp; pop ebx; add esp, 0x54; ret 0x14; mov ecx, dword ptr [eax + 0x14d8]; call dword ptr [0x11d8dbf8]; cmp dword ptr [eax + 0x28], 0x1f7; jne 0x1048f2cd; mov ecx, dword ptr [esi + 0x204]; mov edx, dword ptr [ecx + 0x14d8]; cmp dword ptr [edx + 0x3f0], 0; je 0x1048f59b; mov eax, ecx; mov edx, dword ptr [eax + 0x14d8]; lea ecx, [eax + 0x1bc]; mov eax, dword ptr [edx + 0x3f0]; push ecx; add eax, 0x1bc; push eax; call 0x10313aa2; fstp qword ptr [esp + 0x18]; mov edx, dword ptr [esi + 0x204]; mov eax, dword ptr [edx + 0x14d8]; lea ecx, [esp + 0x74]; push ecx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f23b",
+          "bytesHex": "8b88f003000081c1bc01000051e85548e8ffdc6c24208b960402000083c410d95c2478d905fc228810d99ad00600008b860402000083b87807000001d944247875078bf0e9f1feffff8bc883b978070000028bf1d8b6d0060000d986b4060000d84c2468dec17515d99e58150000b8010000005f5e5d5b",
+          "disasm": "mov ecx, dword ptr [eax + 0x3f0]; add ecx, 0x1bc; push ecx; call 0x10313aa2; fsubr qword ptr [esp + 0x20]; mov edx, dword ptr [esi + 0x204]; add esp, 0x10; fstp dword ptr [esp + 0x78]; fld dword ptr [0x108822fc]; fstp dword ptr [edx + 0x6d0]; mov eax, dword ptr [esi + 0x204]; cmp dword ptr [eax + 0x778], 1; fld dword ptr [esp + 0x78]; jne 0x1048f284; mov esi, eax; jmp 0x1048f175; mov ecx, eax; cmp dword ptr [ecx + 0x778], 2; mov esi, ecx; fdiv dword ptr [esi + 0x6d0]; fld dword ptr [esi + 0x6b4]; fmul dword ptr [esp + 0x68]; faddp st(1); jne 0x1048f2b8; fstp dword ptr [esi + 0x1558]; mov eax, 1; pop edi; pop esi; pop ebp; pop ebx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f2b2",
+          "bytesHex": "83c454c21400d99e50150000b8010000005f5e5d5b83c454c214008b860402000083b82c060000000f85bb0200008d54246c5205bc01000050e8b247e8ffd99c2480000000d984248000000083c408dc1588b78510dfe0dd0588de8910f6c4410f85a5000000d8d1dfe0f6c4410f8598000000",
+          "disasm": "add esp, 0x54; ret 0x14; fstp dword ptr [esi + 0x1550]; mov eax, 1; pop edi; pop esi; pop ebp; pop ebx; add esp, 0x54; ret 0x14; mov eax, dword ptr [esi + 0x204]; cmp dword ptr [eax + 0x62c], 0; jne 0x1048f59b; lea edx, [esp + 0x6c]; push edx; add eax, 0x1bc; push eax; call 0x10313aa2; fstp dword ptr [esp + 0x80]; fld dword ptr [esp + 0x80]; add esp, 8; fcom qword ptr [0x1085b788]; fnstsw ax; fld qword ptr [0x1089de88]; test ah, 0x41; jne 0x1048f3bd; fcom st(1); fnstsw ax; test ah, 0x41; jne 0x1048f3bd"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f325",
+          "bytesHex": "8b8604020000ddd9ddd8d9eed998d00600008b8e0402000083b9780700000175148bc1d980b4060000d84c2468d99854150000eb258bd183ba78070000028bc2d980b4060000d84c24687508d99858150000eb06d998501500008b4c247483ec0c8bc4893889580489480883ec0c8bc4",
+          "disasm": "mov eax, dword ptr [esi + 0x204]; fstp st(1); fstp st(0); fldz ; fstp dword ptr [eax + 0x6d0]; mov ecx, dword ptr [esi + 0x204]; cmp dword ptr [ecx + 0x778], 1; jne 0x1048f35a; mov eax, ecx; fld dword ptr [eax + 0x6b4]; fmul dword ptr [esp + 0x68]; fstp dword ptr [eax + 0x1554]; jmp 0x1048f37f; mov edx, ecx; cmp dword ptr [edx + 0x778], 2; mov eax, edx; fld dword ptr [eax + 0x6b4]; fmul dword ptr [esp + 0x68]; jne 0x1048f379; fstp dword ptr [eax + 0x1558]; jmp 0x1048f37f; fstp dword ptr [eax + 0x1550]; mov ecx, dword ptr [esp + 0x74]; sub esp, 0xc; mov eax, esp; mov dword ptr [eax], edi; mov dword ptr [eax + 4], ebx; mov dword ptr [eax + 8], ecx; sub esp, 0xc; mov eax, esp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f395",
+          "bytesHex": "89388958048948088b86040200008b88d8140000e8495ce7ffb8010000005f5e5d5b83c454c21400ded9dfe0f6c4410f8ad10100008b4d54d9e88b51388b028b483c8ba9e40000006a00518d4c243cd91c24e8ea54e7ff8b4424748b9604020000",
+          "disasm": "mov dword ptr [eax], edi; mov dword ptr [eax + 4], ebx; mov dword ptr [eax + 8], ecx; mov eax, dword ptr [esi + 0x204]; mov ecx, dword ptr [eax + 0x14d8]; call 0x10304ff7; mov eax, 1; pop edi; pop esi; pop ebp; pop ebx; add esp, 0x54; ret 0x14; fcompp ; fnstsw ax; test ah, 0x41; jp 0x1048f59b; mov ecx, dword ptr [ebp + 0x54]; fld1 ; mov edx, dword ptr [ecx + 0x38]; mov eax, dword ptr [edx]; mov ecx, dword ptr [eax + 0x3c]; mov ebp, dword ptr [ecx + 0xe4]; push 0; push ecx; lea ecx, [esp + 0x3c]; fstp dword ptr [esp]; call 0x103048d6; mov eax, dword ptr [esp + 0x74]; mov edx, dword ptr [esi + 0x204]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f3f6",
+          "bytesHex": "8944241889442424897c2410895c2414897c241c895c2420d982f4020000dc05a8f98910c744246800000000d9442474d9c0dec2d9c9d95c2418dc2578de8910d95c2424eb068d642400ddd88bbe040200008d442428508bcfe85faee7ff8b188b55008b92e400000083ec0c8bcc8919",
+          "disasm": "mov dword ptr [esp + 0x18], eax; mov dword ptr [esp + 0x24], eax; mov dword ptr [esp + 0x10], edi; mov dword ptr [esp + 0x14], ebx; mov dword ptr [esp + 0x1c], edi; mov dword ptr [esp + 0x20], ebx; fld dword ptr [edx + 0x2f4]; fadd qword ptr [0x1089f9a8]; mov dword ptr [esp + 0x68], 0; fld dword ptr [esp + 0x74]; fld st(0); faddp st(2); fxch st(1); fstp dword ptr [esp + 0x18]; fsub qword ptr [0x1089de78]; fstp dword ptr [esp + 0x24]; jmp 0x1048f442; lea esp, [esp]; fstp st(0); mov edi, dword ptr [esi + 0x204]; lea eax, [esp + 0x28]; push eax; mov ecx, edi; call 0x1030a2b3; mov ebx, dword ptr [eax]; mov edx, dword ptr [ebp]; mov edx, dword ptr [edx + 0xe4]; sub esp, 0xc; mov ecx, esp; mov dword ptr [ecx], ebx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f466",
+          "bytesHex": "8b58048b400889590489410868860000008d4c2420518d44243050578d4c2450518bcdffd2d9eed9442444dde1dfe0ddd9f6c4447a2ed94424188b442468dd05f0d2891083c00183f81edcc1d9c989442468d95c2418",
+          "disasm": "mov ebx, dword ptr [eax + 4]; mov eax, dword ptr [eax + 8]; mov dword ptr [ecx + 4], ebx; mov dword ptr [ecx + 8], eax; push 0x86; lea ecx, [esp + 0x20]; push ecx; lea eax, [esp + 0x30]; push eax; push edi; lea ecx, [esp + 0x50]; push ecx; mov ecx, ebp; call edx; fldz ; fld dword ptr [esp + 0x44]; fucom st(1); fnstsw ax; fstp st(1); test ah, 0x44; jp 0x1048f4ca; fld dword ptr [esp + 0x18]; mov eax, dword ptr [esp + 0x68]; fld qword ptr [0x1089d2f0]; add eax, 1; cmp eax, 0x1e; fadd st(1), st(0); fxch st(1); mov dword ptr [esp + 0x68], eax; fstp dword ptr [esp + 0x18]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f4bc",
+          "bytesHex": "d86c2424d95c24240f8c76ffffff837c24681e751a8b44246c8b4c24708b5424748944243c894c244089542444eb2fd9442458dc0d88148910d95c2468d9442468dc1578148910dfe0f6c4057a0edc2d68148910dec1d95c2444eb04ddd9ddd88b4c243c8b55008b92a80000006a00",
+          "disasm": "fsubr dword ptr [esp + 0x24]; fstp dword ptr [esp + 0x24]; jl 0x1048f440; cmp dword ptr [esp + 0x68], 0x1e; jne 0x1048f4eb; mov eax, dword ptr [esp + 0x6c]; mov ecx, dword ptr [esp + 0x70]; mov edx, dword ptr [esp + 0x74]; mov dword ptr [esp + 0x3c], eax; mov dword ptr [esp + 0x40], ecx; mov dword ptr [esp + 0x44], edx; jmp 0x1048f51a; fld dword ptr [esp + 0x58]; fmul qword ptr [0x10891488]; fstp dword ptr [esp + 0x68]; fld dword ptr [esp + 0x68]; fcom qword ptr [0x10891478]; fnstsw ax; test ah, 5; jp 0x1048f518; fsubr qword ptr [0x10891468]; faddp st(1); fstp dword ptr [esp + 0x44]; jmp 0x1048f51c; fstp st(1); fstp st(0); mov ecx, dword ptr [esp + 0x3c]; mov edx, dword ptr [ebp]; mov edx, dword ptr [edx + 0xa8]; push 0"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f52b",
+          "bytesHex": "6a006a0083ec0c8bc489088b4c24588948048b4c245c8948088b8604020000508bcdffd2b8010000005f5e5d5b83c454c214008b54246c6a006a006a0083ec0c8bc489108b9424880000008950048b94248c000000",
+          "disasm": "push 0; push 0; sub esp, 0xc; mov eax, esp; mov dword ptr [eax], ecx; mov ecx, dword ptr [esp + 0x58]; mov dword ptr [eax + 4], ecx; mov ecx, dword ptr [esp + 0x5c]; mov dword ptr [eax + 8], ecx; mov eax, dword ptr [esi + 0x204]; push eax; mov ecx, ebp; call edx; mov eax, 1; pop edi; pop esi; pop ebp; pop ebx; add esp, 0x54; ret 0x14; mov edx, dword ptr [esp + 0x6c]; push 0; push 0; push 0; sub esp, 0xc; mov eax, esp; mov dword ptr [eax], edx; mov edx, dword ptr [esp + 0x88]; mov dword ptr [eax + 4], edx; mov edx, dword ptr [esp + 0x8c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f580",
+          "bytesHex": "518bcd895008e87d11e8ff8b86040200008b4c24788988cc0100005f5e5db8010000005b83c454c21400",
+          "disasm": "push ecx; mov ecx, ebp; mov dword ptr [eax + 8], edx; call 0x10310708; mov eax, dword ptr [esi + 0x204]; mov ecx, dword ptr [esp + 0x78]; mov dword ptr [eax + 0x1cc], ecx; pop edi; pop esi; pop ebp; mov eax, 1; pop ebx; add esp, 0x54; ret 0x14"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1af0",
+          "bytesHex": "83ec585355568bf183bed814000000570f84be040000e8eba3d3ff8b86d8140000f6801c040000010f85a604000083a6dc060000fed986c401000083a01c040000fbd99c24800000008b86e40000008b48748b51548b4a388b118b4a3c3bb1bc0300000f843c0400008b40748b48548b15e0dad811d9028b5138dc0d704b8510",
+          "disasm": "sub esp, 0x58; push ebx; push ebp; push esi; mov esi, ecx; cmp dword ptr [esi + 0x14d8], 0; push edi; je 0x105d1fc4; call 0x1030bef6; mov eax, dword ptr [esi + 0x14d8]; test byte ptr [eax + 0x41c], 1; jne 0x105d1fc4; and dword ptr [esi + 0x6dc], 0xfffffffe; fld dword ptr [esi + 0x1c4]; and dword ptr [eax + 0x41c], 0xfffffffb; fstp dword ptr [esp + 0x80]; mov eax, dword ptr [esi + 0xe4]; mov ecx, dword ptr [eax + 0x74]; mov edx, dword ptr [ecx + 0x54]; mov ecx, dword ptr [edx + 0x38]; mov edx, dword ptr [ecx]; mov ecx, dword ptr [edx + 0x3c]; cmp esi, dword ptr [ecx + 0x3bc]; je 0x105d1f95; mov eax, dword ptr [eax + 0x74]; mov ecx, dword ptr [eax + 0x54]; mov edx, dword ptr [0x11d8dae0]; fld dword ptr [edx]; mov edx, dword ptr [ecx + 0x38]; fmul qword ptr [0x10854b70]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1b70",
+          "bytesHex": "8b028b403c8b88bc010000dc0d202e88108b90c001000005bc0100008b4008d95c2410894c2414d94424148b8ebc010000d864246c895424188b96c00100008944241c8b86c4010000d95c242cd9442418894c2420d86424708d4c242c8954242489442428d95c2430d9442474dce0d95c2434ff15dcdad811d9442410ded9",
+          "disasm": "mov eax, dword ptr [edx]; mov eax, dword ptr [eax + 0x3c]; mov ecx, dword ptr [eax + 0x1bc]; fmul qword ptr [0x10882e20]; mov edx, dword ptr [eax + 0x1c0]; add eax, 0x1bc; mov eax, dword ptr [eax + 8]; fstp dword ptr [esp + 0x10]; mov dword ptr [esp + 0x14], ecx; fld dword ptr [esp + 0x14]; mov ecx, dword ptr [esi + 0x1bc]; fsub dword ptr [esp + 0x6c]; mov dword ptr [esp + 0x18], edx; mov edx, dword ptr [esi + 0x1c0]; mov dword ptr [esp + 0x1c], eax; mov eax, dword ptr [esi + 0x1c4]; fstp dword ptr [esp + 0x2c]; fld dword ptr [esp + 0x18]; mov dword ptr [esp + 0x20], ecx; fsub dword ptr [esp + 0x70]; lea ecx, [esp + 0x2c]; mov dword ptr [esp + 0x24], edx; mov dword ptr [esp + 0x28], eax; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x74]; fsubr st(0), st(0); fstp dword ptr [esp + 0x34]; call dword ptr [0x11d8dadc]; fld dword ptr [esp + 0x10]; fcompp "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1bef",
+          "bytesHex": "dfe0f6c4057a3dd94424148d4c242cd8642420d95c242cd9442418d8642424d95c2430d9442474dce0d95c2434ff15dcdad811d9442410ded9dfe0f6c4050f8b91030000d94424148d4c242cd8642420d95c242cd9442418d8642424d95c2430d9442474dce0d95c2434ff15dcdad811",
+          "disasm": "fnstsw ax; test ah, 5; jp 0x105d1c33; fld dword ptr [esp + 0x14]; lea ecx, [esp + 0x2c]; fsub dword ptr [esp + 0x20]; fstp dword ptr [esp + 0x2c]; fld dword ptr [esp + 0x18]; fsub dword ptr [esp + 0x24]; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x74]; fsubr st(0), st(0); fstp dword ptr [esp + 0x34]; call dword ptr [0x11d8dadc]; fld dword ptr [esp + 0x10]; fcompp ; fnstsw ax; test ah, 5; jnp 0x105d1fc4; fld dword ptr [esp + 0x14]; lea ecx, [esp + 0x2c]; fsub dword ptr [esp + 0x20]; fstp dword ptr [esp + 0x2c]; fld dword ptr [esp + 0x18]; fsub dword ptr [esp + 0x24]; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x74]; fsubr st(0), st(0); fstp dword ptr [esp + 0x34]; call dword ptr [0x11d8dadc]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1c5f",
+          "bytesHex": "d9442410ded9dfe0f6c4050f8af20000008b8ee4000000d9e88b51748b42548b48388b118b423c8bb8e40000006a00518d4c2440d91c24e83b2cd3ff8b6c24788b44247c8b8c2480000000896c241489442418894c241c896c242c89442430894c243433dbeb0a8da42400000000",
+          "disasm": "fld dword ptr [esp + 0x10]; fcompp ; fnstsw ax; test ah, 5; jp 0x105d1d62; mov ecx, dword ptr [esi + 0xe4]; fld1 ; mov edx, dword ptr [ecx + 0x74]; mov eax, dword ptr [edx + 0x54]; mov ecx, dword ptr [eax + 0x38]; mov edx, dword ptr [ecx]; mov eax, dword ptr [edx + 0x3c]; mov edi, dword ptr [eax + 0xe4]; push 0; push ecx; lea ecx, [esp + 0x40]; fstp dword ptr [esp]; call 0x103048d6; mov ebp, dword ptr [esp + 0x78]; mov eax, dword ptr [esp + 0x7c]; mov ecx, dword ptr [esp + 0x80]; mov dword ptr [esp + 0x14], ebp; mov dword ptr [esp + 0x18], eax; mov dword ptr [esp + 0x1c], ecx; mov dword ptr [esp + 0x2c], ebp; mov dword ptr [esp + 0x30], eax; mov dword ptr [esp + 0x34], ecx; xor ebx, ebx; jmp 0x105d1cd0; lea esp, [esp]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1ccd",
+          "bytesHex": "8d4900dd05f0d2891083ec0cd94424288bc4d8c16886000000d95c242cd86c2444d95c24448b17d986f00200008b92e4000000d95c24308b4c2430d986f00200008908d95c24348b4c2434d986f4020000894804d95c24388b4c24388948088d442424508d4c244051568d442454",
+          "disasm": "lea ecx, [ecx]; fld qword ptr [0x1089d2f0]; sub esp, 0xc; fld dword ptr [esp + 0x28]; mov eax, esp; fadd st(1); push 0x86; fstp dword ptr [esp + 0x2c]; fsubr dword ptr [esp + 0x44]; fstp dword ptr [esp + 0x44]; mov edx, dword ptr [edi]; fld dword ptr [esi + 0x2f0]; mov edx, dword ptr [edx + 0xe4]; fstp dword ptr [esp + 0x30]; mov ecx, dword ptr [esp + 0x30]; fld dword ptr [esi + 0x2f0]; mov dword ptr [eax], ecx; fstp dword ptr [esp + 0x34]; mov ecx, dword ptr [esp + 0x34]; fld dword ptr [esi + 0x2f4]; mov dword ptr [eax + 4], ecx; fstp dword ptr [esp + 0x38]; mov ecx, dword ptr [esp + 0x38]; mov dword ptr [eax + 8], ecx; lea eax, [esp + 0x24]; push eax; lea ecx, [esp + 0x40]; push ecx; push esi; lea eax, [esp + 0x54]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1d3b",
+          "bytesHex": "508bcfffd2d9eed85c2448dfe0f6c4440f8a3801000083c30183fb1e0f8c73ffffffe927010000d94424208d4c242cd8642478d95c242cd9442424d864247cd95c2430d9442474d8a42480000000d95c2434ff15dcdad811dc1d88de8910dfe0f6c4410f852d0100008b86e4000000d9e88b4874",
+          "disasm": "push eax; mov ecx, edi; call edx; fldz ; fcomp dword ptr [esp + 0x48]; fnstsw ax; test ah, 0x44; jp 0x105d1e89; add ebx, 1; cmp ebx, 0x1e; jl 0x105d1cd0; jmp 0x105d1e89; fld dword ptr [esp + 0x20]; lea ecx, [esp + 0x2c]; fsub dword ptr [esp + 0x78]; fstp dword ptr [esp + 0x2c]; fld dword ptr [esp + 0x24]; fsub dword ptr [esp + 0x7c]; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x74]; fsub dword ptr [esp + 0x80]; fstp dword ptr [esp + 0x34]; call dword ptr [0x11d8dadc]; fcomp qword ptr [0x1089de88]; fnstsw ax; test ah, 0x41; jne 0x105d1ed1; mov eax, dword ptr [esi + 0xe4]; fld1 ; mov ecx, dword ptr [eax + 0x74]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1daf",
+          "bytesHex": "8b51548b42388b088b513c8bbae40000006a00518d4c2440d91c24e8072bd3ff8b6c24788b44247c8b8c2480000000896c242089442424894c2428896c241489442418894c241c33dbeb068d9b00000000dd05f0d2891083ec0cd94424348bc4d8c16886000000d95c2438d86c242c",
+          "disasm": "mov edx, dword ptr [ecx + 0x54]; mov eax, dword ptr [edx + 0x38]; mov ecx, dword ptr [eax]; mov edx, dword ptr [ecx + 0x3c]; mov edi, dword ptr [edx + 0xe4]; push 0; push ecx; lea ecx, [esp + 0x40]; fstp dword ptr [esp]; call 0x103048d6; mov ebp, dword ptr [esp + 0x78]; mov eax, dword ptr [esp + 0x7c]; mov ecx, dword ptr [esp + 0x80]; mov dword ptr [esp + 0x20], ebp; mov dword ptr [esp + 0x24], eax; mov dword ptr [esp + 0x28], ecx; mov dword ptr [esp + 0x14], ebp; mov dword ptr [esp + 0x18], eax; mov dword ptr [esp + 0x1c], ecx; xor ebx, ebx; jmp 0x105d1e00; lea ebx, [ebx]; fld qword ptr [0x1089d2f0]; sub esp, 0xc; fld dword ptr [esp + 0x34]; mov eax, esp; fadd st(1); push 0x86; fstp dword ptr [esp + 0x38]; fsubr dword ptr [esp + 0x2c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1e1e",
+          "bytesHex": "d95c242c8b17d986f00200008b92e4000000d95c243c8b4c243cd986f00200008908d95c24408b4c2440d986f4020000894804d95c24448b4c24448948088d442430508d4c242851568d442454508bcfffd2d9eed85c2448dfe0f6c4447a0c83c301",
+          "disasm": "fstp dword ptr [esp + 0x2c]; mov edx, dword ptr [edi]; fld dword ptr [esi + 0x2f0]; mov edx, dword ptr [edx + 0xe4]; fstp dword ptr [esp + 0x3c]; mov ecx, dword ptr [esp + 0x3c]; fld dword ptr [esi + 0x2f0]; mov dword ptr [eax], ecx; fstp dword ptr [esp + 0x40]; mov ecx, dword ptr [esp + 0x40]; fld dword ptr [esi + 0x2f4]; mov dword ptr [eax + 4], ecx; fstp dword ptr [esp + 0x44]; mov ecx, dword ptr [esp + 0x44]; mov dword ptr [eax + 8], ecx; lea eax, [esp + 0x30]; push eax; lea ecx, [esp + 0x28]; push ecx; push esi; lea eax, [esp + 0x54]; push eax; mov ecx, edi; call edx; fldz ; fcomp dword ptr [esp + 0x48]; fnstsw ax; test ah, 0x44; jp 0x105d1e89; add ebx, 1"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1e80",
+          "bytesHex": "83fb1e0f8c77ffffff83fb1e75178b8c24800000008b44247c896c2440894c2448894424448b4c24408b178b92a80000006a006a006a0083ec0c8bc489088b4c245c8948048b4c2460894808568bcfffd26aff8bcee8e319d4ffd95c2410d944246c",
+          "disasm": "cmp ebx, 0x1e; jl 0x105d1e00; cmp ebx, 0x1e; jne 0x105d1ea5; mov ecx, dword ptr [esp + 0x80]; mov eax, dword ptr [esp + 0x7c]; mov dword ptr [esp + 0x40], ebp; mov dword ptr [esp + 0x48], ecx; mov dword ptr [esp + 0x44], eax; mov ecx, dword ptr [esp + 0x40]; mov edx, dword ptr [edi]; mov edx, dword ptr [edx + 0xa8]; push 0; push 0; push 0; sub esp, 0xc; mov eax, esp; mov dword ptr [eax], ecx; mov ecx, dword ptr [esp + 0x5c]; mov dword ptr [eax + 4], ecx; mov ecx, dword ptr [esp + 0x60]; mov dword ptr [eax + 8], ecx; push esi; mov ecx, edi; call edx; push -1; mov ecx, esi; call 0x103138bd; fstp dword ptr [esp + 0x10]; fld dword ptr [esp + 0x6c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1ee2",
+          "bytesHex": "8d4c242cd9c0d8a6bc010000d95c242cd9442470d9c0d8a6c0010000d95c2430d9442474d9c0d8a6c4010000d95c2434d9442478deebd9cad95c2420d864247cd95c2424d8a42480000000d95c2428ff15dcdad8118d4c2420dd5c2478ff15dcdad811dc6c24788b867807000083f802d95c2478d905fc228810d99ed0060000",
+          "disasm": "lea ecx, [esp + 0x2c]; fld st(0); fsub dword ptr [esi + 0x1bc]; fstp dword ptr [esp + 0x2c]; fld dword ptr [esp + 0x70]; fld st(0); fsub dword ptr [esi + 0x1c0]; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x74]; fld st(0); fsub dword ptr [esi + 0x1c4]; fstp dword ptr [esp + 0x34]; fld dword ptr [esp + 0x78]; fsubp st(3); fxch st(2); fstp dword ptr [esp + 0x20]; fsub dword ptr [esp + 0x7c]; fstp dword ptr [esp + 0x24]; fsub dword ptr [esp + 0x80]; fstp dword ptr [esp + 0x28]; call dword ptr [0x11d8dadc]; lea ecx, [esp + 0x20]; fstp qword ptr [esp + 0x78]; call dword ptr [0x11d8dadc]; fsubr qword ptr [esp + 0x78]; mov eax, dword ptr [esi + 0x778]; cmp eax, 2; fstp dword ptr [esp + 0x78]; fld dword ptr [0x108822fc]; fstp dword ptr [esi + 0x6d0]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1f62",
+          "bytesHex": "d986b4060000d84c2410d9442478dc35283b8510dec17508d99e58150000eb1383f8017508d99e54150000eb06d99e50150000d9e88b54247051d91c248b4c24706a0083ec0c8bc489088b8c24880000008950048948088b8ed8140000e8306fd3ff5f5e5d",
+          "disasm": "fld dword ptr [esi + 0x6b4]; fmul dword ptr [esp + 0x10]; fld dword ptr [esp + 0x78]; fdiv qword ptr [0x10853b28]; faddp st(1); jne 0x105d1f82; fstp dword ptr [esi + 0x1558]; jmp 0x105d1f95; cmp eax, 1; jne 0x105d1f8f; fstp dword ptr [esi + 0x1554]; jmp 0x105d1f95; fstp dword ptr [esi + 0x1550]; fld1 ; mov edx, dword ptr [esp + 0x70]; push ecx; fstp dword ptr [esp]; mov ecx, dword ptr [esp + 0x70]; push 0; sub esp, 0xc; mov eax, esp; mov dword ptr [eax], ecx; mov ecx, dword ptr [esp + 0x88]; mov dword ptr [eax + 4], edx; mov dword ptr [eax + 8], ecx; mov ecx, dword ptr [esi + 0x14d8]; call 0x10308ef4; pop edi; pop esi; pop ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105d1fc7",
+          "bytesHex": "5b83c458c21800",
+          "disasm": "pop ebx; add esp, 0x58; ret 0x18"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x104245f0",
+          "bytesHex": "83ec3056578d44241c508d4c241c518d54241c528d44241c508d4c241c518b4c24548d54241c528b5424548d442454508b424868cc7488105150e8b6eeedffdb4424308b3d38f5b11083c42885ffd95c242cdb44240c",
+          "disasm": "sub esp, 0x30; push esi; push edi; lea eax, [esp + 0x1c]; push eax; lea ecx, [esp + 0x1c]; push ecx; lea edx, [esp + 0x1c]; push edx; lea eax, [esp + 0x1c]; push eax; lea ecx, [esp + 0x1c]; push ecx; mov ecx, dword ptr [esp + 0x54]; lea edx, [esp + 0x1c]; push edx; mov edx, dword ptr [esp + 0x54]; lea eax, [esp + 0x54]; push eax; mov eax, dword ptr [edx + 0x48]; push 0x108874cc; push ecx; push eax; call 0x103034e5; fild dword ptr [esp + 0x30]; mov edi, dword ptr [0x10b1f538]; add esp, 0x28; test edi, edi; fstp dword ptr [esp + 0x2c]; fild dword ptr [esp + 0xc]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10424646",
+          "bytesHex": "d95c2430db442410d95c2434db442414d95c2420db442418d95c2424db44241cd95c2428744a8d4c243c8db794010000518bcee8d089eeff85c074348d54243c528bcee8c089eeff83380175238d44243c508bcee8af89eeff8378040074118d4c243c",
+          "disasm": "fstp dword ptr [esp + 0x30]; fild dword ptr [esp + 0x10]; fstp dword ptr [esp + 0x34]; fild dword ptr [esp + 0x14]; fstp dword ptr [esp + 0x20]; fild dword ptr [esp + 0x18]; fstp dword ptr [esp + 0x24]; fild dword ptr [esp + 0x1c]; fstp dword ptr [esp + 0x28]; je 0x104246b6; lea ecx, [esp + 0x3c]; lea esi, [edi + 0x194]; push ecx; mov ecx, esi; call 0x1030d04e; test eax, eax; je 0x104246b6; lea edx, [esp + 0x3c]; push edx; mov ecx, esi; call 0x1030d04e; cmp dword ptr [eax], 1; jne 0x104246b6; lea eax, [esp + 0x3c]; push eax; mov ecx, esi; call 0x1030d04e; cmp dword ptr [eax + 4], 0; je 0x104246b6; lea ecx, [esp + 0x3c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x104246a9",
+          "bytesHex": "518bcee89d89eeff8b4004eb0233c08b4f548b7c24208b3183ec0c8bd4893a8b7c2430897a048b7c2434897a088b7c243883ec0c8bd4893a8b7c2448897a048b7c244c897a088b96f000000050ffd25f32c05e",
+          "disasm": "push ecx; mov ecx, esi; call 0x1030d04e; mov eax, dword ptr [eax + 4]; jmp 0x104246b8; xor eax, eax; mov ecx, dword ptr [edi + 0x54]; mov edi, dword ptr [esp + 0x20]; mov esi, dword ptr [ecx]; sub esp, 0xc; mov edx, esp; mov dword ptr [edx], edi; mov edi, dword ptr [esp + 0x30]; mov dword ptr [edx + 4], edi; mov edi, dword ptr [esp + 0x34]; mov dword ptr [edx + 8], edi; mov edi, dword ptr [esp + 0x38]; sub esp, 0xc; mov edx, esp; mov dword ptr [edx], edi; mov edi, dword ptr [esp + 0x48]; mov dword ptr [edx + 4], edi; mov edi, dword ptr [esp + 0x4c]; mov dword ptr [edx + 8], edi; mov edx, dword ptr [esi + 0xf0]; push eax; call edx; pop edi; xor al, al; pop esi"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x104246fc",
+          "bytesHex": "83c430c3",
+          "disasm": "add esp, 0x30; ret "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10424b60",
+          "bytesHex": "83ec1c56578d442414508d4c2414518d542414528b5424388d442414508b4424388d4c2438518b484868843d88105251e850e9edffdb4424288b3d38f5b11083c42085ffd95c2418db44240cd95c241cdb442410d95c2420744a",
+          "disasm": "sub esp, 0x1c; push esi; push edi; lea eax, [esp + 0x14]; push eax; lea ecx, [esp + 0x14]; push ecx; lea edx, [esp + 0x14]; push edx; mov edx, dword ptr [esp + 0x38]; lea eax, [esp + 0x14]; push eax; mov eax, dword ptr [esp + 0x38]; lea ecx, [esp + 0x38]; push ecx; mov ecx, dword ptr [eax + 0x48]; push 0x10883d84; push edx; push ecx; call 0x103034e5; fild dword ptr [esp + 0x28]; mov edi, dword ptr [0x10b1f538]; add esp, 0x20; test edi, edi; fstp dword ptr [esp + 0x18]; fild dword ptr [esp + 0xc]; fstp dword ptr [esp + 0x1c]; fild dword ptr [esp + 0x10]; fstp dword ptr [esp + 0x20]; je 0x10424c04"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10424bba",
+          "bytesHex": "8d5424288db794010000528bcee88284eeff85c074348d442428508bcee87284eeff83380175238d4c2428518bcee86184eeff8378040074118d542428528bcee84f84eeff8b4004eb0233c08b5424148b4f548b7c24188b31",
+          "disasm": "lea edx, [esp + 0x28]; lea esi, [edi + 0x194]; push edx; mov ecx, esi; call 0x1030d04e; test eax, eax; je 0x10424c04; lea eax, [esp + 0x28]; push eax; mov ecx, esi; call 0x1030d04e; cmp dword ptr [eax], 1; jne 0x10424c04; lea ecx, [esp + 0x28]; push ecx; mov ecx, esi; call 0x1030d04e; cmp dword ptr [eax + 4], 0; je 0x10424c04; lea edx, [esp + 0x28]; push edx; mov ecx, esi; call 0x1030d04e; mov eax, dword ptr [eax + 4]; jmp 0x10424c06; xor eax, eax; mov edx, dword ptr [esp + 0x14]; mov ecx, dword ptr [edi + 0x54]; mov edi, dword ptr [esp + 0x18]; mov esi, dword ptr [ecx]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10424c13",
+          "bytesHex": "5283ec0c8bd4893a8b7c242c897a048b7c2430508b8600010000897a08ffd05f32c05e83c41cc3",
+          "disasm": "push edx; sub esp, 0xc; mov edx, esp; mov dword ptr [edx], edi; mov edi, dword ptr [esp + 0x2c]; mov dword ptr [edx + 4], edi; mov edi, dword ptr [esp + 0x30]; push eax; mov eax, dword ptr [esi + 0x100]; mov dword ptr [edx + 8], edi; call eax; pop edi; xor al, al; pop esi; add esp, 0x1c; ret "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1061eaf0",
+          "bytesHex": "568bf18b8ed814000085c9742868f844c310ff1550d7d81185c074198b86d8140000f680900a000001740ad986581500005ec20400f686e406000001741ad986f00600005edcc0dc35283b8510d95c2404d9442404c20400578b7c240c83ffff75068bbe780700008b86d8140000",
+          "disasm": "push esi; mov esi, ecx; mov ecx, dword ptr [esi + 0x14d8]; test ecx, ecx; je 0x1061eb25; push 0x10c344f8; call dword ptr [0x11d8d750]; test eax, eax; je 0x1061eb25; mov eax, dword ptr [esi + 0x14d8]; test byte ptr [eax + 0xa90], 1; je 0x1061eb25; fld dword ptr [esi + 0x1558]; pop esi; ret 4; test byte ptr [esi + 0x6e4], 1; je 0x1061eb48; fld dword ptr [esi + 0x6f0]; pop esi; fadd st(0), st(0); fdiv qword ptr [0x10853b28]; fstp dword ptr [esp + 4]; fld dword ptr [esp + 4]; ret 4; push edi; mov edi, dword ptr [esp + 0xc]; cmp edi, -1; jne 0x1061eb58; mov edi, dword ptr [esi + 0x778]; mov eax, dword ptr [esi + 0x14d8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1061eb5e",
+          "bytesHex": "85c0747c80b834040000017573f6869406000004753f83ff01743a83ff02743a0fb68e1d0700008b848eac070000508bcee8f153ceff85c0741bd986c0060000db86cc060000dc35f0d28910ded9dfe0f6c4057a2b83ff02750bd986fc0600005f5ec20400",
+          "disasm": "test eax, eax; je 0x1061ebde; cmp byte ptr [eax + 0x434], 1; jne 0x1061ebde; test byte ptr [esi + 0x694], 4; jne 0x1061ebb3; cmp edi, 1; je 0x1061ebb3; cmp edi, 2; je 0x1061ebb8; movzx ecx, byte ptr [esi + 0x71d]; mov eax, dword ptr [esi + ecx*4 + 0x7ac]; push eax; mov ecx, esi; call 0x10303f85; test eax, eax; je 0x1061ebb3; fld dword ptr [esi + 0x6c0]; fild dword ptr [esi + 0x6cc]; fdiv qword ptr [0x1089d2f0]; fcompp ; fnstsw ax; test ah, 5; jp 0x1061ebde; cmp edi, 2; jne 0x1061ebc3; fld dword ptr [esi + 0x6fc]; pop edi; pop esi; ret 4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1061ebc3",
+          "bytesHex": "83ff01750bd986f40600005f5ec20400d986ec0600005f5ec2040083ff02750bd986000700005f5ec2040083ff01750bd986f80600005f5ec20400d986f00600005f5ec20400",
+          "disasm": "cmp edi, 1; jne 0x1061ebd3; fld dword ptr [esi + 0x6f4]; pop edi; pop esi; ret 4; fld dword ptr [esi + 0x6ec]; pop edi; pop esi; ret 4; cmp edi, 2; jne 0x1061ebee; fld dword ptr [esi + 0x700]; pop edi; pop esi; ret 4; cmp edi, 1; jne 0x1061ebfe; fld dword ptr [esi + 0x6f8]; pop edi; pop esi; ret 4; fld dword ptr [esi + 0x6f0]; pop edi; pop esi; ret 4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048eb4a",
+          "bytesHex": "e8a864e7ff",
+          "disasm": "call 0x10304ff7"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1048f3a9",
+          "bytesHex": "e8495ce7ff",
+          "disasm": "call 0x10304ff7"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x104942f6",
+          "bytesHex": "e8fc0ce7ff",
+          "disasm": "call 0x10304ff7"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277357308,
+          "decodedValues": {
+            "va": "0x108822fc",
+            "bytesHex": "00004040",
+            "float32": 3.0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277198728,
+          "decodedValues": {
+            "va": "0x1085b788",
+            "bytesHex": "0000000000000040",
+            "float64": 2.0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277470856,
+          "decodedValues": {
+            "va": "0x1089de88",
+            "bytesHex": "0000000000006940",
+            "float64": 200.0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 277166888,
+          "decodedValues": {
+            "va": "0x10853b28",
+            "bytesHex": "0000000000000840",
+            "float64": 3.0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 6712,
+          "decodedValues": {
+            "case": "run, multiplier 1.0, server position +40",
+            "tick": 1,
+            "ms": 1,
+            "pawn": "C",
+            "dt": 0.0032,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0833,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0032,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.8721,
+              94834,
+              -3429.884
+            ],
+            "velocity": [
+              -40.0406,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 207,
+            "groundSpeed1550": 48.8889,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 4.4968,
+            "catchSpeed6d4": 8.8889,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 6713,
+          "decodedValues": {
+            "case": "run, multiplier 1.0, server position +40",
+            "tick": 2,
+            "ms": 4,
+            "pawn": "C",
+            "dt": 0.0041,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.08,
+            "blendWeight": 0.0405,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0072,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.6738,
+              94834,
+              -3429.884
+            ],
+            "velocity": [
+              -48.9366,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 470,
+            "groundSpeed1550": 48.8889,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 4.4928,
+            "catchSpeed6d4": 8.8889,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 6714,
+          "decodedValues": {
+            "case": "run, multiplier 1.0, server position +40",
+            "tick": 3,
+            "ms": 7,
+            "pawn": "C",
+            "dt": 0.0032,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0773,
+            "blendWeight": 0.0722,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0104,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.5186,
+              94834,
+              -3429.884
+            ],
+            "velocity": [
+              -49.0053,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 675,
+            "groundSpeed1550": 48.8889,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 4.4896,
+            "catchSpeed6d4": 8.8889,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 6958,
+          "decodedValues": {
+            "case": "run, multiplier 1.0, server position -40",
+            "tick": 1,
+            "ms": 1,
+            "pawn": "C",
+            "dt": 0.0033,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0833,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0033,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.8682,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -39.9624,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 214,
+            "groundSpeed1550": 33.8462,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 6.4967,
+            "catchSpeed6d4": -6.1538,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 6959,
+          "decodedValues": {
+            "case": "run, multiplier 1.0, server position -40",
+            "tick": 2,
+            "ms": 6,
+            "pawn": "C",
+            "dt": 0.0051,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0791,
+            "blendWeight": 0.0511,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0084,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.6953,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -33.8334,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 546,
+            "groundSpeed1550": 33.8462,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 6.4916,
+            "catchSpeed6d4": -6.1538,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 6960,
+          "decodedValues": {
+            "case": "run, multiplier 1.0, server position -40",
+            "tick": 3,
+            "ms": 11,
+            "pawn": "C",
+            "dt": 0.0046,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0752,
+            "blendWeight": 0.0974,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.013,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.5391,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -33.7444,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 846,
+            "groundSpeed1550": 33.8462,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 6.487,
+            "catchSpeed6d4": -6.1538,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7195,
+          "decodedValues": {
+            "case": "walk, multiplier 1.0, server position +40",
+            "tick": 1,
+            "ms": 1,
+            "pawn": "C",
+            "dt": 0.0034,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0833,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0034,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.8643,
+              94834,
+              -3429.8152
+            ],
+            "velocity": [
+              -39.8995,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 221,
+            "groundSpeed1550": 62.8571,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 1.7466,
+            "catchSpeed6d4": 22.8571,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7196,
+          "decodedValues": {
+            "case": "walk, multiplier 1.0, server position +40",
+            "tick": 2,
+            "ms": 6,
+            "pawn": "C",
+            "dt": 0.0048,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0793,
+            "blendWeight": 0.0484,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0082,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.5596,
+              94834,
+              -3429.8152
+            ],
+            "velocity": [
+              -62.9143,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 535,
+            "groundSpeed1550": 62.8571,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 1.7418,
+            "catchSpeed6d4": 22.8571,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7197,
+          "decodedValues": {
+            "case": "walk, multiplier 1.0, server position +40",
+            "tick": 3,
+            "ms": 10,
+            "pawn": "C",
+            "dt": 0.0045,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0756,
+            "blendWeight": 0.0934,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0127,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.2773,
+              94834,
+              -3429.8152
+            ],
+            "velocity": [
+              -62.7672,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 827,
+            "groundSpeed1550": 62.8571,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 1.7373,
+            "catchSpeed6d4": 22.8571,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7356,
+          "decodedValues": {
+            "case": "walk, multiplier 1.0, server position -40",
+            "tick": 1,
+            "ms": 2,
+            "pawn": "C",
+            "dt": 0.0105,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0833,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0105,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.5791,
+              94834,
+              -3429.7864
+            ],
+            "velocity": [
+              -40.0094,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 683,
+            "groundSpeed1550": 29.3333,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 3.7395,
+            "catchSpeed6d4": -10.6667,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7357,
+          "decodedValues": {
+            "case": "walk, multiplier 1.0, server position -40",
+            "tick": 2,
+            "ms": 7,
+            "pawn": "C",
+            "dt": 0.0058,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0785,
+            "blendWeight": 0.0583,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0163,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.4082,
+              94834,
+              -3429.7864
+            ],
+            "velocity": [
+              -29.3292,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 1061,
+            "groundSpeed1550": 29.3333,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 3.7337,
+            "catchSpeed6d4": -10.6667,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7358,
+          "decodedValues": {
+            "case": "walk, multiplier 1.0, server position -40",
+            "tick": 3,
+            "ms": 12,
+            "pawn": "C",
+            "dt": 0.0052,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.25,
+            "frame": -0.0742,
+            "blendWeight": 0.1098,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0215,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.2568,
+              94834,
+              -3429.7864
+            ],
+            "velocity": [
+              -29.3905,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 1395,
+            "groundSpeed1550": 29.3333,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1,
+            "catchTime6d0": 3.7285,
+            "catchSpeed6d4": -10.6667,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7518,
+          "decodedValues": {
+            "case": "run, multiplier 1.1, server position +40",
+            "tick": 1,
+            "ms": 2,
+            "pawn": "C",
+            "dt": 0.0037,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0833,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0037,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.8359,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -43.9598,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 242,
+            "groundSpeed1550": 52.0808,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 4.9463,
+            "catchSpeed6d4": 8.0808,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7519,
+          "decodedValues": {
+            "case": "run, multiplier 1.1, server position +40",
+            "tick": 2,
+            "ms": 6,
+            "pawn": "C",
+            "dt": 0.005,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0792,
+            "blendWeight": 0.0501,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0087,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.5752,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -52.0776,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 567,
+            "groundSpeed1550": 52.0808,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 4.9413,
+            "catchSpeed6d4": 8.0808,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7520,
+          "decodedValues": {
+            "case": "run, multiplier 1.1, server position +40",
+            "tick": 3,
+            "ms": 9,
+            "pawn": "C",
+            "dt": 0.0049,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.075,
+            "blendWeight": 0.0994,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0137,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.3184,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -52.0416,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 887,
+            "groundSpeed1550": 52.0808,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 4.9363,
+            "catchSpeed6d4": 8.0808,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7742,
+          "decodedValues": {
+            "case": "run, multiplier 1.1, server position -40",
+            "tick": 1,
+            "ms": 1,
+            "pawn": "C",
+            "dt": 0.0037,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0833,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0037,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.8379,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -44.0335,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 239,
+            "groundSpeed1550": 38.4056,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 7.1463,
+            "catchSpeed6d4": -5.5944,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7743,
+          "decodedValues": {
+            "case": "run, multiplier 1.1, server position -40",
+            "tick": 2,
+            "ms": 5,
+            "pawn": "C",
+            "dt": 0.0042,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0798,
+            "blendWeight": 0.0419,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0079,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.6768,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -38.4841,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 511,
+            "groundSpeed1550": 38.4056,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 7.1421,
+            "catchSpeed6d4": -5.5944,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7744,
+          "decodedValues": {
+            "case": "run, multiplier 1.1, server position -40",
+            "tick": 3,
+            "ms": 8,
+            "pawn": "C",
+            "dt": 0.0034,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.077,
+            "blendWeight": 0.0756,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0112,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10435.5469,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -38.5009,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 730,
+            "groundSpeed1550": 38.4056,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 7.1388,
+            "catchSpeed6d4": -5.5944,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7959,
+          "decodedValues": {
+            "case": "walk, multiplier 1.1, server position +40",
+            "tick": 1,
+            "ms": 1,
+            "pawn": "C",
+            "dt": 0.0047,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0833,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0047,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.7939,
+              94834,
+              -3429.7864
+            ],
+            "velocity": [
+              -43.9536,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 304,
+            "groundSpeed1550": 64.7792,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 1.9203,
+            "catchSpeed6d4": 20.7792,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7960,
+          "decodedValues": {
+            "case": "walk, multiplier 1.1, server position +40",
+            "tick": 2,
+            "ms": 6,
+            "pawn": "C",
+            "dt": 0.0051,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0791,
+            "blendWeight": 0.0512,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0098,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.4619,
+              94834,
+              -3429.7864
+            ],
+            "velocity": [
+              -64.8018,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 637,
+            "groundSpeed1550": 64.7792,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 1.9152,
+            "catchSpeed6d4": 20.7792,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 7961,
+          "decodedValues": {
+            "case": "walk, multiplier 1.1, server position +40",
+            "tick": 3,
+            "ms": 11,
+            "pawn": "C",
+            "dt": 0.0047,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0752,
+            "blendWeight": 0.098,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0145,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.1592,
+              94834,
+              -3429.7864
+            ],
+            "velocity": [
+              -64.7408,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 940,
+            "groundSpeed1550": 64.7792,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 1.9105,
+            "catchSpeed6d4": 20.7792,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 8112,
+          "decodedValues": {
+            "case": "walk, multiplier 1.1, server position -40",
+            "tick": 1,
+            "ms": 2,
+            "pawn": "C",
+            "dt": 0.005,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0833,
+            "blendWeight": 0,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.005,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.7803,
+              94834,
+              -3429.8052
+            ],
+            "velocity": [
+              -43.9374,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2047.9999,
+              0,
+              0
+            ],
+            "yaw": 325,
+            "groundSpeed1550": 34.303,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 4.12,
+            "catchSpeed6d4": -9.697,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 8113,
+          "decodedValues": {
+            "case": "walk, multiplier 1.1, server position -40",
+            "tick": 2,
+            "ms": 8,
+            "pawn": "C",
+            "dt": 0.0071,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0775,
+            "blendWeight": 0.0705,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0121,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.5381,
+              94834,
+              -3429.8052
+            ],
+            "velocity": [
+              -34.3416,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 783,
+            "groundSpeed1550": 34.303,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 4.1129,
+            "catchSpeed6d4": -9.697,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 8114,
+          "decodedValues": {
+            "case": "walk, multiplier 1.1, server position -40",
+            "tick": 3,
+            "ms": 13,
+            "pawn": "C",
+            "dt": 0.005,
+            "clip": "Walk_1HS_MFighter",
+            "rate": 1.375,
+            "frame": -0.0733,
+            "blendWeight": 0.1208,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.0171,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 0,
+            "physics34": 1,
+            "location": [
+              10435.3652,
+              94834,
+              -3429.8052
+            ],
+            "velocity": [
+              -34.3908,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 1109,
+            "groundSpeed1550": 34.303,
+            "getCurSpeed": 40,
+            "multiplier6b4": 1.1,
+            "catchTime6d0": 4.1079,
+            "catchSpeed6d4": -9.697,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "ValidateLocation in the middle of a move, packet[0]",
+          "decodedValues": {
+            "ms": 900,
+            "event": "state after the step",
+            "value": null,
+            "pawn": "C",
+            "clip": "Run_1HS_MFighter",
+            "frame": 0.4567,
+            "type710": 0,
+            "gate70c": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "flags41c": 0,
+            "physics34": 1,
+            "location": [
+              10360.1582,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -120.0102,
+              0,
+              0
+            ],
+            "speeds1550": [
+              133.3861,
+              60,
+              60
+            ],
+            "catchTime6d0": 3,
+            "catchSpeed6d4": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 8599,
+          "decodedValues": {
+            "case": "ValidateLocation in the middle of a move, packet",
+            "tick": 238,
+            "ms": 901,
+            "pawn": "C",
+            "dt": 0.0035,
+            "clip": "Run_1HS_MFighter",
+            "rate": 1.1538,
+            "frame": 0.4607,
+            "blendWeight": 0.9923,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.904,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10359.6914,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -133.4315,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 32767,
+            "groundSpeed1550": 120,
+            "getCurSpeed": 120,
+            "multiplier6b4": 1,
+            "catchTime6d0": 2.9965,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 8600,
+          "decodedValues": {
+            "case": "ValidateLocation in the middle of a move, packet",
+            "tick": 239,
+            "ms": 905,
+            "pawn": "C",
+            "dt": 0.0039,
+            "clip": "Run_1HS_MFighter",
+            "rate": 1.1538,
+            "frame": 0.4652,
+            "blendWeight": 0.9923,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.9079,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10359.2266,
+              94834,
+              -3429.6365
+            ],
+            "velocity": [
+              -119.8885,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 32767,
+            "groundSpeed1550": 120,
+            "getCurSpeed": 120,
+            "multiplier6b4": 1,
+            "catchTime6d0": 2.9926,
+            "catchSpeed6d4": 0,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 8318,
+          "decodedValues": {
+            "case": "second move before the term runs out, second",
+            "tick": 115,
+            "ms": 707,
+            "pawn": "C",
+            "dt": 0.0084,
+            "clip": "Run_1HS_MFighter",
+            "rate": 1.1538,
+            "frame": 0.2256,
+            "blendWeight": 0.977,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.711,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10377.1201,
+              94834,
+              -3429.7864
+            ],
+            "velocity": [
+              -128.9467,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 32767,
+            "groundSpeed1550": 96,
+            "getCurSpeed": 120,
+            "multiplier6b4": 1,
+            "catchTime6d0": 1.6582,
+            "catchSpeed6d4": -24,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\ticks.jsonl",
+          "fileSha256": "fb1488ae6780f1639d9443d215f5067faa838d913f3720b3972e00868eed3ce8",
+          "rowIndex": 8319,
+          "decodedValues": {
+            "case": "second move before the term runs out, second",
+            "tick": 116,
+            "ms": 717,
+            "pawn": "C",
+            "dt": 0.0094,
+            "clip": "Run_1HS_MFighter",
+            "rate": 1.1538,
+            "frame": 0.2365,
+            "blendWeight": 0.977,
+            "updateType710": 0,
+            "gate70c": 0,
+            "moveTimer6c0": 0.7204,
+            "sameAnimBits164c": 0,
+            "samePose16c4": 0,
+            "action62c": 0,
+            "waitType435": 1,
+            "bits41c": 0,
+            "moveType434": 1,
+            "physics34": 1,
+            "location": [
+              10376.2188,
+              94834,
+              -3429.7864
+            ],
+            "velocity": [
+              -95.9871,
+              0,
+              0
+            ],
+            "acceleration": [
+              -2048,
+              0,
+              0
+            ],
+            "yaw": 32767,
+            "groundSpeed1550": 96,
+            "getCurSpeed": 120,
+            "multiplier6b4": 1,
+            "catchTime6d0": 1.6489,
+            "catchSpeed6d4": -24,
+            "getCurWaitAnimName": "Wait_1HS_MFighter",
+            "abnormalMask17d0": 0,
+            "abnormalObjects165c": [],
+            "reservedMoves424": 0,
+            "base40": "TerrainInfo",
+            "turning6dc": 0
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20261231-wait-movement-rw13\\events.json",
+          "fileSha256": "399213bfb9571a6c34fd1972713da27c6f54321fab0ff548ee56d61bf3e05cb7",
+          "rowIndex": "terms",
+          "decodedValues": {
+            "cases": {
+              "run, multiplier 1.0, server position +40": {
+                "server": [
+                  10396,
+                  94834,
+                  -3429.884
+                ],
+                "target": [
+                  10216,
+                  94834,
+                  -3429.884
+                ],
+                "time": 4.5,
+                "term": 8.8889,
+                "clearedAfterMs": 4499
+              },
+              "run, multiplier 1.0, server position -40": {
+                "server": [
+                  10476,
+                  94834,
+                  -3430.0137
+                ],
+                "target": [
+                  10216,
+                  94834,
+                  -3430.0137
+                ],
+                "time": 6.5,
+                "term": -6.1538,
+                "clearedAfterMs": 6500
+              },
+              "walk, multiplier 1.0, server position +40": {
+                "server": [
+                  10396,
+                  94834,
+                  -3429.8152
+                ],
+                "target": [
+                  10326,
+                  94834,
+                  -3429.8152
+                ],
+                "time": 1.75,
+                "term": 22.8571,
+                "clearedAfterMs": 1751
+              },
+              "walk, multiplier 1.0, server position -40": {
+                "server": [
+                  10476,
+                  94834,
+                  -3429.7864
+                ],
+                "target": [
+                  10326,
+                  94834,
+                  -3429.7864
+                ],
+                "time": 3.75,
+                "term": -10.6667,
+                "clearedAfterMs": 3743
+              },
+              "run, multiplier 1.1, server position +40": {
+                "server": [
+                  10396,
+                  94834,
+                  -3430.2439
+                ],
+                "target": [
+                  10216,
+                  94834,
+                  -3430.2439
+                ],
+                "time": 4.95,
+                "term": 8.0808,
+                "clearedAfterMs": 4946
+              },
+              "run, multiplier 1.1, server position -40": {
+                "server": [
+                  10476,
+                  94834,
+                  -3430.1165
+                ],
+                "target": [
+                  10216,
+                  94834,
+                  -3430.1165
+                ],
+                "time": 7.15,
+                "term": -5.5944,
+                "clearedAfterMs": 7150
+              },
+              "walk, multiplier 1.1, server position +40": {
+                "server": [
+                  10396,
+                  94834,
+                  -3429.7864
+                ],
+                "target": [
+                  10326,
+                  94834,
+                  -3429.7864
+                ],
+                "time": 1.925,
+                "term": 20.7792,
+                "clearedAfterMs": 1924
+              },
+              "walk, multiplier 1.1, server position -40": {
+                "server": [
+                  10476,
+                  94834,
+                  -3429.8052
+                ],
+                "target": [
+                  10326,
+                  94834,
+                  -3429.8052
+                ],
+                "time": 4.125,
+                "term": -9.697,
+                "clearedAfterMs": 4122
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "The run cases ended at x = 10268 in front of an obstacle, 52 units before the target. T and V do not depend on it.",
+    "The two walk cases ran to the target."
+  ]
+}

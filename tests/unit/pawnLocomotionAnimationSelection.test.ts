@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createPawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import { memoizedAnimationFamilyClipsOrFailure, readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
 import {
-  refuseUnlistedLocomotionClip, selectableRunClips, selectableWalkClips, selectCurrentWaitAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation,
+  findPawnWalkSequence, refuseUnlistedLocomotionClip, selectableRunClips, selectableWalkClips, selectCurrentWaitAnimation, selectRunAnimation, selectTurnAnimation, selectWalkAnimation,
   fakeDeathWaitType, sittingWaitType, standingWaitType, type PawnCurrentWaitInputs,
 } from "../../src/assets/native/pawnLocomotionAnimationSelection";
 import type { NativeAnimationRates } from "../../src/assets/native/nativeProfileAnimationRates";
@@ -38,7 +38,7 @@ function locomotionWith(read: WeaponAnimTypeRead | null = weaponType("WT_HAND"),
 }
 
 function tick(clip: string | null, overrides: Partial<PawnMovementTick> = {}): PawnMovementTick {
-  return { deltaSeconds: stationaryTickSeconds, yawRadians: 0, channel: { clip, rate: 1, elapsedSeconds: 0, completed: false, isLoadedClip: everyClipLoaded }, ...overrides };
+  return { deltaSeconds: stationaryTickSeconds, yawRadians: 0, channel: { clip, rate: 1, completed: false, isLoadedClip: everyClipLoaded }, ...overrides };
 }
 
 describe("run, walk, turn and current wait selection by CurWeaponType", () => {
@@ -65,6 +65,29 @@ describe("run, walk, turn and current wait selection by CurWeaponType", () => {
     expect(selectCurrentWaitAnimation(weaponType("WT_THROW"), families, standingOutOfCombat)).toEqual({ status: "keep-current", key: "WaitAnimName[6]", cause: "none-name" });
     expect(selectCurrentWaitAnimation(weaponType("WT_THROW"), families, standingInCombat)).toEqual({ status: "keep-current", key: "AtkWaitAnimName[6]", cause: "none-name" });
     expect(selectTurnAnimation(weaponType("WT_THROW"), families, null)).toEqual({ status: "keep-current", key: "TurnAnimName[6]", cause: "none-name" });
+  });
+
+  it("RW13-5 finds WalkAnimName[w] when bound, not-found when unreferenced or missing from the mesh, and unresolved for any other status or input", () => {
+    const syntheticWalkReference = (index: number, status: string, clips: readonly { readonly name: string }[]) => ({ key: `WalkAnimName[${index}]`,
+      line: 1000 + index, reference: `synthetic_walk_${index}`, selectionPath: "unverified", status, matchingExportedClips: clips });
+    const walkFamilies = readNativeAnimationFamilyClips(packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
+      ...servedMFighterHandCombatWaitWalkAndTurnReferences, syntheticWalkReference(3, "exact", [{ name: "synthetic_walk_3" }]),
+      syntheticWalkReference(4, "missing", []), syntheticWalkReference(2, "ambiguous", [{ name: "a" }, { name: "b" }]),
+      syntheticWalkReference(7, "unsupported-syntax", [])])));
+    expect(findPawnWalkSequence(weaponType("WT_HAND"), walkFamilies)).toEqual({ kind: "found" });
+    expect(findPawnWalkSequence(weaponType("WT_DUAL"), walkFamilies)).toEqual({ kind: "found" });
+    expect(findPawnWalkSequence(weaponType("WT_1HS"), walkFamilies)).toEqual({ kind: "not-found", key: "WalkAnimName[1]", familyStatus: "unreferenced" });
+    expect(findPawnWalkSequence(weaponType("WT_POLE"), walkFamilies)).toEqual({ kind: "not-found", key: "WalkAnimName[4]", familyStatus: "missing" });
+    expect(findPawnWalkSequence(weaponType("WT_2HS"), walkFamilies))
+      .toEqual({ kind: "unresolved", reason: "walk-anim-sequence-lookup-unresolved:WalkAnimName[2]:ambiguous" });
+    expect(findPawnWalkSequence(weaponType("WT_DUALFIST"), walkFamilies))
+      .toEqual({ kind: "unresolved", reason: "walk-anim-sequence-lookup-unresolved:WalkAnimName[7]:unsupported-syntax" });
+    expect(findPawnWalkSequence(null, walkFamilies)).toEqual({ kind: "unresolved", reason: "walk-anim-weapon-type-unread" });
+    expect(findPawnWalkSequence({ status: "unresolved", reason: "weapongrp-not-in-catalog" }, walkFamilies))
+      .toEqual({ kind: "unresolved", reason: "weapongrp-not-in-catalog" });
+    expect(findPawnWalkSequence({ status: "resolved", weaponType: 8 }, walkFamilies)).toEqual({ kind: "unresolved", reason: "walk-anim-weapon-type-unknown:8" });
+    expect(findPawnWalkSequence(weaponType("WT_HAND"), "walk-anim-families-unavailable:no file"))
+      .toEqual({ kind: "unresolved", reason: "walk-anim-families-unavailable:no file" });
   });
 
   it("names an unread, unresolved or unknown weapon type, unavailable families and an unlisted clip", () => {
@@ -199,7 +222,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     throwing.setServedMoveMultiplier(1.5);
     expect(throwing.tickStationary(tick("Run_Hand_MFighter"))).toEqual({ kind: "set-rate", rate: servedRate });
     expect(throwing.tickStationary(tick("Run_Hand_MFighter", { yawRadians: yawOverOneUnitPerMillisecond }))).toEqual({ kind: "set-rate", rate: servedRate });
-    expect(throwing.tickStationary(tick("Run_Hand_MFighter", { yawRadians: 0, channel: { clip: "Run_Hand_MFighter", rate: servedRate, elapsedSeconds: 0,
+    expect(throwing.tickStationary(tick("Run_Hand_MFighter", { yawRadians: 0, channel: { clip: "Run_Hand_MFighter", rate: servedRate,
       completed: false, isLoadedClip: everyClipLoaded } }))).toEqual({ kind: "keep" });
     const turning = locomotionWith();
     expect(turning.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });
@@ -214,7 +237,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
   it("keeps the last played clip for the inspection after a tick that keeps the sequence channel 0 already plays", () => {
     const locomotion = locomotionWith();
     expect(locomotion.inspection().lastPlayed).toEqual({ run: null, walk: null, standingWait: null, turn: null, waitTypeTransition: null, playWaiting: null,
-      magicCancelWait: null });
+      magicCancelWait: null, fall: null });
     expect(locomotion.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run" })).toMatchObject({ kind: "play", clip: "Run_Hand_MFighter" });
     expect(locomotion.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "run" })).toEqual({ kind: "keep" });
     expect(locomotion.inspection().run).toEqual({ status: "keep-current", key: "RunAnimName[0]", cause: "channel-sequence-already-playing" });
@@ -279,10 +302,10 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).toContain("move-multiplier-unserved");
     locomotion.setServedMoveMultiplier(1.25);
     expect(locomotion.tickStationary(tick("Run_Hand_MFighter"))).toEqual({ kind: "play", clip: "Wait_Hand_MFighter", pacing: { rate: 1.25, tweenSeconds: waitTweenSeconds } });
-    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, elapsedSeconds: 0, completed: false, isLoadedClip: everyClipLoaded } })))
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, completed: false, isLoadedClip: everyClipLoaded } })))
       .toEqual({ kind: "keep" });
     locomotion.setServedMoveMultiplier(1.1);
-    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, elapsedSeconds: 0, completed: false, isLoadedClip: everyClipLoaded } })))
+    expect(locomotion.tickStationary(tick("Wait_Hand_MFighter", { channel: { clip: "Wait_Hand_MFighter", rate: 1.25, completed: false, isLoadedClip: everyClipLoaded } })))
       .toEqual({ kind: "set-rate", rate: Math.fround(1.1) });
     expect(locomotion.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run" }))
       .toEqual({ kind: "play", clip: "Run_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnRunAndWalkTweenSeconds } });
@@ -328,13 +351,15 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(locomotionWith().inspection().namedGaps.map(gap => gap.name)).toEqual(["pawn-construction-clip-untraced",
       "move-multiplier-unserved", "pawn-run-anim-rate-unserved",
       "pawn-walk-anim-rate-unserved", "pawn-movement-action-clip-gate-untraced", "pawn-run-rate-environment-speed-ratio-unported",
-      "pawn-run-start-walk-sequence-check-unported", "pawn-wait-override-unported", "pawn-rider-animations-unported",
+      "pawn-throw-run-clip-untraced", "pawn-wait-override-unported", "pawn-rider-animations-unported",
       "pawn-wait-abnormal-states-unported", "pawn-wait-fishing-unported", "pawn-wait-pose-unported", "pawn-swim-and-physics-0x12-paths-unported",
-      "pawn-weapon-type-own-player-mode-unported", "pawn-sit-stand-anim-rate-unserved",
+      "pawn-weapon-type-own-player-mode-unported", "fall-anim-name-unserved", "pawn-sit-stand-anim-rate-unserved",
       "pawn-update-movement-anim-type-two-unported", "pawn-wait-pose-weapon-variants-uncaptured",
       "pawn-die-abnormal-appendix-and-wyvern-unported", "local-player-stop-move-extras-unported", "pawn-nactionstop-skill-cast-unported",
-      "remote-pawn-wait-type-location-snap-unported", "pawn-moving-without-move-record", "pawn-same-anim-exceptions-unported",
-      "pawn-teleport-wait-type-write-untraced", "pawn-spawn-wait-type-unserved"]);
+      "adjust-pawn-location-far-move-unported", "pawn-moving-without-move-record", "pawn-same-anim-exceptions-unported",
+      "pawn-same-anim-linked-mesh-instance-class-unverified", "pawn-teleport-own-pawn-seamless-unported",
+      "pawn-teleport-selected-actor-clear-unported", "pawn-teleport-tick-physics-order", "pawn-fall-rate-water-volume-unmodelled", "pawn-spawn-wait-type-unserved",
+      "pawn-same-anim-linked-skeletal-mesh-unread"]);
     const chairPose = locomotionWith().inspection().namedGaps.find(gap => gap.name === "pawn-wait-pose-unported")?.detail;
     expect(chairPose).toContain("WaitType 4 (the chair) selects ChairWaitAnimName[w]");
     expect(chairPose).not.toContain("SitWaitAnimName");

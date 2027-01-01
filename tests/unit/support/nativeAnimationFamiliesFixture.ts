@@ -34,6 +34,8 @@ export const servedMFighterRunAndWaitReferences = [
 const servedExportedNameReference = (key: string, line: number, reference: string, name: string) =>
   ({ key, line, reference, selectionPath: "base-class-direct-getter", status: "case-only", matchingExportedClips: [{ name }] });
 
+export const servedMFighterOneHandWalkReference = servedExportedNameReference("WalkAnimName[1]", 48, "walk_1HS_MFighter", "Walk_1HS_MFighter");
+
 export const servedMFighterHandCombatWaitWalkAndTurnReferences = [
   servedExportedNameReference("TurnAnimName[0]", 3, "walk_Hand_MFighter", "Walk_Hand_MFighter"),
   servedExportedNameReference("WalkAnimName[0]", 4, "walk_Hand_MFighter", "Walk_Hand_MFighter"),

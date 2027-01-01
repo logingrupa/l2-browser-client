@@ -94,7 +94,7 @@ function wireSwordCaster(cast: SwordCast) {
   const locomotion = createPawnLocomotionAnimation({ families: memoizedAnimationFamilyClipsOrFailure(swordCasterPackage),
     weaponType: () => ({ status: "resolved", weaponType: 1 }), runStart: () => npcRunsFromFirstTick, animationRates: undefined });
   locomotion.setServedMoveMultiplier(rw6NonAttackSpeedRate);
-  const channel = (): PawnChannelZero => ({ clip: channelClip, rate: 1, elapsedSeconds: 0, completed: false,
+  const channel = (): PawnChannelZero => ({ clip: channelClip, rate: 1, completed: false,
     isLoadedClip: clip => swordCasterListing.clips.some(listed => listed.name === clip) });
   const play = vi.fn((_entityId: string, clip: string, request?: ActorClipPlayRequest): string | null => {
     casterClip = castClipClockStepperOfPlay(swordCasterListing.clips.find(listed => listed.name === clip)!, request);

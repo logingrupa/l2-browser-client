@@ -168,6 +168,21 @@ describe("armor render slots", () => {
       cellRead(3, 6408, allDressId, 2, "Fixture.AllDressGloves", "Fixture.AllDressGlovesTexture")]);
   });
 
+  it("RW16-3: reads an _add cell with a mesh as a linked skeletal mesh, an _add texture alone as none, and a slot kept by a gap as unresolved", () => {
+    const linkedOf = (equipment: Readonly<Partial<Record<BodyPartEquipmentSlot, number>>>, meshType: ArmorMeshTypeOfProfile,
+      lookups: Readonly<Record<number, NativeCatalogLookup>>) => resolveArmorRenderSlots(equipment, meshType, lookupsOf(lookups)).linkedSkeletalMesh;
+    expect(linkedOf({ "body-part:16": syntheticAllDressItemId }, femaleFighter, { 6408: syntheticAllDress })).toEqual({ status: "linked", itemIds: [6408] });
+    const addTextureOnly = armorLookup(34, 11, new Map([[0, servedPrimary(0, [cell(0, "Fighter.MFighter_m002_l", "Fixture.Item34LegsTexture", null,
+      "Fixture.Item34AddTexture")])]]));
+    expect(linkedOf({ "body-part:11": 34 }, maleFighter, { 34: addTextureOnly })).toEqual({ status: "none" });
+    expect(linkedOf({}, maleFighter, {})).toEqual({ status: "none" });
+    const unmapped: ArmorMeshTypeOfProfile = { status: "gap", reason: "armor-mesh-type-class-unmapped:Fixture.UnlistedMeshClass" };
+    expect(linkedOf({ "body-part:10": 22, "body-part:11": 34 }, unmapped, {}))
+      .toEqual({ status: "unresolved", reasons: [`armor item 34 ${unmapped.reason}`, `armor item 22 ${unmapped.reason}`] });
+    expect(linkedOf({ "body-part:16": syntheticAllDressItemId, "body-part:11": 34 }, femaleFighter, { 6408: syntheticAllDress, 34: addTextureOnly }))
+      .toEqual({ status: "linked", itemIds: [6408] });
+  });
+
   it("hides the default for a None cell inside a served record and keeps it for an absent record or an unserved element", () => {
     const noneCell = armorLookup(22, 10, new Map([[0, servedPrimary(0, [cell(0, null, null)])]]));
     expect(slotsOf({ "body-part:10": 22 }, maleFighter, { 22: noneCell })[2])

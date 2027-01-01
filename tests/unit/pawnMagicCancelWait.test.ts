@@ -16,7 +16,7 @@ function npcLocomotion(weaponType: number, references: readonly unknown[]) {
   return locomotion;
 }
 
-const channelPlaying = (clip: string): PawnChannelZero => ({ clip, rate: 1, elapsedSeconds: 0, completed: false, isLoadedClip: () => true });
+const channelPlaying = (clip: string): PawnChannelZero => ({ clip, rate: 1, completed: false, isLoadedClip: () => true });
 const waitAtTweenZero = (clip: string) => ({ kind: "play", clip, pacing: { rate: servedMoveMultiplier, tweenSeconds: 0 } });
 
 const orcShaman18013References = [

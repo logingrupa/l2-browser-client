@@ -91,6 +91,17 @@ describe("pawn locomotion server inputs of the local player", () => {
     expect(calls).toEqual(["die", "stopMove", "stopNativeAction", "die", "stopMove", "stopNativeAction"]);
   });
 
+  it("RW13-8 a teleport runs StopMove and NActionStop once and keeps the combat stance, WaitType and bDead (rw13 q8.json b4864ea8, events.json 4110 ms caller 0x1049b84f)", () => {
+    const adapter = fakeAdapter(), calls: string[] = [], locomotion = fakeLocomotion();
+    followPawnLocomotionServerInputs(adapter, [], monster.id, locomotion, recordedHandlerStops(calls));
+    adapter.emit({ type: "teleport", entityId: localPlayer.id, position: sourcePosition });
+    expect(calls).toEqual([]);
+    adapter.emit({ type: "teleport", entityId: monster.id, position: sourcePosition });
+    expect(calls).toEqual(["stopMove", "stopNativeAction"]);
+    expect([locomotion.setCombatStance, locomotion.changeWaitType, locomotion.die, locomotion.revive, locomotion.acceptMove]
+      .map(call => call.mock.calls.length)).toEqual([0, 0, 0, 0, 0]);
+  });
+
   it("sets the combat stance off on die through the wait type owner, and judges a repeated stand by WaitType", () => {
     const adapter = fakeAdapter(), calls: string[] = [];
     const locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage),

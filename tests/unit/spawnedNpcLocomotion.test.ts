@@ -68,7 +68,8 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     clipPreview = createNativeClipPreviewHub();
     npcPackage = await nativeVisualFixture({ additionalClipNames: syntheticNpcFamilyClipNames(servedSlots).filter(name => !Object.values(nativeVisualClips)
       .includes(name as never)) });
-    runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: () => ({ status: "unserved", reason: "npc-has-no-chargrp-row" }), rules: pawnRules });
+    runStarts = followPawnRunStarts({ adapter, initialSpawns: [], walkAnimFrameOfRow: () => ({ status: "unserved", reason: "npc-has-no-chargrp-row" }), rules: pawnRules,
+      walkSequenceOf: entityId => spawned.walkSequenceOf(entityId) });
     spawned = wireSpawnedPawnLocomotion({ adapter, initialSpawns: [], handnessOfItem: swordHandness, npcSpeedOfNpc: servedNpcSpeed,
       runStartOf: runStarts.runStartOf, appRand: () => 0 });
   });
@@ -146,7 +147,7 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     adapter.emit({ type: "revive", entityId: npc.id });
     visual.animation.update(0); visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
-    expect(gapNamesOf(npc.id)).toEqual(expect.arrayContaining(["npc-dead-teleport-fall-unported"]));
+    expect(gapNamesOf(npc.id)).toEqual(expect.arrayContaining(["npc-teleport-unserved"]));
     expect(gapNamesOf(npc.id)).not.toContain("npc-move-while-dead-untraced");
   });
 
