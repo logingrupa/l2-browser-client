@@ -100,13 +100,16 @@ describe(`the Physics 2 fall branch of UpdateMovementAnimation (${rw13Citation})
       .toEqual({ kind: "play", clip: landingPlay.clip, pacing: { rate: landingPlay.rate, tweenSeconds: Math.fround(landingPlay.tween!) } });
   });
 
-  it("RW13-8 an unserved FallAnimName row names fall-anim-name-unserved and keeps the channel, and a bound FallAnimName[w] plays that row", () => {
+  it("RW13-8 an unserved FallAnimName row names fall-anim-name-unserved in namedGaps before any fall and keeps the channel, and a bound FallAnimName[w] plays that row", () => {
     const { pawn } = teleportedNpcCase("npc 20001, ground 0 below", "spawn npc 20001, ground 0 below");
     const handReferences = [exactReference("WaitAnimName[0]", 1, pawn.names.wait), exactReference("DeathWaitAnimName[0]", 3, pawn.names.deathWait)];
     const unserved = locomotionWith(handReferences, true);
+    const namedGapNames = (locomotion: ReturnType<typeof locomotionWith>) => locomotion.inspection().namedGaps.map(gap => gap.name);
+    expect(namedGapNames(unserved)).toContain(fallAnimationNameUnservedReason);
     expect(unserved.tickFalling(tickOn(pawn.names.deathWait))).toEqual({ kind: "keep" });
     expect(unserved.inspection().fall).toEqual({ status: "gap", reason: fallAnimationNameUnservedReason });
     const bound = locomotionWith([...handReferences, exactReference("FallAnimName[0]", 4, "synthetic_fall_clip")], true);
+    expect(namedGapNames(bound)).not.toContain(fallAnimationNameUnservedReason);
     expect(bound.tickFalling(tickOn(pawn.names.deathWait))).toMatchObject({ kind: "play", clip: "synthetic_fall_clip" });
     expect(bound.tickFalling(tickOn("synthetic_fall_clip"))).toEqual({ kind: "keep" });
   });

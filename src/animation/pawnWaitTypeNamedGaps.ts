@@ -1,5 +1,6 @@
 import { npcLocomotionAnswers, runWalkRateAnswers, type PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 import { nativeActionStopRw6Answers } from "./skillCastNativeActionStopGaps";
+import { fallAnimationNameUnservedReason } from "../assets/native/pawnLocomotionAnimationSelection";
 
 export const waitPoseAnswers = `${runWalkRateAnswers} q2.json ebae235e, pose-sequence.json 1b0bf2a4, rw2-pose.jsonl de646388`;
 
@@ -98,6 +99,11 @@ const teleportTickPhysicsOrderGap: PawnLocomotionNamedGap = { name: "pawn-telepo
 const fallRateWaterVolumeUnmodelledGap: PawnLocomotionNamedGap = { name: "pawn-fall-rate-water-volume-unmodelled", detail: "The Physics 2 "
   + "branch of UpdateMovementAnimation (0x10625210 to 0x106252ed) scales the rate +0x6b4 by clamp(1 - 0.5 * +0x300 / H, 0, 1) when "
   + `PhysicsVolume +0x4c0 bit 0 is set and H != 0. No physics volume flag is modelled, so the fall plays at +0x6b4 (${teleportRw13Source}).` };
+
+export const fallAnimNameUnservedGap: PawnLocomotionNamedGap = { name: fallAnimationNameUnservedReason, detail: "The Physics 2 branch "
+  + "of UpdateMovementAnimation (0x10625210 to 0x106252ed) plays FallAnimName[w] (+0x7ec, property-names.json f11ccd87) when it is not None, else "
+  + "WaitAnimName[w] (+0x86c). This pawn's animation families serve no FallAnimName row, so None cannot be told from a name, and every falling tick "
+  + `keeps the clip channel 0 already plays (${teleportRw13Source}).` };
 
 export const npcTeleportUnservedGap: PawnLocomotionNamedGap = { name: "npc-teleport-unserved", detail: "OnMoveToLocation 0x104941f6 "
   + "and the OnMoveToPawn, OnMoveToActor, OnMoveBackwardToLocation, OnFlyToLocation, OnValidateLocation, OnStopMove and AdjustPawnLocation "

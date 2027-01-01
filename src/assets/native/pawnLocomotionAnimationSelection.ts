@@ -84,9 +84,13 @@ export function selectTurnAnimation(weaponType: WeaponAnimTypeRead | null, famil
     pawnPlayAnimSequenceOfKey(read, `${turnAnimationField}[${current}]`, turnAnimationReasonPrefix)), currentClip);
 }
 
+export function servesFallAnimationName(families: NativeAnimationFamilyClips): boolean {
+  return families.servesFamily(fallAnimationField);
+}
+
 function fallOrWaitSequence(weaponType: number, families: NativeAnimationFamilyClips): PawnPlayAnimSequence {
   const fallKey = `${fallAnimationField}[${weaponType}]`;
-  if (!families.servesFamily(fallAnimationField)) return { status: "gap", key: fallKey, reason: fallAnimationNameUnservedReason };
+  if (!servesFallAnimationName(families)) return { status: "gap", key: fallKey, reason: fallAnimationNameUnservedReason };
   const fall = pawnPlayAnimSequenceOfKey(families, fallKey, fallAnimationReasonPrefix);
   return fall.status === "keep-current" ? pawnPlayAnimSequenceOfKey(families, `${waitAnimationField}[${weaponType}]`, fallAnimationReasonPrefix) : fall;
 }

@@ -211,6 +211,9 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     const teleported = pawnOf(presenter, "npc-1");
     expect(teleported.location).toEqual({ x: -300, y: 50, z: syntheticPawnHalfHeight + pawnRules.pawn.teleportRaise - 40 });
     expect(teleported.feetPosition.z).toBe(pawnRules.pawn.teleportRaise - 40);
+    expect(pawnRules.rows.find(row => row.id === "movement.teleportRaise")).toMatchObject({ status: "corrected-interlude",
+      interludeEvidence: "Engine.dll 4dd2f63c L2NetNotify::OnTeleportToLocation 0x1049B7F0, double 10.0 at 0x1089DE78",
+      provenance: expect.stringContaining("the pawn centre is f32((H + this) + z) with H added once") });
   });
 
   it("RW13-8 movementAnimationBranch follows the whole velocity (0x10624d46) and hasMoveGoal follows the goal: teleport standing, fall, land standing", () => {
