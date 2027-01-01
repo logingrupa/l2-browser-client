@@ -337,7 +337,7 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     revived.revive();
     expect(revived.checkSameAnim(deathWaitPastFrameZero)).toEqual({ kind: "none" });
     expect(revived.tickMoving({ ...tick("DeathWait_MFighter"), gait: "run" })).toEqual(transition(waitPoseRw2.revive));
-    expect(gapNames(revived)).toEqual(expect.arrayContaining(["pawn-same-anim-exceptions-unported", "pawn-same-anim-linked-mesh-instance-class-unverified",
+    expect(gapNames(revived)).toEqual(expect.arrayContaining(["pawn-same-anim-exceptions-unported", "pawn-same-anim-linked-mesh-other-items-uncaptured",
       "pawn-teleport-own-pawn-seamless-unported", "pawn-teleport-selected-actor-clear-unported",
       "pawn-teleport-tick-physics-order", "pawn-fall-rate-water-volume-unmodelled", "pawn-moving-without-move-record", "pawn-spawn-wait-type-unserved"]));
     expect(gapNames(revived)).not.toContain("pawn-turn-while-sitting-or-dead-untraced");

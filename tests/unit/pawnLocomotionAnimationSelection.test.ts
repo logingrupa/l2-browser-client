@@ -357,7 +357,7 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
       "pawn-update-movement-anim-type-two-unported", "pawn-wait-pose-weapon-variants-uncaptured",
       "pawn-die-abnormal-appendix-and-wyvern-unported", "local-player-stop-move-extras-unported", "pawn-nactionstop-skill-cast-unported",
       "adjust-pawn-location-far-move-unported", "pawn-moving-without-move-record", "pawn-same-anim-exceptions-unported",
-      "pawn-same-anim-linked-mesh-instance-class-unverified", "pawn-teleport-own-pawn-seamless-unported",
+      "pawn-same-anim-linked-mesh-other-items-uncaptured", "pawn-teleport-own-pawn-seamless-unported",
       "pawn-teleport-selected-actor-clear-unported", "pawn-teleport-tick-physics-order", "pawn-fall-rate-water-volume-unmodelled", "pawn-spawn-wait-type-unserved",
       "pawn-same-anim-linked-skeletal-mesh-unread"]);
     const chairPose = locomotionWith().inspection().namedGaps.find(gap => gap.name === "pawn-wait-pose-unported")?.detail;

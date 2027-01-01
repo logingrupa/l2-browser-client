@@ -103,7 +103,7 @@ describe(`movementPresenter adds the AddMoveTo catch-up term to every medium spe
     expect(pawnOf(presenter, localPlayerId).catchUpTerm).toEqual({ remainingSeconds: 0, speed: 0 });
   });
 
-  it(`RW16-5 'slow walk, server 150 behind': the pawn walks 62.3 units away from its target until T runs out, then turns back (${rw16Citation})`, () => {
+  it(`RW16-5 'slow walk, server 150 behind': the pawn walks 62.3 units away from its target until T runs out, then walks back toward it (${rw16Citation})`, () => {
     const rows = rw16TickRows.filter(row => row[0] === "slow walk, server 150 behind");
     const { presenter } = settledAtOrigin([localPlayerId]);
     const startX = pawnOf(presenter, localPlayerId).location.x;

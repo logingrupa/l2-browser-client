@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { headingTowards } from "../../src/scene/world/movement/pawnHeadingTowards";
+import { headingTowards } from "../../src/scene/world/movement/core/pawnRotation";
 import { worldYawToSourceHeading } from "../../src/world/sourceFrame";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { comboboxRowByIdentifier } from "./support/devSheetComboboxDriver";

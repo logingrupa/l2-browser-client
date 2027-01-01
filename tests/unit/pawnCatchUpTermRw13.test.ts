@@ -4,7 +4,7 @@ import {
   addMoveToCatchUpTerm, catchUpAfterPawnTick, INITIAL_PAWN_CATCH_UP, PAWN_CATCH_UP_CONSTANTS, validateLocationMediumSpeed, ZERO_CATCH_UP_TERM,
   type PawnCatchUpState,
 } from "../../src/scene/world/movement/core/pawnCatchUpTerm";
-import { advancePawnSimulation, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
+import { advancePawnSimulation, pawnMoveGoalFrom, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import { calculatePawnVelocity, type PawnSpeeds } from "../../src/scene/world/movement/core/pawnVelocity";
 import { boxVolumeWorld, centreAboveFloor, floorSlab, pawnContext, standingPawn, waterBox } from "../fixtures/movement/pawnWorldFixtures";
@@ -167,8 +167,9 @@ describe("advancePawnSimulation reads the speeds rebuilt at the previous pawn ti
 
   it("moves the first tick after AddMoveTo at the old speed and the second at s * m + V (rows 6712 and 6713)", () => {
     const context = pawnContext(boxVolumeWorld([floorSlab(0)]));
-    const start: PawnSimulation = { body: standingPawn(centreAboveFloor(0, 0, 0)), yaw: 0, skillCastTurn: null, moveTimerSeconds: 0,
-      speedGap: null, goal: { destination: centreAboveFloor(-220, 0, 0), offset: 0, runs: false, speeds: groundSpeeds },
+    const body = standingPawn(centreAboveFloor(0, 0, 0));
+    const start: PawnSimulation = { body, yaw: 0, desiredYaw: null, skillCastTurn: null, moveTimerSeconds: 0,
+      speedGap: null, goal: pawnMoveGoalFrom(body.location, { destination: centreAboveFloor(-220, 0, 0), offset: 0, runs: false, speeds: groundSpeeds }),
       catchUp: { ...INITIAL_PAWN_CATCH_UP, term: { remainingSeconds: 4.5, speed: Math.fround(40 / 4.5) } } };
     const first = advancePawnSimulation(context, start, walker, 0.0032);
     expect(first.body.velocity.x).toBeCloseTo(-40, fixtureDigits);
@@ -179,8 +180,9 @@ describe("advancePawnSimulation reads the speeds rebuilt at the previous pawn ti
 
   it("uses one medium speed for every substep of a split swimming frame, so a term ending inside the frame still covers all of it", () => {
     const context = pawnContext(boxVolumeWorld([waterBox([0, 0, 0], [2048, 2048, 512])]));
-    const swimming: PawnSimulation = { body: standingPawn({ x: 0, y: 0, z: 0 }, "swimming"), yaw: 0, skillCastTurn: null, moveTimerSeconds: 0, speedGap: null,
-      goal: { destination: { x: 1000, y: 0, z: 0 }, offset: 0, runs: false, speeds: groundSpeeds },
+    const body = standingPawn({ x: 0, y: 0, z: 0 }, "swimming");
+    const swimming: PawnSimulation = { body, yaw: 0, desiredYaw: null, skillCastTurn: null, moveTimerSeconds: 0, speedGap: null,
+      goal: pawnMoveGoalFrom(body.location, { destination: { x: 1000, y: 0, z: 0 }, offset: 0, runs: false, speeds: groundSpeeds }),
       catchUp: { term: { remainingSeconds: 0.03, speed: 20 }, rebuiltSpeed: 20, mediumSpeedOverride: null } };
     const first = advancePawnSimulation(context, swimming, walker, 0.1);
     expect(first.body.location.x).toBeCloseTo(7, fixtureDigits);

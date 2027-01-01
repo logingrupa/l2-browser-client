@@ -15,6 +15,7 @@ export const servedWeapongrpRowsByItem: ReadonlyMap<number, WeaponHandnessRecord
   [253, { tag: 0, handness: 7, addBone: 0 }],
   [2505, { tag: 0, handness: 0, addBone: 0 }],
   [6529, { tag: 0, handness: 4, addBone: 1 }],
+  [7575, { tag: 0, handness: 5, addBone: 1 }],
 ]);
 
 export const servedWeapongrpRowOfItem: WeaponHandnessOfItem = itemId => {

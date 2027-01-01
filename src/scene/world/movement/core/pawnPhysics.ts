@@ -2,18 +2,26 @@ import type { Vector3 } from "../../../../shared/math/vector3";
 import { isPawnInWater, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type PawnPhysicsMode, type PawnStepResult } from "./pawnBody";
 import { fallPawn } from "./pawnFalling";
 import { flyPawn } from "./pawnFlying";
-import { headingOfDirection, normalYawRate, skillCastYawRate, turnYawTowards, yawStepForTick } from "./pawnRotation";
+import { headingTowards, moveFocalPoint, normalYawRate, skillCastYawRate, turnYawTowards, yawStepForTick } from "./pawnRotation";
 import type { PawnRunStart } from "./pawnRunStart";
 import { calculatePawnVelocity, currentPawnSpeed, hasPawnArrived, type PawnSpeedEnvironment, type PawnSpeedGap, type PawnSpeeds } from "./pawnVelocity";
 import { catchUpAfterPawnTick, type PawnCatchUpState } from "./pawnCatchUpTerm";
 import { swimPawn } from "./pawnSwimming";
 import { walkPawn } from "./pawnWalking";
 
-export interface PawnMoveGoal {
+interface PawnMoveRequest {
   readonly destination: Vector3;
   readonly offset: number;
   readonly runs: boolean;
   readonly speeds: PawnSpeeds;
+}
+
+export interface PawnMoveGoal extends PawnMoveRequest {
+  readonly focalPoint: Vector3;
+}
+
+export function pawnMoveGoalFrom(location: Vector3, request: PawnMoveRequest): PawnMoveGoal {
+  return { ...request, focalPoint: moveFocalPoint(location, request.destination) };
 }
 
 export interface PawnTraits {
@@ -29,6 +37,7 @@ export interface PawnSkillCastTurn {
 export interface PawnSimulation {
   readonly body: PawnBody;
   readonly yaw: number;
+  readonly desiredYaw: number | null;
   readonly skillCastTurn: PawnSkillCastTurn | null;
   readonly goal: PawnMoveGoal | null;
   readonly moveTimerSeconds: number;
@@ -63,6 +72,16 @@ function runPawnMode(context: PawnPhysicsContext, body: PawnBody, desiredVelocit
   return continuesInNewMode ? runPawnMode(context, step.body, desiredVelocity, step.unusedSeconds, traits, nestedCalls + 1) : step.body;
 }
 
+function facesFocalPoint(location: Vector3, focalPoint: Vector3): boolean {
+  return location.x !== focalPoint.x || location.y !== focalPoint.y;
+}
+
+function desiredYawOfTick(simulation: PawnSimulation, location: Vector3): number | null {
+  const { goal, skillCastTurn } = simulation;
+  if (goal !== null && facesFocalPoint(location, goal.focalPoint)) return headingTowards(location, goal.focalPoint);
+  return skillCastTurn?.desiredYaw ?? simulation.desiredYaw;
+}
+
 function mediumSpeedOfTick(simulation: PawnSimulation, goal: PawnMoveGoal, environment: PawnSpeedEnvironment, traits: PawnTraits,
   frameMoveTimerSeconds: number): number | PawnSpeedGap {
   const { mediumSpeedOverride, rebuiltSpeed } = simulation.catchUp;
@@ -87,11 +106,11 @@ function advanceOneTick(context: PawnPhysicsContext, simulation: PawnSimulation,
   });
   const movedBody = runPawnMode(context, body, desiredVelocity, tickSeconds, traits, 0);
   const hasArrived = goal !== null && hasPawnArrived({ location: movedBody.location, destination: goal.destination, offset: goal.offset, measuresVertical }, context.rules);
-  const turnsTowardMove = desiredVelocity.x !== 0 || desiredVelocity.y !== 0, { skillCastTurn } = simulation;
-  const desiredYaw = turnsTowardMove ? headingOfDirection(desiredVelocity) : skillCastTurn?.desiredYaw ?? null;
+  const { skillCastTurn } = simulation;
+  const desiredYaw = desiredYawOfTick(simulation, body.location);
   const yawRate = skillCastTurn === null ? normalYawRate(traits.isLocalPlayer, context.rules) : skillCastYawRate;
   const yaw = desiredYaw === null ? simulation.yaw : turnYawTowards(simulation.yaw, desiredYaw, yawStepForTick(tickSeconds, traits.isLocalPlayer, yawRate));
-  return { body: movedBody, yaw, skillCastTurn, goal: hasArrived ? null : goal, moveTimerSeconds: hasArrived ? 0 : moveTimerSeconds, speedGap: null,
+  return { body: movedBody, yaw, desiredYaw, skillCastTurn, goal: hasArrived ? null : goal, moveTimerSeconds: hasArrived ? 0 : moveTimerSeconds, speedGap: null,
     catchUp: simulation.catchUp };
 }
 

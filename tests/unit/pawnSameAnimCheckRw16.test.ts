@@ -8,6 +8,7 @@ import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
   servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
+import { sameAnimChannelLeftByLiveTick } from "./support/sameAnimLiveTickChannel";
 import { pinnedWaitMovementRw16FixtureText } from "./support/waitMovementRw16Fixture";
 
 const rw16Citation = "rea-deliveries/20261231-wait-movement-rw16 (manifest 1f836275) ticks.jsonl 4ac296ef";
@@ -47,7 +48,7 @@ const deathWaitPastFrameZero: PawnSameAnimChannel = { clip: "DeathWait_MFighter"
 
 function channelLeftBy(row: TickRow, frameCount: number): PawnSameAnimChannel {
   const [, , , clip, frame, rate] = row;
-  return { clip, position: frame, channelRate: rate, frameCount, animating: frame < 0 || rate !== 0 };
+  return sameAnimChannelLeftByLiveTick({ clip, frame, rate }, frameCount);
 }
 
 function holdingOn(channel: PawnSameAnimChannel): PawnSameAnimCheckInputs {

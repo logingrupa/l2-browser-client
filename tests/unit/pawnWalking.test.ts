@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Vector3 } from "../../src/shared/math/vector3";
 import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import type { PawnBody } from "../../src/scene/world/movement/core/pawnBody";
-import { advancePawnSimulation, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
+import { advancePawnSimulation, pawnMoveGoalFrom, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
 import { INITIAL_PAWN_CATCH_UP } from "../../src/scene/world/movement/core/pawnCatchUpTerm";
-import { headingOfDirection, normalYawRate, turnYawTowards, yawStepForTick } from "../../src/scene/world/movement/core/pawnRotation";
+import { headingTowards, normalYawRate, turnYawTowards, yawStepForTick } from "../../src/scene/world/movement/core/pawnRotation";
 import { npcRunsFromFirstTick, pawnRunStartOfWalkAnimFrame, unservedPawnRunStart } from "../../src/scene/world/movement/core/pawnRunStart";
 import { calculatePawnVelocity, currentPawnSpeed, hasPawnArrived, type PawnSpeeds } from "../../src/scene/world/movement/core/pawnVelocity";
 import { sameFloorBaseActor, walkPawn } from "../../src/scene/world/movement/core/pawnWalking";
@@ -26,7 +26,7 @@ const remotePawn: PawnTraits = { isLocalPlayer: false, runStart: npcRunsFromFirs
 const localPlayer: PawnTraits = { isLocalPlayer: true, runStart: servedRunStart, flies: false };
 
 function simulationTowards(body: PawnBody, destination: Vector3, runs: boolean): PawnSimulation {
-  return { body, yaw: 0, skillCastTurn: null, goal: { destination, offset: 0, runs, speeds: groundSpeeds }, moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
+  return { body, yaw: 0, desiredYaw: null, skillCastTurn: null, goal: pawnMoveGoalFrom(body.location, { destination, offset: 0, runs, speeds: groundSpeeds }), moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
 }
 
 function advanceFrames(simulation: PawnSimulation, traits: PawnTraits, frameCount: number, world = boxVolumeWorld([floorSlab(0)])): PawnSimulation[] {
@@ -106,11 +106,12 @@ describe("calcVelocity, GetCurSpeed and arrival", () => {
 });
 
 describe("fixed-rate yaw", () => {
-  it("measures headings from +X with 16384 along +Y", () => {
-    expect(headingOfDirection({ x: 1, y: 0, z: 0 })).toBe(0);
-    expect(headingOfDirection({ x: 0, y: 1, z: 0 })).toBe(16384);
-    expect(headingOfDirection({ x: -1, y: 0, z: 0 })).toBe(32768);
-    expect(headingOfDirection({ x: 0, y: -1, z: 0 })).toBe(49152);
+  it("measures headings from +X as FVector::Rotation does, truncating 65535 units per turn, so +Y is 16383 and -X is 32767", () => {
+    const origin = { x: 0, y: 0, z: 0 };
+    expect(headingTowards(origin, { x: 1, y: 0, z: 0 })).toBe(0);
+    expect(headingTowards(origin, { x: 0, y: 1, z: 0 })).toBe(16383);
+    expect(headingTowards(origin, { x: -1, y: 0, z: 0 })).toBe(32767);
+    expect(headingTowards(origin, { x: 0, y: -1, z: 0 })).toBe(49153);
   });
 
   it("turns the shorter way by at most the rounded local rate or the truncated rate of other pawns", () => {
@@ -184,7 +185,7 @@ describe("walking with the floor probe and the floor gap band", () => {
         frame.body.velocity.x, frame.body.velocity.y, frame.yaw, frame.goal === null ? 0 : 1]),
     };
     expect(frames.at(-1)!.goal).toBeNull();
-    expect(frames.at(-1)!.yaw).toBe(headingOfDirection({ x: -120, y: 160, z: 0 }));
+    expect(frames.at(-1)!.yaw).toBe(headingTowards(start.body.location, start.goal!.focalPoint));
     expectMovementGoldenTrace("pawn-walking-turn.golden.json", trace);
   });
 });
