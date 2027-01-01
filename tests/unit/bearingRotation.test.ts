@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bearingRotation, vectorRotation } from "../../src/environment/model/lightmapRebuild/rotatorVector";
-import { headingTowards } from "../../src/scene/world/movement/pawnHeadingTowards";
+import { headingTowards } from "../../src/scene/world/movement/core/pawnRotation";
+import { bearingRotation, vectorRotation } from "../../src/shared/math/vectorRotation";
 
 describe("bearing rotation", () => {
   it("reproduces the pc1b Q7 fixture: Rotation(target - caster) is (0,16383,0)", () => {

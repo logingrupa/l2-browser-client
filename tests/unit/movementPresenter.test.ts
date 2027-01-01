@@ -21,7 +21,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     advanceFrames(240);
     const pawn = pawnOf(presenter, localPlayerId);
     expect(pawn.hasMoveGoal).toBe(false);
-    expect(pawn.heading).toBe(16384);
+    expect(pawn.heading).toBe(16383);
     expect(Math.abs(pawn.feetPosition.y - 200)).toBeLessThanOrEqual(pawnRules.pawn.arrivalSlack);
     expect(pawn).toMatchObject({ mode: "walking", heldReason: null, floor: { kind: "volume" } });
   });
@@ -274,7 +274,7 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.stopMove(localPlayerId);
     advanceFrames(120);
     expect(intents.slice(reportsBeforeStop)).toEqual([{ frame: 240, intent: { type: "report-position", position: standing.feetPosition, heading: standing.heading } }]);
-    expect(standing.heading).toBe(16384);
+    expect(standing.heading).toBe(16383);
   });
 
   it("RW13-9: StopMove on a remote pawn ends its goal and sends no report, as the 0x48 branch is LineagePlayerController only (IsA at 0x1056cfd5)", () => {

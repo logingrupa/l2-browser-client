@@ -3,8 +3,6 @@ import { confirmedInterludeConstantRow } from "../../../shared/referenceConstant
 const helpersReport = "DB-17 ordinary-lightmap-rebuild-helpers.json fb15ebf4";
 const engineConstant = (virtualAddress: string, byteOffset: number, bytesHex: string) =>
   `${helpersReport}; Engine.dll 4dd2f63c constant ${virtualAddress} (file offset ${byteOffset}, bytes ${bytesHex})`;
-const coreConstant = (virtualAddress: string, byteOffset: number, bytesHex: string, report: string) =>
-  `${report}; Core.dll 9462f87a constant ${virtualAddress} (file offset ${byteOffset}, bytes ${bytesHex})`;
 const listingEvidence = (evidence: string) => `${helpersReport}; ${evidence}`;
 
 export const DYNAMIC_LIGHT_CONSTANTS = {
@@ -12,10 +10,6 @@ export const DYNAMIC_LIGHT_CONSTANTS = {
     `${engineConstant("0x10852238", 5576248, "000000000000f03f")}; ALight::WorldLightRadius 0x10343137 fadd before the fmul, LightRadius float at actor +0x3c4`),
   worldLightRadiusScale: confirmedInterludeConstantRow("dynamic-light.world-light-radius-scale", 25,
     `${engineConstant("0x10854b50", 5586768, "0000000000003940")}; ALight::WorldLightRadius 0x1034313d fmul, float32 store 0x10343143, FDynamicLight::Update stores dyn +0x20 at 0x1067502a`),
-  vectorRotationUnitsPerTurn: confirmedInterludeConstantRow("dynamic-light.vector-rotation-units-per-turn", 65535,
-    `${coreConstant("0x101d5e50", 876112, "00000000e0ffef40", "DB-10 environment-transition-sun-moon.json da75b320 claim audit C-rotator-quantization (0x1014d5d8 fmul 65535.0 then fdiv 2*pi, correcting the 32768/pi in claims[25])")}; FVector::Rotation 0x1014d5d8 and 0x1014d619 fmul after appAtan2`),
-  vectorRotationRadiansPerTurn: confirmedInterludeConstantRow("dynamic-light.vector-rotation-radians-per-turn", 6.283185307179586,
-    `${coreConstant("0x101cdf90", 843664, "182d4454fb211940", "DB-10 environment-transition-sun-moon.json da75b320 claim audit C-rotator-quantization (0x1014d5d8 fmul 65535.0 then fdiv 2*pi, correcting the 32768/pi in claims[25])")}; FVector::Rotation 0x1014d5de and 0x1014d622 fdiv before _ftol2`),
   movableSunNegation: confirmedInterludeConstantRow("dynamic-light.movable-sun-negation", -1,
     `${engineConstant("0x108a0660", 5896800, "000000000000f0bf")}; ANMovableSunLight::Tick 0x105d8279 negates SlopeSunAngle when 0x10c51050 is set and 0x105d82da-0x105d82f2 negates the rotated vector before FVector::Rotation`),
   movableSunSlopeShift: confirmedInterludeConstantRow("dynamic-light.movable-sun-slope-shift", 15,

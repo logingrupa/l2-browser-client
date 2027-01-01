@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { vectorRotation } from "../../src/environment/model/lightmapRebuild/rotatorVector";
+import { vectorRotation } from "../../src/shared/math/vectorRotation";
 import { locateEffectActorSpawn, locateEffectAttachUnportedReason, type LocateEffectPawn, type LocateEffectStageMoment } from "../../src/effects/locateEffectSpawns";
 import { locateEffectAttachMethods, type LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
 import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";

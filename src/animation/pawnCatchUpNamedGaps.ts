@@ -1,4 +1,5 @@
 import { catchUpTermDelivery } from "../scene/world/movement/core/pawnCatchUpTerm";
+import { moveFacingRw24Source } from "../scene/world/movement/core/pawnRotation";
 import type { PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 
 export const pawnCatchUpNamedGaps: readonly PawnLocomotionNamedGap[] = [
@@ -15,8 +16,11 @@ export const pawnCatchUpNamedGaps: readonly PawnLocomotionNamedGap[] = [
     + "the move or stops it was not traced." },
   { name: "validate-location-move-toward-unported", detail: "A pawn in MoveToward (latent 503) measures the ValidateLocation difference from "
     + "MoveTarget +0x3f0 and does nothing when MoveTarget is null (0x1048f23b); the presenter moves only to destinations and ignores move.targetId." },
-  { name: "catch-up-negative-speed-facing-unresolved", detail: "Under a negative medium speed the native Acceleration stays toward the target "
-    + "(RW16-5, -2048) while the pawn walks away; the RW16 ticks carry no yaw, so the port keeps turning toward its velocity." },
+  { name: "move-facing-controller-scope-unverified", detail: "Every pawn with a move goal turns toward the FocalPoint set with the goal, as "
+    + "APlayerController::Tick turns the CharInfo players of RW24-2. The NPC controller tick 0x105d2110, an NPC's RotationRate and the own "
+    + "player's rotating camera mode were not traced; the FocalPoint is taken after the move's AdjustPawnLocation, as AddMoveTo is, and a goal "
+    + "whose FocalPoint is the pawn's location holds the yaw, where FVector::Rotation would give 0 "
+    + `(not traced; ${moveFacingRw24Source}).` },
   { name: "catch-up-term-held-with-pawn", detail: "The native pawn tick has no hold. While the presenter holds a pawn (collision not resident, a "
     + "speed gap) its MoveTimer and T do not count, and T counts the same capped frame seconds (movement.substeps.frameCap) as the physics." },
   { name: "catch-up-velocity-limit-offset", detail: "CalcVelocity 0x10639950 replaces the velocity by d / dt when |Velocity| * dt > |d| with no "

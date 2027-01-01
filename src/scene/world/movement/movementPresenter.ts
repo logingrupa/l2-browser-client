@@ -14,10 +14,10 @@ import {
   ADJUST_PAWN_LOCATION_CONSTANTS, adjustPawnLocationToServerPoint, groundLocationUnderServerPoint, groundTraceAdjustment, placedKeepingMotion,
   type GroundTraceServerPoint, type ServerPointAdjustment,
 } from "./core/adjustPawnLocationToServerPoint";
-import { advancePawnSimulation, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
+import { headingTowards } from "./core/pawnRotation";
+import { advancePawnSimulation, pawnMoveGoalFrom, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
 import { addMoveToCatchUpTerm, INITIAL_PAWN_CATCH_UP, PAWN_CATCH_UP_CONSTANTS, ZERO_CATCH_UP_TERM, type PawnCatchUpTerm } from "./core/pawnCatchUpTerm";
 import { pawnSpeedAtPacket, validateLocationOfRemotePawn, type PawnKeptMoveSpeeds, type PawnValidateLocationGate } from "./core/pawnValidateLocation";
-import { headingTowards } from "./pawnHeadingTowards";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
 import { movementAnimationBranchOfBody, type PawnMovementAnimationBranch } from "./core/pawnMovementAnimationBranch";
 import type { PawnSpeedGap } from "./core/pawnVelocity";
@@ -217,14 +217,14 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const collisionHeight = event.collision.height;
     const origin = centreOf(event.origin, collisionHeight);
     const runs = event.moveType === rules.pawn.runMoveType;
-    const goal = { destination: centreOf(event.destination, collisionHeight), offset: event.offset ?? 0, runs, speeds };
     const existing = pawnsByEntityId.get(entityId);
     const placed = existing === undefined
-      ? presentedPawn({ body: standingBody(origin, event.collision), yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0, speedGap: null,
+      ? presentedPawn({ body: standingBody(origin, event.collision), yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedGap: null,
         catchUp: INITIAL_PAWN_CATCH_UP }, null, null)
-      : placedForMove(entityId, existing, { ...existing.simulation, goal,
+      : placedForMove(entityId, existing, { ...existing.simulation,
         body: { ...existing.simulation.body, collisionRadius: event.collision.radius, collisionHeight } }, origin, float32Vector(event.origin));
-    const { simulation } = placed;
+    const goal = pawnMoveGoalFrom(placed.simulation.body.location, { destination: centreOf(event.destination, collisionHeight), offset: event.offset ?? 0, runs, speeds });
+    const simulation: PawnSimulation = { ...placed.simulation, goal };
     const keptMoveSpeeds = { speeds, runs };
     const packetSpeed = pawnSpeedAtPacket(simulation, keptMoveSpeeds, pawnTraits(entityId).runStart);
     const term = packetSpeed === null ? ZERO_CATCH_UP_TERM : addMoveToCatchUpTerm({

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { skillCastTurnAimOf } from "../../src/animation/skillCastCasterTurn";
-import { skillCastYawRate } from "../../src/scene/world/movement/core/pawnRotation";
-import { headingTowards } from "../../src/scene/world/movement/pawnHeadingTowards";
+import { headingTowards, skillCastYawRate } from "../../src/scene/world/movement/core/pawnRotation";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";

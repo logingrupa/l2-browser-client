@@ -125,7 +125,7 @@ describe("UGameEngine::AdjustPawnLocation 0x1048e300 (RW13-6, rw13 q6.json f3608
     expect(after).toMatchObject({ physics34: 2, velocity: [0, 0, -743.7678], location: [4616, 68500, -4323] });
     const falling: PawnBody = { ...body, mode: "falling", velocity: vectorOf(after.velocity!), floor: { kind: "bsp-tree", tileId: "live" }, restsInFloorBand: true };
     const running: PawnSimulation = { ...simulationAt(falling), yaw: 1234, moveTimerSeconds: 0.7054,
-      goal: { destination: { x: 1, y: 2, z: 3 }, offset: 0, runs: true, speeds: { walk: 80, run: 120, swimWalk: null, swimRun: null, flyWalk: null, flyRun: null, nonAttackSpeedRate: 1 } } };
+      goal: { destination: { x: 1, y: 2, z: 3 }, focalPoint: { x: 2, y: 4, z: 6 }, offset: 0, runs: true, speeds: { walk: 80, run: 120, swimWalk: null, swimRun: null, flyWalk: null, flyRun: null, nonAttackSpeedRate: 1 } } };
     const placed = placedSimulation(adjustPawnLocationToServerPoint(emptyWorldContext, running, serverPoint, livingRemotePawn, residentEverywhere));
     expect(placed).toEqual({ ...running, body: { ...falling, location: vectorOf(after.location!), floor: null, restsInFloorBand: false } });
   });

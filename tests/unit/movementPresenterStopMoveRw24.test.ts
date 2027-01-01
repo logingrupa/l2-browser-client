@@ -6,7 +6,7 @@ import { ordinaryGroundWaitTweenSeconds } from "../../src/animation/pawnMovement
 import { npcStopMoveControllerTurnUnverifiedGap, onStopMoveRw24Source } from "../../src/animation/pawnWaitTypeNamedGaps";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { ADJUST_PAWN_LOCATION_CONSTANTS } from "../../src/scene/world/movement/core/adjustPawnLocationToServerPoint";
-import { headingOfDirection } from "../../src/scene/world/movement/core/pawnRotation";
+import { headingTowards } from "../../src/scene/world/movement/core/pawnRotation";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
 import type { MovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import { boxVolumeWorld, flatTerrainWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, terrainQuadCentre } from "../fixtures/movement/pawnWorldFixtures";
@@ -64,6 +64,7 @@ const headingUnitsPerRadian = 32768 / Math.PI;
 const mFighterRunFamilies = memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterRunAndWaitReferences)));
 
 const yawOf = (rotation: SourceTriple) => rotation[1];
+const headingAlong = (direction: SourcePosition) => headingTowards({ x: 0, y: 0, z: 0 }, direction);
 const isZero = (vector: SourceTriple) => vector.every(component => component === 0);
 const differenceOf = (left: SourceTriple, right: SourceTriple): SourceTriple => [left[0] - right[0], left[1] - right[1], left[2] - right[2]];
 const tripleOf = (position: SourcePosition): SourceTriple => [position.x, position.y, position.z];
@@ -153,7 +154,7 @@ describe(`movementPresenter runs StopMove 0x47 for a remote player as OnStopMove
       const beforeStop = pawnOf(presenter, remotePlayerId);
       expect(beforeStop).toMatchObject({ hasMoveGoal: true, movementAnimationBranch: "moving" });
       expect(beforeStop.heading).not.toBe(stopCase.packet.heading);
-      expect(beforeStop.heading === headingOfDirection(nativeRunDirectionOf(stopCase))).toBe(!nativeTurnsBeforeStop(stopCase));
+      expect(beforeStop.heading === headingAlong(nativeRunDirectionOf(stopCase))).toBe(!nativeTurnsBeforeStop(stopCase));
 
       const stopPoint = stopPointOf(presenter, stopCase);
       presenter.applyEvent({ type: "stop", entityId: remotePlayerId, position: stopPoint, heading: stopCase.packet.heading });
@@ -209,7 +210,7 @@ describe(`movementPresenter runs StopMove 0x47 for a remote player as OnStopMove
     presenter.applyEvent(runMoveOf(feetPosition, { x: feetPosition.x + direction.x * goalDistance, y: feetPosition.y + direction.y * goalDistance, z: feetPosition.z }, npcId));
     advanceFrames(turnUpFrames);
     const beforeStop = pawnOf(presenter, npcId);
-    expect(beforeStop.heading).not.toBe(headingOfDirection(direction));
+    expect(beforeStop.heading).not.toBe(headingAlong(direction));
     presenter.applyEvent({ type: "stop", entityId: npcId, position: beforeStop.feetPosition, heading: stopCase.packet.heading });
     advanceFrames(runUpFrames);
     expect(pawnOf(presenter, npcId)).toMatchObject({ hasMoveGoal: false, movementAnimationBranch: "standing", heading: beforeStop.heading });

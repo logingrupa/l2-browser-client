@@ -1,4 +1,5 @@
-import { bearingRotation, rotatorVector } from "../environment/model/lightmapRebuild/rotatorVector";
+import { rotatorVector } from "../environment/model/lightmapRebuild/rotatorVector";
+import { bearingRotation } from "../shared/math/vectorRotation";
 import type { RotatorUnits } from "../shared/math/rotator";
 import type { SourcePosition } from "../world/sourceFrame";
 

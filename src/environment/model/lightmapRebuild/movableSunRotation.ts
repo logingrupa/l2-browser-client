@@ -4,7 +4,8 @@ import { moonAngles, sunAngles } from "../nativeSunMoonDirection";
 import { truncateToInt32 } from "../../../shared/math/x87IntegerConversion";
 import { DYNAMIC_LIGHT_CONSTANTS } from "./dynamicLightEngineConstants";
 import type { NativeVector3 } from "./lightmapRebuildTypes";
-import { sineTableCosine, sineTableSine, vectorRotation } from "./rotatorVector";
+import { vectorRotation } from "../../../shared/math/vectorRotation";
+import { sineTableCosine, sineTableSine } from "./rotatorVector";
 
 export interface MovableSunTickInput {
   readonly hour: number;

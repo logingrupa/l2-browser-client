@@ -6,7 +6,7 @@ import {
   writeWorldPositionAsSource,
   worldYawToSourceHeading,
 } from "../../src/world/sourceFrame";
-import { headingOfDirection } from "../../src/scene/world/movement/core/pawnRotation";
+import { headingTowards } from "../../src/scene/world/movement/core/pawnRotation";
 
 const visualRootForward = { x: 0, y: 0, z: 1 };
 
@@ -54,10 +54,10 @@ describe("source frame headings", () => {
 
   it("faces the visual root forward along every source movement direction the pawn heading is taken from", () => {
     for (const [sourceX, sourceY] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-3, 2]]) {
-      const facing = babylonYawRotation(sourceHeadingToWorldYaw(headingOfDirection({ x: sourceX!, y: sourceY!, z: 0 })), visualRootForward);
+      const facing = babylonYawRotation(sourceHeadingToWorldYaw(headingTowards({ x: 0, y: 0, z: 0 }, { x: sourceX!, y: sourceY!, z: 0 })), visualRootForward);
       const movement = sourcePositionToWorld({ x: sourceX!, y: sourceY!, z: 0 }), movementLength = Math.hypot(movement.x, movement.z);
-      expect(facing.x).toBeCloseTo(movement.x / movementLength, 4);
-      expect(facing.z).toBeCloseTo(movement.z / movementLength, 4);
+      expect(facing.x).toBeCloseTo(movement.x / movementLength, 3);
+      expect(facing.z).toBeCloseTo(movement.z / movementLength, 3);
     }
   });
 
