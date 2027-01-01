@@ -12,7 +12,7 @@ export interface AdjustPawnLocationSubject {
 export type ServerPointAdjustment =
   | { readonly kind: "kept" }
   | { readonly kind: "placed"; readonly simulation: PawnSimulation }
-  | { readonly kind: "awaits-ground-collision" };
+  | { readonly kind: "awaits-ground-collision"; readonly simulation: PawnSimulation };
 
 type ServerPointBranch = "kept" | "takes-point" | "traces-ground";
 
@@ -69,6 +69,9 @@ export function groundLocationUnderServerPoint(context: PawnPhysicsContext, body
   return { ...hitLocation, z: Math.fround(hitLocation.z + (floorBand.target - reportedGap)) };
 }
 
+const centreWithFeetOnServerPoint = (body: PawnBody, serverPoint: Vector3): Vector3 =>
+  ({ ...serverPoint, z: Math.fround(serverPoint.z + body.collisionHeight) });
+
 export function placedKeepingMotion(simulation: PawnSimulation, location: Vector3): PawnSimulation {
   return { ...simulation, body: { ...simulation.body, location, floor: null, restsInFloorBand: false } };
 }
@@ -78,6 +81,8 @@ export function adjustPawnLocationToServerPoint(context: PawnPhysicsContext, sim
   const branch = serverPointBranch(simulation.body, serverPoint, subject);
   if (branch === "kept") return { kind: "kept" };
   if (branch === "takes-point") return { kind: "placed", simulation: placedKeepingMotion(simulation, serverPoint) };
-  if (!groundCollisionIsResident(serverPoint)) return { kind: "awaits-ground-collision" };
+  if (!groundCollisionIsResident(serverPoint)) {
+    return { kind: "awaits-ground-collision", simulation: placedKeepingMotion(simulation, centreWithFeetOnServerPoint(simulation.body, serverPoint)) };
+  }
   return { kind: "placed", simulation: placedKeepingMotion(simulation, groundLocationUnderServerPoint(context, simulation.body, serverPoint)) };
 }

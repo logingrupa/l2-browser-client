@@ -60,7 +60,9 @@ const adjustPawnLocationFarMoveUnportedGap: PawnLocomotionNamedGap = { name: "ad
     + "adds to. Environment +0x778 is not served, so a pawn in the swimming or flying mode takes the point, an inference from the live water case "
     + "(falling, Environment 0, traced). A stop keeps the Lineage2JS 200-unit snap with no trace, because no delivery routes OnStopMove through "
     + "AdjustPawnLocation; a move of a pawn whose spawn trace has not run still places it at the move origin with no trace; a trace onto a cell "
-    + "that is not resident waits, holding the pawn, until the cell is resident. The 200, 20, 30, 30 and 30 are code rows until the movement "
+    + "that is not resident puts the feet on the server point and holds the pawn until the cell is resident, then traces (native traces at once, "
+    + "with the level loaded); later records measure the 200 units from there, and outside every cell footprint the pawn stays held on the point "
+    + "as collision-cell-absent. The 200, 20, 30, 30 and 30 are code rows until the movement "
     + `recipe promotes them (${waitMovementRw13Rw16Answers}: RW13-6 q6.json f3608ac2, events.json 399213bf; ${sitDeathRw3Answers} q6.json 6aaac43b).` };
 
 const movingWithoutMoveRecordGap: PawnLocomotionNamedGap = { name: "pawn-moving-without-move-record", detail: "An accepted move sets WaitType "

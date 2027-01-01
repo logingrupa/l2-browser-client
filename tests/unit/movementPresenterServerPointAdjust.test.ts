@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SourcePosition } from "../../src/world/sourceFrame";
 import type { WorldEvent } from "../../src/world/worldTypes";
+import type { CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import { decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { boxVolumeWorld, floorSlab, pawnRules, syntheticPawnHalfHeight, waterBox } from "../fixtures/movement/pawnWorldFixtures";
 import { emptyChunkArrays, fixtureTileId } from "../fixtures/movement/movementCollisionFixtures";
@@ -16,6 +17,20 @@ const expectFeetOnFloorTop = (feetHeight: number) => {
   expect(feetHeight).toBeGreaterThanOrEqual(0);
   expect(feetHeight).toBeLessThan(pawnRules.pawn.floorProbe);
 };
+
+const eastCellId = "90_90/east";
+const westCellId = "90_90/west";
+const serverPointAboveFloorZ = 20;
+
+function levelWithUnloadedCells() {
+  const world = boxVolumeWorld([floorSlab(0, -6144, 6144)]);
+  world.requireCell(eastCellId, { minimumX: 4096, minimumY: -4096, maximumX: 8192, maximumY: 4096 });
+  world.requireCell(westCellId, { minimumX: -8192, minimumY: -4096, maximumX: -4096, maximumY: 4096 });
+  return { world, level: presenterOn(world) };
+}
+
+const loadCell = (world: CollisionWorld, cellId: string) =>
+  world.addCell(cellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(emptyChunkArrays()), { cellId, tileId: fixtureTileId }));
 
 function settledOnFloor(entityIds: readonly string[]) {
   const level = presenterOn(boxVolumeWorld([floorSlab(0, -2048, 6144)]));
@@ -82,22 +97,55 @@ describe("movementPresenter runs AdjustPawnLocation 0x1048e300 on change-wait-ty
     expect(pawnOf(presenter, "remote").mode).toBe("swimming");
   });
 
-  it("RW13-6 a snap whose ground cell is not resident holds the pawn, then traces the floor once the cell is resident, not the raw point", () => {
-    const world = boxVolumeWorld([floorSlab(0, -2048, 6144)]);
-    const level = presenterOn(world);
-    const eastCellId = "90_90/east";
-    world.requireCell(eastCellId, { minimumX: 4096, minimumY: -4096, maximumX: 8192, maximumY: 4096 });
+  it("RW13-6 a snap whose ground cell is not resident puts the feet on the server point and holds, keeps a later point within 200 of it, then traces the floor once the cell is resident", () => {
+    const { world, level } = levelWithUnloadedCells();
     level.presenter.applyEvent(moveEvent("remote", { x: 3900, y: 0, z: feetZ }, { x: 3900, y: 0, z: feetZ }));
     level.advanceFrames(30);
-    const standing = pawnOf(level.presenter, "remote");
-    level.presenter.applyEvent(moveEvent("remote", { x: 4300, y: 0, z: feetZ }, { x: 4300, y: 0, z: feetZ }));
+    level.presenter.applyEvent(moveEvent("remote", { x: 4300, y: 0, z: serverPointAboveFloorZ }, { x: 4300, y: 0, z: serverPointAboveFloorZ }));
     level.advanceFrames(5);
-    expect(pawnOf(level.presenter, "remote")).toMatchObject({ heldReason: "collision-not-ready", feetPosition: standing.feetPosition });
-    world.addCell(eastCellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(emptyChunkArrays()), { cellId: eastCellId, tileId: fixtureTileId }));
+    expect(pawnOf(level.presenter, "remote")).toMatchObject({ heldReason: "collision-not-ready", feetPosition: { x: 4300, y: 0, z: serverPointAboveFloorZ } });
+    level.presenter.applyEvent(waitTypeChange("remote", { x: 4400, y: 0, z: serverPointAboveFloorZ }));
+    expect(pawnOf(level.presenter, "remote").feetPosition).toEqual({ x: 4300, y: 0, z: serverPointAboveFloorZ });
+    loadCell(world, eastCellId);
     level.advanceFrames(1);
     const placed = pawnOf(level.presenter, "remote");
     expect(placed).toMatchObject({ heldReason: null, feetPosition: { x: 4300, y: 0 } });
     expectFeetOnFloorTop(placed.feetPosition.z);
-    expect(placed.location.z).toBeGreaterThan(feetZ + syntheticPawnHalfHeight / 2);
+  });
+
+  it("RW13-6 a later server point more than 200 from a waiting one snaps there and drops the waiting trace, even within 200 of the old spot", () => {
+    const { world, level } = levelWithUnloadedCells();
+    level.presenter.applyEvent(moveEvent("remote", { x: 3900, y: 0, z: feetZ }, { x: 3900, y: 0, z: feetZ }));
+    level.advanceFrames(30);
+    level.presenter.applyEvent(waitTypeChange("remote", { x: 4300, y: 0, z: serverPointAboveFloorZ }));
+    level.presenter.applyEvent(waitTypeChange("remote", { x: 3950, y: 0, z: serverPointAboveFloorZ }));
+    const snapped = pawnOf(level.presenter, "remote");
+    expect(snapped.feetPosition.x).toBe(3950);
+    expectFeetOnFloorTop(snapped.feetPosition.z);
+    loadCell(world, eastCellId);
+    level.advanceFrames(5);
+    expect(pawnOf(level.presenter, "remote").feetPosition.x).toBe(3950);
+  });
+
+  it("RW13-6 a waiting snap leaves a pawn whose old spot is not resident and traces once the new cell is resident", () => {
+    const { world, level } = levelWithUnloadedCells();
+    level.presenter.applyEvent(moveEvent("remote", { x: -4300, y: 0, z: feetZ }, { x: -4300, y: 0, z: feetZ }));
+    level.advanceFrames(5);
+    expect(pawnOf(level.presenter, "remote").heldReason).toBe("collision-not-ready");
+    level.presenter.applyEvent(moveEvent("remote", { x: 4300, y: 0, z: serverPointAboveFloorZ }, { x: 4300, y: 0, z: feetZ }));
+    loadCell(world, eastCellId);
+    level.advanceFrames(1);
+    const placed = pawnOf(level.presenter, "remote");
+    expect(placed).toMatchObject({ heldReason: null, feetPosition: { x: 4300, y: 0 } });
+    expectFeetOnFloorTop(placed.feetPosition.z);
+  });
+
+  it("RW13-6 a snap to a point outside every collision cell puts the feet on the server point and holds it as collision-cell-absent", () => {
+    const { presenter, advanceFrames } = settledOnFloor(["remote"]);
+    presenter.applyEvent(waitTypeChange("remote", { x: 4300, y: 0, z: serverPointAboveFloorZ }));
+    advanceFrames(5);
+    expect(pawnOf(presenter, "remote")).toMatchObject({
+      heldReason: "collision-cell-absent", readiness: "no-collision-cell", feetPosition: { x: 4300, y: 0, z: serverPointAboveFloorZ },
+    });
   });
 });

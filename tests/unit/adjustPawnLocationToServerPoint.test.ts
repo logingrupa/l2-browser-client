@@ -169,10 +169,10 @@ describe("UGameEngine::AdjustPawnLocation 0x1048e300 (RW13-6, rw13 q6.json f3608
     expect(lineCheckSpy).toHaveBeenCalledTimes(30);
   });
 
-  it("RW13-6 waits without a trace while the ground under the point has no resident collision", () => {
-    const body = standingPawn({ x: 0, y: 0, z: 23 });
-    expect(adjustPawnLocationToServerPoint(emptyWorldContext, simulationAt(body), { x: 250, y: 0, z: 0 }, livingRemotePawn, () => false))
-      .toEqual({ kind: "awaits-ground-collision" });
+  it("RW13-6 puts the feet on the server point and waits without a trace while the ground under it has no resident collision", () => {
+    const body = { ...standingPawn({ x: 0, y: 0, z: 23 }), velocity: { x: -119.8595, y: 0, z: 0 } };
+    const waiting = adjustPawnLocationToServerPoint(emptyWorldContext, simulationAt(body), { x: 250, y: 0, z: 7 }, livingRemotePawn, () => false);
+    expect(waiting).toEqual({ kind: "awaits-ground-collision", simulation: simulationAt({ ...body, location: { x: 250, y: 0, z: 7 + body.collisionHeight } }) });
     expect(lineCheckSpy).not.toHaveBeenCalled();
   });
 });

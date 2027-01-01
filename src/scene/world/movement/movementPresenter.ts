@@ -179,11 +179,9 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   function adjustedToServerPoint(entityId: string, pawn: PresentedPawn, simulation: PawnSimulation, serverPoint: Vector3): PresentedPawn {
     const subject = { isLocalPlayer: pawnTraits(entityId).isLocalPlayer, isDead: deadEntityIds.has(entityId) };
     const adjustment = adjustPawnLocationToServerPoint(context, simulation, serverPoint, subject, groundCollisionIsResident);
-    switch (adjustment.kind) {
-      case "kept": return { ...pawn, simulation };
-      case "awaits-ground-collision": return { ...pawn, simulation, pendingServerPoint: serverPoint };
-      case "placed": return { ...pawn, simulation: adjustment.simulation, unplacedSpawnPosition: null, pendingServerPoint: null };
-    }
+    if (adjustment.kind === "kept") return { ...pawn, simulation };
+    const pendingServerPoint = adjustment.kind === "awaits-ground-collision" ? serverPoint : null;
+    return { ...pawn, simulation: adjustment.simulation, unplacedSpawnPosition: null, pendingServerPoint };
   }
 
   function applySpawn(event: SpawnEvent): void {
@@ -304,9 +302,6 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const readiness = collisionWorld.collisionReadiness({ x: location.x, y: location.y });
     const heldReason = heldReasonOfReadiness(readiness);
     if (heldReason !== null) return holdPawn({ ...presented, readiness }, heldReason);
-    const pendingReadiness = presented.pendingServerPoint === null ? readiness : collisionWorld.collisionReadiness(presented.pendingServerPoint);
-    const pendingHeldReason = heldReasonOfReadiness(pendingReadiness);
-    if (pendingHeldReason !== null) return holdPawn({ ...presented, readiness: pendingReadiness }, pendingHeldReason);
     const pawn = withServerPointPlaced(withSpawnPlaced({ ...presented, readiness }));
     const traits = pawnTraits(entityId);
     const turning = { ...pawn.simulation, skillCastTurn: skillCastTurnOf(entityId, pawn.simulation) };
