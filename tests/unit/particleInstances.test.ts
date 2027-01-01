@@ -16,6 +16,7 @@ import { crossProduct, scaleVector, subtractVectors, vectorLength, type Vector3 
 import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
 import { placeReplayParticles, replayEmitterSimulation } from "./support/emitterCoordsRw22Emitters";
+import { sizeTwoPlaneGeometryBox } from "./support/particleGeometryBoxes";
 
 const stepSeconds = PARTICLE_CONSTANTS.simulationStepSeconds.runtimeDefault;
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
@@ -41,7 +42,7 @@ function rotatingSpriteActor(coordinateSystem: number, directionUsage: number = 
 }
 
 function firstInstanceTranslation(actor: EmitterActorSimulation, actorRotation: Rotator): number[] {
-  const emitter = actor.emitters[0]!, buffers = createParticleInstanceBuffers(emitter.columns.capacity);
+  const emitter = actor.emitters[0]!, buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox);
   writeParticleInstances(emitter, buffers, { actorRotation, cameraSourceLocation, colourOverride: null, atlasOverride: null });
   return Array.from(buffers.matrices.subarray(12, PARTICLE_MATRIX_STRIDE - 1));
 }
@@ -82,7 +83,7 @@ function expectVectorClose(actual: Vector3, expected: Vector3): void {
 describe("oriented sprite instances", () => {
   it("lays a PTDU_Up needle along its last displacement and across the owner-local camera, then turns both with the owner", () => {
     const { actor, actorRotation } = rotatingSpriteActor(COORDINATE_SYSTEM.relative), emitter = actor.emitters[0]!, slot = emitter.liveSlots()[0]!;
-    const buffers = createParticleInstanceBuffers(emitter.columns.capacity);
+    const buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox);
     writeParticleInstances(emitter, buffers, { actorRotation, cameraSourceLocation, colourOverride: null, atlasOverride: null });
     const ownerAxes = rotatorAxes(actorRotation);
     const location = readSlotVector(emitter.columns.location, slot), size = readSlotVector(emitter.columns.size, slot);
@@ -99,12 +100,12 @@ describe("oriented sprite instances", () => {
   it("refuses an oriented sprite frame without a camera location", () => {
     const { actor, actorRotation } = rotatingSpriteActor(COORDINATE_SYSTEM.relative), emitter = actor.emitters[0]!;
     const frame = { actorRotation, cameraSourceLocation: null, colourOverride: null, atlasOverride: null };
-    expect(() => writeParticleInstances(emitter, createParticleInstanceBuffers(emitter.columns.capacity), frame)).toThrow("builds its axes from the camera location");
+    expect(() => writeParticleInstances(emitter, createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox), frame)).toThrow("builds its axes from the camera location");
   });
 
   it("keeps PTDU_None camera-facing and sizes both half extents by Size.X", () => {
     const { actor, actorRotation } = rotatingSpriteActor(COORDINATE_SYSTEM.relative, DIRECTION_USAGE.none), emitter = actor.emitters[0]!, slot = emitter.liveSlots()[0]!;
-    const buffers = createParticleInstanceBuffers(emitter.columns.capacity);
+    const buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox);
     writeParticleInstances(emitter, buffers, { actorRotation, cameraSourceLocation: null, colourOverride: null, atlasOverride: null });
     const halfExtent = sourcePositionToWorld({ x: emitter.columns.size[slot * 3]!, y: 0, z: emitter.columns.size[slot * 3]! });
     expect(Array.from(buffers.spriteShapes.subarray(0, 2))).toEqual([halfExtent.x, halfExtent.y].map(Math.fround));
@@ -114,13 +115,13 @@ describe("oriented sprite instances", () => {
   it("writes each live particle's own colour and atlas cell, or the frame override, into the instance vectors", () => {
     const { actor } = rotatingSpriteActor(COORDINATE_SYSTEM.relative, DIRECTION_USAGE.none), emitter = actor.emitters[0]!, actorPose = createEmitterActorLivePose();
     for (let step = 0; step < 10; step++) actor.step(stepSeconds, actorPose);
-    const buffers = createParticleInstanceBuffers(256), live = writeParticleInstances(emitter, buffers);
+    const buffers = createParticleInstanceBuffers(256, sizeTwoPlaneGeometryBox), live = writeParticleInstances(emitter, buffers);
     expect(live).toBeGreaterThan(1);
     emitter.liveSlots().forEach((slot, instance) => {
       const colour = Array.from(emitter.columns.color.subarray(slot * 4, slot * 4 + 4));
       expect(Array.from(buffers.colours.subarray(instance * PARTICLE_VECTOR_STRIDE, instance * PARTICLE_VECTOR_STRIDE + 4))).toEqual(colour);
     });
-    const overridden = createParticleInstanceBuffers(256);
+    const overridden = createParticleInstanceBuffers(256, sizeTwoPlaneGeometryBox);
     writeParticleInstances(emitter, overridden, { actorRotation: IDENTITY_ROTATOR, cameraSourceLocation: null, colourOverride: [.1, .2, .3, .4], atlasOverride: [.5, .5, .25, 0] });
     expect(Array.from(overridden.colours.subarray(4, 8))).toEqual([.1, .2, .3, .4].map(Math.fround));
     expect(Array.from(overridden.atlasRectangles.subarray(4, 8))).toEqual([.5, .5, .25, 0]);
@@ -129,7 +130,7 @@ describe("oriented sprite instances", () => {
   it("uploads the custom instance vectors only for the live instances", () => {
     const engine = new NullEngine(), scene = new Scene(engine);
     try {
-      const mesh = MeshBuilder.CreatePlane("particles", {}, scene), buffers = createParticleInstanceBuffers(64);
+      const mesh = MeshBuilder.CreatePlane("particles", {}, scene), buffers = createParticleInstanceBuffers(64, sizeTwoPlaneGeometryBox);
       attachParticleInstanceBuffers(mesh, buffers);
       const partial = vi.spyOn(mesh, "thinInstancePartialBufferUpdate"), whole = vi.spyOn(mesh, "thinInstanceBufferUpdated");
       uploadParticleInstances(mesh, 5);
@@ -149,7 +150,7 @@ describe("mesh particle orientation per coordinate system (rule test with arbitr
   function firstMeshRows(coordinateSystem: number): [Vector3, Vector3, Vector3] {
     const emitter = replayEmitterSimulation({ cls: "MeshEmitter", coordinateSystem, spinParticles: true });
     placeReplayParticles(emitter, [{ location: { x: 5, y: 6, z: 7 }, size, startSpin: spin, storedRotation }]);
-    const buffers = createParticleInstanceBuffers(emitter.columns.capacity);
+    const buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox);
     writeParticleInstances(emitter, buffers, { actorRotation, cameraSourceLocation: null, colourOverride: null, atlasOverride: null });
     return [firstInstanceColumn(buffers, 0), firstInstanceColumn(buffers, 1), firstInstanceColumn(buffers, 2)];
   }

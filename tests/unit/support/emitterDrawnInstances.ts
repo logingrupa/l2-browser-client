@@ -5,6 +5,7 @@ import { createParticleInstanceBuffers, PARTICLE_MATRIX_STRIDE, writeParticleIns
 import type { EmitterSimulation } from "../../../src/effects/particles/sim/emitterActor";
 import { worldPositionToSource } from "../../../src/world/sourceFrame";
 import { float32Step } from "./emitterCoordsRw22Emitters";
+import { sizeTwoPlaneGeometryBox } from "./particleGeometryBoxes";
 
 type SourceTriple = readonly [number, number, number];
 
@@ -32,7 +33,7 @@ export function drawnParticleInstances(frames: EmitterDrawFrames, emitter: Emitt
   const [x, y, z] = pose.location, [pitch, yaw, roll] = pose.rotation;
   placeActorLocationFrame(frames, { x, y, z });
   const frameMetres = frameTranslationMetres(emitterDrawFrame(frames, emitter.storageSpace));
-  const buffers = createParticleInstanceBuffers(emitter.columns.capacity);
+  const buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox);
   const count = writeParticleInstances(emitter, buffers, { actorRotation: { pitch, yaw, roll }, cameraSourceLocation: null, colourOverride: null, atlasOverride: null });
   return Array.from({ length: count }, (_, instance) => {
     const matrix = buffers.matrices.subarray(instance * PARTICLE_MATRIX_STRIDE, (instance + 1) * PARTICLE_MATRIX_STRIDE);

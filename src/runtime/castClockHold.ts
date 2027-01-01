@@ -3,7 +3,7 @@ import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { Scene } from "@babylonjs/core/scene";
 import type { SkillCastAnimationWiring, SkillCastScheduleInspection } from "../animation/skillCastAnimationWiring";
 import type { SkillCastClockStop } from "../animation/skillCastClockStop";
-import { refreshParticleMeshBounds } from "../effects/particles/render/particleInstances";
+import { particleMeshWorldBox } from "../effects/particles/render/particleInstances";
 import {
   skillEffectColdLoadLatencyGap, skillEffectLateAttachGap, visibleMeshesOfSkillEffectActor, type SkillDispatchEffectActorInspection,
 } from "../effects/skillDispatchEffectActor";
@@ -63,7 +63,7 @@ function lastDispatchCastOf(effects: SkillCastEffectsOutcome): SkillDispatchEffe
 }
 
 function heldParticleMesh(mesh: Mesh): HeldParticleMesh {
-  const box = refreshParticleMeshBounds(mesh), extent = box.maximumWorld.subtract(box.minimumWorld);
+  const box = particleMeshWorldBox(mesh), extent = box.maximumWorld.subtract(box.minimumWorld);
   return { meshId: mesh.id, instances: mesh.thinInstanceCount, worldExtent: [extent.x, extent.y, extent.z] };
 }
 

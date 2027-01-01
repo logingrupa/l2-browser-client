@@ -7,8 +7,10 @@ import type { SandboxWorldSourceGap } from "./sandboxWorldSourceGaps";
 export const emitterActorTranslucentSortKeySourceGap: SandboxWorldSourceGap = {
   gap: "emitter-actor-translucent-sort-key-unsourced",
   reason: "No delivery gives the native translucent sort key of an emitter actor or of its emitters (adapter-dispatch 02-67), so compareTransparentSubMeshes "
-    + "draws every emitter mesh by the camera distance to the centre of its live instance bounds, farther first, then on an exactly equal distance by the "
-    + "lower nativeEmitterOrdinal first, and keeps a pair in place when either mesh has no ordinal.",
+    + "draws every emitter mesh by the camera distance to the centre of the box its live instances draw, farther first: a camera-facing sprite reaches its "
+    + "half extent times the quad geometry in every direction, any other instance is its matrix over the geometry box, and all primitives of one emitter "
+    + "share one box; on an exactly equal distance the lower nativeEmitterOrdinal draws first, and a pair stays in queue order when either mesh has no "
+    + "ordinal or both have the same one.",
 };
 
 const installedScenes = new WeakSet<Scene>();

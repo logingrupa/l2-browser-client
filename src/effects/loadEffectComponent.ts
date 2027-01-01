@@ -13,7 +13,10 @@ import { selectTextureFrame } from "../materials/ue2/babylon/material";
 import type { EmitterSimulation } from "./particles/sim/emitterActor";
 import { parseEmitterRecord, type ParticleEmitterRecord, type Rotator } from "./particles/sim/emitterRecords";
 import type { EmitterFeatureGapReason } from "./particles/sim/particleEmitter";
-import { attachParticleInstanceBuffers, createParticleInstanceBuffers, uploadParticleInstances, writeParticleInstances, type ParticleInstanceBuffers } from "./particles/render/particleInstances";
+import {
+  attachParticleInstanceBuffers, boundParticleMeshByDrawnInstances, createParticleInstanceBuffers, geometryBoxOfParticleMeshes, uploadParticleInstances, writeParticleInstances,
+  type ParticleInstanceBuffers, type ParticleInstanceGeometryBox,
+} from "./particles/render/particleInstances";
 import { bindParticleMaterial, type ParticleMaterialBinding } from "./particles/render/particleMaterialBinding";
 import { spriteFacesCamera } from "./particles/sim/spriteOrientation";
 import {
@@ -198,7 +201,7 @@ export async function loadEffectComponent(scene: Scene, bundle: EffectBundle, in
   const root = new TransformNode(`Effect component: ${component.object}`, scene);
   root.id = `native-effect-component:${root.uniqueId}`; root.doNotSerialize = true; root.setEnabled(false);
   const draws: PrimitiveDraw[] = [], textures = new Map<string, RawTexture>(), ownedMeshes: Mesh[] = [];
-  let buffers: ParticleInstanceBuffers | null = null, liveInstances = 0, disposed = false;
+  let buffers: ParticleInstanceBuffers | null = null, geometryBox: ParticleInstanceGeometryBox | null = null, liveInstances = 0, disposed = false;
   let notDrawnReason: EffectComponentNotDrawnReason | null = effectPrimitiveTextureUnresolvedReason(component);
   const detachForeignChildren = () => {
     const owned = new Set<TransformNode>([root, ...ownedMeshes]);
@@ -272,7 +275,8 @@ export async function loadEffectComponent(scene: Scene, bundle: EffectBundle, in
     const frames = sources.length === 0 ? [] : effectFrames(bundle.manifest, component, canonicalResource(bundle, sources[0]!.texture, ".png"));
     const ensureBuffers = (capacity: number): ParticleInstanceBuffers => {
       if (buffers && buffers.capacity >= capacity) return buffers;
-      const next = createParticleInstanceBuffers(Math.max(1, capacity));
+      geometryBox ??= geometryBoxOfParticleMeshes(draws.map(draw => draw.mesh));
+      const next = createParticleInstanceBuffers(Math.max(1, capacity), geometryBox);
       for (const draw of draws) attachParticleInstanceBuffers(draw.mesh, next);
       buffers = next;
       return next;
@@ -297,6 +301,7 @@ export async function loadEffectComponent(scene: Scene, bundle: EffectBundle, in
             : selectTextureFrame({ frameCount: draw.textureChain.length, maximumFrameRate: draw.maximumFrameRate }, presentation.levelSeconds).index;
           draw.material.setTexture(textures.get(draw.textureChain[Math.max(0, frameIndex)]!.assetId)!);
           uploadParticleInstances(draw.mesh, liveInstances);
+          if (liveInstances > 0) boundParticleMeshByDrawnInstances(draw.mesh, target);
         }
         if (liveInstances > 0) emitter.markDrawn();
         return liveInstances;

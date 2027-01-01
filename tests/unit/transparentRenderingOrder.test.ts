@@ -44,8 +44,10 @@ describe("transparent rendering order", () => {
 
   it("names the unsourced emitter actor sort key with the order the comparator draws in its place", () => {
     expect(emitterActorTranslucentSortKeySourceGap.gap).toBe("emitter-actor-translucent-sort-key-unsourced");
-    for (const pin of ["adapter-dispatch 02-67", "camera distance to the centre of its live instance bounds, farther first", "exactly equal distance by the lower nativeEmitterOrdinal first",
-      "keeps a pair in place when either mesh has no ordinal"]) expect(emitterActorTranslucentSortKeySourceGap.reason).toContain(pin);
+    for (const pin of ["adapter-dispatch 02-67", "camera distance to the centre of the box its live instances draw, farther first", "all primitives of one emitter share one box",
+      "exactly equal distance the lower nativeEmitterOrdinal draws first", "stays in queue order when either mesh has no ordinal or both have the same one"]) {
+      expect(emitterActorTranslucentSortKeySourceGap.reason).toContain(pin);
+    }
   });
 
   it("installs the one comparator on every rendering group once per scene and restores the default on release", () => {

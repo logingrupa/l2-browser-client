@@ -15,6 +15,7 @@ import {
 } from "./support/emitterFollowupsRw25Fixture";
 import { placedActorPose, readSyntheticParticleFixture } from "./support/particleFixtures";
 import { capturedVector, type CapturedTriple } from "./support/reaDeliveryFixture";
+import { sizeTwoPlaneGeometryBox } from "./support/particleGeometryBoxes";
 
 const orientedFirstFrames = readEmitterFollowupsRw25OrientedFirstFrames();
 const orientedFirstFrameAnswer = readEmitterFollowupsRw25Answer("q6.json");
@@ -60,7 +61,7 @@ function orientedSpriteActor(coordinateSystem: number, directionUsage: number): 
 }
 
 function drawnUpAxes(actor: EmitterActorSimulation): Map<number, Vector3> {
-  const emitter = actor.emitters[0]!, buffers = createParticleInstanceBuffers(emitter.columns.capacity);
+  const emitter = actor.emitters[0]!, buffers = createParticleInstanceBuffers(emitter.columns.capacity, sizeTwoPlaneGeometryBox);
   writeParticleInstances(emitter, buffers, { actorRotation: capturedActorPose.rotation, cameraSourceLocation: cameraAtWorldOrigin, colourOverride: null, atlasOverride: null });
   return new Map(emitter.liveSlots().map((slot, instance) => {
     const upColumnOffset = instance * PARTICLE_MATRIX_STRIDE + 4;

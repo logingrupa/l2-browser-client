@@ -1,4 +1,5 @@
 import type { BoundingBox } from "@babylonjs/core/Culling/boundingBox";
+import { Vector3 as BabylonVector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { rotatorAxes, type RotatorAxes } from "../../../shared/math/rotator";
 import type { Vector3 } from "../../../shared/math/vector3";
@@ -17,12 +18,19 @@ export const PARTICLE_MATRIX_STRIDE = 16;
 export const PARTICLE_VECTOR_STRIDE = 4;
 const particleInstanceAttributeNames = Object.values(PARTICLE_INSTANCE_ATTRIBUTES);
 
+export interface ParticleInstanceGeometryBox {
+  readonly minimum: Vector3;
+  readonly maximum: Vector3;
+}
+
 export interface ParticleInstanceBuffers {
   readonly capacity: number;
+  readonly geometryBox: ParticleInstanceGeometryBox;
   readonly matrices: Float32Array;
   readonly colours: Float32Array;
   readonly atlasRectangles: Float32Array;
   readonly spriteShapes: Float32Array;
+  readonly drawnBounds: Float64Array;
 }
 
 export interface ParticleInstanceFrame {
@@ -37,20 +45,34 @@ const unrotatedFrame: ParticleInstanceFrame = { actorRotation: IDENTITY_ROTATOR,
 const identityColumns: readonly [Vector3, Vector3, Vector3] = [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }];
 const zeroVector: Vector3 = { x: 0, y: 0, z: 0 };
 const identityAxes = rotatorAxes(IDENTITY_ROTATOR);
+const emptyDrawnBounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] as const;
+const drawnMinimum = BabylonVector3.Zero(), drawnMaximum = BabylonVector3.Zero();
+const meshesFollowingTheirWorldMatrix = new WeakSet<Mesh>();
 
 function sourceDirectionToWorld(direction: Vector3, length: number): Vector3 {
   return { x: direction.x * length, y: direction.z * length, z: direction.y * length };
 }
 
-export function createParticleInstanceBuffers(capacity: number): ParticleInstanceBuffers {
+export function createParticleInstanceBuffers(capacity: number, geometryBox: ParticleInstanceGeometryBox): ParticleInstanceBuffers {
   if (!Number.isSafeInteger(capacity) || capacity < 1) throw new RangeError(`Particle instance capacity ${capacity} must be a positive integer.`);
   return {
     capacity,
+    geometryBox,
     matrices: new Float32Array(capacity * PARTICLE_MATRIX_STRIDE),
     colours: new Float32Array(capacity * PARTICLE_VECTOR_STRIDE),
     atlasRectangles: new Float32Array(capacity * PARTICLE_VECTOR_STRIDE),
     spriteShapes: new Float32Array(capacity * PARTICLE_VECTOR_STRIDE),
+    drawnBounds: Float64Array.from(emptyDrawnBounds),
   };
+}
+
+export function geometryBoxOfParticleMeshes(meshes: readonly Mesh[]): ParticleInstanceGeometryBox {
+  if (meshes.length === 0) throw new RangeError("A particle geometry box needs at least one mesh.");
+  const boxes = meshes.map(mesh => mesh.getBoundingInfo());
+  const extreme = (pick: (...values: number[]) => number, corner: "minimum" | "maximum"): Vector3 => ({
+    x: pick(...boxes.map(box => box[corner].x)), y: pick(...boxes.map(box => box[corner].y)), z: pick(...boxes.map(box => box[corner].z)),
+  });
+  return { minimum: extreme(Math.min, "minimum"), maximum: extreme(Math.max, "maximum") };
 }
 
 function writeVector4(target: Float32Array, offset: number, x: number, y: number, z: number, w: number): void {
@@ -79,6 +101,38 @@ function writeSlotColour(colours: Float32Array, offset: number, slotColours: Flo
 }
 
 type InstanceShapeWriter = (buffers: ParticleInstanceBuffers, instance: number, slot: number) => void;
+type InstanceBoundsExtender = (buffers: ParticleInstanceBuffers, instance: number) => void;
+
+function extendDrawnBoundsAxis(drawnBounds: Float64Array, axis: number, centre: number, halfExtent: number): void {
+  drawnBounds[axis] = Math.min(drawnBounds[axis]!, centre - halfExtent);
+  drawnBounds[axis + 3] = Math.max(drawnBounds[axis + 3]!, centre + halfExtent);
+}
+
+function cameraFacingSpriteBoundsExtender({ minimum, maximum }: ParticleInstanceGeometryBox): InstanceBoundsExtender {
+  const reachRight = Math.max(Math.abs(minimum.x), Math.abs(maximum.x)), reachUp = Math.max(Math.abs(minimum.y), Math.abs(maximum.y));
+  return ({ matrices, spriteShapes, drawnBounds }, instance) => {
+    const translationOffset = instance * PARTICLE_MATRIX_STRIDE + 12, shapeOffset = instance * PARTICLE_VECTOR_STRIDE;
+    const radius = Math.hypot(spriteShapes[shapeOffset]! * reachRight, spriteShapes[shapeOffset + 1]! * reachUp);
+    for (let axis = 0; axis < 3; axis++) extendDrawnBoundsAxis(drawnBounds, axis, matrices[translationOffset + axis]!, radius);
+  };
+}
+
+function instanceMatrixBoundsExtender({ minimum, maximum }: ParticleInstanceGeometryBox): InstanceBoundsExtender {
+  const centre = [(minimum.x + maximum.x) / 2, (minimum.y + maximum.y) / 2, (minimum.z + maximum.z) / 2] as const;
+  const halfExtent = [(maximum.x - minimum.x) / 2, (maximum.y - minimum.y) / 2, (maximum.z - minimum.z) / 2] as const;
+  return ({ matrices, drawnBounds }, instance) => {
+    const offset = instance * PARTICLE_MATRIX_STRIDE;
+    for (let axis = 0; axis < 3; axis++) {
+      let axisCentre = matrices[offset + 12 + axis]!, axisHalfExtent = 0;
+      for (let column = 0; column < 3; column++) {
+        const element = matrices[offset + column * 4 + axis]!;
+        axisCentre += element * centre[column]!;
+        axisHalfExtent += Math.abs(element) * halfExtent[column]!;
+      }
+      extendDrawnBoundsAxis(drawnBounds, axis, axisCentre, axisHalfExtent);
+    }
+  };
+}
 
 function cameraFacingSpriteWriter(emitter: SpriteEmitterSimulation, locationAxes: RotatorAxes): InstanceShapeWriter {
   const { columns, record } = emitter;
@@ -138,11 +192,15 @@ export function writeParticleInstances(emitter: EmitterSimulation, buffers: Part
   if (liveSlots.length === 0) return 0;
   const actorAxes = rotatorAxes(frame.actorRotation);
   const locationAxes = emitter.storageSpace === "owner" ? actorAxes : identityAxes;
+  const facesCamera = emitter.kind === "sprite" && spriteFacesCamera(emitter.record.UseDirectionAs);
   const writeShape = emitter.kind === "mesh" ? meshParticleWriter(emitter, actorAxes, locationAxes)
-    : spriteFacesCamera(emitter.record.UseDirectionAs) ? cameraFacingSpriteWriter(emitter, locationAxes) : orientedSpriteWriter(emitter, frame, locationAxes);
+    : facesCamera ? cameraFacingSpriteWriter(emitter, locationAxes) : orientedSpriteWriter(emitter, frame, locationAxes);
+  const extendDrawnBounds = facesCamera ? cameraFacingSpriteBoundsExtender(buffers.geometryBox) : instanceMatrixBoundsExtender(buffers.geometryBox);
   const { colourOverride, atlasOverride } = frame, slotColours = emitter.columns.color;
+  buffers.drawnBounds.set(emptyDrawnBounds);
   liveSlots.forEach((slot, instance) => {
     writeShape(buffers, instance, slot);
+    extendDrawnBounds(buffers, instance);
     const vectorOffset = instance * PARTICLE_VECTOR_STRIDE;
     if (colourOverride) buffers.colours.set(colourOverride, vectorOffset);
     else writeSlotColour(buffers.colours, vectorOffset, slotColours, slot);
@@ -155,6 +213,10 @@ export function writeParticleInstances(emitter: EmitterSimulation, buffers: Part
 export function attachParticleInstanceBuffers(mesh: Mesh, buffers: ParticleInstanceBuffers): void {
   mesh.doNotSyncBoundingInfo = true;
   mesh.alwaysSelectAsActiveMesh = true;
+  if (!meshesFollowingTheirWorldMatrix.has(mesh)) {
+    meshesFollowingTheirWorldMatrix.add(mesh);
+    mesh.onAfterWorldMatrixUpdateObservable.add(() => mesh.getBoundingInfo().update(mesh.worldMatrixFromCache));
+  }
   mesh.thinInstanceSetBuffer("matrix", buffers.matrices, PARTICLE_MATRIX_STRIDE, false);
   mesh.thinInstanceSetBuffer(PARTICLE_INSTANCE_ATTRIBUTES.colour, buffers.colours, PARTICLE_VECTOR_STRIDE, false);
   mesh.thinInstanceSetBuffer(PARTICLE_INSTANCE_ATTRIBUTES.atlas, buffers.atlasRectangles, PARTICLE_VECTOR_STRIDE, false);
@@ -162,9 +224,14 @@ export function attachParticleInstanceBuffers(mesh: Mesh, buffers: ParticleInsta
   uploadParticleInstances(mesh, 0);
 }
 
-export function refreshParticleMeshBounds(mesh: Mesh): BoundingBox {
+export function boundParticleMeshByDrawnInstances(mesh: Mesh, { drawnBounds }: ParticleInstanceBuffers): void {
+  drawnMinimum.set(drawnBounds[0]!, drawnBounds[1]!, drawnBounds[2]!);
+  drawnMaximum.set(drawnBounds[3]!, drawnBounds[4]!, drawnBounds[5]!);
+  mesh.getBoundingInfo().reConstruct(drawnMinimum, drawnMaximum, mesh.worldMatrixFromCache);
+}
+
+export function particleMeshWorldBox(mesh: Mesh): BoundingBox {
   mesh.computeWorldMatrix(true);
-  mesh.thinInstanceRefreshBoundingInfo(false);
   return mesh.getBoundingInfo().boundingBox;
 }
 
@@ -174,5 +241,4 @@ export function uploadParticleInstances(mesh: Mesh, instanceCount: number): void
   if (instanceCount === 0) return;
   mesh.thinInstanceBufferUpdated("matrix");
   for (const attribute of particleInstanceAttributeNames) mesh.thinInstancePartialBufferUpdate(attribute, instanceCount, 0);
-  refreshParticleMeshBounds(mesh);
 }
