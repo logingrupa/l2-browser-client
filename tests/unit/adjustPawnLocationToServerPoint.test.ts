@@ -53,7 +53,7 @@ const vectorOf = ([x, y, z]: SourceTriple): Vector3 => ({ x, y, z });
 const rowOf = (caseName: string, event: string) => snapCases[caseName]!.find(row => row.event === event)!;
 
 function simulationAt(body: PawnBody): PawnSimulation {
-  return { body, yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
+  return { body, yaw: 0, desiredYaw: null, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
 }
 
 function liveSnap(caseName: string) {

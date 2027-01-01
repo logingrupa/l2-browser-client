@@ -26,7 +26,7 @@ const remotePawn: PawnTraits = { isLocalPlayer: false, runStart: npcRunsFromFirs
 const localPlayer: PawnTraits = { isLocalPlayer: true, runStart: servedRunStart, flies: false };
 
 function simulationTowards(body: PawnBody, destination: Vector3, runs: boolean): PawnSimulation {
-  return { body, yaw: 0, skillCastTurn: null, goal: pawnMoveGoalFrom(body.location, { destination, offset: 0, runs, speeds: groundSpeeds }), moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
+  return { body, yaw: 0, desiredYaw: null, skillCastTurn: null, goal: pawnMoveGoalFrom(body.location, { destination, offset: 0, runs, speeds: groundSpeeds }), moveTimerSeconds: 0, speedGap: null, catchUp: INITIAL_PAWN_CATCH_UP };
 }
 
 function advanceFrames(simulation: PawnSimulation, traits: PawnTraits, frameCount: number, world = boxVolumeWorld([floorSlab(0)])): PawnSimulation[] {

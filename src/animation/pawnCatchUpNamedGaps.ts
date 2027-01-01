@@ -17,10 +17,13 @@ export const pawnCatchUpNamedGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "validate-location-move-toward-unported", detail: "A pawn in MoveToward (latent 503) measures the ValidateLocation difference from "
     + "MoveTarget +0x3f0 and does nothing when MoveTarget is null (0x1048f23b); the presenter moves only to destinations and ignores move.targetId." },
   { name: "move-facing-controller-scope-unverified", detail: "Every pawn with a move goal turns toward the FocalPoint set with the goal, as "
-    + "APlayerController::Tick turns the CharInfo players of RW24-2. The NPC controller tick 0x105d2110, an NPC's RotationRate and the own "
-    + "player's rotating camera mode were not traced; the FocalPoint is taken after the move's AdjustPawnLocation, as AddMoveTo is, and a goal "
-    + "whose FocalPoint is the pawn's location holds the yaw, where FVector::Rotation would give 0 "
-    + `(not traced; ${moveFacingRw24Source}).` },
+    + "APlayerController::Tick turns the CharInfo players of RW24-2, at movement.yawRate.otherPawn for every remote pawn. The NPC controller tick "
+    + "0x105d2110, an NPC's RotationRate and the own player's rotating camera mode were not traced. The port takes FocalPoint = f32(Destination + "
+    + "f32(Destination - Location)) after the move's AdjustPawnLocation, as AddMoveTo is; only 'twice the way' and x 10036 were delivered, the "
+    + "native formula and its rounding were not traced. The desired yaw is kept after the goal ends, so an arrival mid-turn finishes the turn, "
+    + "since the only traced reset is StopMove's DesiredRotation = Rotation (RW24-1) and the physics turn has no latent-action test; no arrival "
+    + "mid-turn was captured. A skill cast turn writes the same desired yaw, and a goal whose FocalPoint is the pawn's location keeps it, where "
+    + `FVector::Rotation would give 0 (not traced; ${moveFacingRw24Source}).` },
   { name: "catch-up-term-held-with-pawn", detail: "The native pawn tick has no hold. While the presenter holds a pawn (collision not resident, a "
     + "speed gap) its MoveTimer and T do not count, and T counts the same capped frame seconds (movement.substeps.frameCap) as the physics." },
   { name: "catch-up-velocity-limit-offset", detail: "CalcVelocity 0x10639950 replaces the velocity by d / dt when |Velocity| * dt > |d| with no "

@@ -37,6 +37,7 @@ export interface PawnSkillCastTurn {
 export interface PawnSimulation {
   readonly body: PawnBody;
   readonly yaw: number;
+  readonly desiredYaw: number | null;
   readonly skillCastTurn: PawnSkillCastTurn | null;
   readonly goal: PawnMoveGoal | null;
   readonly moveTimerSeconds: number;
@@ -75,6 +76,12 @@ function facesFocalPoint(location: Vector3, focalPoint: Vector3): boolean {
   return location.x !== focalPoint.x || location.y !== focalPoint.y;
 }
 
+function desiredYawOfTick(simulation: PawnSimulation, location: Vector3): number | null {
+  const { goal, skillCastTurn } = simulation;
+  if (goal !== null && facesFocalPoint(location, goal.focalPoint)) return headingTowards(location, goal.focalPoint);
+  return skillCastTurn?.desiredYaw ?? simulation.desiredYaw;
+}
+
 function mediumSpeedOfTick(simulation: PawnSimulation, goal: PawnMoveGoal, environment: PawnSpeedEnvironment, traits: PawnTraits,
   frameMoveTimerSeconds: number): number | PawnSpeedGap {
   const { mediumSpeedOverride, rebuiltSpeed } = simulation.catchUp;
@@ -100,11 +107,10 @@ function advanceOneTick(context: PawnPhysicsContext, simulation: PawnSimulation,
   const movedBody = runPawnMode(context, body, desiredVelocity, tickSeconds, traits, 0);
   const hasArrived = goal !== null && hasPawnArrived({ location: movedBody.location, destination: goal.destination, offset: goal.offset, measuresVertical }, context.rules);
   const { skillCastTurn } = simulation;
-  const desiredYaw = goal !== null && facesFocalPoint(body.location, goal.focalPoint) ? headingTowards(body.location, goal.focalPoint)
-    : skillCastTurn?.desiredYaw ?? null;
+  const desiredYaw = desiredYawOfTick(simulation, body.location);
   const yawRate = skillCastTurn === null ? normalYawRate(traits.isLocalPlayer, context.rules) : skillCastYawRate;
   const yaw = desiredYaw === null ? simulation.yaw : turnYawTowards(simulation.yaw, desiredYaw, yawStepForTick(tickSeconds, traits.isLocalPlayer, yawRate));
-  return { body: movedBody, yaw, skillCastTurn, goal: hasArrived ? null : goal, moveTimerSeconds: hasArrived ? 0 : moveTimerSeconds, speedGap: null,
+  return { body: movedBody, yaw, desiredYaw, skillCastTurn, goal: hasArrived ? null : goal, moveTimerSeconds: hasArrived ? 0 : moveTimerSeconds, speedGap: null,
     catchUp: simulation.catchUp };
 }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { SourcePosition } from "../../src/world/sourceFrame";
+import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { pawnCatchUpNamedGaps } from "../../src/animation/pawnCatchUpNamedGaps";
 import { moveFacingRw24Source, normalYawRate, yawStepForTick } from "../../src/scene/world/movement/core/pawnRotation";
 import { boxVolumeWorld, floorSlab, pawnRules, syntheticPawnHalfHeight } from "../fixtures/movement/pawnWorldFixtures";
-import { feetZ, pawnOf, presenterOn } from "./support/movementPresenterFixture";
+import { feetZ, pawnOf, presenterOn, spawnEvent } from "./support/movementPresenterFixture";
 import { pinnedMovementFollowupsRw24FixtureText } from "./support/movementFollowupsRw24Fixture";
 
 type SourceTriple = readonly [number, number, number];
@@ -31,6 +31,11 @@ const walkLength = 200;
 const serverBehind = 150;
 const walkMultiplier = 0.5;
 const targetYaw = 32767;
+const quarterTurnYaw = 16383;
+const shortWalkLength = 4;
+const partialTurnFrames = 6;
+const castTargetId = "cast-target";
+const pawnCollision = { radius: 9, height: syntheticPawnHalfHeight };
 const turnTickCount = 86;
 const turnSeconds = 0.51;
 const catchUpEndSeconds = 4.38;
@@ -39,7 +44,7 @@ const secondsDigits = 2;
 const atX = (x: number): SourcePosition => ({ x, y: 0, z: feetZ });
 const slowWalkOf = (origin: SourcePosition, destination: SourcePosition): WorldEvent => ({
   type: "move", entityId: remotePlayerId, origin, destination, moveType: pawnRules.pawn.walkMoveType,
-  speeds: { walk: 40, run: 120, nonAttackSpeedRate: walkMultiplier }, collision: { radius: 9, height: syntheticPawnHalfHeight },
+  speeds: { walk: 40, run: 120, nonAttackSpeedRate: walkMultiplier }, collision: pawnCollision,
 });
 
 function standingRemotePlayer() {
@@ -90,16 +95,47 @@ describe(`movementPresenter turns a moving pawn toward its FocalPoint, not its v
     expect(pawnOf(presenter, remotePlayerId).heading).toBe(targetYaw);
   });
 
-  it("move-facing-controller-scope-unverified: a move whose FocalPoint is the pawn's own location holds the yaw instead of turning to 0", () => {
+  it("move-facing-controller-scope-unverified: a goal that ends mid-turn keeps DesiredRotation, so the pawn finishes the turn after arriving", () => {
+    const { presenter, advanceFrames } = standingRemotePlayer();
+    const { feetPosition } = pawnOf(presenter, remotePlayerId);
+    presenter.applyEvent(slowWalkOf(feetPosition, { ...feetPosition, x: feetPosition.x - shortWalkLength }));
+    let framesToArrival = 0;
+    while (pawnOf(presenter, remotePlayerId).hasMoveGoal) { advanceFrames(1); framesToArrival += 1; }
+    const yawAtArrival = pawnOf(presenter, remotePlayerId).heading;
+    expect(framesToArrival).toBeLessThan(turnTickCount);
+    expect(yawAtArrival).toBeGreaterThan(0);
+    expect(yawAtArrival).toBeLessThan(targetYaw);
+    advanceFrames(turnTickCount);
+    expect(pawnOf(presenter, remotePlayerId).heading).toBe(targetYaw);
+  });
+
+  it("move-facing-controller-scope-unverified: a goal whose FocalPoint is the pawn's location keeps the desired yaw instead of turning to 0", () => {
     expect(pawnCatchUpNamedGaps.map(gap => gap.name)).toContain("move-facing-controller-scope-unverified");
     const { presenter, advanceFrames } = standingRemotePlayer();
     const { feetPosition } = pawnOf(presenter, remotePlayerId);
     presenter.applyEvent(slowWalkOf(feetPosition, { ...feetPosition, y: feetPosition.y + walkLength }));
-    advanceFrames(60);
-    const turned = pawnOf(presenter, remotePlayerId);
-    expect(turned.heading).not.toBe(0);
-    presenter.applyEvent(slowWalkOf(turned.feetPosition, turned.feetPosition));
-    advanceFrames(30);
-    expect(pawnOf(presenter, remotePlayerId).heading).toBe(turned.heading);
+    advanceFrames(partialTurnFrames);
+    const turning = pawnOf(presenter, remotePlayerId);
+    expect(turning.heading).toBeGreaterThan(0);
+    expect(turning.heading).toBeLessThan(quarterTurnYaw);
+    presenter.applyEvent(slowWalkOf(turning.feetPosition, turning.feetPosition));
+    advanceFrames(turnTickCount);
+    expect(pawnOf(presenter, remotePlayerId).heading).toBe(quarterTurnYaw);
+  });
+
+  it("move-facing-controller-scope-unverified: a skill cast turn writes the same desired yaw, so the pawn holds the cast yaw after the cast ends", () => {
+    const { presenter, advanceFrames } = standingRemotePlayer();
+    const { feetPosition } = pawnOf(presenter, remotePlayerId);
+    presenter.applyEvent(slowWalkOf(feetPosition, { ...feetPosition, x: feetPosition.x - shortWalkLength }));
+    while (pawnOf(presenter, remotePlayerId).hasMoveGoal) advanceFrames(1);
+    const arrived = pawnOf(presenter, remotePlayerId);
+    expect(arrived.heading).toBeLessThan(quarterTurnYaw);
+    presenter.applyEvent(spawnEvent(castTargetId, sourcePositionToWorld({ ...arrived.feetPosition, y: arrived.feetPosition.y + walkLength }), pawnCollision));
+    presenter.startSkillCastTurn(remotePlayerId, castTargetId);
+    advanceFrames(partialTurnFrames);
+    expect(pawnOf(presenter, remotePlayerId).heading).toBe(quarterTurnYaw);
+    presenter.endSkillCastTurn(remotePlayerId);
+    advanceFrames(turnTickCount);
+    expect(pawnOf(presenter, remotePlayerId).heading).toBe(quarterTurnYaw);
   });
 });
