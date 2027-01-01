@@ -1,19 +1,18 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation, type PawnMovingTick } from "../../src/animation/pawnLocomotionAnimation";
 import { pawnLocomotionStandingGaps } from "../../src/animation/pawnLocomotionNamedGaps";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import {
-  npcRunsFromFirstTick, pawnRunPhaseAt, pawnRunStartAfterWalkSequence, pawnRunStartOfWalkAnimFrame, unservedPawnRunStart, type PawnWalkSequenceLookup,
+  npcRunsFromFirstTick, pawnRunPhaseAt, pawnRunStartAfterWalkSequence, pawnRunStartOfWalkAnimFrame, unservedPawnRunStart, type PawnRunStart,
+  type PawnWalkSequenceLookup,
 } from "../../src/scene/world/movement/core/pawnRunStart";
 import { currentPawnSpeed, type PawnSpeeds } from "../../src/scene/world/movement/core/pawnVelocity";
 import { pawnRules } from "../fixtures/movement/pawnWorldFixtures";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterOneHandWalkReference, servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
+import { pinnedWaitMovementRw13FixtureText, pinnedWalkNameBodies } from "./support/waitMovementRw13Fixture";
 
-const rw13ManifestSha256 = "af1319ef550f84305f4d6ff8bc98b71e5cd6e3c5e1938018b27063c617c7e88d";
 const rw13Citation = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) RW13-5 q5.json 695939ac, ticks.jsonl fb1488ae, events.json 399213bf";
 const servedMFighterWalkAnimFrameInMove = 12;
 const oneHandWeaponType = 1;
@@ -30,30 +29,10 @@ interface EventRow {
   readonly caller?: string;
 }
 
-interface WalkNameBody {
-  readonly body: string;
-  readonly walkAnimName: readonly string[];
-  readonly found: readonly boolean[];
-  readonly runFound: readonly boolean[];
-}
-
-function fixtureBytes(fileName: string): Buffer {
-  return readFileSync(new URL(`../fixtures/wait-movement-rw13/${fileName}`, import.meta.url));
-}
-
-function pinnedFixtureText(fileName: string): string {
-  const manifestBytes = fixtureBytes("manifest.json");
-  expect(createHash("sha256").update(manifestBytes).digest("hex")).toBe(rw13ManifestSha256);
-  const bytes = fixtureBytes(fileName);
-  const pinned = (JSON.parse(manifestBytes.toString("utf8")) as { files: Record<string, string> }).files[fileName];
-  expect(createHash("sha256").update(bytes).digest("hex")).toBe(pinned);
-  return bytes.toString("utf8");
-}
-
-const tickLines = pinnedFixtureText("ticks.jsonl").split("\n");
+const tickLines = pinnedWaitMovementRw13FixtureText("ticks.jsonl").split("\n");
 const tickColumns = JSON.parse(tickLines[0]!).columns as readonly string[];
-const events = JSON.parse(pinnedFixtureText("events.json")) as { readonly cases: Readonly<Record<string, readonly EventRow[]>> };
-const walkNameBodies = (JSON.parse(pinnedFixtureText("walk-names.json")) as { readonly bodies: readonly WalkNameBody[] }).bodies;
+const events = JSON.parse(pinnedWaitMovementRw13FixtureText("events.json")) as { readonly cases: Readonly<Record<string, readonly EventRow[]>> };
+const walkNameBodies = pinnedWalkNameBodies();
 
 interface TickRowValues {
   readonly caseName: string;
@@ -83,12 +62,16 @@ const foundWalk: PawnWalkSequenceLookup = { kind: "found" };
 const missingOneHandWalkReference = { key: "WalkAnimName[1]", line: 48, reference: walkNameNotInTheMeshOfQ5Replay, selectionPath: "base-class-direct-getter",
   status: "missing", matchingExportedClips: [] };
 
-function oneHandLocomotion(walkReferences: readonly unknown[]): PawnLocomotionAnimation {
+function oneHandLocomotion(walkReferences: readonly unknown[], spawnRunStart: PawnRunStart = servedRunStart,
+  runStartReads: { count: number } = { count: 0 }): PawnLocomotionAnimation {
   const locomotion: PawnLocomotionAnimation = createPawnLocomotionAnimation({ animationRates: undefined,
     families: memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
       ...walkReferences]))),
     weaponType: () => ({ status: "resolved", weaponType: oneHandWeaponType }),
-    runStart: () => pawnRunStartAfterWalkSequence(servedRunStart, () => locomotion.walkSequence()) });
+    runStart: () => {
+      runStartReads.count += 1;
+      return pawnRunStartAfterWalkSequence(spawnRunStart, () => locomotion.walkSequence());
+    } });
   locomotion.setServedMoveMultiplier(1);
   return locomotion;
 }
@@ -167,13 +150,15 @@ describe(`the FindSeq walk start gate of GetCurSpeed and UpdateMovementAnimation
     expect(locomotion.inspection().runStart).toEqual(servedRunStart);
   });
 
-  it("RW13-5 a walking move never reaches FindSeq: an unreferenced WalkAnimName[1] keeps channel 0 on the walk gait", () => {
-    const locomotion = oneHandLocomotion([]);
+  it("RW13-5 the clip path of a walking move never reads the run start, so an unreferenced WalkAnimName[1] keeps channel 0 on the walk gait", () => {
+    const runStartReads = { count: 0 };
+    const locomotion = oneHandLocomotion([], servedRunStart, runStartReads);
     expect(locomotion.tickMoving({ ...runTick(noneTickOne.deltaSeconds, "Wait_1HS_MFighter"), gait: "walk" })).toEqual({ kind: "keep" });
+    expect(runStartReads.count).toBe(0);
     expect(locomotion.inspection().walk).toEqual({ status: "keep-current", key: "WalkAnimName[1]", cause: "none-name" });
   });
 
-  it("RW13-5 names pawn-walk-sequence-lookup-unresolved for a player whose lookup has no answer, and not for an NPC, a found lookup or an unread weapon type", () => {
+  it("RW13-5 names pawn-walk-sequence-lookup-unresolved for every unresolved player lookup with the run start it keeps, and not for an NPC or a found lookup", () => {
     const ambiguousOneHandWalkReference = { ...missingOneHandWalkReference, reference: "synthetic_ambiguous_walk", status: "ambiguous",
       matchingExportedClips: [{ name: "synthetic_a" }, { name: "synthetic_b" }] };
     const lookupGapOf = (locomotion: PawnLocomotionAnimation) => locomotion.inspection().namedGaps.find(gap => gap.name === "pawn-walk-sequence-lookup-unresolved");
@@ -181,6 +166,13 @@ describe(`the FindSeq walk start gate of GetCurSpeed and UpdateMovementAnimation
     expect(ambiguous.walkSequence()).toEqual({ kind: "unresolved", reason: "walk-anim-sequence-lookup-unresolved:WalkAnimName[1]:ambiguous" });
     expect(ambiguous.inspection().runStart).toEqual(servedRunStart);
     expect(lookupGapOf(ambiguous)?.detail).toMatch(/^walk-anim-sequence-lookup-unresolved:WalkAnimName\[1\]:ambiguous: APawn::FindSeq 0x10616b30/);
+    expect(lookupGapOf(ambiguous)?.detail).toContain("so the 0.4 s WalkAnimFrameInMove window is kept as if the walk sequence were found");
+    const unserved = unservedPawnRunStart("chargrp-row-15-not-served");
+    const heldAmbiguous = oneHandLocomotion([ambiguousOneHandWalkReference], unserved);
+    expect(heldAmbiguous.inspection().runStart).toBe(unserved);
+    expect(lookupGapOf(heldAmbiguous)?.detail).toContain("so the move stays held by chargrp-walk-anim-frame-unserved, although a null lookup would run it "
+      + "from the first tick as if the walk sequence were found");
+    expect(lookupGapOf(heldAmbiguous)?.detail).not.toContain("window is kept");
     expect(lookupGapOf(oneHandLocomotion([servedMFighterOneHandWalkReference]))).toBeUndefined();
     const families = memoizedAnimationFamilyClipsOrFailure(packageWithAnimationFamilies(animationFamiliesDocument([ambiguousOneHandWalkReference])));
     const npc = createPawnLocomotionAnimation({ animationRates: undefined, families, weaponType: () => ({ status: "resolved", weaponType: oneHandWeaponType }),
@@ -188,7 +180,11 @@ describe(`the FindSeq walk start gate of GetCurSpeed and UpdateMovementAnimation
     expect(lookupGapOf(npc)).toBeUndefined();
     const unread = createPawnLocomotionAnimation({ animationRates: undefined, families, weaponType: () => null, runStart: () => servedRunStart });
     expect(unread.inspection().namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["pawn-weapon-type-unread"]));
-    expect(lookupGapOf(unread)).toBeUndefined();
+    expect(lookupGapOf(unread)?.detail).toMatch(/^walk-anim-weapon-type-unread: /);
+    const familiesUnavailable = createPawnLocomotionAnimation({ animationRates: undefined, families: () => "no animation-families.json",
+      weaponType: () => ({ status: "resolved", weaponType: oneHandWeaponType }), runStart: () => servedRunStart });
+    expect(familiesUnavailable.inspection().namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["walk-anim-families-unavailable"]));
+    expect(lookupGapOf(familiesUnavailable)?.detail).toMatch(/^walk-anim-families-unavailable:no animation-families\.json: .*window is kept/);
   });
 
   it("RW13-5 names the type 6 run clip as untraced: every body finds WalkAnimName 0-5 and 7, and WalkAnimName[6] None and RunAnimName[6] are not found", () => {

@@ -1,5 +1,6 @@
 import { moveMultiplierUnservedGapName } from "../scene/world/movement/core/pawnVelocity";
 import { npcAnimationFamiliesUnservedGap } from "../assets/native/npcAnimationFamilyGapNames";
+import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import { throwAttackEndAnswers } from "./meleeAttackAction";
 
 export interface PawnLocomotionNamedGap {
@@ -83,10 +84,17 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + `(${npcLocomotionAnswers} q3.json eeaaceef). Every pawn here, the local player too, resolves CurWeaponType in class-id mode.` },
 ];
 
-export function walkSequenceLookupUnresolvedGap(reason: string): PawnLocomotionNamedGap {
+type PawnRunStartBehindWalkSequenceLookup = Extract<PawnRunStart, { readonly kind: "walks-until-limit" | "unserved" }>;
+
+function keptRunStartOfUnresolvedLookup(runStart: PawnRunStartBehindWalkSequenceLookup): string {
+  return runStart.kind === "walks-until-limit" ? `the ${runStart.limitSeconds} s WalkAnimFrameInMove window is kept`
+    : `the move stays held by ${runStart.gap.name}, although a null lookup would run it from the first tick`;
+}
+
+export function walkSequenceLookupUnresolvedGap(reason: string, runStart: PawnRunStartBehindWalkSequenceLookup): PawnLocomotionNamedGap {
   return { name: "pawn-walk-sequence-lookup-unresolved", detail: `${reason}: APawn::FindSeq 0x10616b30 on WalkAnimName[w] decides whether a running `
-    + "ground player walks until the WalkAnimFrameInMove / 30 limit or runs from the first tick, and this pawn's lookup is not resolved, so the "
-    + `window is kept as if the walk sequence were found (${walkStartAnswers} RW13-5 q5.json 695939ac).` };
+    + "ground player walks until the WalkAnimFrameInMove / 30 limit or runs from the first tick, and this pawn's lookup is not resolved, so "
+    + `${keptRunStartOfUnresolvedLookup(runStart)} as if the walk sequence were found (${walkStartAnswers} RW13-5 q5.json 695939ac).` };
 }
 
 export const npcAnimationFamiliesUnservedNamedGap: PawnLocomotionNamedGap = { name: npcAnimationFamiliesUnservedGap, detail: "The served NPC "

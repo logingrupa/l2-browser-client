@@ -233,9 +233,9 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     .flatMap(families => typeof families === "string" ? [locomotionFamiliesUnavailableGap(families)] : []);
   const walkSequence = () => findPawnWalkSequence(options.weaponType(), walkFamilies());
   const walkSequenceLookupGaps = (runStart: PawnRunStart): PawnLocomotionNamedGap[] => {
-    if (runStart.kind === "npc-runs-from-first-tick" || options.weaponType() === null || typeof walkFamilies() === "string") return [];
+    if (runStart.kind !== "walks-until-limit" && runStart.kind !== "unserved") return [];
     const lookup = walkSequence();
-    return lookup.kind === "unresolved" ? [walkSequenceLookupUnresolvedGap(lookup.reason)] : [];
+    return lookup.kind === "unresolved" ? [walkSequenceLookupUnresolvedGap(lookup.reason, runStart)] : [];
   };
   const fallAnimationNameGaps = (): PawnLocomotionNamedGap[] => {
     const families = fallFamilies();

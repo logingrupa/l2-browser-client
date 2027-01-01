@@ -39,6 +39,7 @@ import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
 import { loadChargrpWalkAnimFrames } from "../assets/native/chargrpWalkAnimFrames";
 import { followPawnRunStarts } from "./pawnRunStarts";
+import { walkSequenceOfPawn } from "./walkSequenceOfPawn";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { createNpcgrpNpcSpeedOfNpc } from "../assets/native/npcgrpNpcSpeed";
 import { readCastSkillIndex } from "../effects/castSkillIndex";
@@ -170,8 +171,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
     const pawnRunStarts = followPawnRunStarts({ adapter, initialSpawns: adapter.initialSpawnEvents(), walkAnimFrameOfRow: chargrpWalkAnimFrameOfRow,
-      rules: committedMovementRules, walkSequenceOf: entityId => entityId === localPlayerId ? localPlayerLocomotion.walkSequence()
-        : spawnedPawnLocomotion.walkSequenceOf(entityId) });
+      rules: committedMovementRules, walkSequenceOf: entityId => walkSequenceOfPawn({ localPlayerId, localPlayerLocomotion, spawnedPawnLocomotion }, entityId) });
     boundaryReleases.push(() => pawnRunStarts.release());
     const spawnedPawnLocomotion = wireSpawnedPawnLocomotion({ adapter, initialSpawns: adapter.initialSpawnEvents(), handnessOfItem: skillCastTables.handnessOfItem,
       npcSpeedOfNpc: createNpcgrpNpcSpeedOfNpc(fetchServedNativeTable, signal),

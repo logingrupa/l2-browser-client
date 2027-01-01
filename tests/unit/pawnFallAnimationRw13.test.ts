@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createPawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
@@ -9,8 +7,8 @@ import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterHandWaitPoseReferences,
   servedMFighterRunAndWaitReferences,
 } from "./support/nativeAnimationFamiliesFixture";
+import { pinnedWaitMovementRw13FixtureText } from "./support/waitMovementRw13Fixture";
 
-const rw13ManifestSha256 = "af1319ef550f84305f4d6ff8bc98b71e5cd6e3c5e1938018b27063c617c7e88d";
 const rw13Citation = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) RW13-8 q8.json b4864ea8, events.json 399213bf";
 const fallFrameSeconds = 1 / 60;
 
@@ -38,20 +36,7 @@ interface Rw13Events {
   readonly cases: Readonly<Record<string, readonly EventRow[]>>;
 }
 
-function fixtureBytes(fileName: string): Buffer {
-  return readFileSync(new URL(`../fixtures/wait-movement-rw13/${fileName}`, import.meta.url));
-}
-
-function pinnedEvents(): Rw13Events {
-  const manifestBytes = fixtureBytes("manifest.json");
-  expect(createHash("sha256").update(manifestBytes).digest("hex")).toBe(rw13ManifestSha256);
-  const bytes = fixtureBytes("events.json");
-  const pinned = (JSON.parse(manifestBytes.toString("utf8")) as { files: Record<string, string> }).files["events.json"];
-  expect(createHash("sha256").update(bytes).digest("hex")).toBe(pinned);
-  return JSON.parse(bytes.toString("utf8")) as Rw13Events;
-}
-
-const events = pinnedEvents();
+const events = JSON.parse(pinnedWaitMovementRw13FixtureText("events.json")) as Rw13Events;
 
 const exactReference = (key: string, line: number, name: string) =>
   ({ key, line, reference: name, selectionPath: "base-class-direct-getter", status: "exact", matchingExportedClips: [{ name }] });
