@@ -57,6 +57,7 @@ export interface SkillDispatchEffectCastInspection {
 export type SkillDispatchEffectCastRelease = "superseded" | "released";
 
 export interface SkillDispatchEffectCast {
+  readonly started: boolean;
   readonly ended: boolean;
   observe(transition: SkillCastStageTransition): void;
   placementsReady(placements: readonly SkillDispatchActorPlacement[], locatePlacements: readonly LocateEffectPlacement[], loadPlayback: SkillDispatchPlaybackLoader): void;
@@ -222,6 +223,7 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     return null;
   };
   return {
+    get started() { return fired.some(stage => stage.kind === "init"); },
     get ended() { return fired.some(stage => stage.kind === "normal-end" || stage.kind === "magic-stop" || stage.kind === "magic-cancel"); },
     observe(transition) {
       if (released !== null) return;

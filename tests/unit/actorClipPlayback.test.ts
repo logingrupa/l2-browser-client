@@ -36,7 +36,7 @@ const loadedClips = [{ name: "Fixture_Wait", durationSeconds: 2 }, { name: "Fixt
 
 function recordingPlayer(listing: ActorClipListing) {
   const played: string[] = [];
-  const player: ActorClipPlayer = { play: clipName => { played.push(clipName); }, previewing: null, previewClock: null, magicCancel: () => undefined, listing };
+  const player: ActorClipPlayer = { play: clipName => { played.push(clipName); }, previewing: null, previewClock: null, magicCancel: () => undefined, releaseChannelZeroToMovementUpdate: () => undefined, listing };
   return { player, played };
 }
 
@@ -98,9 +98,9 @@ describe("actor clip listing and play rules", () => {
   it("returns the refusal for an actor that has not loaded and the player's own error", () => {
     const listing = listActorClips(loadedClips, []);
     expect(playActorClip(undefined, "Fixture_Wait")).toBe("The native model has not loaded yet.");
-    const failing: ActorClipPlayer = { play: () => { throw new Error("Fixture player refused."); }, previewing: null, previewClock: null, magicCancel: () => undefined, listing };
+    const failing: ActorClipPlayer = { play: () => { throw new Error("Fixture player refused."); }, previewing: null, previewClock: null, magicCancel: () => undefined, releaseChannelZeroToMovementUpdate: () => undefined, listing };
     expect(playActorClip(failing, "Fixture_Wait")).toBe("Fixture player refused.");
-    const throwingText: ActorClipPlayer = { play: () => { throw "fixture"; }, previewing: null, previewClock: null, magicCancel: () => undefined, listing };
+    const throwingText: ActorClipPlayer = { play: () => { throw "fixture"; }, previewing: null, previewClock: null, magicCancel: () => undefined, releaseChannelZeroToMovementUpdate: () => undefined, listing };
     expect(playActorClip(throwingText, "Fixture_Wait")).toBe("The clip could not be played.");
   });
 

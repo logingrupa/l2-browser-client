@@ -189,7 +189,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const skillCastAnimation = wireSkillCastAnimation({ casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
       casterEquipment: () => registry.entity(localPlayerId)?.equipment, casterTurn: movement.skillCastTurn(localPlayerId),
       casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear, casterEquipmentApply: localPlayerAnimation.equipmentApply,
-      casterMeleeAttack: localPlayerAnimation.meleeAttack });
+      casterMeleeAttack: localPlayerAnimation.meleeAttack, casterStopMove: () => movement.stopMove(localPlayerId),
+      casterDead: () => localPlayerAnimation.locomotion.isDead() });
     boundaryReleases.push(() => skillCastAnimation.release());
     boundaryReleases.push(localPlayerAnimation.followServerInputs(adapter, adapter.initialSpawnEvents(), () => movement.stopMove(localPlayerId),
       skillCastAnimation));

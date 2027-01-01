@@ -100,7 +100,7 @@ describe("AttackStop wait request at NActionStop (RW-12 q2)", () => {
     expect(pawn.melee.inspection().attackStopWaitRequest).toEqual(waitRequestOf("Atk01_Bow_MFighter", "AtkWaitAnimName[5]", "AtkWait_Bow_MFighter"));
   });
 
-  it("requests no wait before the attack clip plays, once another clip took channel 0, or for the throw action 7, which never calls AttackStop", () => {
+  it("requests no wait before the attack clip plays, once another clip took channel 0, or for the throw action 7, which never calls AttackStop, and shows no earlier request after such a stop", () => {
     const beforeItsClip = createMeleeAttackAnimation({ families: servedMFighterFamilies, appRand: () => 0, animationRates: undefined,
       weaponType: () => ({ status: "resolved", weaponType: servedMFighterWeaponTypes.WT_HAND }), currentWaitAnimation: currentWaitAnimationUnreadInTest });
     beforeItsClip.runOnAttack();
@@ -110,6 +110,12 @@ describe("AttackStop wait request at NActionStop (RW-12 q2)", () => {
     replaced.melee.noteChannelZeroClipStarted(powerStrikeClipOfRw12Capture);
     replaced.melee.stopNativeAction();
     expect(replaced.melee.inspection().attackStopWaitRequest).toBeNull();
+    const stoppedTwice = pawnPlayingItsAttackClip(servedMFighterWeaponTypes.WT_HAND);
+    stoppedTwice.melee.stopNativeAction();
+    expect(stoppedTwice.melee.inspection().attackStopWaitRequest).not.toBeNull();
+    stoppedTwice.melee.runOnAttack();
+    stoppedTwice.melee.stopNativeAction();
+    expect(stoppedTwice.melee.inspection().attackStopWaitRequest).toBeNull();
     expect(meleeAttackStopWaitRequestOf({ process: "ThrowAttackProcess", action: 7, attackState: 4, clip: "atk01", targetHeld: true }, "atk01",
       currentWaitAnimationUnreadInTest)).toBeNull();
   });

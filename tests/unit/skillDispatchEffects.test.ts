@@ -280,9 +280,9 @@ describe("skill cast dispatch effects", () => {
   it("keeps a superseded cast's dispatch until its native action stop destroys what it spawned, and spawns nothing for an untargeted cast whose stages never start", async () => {
     const { presentation, stage } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
+    stage(initTransition, powerStrikeCast);
     const newer = { ...powerStrikeCast };
     await presentation.present(newer);
-    stage(initTransition, powerStrikeCast);
     await flushLoads();
     expect(presentation.effectsInspection().liveActors).toBe(1);
     stage({ kind: "ended", atSeconds: .5, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" }, powerStrikeCast);
@@ -292,6 +292,16 @@ describe("skill cast dispatch effects", () => {
     presentation.observeStage({ event: untargetedPowerStrikeCast, stagesUnavailable: "skill-cast-init-refused:untargeted" });
     await flushLoads();
     expect(presentation.effectsInspection()).toMatchObject({ casts: 3, liveActors: 0, lastCast: { cast: 3, actors: [] } });
+  });
+
+  it("releases a superseded cast whose stages never started at once, so no later stage can reach it, instead of holding it until an end that never comes", async () => {
+    const { presentation, stage } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    await presentation.present({ ...powerStrikeCast });
+    stage(initTransition, powerStrikeCast);
+    await flushLoads();
+    presentation.advance(1 / 60);
+    expect(presentation.effectsInspection()).toMatchObject({ casts: 2, liveActors: 0 });
   });
 
   it("names the cold load latency of each actor of a first cast whose stages fire before its prepared playbacks are ready", async () => {

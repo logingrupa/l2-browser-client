@@ -14,7 +14,8 @@ export function recordedCasterTurn(): { readonly calls: string[]; readonly caste
 }
 
 export function sandboxCasterContext(): Pick<SkillCastAnimationContext, "casterTurn" | "casterLastSliceOverride" | "casterEquipmentApply"
-  | "casterMeleeAttack"> {
+  | "casterMeleeAttack" | "casterStopMove" | "casterDead"> {
   return { casterTurn: recordedCasterTurn().casterTurn, casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear,
-    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn"), casterMeleeAttack: { stopNativeAction: () => undefined } };
+    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn"), casterMeleeAttack: { stopNativeAction: () => undefined },
+    casterStopMove: () => undefined, casterDead: () => false };
 }

@@ -212,6 +212,9 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.pawnMovement.equipmentApply.primeActionEnd();
     this.applyPawnChannelRequest(request, displayed);
   }
+  releaseChannelZeroToMovementUpdate(): void {
+    if (this.showing === "clipPreview" || this.showing === "attack") this.keepShowingCurrentSequence(this.movementStateOfRequestedState());
+  }
   private finishClipPreview(completed: NativeActorClock): void {
     this.show(stateToResumeWithoutReplayingAttack(this.requested));
     this.completedPreviewClock = completed;
@@ -352,6 +355,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
             previewDriver.playClipKeepingRequestedState(clip, request);
           },
           magicCancel: () => { if (!disposed && driver === previewDriver) previewDriver.magicCancel(); },
+          releaseChannelZeroToMovementUpdate: () => { if (!disposed && driver === previewDriver) previewDriver.releaseChannelZeroToMovementUpdate(); },
           get previewing() { return driver === previewDriver ? previewDriver.previewing : null; },
           get previewClock() { return driver === previewDriver ? previewDriver.previewClock : null; },
           listing,

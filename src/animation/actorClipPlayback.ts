@@ -26,6 +26,7 @@ export const sourcePacedClipPlay: ActorClipPlayRequest = { rate: 1, tweenSeconds
 export interface ActorClipPlayer {
   play(clipName: string, request: ActorClipPlayRequest): void;
   magicCancel(): void;
+  releaseChannelZeroToMovementUpdate(): void;
   readonly previewing: string | null;
   readonly previewClock: NativeActorClock | null;
   readonly listing: ActorClipListing;

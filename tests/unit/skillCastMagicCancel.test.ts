@@ -112,9 +112,10 @@ function wireSwordCaster(cast: SwordCast) {
     tables: { animationTokenOfSkill: cast.animationToken ?? (() => Promise.resolve({ status: "resolved", token: cast.token })),
       magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: cast.magicType }), hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
       handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
-    clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => casterClip?.clock ?? null },
+    clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => casterClip?.clock ?? null, releaseChannelZeroToMovementUpdate: () => undefined },
     casterTurn, casterLastSliceOverride: cast.lastSliceOverride ?? localPlayerLastSliceOverrideFlagClear,
-    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn"), casterMeleeAttack: { stopNativeAction: () => undefined } });
+    casterEquipmentApply: createPawnEquipmentApplyQueue("user-pawn"), casterMeleeAttack: { stopNativeAction: () => undefined },
+    casterStopMove: () => undefined, casterDead: () => false });
   wiring.setServedCastSpeedRate(castSpeedRateOfCaseRow1177CastSpeed1);
   wiring.followSkillCasts({ subscribe: listener => { listeners.push(listener); return () => undefined; } });
   wiring.subscribeStages(notice => { notices.push(notice); });

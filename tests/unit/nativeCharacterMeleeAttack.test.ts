@@ -147,6 +147,23 @@ describe("local player melee attack on the native character", () => {
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotStartFrame });
   });
 
+  it("hands channel 0 from a playing attack clip or a skill clip back to the next movement update, which plays the served wait (RW12-1 case f)", async () => {
+    const clipPreview = createNativeClipPreviewHub();
+    await create(localPlayer, clipPreview);
+    tickSteps.push(swordStateThreeStep(nativeVisualClips.run));
+    visual.animation.setState("attack");
+    visual.animation.update(.1);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: false });
+    clipPreview.releaseChannelZeroToMovementUpdate(localPlayer.id);
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+    expect(clipPreview.play(localPlayer.id, nativeVisualClips.attack, { rate: 1, tweenSeconds: 0, loop: true })).toBeNull();
+    clipPreview.releaseChannelZeroToMovementUpdate(localPlayer.id);
+    expect(clipPreview.previewing(localPlayer.id)).toBeNull();
+    visual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+  });
+
   it("keeps the current sequence at the attack event and while the attack plays nothing", async () => {
     await create(localPlayer);
     visual.animation.update(.5);

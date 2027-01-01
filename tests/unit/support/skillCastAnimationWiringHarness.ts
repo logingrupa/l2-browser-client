@@ -49,7 +49,7 @@ export function wireWith(equipment: WorldEntity["equipment"], token = "S", patch
     casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()),
     casterEquipment: () => equipment,
     tables: { ...servedTables(), animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }) },
-    clips: { play, actorClipListing: () => casterListing, previewClock: () => clock },
+    clips: { play, actorClipListing: () => casterListing, previewClock: () => clock, releaseChannelZeroToMovementUpdate: () => undefined },
     ...sandboxCasterContext(),
     ...patch,
   });

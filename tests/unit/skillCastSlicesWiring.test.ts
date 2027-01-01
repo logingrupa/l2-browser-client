@@ -3,7 +3,7 @@ import type { ActorClipListing, ActorClipPlayRequest } from "../../src/animation
 import type { NativeClipClockStepper } from "./support/nativeActorClockFixture";
 import { castClipClockStepperOfPlay } from "./support/castClipClock";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
-import { magicStopWaitPoseBlendUnmeasuredGap, supersedingCastRw12Answer, supersedingTypeZeroTransientCaseUnportedGap } from "../../src/animation/skillCastNativeActionStopGaps";
+import { magicStopWaitPoseBlendUnmeasuredGap, skillCastCasterDeadRefusal, supersedingCastRw12Answer, supersedingTypeZeroTransientCaseUnportedGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import {
@@ -52,7 +52,8 @@ const skillWithoutRowId = 99999;
 function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: string | null = null, caster: FTokenCaster = fTokenCasterWithoutAgent) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   let casterClip: NativeClipClockStepper | null = null, clipRate = 1;
-  const meleeAttackStops = vi.fn();
+  const meleeAttackStops = vi.fn(), moveStops = vi.fn(), channelReleases = vi.fn();
+  let casterDead = false;
   const play = vi.fn((_entityId: string, clip: string, request?: ActorClipPlayRequest): string | null => {
     if (clip === refusedClip) return "The native model was replaced.";
     casterClip = castClipClockStepperOfPlay(listing.clips.find(listed => listed.name === clip)!, request); clipRate = request?.rate ?? 1;
@@ -68,9 +69,9 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
       hitOffsetAgentOfSkill: servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "resolved", description: caster.description }),
         readCastSkillIndex(caster.effectComponentRecords)),
       handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
-    clips: { play, actorClipListing: () => listing, previewClock: () => casterClip?.clock ?? null },
+    clips: { play, actorClipListing: () => listing, previewClock: () => casterClip?.clock ?? null, releaseChannelZeroToMovementUpdate: channelReleases },
     ...sandboxCasterContext(),
-    casterMeleeAttack: { stopNativeAction: meleeAttackStops },
+    casterMeleeAttack: { stopNativeAction: meleeAttackStops }, casterStopMove: moveStops, casterDead: () => casterDead,
   };
   const wiring = wireSkillCastAnimation(context);
   if (caster.castSpeedRate !== null) wiring.setServedCastSpeedRate(caster.castSpeedRate);
@@ -83,7 +84,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     }
   };
   const plays = () => play.mock.calls.map(([, clip, request]) => ({ clip, ...request }));
-  return { wiring, play, emit, runFor, plays, meleeAttackStops };
+  return { wiring, play, emit, runFor, plays, meleeAttackStops, moveStops, channelReleases, killCaster: () => { casterDead = true; } };
 }
 
 describe("skill cast wiring of the f token slices of a caster without an effect agent", () => {
@@ -189,8 +190,8 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(wiring.inspection().supersedingGaps).toEqual([supersedingTypeZeroTransientCaseUnportedGap]);
   });
 
-  it("stops the melee action and the running cast for each accepted packet, even one whose own slices this port does not play, since NActionStop comes before the selection", async () => {
-    const { wiring, emit, runFor, plays, meleeAttackStops } = wireIceBolt();
+  it("stops the move, the melee action and the running cast for each accepted packet, and hands channel 0 to the next movement update when the packet starts no cast (RW12-1 case f)", async () => {
+    const { wiring, emit, runFor, plays, meleeAttackStops, moveStops, channelReleases } = wireIceBolt();
     const endedReasons: string[] = [];
     wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason); });
     emit(iceBoltCast);
@@ -201,8 +202,43 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     runFor(5);
     expect(endedReasons).toEqual(["native-action-stop"]);
     expect(meleeAttackStops).toHaveBeenCalledTimes(2);
+    expect(moveStops).toHaveBeenCalledTimes(2);
+    expect(channelReleases.mock.calls).toEqual([[localPlayerId]]);
     expect(plays()).toHaveLength(2);
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1, token: "D", selection: { status: "gap", reason: "skill-anim-token-undecoded:D" } });
+  });
+
+  it("keeps the stop of an accepted packet that a later packet made stale before its reads resolved, as the native client stops at packet receipt (RW12-1)", async () => {
+    const { wiring, emit, runFor, meleeAttackStops, moveStops, channelReleases } = wireIceBolt();
+    const endedReasons: string[] = [];
+    wiring.subscribeStages(notice => { if ("transition" in notice && notice.transition.kind === "ended") endedReasons.push(notice.transition.reason); });
+    emit(iceBoltCast);
+    await settle();
+    runFor(2.1);
+    emit({ ...iceBoltCast, level: 2 } as WorldEvent);
+    emit({ ...iceBoltCast, skillId: potionStyleSkillId } as WorldEvent);
+    await settle();
+    expect(endedReasons).toEqual(["native-action-stop"]);
+    expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([2, 2]);
+    expect(channelReleases).not.toHaveBeenCalled();
+    expect(wiring.inspection()).toMatchObject({ casts: 3, played: 1, supersedingGaps: [supersedingTypeZeroTransientCaseUnportedGap] });
+    emit({ ...iceBoltCast, skillId: potionStyleSkillId } as WorldEvent);
+    await settle();
+    expect(wiring.inspection().supersedingGaps).toEqual([supersedingTypeZeroTransientCaseUnportedGap]);
+  });
+
+  it("ignores every packet for a dead caster, with no stop, no prime and no cast, as OnReceiveMagicSkillUse returns first (RW12-1)", async () => {
+    const { wiring, emit, runFor, plays, meleeAttackStops, moveStops, killCaster } = wireIceBolt();
+    const unavailable: string[] = [];
+    wiring.subscribeStages(notice => { if ("stagesUnavailable" in notice) unavailable.push(notice.stagesUnavailable); });
+    killCaster();
+    emit(iceBoltCast);
+    await settle();
+    runFor(1);
+    expect(plays()).toEqual([]);
+    expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([0, 0]);
+    expect(unavailable).toEqual([skillCastCasterDeadRefusal]);
+    expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, schedule: { status: "gap", reason: skillCastCasterDeadRefusal } });
   });
 
   it(`replays nothing for a cast superseded before its first MagicProcess tick, which played no slice, even when the live clip is its looped CastEnd (${firstMagicProcessTickSource})`, async () => {

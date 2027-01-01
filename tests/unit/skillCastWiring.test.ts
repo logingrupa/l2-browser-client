@@ -29,7 +29,7 @@ function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWi
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }),
       hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
-    clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext() });
+    clips: { play: () => null, actorClipListing: () => null, previewClock: () => null, releaseChannelZeroToMovementUpdate: () => undefined }, ...sandboxCasterContext() });
   betweenAnimationAndCastWiring(emit);
   const wiring = wireSkillCast({ adapter, casterId: "local-player", animation,
     presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => pendingSkillEffectActorSpawn, effectDispatchPath,

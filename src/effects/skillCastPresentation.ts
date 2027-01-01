@@ -208,7 +208,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     const presentation = presentationsByCaster.get(casterId);
     if (!presentation) return;
     presentationsByCaster.delete(casterId);
-    if (presentation.dispatch.ended) releasePresentation(presentation, "superseded");
+    if (!presentation.dispatch.started || presentation.dispatch.ended) releasePresentation(presentation, "superseded");
     else presentationsAwaitingTheirEnd.add(presentation);
   };
 
@@ -291,6 +291,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       } catch (failure) {
         if (!presentation.controller.signal.aborted) {
           if (presentationsByCaster.get(event.casterId) === presentation) releaseCaster(event.casterId, "released");
+          else if (presentationsAwaitingTheirEnd.has(presentation)) releasePresentation(presentation, "released");
           throw failure;
         }
         return { ...answered, reason: skillCastSupersededReason, emitterActors: 0, placements: [], notDrawn: [], featureGaps: [], namedGaps: lookup.namedGaps };

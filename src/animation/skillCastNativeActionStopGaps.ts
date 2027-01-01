@@ -19,8 +19,13 @@ export const magicStopBodyGaps = [
 
 export const packetPrimeActionEndBeforeRowReadGap = "skill-cast-packet-prime-action-end-before-row-read:type-0-or-rowless-packet-primes:RW-12.1";
 
+export const supersedingStopAfterSelectionReadsGap = "skill-cast-superseding-stop-after-selection-reads:StopMove-and-NActionStop-wait-for-the-skillgrp-and-weapongrp-reads:RW-12.1";
+
+export const skillCastCasterDeadRefusal = "skill-cast-caster-dead:OnReceiveMagicSkillUse-returns-first:RW-12.1";
+
 export const skillCastNativeActionStopGaps = [
   packetPrimeActionEndBeforeRowReadGap,
+  supersedingStopAfterSelectionReadsGap,
   "skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
   loadingSelectionDroppedAtNativeActionStopGap,
   "skill-cast-native-action-stop-skill-input-wait-unmodelled:NACT_SKILLINPUTWAIT-6-returns-at-once",

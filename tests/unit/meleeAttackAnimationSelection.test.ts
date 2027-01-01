@@ -139,7 +139,7 @@ describe("melee attack animation selection", () => {
     expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" },
       action: { process: "ThrowAttackProcess", action: 7, attackState: 4, targetHeld: true } });
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["attack-anim-rate-unserved", "attack-speed-rate-unserved",
-      "melee-attack-linked-pawn-unported", "bow-attack-arrow-item-unread",
+      "melee-attack-linked-pawn-unported", "melee-attack-stop-wait-drawn-without-a-replacing-cast", "bow-attack-arrow-item-unread",
       "attack-projectile-arrival-unported", "sword-attack-shot-states-four-and-five-untracked"]);
     for (const retired of ["melee-attack-bow-action-unported", "melee-attack-spawned-pawns-unported", "throw-attack-forced-weapon-type-only",
       "throw-attack-playable-clip-code-only", "melee-attack-current-name-draws-unported", "melee-attack-action-clear-one-update-late",

@@ -30,7 +30,7 @@ describe("skill sound stages", () => {
       casterId: localPlayerId, casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => ({ "body-part:7": 7826 }),
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
         hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
-      clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext() });
+      clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock, releaseChannelZeroToMovementUpdate: () => undefined }, ...sandboxCasterContext() });
     const wiring = wireSkillCast({ adapter, casterId: localPlayerId, animation,
       presentation: { prepare: vi.fn(), present: vi.fn(() => new Promise<never>(() => undefined)), observeStage: vi.fn(), advance: vi.fn(),
         initEffectActorFollower: () => () => spawnedInitEffectActorAtCaster, effectDispatchPath: () => legacyDispatchPath,

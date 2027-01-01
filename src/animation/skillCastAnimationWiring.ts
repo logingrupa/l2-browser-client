@@ -26,7 +26,8 @@ import {
   magicStopWaitPoseBlendGapOf, magicStopWaitRequestClipsOf, type MagicStopWaitRequestClip,
 } from "./skillCastMagicStopWaitRequest";
 import {
-  loadingSelectionDroppedAtMagicCancelGap, loadingSelectionDroppedAtNativeActionStopGap, skillCastStopGaps, supersedingTypeZeroTransientCaseUnportedGap,
+  loadingSelectionDroppedAtMagicCancelGap, loadingSelectionDroppedAtNativeActionStopGap, skillCastCasterDeadRefusal, skillCastStopGaps,
+  supersedingTypeZeroTransientCaseUnportedGap,
 } from "./skillCastNativeActionStopGaps";
 import { startSkillCastStages, type SkillCastStageRunner, type SkillCastStageTransition, type SkillCastStopReason } from "./skillCastStageRunner";
 
@@ -35,11 +36,13 @@ export interface SkillCastAnimationContext {
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
   readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "hitOffsetAgentOfSkill" | "handnessOfItem">;
-  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
+  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock" | "releaseChannelZeroToMovementUpdate">;
   readonly casterTurn: SkillCastCasterTurn;
   readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
   readonly casterEquipmentApply: Pick<PawnEquipmentApplyQueue, "primeActionEnd" | "addNativeActionHolder">;
   readonly casterMeleeAttack: Pick<MeleeAttackAnimation, "stopNativeAction">;
+  readonly casterStopMove: () => void;
+  readonly casterDead: () => boolean;
 }
 
 export type SkillCastScheduleInspection =
@@ -222,26 +225,37 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     if (init.status === "refused") return refuseInit(init.reason);
     return selection.status === "selected" ? play(event, selection, init, magicStopWaitRequestClips) : { status: "unscheduled", reason: selection.reason };
   };
+  const runPacketNativeActionStop = () => {
+    context.casterStopMove();
+    context.casterMeleeAttack.stopNativeAction();
+    stopActiveCast("native-action-stop");
+    active = null;
+  };
   const present = (event: SkillCastEvent) => {
     casts += 1;
+    if (context.casterDead()) {
+      latestSchedule = { status: "gap", reason: skillCastCasterDeadRefusal };
+      announce({ event, stagesUnavailable: skillCastCasterDeadRefusal });
+      return;
+    }
     const generation = ++selectionGeneration, skill = `${event.skillId}:${event.level}`, castIsStale = () => released || generation !== selectionGeneration;
-    const castSpeedRateAtCast = castSpeedRate;
+    const castSpeedRateAtCast = castSpeedRate, castAtPacket = active;
     if (event.hitTimeMilliseconds >= 0) context.casterEquipmentApply.primeActionEnd();
     loadingSelection = event;
     latest = { skill, token: null, selection: null };
     latestSchedule = null;
     void selectionOf(event, castSpeedRateAtCast).then(read => {
+      if (released) return;
+      const { stops, gap } = read.packetNativeActionStop;
+      if (stops && (!castIsStale() || active === castAtPacket)) runPacketNativeActionStop();
       if (castIsStale()) return;
       loadingSelection = null;
-      if (read.packetNativeActionStop.gap !== null) supersedingGaps.push(read.packetNativeActionStop.gap);
-      if (read.packetNativeActionStop.stops) {
-        context.casterMeleeAttack.stopNativeAction();
-        stopActiveCast("native-action-stop");
-        active = null;
-      }
+      if (gap !== null && !supersedingGaps.includes(gap)) supersedingGaps.push(gap);
       const outcome = outcomeOf(event, read);
       latest = { skill, token: read.token, selection: read.selection };
-      if (outcome.status !== "started") announce({ event, stagesUnavailable: outcome.reason });
+      if (outcome.status === "started") return;
+      if (stops) context.clips.releaseChannelZeroToMovementUpdate(context.casterId);
+      announce({ event, stagesUnavailable: outcome.reason });
     }, (failure: unknown) => {
       if (castIsStale()) return;
       loadingSelection = null;

@@ -39,6 +39,9 @@ const attackShotCountSource = "GetAtkShotNum 0x1062a110 (called at 0x10312b84) t
 
 const meleeAttackStandingGaps: readonly MeleeAttackNamedGap[] = [
   { name: "melee-attack-linked-pawn-unported", detail: "A linked pawn +0x718 can override action 7 and plays its own GetCurAtkAnimName; the adapter supplies no linked pawn." },
+  { name: "melee-attack-stop-wait-drawn-without-a-replacing-cast", detail: "When an accepted MagicSkillUse stops the attack but starts no cast (cast speed 0, no "
+    + "clip, a refused init), no clip replaces the AttackStop request, so the native client draws GetCurWaitAnimName at tween 0.1 from 0x1062f921 at once "
+    + "(RW-12 q2, case f). The port hands channel 0 back to the next UpdateMovementAnimation, which plays the wait at tween 0.2." },
   { name: "bow-attack-arrow-item-unread", detail: "BowAttackProcess 0x10630e10 calls NActionStop when the arrow item +0x668 is 0; the adapter serves no arrow "
     + `item, so the port plays the bow clip as the live bow attackers with an arrow did (${npcAttackAnswers} q3.json 9dd21350).` },
   { name: attackProjectileArrivalUnportedReason, detail: "Bow state 4 creates the arrow from +0x668 and state 5 releases it; throw state 4 spawns the "
@@ -159,7 +162,7 @@ export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions)
       return { action, clipToPlay };
     },
     stopNativeAction() {
-      attackStopWaitRequest = meleeAttackStopWaitRequestOf(action, channelZeroClip, options.currentWaitAnimation) ?? attackStopWaitRequest;
+      attackStopWaitRequest = meleeAttackStopWaitRequestOf(action, channelZeroClip, options.currentWaitAnimation);
       action = meleeAttackActionAfterNActionStop();
     },
     noteChannelZeroClipStarted(clip) {
