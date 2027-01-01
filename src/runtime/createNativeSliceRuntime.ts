@@ -44,6 +44,7 @@ import { createNpcgrpNpcSpeedOfNpc } from "../assets/native/npcgrpNpcSpeed";
 import { readCastSkillIndex } from "../effects/castSkillIndex";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
 import { wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
+import { packetNativeActionStopAtReceipt } from "../animation/skillCastPacketNativeActionStop";
 import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
@@ -241,6 +242,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       casterRightHandBone: rightHandBoneAnchor.binding ? { entityId: localPlayerId, boneName: rightHandBoneAnchor.binding.boneName } : null,
       pawnCylinder: entityId => movement.sourceCylinder(entityId),
       pawnSkeletalOwner: entityId => entityId === localPlayerId ? localPlayerSkeletalOwner : unboundNativePawnSkeletalOwner,
+      packetKeepsRunningCast: event => packetNativeActionStopAtReceipt(event, skillCastTables.loadedMagicTypeOfSkill)?.stops === false,
       specialAttackClip: specialAttackPreview.clip, signal, validateLifetime, addRelease });
     const { skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, animation: skillCastAnimation, presentation: skillCast,

@@ -1,9 +1,10 @@
+import type { SkillMagicTypeRead } from "../../src/assets/native/skillgrpCastColumns";
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
 import type { NativeClipClockStepper } from "./support/nativeActorClockFixture";
 import { castClipClockStepperOfPlay } from "./support/castClipClock";
 import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
-import { loadingSelectionDroppedAtMagicCancelGap, magicStopWaitPoseBlendUnmeasuredGap, skillCastCasterDeadRefusal, supersedingCastRw12Answer, supersedingTypeZeroTransientCaseUnportedGap } from "../../src/animation/skillCastNativeActionStopGaps";
+import { loadingSelectionDroppedAtMagicCancelGap, magicStopWaitPoseBlendUnmeasuredGap, skillCastCasterDeadRefusal, supersedingStopAfterSelectionReadsGap, supersedingCastRw12Answer, supersedingTypeZeroTransientCaseUnportedGap } from "../../src/animation/skillCastNativeActionStopGaps";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import {
@@ -49,11 +50,16 @@ function iceBoltCasterServing(flyingTime: Readonly<Record<string, unknown>>): FT
 const potionStyleSkillId = 2036;
 const skillWithoutRowId = 99999;
 
+function castStyleOfSkill(skillId: number): SkillMagicTypeRead {
+  if (skillId === skillWithoutRowId) return { status: "unresolved", reason: "skillgrp-row-absent" };
+  return { status: "resolved", magicType: skillId === potionStyleSkillId ? 0 : servedIceBoltMagicType };
+}
+
 function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: string | null = null, caster: FTokenCaster = fTokenCasterWithoutAgent) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   let casterClip: NativeClipClockStepper | null = null, clipRate = 1;
   const meleeAttackStops = vi.fn(), moveStops = vi.fn(), channelReleases = vi.fn();
-  let casterDead = false;
+  let casterDead = false, castColumnsLoaded = true;
   const play = vi.fn((_entityId: string, clip: string, request?: ActorClipPlayRequest): string | null => {
     if (clip === refusedClip) return "The native model was replaced.";
     casterClip = castClipClockStepperOfPlay(listing.clips.find(listed => listed.name === clip)!, request); clipRate = request?.rate ?? 1;
@@ -64,8 +70,8 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     casterPackage: packageWithAnimationFamilies({ ...animationFamiliesDocument(servedMMagicCastReferences), section: "MMagic", weaponTypes: servedMMagicWeaponTypes }),
     casterEquipment: () => undefined,
     tables: { animationTokenOfSkill: skillId => Promise.resolve({ status: "resolved", token: skillId === iceBoltSkillId ? servedIceBoltToken : "D" }),
-      magicTypeOfSkill: skillId => Promise.resolve(skillId === skillWithoutRowId ? { status: "unresolved", reason: "skillgrp-row-absent" }
-        : { status: "resolved", magicType: skillId === potionStyleSkillId ? 0 : servedIceBoltMagicType }),
+      magicTypeOfSkill: skillId => Promise.resolve(castStyleOfSkill(skillId)),
+      loadedMagicTypeOfSkill: skillId => castColumnsLoaded ? castStyleOfSkill(skillId) : null,
       hitOffsetAgentOfSkill: servedSkillCastHitOffsetAgents(() => Promise.resolve({ status: "resolved", description: caster.description }),
         readCastSkillIndex(caster.effectComponentRecords)),
       handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
@@ -84,7 +90,8 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     }
   };
   const plays = () => play.mock.calls.map(([, clip, request]) => ({ clip, ...request }));
-  return { wiring, play, emit, runFor, plays, meleeAttackStops, moveStops, channelReleases, killCaster: () => { casterDead = true; } };
+  return { wiring, play, emit, runFor, plays, meleeAttackStops, moveStops, channelReleases, killCaster: () => { casterDead = true; },
+    castColumnsStillLoading: () => { castColumnsLoaded = false; } };
 }
 
 describe("skill cast wiring of the f token slices of a caster without an effect agent", () => {
@@ -227,7 +234,7 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
     expect(wiring.inspection().supersedingGaps).toEqual([supersedingTypeZeroTransientCaseUnportedGap]);
   });
 
-  it("drops a packet whose reads a later MagicSkillCanceled overtook, with no late StopMove, melee stop or cast", async () => {
+  it("runs an accepted packet's StopMove, melee stop and NActionStop at receipt, so a later MagicSkillCanceled only drops its pending cast and a later move is never stopped (RW12-1)", async () => {
     const { wiring, emit, runFor, meleeAttackStops, moveStops } = wireIceBolt();
     const endedReasons: string[] = [], unavailable: string[] = [];
     wiring.subscribeStages(notice => {
@@ -235,15 +242,31 @@ describe("skill cast wiring of the f token slices of a caster without an effect 
       else if ("stagesUnavailable" in notice) unavailable.push(notice.stagesUnavailable);
     });
     emit(iceBoltCast);
+    expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([1, 1]);
     await settle();
     runFor(2.1);
     emit({ ...iceBoltCast, level: 2 } as WorldEvent);
+    expect(endedReasons).toEqual(["native-action-stop"]);
+    expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([2, 2]);
     emit({ type: "skill-cast-canceled", casterId: localPlayerId });
     await settle();
-    expect(endedReasons).toEqual(["magic-cancel"]);
     expect(unavailable).toEqual([loadingSelectionDroppedAtMagicCancelGap]);
-    expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([1, 1]);
+    expect([meleeAttackStops.mock.calls.length, moveStops.mock.calls.length]).toEqual([2, 2]);
     expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1 });
+  });
+
+  it("defers the packet stop to the selection reads only while the skillgrp cast columns are still loading, and names that", async () => {
+    const { wiring, emit, runFor, moveStops, castColumnsStillLoading } = wireIceBolt();
+    emit(iceBoltCast);
+    await settle();
+    runFor(2.1);
+    castColumnsStillLoading();
+    emit({ ...iceBoltCast, level: 2 } as WorldEvent);
+    expect(moveStops).toHaveBeenCalledTimes(1);
+    await settle();
+    expect(moveStops).toHaveBeenCalledTimes(2);
+    const schedule = wiring.inspection().schedule;
+    expect(schedule?.status === "scheduled" && schedule.gaps).toContain(supersedingStopAfterSelectionReadsGap);
   });
 
   it("ignores every packet for a dead caster, with no stop, no prime and no cast, as OnReceiveMagicSkillUse returns first (RW12-1)", async () => {

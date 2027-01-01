@@ -48,6 +48,18 @@ describe("skillgrp cast columns", () => {
     expect(readTable).toHaveBeenCalledWith(skillgrpTableId, expect.any(AbortSignal));
   });
 
+  it("reads the MagicType synchronously only once the columns have loaded, for the packet-time NActionStop decision", async () => {
+    const { columns } = castColumnsOver([servedPowerStrikeRow, servedIceBoltRow]);
+    expect(columns.loadedMagicTypeOfSkill(3, 1)).toBeNull();
+    await columns.loadCastColumns();
+    expect(columns.loadedMagicTypeOfSkill(3, 1)).toEqual({ status: "resolved", magicType: 3 });
+    expect(columns.loadedMagicTypeOfSkill(3, 2)).toEqual({ status: "unresolved", reason: "skill-magic-type-unresolved:3:2" });
+    const notListed = createSkillgrpCastColumns(() => Promise.resolve<ServedNativeTableRead>({ status: "not-in-catalog", key: "table:skillgrp",
+      reason: "skillgrp has no tables record in the served catalog" }), new AbortController().signal);
+    await notListed.loadCastColumns();
+    expect(notListed.loadedMagicTypeOfSkill(3, 1)).toEqual({ status: "unresolved", reason: "skillgrp-not-in-catalog" });
+  });
+
   it("names a skillgrp table the served catalog does not list for every column", async () => {
     const readTable = () => Promise.resolve<ServedNativeTableRead>({ status: "not-in-catalog", key: "table:skillgrp", reason: "skillgrp has no tables record in the served catalog" });
     const columns = createSkillgrpCastColumns(readTable, new AbortController().signal);

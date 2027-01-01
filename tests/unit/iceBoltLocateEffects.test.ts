@@ -70,7 +70,7 @@ function presentedIceBolt(casterSkeletalOwner: NativePawnSkeletalOwner) {
     ["local-player", { location: reaCasterLocation, collisionRadiusUnits: 9, yawUnits: reaFacingAwayCasterYawUnits }],
     ["native-musveren", { location: reaTargetLocation, collisionRadiusUnits: 18, yawUnits: 0 }],
   ]);
-  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: new AbortController().signal,
+  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: new AbortController().signal, packetKeepsRunningCast: () => false,
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:1184:level:1:skill-root", manifestSha256: servedIceBoltManifestSha256,
       manifest: `/l2/effects/${servedIceBoltManifestSha256}/manifest.json` }]),
     dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, rightHandBone: () => null,

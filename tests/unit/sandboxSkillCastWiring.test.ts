@@ -86,7 +86,7 @@ describe("sandbox skill-cast wiring", () => {
     const engine = new NullEngine(), scene = new Scene(engine);
     releases.push(() => { scene.dispose(); engine.dispose(); });
     const nodesBefore = scene.transformNodes.length;
-    const presentation = createSkillCastPresentation({ scene, catalogIndex: skillIndex, castSkillIndex: buildCastSkillIndex([]),
+    const presentation = createSkillCastPresentation({ scene, catalogIndex: skillIndex, castSkillIndex: buildCastSkillIndex([]), packetKeepsRunningCast: () => false,
       dispatch: { rightHandBone: () => null, pawnCylinder: () => null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }) }, signal: new AbortController().signal });
     releases.push(() => presentation.dispose());
     const { emit, note } = attachWithSkillCast(presentation);

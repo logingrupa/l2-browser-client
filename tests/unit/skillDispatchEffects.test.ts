@@ -11,6 +11,7 @@ import {
 } from "./support/powerStrikeDispatchPresentationHarness";
 import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast } from "./support/skillSoundStagesHarness";
 import { supersedingCastRw12Answer } from "../../src/animation/skillCastNativeActionStopGaps";
+import { skillCastPacketKeepsRunningCastReason } from "../../src/effects/skillCastPresentation";
 
 const normalCastEndReleasesReferences = "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy";
 const finalizeDropsReferenceCleanup = "drop-reference-init-ends-by-own-lifespan";
@@ -302,6 +303,20 @@ describe("skill cast dispatch effects", () => {
     await flushLoads();
     presentation.advance(1 / 60);
     expect(presentation.effectsInspection()).toMatchObject({ casts: 2, liveActors: 0 });
+  });
+
+  it("leaves the running cast's presentation and effects alone for a packet that runs no NActionStop, and starts no dispatch for it (RW12-1)", async () => {
+    const { presentation, stage, packetsKeepingTheRunningCast } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    stage(initTransition, powerStrikeCast);
+    await flushLoads();
+    const typeZeroPacket = { ...powerStrikeCast };
+    packetsKeepingTheRunningCast.add(typeZeroPacket);
+    expect(await presentation.present(typeZeroPacket)).toMatchObject({ reason: skillCastPacketKeepsRunningCastReason, emitterActors: 0 });
+    expect(presentation.effectsInspection()).toMatchObject({ casts: 1, liveActors: 1 });
+    stage({ kind: "ended", atSeconds: .5, reason: "native-action-stop", effectEntries: "destroyed-by-magic-stop" }, powerStrikeCast);
+    presentation.advance(1 / 60);
+    expect(presentation.effectsInspection().liveActors).toBe(0);
   });
 
   it("names the cold load latency of each actor of a first cast whose stages fire before its prepared playbacks are ready", async () => {

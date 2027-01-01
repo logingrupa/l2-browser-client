@@ -40,6 +40,7 @@ export interface SkillgrpCastColumns {
   readonly hitTimeOfCast: SkillHitTimeOfCast;
   readonly animationTokenOfSkill: SkillAnimationTokenOfSkill;
   readonly magicTypeOfSkill: SkillMagicTypeOfSkill;
+  loadedMagicTypeOfSkill(skillId: number, level: number): SkillMagicTypeRead | null;
   readonly descriptionOfSkill: SkillDescriptionOfSkill;
 }
 
@@ -98,8 +99,13 @@ async function loadSkillgrpCastColumns(readTable: ServedNativeTableReader, signa
 }
 
 export function createSkillgrpCastColumns(readTable: ServedNativeTableReader, signal: AbortSignal): SkillgrpCastColumns {
-  let columns: SkillgrpCastColumnsLoad | null = null;
-  const loadedColumns = () => columns ??= loadSkillgrpCastColumns(readTable, signal);
+  let columns: SkillgrpCastColumnsLoad | null = null, settledColumns: ReadonlyMap<string, SkillgrpCastColumnsOfSkill> | string | null = null;
+  const loadedColumns = () => columns ??= loadSkillgrpCastColumns(readTable, signal).then(loaded => { settledColumns = loaded; return loaded; });
+  const magicTypeReadOf = (loaded: ReadonlyMap<string, SkillgrpCastColumnsOfSkill> | string, skillId: number, level: number): SkillMagicTypeRead => {
+    if (typeof loaded === "string") return { status: "unresolved", reason: loaded };
+    const read = loaded.get(skillgrpSkillKey(skillId, level));
+    return read === undefined ? { status: "unresolved", reason: `skill-magic-type-unresolved:${skillId}:${level}` } : { status: "resolved", magicType: read.magicType };
+  };
   const columnsOfSkill = async (skillId: number, level: number) => {
     const loaded = await loadedColumns();
     return typeof loaded === "string" ? loaded : loaded.get(skillgrpSkillKey(skillId, level)) ?? null;
@@ -116,11 +122,8 @@ export function createSkillgrpCastColumns(readTable: ServedNativeTableReader, si
       if (typeof read === "string") return { status: "unresolved", reason: read };
       return read === null ? { status: "unresolved", reason: `skill-anim-token-unresolved:${skillId}:${level}` } : { status: "resolved", token: read.animationToken };
     },
-    async magicTypeOfSkill(skillId, level) {
-      const read = await columnsOfSkill(skillId, level);
-      if (typeof read === "string") return { status: "unresolved", reason: read };
-      return read === null ? { status: "unresolved", reason: `skill-magic-type-unresolved:${skillId}:${level}` } : { status: "resolved", magicType: read.magicType };
-    },
+    async magicTypeOfSkill(skillId, level) { return magicTypeReadOf(await loadedColumns(), skillId, level); },
+    loadedMagicTypeOfSkill: (skillId, level) => settledColumns === null ? null : magicTypeReadOf(settledColumns, skillId, level),
     async descriptionOfSkill(skillId, level) {
       const read = await columnsOfSkill(skillId, level);
       if (typeof read === "string") return { status: "unresolved", reason: read };

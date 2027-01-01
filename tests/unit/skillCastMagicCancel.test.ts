@@ -110,7 +110,8 @@ function wireSwordCaster(cast: SwordCast) {
   const { calls: turnCalls, casterTurn } = recordedCasterTurn();
   const wiring = wireSkillCastAnimation({ casterId, casterPackage: swordCasterPackage, casterEquipment: () => rw6SwordEquipment,
     tables: { animationTokenOfSkill: cast.animationToken ?? (() => Promise.resolve({ status: "resolved", token: cast.token })),
-      magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: cast.magicType }), hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
+      magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: cast.magicType }),
+      loadedMagicTypeOfSkill: () => ({ status: "resolved", magicType: cast.magicType }), hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent,
       handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
     clips: { play, actorClipListing: () => swordCasterListing, previewClock: () => casterClip?.clock ?? null, releaseChannelZeroToMovementUpdate: () => undefined },
     casterTurn, casterLastSliceOverride: cast.lastSliceOverride ?? localPlayerLastSliceOverrideFlagClear,

@@ -99,7 +99,7 @@ function presentedSkill(skillId: number, level: number, stages: readonly EffectS
   bundlesByManifestSha256.set(manifestSha256, syntheticBundle(manifestSha256, stages));
   const presentation = createSkillCastPresentation({ scene, catalogIndex: catalogIndexOf([convertedSkill(skillId, level, namedGaps)]),
     castSkillIndex: buildCastSkillIndex([effectComponentRecord(skillId, level, manifestSha256)]), dispatch: castSourcesWithoutTarget,
-    signal: new AbortController().signal });
+    signal: new AbortController().signal, packetKeepsRunningCast: () => false });
   releases.push(() => presentation.dispose());
   const lastCast = () => presentation.effectsInspection().lastCast!;
   const playbackRootsInScene = () => scene.transformNodes.filter(node => node.name === `Emitter actor playback: ${actorObject}` && !node.isDisposed());

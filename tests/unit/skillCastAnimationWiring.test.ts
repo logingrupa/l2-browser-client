@@ -293,7 +293,7 @@ describe("skill cast animation wiring", () => {
       schedule: null });
   });
 
-  it("starts the casts in packet order when an earlier selection settles after a later one, so only the later cast's clip plays (RW12-1)", async () => {
+  it("drops an earlier cast still reading its selection at a later accepted packet's NActionStop, so only the later cast plays (RW12-1)", async () => {
     const tokens = [deferredToken(), deferredToken()];
     let tokenReads = 0;
     const { wiring, play, emit, runFirstMagicProcessTick } = wireWith({ "body-part:7": 7826 }, "S", { tables: {
@@ -306,7 +306,7 @@ describe("skill cast animation wiring", () => {
     await settle();
     runFirstMagicProcessTick();
     expect(play).toHaveBeenCalledOnce();
-    expect(wiring.inspection()).toMatchObject({ casts: 2, played: 2, skill: "3:2" });
+    expect(wiring.inspection()).toMatchObject({ casts: 2, played: 1, skill: "3:2" });
   });
 
   it("plays nothing when released while a selection is pending", async () => {

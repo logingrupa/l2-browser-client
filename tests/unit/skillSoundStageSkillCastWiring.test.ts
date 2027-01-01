@@ -29,6 +29,7 @@ describe("skill sound stages", () => {
     const animation = wireSkillCastAnimation({
       casterId: localPlayerId, casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => ({ "body-part:7": 7826 }),
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
+        loadedMagicTypeOfSkill: () => ({ status: "resolved", magicType }),
         hitOffsetAgentOfSkill: servedSkillWithoutHitOffsetAgent, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1, addBone: 0 } }) },
       clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock, releaseChannelZeroToMovementUpdate: () => undefined }, ...sandboxCasterContext() });
     const wiring = wireSkillCast({ adapter, casterId: localPlayerId, animation,

@@ -30,6 +30,7 @@ export interface SkillCastPresentationContext {
   readonly castSkillIndex: CastSkillIndex;
   readonly dispatch: Omit<SkillDispatchEffectSources, "adopt">;
   readonly signal: AbortSignal;
+  readonly packetKeepsRunningCast: (event: SkillCastEvent) => boolean;
 }
 
 export interface SkillCastNotDrawn { readonly object: string; readonly reason: string }
@@ -92,6 +93,7 @@ type ActorEmitterFeatureRead =
 
 const skillEffectPlacementUnresolvedReason = "skill-effect-placement-unresolved";
 const skillCastSupersededReason = "skill-cast-superseded";
+export const skillCastPacketKeepsRunningCastReason = "skill-cast-packet-keeps-running-cast:no-NActionStop-type-0-negative-hit-time-or-no-row:RW-12.1";
 const dispatchActorEmittersUnportedReason = "skill-effect-dispatch-actor-emitters-unported";
 const initEffectActorPresentationAbsentReason = "skill-effect-init-actor-presentation-absent";
 
@@ -277,6 +279,9 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       }
       const record = lookupCastSkill(castSkillIndex, event.skillId, event.level);
       if (!record) throw new Error(`Skill cast presentation: ${key} is converted in the catalog index but has no effect component record.`);
+      if (context.packetKeepsRunningCast(event)) {
+        return { ...answered, reason: skillCastPacketKeepsRunningCastReason, emitterActors: 0, placements: [], notDrawn: [], featureGaps: [], namedGaps: lookup.namedGaps };
+      }
       supersedeCaster(event.casterId);
       const dispatch = startSkillDispatchEffectCast({ cast: ++dispatchCasts, casterId: event.casterId, targetId: event.targetId ?? null,
         skill: `${event.skillId}:${event.level}` }, dispatchSources);

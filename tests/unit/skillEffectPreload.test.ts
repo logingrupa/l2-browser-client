@@ -66,7 +66,7 @@ function preloadablePowerStrike() {
     ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius, yawUnits: 0 }],
   ]);
   const runtimeRelease = new AbortController();
-  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal,
+  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal, packetKeepsRunningCast: () => false,
     castSkillIndex: buildCastSkillIndex([effectComponentRecord(1, servedManifestSha256), effectComponentRecord(3, secondBundleManifestSha256)]),
     dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }),
       rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed() } } : null } });

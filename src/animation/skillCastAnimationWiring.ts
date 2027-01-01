@@ -18,7 +18,7 @@ import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import { skillCastTurnAimOf, type SkillCastCasterTurn } from "./skillCastCasterTurn";
 import type { SkillCastHitOffsetAgent, SkillCastHitOffsetAgentRead } from "./skillCastHitOffset";
 import {
-  bindSkillAnimationSliceToListedClip, castStyleWithoutMagicInfo, scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillHitTimeNegativeRefusal,
+  bindSkillAnimationSliceToListedClip, scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillCastSpeedRateUnservedGap, skillHitTimeNegativeRefusal,
   skillMagicTypeOfCastStyle, type SkillCastSchedule, type SkillCastScheduleRead,
 } from "./skillCastSchedule";
 import { skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type SkillCastClockStop } from "./skillCastClockStop";
@@ -27,15 +27,15 @@ import {
 } from "./skillCastMagicStopWaitRequest";
 import {
   loadingSelectionDroppedAtMagicCancelGap, loadingSelectionDroppedAtNativeActionStopGap, skillCastCasterDeadRefusal, skillCastStopGaps,
-  supersedingTypeZeroTransientCaseUnportedGap,
 } from "./skillCastNativeActionStopGaps";
+import { packetNativeActionStopAtReceipt, packetNativeActionStopOf, type SkillCastPacketNativeActionStop } from "./skillCastPacketNativeActionStop";
 import { startSkillCastStages, type SkillCastStageRunner, type SkillCastStageTransition, type SkillCastStopReason } from "./skillCastStageRunner";
 
 export interface SkillCastAnimationContext {
   readonly casterId: string;
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
-  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "hitOffsetAgentOfSkill" | "handnessOfItem">;
+  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "loadedMagicTypeOfSkill" | "hitOffsetAgentOfSkill" | "handnessOfItem">;
   readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock" | "releaseChannelZeroToMovementUpdate">;
   readonly casterTurn: SkillCastCasterTurn;
   readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
@@ -70,11 +70,6 @@ type SkillCastInit =
   | { readonly status: "refused"; readonly reason: string };
 
 type ReadySkillCastInit = Extract<SkillCastInit, { status: "ready" }>;
-
-interface SkillCastPacketNativeActionStop {
-  readonly stops: boolean;
-  readonly gap: string | null;
-}
 
 type SkillCastSelectionRead = { readonly token: string | null; readonly selection: SkillAnimationSelection; readonly init: SkillCastInit;
   readonly magicStopWaitRequestClips: readonly MagicStopWaitRequestClip[]; readonly packetNativeActionStop: SkillCastPacketNativeActionStop };
@@ -127,11 +122,6 @@ function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead, hitOff
   const refusal = skillCastInitRefusal(magicType.magicType, event.targetId !== undefined, castSpeedRate);
   return refusal === null ? { status: "ready", magicType: magicType.magicType, castSpeedRate, hitOffsetAgent: hitOffsetAgent.agent }
     : { status: "refused", reason: refusal };
-}
-
-function packetNativeActionStopOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead): SkillCastPacketNativeActionStop {
-  if (event.hitTimeMilliseconds < 0 || castStyle.status === "unresolved") return { stops: false, gap: null };
-  return castStyle.magicType === castStyleWithoutMagicInfo ? { stops: false, gap: supersedingTypeZeroTransientCaseUnportedGap } : { stops: true, gap: null };
 }
 
 function playRequestOfSlice(schedule: SkillCastSchedule, sliceIndex: number): ActorClipPlayRequest {
@@ -229,11 +219,14 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     if (init.status === "refused") return refuseInit(init.reason);
     return selection.status === "selected" ? play(event, selection, init, magicStopWaitRequestClips) : { status: "unscheduled", reason: selection.reason };
   };
-  const runPacketNativeActionStop = () => {
+  const applyPacketNativeActionStop = ({ stops, gap }: SkillCastPacketNativeActionStop) => {
+    if (gap !== null && !supersedingGaps.includes(gap)) supersedingGaps.push(gap);
+    if (!stops) return;
     context.casterStopMove();
     context.casterMeleeAttack.stopNativeAction();
     stopActiveCast("native-action-stop");
     active = null;
+    dropLoadingSelection(loadingSelectionDroppedAtNativeActionStopGap);
   };
   const present = (event: SkillCastEvent) => {
     casts += 1;
@@ -242,6 +235,8 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
       announce({ event, stagesUnavailable: skillCastCasterDeadRefusal });
       return;
     }
+    const stopAtReceipt = packetNativeActionStopAtReceipt(event, context.tables.loadedMagicTypeOfSkill);
+    if (stopAtReceipt !== null) applyPacketNativeActionStop(stopAtReceipt);
     const skill = `${event.skillId}:${event.level}`, droppedSelectionsAtPacket = droppedSelections;
     const droppedOrReleased = () => released || droppedSelections !== droppedSelectionsAtPacket;
     if (event.hitTimeMilliseconds >= 0) context.casterEquipmentApply.primeActionEnd();
@@ -258,13 +253,12 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
         announce({ event, stagesUnavailable: outcomeOfSelection.reason });
         return;
       }
-      const { read } = outcomeOfSelection, { stops, gap } = read.packetNativeActionStop;
-      if (stops) runPacketNativeActionStop();
-      if (gap !== null && !supersedingGaps.includes(gap)) supersedingGaps.push(gap);
+      const { read } = outcomeOfSelection, packetStop = stopAtReceipt ?? read.packetNativeActionStop;
+      if (stopAtReceipt === null) applyPacketNativeActionStop(packetStop);
       const outcome = outcomeOf(event, read);
       latest = { skill, token: read.token, selection: read.selection };
       if (outcome.status === "started") return;
-      if (stops) context.clips.releaseChannelZeroToMovementUpdate(context.casterId);
+      if (packetStop.stops) context.clips.releaseChannelZeroToMovementUpdate(context.casterId);
       announce({ event, stagesUnavailable: outcome.reason });
     });
     packetsInArrivalOrder = processed.catch((failure: unknown) => { queueMicrotask(() => { throw failure; }); });
