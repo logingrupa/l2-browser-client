@@ -31,6 +31,9 @@ export const waitTypeNotKnownReason = "wait-type-not-known";
 export const waitTypeEntityUnknownReason = "wait-type-entity-unknown";
 export const lifeStateEntityUnknownReason = "life-state-entity-unknown";
 export const skillCastCancelCasterUnknownReason = "skill-cast-cancel-caster-unknown";
+export const magicSkillUseFirstShortListNotArrayReason = "magic-skill-use-first-short-list-not-array";
+export const magicSkillUseFirstShortListSparseReason = "magic-skill-use-first-short-list-sparse";
+export const magicSkillUseFirstShortNotInt16Reason = "magic-skill-use-first-short-not-int16";
 
 const pawnWaitTypes: ReadonlySet<unknown> = new Set<PawnWaitType>(["sit", "stand", "fake-death", "fake-death-end"]);
 const settableAnimationStates: ReadonlySet<unknown> = new Set<SettableAnimationState>(["idle", "run"]);
@@ -104,13 +107,23 @@ export function entityWithRequestedClip(entities: ReadonlyMap<string, WorldEntit
 const magicSkillUseShortMinimum = -32768;
 const magicSkillUseShortMaximum = 32767;
 
-function isMagicSkillUseShort(value: number): boolean {
-  return Number.isInteger(value) && value >= magicSkillUseShortMinimum && value <= magicSkillUseShortMaximum;
+function isMagicSkillUseShort(value: unknown): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= magicSkillUseShortMinimum && value <= magicSkillUseShortMaximum;
+}
+
+export function magicSkillUseFirstShortListRejectionReason(list: unknown): string | null {
+  if (list === undefined) return null;
+  if (!Array.isArray(list)) return magicSkillUseFirstShortListNotArrayReason;
+  const values: readonly unknown[] = list;
+  for (let index = 0; index < values.length; index += 1) {
+    if (!(index in values)) return magicSkillUseFirstShortListSparseReason;
+    if (!isMagicSkillUseShort(values[index])) return magicSkillUseFirstShortNotInt16Reason;
+  }
+  return null;
 }
 
 export function isCastableSkillCommand(command: CastSkillCommand): boolean {
-  return isLineageIdentifier(command.skillId) && Number.isSafeInteger(command.level) && command.level >= 1
-    && (command.magicSkillUseFirstShortList ?? []).every(isMagicSkillUseShort);
+  return isLineageIdentifier(command.skillId) && Number.isSafeInteger(command.level) && command.level >= 1;
 }
 
 type SandboxDeadEntityIds = ReadonlySet<string>;

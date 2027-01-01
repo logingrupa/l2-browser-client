@@ -9,7 +9,7 @@ const rw7CastSpeedRates = { playerPawn6b8: 1, npc18013Pawn6b8: 0.759759783744812
 const localPlayer: WorldEntity = { id: localPlayerId, kind: "local-player", displayName: "Fixture", position: { x: 0, y: 0, z: 0 },
   orientationRadians: 0, health: 100, maximumHealth: 100, animation: "idle", castSpeedRate: rw7CastSpeedRates.playerPawn6b8 };
 const eventsBetweenInfoRecords: readonly WorldEvent[] = [
-  { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080 , magicSkillUseFirstShortList: []},
+  { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] },
   { type: "attack", attackerId: localPlayerId, targetId: "npc-1", flags: 0, soulshot: false },
   { type: "auto-attack-start", entityId: localPlayerId },
   { type: "stop", entityId: localPlayerId, position: { x: 0, y: 0, z: 0 }, heading: 0 },

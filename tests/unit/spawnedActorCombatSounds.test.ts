@@ -97,7 +97,7 @@ describe("player combat sounds on a supplied attack", () => {
   });
 
   const skillClipEvents = [...fighterAttackEvents, ...parseActorClipEvents([servedAttackShot167Record])];
-  const untargetedPowerStrikeCast = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 , magicSkillUseFirstShortList: []} as const;
+  const untargetedPowerStrikeCast = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] } as const;
   const powerStrikeCast = { ...untargetedPowerStrikeCast, targetId: "npc-20001-1" } as const;
   const recordsAfterCastOverPendingAttack = (cast: SkillCastEvent) => {
     const scene = combatScene({ draws: [0, 0, 0, 0, 0, 0], clipEvents: skillClipEvents });

@@ -31,7 +31,7 @@ const lastKeyClipTiming = { durationSeconds: 28 / 15, frameCount: 28 };
 const lastKeyNormalizedTime = Math.fround(27 / 28);
 const lastKeyAttackShot = { ...fixtureAttackShot, normalizedTime: lastKeyNormalizedTime, sourceFrames: lastKeyClipTiming.frameCount, sourceRate: 15,
   timeSeconds: lastKeyNormalizedTime * lastKeyClipTiming.durationSeconds };
-const untargetedFixtureCast = { type: "skill-cast", casterId: initial.id, skillId: 3, level: 1, hitTimeMilliseconds: 1200 , magicSkillUseFirstShortList: []} as const satisfies WorldEvent;
+const untargetedFixtureCast = { type: "skill-cast", casterId: initial.id, skillId: 3, level: 1, hitTimeMilliseconds: 1200, magicSkillUseFirstShortList: [] } as const satisfies WorldEvent;
 const fixtureCast = { ...untargetedFixtureCast, targetId: "fixture-target" } as const satisfies WorldEvent;
 const fixtureFamilyReference = (key: string, clip: string) => ({ key, reference: clip, status: "exact", matchingExportedClips: [{ name: clip }] });
 const fixtureFamilyReferences = [
@@ -39,7 +39,7 @@ const fixtureFamilyReferences = [
   fixtureFamilyReference("CastMidAnimName[1]", nativeVisualClips.run), fixtureFamilyReference("CastEndAnimName[1]", nativeVisualClips.death),
   fixtureFamilyReference("MagicThrowAnimName[1]", nativeVisualClips.attack), fixtureFamilyReference("RunAnimName[1]", nativeVisualClips.run),
 ];
-const fixtureSlicedCast = { ...fixtureCast, skillId: 1184, hitTimeMilliseconds: 4000 , magicSkillUseFirstShortList: []} as const satisfies WorldEvent;
+const fixtureSlicedCast = { ...fixtureCast, skillId: 1184, hitTimeMilliseconds: 4000, magicSkillUseFirstShortList: [] } as const satisfies WorldEvent;
 const frameSeconds = 1 / 30;
 
 async function settle() {
