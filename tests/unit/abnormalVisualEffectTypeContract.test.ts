@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pawnLocomotionStandingGaps } from "../../src/animation/pawnLocomotionNamedGaps";
+import { pawnWaitTypeStandingGaps } from "../../src/animation/pawnWaitTypeNamedGaps";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import { abnormalVisualEffectEntityUnknownReason, abnormalVisualEffectMaskNotInRangeReason, abnormalVisualEffectTypeServedSource,
   largestAbnormalVisualEffectType } from "../../src/world/abnormalVisualEffectType";
@@ -9,6 +10,7 @@ import { pinnedWaitMovementRw13FixtureText } from "./support/waitMovementRw13Fix
 
 const abnormalUpdateBitLoopAddress = "0x104ba0b1";
 const abnormalVisualEffectTypeWriterAddresses = ["0x1043b15d", "0x1043aaba", "0x10437aa3", "0x104373e7", "0x10435bd5", "0x104356c0"];
+const abnormalVisualEffectTypeWritesWithoutNamedPacket = ["0x1042ed14", "0x1042f41f", "0x10430e8f"];
 const servedFormatStrings = [
   { packet: "NpcInfo", address: "0x1088b5ac", text: "dddddccffdd" },
   { packet: "CharInfo", address: "0x1088b074", text: "dchd" },
@@ -70,6 +72,19 @@ describe("abnormal visual effect type contract (RW13-4)", () => {
     expect(abnormalVisualEffectTypeServedSource).toContain("RW13-4 q4.json d9722bb9");
   });
 
+  it("cites the 0xb1 and 0xdd readers in the delivery's words and the three further +0x17d0 writes with no packet tied to them", () => {
+    const claim = pinnedRw13Q4Claim();
+    expect(claim.answer).toContain("Two more readers do the same: packets 0xb1 and 0xdd.");
+    expect(abnormalVisualEffectTypeServedSource).toContain("Two more readers do the same: packets 0xb1 and 0xdd;");
+    for (const writeAddress of abnormalVisualEffectTypeWritesWithoutNamedPacket) {
+      expect(disassemblyAt(claim, writeAddress)).toMatch(/^mov dword ptr \[e[a-d]x \+ 0x17d0\], e[a-d]x$/);
+      expect(claim.answer).not.toContain(writeAddress);
+    }
+    expect(abnormalVisualEffectTypeServedSource)
+      .toContain("the +0x17d0 writes 0x1042ed14, 0x1042f41f and 0x10430e8f with no packet named against them");
+    expect(abnormalVisualEffectTypeServedSource).not.toMatch(/0xdd[^.]*0x1042ed14/);
+  });
+
   it("accepts every mask up to 0xffffff, the bits the pinned abnormal update walks below 0x1000000", () => {
     const bitLoop = disassemblyAt(pinnedRw13Q4Claim(), abnormalUpdateBitLoopAddress);
     expect(bitLoop).toContain("mov ebx, 1");
@@ -126,5 +141,12 @@ describe("abnormal visual effect type contract (RW13-4)", () => {
     expect(pending).toContain("0x40 AtkWaitAnimName[w] (+0x88c)");
     expect(pending).toContain(abnormalVisualEffectTypeServedSource);
     expect(pending).not.toContain("abnormal states are not served");
+  });
+
+  it("tells in the OnDie gap that the mask is served and only its consumer is pending, not that no abnormal state is served", () => {
+    const dieGap = pawnWaitTypeStandingGaps.find(gap => gap.name === "pawn-die-abnormal-appendix-and-wyvern-unported")?.detail;
+    expect(dieGap).toContain("the served abnormalVisualEffectType, but its consumer is pending (pawn-wait-abnormal-states-unported)");
+    expect(dieGap).not.toContain("No abnormal state");
+    expect(pawnLocomotionStandingGaps.map(gap => gap.name)).toContain("pawn-wait-abnormal-states-unported");
   });
 });
