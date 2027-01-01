@@ -9,8 +9,8 @@ import { locateEffectAttachUnportedReason } from "./locateEffectSpawns";
 import {
   createEffectResourceCache, effectPrimitiveTextureUnresolvedReason, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent,
 } from "./nativeEffectComponents";
-import { loadEmitterActorPlayback } from "./particles/render/emitterActorPlayback";
-import { EmitterRecordError, parseEmitterActorRecord, parseEmitterRecord } from "./particles/sim/emitterRecords";
+import { loadEmitterActorPlayback, parseBundleEmitterActorRecord } from "./particles/render/emitterActorPlayback";
+import { EmitterRecordError, parseEmitterRecord } from "./particles/sim/emitterRecords";
 import { listUnportedEmitterFeatures } from "./particles/sim/particleEmitter";
 import { createPreparedSkillEffectPlaybacks, type SkillEffectPlaybackPreparationFailure } from "./preparedSkillEffectPlaybacks";
 import { failedSkillEffectActorSpawn, type SkillDispatchEffectActor, type SkillEffectActorLocation } from "./skillDispatchEffectActor";
@@ -123,8 +123,7 @@ function locateReadActorObject(read: LocateEffectPlacementRead): string {
 
 function readActorEmitterFeatures(bundle: EffectBundle, actorObject: string): ActorEmitterFeatureRead {
   try {
-    const actor = bundle.manifest.actors.find(row => row.object === actorObject)!;
-    parseEmitterActorRecord({ object: actor.object, properties: actor.properties ?? {}, effectiveProperties: actor.effectiveProperties });
+    parseBundleEmitterActorRecord(bundle, actorObject);
     return { status: "parsed", featureGaps: simulatedComponentsOf(bundle, actorObject).flatMap(component => listUnportedEmitterFeatures(parseEmitterRecord(component))
       .map(feature => `${component.object} ${feature.reason}`)) };
   } catch (failure) {

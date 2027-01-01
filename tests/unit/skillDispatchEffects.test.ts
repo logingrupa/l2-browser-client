@@ -188,6 +188,21 @@ describe("skill cast dispatch effects", () => {
     expect(actorOf(initActorObject).lifeSpan).toMatchObject({ ticks: 3, remainingSeconds });
   });
 
+  it("lists a dispatch actor whose emitter actor record does not parse as not drawn at presentation, leaves it unplaced at its stage and spawns the other actor", async () => {
+    const malformed = structuredClone(enrolledPowerStrikeManifest), initActor = malformed.actors.find(actor => actor.object === initActorObject)!;
+    initActor.properties = { ...initActor.properties, SpeedRate: -1 };
+    initActor.effectiveProperties = { ...initActor.effectiveProperties, SpeedRate: -1 };
+    const reason = `Emitter record ${initActorObject}: SpeedRate -1 must not be negative.`;
+    const { presentation, stage, lastCast } = presentedPowerStrike(malformed);
+    const inspection = await presentation.present(powerStrikeCast);
+    expect(inspection).toMatchObject({ emitterActors: 1, notDrawn: [{ object: initActorObject, reason }] });
+    stage(initTransition);
+    stage(shotTransition);
+    await flushLoads();
+    expect(lastCast().unplaced).toEqual([{ status: "unplaced", actorObject: initActorObject, stage: "init", reason }]);
+    expect(lastCast().actors.map(actor => [actor.actorObject, actor.status])).toEqual([[shotActorObject, "playing"]]);
+  });
+
   it("stops counting an actor whose playback failed as live before the next frame", async () => {
     stubbedPowerStrikeBundles.failingActor = initActorObject;
     const { presentation, stage, actorOf } = presentedPowerStrike();

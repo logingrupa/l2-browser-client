@@ -2,18 +2,14 @@ import { afterAll, describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { createEmitterDrawFrames } from "../../src/effects/particles/render/emitterDrawFrames";
-import { createEmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
-import { createEmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { COORDINATE_SYSTEM } from "../../src/effects/particles/sim/emitterConstants";
-import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { skillEffectAttachPlacementPreviousFrameDrawGap } from "../../src/effects/locateEffectGapNames";
-import type { SourcePosition } from "../../src/world/sourceFrame";
 import { runAttachedActorAlongCapturedTicks } from "./support/attachedEffectActorRun";
+import { boneNodeFloat32GapUnits, largestLocationGap, posesAtUpdateStepThenPlace, rotationOfSetup, syntheticSpriteActorWithCapturedRotation } from "./support/capturedActorPoseReplay";
 import { readEmitterCoordsRw22LiveRows } from "./support/emitterCoordsRw22Fixture";
 import { placeReplayParticles, replayEmitterSimulation } from "./support/emitterCoordsRw22Emitters";
 import { drawnParticleInstances, largestDrawGapRatio } from "./support/emitterDrawnInstances";
-import { readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25PetReturns, rw25Rotator, rw25Vector, type Rw25PetReturnRow, type Rw25Triple } from "./support/emitterFollowupsRw25Fixture";
-import { readSyntheticParticleFixture } from "./support/particleFixtures";
+import { readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25PetReturns, rw25Vector, type Rw25PetReturnRow, type Rw25Triple } from "./support/emitterFollowupsRw25Fixture";
 
 const answer = readEmitterFollowupsRw25Answer("q3.json");
 const petReturns = readEmitterFollowupsRw25PetReturns();
@@ -23,18 +19,13 @@ const returnTick = lastHiddenTick + 1;
 const rowOfTick = (tick: number): Rw25PetReturnRow => rows[tick - 1]!;
 const stalePose = rowOfTick(firstHiddenTick - 1).actorAtDraw!;
 const empowerSetup = readEmitterCoordsRw22LiveRows().setups.find(setup => setup.cls === "su_empower_ta")!;
-const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
-const boneNodeFloat32GapUnits = 0.02;
+const capturedTicks = rows.map(row => ({ dt: tickSeconds(row), actorAtDraw: row.actorAtDraw }));
 const engine = new NullEngine(), scene = new Scene(engine);
 const frames = createEmitterDrawFrames(scene, "RW-25 pet return draw frames");
 afterAll(() => { scene.dispose(); engine.dispose(); });
 
 function tickSeconds(row: Rw25PetReturnRow): number {
   return row.time - (row.tick === 1 ? 0 : rowOfTick(row.tick - 1).time);
-}
-
-function largestLocationGap(ours: SourcePosition, native: Rw25Triple): number {
-  return Math.max(Math.abs(ours.x - native[0]), Math.abs(ours.y - native[1]), Math.abs(ours.z - native[2]));
 }
 
 function distance(from: Rw25Triple, to: Rw25Triple): number {
@@ -54,18 +45,7 @@ describe("a bone-attached effect whose pawn leaves the view and returns, against
   });
 
   it("keeps updating at the stale pose while hidden, its yaw adding up to 73636, and births of the return tick still take the stale pose", () => {
-    const [pitch, yaw, roll] = empowerSetup.rotPerSecond3f8;
-    const actor = createEmitterActorSimulation({
-      actor: parseEmitterActorRecord({ ...spriteFixture.actor, effectiveProperties: { ...spriteFixture.actor.effectiveProperties, AutoDestroy: false, LifeSpan: 0,
-        bRotEmitter: true, RotPerSecond: { Pitch: pitch, Yaw: yaw, Roll: roll }, SpeedRate: empowerSetup.speedRate3f0 } }),
-      emitters: [parseEmitterRecord(spriteFixture.components[0]!)], sessionSeed: 1, effectSerial: 0 });
-    const livePose = createEmitterActorLivePose();
-    const posesAtUpdate = rows.map(row => {
-      actor.step(tickSeconds(row), livePose);
-      const poseAtUpdate = { location: [livePose.location.x, livePose.location.y, livePose.location.z], rotation: [livePose.rotation.pitch, livePose.rotation.yaw, livePose.rotation.roll] };
-      if (row.actorAtDraw !== null) livePose.place({ location: rw25Vector(row.actorAtDraw.location), rotation: rw25Rotator(row.actorAtDraw.rotation) });
-      return poseAtUpdate;
-    });
+    const posesAtUpdate = posesAtUpdateStepThenPlace(syntheticSpriteActorWithCapturedRotation(rotationOfSetup(empowerSetup)), capturedTicks);
     expect(posesAtUpdate).toEqual(rows.map(row => row.actorAtUpdate));
     expect(rowOfTick(lastHiddenTick).actorAtUpdate).toEqual({ location: stalePose.location, rotation: [0, 73636, 0] });
     expect(rows.flatMap(row => row.births.filter(birth => JSON.stringify(birth.actor) !== JSON.stringify(row.actorAtUpdate)))).toEqual([]);
@@ -112,10 +92,10 @@ describe("a bone-attached effect whose pawn leaves the view and returns, against
     }
   });
 
-  it("resumes through the dispatch actor with the same one-frame-late placement it has while the pawn draws, the only difference from the capture", () => {
+  it("resumes through the dispatch actor at the first drawn tick, but its one-frame-late placement reads the undrawn bone, so the whole hidden span updates "
+    + "and births there instead of at the stale pose (named skill-effect-attach-placement-reads-the-previous-frame-draw)", () => {
     const arbitraryUnseenBoneOffsetUnits = 50;
-    const run = runAttachedActorAlongCapturedTicks(petReturns.effect, rows.map(row => ({ dt: tickSeconds(row), actorAtDraw: row.actorAtDraw })),
-      ([x, y, z]) => [x, y + arbitraryUnseenBoneOffsetUnits, z]);
+    const run = runAttachedActorAlongCapturedTicks(petReturns.effect, capturedTicks, ([x, y, z]) => [x, y + arbitraryUnseenBoneOffsetUnits, z]);
     try {
       const advanceOfTick = (tick: number) => run.locationsAtAdvance[tick - 2]!;
       expect(run.locationsAtAdvance).toHaveLength(rows.length - 1);
@@ -123,6 +103,9 @@ describe("a bone-attached effect whose pawn leaves the view and returns, against
       const latePlacedUnseenBone = advanceOfTick(firstHiddenTick + 1);
       expect(latePlacedUnseenBone.y - stalePose.location[1]).toBeCloseTo(arbitraryUnseenBoneOffsetUnits, 1);
       for (let tick = firstHiddenTick + 1; tick <= returnTick + 1; tick += 1) expect(advanceOfTick(tick)).toBe(latePlacedUnseenBone);
+      const staleUpdateTicks = rows.filter(row => row.tick > firstHiddenTick && row.tick <= returnTick);
+      expect(staleUpdateTicks.every(row => JSON.stringify(row.actorAtUpdate.location) === JSON.stringify(stalePose.location))).toBe(true);
+      expect(Math.min(...staleUpdateTicks.map(row => largestLocationGap(advanceOfTick(row.tick), row.actorAtUpdate.location)))).toBeCloseTo(arbitraryUnseenBoneOffsetUnits, 1);
       const matchingTicks = rows.filter(row => row.tick > 1 && (row.tick <= firstHiddenTick || row.tick > returnTick + 1));
       expect(Math.max(...matchingTicks.map(row => largestLocationGap(advanceOfTick(row.tick), row.actorAtUpdate.location)))).toBeLessThan(boneNodeFloat32GapUnits);
       expect(largestLocationGap(run.placedLocations.at(-(rows.length - returnTick))!, rowOfTick(returnTick + 1).actorAtDraw!.location)).toBeLessThan(boneNodeFloat32GapUnits);

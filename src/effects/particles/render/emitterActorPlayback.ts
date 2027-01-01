@@ -67,14 +67,18 @@ function requirePlayback(condition: unknown, message: string): asserts condition
   if (!condition) throw new Error(`Emitter actor playback: ${message}`);
 }
 
+export function parseBundleEmitterActorRecord(bundle: EffectBundle, actorObject: string): EmitterActorRecord {
+  const actor = bundle.manifest.actors.find(row => row.object === actorObject);
+  requirePlayback(actor, `actor ${actorObject} is not in bundle ${bundle.manifestSha256}.`);
+  return parseEmitterActorRecord({ object: actor.object, properties: actor.properties ?? {}, effectiveProperties: actor.effectiveProperties });
+}
+
 function playedActorRecord(bundle: EffectBundle, settings: EmitterActorPlaybackSettings): EmitterActorRecord {
-  const actor = bundle.manifest.actors.find(row => row.object === settings.actorObject);
-  requirePlayback(actor, `actor ${settings.actorObject} is not in bundle ${bundle.manifestSha256}.`);
-  const record = parseEmitterActorRecord({ object: actor.object, properties: actor.properties ?? {}, effectiveProperties: actor.effectiveProperties });
+  const record = parseBundleEmitterActorRecord(bundle, settings.actorObject);
   if (settings.emitterObjects === null) return record;
-  const symbols = settings.emitterObjects.map(object => object.slice(actor.object.length + 1));
-  requirePlayback(settings.emitterObjects.every(object => object.startsWith(`${actor.object}.`)) && symbols.every(symbol => record.Emitters.includes(symbol)),
-    `emitters ${settings.emitterObjects.join(", ")} are not all emitters of ${actor.object}.`);
+  const symbols = settings.emitterObjects.map(object => object.slice(record.object.length + 1));
+  requirePlayback(settings.emitterObjects.every(object => object.startsWith(`${record.object}.`)) && symbols.every(symbol => record.Emitters.includes(symbol)),
+    `emitters ${settings.emitterObjects.join(", ")} are not all emitters of ${record.object}.`);
   return Object.freeze({ ...record, Emitters: record.Emitters.filter(symbol => symbols.includes(symbol)) });
 }
 

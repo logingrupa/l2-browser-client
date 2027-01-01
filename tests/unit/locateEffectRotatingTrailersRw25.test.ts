@@ -1,28 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
+import type { EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
 import { createEmitterActorLivePose, type EmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { PARTICLE_CONSTANTS } from "../../src/effects/particles/sim/emitterConstants";
-import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import type { EmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectTrailSelfRotationUnreadGap } from "../../src/effects/locateEffectGapNames";
 import { locateEffectActorSpawn, type LocateEffectPawn } from "../../src/effects/locateEffectSpawns";
 import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
 import type { LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
 import { createFixedStepAccumulator } from "../../src/shared/fixedStep";
+import { syntheticSpriteActorWithCapturedRotation } from "./support/capturedActorPoseReplay";
 import { readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25RotatingTrailers, rw25Rotator, type Rw25RotatingTrailer, type Rw25Triple } from "./support/emitterFollowupsRw25Fixture";
-import { readSyntheticParticleFixture } from "./support/particleFixtures";
 
 const answer = readEmitterFollowupsRw25Answer("q4.json");
 const { el_ice_dagger_pr: relativeTrailer, el_ice_dagger_ca: prePivotTrailer } = readEmitterFollowupsRw25RotatingTrailers().effects;
-const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const trailerSameRotationFlag = 0x20000n;
 const unboundOwner = { meshIdentity: null, drawScale: null, originZ: null };
 
 function trailerActor(trailer: Rw25RotatingTrailer): EmitterActorSimulation {
-  const [pitch, yaw, roll] = trailer.rotPerSecond;
-  return createEmitterActorSimulation({
-    actor: parseEmitterActorRecord({ ...spriteFixture.actor, effectiveProperties: { ...spriteFixture.actor.effectiveProperties, AutoDestroy: false, LifeSpan: 0,
-      bRotEmitter: true, RotPerSecond: { Pitch: pitch, Yaw: yaw, Roll: roll }, SpeedRate: 1 } }),
-    emitters: [parseEmitterRecord(spriteFixture.components[0]!)], sessionSeed: 1, effectSerial: 0 });
+  return syntheticSpriteActorWithCapturedRotation({ rotEmitter: true, rotPerSecond: trailer.rotPerSecond, speedRate: 1 });
 }
 
 function rotationTriple(pose: EmitterActorLivePose): Rw25Triple {
@@ -39,7 +34,8 @@ function drawnRotationsThroughTheDispatchActor(trailer: Rw25RotatingTrailer, use
   const read = locateEffectActorSpawn(trailerPlacement(useCharacterRotation), { caster, targetId: null, target: null, castingLifeSeconds: null, elapsedSeconds: 0,
     pawnNow: () => caster });
   if (read.status !== "spawn") throw new Error(`expected a spawn, got ${read.reason}`);
-  expect(read.spawn.gaps.filter(gap => gap.includes("rot-emitter"))).toEqual([]);
+  expect([...read.spawn.gaps].sort()).toEqual([...useCharacterRotation ? [locateEffectTrailSelfRotationUnreadGap] : [], locateEffectCastingEffectScaleUnresolvedGap,
+    locateEffectPawnPitchRollUnheldGap].sort());
   const simulation = trailerActor(trailer), livePose = createEmitterActorLivePose(), drawnRotations: Rw25Triple[] = [];
   const playback = { root: { metadata: null }, components: [], playing: true, start: () => undefined, liveParticles: () => 0,
     place: livePose.place, moveTo: livePose.moveTo, advance: (seconds: number) => { simulation.step(seconds, livePose); },
@@ -89,9 +85,13 @@ describe("a bRotEmitter LocateEffect trailer against RW-25 rotating-trailers.jso
     expect(prePivotTrailer.ticks.flatMap(tick => tick[5] === null || tick[5][1] === tick[4][1] ? [] : [tick[0]])).toEqual([]);
   });
 
-  it("draws both trailers with the captured rotation of every tick through the dispatch actor, which follows the owner before it advances the emitters", () => {
-    expect(drawnRotationsThroughTheDispatchActor(relativeTrailer, true, 0)).toEqual(relativeTrailer.ticks.map(tick => tick[4]));
-    expect(drawnRotationsThroughTheDispatchActor(prePivotTrailer, false, prePivotTrailer.ticks[0]![3][1])).toEqual(prePivotTrailer.ticks.map(tick => tick[4]));
+  it("draws both trailers with the captured rotation of every tick through the dispatch actor, which follows the owner before it advances the emitters; "
+    + "the pre-pivot start is the captured one, as the capture holds no target to replay the spawn rotation from", () => {
+    expect(relativeTrailer.ticks[0]![3]).toEqual(relativeTrailer.ticks[0]![2]);
+    expect(drawnRotationsThroughTheDispatchActor(relativeTrailer, true, relativeTrailer.ticks[0]![2][1])).toEqual(relativeTrailer.ticks.map(tick => tick[4]));
+    const capturedPrePivotStart = prePivotTrailer.ticks[0]![3];
+    expect([prePivotTrailer.ticks[0]![2], capturedPrePivotStart]).toEqual([[0, 0, 0], [0, 14661, 0]]);
+    expect(drawnRotationsThroughTheDispatchActor(prePivotTrailer, false, capturedPrePivotStart[1])).toEqual(prePivotTrailer.ticks.map(tick => tick[4]));
   });
 
   it("truncates the product, where round to nearest misses most ticks, and keeps bRotEmitter=per-fixed-step: our 1/60 s steps give the relative roll only in multiples of 500", () => {

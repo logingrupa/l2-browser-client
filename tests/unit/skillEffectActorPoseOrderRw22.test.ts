@@ -1,20 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
-import { createEmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
-import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { skillEffectAttachPlacementPreviousFrameDrawGap } from "../../src/effects/locateEffectGapNames";
-import type { SourcePosition } from "../../src/world/sourceFrame";
-import { readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, rw22Rotator, rw22Vector, type Rw22Replay, type Rw22SetupRow,
+import { readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, type Rw22Replay, type Rw22SetupRow,
   type Rw22Triple } from "./support/emitterCoordsRw22Fixture";
-import { readSyntheticParticleFixture } from "./support/particleFixtures";
 import { runAttachedActorAlongCapturedTicks, type AttachedActorRun } from "./support/attachedEffectActorRun";
+import { boneNodeFloat32GapUnits, largestLocationGap, posesAtUpdateStepThenPlace, rotationOfSetup, syntheticSpriteActorWithCapturedRotation } from "./support/capturedActorPoseReplay";
 
 const attachedReplays = ["replay-empower-on-pet-moves.json", "replay-empower-on-pet-runs.json", "replay-empower-on-pet-leaves-view.json",
   "replay-stun-attack-on-hand-caster-moves.json"] as const;
 const liveRows = readEmitterCoordsRw22LiveRows();
 const timingChecks = readEmitterCoordsRw22Checks().timing;
-const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
-const boneNodeFloat32GapUnits = 0.02;
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); });
 
@@ -36,39 +30,14 @@ function timingTicks(rule: string, scene: string): number {
   return check.ticks;
 }
 
-function actorOfSetup(setup: Rw22SetupRow): EmitterActorSimulation {
-  const [pitch, yaw, roll] = setup.rotPerSecond3f8;
-  return createEmitterActorSimulation({
-    actor: parseEmitterActorRecord({ ...spriteFixture.actor, effectiveProperties: { ...spriteFixture.actor.effectiveProperties, AutoDestroy: false, LifeSpan: 0,
-      bRotEmitter: setup.rotEmitter3f4 === 1, RotPerSecond: { Pitch: pitch, Yaw: yaw, Roll: roll }, SpeedRate: setup.speedRate3f0 } }),
-    emitters: [parseEmitterRecord(spriteFixture.components[0]!)], sessionSeed: 1, effectSerial: 0,
-  });
-}
-
-function poseTriples(location: SourcePosition, rotation: { readonly pitch: number; readonly yaw: number; readonly roll: number }) {
-  return { location: [location.x, location.y, location.z], rotation: [rotation.pitch, rotation.yaw, rotation.roll] };
-}
-
-function largestLocationGap(ours: SourcePosition, native: Rw22Triple): number {
-  return Math.max(Math.abs(ours.x - native[0]), Math.abs(ours.y - native[1]), Math.abs(ours.z - native[2]));
-}
-
 describe("A.Location and A.Rotation of a bone-attached effect at each update against the RW-22 replays (q1 3c1a05e3 'Actor on a bone', AEmitter::Tick 0x1060bd00, EmitterRotation 0x106096f0)", () => {
   it.each(attachedReplays)("%s: from the capture's spawn at (0, 0, 0) every update births from the last placement plus its own bRotEmitter turn, and every placement rewrites location and rotation", fileName => {
     const replay = readEmitterCoordsRw22Replay(fileName), setup = setupOf(replay);
     expect(setup.relativeLocation1fc).toEqual([0, 0, 0]);
-    const actor = actorOfSetup(setup), livePose = createEmitterActorLivePose();
-    const posesAtUpdate: ReturnType<typeof poseTriples>[] = [];
-    let ticksWithoutPlacement = 0;
-    for (const row of replay.rows) {
-      actor.step(row.dt, livePose);
-      posesAtUpdate.push(poseTriples(livePose.location, livePose.rotation));
-      if (row.actorAtDraw === null) ticksWithoutPlacement += 1;
-      else livePose.place({ location: rw22Vector(row.actorAtDraw.location), rotation: rw22Rotator(row.actorAtDraw.rotation) });
-    }
+    const posesAtUpdate = posesAtUpdateStepThenPlace(syntheticSpriteActorWithCapturedRotation(rotationOfSetup(setup)), replay.rows);
     expect(posesAtUpdate).toEqual(replay.rows.map(row => ({ location: row.actorAtUpdate.location, rotation: row.actorAtUpdate.rotation })));
     expect(replay.rows.length - 1).toBe(timingTicks("attached: location at the update = location at the end of the frame before", setup.label));
-    expect(ticksWithoutPlacement).toBe(fileName === "replay-empower-on-pet-leaves-view.json"
+    expect(replay.rows.filter(row => row.actorAtDraw === null).length).toBe(fileName === "replay-empower-on-pet-leaves-view.json"
       ? timingTicks("attached: ticks without a placement", setup.label) : 0);
   });
 });
