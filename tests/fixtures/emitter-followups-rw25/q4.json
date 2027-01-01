@@ -1,0 +1,388 @@
+{
+  "item": 4,
+  "request": "RW-25 question 4",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9"
+  },
+  "pseudocode": "AEmitter::Tick 0x1060bd00:\n  AActor::Tick 0x105d3520 -> trailer physics 0x10638c80:\n      Location = Owner.Location + offset\n      if bSelfRotation(+0x74 bit 0): return\n      r = bTrailerSameRotation(0x20000) ? Owner.Rotation : Rotation;   MoveActor(this, 0, r)\n  EmitterRotation 0x106096f0:  if bRotEmitter(+0x3f4 bit 0):  Rotation += int(RotPerSecond(+0x3f8) * dt)\n  update the emitters with this Rotation",
+  "claims": [
+    {
+      "id": "RW25-4",
+      "question": "The rotation is the owner's plus one tick of RotPerSecond",
+      "answer": "It is reset each tick and does not accumulate. The effect is drawn with the owner's rotation plus RotPerSecond * dt of that one tick.\nOrder inside AEmitter::Tick: the trailer physics runs first and, with bTrailerSameRotation, sets the rotation to the owner's. Then EmitterRotation adds int(RotPerSecond * dt). The next tick starts from the owner's rotation again. bUseCharacterRotation sets bTrailerSameRotation unless the class has bSelfRotation (RW-11 question 4).\nLive with el_ice_dagger_pr of skill 1237, RotPerSecond (0, 0, 30000): in all 261 ticks the yaw was the owner's and the roll was exactly int(30000 * dt), between 125 and 2507. At 60 frames a second that is a constant 500, or 2.7 degrees. So you see a small roll that changes with the frame time, not a spin.\nFor comparison, el_ice_dagger_ca of the same skill has bTrailerPrePivot instead. Nothing resets its rotation, and its yaw of -30000 a second adds up, from 14536 to -57280.\nel_ice_dagger_pr is the only shipped class that is used as a relative trailer and has bRotEmitter. With bSelfRotation the physics would leave the rotation alone and the spin would add up. None of the 8 classes used that way has bSelfRotation. That case was read in code only.",
+      "pseudocode": "AEmitter::Tick 0x1060bd00:\n  AActor::Tick 0x105d3520 -> trailer physics 0x10638c80:\n      Location = Owner.Location + offset\n      if bSelfRotation(+0x74 bit 0): return\n      r = bTrailerSameRotation(0x20000) ? Owner.Rotation : Rotation;   MoveActor(this, 0, r)\n  EmitterRotation 0x106096f0:  if bRotEmitter(+0x3f4 bit 0):  Rotation += int(RotPerSecond(+0x3f8) * dt)\n  update the emitters with this Rotation",
+      "addresses": [
+        "0x1060bd34",
+        "0x1060bd66",
+        "0x106096f0",
+        "0x10609742",
+        "0x1060979c",
+        "0x106097ee",
+        "0x10638c80"
+      ],
+      "fixture": {
+        "inputs": [
+          "Skill casts, with the fixture of RW-22",
+          "Offline viewer, no server session."
+        ],
+        "outputs": [
+          "rotation per tick and draw"
+        ]
+      },
+      "replayCount": 17,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1060bd34",
+          "bytesHex": "e87cb6cfff85c0",
+          "disasm": "call 0x103073b5; test eax, eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1060bd66",
+          "bytesHex": "e80e7ed0ff39bb2c040000",
+          "disasm": "call 0x10313b79; cmp dword ptr [ebx + 0x42c], edi"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106096f0",
+          "bytesHex": "558bec6aff68602a821064a100000000506489250000000083ec605356578965f08bf1c745fc000000009bf686f40300000175149b8b4df464890d000000005f5e5b8be55dc2040051d94508d91c248d45c4",
+          "disasm": "push ebp; mov ebp, esp; push -1; push 0x10822a60; mov eax, dword ptr fs:[0]; push eax; mov dword ptr fs:[0], esp; sub esp, 0x60; push ebx; push esi; push edi; mov dword ptr [ebp - 0x10], esp; mov esi, ecx; mov dword ptr [ebp - 4], 0; wait ; test byte ptr [esi + 0x3f4], 1; jne 0x10609738; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp; ret 4; push ecx; fld dword ptr [ebp + 8]; fstp dword ptr [esp]; lea eax, [ebp - 0x3c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10609742",
+          "bytesHex": "508d8ef8030000ff1518ddd8118dbec80100008d4dc4518d55d0528bcfff1520dcd811578d4dd0ff1514ddd81185c074646a0051d9e8d91c248d4d94e853b1cfff8b8ee4000000d9eed955dcd955e0d95de48b116a006a006a00",
+          "disasm": "push eax; lea ecx, [esi + 0x3f8]; call dword ptr [0x11d8dd18]; lea edi, [esi + 0x1c8]; lea ecx, [ebp - 0x3c]; push ecx; lea edx, [ebp - 0x30]; push edx; mov ecx, edi; call dword ptr [0x11d8dc20]; push edi; lea ecx, [ebp - 0x30]; call dword ptr [0x11d8dd14]; test eax, eax; je 0x106097d7; push 0; push ecx; fld1 ; fstp dword ptr [esp]; lea ecx, [ebp - 0x6c]; call 0x103048d6; mov ecx, dword ptr [esi + 0xe4]; fldz ; fst dword ptr [ebp - 0x24]; fst dword ptr [ebp - 0x20]; fstp dword ptr [ebp - 0x1c]; mov edx, dword ptr [ecx]; push 0; push 0; push 0"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1060979c",
+          "bytesHex": "6a008d45945083ec0c8bc48b7dd089388b7dd48978048b7dd889780883ec0c8bc48b7ddc89388b7de08978048b7de4897808568b92a4000000ffd29bc745fcffffffff8b4df464890d000000005f5e5b8be5",
+          "disasm": "push 0; lea eax, [ebp - 0x6c]; push eax; sub esp, 0xc; mov eax, esp; mov edi, dword ptr [ebp - 0x30]; mov dword ptr [eax], edi; mov edi, dword ptr [ebp - 0x2c]; mov dword ptr [eax + 4], edi; mov edi, dword ptr [ebp - 0x28]; mov dword ptr [eax + 8], edi; sub esp, 0xc; mov eax, esp; mov edi, dword ptr [ebp - 0x24]; mov dword ptr [eax], edi; mov edi, dword ptr [ebp - 0x20]; mov dword ptr [eax + 4], edi; mov edi, dword ptr [ebp - 0x1c]; mov dword ptr [eax + 8], edi; push esi; mov edx, dword ptr [edx + 0xa4]; call edx; wait ; mov dword ptr [ebp - 4], 0xffffffff; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; mov esp, ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106097ee",
+          "bytesHex": "5dc20400",
+          "disasm": "pop ebp; ret 4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10638c80",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_pr ticks 0",
+          "decodedValues": {
+            "values": [
+              1,
+              0.004191400017589331,
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                125
+              ],
+              [
+                0,
+                0,
+                125
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_pr ticks 1",
+          "decodedValues": {
+            "values": [
+              2,
+              0.02537279948592186,
+              [
+                0,
+                8591,
+                0
+              ],
+              [
+                0,
+                0,
+                125
+              ],
+              [
+                0,
+                8591,
+                761
+              ],
+              [
+                0,
+                8591,
+                761
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_pr ticks 60",
+          "decodedValues": {
+            "values": [
+              61,
+              0.005928299855440855,
+              [
+                0,
+                13681,
+                0
+              ],
+              [
+                0,
+                13616,
+                182
+              ],
+              [
+                0,
+                13681,
+                177
+              ],
+              [
+                0,
+                13681,
+                177
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_pr ticks 61",
+          "decodedValues": {
+            "values": [
+              62,
+              0.005851699970662594,
+              [
+                0,
+                13745,
+                0
+              ],
+              [
+                0,
+                13681,
+                177
+              ],
+              [
+                0,
+                13745,
+                175
+              ],
+              [
+                0,
+                13745,
+                175
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_pr ticks 260",
+          "decodedValues": {
+            "values": [
+              261,
+              0.011956400237977505,
+              [
+                0,
+                55286,
+                0
+              ],
+              [
+                0,
+                55286,
+                267
+              ],
+              [
+                0,
+                55286,
+                358
+              ],
+              [
+                0,
+                55286,
+                358
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_ca ticks 0",
+          "decodedValues": {
+            "values": [
+              1,
+              0.004191400017589331,
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                14661,
+                0
+              ],
+              [
+                0,
+                14536,
+                0
+              ],
+              null
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_ca ticks 1",
+          "decodedValues": {
+            "values": [
+              2,
+              0.02537279948592186,
+              [
+                0,
+                8591,
+                0
+              ],
+              [
+                0,
+                14536,
+                0
+              ],
+              [
+                0,
+                13775,
+                0
+              ],
+              null
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_ca ticks 60",
+          "decodedValues": {
+            "values": [
+              61,
+              0.005928299855440855,
+              [
+                0,
+                13681,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                -176,
+                0
+              ],
+              [
+                0,
+                -176,
+                0
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_ca ticks 61",
+          "decodedValues": {
+            "values": [
+              62,
+              0.005851699970662594,
+              [
+                0,
+                13745,
+                0
+              ],
+              [
+                0,
+                -176,
+                0
+              ],
+              [
+                0,
+                -351,
+                0
+              ],
+              [
+                0,
+                -351,
+                0
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rotating-trailers.json",
+          "fileSha256": "ccf53a2e88ca1b561f846adabdbbe98fa68f678aa9bc048c134bad727115c1c9",
+          "rowIndex": "effects el_ice_dagger_ca ticks 234",
+          "decodedValues": {
+            "values": [
+              235,
+              0.01732739992439747,
+              [
+                0,
+                55286,
+                0
+              ],
+              [
+                0,
+                -56761,
+                0
+              ],
+              [
+                0,
+                -57280,
+                0
+              ],
+              null
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "bSelfRotation together with bUseCharacterRotation is not shipped and was read in code only."
+  ]
+}
