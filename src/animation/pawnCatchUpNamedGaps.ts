@@ -9,8 +9,9 @@ export const pawnCatchUpNamedGaps: readonly PawnLocomotionNamedGap[] = [
   { name: "validate-location-idle-speed-unserved", detail: "An idle remote pawn with action 0 and a 2D server distance above 2 and below 200 walks "
     + "to the server point at GetCurSpeed(-1) * m after T = 0 and AddMoveTo(server, server) (0x1048f325 to 0x1048f3a9, RW16-6 '25 across, 20 up'). "
     + "A spawned pawn that never received a move record has no walk, run or multiplier input (spawned-pawn-move-record-unserved), so it stays." },
-  { name: "validate-location-native-action-partial", detail: "The idle branch does nothing when pawn action +0x62c is not 0. Only the attack "
-    + "actions (meleeAttackAction) feed that test; the skill cast, private store 9 and observe 10 actions are not wired to movement yet." },
+  { name: "validate-location-native-action-partial", detail: "The idle branch does nothing when pawn action +0x62c is not 0. The attack "
+    + "actions and the private store actions 9 and 10 (meleeAttackAction, privateStoreAction) feed that test; the skill cast action 5 is not wired "
+    + "to movement yet." },
   { name: "validate-location-own-pawn-teleport-untraced", detail: "The own pawn is teleported to the point by 0x10310708 and takes the heading "
     + "(+0x1cc, 0x1048f580). The port places its centre on the point with zero velocity and keeps its goal; whether 0x10310708 raises it, keeps "
     + "the move or stops it was not traced." },

@@ -72,6 +72,7 @@ export interface PawnWaitTypeAnimation {
   currentWaitInputs(combatStance: boolean): PawnCurrentWaitInputs;
   skipsStandingMovementUpdate(): boolean;
   liesOnDeathWaitPastFrameZero(clip: string | null, position: number): boolean;
+  sitsOnSitWaitPastFrameZero(clip: string | null, position: number): boolean;
   clearUpdateMovementAnimGate(): void;
   takePendingTransition(isLoadedClip: (clip: string) => boolean): PawnWaitTypeTransition | null;
   inspection(): PawnWaitTypeInspection;
@@ -111,7 +112,9 @@ const pawnWaitTypeSource = `${onChangeWaitTypeHandler} (user, type, location) re
   + "only range_golem (LineageMonster.int) serves, and Death[w] and DeathWait[w] otherwise, so a player dies sitting on Death[w] "
   + `(${sitDeathRw3Answers} q1.json f388d0c2). CheckSameAnim 0x1062a250 holds a player that is not bNpc and lies on `
   + "GetDeathWaitAnimName() with GetCurAnimFrame(0) above 0, dead or at WaitType 2 (0x1062a451 to 0x1062a4a6), so a tween's negative frame does not "
-  + `count (${waitMovementRw13Rw16Answers}: RW13-1 q1.json 1ba48635). `
+  + `count (${waitMovementRw13Rw16Answers}: RW13-1 q1.json 1ba48635). With Controller +0x14d8 set and action +0x62c 9 or 10 and no `
+  + "CheckAbnormalState(0x2000) (0x1062a331, 0x1062a3b5) the branch replaces that test: it holds a pawn on SitWaitAnimName[w] (+0x8cc) at WaitType 0 "
+  + "with GetCurAnimFrame(0) above 0 (0x1062a372, 0x1062a380, 0x1062a39b; 0x1062a3f8, 0x1062a411), so a standing store pawn is not held. "
   + playWaitingAnimateStandingSource;
 
 export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOptions): PawnWaitTypeAnimation {
@@ -158,6 +161,11 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
       if (pending !== null || (!dead && waitType !== fakeDeathWaitType)) return false;
       const deathWait = selectCurrentWaitAnimation(options.weaponType(), options.families(), { combatStance: false, waitType, dead });
       return deathWait.status === "play" && deathWait.clip === clip && position > 0;
+    },
+    sitsOnSitWaitPastFrameZero(clip, position) {
+      if (pending !== null || waitType !== sittingWaitType) return false;
+      const sitWait = selectCurrentWaitAnimation(options.weaponType(), options.families(), { combatStance: false, waitType, dead: false });
+      return sitWait.status === "play" && sitWait.clip === clip && position > 0;
     },
     clearUpdateMovementAnimGate() { updateMovementAnimType = clearedUpdateMovementAnimType; },
     takePendingTransition(isLoadedClip) {

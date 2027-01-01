@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { idleMeleeAttackAction } from "../../src/animation/meleeAttackAction";
 import { createPawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { fallAnimationNameUnservedReason } from "../../src/assets/native/pawnLocomotionAnimationSelection";
@@ -105,8 +106,8 @@ describe(`the Physics 2 fall branch of UpdateMovementAnimation (${rw13Citation})
     locomotion.die();
     locomotion.tickStationary(tickOn("Wait_Hand_MFighter"));
     const deathWaitPastFrameZero = { clip: "DeathWait_MFighter", position: .08, channelRate: 15, frameCount: 2, animating: true };
-    expect(locomotion.checkSameAnim(deathWaitPastFrameZero)).toEqual({ kind: "none" });
-    expect(locomotion.checkSameAnim(deathWaitPastFrameZero).kind).toBe("freeze");
+    expect(locomotion.checkSameAnim(deathWaitPastFrameZero, idleMeleeAttackAction)).toEqual({ kind: "none" });
+    expect(locomotion.checkSameAnim(deathWaitPastFrameZero, idleMeleeAttackAction).kind).toBe("freeze");
     expect(locomotion.tickFalling(tickOn("DeathWait_MFighter"))).toEqual({ kind: "keep" });
     const alive = locomotionWith([...servedMFighterRunAndWaitReferences, fallAnimNameServedWithoutHandValueReference], false);
     expect(alive.tickFalling(tickOn("Run_Hand_MFighter"))).toMatchObject({ kind: "play", clip: "Wait_Hand_MFighter" });

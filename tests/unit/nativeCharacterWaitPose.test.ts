@@ -4,6 +4,8 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
+import type { MeleeAttackAnimation } from "../../src/animation/meleeAttackAnimation";
+import { runPrivateStoreReader } from "../../src/animation/privateStoreAction";
 import { freezeAnimAtPosition } from "../../src/animation/pawnSameAnimCheck";
 import { nativeChannelRate } from "../../src/assets/package/nativeClipStart";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
@@ -11,7 +13,7 @@ import type { NativeActorClock } from "../../src/assets/native/nativeActorChanne
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { createNativeClipPreviewHub, type NativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import { npcRunsFromFirstTick } from "../../src/scene/world/movement/core/pawnRunStart";
-import type { WorldEntity } from "../../src/world/worldTypes";
+import type { PrivateStoreType, WorldEntity } from "../../src/world/worldTypes";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import {
@@ -38,14 +40,16 @@ const poseTransitionPlayRateWithoutServedRates = 1;
 
 describe("wait pose transitions on the local player's native character", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation, clipPreview: NativeClipPreviewHub;
+  let meleeAttack: MeleeAttackAnimation;
   let cueStarts: (string | null)[];
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); cueStarts = []; clipPreview = createNativeClipPreviewHub();
     locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage),
       weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
     const cueRecorder = { bindActor: () => ({ start: (clock: NativeActorClock) => { cueStarts.push(clock.clip); }, advance() {}, dispose() {} }) };
+    meleeAttack = bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage));
     visual = nativeCharacterFactory(new Map([["fixture", { asset: await nativeVisualFixture({ additionalClipNames: servedClips }),
-      localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(servedWaitPosePackage))) }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
+      localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, meleeAttack) }]]), itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined,
     cueRecorder, clipPreview)(scene, localPlayer);
     await visual.ready;
   });
@@ -109,6 +113,37 @@ describe("wait pose transitions on the local player's native character", () => {
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.revive.clip, frame: 0, looping: false });
     expect(locomotion.inspection().sameAnim).toEqual({ samePoseStat: 0, sameAnim: false });
+  });
+
+  it("RW16-1: a sitting pawn's private store action freezes SitWait on the second check after the reader, and store 0 resumes it at the wait rate", () => {
+    locomotion.setServedMoveMultiplier(1);
+    visual.animation.update(0);
+    locomotion.changeWaitType("sit");
+    visual.animation.update(0);
+    visual.animation.update(secondsPastTweenedFixtureClip);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.sitWait.clip, looping: true });
+    const readPrivateStoreType = (storeType: PrivateStoreType) => runPrivateStoreReader(storeType, meleeAttack, () => meleeAttack.stopNativeAction());
+    readPrivateStoreType(1);
+    const framesAfterStoreOne = Array.from({ length: 4 }, () => { visual.animation.update(.1); return visual.animation.playback?.frame; });
+    expect(framesAfterStoreOne[1]).not.toBe(framesAfterStoreOne[0]);
+    expect(framesAfterStoreOne.slice(2)).toEqual([framesAfterStoreOne[1], framesAfterStoreOne[1]]);
+    expect(locomotion.inspection().sameAnim).toEqual({ samePoseStat: 2, sameAnim: true });
+    expect(meleeAttack.action()).toEqual({ process: "private-store", action: 9, targetHeld: true });
+    readPrivateStoreType(0);
+    const framesAfterStoreZero = Array.from({ length: 2 }, () => { visual.animation.update(.1); return visual.animation.playback?.frame; });
+    expect(locomotion.inspection().sameAnim).toEqual({ samePoseStat: 0, sameAnim: false });
+    expect(framesAfterStoreZero[1]).not.toBe(framesAfterStoreZero[0]);
+    expect(visual.animation.playback).toMatchObject({ activeClip: waitPoseRw2.sitWait.clip, looping: true });
+  });
+
+  it("RW16-1: a standing pawn with the observing store action 10 keeps its wait clip running", () => {
+    locomotion.setServedMoveMultiplier(1);
+    visual.animation.update(0);
+    runPrivateStoreReader(7, meleeAttack, () => meleeAttack.stopNativeAction());
+    const frames = Array.from({ length: 4 }, () => { visual.animation.update(.1); return visual.animation.playback?.frame; });
+    expect(new Set(frames).size).toBe(4);
+    expect(locomotion.inspection().sameAnim).toEqual({ samePoseStat: 0, sameAnim: false });
+    expect(meleeAttack.action()).toEqual({ process: "private-store", action: 10, targetHeld: true });
   });
 
   it("RW13-8 a dead pawn on the falling branch replaces Death with WaitAnimName[w] at tween 0.1, then lands on DeathWait at tween 0.2", () => {

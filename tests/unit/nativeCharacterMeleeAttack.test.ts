@@ -6,7 +6,7 @@ import { nativeCharacterFactory, type PawnMeleeAttack, type SpawnedPawnAnimation
 import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { createNativeClipPreviewHub, type NativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { MeleeAttackChannelZeroStep, MeleeAttackNativeTick } from "../../src/animation/meleeAttackAnimation";
-import type { PawnNativeActionState } from "../../src/animation/meleeAttackAction";
+import { idleMeleeAttackAction, type PawnNativeActionState } from "../../src/animation/meleeAttackAction";
 import type { AttackPlayAnimPacing } from "../../src/animation/meleeAttackPlayRate";
 import type { NativeActionCuePlayer } from "../../src/audio/nativeActionCuePreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
@@ -37,7 +37,7 @@ describe("local player melee attack on the native character", () => {
   const cueAdvances = vi.fn((_previous: NativeActorClock, _current: NativeActorClock) => undefined);
   const cuePlayer: NativeActionCuePlayer = { start: cueStarts, advance: cueAdvances, dispose() {} };
   const noteChannelZeroClipStarted = vi.fn((_clip: string) => undefined);
-  const meleeAttack: PawnMeleeAttack = { runOnAttack, tickNativeActionProcess, runMagicCancel: vi.fn(), noteChannelZeroClipStarted };
+  const meleeAttack: PawnMeleeAttack = { runOnAttack, action: () => idleMeleeAttackAction, tickNativeActionProcess, runMagicCancel: vi.fn(), noteChannelZeroClipStarted };
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub) => {
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture());
     const bareHanded = bareHandedSpawnedPawns().inputs;

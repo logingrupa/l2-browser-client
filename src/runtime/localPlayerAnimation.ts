@@ -1,5 +1,6 @@
 import { createMeleeAttackAnimation, meleeAttackWeaponTypeFailedReason, type MeleeAttackAnimation } from "../animation/meleeAttackAnimation";
 import { createPawnLocomotionAnimation, type PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
+import { runPrivateStoreReader } from "../animation/privateStoreAction";
 import type { SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
 import type { NativeCharacterProfile } from "../assets/native/NativeCharacterVisual";
 import { memoizedAnimationFamilyClipsOrFailure } from "../assets/native/nativeAnimationFamilyClips";
@@ -70,8 +71,9 @@ export function createLocalPlayerAnimation(inputs: LocalPlayerAnimationInputs): 
     locomotion, meleeAttack, equipmentApply, footstepDefinitions, locomotionClips, specialAttackPreview, rightHandBoneAnchor, profile,
     followServerInputs(adapter, initialSpawns, stopLocalMove, skillCast) {
       const releaseWeaponAnimType = followEntityEquippedWeaponAnimType(adapter, initialSpawns, localPlayerId, weaponAnimType);
+      const stopNativeAction = () => { meleeAttack.stopNativeAction(); skillCast.stopNativeAction(); equipmentApply.primeActionEnd(); };
       const releaseLocomotionInputs = followPawnLocomotionServerInputs(adapter, initialSpawns, localPlayerId, locomotion,
-        { stopMove: stopLocalMove, stopNativeAction: () => { meleeAttack.stopNativeAction(); skillCast.stopNativeAction(); equipmentApply.primeActionEnd(); } });
+        { stopMove: stopLocalMove, stopNativeAction }, { readPrivateStoreType: storeType => runPrivateStoreReader(storeType, meleeAttack, stopNativeAction) });
       const releaseAttackSpeedRate = followServedAttackSpeedRate(adapter, initialSpawns, localPlayerId, meleeAttack);
       const releaseCastSpeedRate = followServedCastSpeedRate(adapter, initialSpawns, localPlayerId, skillCast);
       return () => { releaseCastSpeedRate(); releaseAttackSpeedRate(); releaseLocomotionInputs(); releaseWeaponAnimType(); };

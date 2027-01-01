@@ -153,7 +153,7 @@ describe("skill cast native action stop from the local player's server inputs", 
     const running = await runningPowerStrike(), calls: string[] = [];
     followPawnLocomotionServerInputs({ subscribe: listener => { running.listeners.push(listener); return () => undefined; } }, [], localPlayerId,
       fakeLocomotion(acceptsWaitTypeChange, calls), { stopMove: () => { calls.push("stopMove"); },
-        stopNativeAction: () => { calls.push("stopNativeAction"); running.wiring.stopNativeAction(); } });
+        stopNativeAction: () => { calls.push("stopNativeAction"); running.wiring.stopNativeAction(); } }, { readPrivateStoreType() {} });
     const endReasons = () => running.stages().flatMap(transition => transition.kind === "ended" ? [transition.reason] : []);
     return { ...running, calls, endReasons };
   }

@@ -124,7 +124,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     const listeners = new Set<(event: WorldEvent) => void>();
     const emit = (event: WorldEvent) => { for (const listener of listeners) listener(event); };
     const stopFollowing = followPawnLocomotionServerInputs({ subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; } },
-      [], localPlayer.id, locomotion, { stopMove() {}, stopNativeAction() {} });
+      [], localPlayer.id, locomotion, { stopMove() {}, stopNativeAction() {} }, { readPrivateStoreType() {} });
     await create(localPlayer);
     weaponTypeRead = resolved(0);
     visual.animation.update(0);

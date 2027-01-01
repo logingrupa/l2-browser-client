@@ -54,7 +54,7 @@ function waitRequestOf(attackClip: string, key: string, clip: string) {
 function followedServerInputs({ locomotion, melee }: AttackingPawn) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   followPawnLocomotionServerInputs({ subscribe: listener => { listeners.push(listener); return () => undefined; } }, [], pawnId, locomotion,
-    { stopMove: () => undefined, stopNativeAction: () => melee.stopNativeAction() });
+    { stopMove: () => undefined, stopNativeAction: () => melee.stopNativeAction() }, { readPrivateStoreType() {} });
   return (event: WorldEvent) => { for (const listener of listeners) listener(event); };
 }
 

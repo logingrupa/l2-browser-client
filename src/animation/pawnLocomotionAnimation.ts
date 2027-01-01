@@ -31,7 +31,8 @@ import { createPawnWaitTypeAnimation, type PawnPlayOnceRequest, type PawnWaitTyp
 import { fallAnimNameUnservedGap, sameAnimLinkedSkeletalMeshUnreadGap } from "./pawnWaitTypeNamedGaps";
 import { linkedSkeletalMeshEquipmentReadPendingReason, unresolvedLinkedSkeletalMesh, type PawnLinkedSkeletalMeshRead } from "./pawnLinkedSkeletalMesh";
 import { magicStopWaitRequestClipsOf, magicStopWaitRequestSlotOf } from "./skillCastMagicStopWaitRequest";
-import { magicCancelRw9Answers } from "./meleeAttackAction";
+import { magicCancelRw9Answers, type PawnNativeActionState } from "./meleeAttackAction";
+import { privateStoreActionOf } from "./privateStoreAction";
 import type { PawnCurrentWaitAnimation } from "./meleeAttackStopWaitRequest";
 
 const stationaryTurnHeadingUnitsPerMillisecond = 1;
@@ -142,7 +143,7 @@ export interface PawnLocomotionAnimationInspection {
 
 export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "acceptsWaitTypeChange" | "changeWaitType" | "revive" | "acceptMove" | "isDead" | "currentWaitPose"
   | "restoreWaitPose" | "takePendingStopMove"> {
-  checkSameAnim(channel: PawnSameAnimChannel | null): PawnSameAnimOutcome;
+  checkSameAnim(channel: PawnSameAnimChannel | null, nativeAction: PawnNativeActionState): PawnSameAnimOutcome;
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
   tickMoving(tick: PawnMovingTick): PawnChannelRequest;
   tickKeepingActionClip(tick: PawnActionClipTick): PawnChannelRequest;
@@ -328,8 +329,10 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     return playWaitingThenMovementUpdate(plays.waiting, movement);
   };
   return {
-    checkSameAnim(channel) {
-      const holds = channel !== null && options.npcPawn === undefined && waitPose.liesOnDeathWaitPastFrameZero(channel.clip, channel.position);
+    checkSameAnim(channel, nativeAction) {
+      const holds = channel !== null && (privateStoreActionOf(nativeAction) !== null
+        ? waitPose.sitsOnSitWaitPastFrameZero(channel.clip, channel.position)
+        : options.npcPawn === undefined && waitPose.liesOnDeathWaitPastFrameZero(channel.clip, channel.position));
       return sameAnimCheck.check({ holds, linkedSkeletalMeshBlocks: linkedSkeletalMesh?.status === "linked", channel });
     },
     tickStationary(tick) {

@@ -1,4 +1,5 @@
 import type { MeleeAttackAnimationChoice, MeleeAttackOnAttackRead } from "../assets/native/meleeAttackAnimationSelection";
+import type { PrivateStoreAction } from "./privateStoreAction";
 
 export const throwAttackEndAnswers = "rea-in/20261227-throw-end-ta1 (manifest 88a86060, Engine.dll 4dd2f63c)";
 export const npcAttackAnswers = "rea-deliveries/20261230-npc-attacks-rw5 (manifest 9d717dde, Engine.dll 4dd2f63c)";
@@ -16,6 +17,7 @@ export type PawnNativeActionState =
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 1; readonly targetHeld: true }
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 4 | 6; readonly targetHeld: true }
   | { readonly process: "ThrowAttackProcess"; readonly action: 7; readonly attackState: 4; readonly clip: string; readonly targetHeld: true }
+  | { readonly process: "private-store"; readonly action: PrivateStoreAction; readonly targetHeld: true }
   | { readonly process: "untraced"; readonly reason: string };
 
 export const idleMeleeAttackAction: PawnNativeActionState = { process: "none", action: 0, targetHeld: false };
@@ -128,7 +130,7 @@ export interface MeleeAttackChannelZeroRead {
 export function meleeAttackActionAfterNativeTick(state: PawnNativeActionState, channelZero: MeleeAttackChannelZeroRead,
   selectAttackInStateOne: () => MeleeAttackAnimationChoice): PawnNativeActionState {
   if (state.process === "none") return idleMeleeAttackAction;
-  if (state.process === "untraced") return state;
+  if (state.process === "untraced" || state.process === "private-store") return state;
   if (state.attackState === 1) {
     return channelZero.replacedSinceAttackEvent ? idleMeleeAttackAction : actionAfterStateOne(selectAttackInStateOne(), channelZero.attackShotCountOfClip);
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { idleMeleeAttackAction } from "../../src/animation/meleeAttackAction";
 import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/nativeAnimationFamilyClips";
 import { createPawnLocomotionAnimation, playWaitingRate, type PawnLocomotionAnimation, type PawnMovementTick } from "../../src/animation/pawnLocomotionAnimation";
 import type { PawnSameAnimChannel } from "../../src/animation/pawnSameAnimCheck";
@@ -315,8 +316,8 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
         lyingDown(lying);
         lying.tickStationary(tick("Wait_Hand_MFighter"));
         expect(lying.tickStationary(tick("Death_MFighter", true))).toEqual(playWaiting(waitPoseRw2.deathWait));
-        expect(lying.checkSameAnim({ ...deathWaitPastFrameZero, position: deathWaitTweenStartPositionRw16 })).toEqual({ kind: "none" });
-        expect(lying.checkSameAnim(deathWaitPastFrameZero)).toEqual({ kind: "none" });
+        expect(lying.checkSameAnim({ ...deathWaitPastFrameZero, position: deathWaitTweenStartPositionRw16 }, idleMeleeAttackAction)).toEqual({ kind: "none" });
+        expect(lying.checkSameAnim(deathWaitPastFrameZero, idleMeleeAttackAction)).toEqual({ kind: "none" });
         expect(lying.inspection().sameAnim).toEqual({ samePoseStat: 1, sameAnim: false });
         return lying;
       };
@@ -325,7 +326,7 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
         .toMatchObject({ kind: "play", clip: "Walk_Hand_MFighter" });
       const held = lyingDownOnDeathWait();
       expect(held.tickStationary(tick("DeathWait_MFighter"))).toEqual({ kind: "keep" });
-      expect(held.checkSameAnim(deathWaitPastFrameZero)).toEqual({ kind: "freeze", position: 1 });
+      expect(held.checkSameAnim(deathWaitPastFrameZero, idleMeleeAttackAction)).toEqual({ kind: "freeze", position: 1 });
       expect(held.tickStationary(tick("DeathWait_MFighter", false, { yawRadians: yawOverOneUnitPerMillisecond }))).toEqual({ kind: "keep" });
       expect(held.tickMoving({ ...tick("DeathWait_MFighter"), gait: "run" })).toEqual({ kind: "keep" });
       expect(held.inspection()).toMatchObject({ lastPlayed: { turn: null, run: null }, elapsedMoveSeconds: 0, sameAnim: { samePoseStat: 2, sameAnim: true } });
@@ -335,7 +336,7 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     revived.tickStationary(tick("Wait_Hand_MFighter"));
     revived.tickStationary(tick("Death_MFighter", true));
     revived.revive();
-    expect(revived.checkSameAnim(deathWaitPastFrameZero)).toEqual({ kind: "none" });
+    expect(revived.checkSameAnim(deathWaitPastFrameZero, idleMeleeAttackAction)).toEqual({ kind: "none" });
     expect(revived.tickMoving({ ...tick("DeathWait_MFighter"), gait: "run" })).toEqual(transition(waitPoseRw2.revive));
     expect(gapNames(revived)).toEqual(expect.arrayContaining(["pawn-same-anim-exceptions-unported", "pawn-same-anim-linked-mesh-other-items-uncaptured",
       "pawn-teleport-own-pawn-seamless-unported", "pawn-teleport-selected-actor-clear-unported",

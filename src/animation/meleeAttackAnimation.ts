@@ -16,6 +16,7 @@ import {
 } from "./meleeAttackPlayRate";
 import type { PawnAnimationFamiliesOrFailure } from "./pawnLocomotionAnimation";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
+import { privateStoreReaderSource, type PrivateStoreAction } from "./privateStoreAction";
 import {
   meleeAttackStopRw12Answer, meleeAttackStopWaitRequestAfterClipStart, meleeAttackStopWaitRequestOf, type MeleeAttackStopWaitRequest,
   type PawnCurrentWaitAnimation,
@@ -72,7 +73,7 @@ const meleeAttackSelectionSource = "AttackPacket slot +0x12c dispatches OnAttack
   + `(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7, q2.json 6d5485fa, manifest 61f0b2c9). ${pawnPlayAnimNoneNameSource} Confirmed ${liveOfflineViewerCaptures}: `
   + "six sword attacks played Atk01, Atk01, Atk03, Atk01, Atk02, Atk01_1HS_MFighter, so the clip is drawn again on every attack and can repeat (q2b-q1 42dba21d); "
   + "with the weapon type forced to 6 OnAttack set action 7, no attack clip started, AtkWait_1HS_MFighter kept playing and the action ended with no AttackShot "
-  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${meleeAttackNActionStopSource} ${meleeAttackStopRw12Answer} ${meleeAttackMagicCancelSource} ${attackPlayRateSource} ${attackShotCountSource} ${currentAttackNameDrawsUnobservableSource}`;
+  + `(q2b-q2 88b33846). ${meleeAttackActionSource} ${meleeAttackNActionStopSource} ${meleeAttackStopRw12Answer} ${meleeAttackMagicCancelSource} ${privateStoreReaderSource} ${attackPlayRateSource} ${attackShotCountSource} ${currentAttackNameDrawsUnobservableSource}`;
 
 export interface MeleeAttackClipPlay {
   readonly clip: string;
@@ -106,6 +107,7 @@ export interface MeleeAttackAnimation {
   stopNativeAction(): void;
   noteChannelZeroClipStarted(clip: string): void;
   runMagicCancel(): void;
+  holdPrivateStoreAction(action: PrivateStoreAction): void;
   setServedAttackSpeedRate(served: unknown): void;
   inspection(): MeleeAttackAnimationInspection;
 }
@@ -170,6 +172,7 @@ export function createMeleeAttackAnimation(options: MeleeAttackAnimationOptions)
       attackStopWaitRequest = meleeAttackStopWaitRequestAfterClipStart(attackStopWaitRequest, clip);
     },
     runMagicCancel() { action = meleeAttackActionAfterMagicCancel(); },
+    holdPrivateStoreAction(storeAction) { action = { process: "private-store", action: storeAction, targetHeld: true }; },
     setServedAttackSpeedRate(served) { attackSpeedRate = requireServedPawnSpeedRate("attackSpeedRate", served); },
     inspection: () => ({ attacks, last, lastPlayAnim, attackSpeedRate, action, attackStopWaitRequest, namedGaps: namedGaps(), source: meleeAttackSelectionSource }),
   };

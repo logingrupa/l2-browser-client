@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { idleMeleeAttackAction } from "../../src/animation/meleeAttackAction";
 import {
   createPawnLocomotionAnimation, type NpcPawnInputs, type NpcSpeedInput, type PawnLocomotionAnimation, type PawnMovementTick,
 } from "../../src/animation/pawnLocomotionAnimation";
@@ -204,9 +205,9 @@ describe("a dead NPC's stationary path, which CheckSameAnim 0x1062a250 does not 
       pawn.locomotion.die();
       pawn.locomotion.tickStationary(tickOn("Wait_Hand"));
       pawn.locomotion.tickStationary(tickOn("Death_Hand", { completed: true }));
-      pawn.locomotion.checkSameAnim(deathWaitPastFrameZero);
+      pawn.locomotion.checkSameAnim(deathWaitPastFrameZero, idleMeleeAttackAction);
       pawn.locomotion.tickStationary(tickOn("deathwait_Hand"));
-      pawn.locomotion.checkSameAnim(deathWaitPastFrameZero);
+      pawn.locomotion.checkSameAnim(deathWaitPastFrameZero, idleMeleeAttackAction);
       return pawn.locomotion.tickStationary(tickOn("deathwait_Hand", { yawRadians: yawOverOneUnitPerMillisecond }));
     };
     expect(deadOnDeathWait(true)).toEqual(loop("walk_hand", 1, pawnStateChangeTweenSeconds));

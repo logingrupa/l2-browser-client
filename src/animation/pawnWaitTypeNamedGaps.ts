@@ -82,12 +82,15 @@ const movingWithoutMoveRecordGap: PawnLocomotionNamedGap = { name: "pawn-moving-
   + "player stays on DeathWait[w], frozen after two checks past frame 0 (bSameAnim)." };
 
 const sameAnimExceptionsUnportedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-exceptions-unported", detail: "The port runs CheckSameAnim "
-  + "0x1062a250 only for a player lying on DeathWait[w] past frame 0, dead or at WaitType 2: SamePoseStat counts two checks, then FreezeAnimAt holds "
-  + "channel 0 and UpdateMovementAnimation returns at once. Not ported: the CLEAR for bRide, a missing mesh instance or not IsRendered (vtable +0x218, "
-  + "so an off-screen corpse freezes here and not natively); Controller null; action 9 or 10 without 0x2000 holding SitWait[w] at WaitType 0 (the "
-  + "private store); 0x400 or 0x800 holding any clip; the swim skip at Physics 3; the GL2UseSkipAnim and GL2KeepMinFrameRate return of 1. After an "
-  + "unhold without a new clip only the wait rate check of UpdateMovementAnimation (SetAnimRate) resumes the clip, so with no served moveMultiplier "
-  + `the clip stays frozen (${waitMovementRw13Rw16Answers}: RW13-1 q1.json 1ba48635, RW16-2 q2.json 1b9de641; ${sitDeathRw3Answers} q3.json 49298ae8).` };
+  + "0x1062a250 for a player lying on DeathWait[w] past frame 0, dead or at WaitType 2, and for a pawn with the private store action 9 or 10 sitting "
+  + "on SitWait[w] past frame 0 at WaitType 0: SamePoseStat counts two checks, then FreezeAnimAt holds channel 0 and UpdateMovementAnimation returns "
+  + "at once. Not ported: the CLEAR for bRide, a missing mesh instance or not IsRendered (vtable +0x218, so an off-screen corpse freezes here and "
+  + "not natively); Controller null; CheckAbnormalState(0x2000), BIGHEAD by its class name, which turns the store hold off: it reads the abnormal "
+  + "state objects +0x165c, which follow the mask +0x17d0 one tick after the packet, and no abnormal visual effect mask is served, so a store pawn "
+  + "always holds (RW13-4 q4.json d9722bb9); 0x400 or 0x800 holding any clip; the swim skip at Physics 3; the GL2UseSkipAnim and GL2KeepMinFrameRate "
+  + "return of 1. After an unhold without a new clip only the wait rate check of UpdateMovementAnimation (SetAnimRate) resumes the clip, so with no "
+  + `served moveMultiplier the clip stays frozen (${waitMovementRw13Rw16Answers}: RW13-1 q1.json 1ba48635, RW16-1 q1.json 21044deb, RW16-2 q2.json `
+  + `1b9de641; ${sitDeathRw3Answers} q3.json 49298ae8).` };
 
 const sameAnimLinkedSkeletalMeshSource = "CheckSameAnim walks the pawn+0x66c list from the last entry and takes the CLEAR, keeping SamePoseStat, "
   + "when an entry is a UExtraSkeletalMeshInstance whose 64-bit +0xb4|+0xb8 is 0 (je 0x1062a319); stock draws never set it (SetOwner 0x10363110 and "
@@ -156,12 +159,15 @@ const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wai
   + "0x10496521 write WaitType and only NpcInfo writes bDead (0x10495492); no entity field carries them yet, so every pawn spawns standing (WaitType "
   + "1) and alive, also after a CharInfo resend." };
 
-const privateStoreActionUnportedGap: PawnLocomotionNamedGap = { name: "pawn-private-store-action-unported", detail: "The world entity "
-  + "carries the served privateStoreType (0 to 8) and the sandbox sends it with set-private-store-type, but its runtime consumer is pending "
-  + "(skill-cast/96-wait-movement-plan.md (b) Private store type): the reader calls NActionStop first, types 1, 3, 5 and 8 set action 9 (+0x62c) "
-  + "and type 7 sets 10, with +0x63c the pawn itself; type 0 runs NActionStop only while the action is 9; a sitting pawn then freezes on SitWait[w] "
-  + "on the second tick (off under 0x2000) and a standing one is not held. No pawn reads the field yet, so every store type leaves the action and "
-  + `the clip as they are (${privateStoreTypeServedSource}).` };
+const privateStoreReaderLimitsGap: PawnLocomotionNamedGap = { name: "pawn-private-store-reader-limits", detail: "Every update event "
+  + "re-sends the whole entity, so the port runs the UserInfo and CharInfo store reader on a spawn with a served privateStoreType and on a change of "
+  + "the served value only; a resend of the same type, which natively runs NActionStop again and sets 9 or 10 again, is not modelled. The +0x62c "
+  + "writers that skip NActionStop are not in the action owner: OnReceiveMagicSkillUse 5 (0x1049c929, 0x1049ce2e, 0x1049d16c), OnSkillRemainSec 5 "
+  + "(0x1048b781), MagicProcess 0x10511ec4, SpelledTargetDestroyNotify 0x10513043 and the UInput::Exec debug commands (action-writers.json eb69d1e9). "
+  + "Whether a live server sends UserInfo with type 7 to an observer was not seen, and the UI call at the start of the observer handlers 0x1049e130 "
+  + "and 0x1049e430 was skipped (q1.json unresolved[0] and unresolved[1]); the adapter serves no ObserverStart 0xdf or ObserverEnd 0xe0, which leave "
+  + "+0x62c alone. No store case replays a move record, and the port's move runs no NActionStop, so a move keeps action 9 or 10 "
+  + `(${privateStoreTypeServedSource}).` };
 const playAnimationEventUnconsumedGap: PawnLocomotionNamedGap = { name: "pawn-play-animation-event-unconsumed", detail: "ExPlayAnimation 0xfe "
   + "sub 0x59, format dcdS (object id, an unused byte, the kind, the clip name into a buffer of 0x80), reaches UGameEngine::OnPlayAnimation "
   + "0x1048db00 through its reader 0x1042b280, which passes the whole kind dword (0x1042b36d) and zero-extends only the unused byte; "
@@ -178,7 +184,7 @@ export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitS
   waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap, localPlayerStopMoveExtrasUnportedGap,
   nActionStopSkillCastUnportedGap, adjustPawnLocationFarMoveUnportedGap, movingWithoutMoveRecordGap, sameAnimExceptionsUnportedGap,
   sameAnimLinkedMeshOtherItemsUncapturedGap, teleportOwnPawnSeamlessUnportedGap, teleportSelectedActorClearUnportedGap,
-  teleportTickPhysicsOrderGap, fallRateWaterVolumeUnmodelledGap, spawnWaitTypeUnservedGap, privateStoreActionUnportedGap, playAnimationEventUnconsumedGap];
+  teleportTickPhysicsOrderGap, fallRateWaterVolumeUnmodelledGap, spawnWaitTypeUnservedGap, privateStoreReaderLimitsGap, playAnimationEventUnconsumedGap];
 
 const waitAnimationClipUnresolvedGapPrefix = "wait-anim-clip-unresolved";
 
