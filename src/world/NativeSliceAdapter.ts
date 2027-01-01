@@ -2,7 +2,8 @@ import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip, isCastableSkillCommand, magicSkillUseFirstShortListRejectionReason,
   isLineageIdentifier, isLocalPlayerAttack, isSettableAnimationState, lifeStateEvent, reportedPositionRejectionReason, resolveAttackParticipants,
-  setAnimationNotIdleOrRunReason, skillCastCanceledEvent, skillCastEvent, unknownWorldCommandError, waitTypeChangeEvent } from "./sandboxCommands";
+  privateStoreTypeChange, setAnimationNotIdleOrRunReason, skillCastCanceledEvent, skillCastEvent, unknownWorldCommandError, waitTypeChangeEvent,
+  type SandboxEntityChange } from "./sandboxCommands";
 import { createOrderedWorldEventEmission } from "./orderedWorldEventEmission";
 import { createSpawnedCharacterEntity, createSpawnedNpcEntity, moveTypeChange, spawnAppearanceRejectionReason } from "./sandboxSpawnedEntities";
 import { skillHitTimeReadFailedReason, skillHitTimeSourceAbsent, type SkillHitTimeOfCast } from "./sandboxSkillHitTime";
@@ -128,12 +129,12 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       case "set-locomotion":
         if (player) this.setLocomotion(player, command.mode);
         break;
-      case "set-move-type": {
-        const { event, changedEntity } = moveTypeChange(this.entities, command);
-        if (changedEntity) this.entities.set(changedEntity.id, changedEntity);
-        this.emit(event);
+      case "set-move-type":
+        this.applyEntityChange(moveTypeChange(this.entities, command));
         break;
-      }
+      case "set-private-store-type":
+        this.applyEntityChange(privateStoreTypeChange(this.entities, command));
+        break;
       case "set-health": {
         const entity = this.entities.get(command.entityId);
         const healthChanged = entity ? entityWithClampedHealth(entity, command.health) : null;
@@ -213,6 +214,10 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         throw unknownWorldCommandError(unhandledCommand);
       }
     }
+  }
+  private applyEntityChange({ event, changedEntity }: SandboxEntityChange): void {
+    if (changedEntity) this.entities.set(changedEntity.id, changedEntity);
+    this.emit(event);
   }
   private localPlayerWithServedSpeedRates(player: WorldEntity): WorldEntity {
     const { attackSpeedRate: _attackSpeedRate, moveMultiplier: _moveMultiplier, castSpeedRate: _castSpeedRate, ...withoutSpeedRates } = player;
