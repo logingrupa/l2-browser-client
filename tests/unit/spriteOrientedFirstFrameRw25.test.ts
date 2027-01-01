@@ -10,19 +10,16 @@ import { rotatorAxes } from "../../src/shared/math/rotator";
 import { dotProduct, normalizeVector, subtractVectors, vectorLength, type Vector3 } from "../../src/shared/math/vector3";
 import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import {
-  readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25OrientedFirstFrames, rw25Vector, type Rw25OrientedFrameRow, type Rw25Triple,
+  readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25OrientedFirstFrames, readEmitterFollowupsRw25ShippedSpray, rw25Vector, type Rw25OrientedFrameRow, type Rw25Triple,
 } from "./support/emitterFollowupsRw25Fixture";
 import { placedActorPose, readSyntheticParticleFixture } from "./support/particleFixtures";
 
 const orientedFirstFrames = readEmitterFollowupsRw25OrientedFirstFrames();
 const orientedFirstFrameAnswer = readEmitterFollowupsRw25Answer("q6.json");
 const stepSeconds = PARTICLE_CONSTANTS.simulationStepSeconds.runtimeDefault;
+const shippedSpray = readEmitterFollowupsRw25ShippedSpray();
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
-const sprayEmittersWithoutFadeIn = [
-  "e_lava_golem.SpriteEmitter17", "e_lava_golem.SpriteEmitter35", "e_u071_a.SpriteEmitter3", "e_u076_r.SpriteEmitter1",
-  "mb_frintessa_ghost_drain.SpriteEmitter160", "mb_frintessa_ghost_drain.SpriteEmitter167", "mb_frintessa_ghost_drain.SpriteEmitter184",
-  "mb_valakas_trample_ca.SpriteEmitter30",
-];
+const shippedObjectPackagePrefix = "lineageeffect.";
 const capturedTrailerYaw = 8192;
 const capturedActorPose: EmitterActorPose = { location: rw25Vector(orientedFirstFrames.rows[0]!.actor), rotation: { pitch: 0, yaw: capturedTrailerYaw, roll: 0 } };
 const startLocationOffset: Vector3 = { x: 10, y: 0, z: 0 };
@@ -101,13 +98,29 @@ describe("RW-25 q6 oriented sprites on their first drawn frame (q6.json cce23a6b
     expect(rows.filter(row => row.drawOfThisEmitter === 1)).toHaveLength(15);
   });
 
-  it("states the shipped census, the code-only PTDU_UpAndNormal and the 8 emitters without FadeIn that show the first frame", () => {
+  it("counts the shipped oriented Spray sprites and the 8 without FadeIn from shipped-spray.json 9f22e4ad as the claim states them, and the code-only PTDU_UpAndNormal", () => {
     const [claim] = orientedFirstFrameAnswer.claims;
     expect(claim!.id).toBe("RW25-6");
-    for (const statement of ["109 of the 278 shipped Spray sprite emitters", "103 use PTDU_Up (1), 5 use PTDU_Normal (4) and 1 uses PTDU_UpAndNormal (5)",
-      "101 of the 109 emitters have FadeIn", "PTDU_Normal does not use the movement", ...sprayEmittersWithoutFadeIn]) {
-      expect(claim!.answer).toContain(statement);
-    }
+    const spraySpriteGroups = shippedSpray.spritesBySystemAndDirection.filter(group => group.coordinateSystem === COORDINATE_SYSTEM.spray);
+    const spraySpriteCount = spraySpriteGroups.reduce((sum, group) => sum + group.emitters, 0);
+    const oriented = shippedSpray.orientedSpraySprites;
+    const orientedCountOf = (directionUsage: number) => oriented.filter(sprite => sprite.useDirectionAs === directionUsage).length;
+    const [upCount, normalCount, upAndNormalCount] = [orientedCountOf(DIRECTION_USAGE.up), orientedCountOf(DIRECTION_USAGE.normal), orientedCountOf(DIRECTION_USAGE.upAndNormal)];
+    expect(upCount + normalCount + upAndNormalCount).toBe(oriented.length);
+    expect(spraySpriteGroups.filter(group => group.useDirectionAs !== DIRECTION_USAGE.none).map(group => [group.useDirectionAs, group.emitters]))
+      .toEqual([[DIRECTION_USAGE.up, upCount], [DIRECTION_USAGE.normal, normalCount], [DIRECTION_USAGE.upAndNormal, upAndNormalCount]]);
+    const fadeInCount = oriented.filter(sprite => sprite.fadeIn).length;
+    const emittersWithoutFadeIn = oriented.filter(sprite => !sprite.fadeIn).map(sprite => {
+      expect(sprite.object.startsWith(shippedObjectPackagePrefix)).toBe(true);
+      return sprite.object.slice(shippedObjectPackagePrefix.length);
+    });
+    expect([spraySpriteCount, oriented.length, upCount, normalCount, upAndNormalCount, fadeInCount, emittersWithoutFadeIn.length]).toEqual([278, 109, 103, 5, 1, 101, 8]);
+    expect(claim!.answer).toContain(`${oriented.length} of the ${spraySpriteCount} shipped Spray sprite emitters: ${upCount} use PTDU_Up (${DIRECTION_USAGE.up}), `
+      + `${normalCount} use PTDU_Normal (${DIRECTION_USAGE.normal}) and ${upAndNormalCount} uses PTDU_UpAndNormal (${DIRECTION_USAGE.upAndNormal})`);
+    expect(claim!.answer).toContain(`${fadeInCount} of the ${oriented.length} emitters have FadeIn, so the new sprite is very faint in that frame. `
+      + `The ${emittersWithoutFadeIn.length} without FadeIn show it: ${emittersWithoutFadeIn.join(", ")}.`);
+    expect(claim!.answer).toContain("PTDU_Normal does not use the movement");
+    expect(PARTICLE_CONSTANTS.spriteOrientation.provenance).toContain(`${fadeInCount} of the ${oriented.length} oriented shipped Spray sprites fade in`);
     expect(claim!.addresses).toEqual(["0x10604c06", "0x10604c62", "0x10606439", "0x106efd60", "0x106f01c2"]);
     expect(orientedFirstFrameAnswer.unresolved).toEqual(["PTDU_UpAndNormal (one shipped Spray emitter) was read in code only. It uses the same difference."]);
   });
