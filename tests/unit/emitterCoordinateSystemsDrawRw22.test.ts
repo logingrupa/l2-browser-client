@@ -4,9 +4,10 @@ import { Scene } from "@babylonjs/core/scene";
 import { createEmitterDrawFrames, emitterDrawFrame, placeActorLocationFrame } from "../../src/effects/particles/render/emitterDrawFrames";
 import { COORDINATE_SYSTEM } from "../../src/effects/particles/sim/emitterConstants";
 import { rotatorAxes } from "../../src/shared/math/rotator";
-import { readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, rw22Rotator, rw22Vector } from "./support/emitterCoordsRw22Fixture";
+import { readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay } from "./support/emitterCoordsRw22Fixture";
 import { placeReplayParticles, replayEmitterSimulation, replayParticlesPerEmitter } from "./support/emitterCoordsRw22Emitters";
 import { drawnParticleInstances, largestDrawGapRatio } from "./support/emitterDrawnInstances";
+import { capturedRotator, capturedVector } from "./support/reaDeliveryFixture";
 
 const float32InstanceRoundingRelativeToSize = 2 ** -24;
 const movingOwnerReplays = ["replay-ice-bolt-cast-caster-moves.json", "replay-ice-bolt-shot-target-moves.json", "replay-ice-bolt-shot-target-runs.json"] as const;
@@ -32,7 +33,7 @@ describe("particle draw per coordinate system against the moving-owner replays (
         const drawn = row.particles.filter(particle => particle[0] === object && particle[4] !== null);
         if (drawn.length === 0) continue;
         const slots = Array.from({ length: replayParticlesPerEmitter }, (_, slot) => drawn.find(particle => particle[1] === slot + 1) ?? null);
-        placeReplayParticles(emitter, slots.map(particle => particle === null ? null : { location: rw22Vector(particle[3]) }));
+        placeReplayParticles(emitter, slots.map(particle => particle === null ? null : { location: capturedVector(particle[3]) }));
         const instances = drawnParticleInstances(frames, emitter, row.actorAtDraw);
         const natives = slots.flatMap(particle => particle === null ? [] : [particle[4]!]);
         instances.forEach((instance, index) => { worstRatio = Math.max(worstRatio, largestDrawGapRatio(instance, natives[index]!)); });
@@ -71,7 +72,7 @@ describe("sprite world matrix against the RW-22 live draw rows (checks.json 4d24
     expect(relative.length).toBeGreaterThan(100);
     let largestGap = 0;
     for (const row of relative) {
-      const axes = rotatorAxes(rw22Rotator(row.pose.rotation)), native = row.world[0]!;
+      const axes = rotatorAxes(capturedRotator(row.pose.rotation)), native = row.world[0]!;
       const ours = [axes.forward.x, axes.forward.y, axes.forward.z, 0, axes.right.x, axes.right.y, axes.right.z, 0, axes.up.x, axes.up.y, axes.up.z, 0];
       largestGap = Math.max(largestGap, ...ours.map((value, index) => Math.abs(value - native[index]!)));
       expect(native.slice(12)).toEqual([...row.pose.location, 1]);
@@ -90,8 +91,8 @@ describe("mesh particle orientation against the RW-22 live draw rows (checks.jso
     let largestOrientationGap = 0, largestTranslationRatio = 0, comparedMatrices = 0;
     for (const row of rows) {
       const emitter = replayEmitterSimulation({ cls: "MeshEmitter", coordinateSystem, spinParticles: true, maxParticles: row.particles.length });
-      placeReplayParticles(emitter, row.particles.map(particle => ({ location: rw22Vector(particle.location), size: rw22Vector(particle.size),
-        startSpin: rw22Vector(particle.spinStart), spinRate: rw22Vector(particle.spinRate), time: particle.time, storedRotation: rw22Rotator(particle.storedRotation) })));
+      placeReplayParticles(emitter, row.particles.map(particle => ({ location: capturedVector(particle.location), size: capturedVector(particle.size),
+        startSpin: capturedVector(particle.spinStart), spinRate: capturedVector(particle.spinRate), time: particle.time, storedRotation: capturedRotator(particle.storedRotation) })));
       const instances = drawnParticleInstances(frames, emitter, row.pose);
       expect(instances).toHaveLength(row.world.length);
       instances.forEach((instance, index) => {

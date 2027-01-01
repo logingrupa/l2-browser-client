@@ -23,23 +23,23 @@ export interface OrientedSpriteInput {
 
 export const CAMERA_FACING_DIRECTION_USAGES: readonly number[] = [DIRECTION_USAGE.none, DIRECTION_USAGE.scale];
 
-const { retainedSquaredLengthLimit, nonParallelComponentLimit } = PARTICLE_CONSTANTS.spriteOrientation.runtimeDefault;
+const { coreSquaredLengthCutoff, nonParallelComponentLimit } = PARTICLE_CONSTANTS.spriteOrientation.runtimeDefault;
 const zeroVector: Vector3 = { x: 0, y: 0, z: 0 };
 
 export function spriteFacesCamera(directionUsage: number): boolean {
   return CAMERA_FACING_DIRECTION_USAGES.includes(directionUsage);
 }
 
-function belowRetainedLength(vector: Vector3): boolean {
-  return Math.fround(dotProduct(vector, vector)) < retainedSquaredLengthLimit;
+function belowCoreSquaredLengthCutoff(vector: Vector3): boolean {
+  return Math.fround(dotProduct(vector, vector)) < coreSquaredLengthCutoff;
 }
 
 function normalizeKeepingTinyVector(vector: Vector3): Vector3 {
-  return belowRetainedLength(vector) ? vector : scaleVector(vector, 1 / Math.sqrt(dotProduct(vector, vector)));
+  return belowCoreSquaredLengthCutoff(vector) ? vector : scaleVector(vector, 1 / Math.sqrt(dotProduct(vector, vector)));
 }
 
 function safeNormal(vector: Vector3): Vector3 {
-  return belowRetainedLength(vector) ? zeroVector : scaleVector(vector, 1 / Math.sqrt(dotProduct(vector, vector)));
+  return belowCoreSquaredLengthCutoff(vector) ? zeroVector : scaleVector(vector, 1 / Math.sqrt(dotProduct(vector, vector)));
 }
 
 function nonParallelAxis(vector: Vector3): Vector3 {

@@ -6,9 +6,10 @@ import type { OwnerPose } from "../../src/effects/particles/sim/particleState";
 import { rotatorAxes } from "../../src/shared/math/rotator";
 import { addVectors, scaleVector, subtractVectors, type Vector3 } from "../../src/shared/math/vector3";
 import {
-  isRw22SpawnEntry, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, rw22OwnerPose, rw22Rotator, rw22Vector,
-  type Rw22EmitterSetup, type Rw22ReplayRow, type Rw22SetupRow, type Rw22SpawnEntry, type Rw22Triple,
+  isRw22SpawnEntry, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, rw22OwnerPose,
+  type Rw22EmitterSetup, type Rw22ReplayRow, type Rw22SetupRow, type Rw22SpawnEntry,
 } from "./support/emitterCoordsRw22Fixture";
+import { capturedRotator, capturedVector, type CapturedTriple } from "./support/reaDeliveryFixture";
 
 const liveRows = readEmitterCoordsRw22LiveRows();
 const zeroVector: Vector3 = { x: 0, y: 0, z: 0 };
@@ -32,8 +33,8 @@ const addsActorTravel = (coordinateSystem: number) => coordinateSystem === COORD
 const spawnEntryPose = (entry: Rw22SpawnEntry) => rw22OwnerPose(entry.pose);
 
 function localStartLocation(entry: Rw22SpawnEntry, emitter: Rw22EmitterSetup): Vector3 {
-  if (allZero(emitter.startLocationRange) && emitter.startLocationShape === 0) return rw22Vector(emitter.startLocationOffset);
-  const start = subtractVectors(rw22Vector(entry.particle.start), rw22Vector(emitter.globalOffset478));
+  if (allZero(emitter.startLocationRange) && emitter.startLocationShape === 0) return capturedVector(emitter.startLocationOffset);
+  const start = subtractVectors(capturedVector(entry.particle.start), capturedVector(emitter.globalOffset478));
   if (!addsActorTravel(entry.coordinateSystem)) return start;
   const pose = spawnEntryPose(entry);
   return subtractVectors(start, addVectors(pose.location, scaleVector(pose.velocity, entry.spawnTime)));
@@ -46,16 +47,16 @@ function unturnedVelocity(coordinateSystem: number, velocity: Vector3, owner: Ow
 function placementInput(entry: Rw22SpawnEntry, emitter: Rw22EmitterSetup, owner: OwnerPose): SpawnPlacementInput {
   return {
     coordinateSystem: entry.coordinateSystem, localLocation: localStartLocation(entry, emitter), revolutionCenterOffset: zeroVector,
-    globalOffset: rw22Vector(emitter.globalOffset478), acceleration: rw22Vector(emitter.acceleration), independentSprayAccel: emitter.independentSprayAccel !== 0,
+    globalOffset: capturedVector(emitter.globalOffset478), acceleration: capturedVector(emitter.acceleration), independentSprayAccel: emitter.independentSprayAccel !== 0,
     owner, ageSeconds: entry.spawnTime,
   };
 }
 
-function largestGap(actual: Vector3, expected: Rw22Triple): number {
+function largestGap(actual: Vector3, expected: CapturedTriple): number {
   return Math.max(Math.abs(Math.fround(actual.x) - expected[0]), Math.abs(Math.fround(actual.y) - expected[1]), Math.abs(Math.fround(actual.z) - expected[2]));
 }
 
-const float32Triple = (vector: Vector3): Rw22Triple => [Math.fround(vector.x), Math.fround(vector.y), Math.fround(vector.z)];
+const float32Triple = (vector: Vector3): CapturedTriple => [Math.fround(vector.x), Math.fround(vector.y), Math.fround(vector.z)];
 
 interface ReplayedSpawn {
   readonly entry: Rw22SpawnEntry;
@@ -71,7 +72,7 @@ const replayedSpawns: ReplayedSpawn[] = liveRows.ticks.flatMap(tick => {
     expect(emitter.coordinateSystem).toBe(entry.coordinateSystem);
     expect(emitter.useRotationFrom).toBe(0);
     expect(entry.spawnFlags).toBe(0);
-    const chosenVelocity = unturnedVelocity(entry.coordinateSystem, rw22Vector(entry.particle.velocity), spawnEntryPose(entry));
+    const chosenVelocity = unturnedVelocity(entry.coordinateSystem, capturedVector(entry.particle.velocity), spawnEntryPose(entry));
     const placementWithVelocity = (velocity: Vector3) =>
       placeSpawnedParticle(placementInput(entry, emitter, { ...spawnEntryPose(entry), velocity }), () => chosenVelocity);
     return { entry, label: tick.label, placement: placementWithVelocity(spawnEntryPose(entry).velocity), placementWithVelocity };
@@ -85,7 +86,7 @@ describe("SpawnParticle per coordinate system against the RW-22 live rows (q1 3c
       countsBySystem[entry.coordinateSystem] = (countsBySystem[entry.coordinateSystem] ?? 0) + 1;
       expect(float32Triple(placement.revolutionCenter)).toEqual(entry.particle.revolutionCenter);
       const storesRotation = entry.coordinateSystem === COORDINATE_SYSTEM.relativeRotation || entry.coordinateSystem === COORDINATE_SYSTEM.spray;
-      expect(placement.storedRotation).toEqual(storesRotation ? rw22Rotator(entry.particle.storedRotation) : null);
+      expect(placement.storedRotation).toEqual(storesRotation ? capturedRotator(entry.particle.storedRotation) : null);
     }
     expect(countsBySystem).toEqual({ 0: 34, 1: 117, 2: 24, 3: 19, 4: 414 });
   });
@@ -95,9 +96,9 @@ describe("SpawnParticle per coordinate system against the RW-22 live rows (q1 3c
       && entry.coordinateSystem !== COORDINATE_SYSTEM.absolute);
     expect(forcedMovingBirths.map(({ entry }) => entry.coordinateSystem).sort()).toEqual([...Array(19).fill(0), ...Array(19).fill(3), ...Array(26).fill(4)]);
     for (const { entry, placement, placementWithVelocity } of forcedMovingBirths) {
-      expect(spawnEntryPose(entry).velocity).toEqual(rw22Vector(liveRows.forced.velocity));
+      expect(spawnEntryPose(entry).velocity).toEqual(capturedVector(liveRows.forced.velocity));
       expect(largestGap(placement.location, entry.particle.location)).toBe(0);
-      const reversed = placementWithVelocity(scaleVector(rw22Vector(liveRows.forced.velocity), -1));
+      const reversed = placementWithVelocity(scaleVector(capturedVector(liveRows.forced.velocity), -1));
       expect(largestGap(reversed.location, entry.particle.location)).toBeGreaterThan(2 * entry.spawnTime * 100 - float32StepNear95000);
     }
   });
@@ -112,10 +113,10 @@ describe("SpawnParticle per coordinate system against the RW-22 live rows (q1 3c
   });
 });
 
-function velocityFromNextRow(nextRow: Rw22ReplayRow, emitter: string, particle: number, stored: Rw22Triple): Vector3 {
+function velocityFromNextRow(nextRow: Rw22ReplayRow, emitter: string, particle: number, stored: CapturedTriple): Vector3 {
   const nextStored = nextRow.particles.find(row => row[0] === emitter && row[1] === particle);
   if (!nextStored) throw new Error(`Replay tick ${nextRow.tick} does not track ${emitter} particle ${particle}.`);
-  return scaleVector(subtractVectors(rw22Vector(nextStored[3]), rw22Vector(stored)), 1 / nextRow.dt);
+  return scaleVector(subtractVectors(capturedVector(nextStored[3]), capturedVector(stored)), 1 / nextRow.dt);
 }
 
 describe("SpawnParticle against replay-systems-set-by-hand.json (CoordinateSystem 4, 0, 2, 1, 3, 4, 1 and actor Velocity 100, 0, 0 written by hand)", () => {
@@ -130,8 +131,8 @@ describe("SpawnParticle against replay-systems-set-by-hand.json (CoordinateSyste
         const owner = rw22OwnerPose(row.actorAtUpdate, liveRows.forced.velocity);
         const finalVelocity = allZero(emitter.startVelocityRange) ? zeroVector : velocityFromNextRow(replay.rows[rowIndex + 1]!, birth.order, birth.particle, birth.stored);
         const placement = placeSpawnedParticle({
-          coordinateSystem, localLocation: rw22Vector(emitter.startLocationOffset), revolutionCenterOffset: zeroVector, globalOffset: rw22Vector(emitter.globalOffset478),
-          acceleration: rw22Vector(emitter.acceleration), independentSprayAccel: emitter.independentSprayAccel !== 0, owner, ageSeconds: birth.ageAtEndOfUpdate,
+          coordinateSystem, localLocation: capturedVector(emitter.startLocationOffset), revolutionCenterOffset: zeroVector, globalOffset: capturedVector(emitter.globalOffset478),
+          acceleration: capturedVector(emitter.acceleration), independentSprayAccel: emitter.independentSprayAccel !== 0, owner, ageSeconds: birth.ageAtEndOfUpdate,
         }, () => unturnedVelocity(coordinateSystem, finalVelocity, owner));
         expect(largestGap(placement.location, birth.stored)).toBeLessThan(float32StepNear95000);
         checkedSystems.push(coordinateSystem);

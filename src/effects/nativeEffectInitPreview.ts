@@ -110,7 +110,7 @@ export function createNativeEffectInitPreview(scene: Scene, bundle: EffectBundle
         sourceSeconds = clock.elapsedSeconds;
         const placement = boneFollower!.placeWhereTheOwnerDrew();
         if (placement.status === "placed") playback.place(placement.pose.actor);
-        playback.draw();
+        boneFollower!.drawUnlessTheOwnerWentUndrawn(playback);
         if (!playback.playing) { running = false; change("completed"); }
       } catch (failure) { fail(failure); }
     },

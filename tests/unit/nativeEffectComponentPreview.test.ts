@@ -6,8 +6,9 @@ import { createNativeEffectComponentPreview } from "../../src/effects/nativeEffe
 import type { EffectBundle, EffectComponent } from "../../src/effects/nativeEffectComponents";
 import type { EmitterActorPlayback, loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
 
-type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance" | "place" | "draw"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
-  start: Mock<EmitterActorPlayback["start"]>; advance: Mock<EmitterActorPlayback["advance"]>; place: Mock<EmitterActorPlayback["place"]>; draw: Mock<EmitterActorPlayback["draw"]> };
+type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance" | "place" | "draw" | "hide"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
+  start: Mock<EmitterActorPlayback["start"]>; advance: Mock<EmitterActorPlayback["advance"]>; place: Mock<EmitterActorPlayback["place"]>; draw: Mock<EmitterActorPlayback["draw"]>;
+  hide: Mock<EmitterActorPlayback["hide"]> };
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); vi.restoreAllMocks(); });
 function fixture() {
@@ -29,7 +30,8 @@ function fixture() {
     root.setEnabled(false);
     let playing = false;
     return {
-      root, components: [], get playing() { return playing; }, place: vi.fn<EmitterActorPlayback["place"]>(), moveTo: () => undefined, draw: vi.fn<EmitterActorPlayback["draw"]>(),
+      root, components: [], get playing() { return playing; }, place: vi.fn<EmitterActorPlayback["place"]>(), moveTo: () => undefined,
+      draw: vi.fn<EmitterActorPlayback["draw"]>(() => root.setEnabled(playing)), hide: vi.fn<EmitterActorPlayback["hide"]>(() => root.setEnabled(false)),
       start: vi.fn<EmitterActorPlayback["start"]>(() => { playing = true; }), stop: vi.fn(() => { playing = false; }), advance: vi.fn<EmitterActorPlayback["advance"]>(), compileMaterials: async () => undefined, setPins: vi.fn<EmitterActorPlayback["setPins"]>(),
       liveParticles: () => playing ? 3 : 0, bounds: () => null,
       applyNative: () => { throw new Error("the component preview applies no emitter native"); },
@@ -67,12 +69,24 @@ describe("simulated source-component presentation", () => {
     expect(handle.place).toHaveBeenLastCalledWith({ location: { x: 500, y: 400, z: 300 }, rotation: { pitch: 0, yaw: 0, roll: 0 } });
     expect(handle.advance.mock.invocationCallOrder[0]).toBeLessThan(handle.place.mock.invocationCallOrder.at(-1)!);
     expect(handle.place.mock.invocationCallOrder.at(-1)).toBeLessThan(handle.draw.mock.invocationCallOrder[0]!);
-    f.anchorRoot.position.set(7, 3, 4); f.preview.update();
-    expect(handle.place).toHaveBeenCalledTimes(2); expect(handle.draw).toHaveBeenCalledTimes(2);
-    handle.stop(); f.preview.update(); expect(handle.start).toHaveBeenCalledTimes(2); expect(f.preview.snapshot().replays).toBe(1);
+    f.anchorRoot.position.set(7, 3, 4); f.drawOwner(); f.preview.update();
+    expect(handle.place).toHaveBeenCalledTimes(3); expect(handle.draw).toHaveBeenCalledTimes(2);
+    handle.stop(); f.drawOwner(); f.preview.update(); expect(handle.start).toHaveBeenCalledTimes(2); expect(f.preview.snapshot().replays).toBe(1);
     f.kill(); f.preview.update(); expect(handle.root.isEnabled()).toBe(false); expect(f.preview.snapshot().status).toBe("hidden");
-    f.revive(); f.preview.update(); expect(handle.root.isEnabled()).toBe(true); expect(f.preview.snapshot().status).toBe("ready");
+    f.revive(); f.drawOwner(); f.preview.update(); expect(handle.root.isEnabled()).toBe(true); expect(f.preview.snapshot().status).toBe("ready");
     expect(f.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps updating but does not draw while the fighter went undrawn, and draws again at the placement of its next drawn frame (q3.json claim RW25-3: no FDynamicActor::Render 0x1065aaa0 of a hidden pawn, so no draw of its attached effect)", async () => {
+    const f = fixture(); await f.preview.select("Effect.Component"); const handle = await f.handle();
+    f.drawOwner(); f.preview.update(); expect(handle.root.isEnabled()).toBe(true);
+    f.anchorRoot.position.set(9, 3, 4); f.preview.update(); f.preview.update();
+    expect(handle.advance).toHaveBeenCalledTimes(3); expect(handle.draw).toHaveBeenCalledTimes(1); expect(handle.hide).toHaveBeenCalledTimes(2);
+    expect(handle.root.isEnabled()).toBe(false); expect(f.preview.snapshot().status).toBe("ready");
+    f.drawOwner(); f.preview.update();
+    expect(handle.place).toHaveBeenLastCalledWith({ location: { x: 900, y: 400, z: 300 }, rotation: { pitch: 0, yaw: 0, roll: 0 } });
+    expect(handle.place.mock.invocationCallOrder.at(-1)).toBeLessThan(handle.draw.mock.invocationCallOrder.at(-1)!);
+    expect(handle.draw).toHaveBeenCalledTimes(2); expect(handle.root.isEnabled()).toBe(true);
   });
 
   it("cleans up an invalidated anchor without disposing the original rig", async () => {

@@ -9,7 +9,8 @@ import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEf
 import type { LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
 import { createFixedStepAccumulator } from "../../src/shared/fixedStep";
 import { syntheticSpriteActorWithCapturedRotation } from "./support/capturedActorPoseReplay";
-import { readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25RotatingTrailers, rw25Rotator, type Rw25RotatingTrailer, type Rw25Triple } from "./support/emitterFollowupsRw25Fixture";
+import { readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25RotatingTrailers, type Rw25RotatingTrailer } from "./support/emitterFollowupsRw25Fixture";
+import { capturedRotator, type CapturedTriple } from "./support/reaDeliveryFixture";
 
 const answer = readEmitterFollowupsRw25Answer("q4.json");
 const { el_ice_dagger_pr: relativeTrailer, el_ice_dagger_ca: prePivotTrailer } = readEmitterFollowupsRw25RotatingTrailers().effects;
@@ -20,7 +21,7 @@ function trailerActor(trailer: Rw25RotatingTrailer): EmitterActorSimulation {
   return syntheticSpriteActorWithCapturedRotation({ rotEmitter: true, rotPerSecond: trailer.rotPerSecond, speedRate: 1 });
 }
 
-function rotationTriple(pose: EmitterActorLivePose): Rw25Triple {
+function rotationTriple(pose: EmitterActorLivePose): CapturedTriple {
   return [pose.rotation.pitch, pose.rotation.yaw, pose.rotation.roll];
 }
 
@@ -29,14 +30,14 @@ function trailerPlacement(useCharacterRotation: boolean): LocateEffectPlacement 
     offset: { x: 0, y: 0, z: 0 }, relativeToCylinder: true, useCharacterRotation, sizeScale: false, onMultiTarget: false, unappliedFields: [] };
 }
 
-function drawnRotationsThroughTheDispatchActor(trailer: Rw25RotatingTrailer, useCharacterRotation: boolean, spawnYawUnits: number): Rw25Triple[] {
+function drawnRotationsThroughTheDispatchActor(trailer: Rw25RotatingTrailer, useCharacterRotation: boolean, spawnYawUnits: number): CapturedTriple[] {
   let caster: LocateEffectPawn = { entityId: "caster", location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 0, yawUnits: spawnYawUnits, skeletalOwner: unboundOwner };
   const read = locateEffectActorSpawn(trailerPlacement(useCharacterRotation), { caster, targetId: null, target: null, castingLifeSeconds: null, elapsedSeconds: 0,
     pawnNow: () => caster });
   if (read.status !== "spawn") throw new Error(`expected a spawn, got ${read.reason}`);
   expect([...read.spawn.gaps].sort()).toEqual([...useCharacterRotation ? [locateEffectTrailSelfRotationUnreadGap] : [], locateEffectCastingEffectScaleUnresolvedGap,
     locateEffectPawnPitchRollUnheldGap].sort());
-  const simulation = trailerActor(trailer), livePose = createEmitterActorLivePose(), drawnRotations: Rw25Triple[] = [];
+  const simulation = trailerActor(trailer), livePose = createEmitterActorLivePose(), drawnRotations: CapturedTriple[] = [];
   const playback = { root: { metadata: null }, components: [], playing: true, start: () => undefined, liveParticles: () => 0,
     place: livePose.place, moveTo: livePose.moveTo, advance: (seconds: number) => { simulation.step(seconds, livePose); },
     draw: () => { drawnRotations.push(rotationTriple(livePose)); } };
@@ -64,7 +65,7 @@ describe("a bRotEmitter LocateEffect trailer against RW-25 rotating-trailers.jso
   it("resets the relative trailer to the owner rotation each tick before adding trunc(RotPerSecond * f32(dt)) of that tick, so its roll never adds up", () => {
     const actor = trailerActor(relativeTrailer), livePose = createEmitterActorLivePose();
     const rotationsAfterTheTick = relativeTrailer.ticks.map(([, dt, ownerRotation]) => {
-      livePose.place({ location: { x: 0, y: 0, z: 0 }, rotation: rw25Rotator(ownerRotation) });
+      livePose.place({ location: { x: 0, y: 0, z: 0 }, rotation: capturedRotator(ownerRotation) });
       actor.step(dt, livePose);
       return rotationTriple(livePose);
     });
@@ -77,7 +78,7 @@ describe("a bRotEmitter LocateEffect trailer against RW-25 rotating-trailers.jso
 
   it("keeps the pre-pivot trailer's yaw adding up from the captured start, because nothing resets it", () => {
     const actor = trailerActor(prePivotTrailer), livePose = createEmitterActorLivePose();
-    livePose.place({ location: { x: 0, y: 0, z: 0 }, rotation: rw25Rotator(prePivotTrailer.ticks[0]![3]) });
+    livePose.place({ location: { x: 0, y: 0, z: 0 }, rotation: capturedRotator(prePivotTrailer.ticks[0]![3]) });
     const rotationsAfterTheTick = prePivotTrailer.ticks.map(([, dt]) => { actor.step(dt, livePose); return rotationTriple(livePose); });
     expect(rotationsAfterTheTick).toEqual(prePivotTrailer.ticks.map(tick => tick[4]));
     expect(prePivotTrailer.ticks.slice(1).map(tick => tick[3])).toEqual(prePivotTrailer.ticks.slice(0, -1).map(tick => tick[4]));
@@ -102,7 +103,7 @@ describe("a bRotEmitter LocateEffect trailer against RW-25 rotating-trailers.jso
     const accumulator = createFixedStepAccumulator({ stepSeconds, maximumStepsPerFrame: PARTICLE_CONSTANTS.maximumStepsPerFrame.runtimeDefault });
     const actor = trailerActor(relativeTrailer), livePose = createEmitterActorLivePose();
     const fixedStepRolls = relativeTrailer.ticks.map(([, dt, ownerRotation]) => {
-      livePose.place({ location: { x: 0, y: 0, z: 0 }, rotation: rw25Rotator(ownerRotation) });
+      livePose.place({ location: { x: 0, y: 0, z: 0 }, rotation: capturedRotator(ownerRotation) });
       for (let steps = accumulator.advance(dt); steps > 0; steps -= 1) actor.step(stepSeconds, livePose);
       return livePose.rotation.roll;
     });

@@ -202,6 +202,10 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
     pose = placement.pose;
     playback?.place(pose.actor);
   };
+  const drawUnlessTheBoneOwnerWentUndrawn = (loaded: EmitterActorPlayback) => {
+    if (boneFollower === null) loaded.draw();
+    else boneFollower.drawUnlessTheOwnerWentUndrawn(loaded);
+  };
   const followTrail = () => {
     if (spawn.trail === null || trailOwnerLost) return;
     const ownerPose = spawn.trail.pose();
@@ -230,7 +234,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       loaded.place(pose.actor);
       loaded.start();
       if (spawn.adjustLife !== null) adjustLife = adjustedLife(spawn.adjustLife, loaded);
-      if (elapsedSeconds > 0) { loaded.advance(elapsedSeconds); loaded.draw(); }
+      if (elapsedSeconds > 0) { loaded.advance(elapsedSeconds); drawUnlessTheBoneOwnerWentUndrawn(loaded); }
       sampleLiveParticles();
     },
     awaitPlayback(pending) {
@@ -253,7 +257,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       if (playback === null) { followAttachment(); return; }
       playback.advance(frameSeconds);
       followAttachment();
-      playback.draw();
+      drawUnlessTheBoneOwnerWentUndrawn(playback);
       sampleLiveParticles();
       if (!playback.playing) destroy("auto-destroy");
     },

@@ -1,31 +1,29 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { expect } from "vitest";
-import type { Rotator } from "../../../src/effects/particles/sim/emitterRecords";
 import type { OwnerPose } from "../../../src/effects/particles/sim/particleState";
-import type { Vector3 } from "../../../src/shared/math/vector3";
+import { capturedRotator, capturedVector, pinnedReaDeliveryFixtureText, type CapturedTriple } from "./reaDeliveryFixture";
 
 const emitterCoordsRw22ManifestSha256 = "b9e081ae0e73c2f65094c8cd70f704c20300eec90cea7ee4f14ffb326fa16e52";
 
-export type Rw22Triple = readonly [number, number, number];
+function pinnedEmitterCoordsRw22FixtureText(fileName: string): string {
+  return pinnedReaDeliveryFixtureText("emitter-coords-rw22", emitterCoordsRw22ManifestSha256, fileName);
+}
 
 export interface Rw22Pose {
-  readonly location: Rw22Triple;
-  readonly rotation: Rw22Triple;
-  readonly velocity?: Rw22Triple;
+  readonly location: CapturedTriple;
+  readonly rotation: CapturedTriple;
+  readonly velocity?: CapturedTriple;
 }
 
 export interface Rw22EmitterSetup {
   readonly emitter: string;
   readonly coordinateSystem: number;
   readonly useRotationFrom: number;
-  readonly acceleration: Rw22Triple;
+  readonly acceleration: CapturedTriple;
   readonly independentSprayAccel: number;
-  readonly startLocationOffset: Rw22Triple;
+  readonly startLocationOffset: CapturedTriple;
   readonly startLocationRange: readonly number[];
   readonly startLocationShape: number;
   readonly startVelocityRange: readonly number[];
-  readonly globalOffset478: Rw22Triple;
+  readonly globalOffset478: CapturedTriple;
   readonly warmup418: readonly [number, number];
 }
 
@@ -33,21 +31,21 @@ export interface Rw22SetupRow {
   readonly label: string;
   readonly setup: string;
   readonly cls: string;
-  readonly relativeLocation1fc: Rw22Triple;
-  readonly relativeRotation208: Rw22Triple;
+  readonly relativeLocation1fc: CapturedTriple;
+  readonly relativeRotation208: CapturedTriple;
   readonly speedRate3f0: number;
   readonly rotEmitter3f4: number;
-  readonly rotPerSecond3f8: Rw22Triple;
+  readonly rotPerSecond3f8: CapturedTriple;
   readonly emitters: readonly Rw22EmitterSetup[];
 }
 
 export interface Rw22SpawnedParticle {
-  readonly location: Rw22Triple;
-  readonly old: Rw22Triple;
-  readonly velocity: Rw22Triple;
-  readonly start: Rw22Triple;
-  readonly revolutionCenter: Rw22Triple;
-  readonly storedRotation: Rw22Triple;
+  readonly location: CapturedTriple;
+  readonly old: CapturedTriple;
+  readonly velocity: CapturedTriple;
+  readonly start: CapturedTriple;
+  readonly revolutionCenter: CapturedTriple;
+  readonly storedRotation: CapturedTriple;
   readonly time: number;
 }
 
@@ -72,7 +70,7 @@ export interface Rw22ForcedRow {
   readonly label: string;
   readonly forced: string;
   readonly systems: readonly number[];
-  readonly velocity: Rw22Triple;
+  readonly velocity: CapturedTriple;
 }
 
 export interface Rw22ReplayRow {
@@ -80,25 +78,25 @@ export interface Rw22ReplayRow {
   readonly dt: number;
   readonly actorAtUpdate: Rw22Pose;
   readonly actorAtDraw: Rw22Pose | null;
-  readonly births: readonly { readonly order: string; readonly particle: number; readonly ageAtEndOfUpdate: number; readonly stored: Rw22Triple }[];
-  readonly particles: readonly (readonly [string, number, number, Rw22Triple, Rw22Triple | null])[];
+  readonly births: readonly { readonly order: string; readonly particle: number; readonly ageAtEndOfUpdate: number; readonly stored: CapturedTriple }[];
+  readonly particles: readonly (readonly [string, number, number, CapturedTriple, CapturedTriple | null])[];
 }
 
 export interface Rw22Replay {
   readonly effect: string;
   readonly scene: string;
-  readonly emitters: readonly { readonly emitter: string; readonly cls: "MeshEmitter" | "SpriteEmitter"; readonly coordinateSystem: number; readonly startLocationOffset: Rw22Triple }[];
+  readonly emitters: readonly { readonly emitter: string; readonly cls: "MeshEmitter" | "SpriteEmitter"; readonly coordinateSystem: number; readonly startLocationOffset: CapturedTriple }[];
   readonly rows: readonly Rw22ReplayRow[];
 }
 
 export interface Rw22DrawnParticle {
   readonly index: number;
-  readonly location: Rw22Triple;
-  readonly size: Rw22Triple;
-  readonly spinStart: Rw22Triple;
-  readonly spinRate: Rw22Triple;
+  readonly location: CapturedTriple;
+  readonly size: CapturedTriple;
+  readonly spinStart: CapturedTriple;
+  readonly spinRate: CapturedTriple;
   readonly time: number;
-  readonly storedRotation: Rw22Triple;
+  readonly storedRotation: CapturedTriple;
 }
 
 export interface Rw22DrawRow {
@@ -156,19 +154,6 @@ export interface Rw22Checks {
   readonly note: string;
 }
 
-function emitterCoordsRw22FixtureBytes(fileName: string): Buffer {
-  return readFileSync(new URL(`../../fixtures/emitter-coords-rw22/${fileName}`, import.meta.url));
-}
-
-export function pinnedEmitterCoordsRw22FixtureText(fileName: string): string {
-  const manifestBytes = emitterCoordsRw22FixtureBytes("manifest.json");
-  expect(createHash("sha256").update(manifestBytes).digest("hex")).toBe(emitterCoordsRw22ManifestSha256);
-  const bytes = emitterCoordsRw22FixtureBytes(fileName);
-  const pinned = (JSON.parse(manifestBytes.toString("utf8")) as { files: Record<string, string> }).files[fileName];
-  expect(createHash("sha256").update(bytes).digest("hex")).toBe(pinned);
-  return bytes.toString("utf8");
-}
-
 export function readEmitterCoordsRw22LiveRows(): Rw22LiveRows {
   const rows = pinnedEmitterCoordsRw22FixtureText("live-rows.jsonl").trim().split("\n").map(line => JSON.parse(line) as Record<string, unknown>);
   const forced = rows.filter(row => "forced" in row) as unknown as Rw22ForcedRow[];
@@ -210,16 +195,8 @@ export function readEmitterCoordsRw22Checks(): Rw22Checks {
   return JSON.parse(pinnedEmitterCoordsRw22FixtureText("checks.json")) as Rw22Checks;
 }
 
-export function rw22Vector([x, y, z]: Rw22Triple): Vector3 {
-  return { x, y, z };
-}
-
-export function rw22Rotator([pitch, yaw, roll]: Rw22Triple): Rotator {
-  return { pitch, yaw, roll };
-}
-
-export function rw22OwnerPose(pose: Rw22Pose, velocity: Rw22Triple = pose.velocity ?? [0, 0, 0]): OwnerPose {
-  return { location: rw22Vector(pose.location), rotation: rw22Rotator(pose.rotation), velocity: rw22Vector(velocity) };
+export function rw22OwnerPose(pose: Rw22Pose, velocity: CapturedTriple = pose.velocity ?? [0, 0, 0]): OwnerPose {
+  return { location: capturedVector(pose.location), rotation: capturedRotator(pose.rotation), velocity: capturedVector(velocity) };
 }
 
 export function isRw22SpawnEntry(entry: Rw22TickRow["spawns"][number]): entry is Rw22SpawnEntry {

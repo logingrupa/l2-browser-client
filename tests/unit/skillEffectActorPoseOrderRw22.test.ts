@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { skillEffectAttachPlacementPreviousFrameDrawGap } from "../../src/effects/locateEffectGapNames";
-import { readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, type Rw22Replay, type Rw22SetupRow,
-  type Rw22Triple } from "./support/emitterCoordsRw22Fixture";
+import { readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, type Rw22Replay, type Rw22SetupRow } from "./support/emitterCoordsRw22Fixture";
 import { runAttachedActorAlongCapturedTicks, type AttachedActorRun } from "./support/attachedEffectActorRun";
 import { boneNodeFloat32GapUnits, largestLocationGap, posesAtUpdateStepThenPlace, rotationOfSetup, syntheticSpriteActorWithCapturedRotation } from "./support/capturedActorPoseReplay";
+import type { CapturedTriple } from "./support/reaDeliveryFixture";
 
 const attachedReplays = ["replay-empower-on-pet-moves.json", "replay-empower-on-pet-runs.json", "replay-empower-on-pet-leaves-view.json",
   "replay-stun-attack-on-hand-caster-moves.json"] as const;
@@ -12,7 +12,7 @@ const timingChecks = readEmitterCoordsRw22Checks().timing;
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); });
 
-function runAttachedActorAlongReplay(replay: Rw22Replay, undrawnBoneLocation: (lastDrawn: Rw22Triple) => Rw22Triple): AttachedActorRun {
+function runAttachedActorAlongReplay(replay: Rw22Replay, undrawnBoneLocation: (lastDrawn: CapturedTriple) => CapturedTriple): AttachedActorRun {
   const run = runAttachedActorAlongCapturedTicks(replay.effect, replay.rows, undrawnBoneLocation);
   releases.push(run.release);
   return run;

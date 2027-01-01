@@ -20,7 +20,7 @@ export function recordingEmitterActorPlayback(scene: Scene, liveParticlesPerAdva
     moveTo: (location: SourcePosition) => { actorLocation = { ...location }; playbackCalls.push(`moveTo ${location.x} ${location.y} ${location.z}`); },
     start: () => undefined, stop: () => undefined,
     advance: () => { advances += 1; playbackCalls.push("advance"); if (actorLocation !== null) locationsAtAdvance.push(actorLocation); },
-    draw: () => { playbackCalls.push("draw"); }, setPins: () => undefined,
+    draw: () => { playbackCalls.push("draw"); }, hide: () => { playbackCalls.push("hide"); }, setPins: () => undefined,
     applyNative: () => ({ changedEmitters: [] }), liveParticles: () => liveParticlesPerAdvance[advances] ?? 0, bounds: () => null,
     inspect: () => { throw new Error("the recording playback keeps no inspection"); }, dispose: () => { frames.worldFrame.dispose(); } };
   return { worldMesh, actorMesh, placedPoses, playbackCalls, locationsAtAdvance, playback: playback as unknown as EmitterActorPlayback };

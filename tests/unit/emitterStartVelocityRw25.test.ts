@@ -7,10 +7,11 @@ import { rotateByAxes } from "../../src/effects/particles/sim/particleRotation";
 import { readSlotVector, type EmitterStepContext, type OwnerPose } from "../../src/effects/particles/sim/particleState";
 import { rotatorAxes } from "../../src/shared/math/rotator";
 import { float32SafeNormal, float32Vector, type Vector3 } from "../../src/shared/math/vector3";
+import { committedMovementRules } from "../../src/runtime/committedMovementRules";
 import { readSyntheticParticleFixture, STATIONARY_OWNER } from "./support/particleFixtures";
 
 const stepSeconds = PARTICLE_CONSTANTS.simulationStepSeconds.runtimeDefault;
-const safeNormalSquareSumMinimum = PARTICLE_CONSTANTS.spriteOrientation.runtimeDefault.retainedSquaredLengthLimit;
+const safeNormalSquareSumMinimum = PARTICLE_CONSTANTS.spriteOrientation.runtimeDefault.coreSquaredLengthCutoff;
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const zeroRange = { Min: 0, Max: 0 };
 const zeroRangeVector = { X: zeroRange, Y: zeroRange, Z: zeroRange };
@@ -59,6 +60,14 @@ describe("start velocity of SpawnParticle after RW-25 q1 b0a84bc8 RW25-1 (rule t
     for (const { velocity } of bornVelocities(directedAlongY(3e-5))) expect(signlessZero(velocity)).toEqual({ x: 0, y: 0, z: 0 });
     const signAlongY = coordinateSystem === COORDINATE_SYSTEM.relative ? 1 : -1;
     for (const { velocity } of bornVelocities(directedAlongY(2e-4))) expect(signlessZero(velocity)).toEqual({ x: 0, y: 50 * signAlongY, z: 0 });
+  });
+
+  it("takes that cutoff from the fx.sprite-orientation Core.dll squared length cutoff, which equals the movement.safeNormalSquareSumMinimum row of the same Core.dll FVector::SafeNormal", () => {
+    const movementRow = committedMovementRules.rows.find(candidate => candidate.id === "movement.safeNormalSquareSumMinimum")!;
+    expect(movementRow.interludeEvidence).toBe("Core.dll 9462f87a FVector::SafeNormal 0x1014E094-0x1014E09F");
+    expect(safeNormalSquareSumMinimum).toBe(committedMovementRules.pawn.safeNormalSquareSumMinimum);
+    expect(PARTICLE_CONSTANTS.spriteOrientation.interludeEvidence).toContain("Engine.dll 4dd2f63c");
+    expect(PARTICLE_CONSTANTS.velocityDirection.provenance).toContain("fx.sprite-orientation coreSquaredLengthCutoff, equal to movement.safeNormalSquareSumMinimum");
   });
 
   it("adds age * Acceleration to the drawn velocity before the direction multiplies it", () => {

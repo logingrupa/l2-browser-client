@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { updateParticles } from "../../src/effects/particles/sim/particleUpdate";
 import { readSlotVector, writeSlotVector, type EmitterStepContext } from "../../src/effects/particles/sim/particleState";
 import {
-  isRw22SpawnEntry, readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, rw22OwnerPose, rw22Rotator, rw22Vector, type Rw22SpawnEntry,
+  isRw22SpawnEntry, readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, rw22OwnerPose,
+  type Rw22SpawnEntry,
 } from "./support/emitterCoordsRw22Fixture";
 import { float32Step, placeReplayParticles, replayEmitterSimulation } from "./support/emitterCoordsRw22Emitters";
+import { capturedRotator, capturedVector } from "./support/reaDeliveryFixture";
 
 const movingOwnerReplays = ["replay-ice-bolt-cast-caster-moves.json", "replay-ice-bolt-shot-target-moves.json", "replay-ice-bolt-shot-target-runs.json"] as const;
 const liveRows = readEmitterCoordsRw22LiveRows();
@@ -26,8 +28,8 @@ describe("living particle step against the moving-owner replays (RW-22 q1 3c1a05
       const births = liveBirthsOf(label, replayEmitter.emitter);
       for (const birth of replay.rows.flatMap(row => row.births.filter(entry => entry.order === replayEmitter.emitter).map(entry => ({ tick: row.tick, particle: entry.particle })))) {
         const live = births[birth.particle - 1]!.particle;
-        const emitter = replayEmitterSimulation({ cls: replayEmitter.cls, coordinateSystem: replayEmitter.coordinateSystem, acceleration: rw22Vector(setup.acceleration), maxParticles: 1 });
-        placeReplayParticles(emitter, [{ location: rw22Vector(live.location), velocity: rw22Vector(live.velocity), time: live.time, storedRotation: rw22Rotator(live.storedRotation) }]);
+        const emitter = replayEmitterSimulation({ cls: replayEmitter.cls, coordinateSystem: replayEmitter.coordinateSystem, acceleration: capturedVector(setup.acceleration), maxParticles: 1 });
+        placeReplayParticles(emitter, [{ location: capturedVector(live.location), velocity: capturedVector(live.velocity), time: live.time, storedRotation: capturedRotator(live.storedRotation) }]);
         const birthRow = replay.rows.find(row => row.tick === birth.tick)!;
         let previousOwner = birthRow.actorAtUpdate.location;
         let previousStored = birthRow.births.find(entry => entry.order === replayEmitter.emitter && entry.particle === birth.particle)!.stored;
@@ -36,9 +38,9 @@ describe("living particle step against the moving-owner replays (RW-22 q1 3c1a05
           if (captured === undefined) break;
           const context: EmitterStepContext = { owner: rw22OwnerPose(row.actorAtUpdate), globalOffset: { x: 0, y: 0, z: 0 }, actorAutoReset: false, actorAutoDestroy: false,
             siblings: [emitter.runtime] };
-          writeSlotVector(emitter.columns.location, 0, rw22Vector(previousStored));
+          writeSlotVector(emitter.columns.location, 0, capturedVector(previousStored));
           updateParticles(emitter.runtime, row.dt, context);
-          const ours = readSlotVector(emitter.columns.location, 0), native = rw22Vector(captured[3]), velocity = readSlotVector(emitter.columns.velocity, 0);
+          const ours = readSlotVector(emitter.columns.location, 0), native = capturedVector(captured[3]), velocity = readSlotVector(emitter.columns.velocity, 0);
           worstRatio = Math.max(worstRatio, ...(["x", "y", "z"] as const).map(axis =>
             Math.abs(ours[axis] - native[axis]) / (float32Step(native[axis]) + float32Step(velocity[axis] * row.dt) / 2)));
           previousStored = captured[3];

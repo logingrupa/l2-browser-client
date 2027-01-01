@@ -3,10 +3,11 @@ import { COORDINATE_SYSTEM, PARTICLE_CONSTANTS, VELOCITY_DIRECTION } from "../..
 import { placeSpawnedParticle, velocityAlongDirection, type SpawnPlacement } from "../../src/effects/particles/sim/particleSpawn";
 import type { Vector3 } from "../../src/shared/math/vector3";
 import {
-  readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25Births, readEmitterFollowupsRw25ComparedBirths, readEmitterFollowupsRw25ShippedSpray, rw25OwnerPose, rw25Vector,
-  type Rw25Birth, type Rw25Triple,
+  readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25Births, readEmitterFollowupsRw25ComparedBirths, readEmitterFollowupsRw25ShippedSpray, rw25OwnerPose,
+  type Rw25Birth,
 } from "./support/emitterFollowupsRw25Fixture";
 import { readEmitterCoordsRw22Answer } from "./support/emitterCoordsRw22Fixture";
+import { capturedVector, type CapturedTriple } from "./support/reaDeliveryFixture";
 
 const births = readEmitterFollowupsRw25Births();
 const spawnAnswer = readEmitterFollowupsRw25Answer("q1.json");
@@ -28,23 +29,23 @@ interface ReplayedBirth {
 function replayBirth(birth: Rw25Birth): ReplayedBirth {
   let ageAcceleration = zeroVector;
   const placement = placeSpawnedParticle({
-    coordinateSystem: birth.coordinateSystem, localLocation: rw25Vector(birth.locationBeforeSwitch), revolutionCenterOffset: zeroVector, globalOffset: zeroVector,
-    acceleration: rw25Vector(birth.emitterAcceleration), independentSprayAccel: birth.independentSprayAccel !== 0, owner: rw25OwnerPose(birth), ageSeconds: birth.age,
+    coordinateSystem: birth.coordinateSystem, localLocation: capturedVector(birth.locationBeforeSwitch), revolutionCenterOffset: zeroVector, globalOffset: zeroVector,
+    acceleration: capturedVector(birth.emitterAcceleration), independentSprayAccel: birth.independentSprayAccel !== 0, owner: rw25OwnerPose(birth), ageSeconds: birth.age,
   }, (handedAgeAcceleration, directionUnit) => {
     ageAcceleration = handedAgeAcceleration;
-    return velocityAlongDirection(birth.velocityDirectionFrom, rw25Vector(birth.velocityBeforeDirection), directionUnit, radialSpeedUncaptured);
+    return velocityAlongDirection(birth.velocityDirectionFrom, capturedVector(birth.velocityBeforeDirection), directionUnit, radialSpeedUncaptured);
   });
   return { birth, placement, ageAcceleration };
 }
 
 const replayedBirths = births.map(replayBirth);
 
-const float32Triple = (vector: Vector3): Rw25Triple => [Math.fround(vector.x), Math.fround(vector.y), Math.fround(vector.z)];
-const largestGap = (actual: Vector3, expected: Rw25Triple) =>
+const float32Triple = (vector: Vector3): CapturedTriple => [Math.fround(vector.x), Math.fround(vector.y), Math.fround(vector.z)];
+const largestGap = (actual: Vector3, expected: CapturedTriple) =>
   Math.max(Math.abs(Math.fround(actual.x) - expected[0]), Math.abs(Math.fround(actual.y) - expected[1]), Math.abs(Math.fround(actual.z) - expected[2]));
-const sameTriple = (actual: Vector3, expected: Rw25Triple) => float32Triple(actual).every((component, axis) => Object.is(component + 0, expected[axis]! + 0));
+const sameTriple = (actual: Vector3, expected: CapturedTriple) => float32Triple(actual).every((component, axis) => Object.is(component + 0, expected[axis]! + 0));
 const keptAcceleration = ({ birth, placement }: ReplayedBirth) =>
-  birth.coordinateSystem === COORDINATE_SYSTEM.spray ? placement.sprayAcceleration : rw25Vector(birth.emitterAcceleration);
+  birth.coordinateSystem === COORDINATE_SYSTEM.spray ? placement.sprayAcceleration : capturedVector(birth.emitterAcceleration);
 const countBy = (values: readonly (number | string)[]) => values.reduce<Record<string, number>>((counts, value) => ({ ...counts, [value]: (counts[value] ?? 0) + 1 }), {});
 
 describe("SpawnParticle against all 659 births of the RW-25 capture (births.jsonl 467303b9, q1 b0a84bc8 RW25-1, q2 fdcb6cf5 RW25-2, q5 0b10fea2 RW25-5)", () => {
@@ -66,9 +67,9 @@ describe("SpawnParticle against all 659 births of the RW-25 capture (births.json
     expect(countBy(directedBirths.map(({ birth }) => birth.coordinateSystem))).toEqual({ 0: 24, 1: 131, 4: 167 });
     for (const { birth } of directedBirths) {
       const flipped = placeSpawnedParticle({
-        coordinateSystem: birth.coordinateSystem, localLocation: rw25Vector(birth.locationBeforeSwitch), revolutionCenterOffset: zeroVector, globalOffset: zeroVector,
-        acceleration: rw25Vector(birth.emitterAcceleration), independentSprayAccel: birth.independentSprayAccel !== 0, owner: rw25OwnerPose(birth), ageSeconds: birth.age,
-      }, (_ageAcceleration, directionUnit) => velocityAlongDirection(birth.velocityDirectionFrom, rw25Vector(birth.velocityBeforeDirection),
+        coordinateSystem: birth.coordinateSystem, localLocation: capturedVector(birth.locationBeforeSwitch), revolutionCenterOffset: zeroVector, globalOffset: zeroVector,
+        acceleration: capturedVector(birth.emitterAcceleration), independentSprayAccel: birth.independentSprayAccel !== 0, owner: rw25OwnerPose(birth), ageSeconds: birth.age,
+      }, (_ageAcceleration, directionUnit) => velocityAlongDirection(birth.velocityDirectionFrom, capturedVector(birth.velocityBeforeDirection),
         { x: -directionUnit.x, y: -directionUnit.y, z: -directionUnit.z }, radialSpeedUncaptured));
       expect(sameTriple(flipped.velocity, birth.velocity)).toBe(birth.velocity.every(component => component === 0));
     }
@@ -90,7 +91,7 @@ describe("SpawnParticle against all 659 births of the RW-25 capture (births.json
       && (birth.emitterAcceleration[0] !== 0 || birth.emitterAcceleration[1] !== 0) && birth.actor.rotation[1] % 16384 !== 0);
     const flagged = sprayWithSidewaysAcceleration.filter(({ birth }) => birth.independentSprayAccel !== 0);
     expect(flagged).toHaveLength(19);
-    for (const replayed of flagged) expect(replayed.placement.sprayAcceleration).toEqual(rw25Vector(replayed.birth.emitterAcceleration));
+    for (const replayed of flagged) expect(replayed.placement.sprayAcceleration).toEqual(capturedVector(replayed.birth.emitterAcceleration));
     const turned = sprayWithSidewaysAcceleration.filter(({ birth }) => birth.independentSprayAccel === 0);
     expect(turned.length).toBeGreaterThan(19);
     for (const replayed of turned) expect(largestGap(replayed.placement.sprayAcceleration, replayed.birth.emitterAcceleration)).toBeGreaterThan(1);
@@ -116,9 +117,9 @@ describe("RW-25 answers and the shipped Spray census behind fx.velocity-directio
   it("keeps the acceleration of all 130 shipped sideways Spray emitters turned by the birth yaw, as the q5 ghost drain smoke (-50, 0, 0) at yaw 8192 gave [-35.36, -35.36, 0], and the 15 flagged vertical ones unturned", () => {
     const shippedSpray = readEmitterFollowupsRw25ShippedSpray();
     const yawedPose = { location: zeroVector, rotation: { pitch: 0, yaw: 8192, roll: 0 }, velocity: zeroVector };
-    const keptShippedAcceleration = (acceleration: Rw25Triple, independentSprayAccel: boolean) => placeSpawnedParticle({
+    const keptShippedAcceleration = (acceleration: CapturedTriple, independentSprayAccel: boolean) => placeSpawnedParticle({
       coordinateSystem: COORDINATE_SYSTEM.spray, localLocation: zeroVector, revolutionCenterOffset: zeroVector, globalOffset: zeroVector,
-      acceleration: rw25Vector(acceleration), independentSprayAccel, owner: yawedPose, ageSeconds: 0,
+      acceleration: capturedVector(acceleration), independentSprayAccel, owner: yawedPose, ageSeconds: 0,
     }, () => zeroVector).sprayAcceleration;
     expect(shippedSpray.sprayWithSidewaysAcceleration).toHaveLength(130);
     for (const { object, acceleration, independentSprayAccel } of shippedSpray.sprayWithSidewaysAcceleration) {
@@ -130,7 +131,7 @@ describe("RW-25 answers and the shipped Spray census behind fx.velocity-directio
     expect(float32Triple(keptGhostDrainSmoke).map(component => Math.round(component * 100) / 100)).toEqual([-35.36, -35.36, 0]);
     expect(sprayAccelerationAnswer.claims[0]!.answer).toContain("(-50, 0, 0) at yaw 8192 gave [-35.36, -35.36, 0]");
     expect(shippedSpray.sprayWithIndependentSprayAccel).toHaveLength(15);
-    for (const { acceleration } of shippedSpray.sprayWithIndependentSprayAccel) expect(keptShippedAcceleration(acceleration, true)).toEqual(rw25Vector(acceleration));
+    for (const { acceleration } of shippedSpray.sprayWithIndependentSprayAccel) expect(keptShippedAcceleration(acceleration, true)).toEqual(capturedVector(acceleration));
     expect(sprayAccelerationAnswer.unresolved[0]).toContain("tested with yaw");
   });
 

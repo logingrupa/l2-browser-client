@@ -12,7 +12,7 @@ import {
 
 const spinUnitsPerTurn = PARTICLE_CONSTANTS.spinUnitsPerTurn.runtimeDefault;
 const respawnPassLimit = PARTICLE_CONSTANTS.respawnLoopGuard.runtimeDefault;
-const safeNormalSquareSumMinimum = PARTICLE_CONSTANTS.spriteOrientation.runtimeDefault.retainedSquaredLengthLimit;
+const safeNormalSquareSumMinimum = PARTICLE_CONSTANTS.spriteOrientation.runtimeDefault.coreSquaredLengthCutoff;
 const zeroVector: Vector3 = { x: 0, y: 0, z: 0 };
 const unitVector: Vector3 = { x: 1, y: 1, z: 1 };
 

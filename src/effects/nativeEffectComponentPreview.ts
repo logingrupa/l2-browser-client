@@ -109,8 +109,8 @@ export function createNativeEffectComponentPreview(scene: Scene, bundle: EffectB
       current.advance(scene.getEngine().getDeltaTime() / 1000);
       const placement = boneFollower!.placeWhereTheOwnerDrew();
       if (placement.status === "placed") current.place(placement.pose.actor);
-      current.draw();
-      current.root.setEnabled(visible && current.liveParticles() > 0);
+      if (visible) boneFollower!.drawUnlessTheOwnerWentUndrawn(current);
+      else current.hide();
       if (state !== next) { state = next; publish(); }
     },
     bounds() { return current && state === "ready" ? current.bounds() : null; },

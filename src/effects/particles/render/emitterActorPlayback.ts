@@ -52,6 +52,7 @@ export interface EmitterActorPlayback {
   stop(): void;
   advance(elapsedSeconds: number): void;
   draw(): void;
+  hide(): void;
   compileMaterials(): Promise<void>;
   setPins(pins: EmitterActorPlaybackPins): void;
   applyNative(call: unknown): EmitterNativeOutcome;
@@ -150,6 +151,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
       simulationSteps += steps; simulatedSeconds += steps * scheduler.stepSeconds;
     },
     draw() { if (!disposed) renderEffect(); },
+    hide() { if (!disposed) root.setEnabled(false); },
     async compileMaterials() {
       requirePlayback(!disposed, "the playback is disposed.");
       for (const component of components) await component.compileMaterials();

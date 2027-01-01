@@ -1,12 +1,12 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { expect } from "vitest";
 import type { OwnerPose } from "../../../src/effects/particles/sim/particleState";
-import type { Vector3 } from "../../../src/shared/math/vector3";
+import { capturedRotator, capturedVector, pinnedReaDeliveryFixtureText, type CapturedTriple } from "./reaDeliveryFixture";
 
 const emitterFollowupsRw25ManifestSha256 = "c5ceb0568a5a8a44f37a98ea209ff50d152ca5a244f728d2e9e1180c5e72f8f2";
 
-export type Rw25Triple = readonly [number, number, number];
+function pinnedEmitterFollowupsRw25FixtureText(fileName: string): string {
+  return pinnedReaDeliveryFixtureText("emitter-followups-rw25", emitterFollowupsRw25ManifestSha256, fileName);
+}
 
 export interface Rw25Birth {
   readonly scene: string;
@@ -16,16 +16,16 @@ export interface Rw25Birth {
   readonly coordinateSystem: number;
   readonly velocityDirectionFrom: number;
   readonly independentSprayAccel: number;
-  readonly emitterAcceleration: Rw25Triple;
+  readonly emitterAcceleration: CapturedTriple;
   readonly age: number;
-  readonly actor: { readonly location: Rw25Triple; readonly rotation: Rw25Triple; readonly velocity: Rw25Triple };
-  readonly locationBeforeSwitch: Rw25Triple;
-  readonly locationAtDirection: Rw25Triple;
-  readonly velocityBeforeDirection: Rw25Triple;
-  readonly location: Rw25Triple;
-  readonly velocity: Rw25Triple;
-  readonly acceleration: Rw25Triple;
-  readonly oldLocation: Rw25Triple;
+  readonly actor: { readonly location: CapturedTriple; readonly rotation: CapturedTriple; readonly velocity: CapturedTriple };
+  readonly locationBeforeSwitch: CapturedTriple;
+  readonly locationAtDirection: CapturedTriple;
+  readonly velocityBeforeDirection: CapturedTriple;
+  readonly location: CapturedTriple;
+  readonly velocity: CapturedTriple;
+  readonly acceleration: CapturedTriple;
+  readonly oldLocation: CapturedTriple;
 }
 
 export interface Rw25Answer {
@@ -44,17 +44,17 @@ export interface Rw25ComparedBirths {
 export interface Rw25ShippedSpray {
   readonly spritesBySystemAndDirection: readonly { readonly coordinateSystem: number; readonly useDirectionAs: number; readonly emitters: number }[];
   readonly orientedSpraySprites: readonly { readonly object: string; readonly useDirectionAs: number; readonly fadeIn: boolean }[];
-  readonly sprayWithSidewaysAcceleration: readonly { readonly object: string; readonly acceleration: Rw25Triple; readonly independentSprayAccel: boolean }[];
-  readonly sprayWithIndependentSprayAccel: readonly { readonly object: string; readonly acceleration: Rw25Triple }[];
+  readonly sprayWithSidewaysAcceleration: readonly { readonly object: string; readonly acceleration: CapturedTriple; readonly independentSprayAccel: boolean }[];
+  readonly sprayWithIndependentSprayAccel: readonly { readonly object: string; readonly acceleration: CapturedTriple }[];
 }
 
 export interface Rw25ActorPose {
-  readonly location: Rw25Triple;
-  readonly rotation: Rw25Triple;
+  readonly location: CapturedTriple;
+  readonly rotation: CapturedTriple;
 }
 
-export type Rw25PetReturnParticle = readonly [emitter: string, particleNumber: number, bornWhileHidden: boolean, age: number, storedLocation: Rw25Triple,
-  drawnWorldPosition: Rw25Triple | null];
+export type Rw25PetReturnParticle = readonly [emitter: string, particleNumber: number, bornWhileHidden: boolean, age: number, storedLocation: CapturedTriple,
+  drawnWorldPosition: CapturedTriple | null];
 
 export interface Rw25PetReturnRow {
   readonly tick: number;
@@ -64,7 +64,7 @@ export interface Rw25PetReturnRow {
   readonly actorAtUpdate: Rw25ActorPose;
   readonly actorAtDraw: Rw25ActorPose | null;
   readonly births: readonly { readonly emitter: string; readonly assetName: string; readonly coordinateSystem: number; readonly particle: number;
-    readonly location: Rw25Triple; readonly actor: Rw25ActorPose }[];
+    readonly location: CapturedTriple; readonly actor: Rw25ActorPose }[];
   readonly particles: readonly Rw25PetReturnParticle[];
 }
 
@@ -78,12 +78,12 @@ export interface Rw25PetReturns {
   readonly rows: readonly Rw25PetReturnRow[];
 }
 
-export type Rw25TrailerTick = readonly [tick: number, dt: number, ownerRotation: Rw25Triple, rotationBeforeTheTick: Rw25Triple, rotationAfterTheTick: Rw25Triple,
-  rotationInTheNextDraw: Rw25Triple | null];
+export type Rw25TrailerTick = readonly [tick: number, dt: number, ownerRotation: CapturedTriple, rotationBeforeTheTick: CapturedTriple, rotationAfterTheTick: CapturedTriple,
+  rotationInTheNextDraw: CapturedTriple | null];
 
 export interface Rw25RotatingTrailer {
   readonly trailer: string;
-  readonly rotPerSecond: Rw25Triple;
+  readonly rotPerSecond: CapturedTriple;
   readonly flags64: string;
   readonly columns: readonly string[];
   readonly ticks: readonly Rw25TrailerTick[];
@@ -100,12 +100,12 @@ export interface Rw25OrientedFrameRow {
   readonly emitter: string;
   readonly spinParticles: boolean;
   readonly particle: number;
-  readonly location: Rw25Triple;
-  readonly oldLocation: Rw25Triple;
-  readonly unitDirection: Rw25Triple;
-  readonly quadUpAxis: Rw25Triple;
-  readonly size: Rw25Triple;
-  readonly actor: Rw25Triple;
+  readonly location: CapturedTriple;
+  readonly oldLocation: CapturedTriple;
+  readonly unitDirection: CapturedTriple;
+  readonly quadUpAxis: CapturedTriple;
+  readonly size: CapturedTriple;
+  readonly actor: CapturedTriple;
 }
 
 export interface Rw25OrientedFirstFrames {
@@ -113,19 +113,6 @@ export interface Rw25OrientedFirstFrames {
   readonly quadsWithoutSpinCompared: number;
   readonly largestGapOfTheAxis: number;
   readonly rows: readonly Rw25OrientedFrameRow[];
-}
-
-function emitterFollowupsRw25FixtureBytes(fileName: string): Buffer {
-  return readFileSync(new URL(`../../fixtures/emitter-followups-rw25/${fileName}`, import.meta.url));
-}
-
-function pinnedEmitterFollowupsRw25FixtureText(fileName: string): string {
-  const manifestBytes = emitterFollowupsRw25FixtureBytes("manifest.json");
-  expect(createHash("sha256").update(manifestBytes).digest("hex")).toBe(emitterFollowupsRw25ManifestSha256);
-  const bytes = emitterFollowupsRw25FixtureBytes(fileName);
-  const pinned = (JSON.parse(manifestBytes.toString("utf8")) as { files: Record<string, string> }).files[fileName];
-  expect(createHash("sha256").update(bytes).digest("hex")).toBe(pinned);
-  return bytes.toString("utf8");
 }
 
 export function readEmitterFollowupsRw25Births(): Rw25Birth[] {
@@ -162,14 +149,6 @@ export function readEmitterFollowupsRw25RotatingTrailers(): Rw25RotatingTrailers
   return rotatingTrailers;
 }
 
-export function rw25Vector([x, y, z]: Rw25Triple): Vector3 {
-  return { x, y, z };
-}
-
-export function rw25Rotator([pitch, yaw, roll]: Rw25Triple): { readonly pitch: number; readonly yaw: number; readonly roll: number } {
-  return { pitch, yaw, roll };
-}
-
 export function rw25OwnerPose(birth: Rw25Birth): OwnerPose {
-  return { location: rw25Vector(birth.actor.location), rotation: rw25Rotator(birth.actor.rotation), velocity: rw25Vector(birth.actor.velocity) };
+  return { location: capturedVector(birth.actor.location), rotation: capturedRotator(birth.actor.rotation), velocity: capturedVector(birth.actor.velocity) };
 }

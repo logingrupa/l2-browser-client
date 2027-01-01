@@ -10,9 +10,11 @@ import { rotatorAxes } from "../../src/shared/math/rotator";
 import { dotProduct, normalizeVector, subtractVectors, vectorLength, type Vector3 } from "../../src/shared/math/vector3";
 import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import {
-  readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25OrientedFirstFrames, readEmitterFollowupsRw25ShippedSpray, rw25Vector, type Rw25OrientedFrameRow, type Rw25Triple,
+  readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25OrientedFirstFrames, readEmitterFollowupsRw25ShippedSpray,
+  type Rw25OrientedFrameRow,
 } from "./support/emitterFollowupsRw25Fixture";
 import { placedActorPose, readSyntheticParticleFixture } from "./support/particleFixtures";
+import { capturedVector, type CapturedTriple } from "./support/reaDeliveryFixture";
 
 const orientedFirstFrames = readEmitterFollowupsRw25OrientedFirstFrames();
 const orientedFirstFrameAnswer = readEmitterFollowupsRw25Answer("q6.json");
@@ -21,14 +23,14 @@ const shippedSpray = readEmitterFollowupsRw25ShippedSpray();
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const shippedObjectPackagePrefix = "lineageeffect.";
 const capturedTrailerYaw = 8192;
-const capturedActorPose: EmitterActorPose = { location: rw25Vector(orientedFirstFrames.rows[0]!.actor), rotation: { pitch: 0, yaw: capturedTrailerYaw, roll: 0 } };
+const capturedActorPose: EmitterActorPose = { location: capturedVector(orientedFirstFrames.rows[0]!.actor), rotation: { pitch: 0, yaw: capturedTrailerYaw, roll: 0 } };
 const startLocationOffset: Vector3 = { x: 10, y: 0, z: 0 };
 const startVelocity: Vector3 = { x: 30, y: 0, z: 20 };
 const cameraAtWorldOrigin: Vector3 = { x: 0, y: 0, z: 0 };
 const flatNormal: Vector3 = { x: 0, y: 0, z: 1 };
 const float32MantissaBits = 23;
 
-const largestComponentGap = (actual: Vector3, expected: Rw25Triple) =>
+const largestComponentGap = (actual: Vector3, expected: CapturedTriple) =>
   Math.max(Math.abs(actual.x - expected[0]), Math.abs(actual.y - expected[1]), Math.abs(actual.z - expected[2]));
 const angleBetween = (left: Vector3, right: Vector3) => Math.acos(Math.min(1, dotProduct(normalizeVector(left), normalizeVector(right))));
 const float32SpacingAt = (magnitude: number) => 2 ** (Math.floor(Math.log2(magnitude)) - float32MantissaBits);
@@ -37,7 +39,7 @@ const rowKey = (row: Rw25OrientedFrameRow, tick: number) => `${row.emitter} ${ro
 
 function capturedUpAxis(row: Rw25OrientedFrameRow, directionUsage: number): Vector3 {
   return normalizeVector(orientedSpriteHalfAxes({
-    directionUsage, location: rw25Vector(row.location), oldLocation: rw25Vector(row.oldLocation), size: rw25Vector(row.size),
+    directionUsage, location: capturedVector(row.location), oldLocation: capturedVector(row.oldLocation), size: capturedVector(row.size),
     cameraLocation: cameraAtWorldOrigin, realProjectionNormal: flatNormal, workingProjectionNormal: flatNormal,
   }).up);
 }
@@ -77,7 +79,7 @@ describe("RW-25 q6 oriented sprites on their first drawn frame (q6.json cce23a6b
     expect(orientedFirstFrames.note).toContain(`mb_frintessa_ghost_drain, put in place of el_ice_bolt_ca on a trailer with yaw ${capturedTrailerYaw}`);
     expect(rows).toHaveLength(60);
     expect(orientedFirstFrames.quadsWithoutSpinCompared).toBe(360);
-    const directionGaps = rows.map(row => largestComponentGap(normalizeVector(subtractVectors(rw25Vector(row.location), rw25Vector(row.oldLocation))), row.unitDirection));
+    const directionGaps = rows.map(row => largestComponentGap(normalizeVector(subtractVectors(capturedVector(row.location), capturedVector(row.oldLocation))), row.unitDirection));
     expect(Math.max(...directionGaps)).toBeLessThan(1e-9);
     const unspunRows = rows.filter(row => !row.spinParticles);
     expect(unspunRows).toHaveLength(20);
@@ -89,8 +91,8 @@ describe("RW-25 q6 oriented sprites on their first drawn frame (q6.json cce23a6b
     const locationByParticleTick = new Map(rows.map(row => [rowKey(row, row.tick), row.location]));
     for (const row of rows) {
       if (row.drawOfThisEmitter === 1) {
-        expect(vectorLength(rw25Vector(row.oldLocation))).toBeLessThan(10);
-        expect(angleBetween(rw25Vector(row.unitDirection), rw25Vector(row.actor))).toBeLessThan(1e-3);
+        expect(vectorLength(capturedVector(row.oldLocation))).toBeLessThan(10);
+        expect(angleBetween(capturedVector(row.unitDirection), capturedVector(row.actor))).toBeLessThan(1e-3);
       } else {
         expect(row.oldLocation).toEqual(locationByParticleTick.get(rowKey(row, row.tick - 1)));
       }

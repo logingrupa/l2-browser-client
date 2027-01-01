@@ -9,7 +9,8 @@ import { boneNodeFloat32GapUnits, largestLocationGap, posesAtUpdateStepThenPlace
 import { readEmitterCoordsRw22LiveRows } from "./support/emitterCoordsRw22Fixture";
 import { placeReplayParticles, replayEmitterSimulation } from "./support/emitterCoordsRw22Emitters";
 import { drawnParticleInstances, largestDrawGapRatio } from "./support/emitterDrawnInstances";
-import { readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25PetReturns, rw25Vector, type Rw25PetReturnRow, type Rw25Triple } from "./support/emitterFollowupsRw25Fixture";
+import { readEmitterFollowupsRw25Answer, readEmitterFollowupsRw25PetReturns, type Rw25PetReturnRow } from "./support/emitterFollowupsRw25Fixture";
+import { capturedVector, type CapturedTriple } from "./support/reaDeliveryFixture";
 
 const answer = readEmitterFollowupsRw25Answer("q3.json");
 const petReturns = readEmitterFollowupsRw25PetReturns();
@@ -28,7 +29,7 @@ function tickSeconds(row: Rw25PetReturnRow): number {
   return row.time - (row.tick === 1 ? 0 : rowOfTick(row.tick - 1).time);
 }
 
-function distance(from: Rw25Triple, to: Rw25Triple): number {
+function distance(from: CapturedTriple, to: CapturedTriple): number {
   return Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
 }
 
@@ -63,13 +64,13 @@ describe("a bone-attached effect whose pawn leaves the view and returns, against
     const emitters = new Map(petReturns.emitters.map(row => [row.emitter, replayEmitterSimulation({ cls: row.emitter.startsWith("MeshEmitter") ? "MeshEmitter" : "SpriteEmitter",
       coordinateSystem: row.coordinateSystem, maxParticles: 8 })]));
     let comparedParticles = 0, worstRatio = 0;
-    const returnDraws = new Map<string, Rw25Triple[]>();
+    const returnDraws = new Map<string, CapturedTriple[]>();
     for (const row of rows) {
       if (row.actorAtDraw === null) continue;
       for (const [object, emitter] of emitters) {
         const drawn = row.particles.filter(particle => particle[0] === object);
         if (drawn.length === 0) continue;
-        placeReplayParticles(emitter, drawn.map(particle => ({ location: rw25Vector(particle[4]) })));
+        placeReplayParticles(emitter, drawn.map(particle => ({ location: capturedVector(particle[4]) })));
         const instances = drawnParticleInstances(frames, emitter, row.actorAtDraw);
         expect(instances).toHaveLength(drawn.length);
         instances.forEach((instance, index) => { worstRatio = Math.max(worstRatio, largestDrawGapRatio(instance, drawn[index]![5]!)); });
@@ -93,7 +94,8 @@ describe("a bone-attached effect whose pawn leaves the view and returns, against
   });
 
   it("resumes through the dispatch actor at the first drawn tick, but its one-frame-late placement reads the undrawn bone, so the whole hidden span updates "
-    + "and births there instead of at the stale pose (named skill-effect-attach-placement-reads-the-previous-frame-draw)", () => {
+    + "and births there instead of at the stale pose, and it leaves the effect undrawn for the 140 hidden ticks read one tick late, as the client draws no attached "
+    + "effect of an undrawn pawn (named skill-effect-attach-placement-reads-the-previous-frame-draw)", () => {
     const arbitraryUnseenBoneOffsetUnits = 50;
     const run = runAttachedActorAlongCapturedTicks(petReturns.effect, capturedTicks, ([x, y, z]) => [x, y + arbitraryUnseenBoneOffsetUnits, z]);
     try {
@@ -110,6 +112,10 @@ describe("a bone-attached effect whose pawn leaves the view and returns, against
       expect(Math.max(...matchingTicks.map(row => largestLocationGap(advanceOfTick(row.tick), row.actorAtUpdate.location)))).toBeLessThan(boneNodeFloat32GapUnits);
       expect(largestLocationGap(run.placedLocations.at(-(rows.length - returnTick))!, rowOfTick(returnTick + 1).actorAtDraw!.location)).toBeLessThan(boneNodeFloat32GapUnits);
       expect(run.inspection.gaps).toContain(skillEffectAttachPlacementPreviousFrameDrawGap);
+      const drawDecisionOfTick = run.playbackCalls.filter(call => call === "draw" || call === "hide");
+      expect(drawDecisionOfTick).toHaveLength(rows.length - 1);
+      const undrawnTicks = drawDecisionOfTick.flatMap((call, index) => call === "hide" ? [index + 2] : []);
+      expect(undrawnTicks).toEqual(Array.from({ length: lastHiddenTick - firstHiddenTick + 1 }, (_, index) => firstHiddenTick + 1 + index));
       expect(run.inspection.gaps.filter(gap => gap.startsWith("skill-effect-attach-placement-resumption"))).toEqual([]);
     } finally {
       run.release();

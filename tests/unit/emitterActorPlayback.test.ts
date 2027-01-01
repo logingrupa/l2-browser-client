@@ -23,6 +23,7 @@ import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 const createdSchedulers = vi.hoisted(() => [] as EffectScheduler[]);
 const componentFogWrites = vi.hoisted(() => [] as { readonly component: string; readonly fog: FogState }[]);
 const compiledComponents = vi.hoisted(() => [] as string[]);
+const renderedComponents = vi.hoisted(() => [] as string[]);
 
 vi.mock("../../src/effects/particles/effectScheduler", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/effects/particles/effectScheduler")>();
@@ -42,14 +43,14 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
     return {
       root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"],
       materials: [{ setFog: (fog: FogState) => { componentFogWrites.push({ component: component.object, fog }); } } as unknown as ParticleMaterialBinding],
-      render: () => 0, compileMaterials: async () => { compiledComponents.push(component.object); }, inspection: () => ({}), dispose: () => root.dispose(),
+      render: () => { renderedComponents.push(component.object); return 0; }, compileMaterials: async () => { compiledComponents.push(component.object); }, inspection: () => ({}), dispose: () => root.dispose(),
     };
   },
 }));
 
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const releases: (() => void)[] = [];
-afterEach(() => { releases.splice(0).reverse().forEach(release => release()); createdSchedulers.splice(0); componentFogWrites.splice(0); compiledComponents.splice(0); });
+afterEach(() => { releases.splice(0).reverse().forEach(release => release()); createdSchedulers.splice(0); componentFogWrites.splice(0); compiledComponents.splice(0); renderedComponents.splice(0); });
 
 function loopingBundle(actorOverrides: Record<string, unknown> = {}): EffectBundle {
   const actor = spriteFixture.actor;
@@ -124,6 +125,25 @@ describe("emitter actor playback material compile", () => {
     const { playback } = await loadedPlayback();
     await playback.compileMaterials();
     expect(compiledComponents).toEqual(spriteFixture.components.map(component => component.object));
+  });
+});
+
+describe("emitter actor playback hide", () => {
+  it("disables the drawn actor without rendering an emitter, so none is marked drawn, while the simulation keeps its particles (q3.json claim RW25-3: "
+    + "no FDynamicActor::Render 0x1065aaa0 of a hidden pawn, so no draw of its attached effect)", async () => {
+    const { playback } = await loadedPlayback();
+    playback.start(); playback.advance(0.25); playback.draw();
+    expect(playback.liveParticles()).toBeGreaterThan(0);
+    expect(playback.root.isEnabled()).toBe(true);
+    const rendersBeforeHide = renderedComponents.length;
+    playback.advance(0.25); playback.hide();
+    expect(renderedComponents).toHaveLength(rendersBeforeHide);
+    expect(playback.root.isEnabled()).toBe(false);
+    expect(playback.bounds()).toBeNull();
+    expect(playback.liveParticles()).toBeGreaterThan(0);
+    playback.draw();
+    expect(renderedComponents).toHaveLength(rendersBeforeHide + spriteFixture.components.length);
+    expect(playback.root.isEnabled()).toBe(true);
   });
 });
 
