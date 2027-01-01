@@ -286,7 +286,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const pawn = requirePawn(entityId);
     requirePosition(position, `entity ${entityId} teleport position`);
     const { collisionHeight } = pawn.simulation.body;
-    const raised = centreOf({ ...position, z: position.z + collisionHeight + rules.pawn.teleportRaise }, collisionHeight);
+    const raised = float32Vector({ x: position.x, y: position.y, z: (collisionHeight + rules.pawn.teleportRaise) + position.z });
     const placed = placedAt(pawn.simulation, raised);
     replacePlacedSimulation(entityId, pawn, { ...placed, body: { ...placed.body, mode: "falling" }, goal: null, moveTimerSeconds: 0 });
   }

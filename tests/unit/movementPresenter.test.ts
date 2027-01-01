@@ -198,12 +198,19 @@ describe("movementPresenter applies server movement through the MOVE-01 port", (
     presenter.applyEvent({ type: "correct", entityId: "remote", position: { x: 64, y: 32, z: feetZ }, heading: 100 });
     expect(pawnOf(presenter, "remote")).toMatchObject({ feetPosition: { x: 64, y: 32, z: feetZ }, heading: 100 });
     presenter.applyEvent({ type: "teleport", entityId: "remote", position: { x: -300, y: 50, z: 0 } });
-    const raised = pawnOf(presenter, "remote");
-    expect(raised.feetPosition).toEqual({ x: -300, y: 50, z: syntheticPawnHalfHeight + pawnRules.pawn.teleportRaise });
-    expect(raised.mode).toBe("falling");
+    expect(pawnOf(presenter, "remote").mode).toBe("falling");
     advanceFrames(60);
     expect(pawnOf(presenter, "remote")).toMatchObject({ mode: "walking", isMoving: false });
     expect(pawnOf(presenter, "remote").feetPosition.z).toBeLessThan(5);
+  });
+
+  it("RW13-8 OnTeleportToLocation 0x1049b7f0 places the centre at f32((H + 10) + z), with H added once (rw13 q8.json b4864ea8)", () => {
+    const { presenter } = presenterOn(boxVolumeWorld([floorSlab(0)]));
+    presenter.applyEvent(spawnEvent("npc-1", { x: 0, y: 0, z: 0 }, { radius: 9, height: syntheticPawnHalfHeight }));
+    presenter.applyEvent({ type: "teleport", entityId: "npc-1", position: { x: -300, y: 50, z: -3453 } });
+    const teleported = pawnOf(presenter, "npc-1");
+    expect(teleported.location).toEqual({ x: -300, y: 50, z: -3420 });
+    expect(teleported.feetPosition.z).toBe(-3453 + pawnRules.pawn.teleportRaise);
   });
 
   it("gives a spawned pawn with no move event its simulated location: the spawn trace, then the walking settle", () => {
