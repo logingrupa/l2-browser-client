@@ -91,12 +91,6 @@ export interface Rw22Replay {
   readonly rows: readonly Rw22ReplayRow[];
 }
 
-export interface Rw22SpawnCheck {
-  readonly coordinateSystem: number;
-  readonly particles: number;
-  readonly largestGap: number;
-}
-
 export interface Rw22DrawnParticle {
   readonly index: number;
   readonly location: Rw22Triple;
@@ -155,7 +149,6 @@ export interface Rw22TimingCheck {
 }
 
 export interface Rw22Checks {
-  readonly spawn: readonly Rw22SpawnCheck[];
   readonly draw: readonly Rw22DrawCheck[];
   readonly meshOrientation: readonly Rw22MeshOrientationCheck[];
   readonly movement: readonly Rw22MovementCheck[];

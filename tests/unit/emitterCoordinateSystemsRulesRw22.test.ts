@@ -64,9 +64,9 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
     expect(readSlotRotator(emitter.columns.storedRotation, slot)).toEqual(movedPose.rotation);
   });
 
-  it.each([COORDINATE_SYSTEM.independent, COORDINATE_SYSTEM.relativeRotation])("measures GetVelocityDirectionFrom of system %i from the birth location relative to the actor, not from the world origin (rule test with non-game inputs; no RW-22 birth covers it)", coordinateSystem => {
+  it("measures GetVelocityDirectionFrom of RelativeRotation from A.Location minus the world birth location, as RW-25 q1 b0a84bc8 RW25-1 reads it for every system but Relative and Spray (rule test with non-game inputs; no captured or shipped RelativeRotation birth)", () => {
     const startPositionAndOwner = 1, startSpeed = 90;
-    const actor = stillSpriteActor(coordinateSystem, {}, {
+    const actor = stillSpriteActor(COORDINATE_SYSTEM.relativeRotation, {}, {
       GetVelocityDirectionFrom: startPositionAndOwner, StartLocationOffset: { X: 0, Y: 0, Z: 4 },
       StartVelocityRange: { X: zeroRange, Y: zeroRange, Z: { Min: startSpeed, Max: startSpeed } },
     });

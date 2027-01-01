@@ -1,9 +1,11 @@
 import { cosineOfRadiansFromTable, rotatorAxes, sineOfRadiansFromTable } from "../../../shared/math/rotator";
-import { addVectors, float32Vector, scaleVector, vectorLength, type Vector3 } from "../../../shared/math/vector3";
+import {
+  addVectors, float32Difference, float32Scaled, float32Sum, float32Vector, float32VectorSizeSquared, scaleVector, type Vector3,
+} from "../../../shared/math/vector3";
 import { randomRange, randomUnitVector, type RandomStream } from "../../../shared/random";
 import { COORDINATE_SYSTEM, PARTICLE_CONSTANTS, ROTATION_SOURCE, START_LOCATION_SHAPE, VELOCITY_DIRECTION } from "./emitterConstants";
 import type { FloatRange, ParticleEmitterRecord, RangeVector, Rotator } from "./emitterRecords";
-import { rotateByAxes, rotateByRotators } from "./particleRotation";
+import { rotateByAxes, rotateByRotators, rotateByTransposedAxes } from "./particleRotation";
 import {
   PARTICLE_FLAG, readSlotVector, writeSlotColor, writeSlotRotator, writeSlotVector, type EmitterRuntime, type EmitterStepContext, type OwnerPose,
 } from "./particleState";
@@ -30,17 +32,9 @@ function multiplyComponents(left: Vector3, right: Vector3): Vector3 {
   return { x: left.x * right.x, y: left.y * right.y, z: left.z * right.z };
 }
 
-function float32Sum(left: Vector3, right: Vector3): Vector3 {
-  return float32Vector(addVectors(left, right));
-}
-
-function float32Scaled(vector: Vector3, scale: number): Vector3 {
-  return float32Vector(scaleVector(vector, scale));
-}
-
-function directionOrZero(vector: Vector3): Vector3 {
-  const length = vectorLength(vector);
-  return length === 0 ? zeroVector : scaleVector(vector, 1 / length);
+function float32SafeNormal(vector: Vector3): Vector3 {
+  const squareSum = float32VectorSizeSquared(vector);
+  return squareSum === 0 ? zeroVector : float32Scaled(vector, Math.fround(1 / Math.fround(Math.sqrt(squareSum))));
 }
 
 export function siblingRuntime(context: EmitterStepContext, emitterIndex: number): EmitterRuntime | null {
@@ -76,14 +70,11 @@ function spawnLocationShape(runtime: EmitterRuntime): Vector3 {
   return location;
 }
 
-function velocityFromDirectionMode(runtime: EmitterRuntime, location: Vector3, velocity: Vector3): Vector3 {
-  const { record, stream } = runtime, mode = record.GetVelocityDirectionFrom;
+export function velocityAlongDirection(mode: number, velocity: Vector3, directionUnit: Vector3, drawRadialSpeed: () => number): Vector3 {
   if (mode === VELOCITY_DIRECTION.none) return velocity;
-  const ownerRelative = record.CoordinateSystem === COORDINATE_SYSTEM.relative || record.CoordinateSystem === COORDINATE_SYSTEM.spray;
-  const direction = scaleVector(directionOrZero(location), ownerRelative ? 1 : -1);
-  if (mode === VELOCITY_DIRECTION.startPositionAndOwner) return multiplyComponents(scaleVector(velocity, -1), direction);
-  if (mode === VELOCITY_DIRECTION.ownerAndStartPosition) return multiplyComponents(velocity, direction);
-  return addVectors(velocity, scaleVector(direction, drawRange(stream, record.StartVelocityRadialRange)));
+  if (mode === VELOCITY_DIRECTION.startPositionAndOwner) return multiplyComponents(scaleVector(velocity, -1), directionUnit);
+  if (mode === VELOCITY_DIRECTION.ownerAndStartPosition) return multiplyComponents(velocity, directionUnit);
+  return addVectors(velocity, scaleVector(directionUnit, drawRadialSpeed()));
 }
 
 export interface SpawnPlacementInput {
@@ -106,7 +97,14 @@ export interface SpawnPlacement {
   readonly storedRotation: Rotator | null;
 }
 
-export function placeSpawnedParticle(input: SpawnPlacementInput, chooseStartVelocity: (ownerRelativeLocation: Vector3) => Vector3): SpawnPlacement {
+export type StartVelocityChooser = (ageAcceleration: Vector3, velocityDirectionUnit: Vector3) => Vector3;
+
+function velocityDirectionUnit(coordinateSystem: number, locationAtDirection: Vector3, owner: OwnerPose): Vector3 {
+  const readsLocalLocation = coordinateSystem === COORDINATE_SYSTEM.relative || coordinateSystem === COORDINATE_SYSTEM.spray;
+  return float32SafeNormal(readsLocalLocation ? locationAtDirection : float32Difference(owner.location, locationAtDirection));
+}
+
+export function placeSpawnedParticle(input: SpawnPlacementInput, chooseStartVelocity: StartVelocityChooser): SpawnPlacement {
   const { coordinateSystem, owner, ageSeconds } = input;
   const spray = coordinateSystem === COORDINATE_SYSTEM.spray;
   const addsOwnerTravel = coordinateSystem === COORDINATE_SYSTEM.independent || coordinateSystem === COORDINATE_SYSTEM.relativeRotation;
@@ -114,21 +112,24 @@ export function placeSpawnedParticle(input: SpawnPlacementInput, chooseStartVelo
   const revolutionCenter = addsOwnerTravel || spray ? float32Sum(input.revolutionCenterOffset, owner.location) : input.revolutionCenterOffset;
   const storedRotation = coordinateSystem === COORDINATE_SYSTEM.relativeRotation || spray ? owner.rotation : null;
   const ownerRelativeLocation = float32Sum(input.localLocation, input.globalOffset);
-  const locationBeforeVelocity = addsOwnerTravel ? float32Sum(float32Sum(input.localLocation, ownerTravel), input.globalOffset) : ownerRelativeLocation;
-  let velocity = float32Sum(chooseStartVelocity(ownerRelativeLocation), float32Scaled(input.acceleration, ageSeconds));
-  let location = locationBeforeVelocity, sprayAcceleration = zeroVector;
+  const locationAtDirection = addsOwnerTravel ? float32Sum(float32Sum(input.localLocation, ownerTravel), input.globalOffset) : ownerRelativeLocation;
+  const actorAxes = rotatorAxes(owner.rotation);
+  const unturnedSprayAcceleration = spray && input.independentSprayAccel;
+  const birthAcceleration = unturnedSprayAcceleration ? float32Vector(rotateByTransposedAxes(input.acceleration, actorAxes)) : input.acceleration;
+  let velocity = float32Vector(chooseStartVelocity(float32Scaled(birthAcceleration, ageSeconds), velocityDirectionUnit(coordinateSystem, locationAtDirection, owner)));
+  let location = locationAtDirection, sprayAcceleration = zeroVector;
   if (spray) {
-    const actorAxes = rotatorAxes(owner.rotation);
     location = float32Sum(float32Vector(rotateByAxes(location, actorAxes)), ownerTravel);
     velocity = float32Vector(rotateByAxes(velocity, actorAxes));
-    sprayAcceleration = input.independentSprayAccel ? input.acceleration : float32Vector(rotateByAxes(input.acceleration, actorAxes));
+    sprayAcceleration = unturnedSprayAcceleration ? input.acceleration : float32Vector(rotateByAxes(input.acceleration, actorAxes));
   }
-  return { location: float32Sum(location, float32Scaled(velocity, ageSeconds)), oldLocation: locationBeforeVelocity, revolutionCenter, velocity, sprayAcceleration, storedRotation };
+  return { location: float32Sum(location, float32Scaled(velocity, ageSeconds)), oldLocation: locationAtDirection, revolutionCenter, velocity, sprayAcceleration, storedRotation };
 }
 
-function chooseRecordStartVelocity(runtime: EmitterRuntime, context: EmitterStepContext, drawnVelocity: Vector3, ownerRelativeLocation: Vector3): Vector3 {
+function chooseRecordStartVelocity(runtime: EmitterRuntime, context: EmitterStepContext, drawnVelocity: Vector3, ageAcceleration: Vector3, directionUnit: Vector3): Vector3 {
   const { record, stream, counters } = runtime;
-  let velocity = velocityFromDirectionMode(runtime, ownerRelativeLocation, rotateFromSource(record, context, drawnVelocity));
+  const turnedVelocity = rotateFromSource(record, context, float32Sum(drawnVelocity, ageAcceleration));
+  let velocity = velocityAlongDirection(record.GetVelocityDirectionFrom, turnedVelocity, directionUnit, () => drawRange(stream, record.StartVelocityRadialRange));
   const velocitySibling = siblingRuntime(context, record.AddVelocityFromOtherEmitter);
   if (velocitySibling && velocitySibling.counters.activeSlots > 0) {
     const siblingVelocity = readSlotVector(velocitySibling.columns.velocity, counters.otherEmitterCursor % velocitySibling.counters.activeSlots);
@@ -162,7 +163,7 @@ function spawnParticleOnce(runtime: EmitterRuntime, slot: number, ageSeconds: nu
   const placement = placeSpawnedParticle({
     coordinateSystem: record.CoordinateSystem, localLocation, revolutionCenterOffset, globalOffset: context.globalOffset,
     acceleration: record.Acceleration, independentSprayAccel: record.IndependentSprayAccel, owner: context.owner, ageSeconds,
-  }, ownerRelativeLocation => chooseRecordStartVelocity(runtime, context, drawnVelocity, ownerRelativeLocation));
+  }, (ageAcceleration, directionUnit) => chooseRecordStartVelocity(runtime, context, drawnVelocity, ageAcceleration, directionUnit));
   const startSpin = drawRangeVector(stream, record.StartSpinRange), drawnSpinRate = drawRangeVector(stream, record.SpinsPerSecondRange);
   const spinSign = (clockwiseChance: number) => clockwiseChance > stream.nextUnit() ? -1 : 1;
   const spinSignX = spinSign(record.SpinCCWorCW.x), spinSignY = spinSign(record.SpinCCWorCW.y), spinSignZ = spinSign(record.SpinCCWorCW.z);

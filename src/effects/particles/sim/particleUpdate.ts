@@ -1,10 +1,11 @@
-import { addVectors, scaleVector, subtractVectors } from "../../../shared/math/vector3";
+import { rotatorAxes } from "../../../shared/math/rotator";
+import { addVectors, scaleVector, subtractVectors, type Vector3 } from "../../../shared/math/vector3";
 import { COORDINATE_SYSTEM, DRAW_STYLE, PARTICLE_CONSTANTS } from "./emitterConstants";
 import { curvePhase, relativeParticleAge, sampleCurve } from "./particleCurves";
-import { revolveAboutAxes } from "./particleRotation";
+import { revolveAboutAxes, rotateByAxes, rotateByTransposedAxes } from "./particleRotation";
 import { drawRange, drawRangeVector, rangeCenter, spawnParticle } from "./particleSpawn";
 import {
-  PARTICLE_FLAG, countVisitedSlots, hasParticleFlag, readSlotVector, setParticleFlag, writeSlotColor, writeSlotVector,
+  PARTICLE_FLAG, countVisitedSlots, hasParticleFlag, readSlotRotator, readSlotVector, setParticleFlag, writeSlotColor, writeSlotVector,
   type EmitterRuntime, type EmitterStepContext,
 } from "./particleState";
 
@@ -121,15 +122,21 @@ function particleColor(runtime: EmitterRuntime, slot: number): [number, number, 
   return rgba;
 }
 
+function velocityAfterLoss(runtime: EmitterRuntime, slot: number, velocity: Vector3, loss: Vector3, stepSeconds: number): Vector3 {
+  const { record, columns } = runtime;
+  const lostVelocity = (along: Vector3) => ({ x: along.x * loss.x * stepSeconds, y: along.y * loss.y * stepSeconds, z: along.z * loss.z * stepSeconds });
+  if (record.CoordinateSystem !== COORDINATE_SYSTEM.spray || record.IndependentSprayAccel) return subtractVectors(velocity, lostVelocity(velocity));
+  const birthAxes = rotatorAxes(readSlotRotator(columns.storedRotation, slot));
+  return subtractVectors(velocity, rotateByAxes(lostVelocity(rotateByTransposedAxes(velocity, birthAxes)), birthAxes));
+}
+
 function limitVelocity(runtime: EmitterRuntime, slot: number, stepSeconds: number): void {
   const { record, stream, columns } = runtime;
   const clampAxis = (value: number, limit: number) => limit !== 0 ? Math.min(Math.abs(limit), Math.max(-Math.abs(limit), value)) : value;
   const velocity = readSlotVector(columns.velocity, slot), limit = record.MaxAbsVelocity;
   const clamped = { x: clampAxis(velocity.x, limit.x), y: clampAxis(velocity.y, limit.y), z: clampAxis(velocity.z, limit.z) };
   const loss = drawRangeVector(stream, record.VelocityLossRange);
-  writeSlotVector(columns.velocity, slot, {
-    x: clamped.x - clamped.x * loss.x * stepSeconds, y: clamped.y - clamped.y * loss.y * stepSeconds, z: clamped.z - clamped.z * loss.z * stepSeconds,
-  });
+  writeSlotVector(columns.velocity, slot, velocityAfterLoss(runtime, slot, clamped, loss, stepSeconds));
 }
 
 function advanceParticleInSlot(runtime: EmitterRuntime, slot: number, stepSeconds: number, context: EmitterStepContext): boolean {

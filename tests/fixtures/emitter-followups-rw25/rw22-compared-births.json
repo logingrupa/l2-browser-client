@@ -1,0 +1,293 @@
+{
+  "note": "Births of the RW-22 capture. compared is the filter of rw22_model.py: only emitters with a fixed start point. inLiveRows: the effect is one of the four whose rows were published.",
+  "relativeBirths": 256,
+  "relativeCompared": 78,
+  "relativeInLiveRows": 117,
+  "relativeInLiveRowsCompared": 56,
+  "relativeInLiveRowsNotCompared": 61,
+  "relativeOfOtherEffectsCompared": 22,
+  "rows": [
+    {
+      "coordinateSystem": 0,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": null,
+      "births": {
+        "su_empower_ta MeshNeedle": 15,
+        "el_ice_bolt_ca Steam": 19
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": false,
+      "compared": false,
+      "scene": "ice bolt shot, target moves",
+      "births": {
+        "p_u002_a Spark": 15,
+        "p_u002_a wave2": 1,
+        "p_u004_a BlueNeedle": 8
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": false,
+      "compared": false,
+      "scene": "ice bolt shot, target runs",
+      "births": {
+        "p_u002_a Spark": 15,
+        "p_u002_a wave2": 1,
+        "p_u004_a BlueNeedle": 8
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": false,
+      "compared": false,
+      "scene": "stun attack on the right hand, caster moves",
+      "births": {
+        "at_stun_attack_ta Center": 3,
+        "at_stun_attack_ta Needle": 10,
+        "at_stun_attack_ta Particle": 24,
+        "at_stun_attack_ta SpriteEmitter9": 5,
+        "p_u002_a Spark": 15,
+        "p_u002_a wave2": 1,
+        "p_u004_a BlueNeedle": 8,
+        "at_shield_stun_cs blackback": 1,
+        "at_stun_attack_ta MeshEmitter0": 2
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": false,
+      "compared": true,
+      "scene": "ice bolt shot, target moves",
+      "births": {
+        "p_u002_a SparkCone": 1,
+        "p_u004_a ShockWave": 1,
+        "p_u004_a SparkCone": 2
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": false,
+      "compared": true,
+      "scene": "ice bolt shot, target runs",
+      "births": {
+        "p_u002_a SparkCone": 1,
+        "p_u004_a ShockWave": 1,
+        "p_u004_a SparkCone": 2
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": false,
+      "compared": true,
+      "scene": "stun attack on the right hand, caster moves",
+      "births": {
+        "at_stun_attack_ta sp": 1,
+        "p_u002_a SparkCone": 1,
+        "p_u004_a ShockWave": 1,
+        "p_u004_a SparkCone": 2,
+        "at_stun_attack_ta Bodybolt": 9
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": false,
+      "scene": "empower on the tag soulshot1, pet wolf leaves the view",
+      "births": {
+        "su_empower_ta Trail": 10
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": false,
+      "scene": "empower on the tag soulshot1, pet wolf moves",
+      "births": {
+        "su_empower_ta Trail": 10
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": false,
+      "scene": "empower on the tag soulshot1, pet wolf runs",
+      "births": {
+        "su_empower_ta Trail": 6
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": false,
+      "scene": "ice bolt cast, caster moves",
+      "births": {
+        "el_ice_bolt_ta Wind": 2,
+        "el_ice_bolt_ta Steam": 3
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": false,
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "births": {
+        "el_ice_bolt_ta Wind": 2,
+        "el_ice_bolt_ta Steam": 3
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": false,
+      "scene": "ice bolt shot, target moves",
+      "births": {
+        "el_ice_bolt_ta Wind": 2,
+        "el_ice_bolt_ta Steam": 8
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": false,
+      "scene": "ice bolt shot, target runs",
+      "births": {
+        "el_ice_bolt_ta Wind": 2,
+        "el_ice_bolt_ta Steam": 9
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": false,
+      "scene": "stun attack on the right hand, caster moves",
+      "births": {
+        "at_stun_attack_ca elet": 4
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": "empower on the tag soulshot1, pet wolf leaves the view",
+      "births": {
+        "su_empower_ta RotCore": 1,
+        "su_empower_ta MC1": 1,
+        "su_empower_ta MC2": 1
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": "empower on the tag soulshot1, pet wolf moves",
+      "births": {
+        "su_empower_ta RotCore": 1,
+        "su_empower_ta MC1": 1,
+        "su_empower_ta MC2": 1
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": "empower on the tag soulshot1, pet wolf runs",
+      "births": {
+        "su_empower_ta RotCore": 1,
+        "su_empower_ta MC1": 1,
+        "su_empower_ta MC2": 1
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": "ice bolt cast, caster moves",
+      "births": {
+        "el_ice_bolt_ca waterwind": 2,
+        "el_ice_bolt_ca waterball": 2,
+        "el_ice_bolt_ta iceberg": 2,
+        "el_ice_bolt_ta whiteclaw": 2
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": "ice bolt cast, coordinate systems and velocity set by hand",
+      "births": {
+        "el_ice_bolt_ca waterball": 2,
+        "el_ice_bolt_ta iceberg": 2,
+        "el_ice_bolt_ta whiteclaw": 2
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": "ice bolt shot, target moves",
+      "births": {
+        "el_ice_bolt_ca waterball": 2,
+        "el_ice_bolt_ca waterwind": 2,
+        "el_ice_bolt_ta iceberg": 3,
+        "el_ice_bolt_ta whiteclaw": 2
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": "ice bolt shot, target runs",
+      "births": {
+        "el_ice_bolt_ca waterball": 2,
+        "el_ice_bolt_ca waterwind": 2,
+        "el_ice_bolt_ta whiteclaw": 2,
+        "el_ice_bolt_ta iceberg": 3
+      }
+    },
+    {
+      "coordinateSystem": 1,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": "stun attack on the right hand, caster moves",
+      "births": {
+        "at_stun_attack_ca Light": 6,
+        "at_stun_attack_ca Circle": 6,
+        "at_stun_attack_ca Center": 3
+      }
+    },
+    {
+      "coordinateSystem": 2,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": null,
+      "births": {
+        "el_ice_bolt_ca waterdrop": 24
+      }
+    },
+    {
+      "coordinateSystem": 3,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": null,
+      "births": {
+        "el_ice_bolt_ca Steam": 19
+      }
+    },
+    {
+      "coordinateSystem": 4,
+      "inLiveRows": true,
+      "compared": true,
+      "scene": null,
+      "births": {
+        "el_ice_bolt_ca Steam": 66,
+        "el_ice_bolt_ca waterdrop": 108,
+        "su_empower_ta RotTicks": 147,
+        "su_empower_ta TrailCore": 91,
+        "el_ice_bolt_ca waterwind": 2
+      }
+    }
+  ]
+}

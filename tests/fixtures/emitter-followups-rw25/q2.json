@@ -1,0 +1,366 @@
+{
+  "item": 2,
+  "request": "RW-25 question 2",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rw22-compared-births.json": "fe8817fea4549d2e5afd9ee54375c0441aae9b3142dbd45459ea558be67b3470",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a"
+  },
+  "pseudocode": "rw22_model.py, filter of the spawn check:\n  compared = StartLocationRange is all 0 and StartLocationShape == 0 and no AddLocationFromOtherEmitter and no UseSkeletalLocationAs\nrw25_model.py:  L before the switch is read at 0x106049d4, so no filter is needed",
+  "claims": [
+    {
+      "id": "RW25-2",
+      "question": "The unchecked births had random start points. They are checked now",
+      "answer": "No, the match with 19 + 20 is a coincidence. Those births were not left out as scenes. The check skipped every emitter whose start point is random, on purpose, because the capture did not record the random part. I should have written that into checks.json.\nThe two counts also cover different sets. The RW-22 capture has 256 Relative births in all. 78 come from emitters with a fixed start point and were compared. live-rows.jsonl has 117, only from the four effects of the replay. Of those, 56 were compared and 61 were not. The other 22 compared ones belong to effects that are not in live-rows, such as the hit sparks p_u002_a.\nAll births of the other systems were compared, 34 + 24 + 19 + 414.\nThe gap is closed now. The new capture records the location just before the switch on CoordinateSystem, so random start points can be compared too: all 659 births fit, 306 of them Relative, and none was left out. For Relative the location before the switch plus age * velocity is the final location.",
+      "pseudocode": "rw22_model.py, filter of the spawn check:\n  compared = StartLocationRange is all 0 and StartLocationShape == 0 and no AddLocationFromOtherEmitter and no UseSkeletalLocationAs\nrw25_model.py:  L before the switch is read at 0x106049d4, so no filter is needed",
+      "addresses": [
+        "0x106049d4"
+      ],
+      "fixture": {
+        "inputs": [
+          "the RW-22 capture",
+          "the new capture",
+          "Offline viewer, no server session."
+        ],
+        "outputs": [
+          "counts",
+          "births"
+        ]
+      },
+      "replayCount": 6,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106049d4",
+          "bytesHex": "0fb68308010000",
+          "disasm": "movzx eax, byte ptr [ebx + 0x108]"
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\rw22-compared-births.json",
+          "fileSha256": "fe8817fea4549d2e5afd9ee54375c0441aae9b3142dbd45459ea558be67b3470",
+          "rowIndex": "totals",
+          "decodedValues": {
+            "relativeBirths": 256,
+            "relativeCompared": 78,
+            "relativeInLiveRows": 117,
+            "relativeInLiveRowsCompared": 56,
+            "relativeInLiveRowsNotCompared": 61,
+            "relativeOfOtherEffectsCompared": 22
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 36,
+          "decodedValues": {
+            "scene": "ice bolt shot, target moves",
+            "effect": "el_ice_bolt_ta 20_20.el_ice_bolt_ta0",
+            "emitter": "MeshEmitter4",
+            "assetName": "Wind",
+            "coordinateSystem": 1,
+            "velocityDirectionFrom": 0,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              0,
+              0,
+              0
+            ],
+            "age": 0,
+            "actor": {
+              "location": [
+                10976,
+                94914,
+                -3426.60009765625
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              0,
+              0,
+              -0.6433058977127075
+            ],
+            "locationAtDirection": [
+              0,
+              0,
+              -0.6433058977127075
+            ],
+            "velocityBeforeDirection": [
+              0,
+              0,
+              0.4445570707321167
+            ],
+            "location": [
+              0,
+              0,
+              -0.6433058977127075
+            ],
+            "velocity": [
+              0,
+              0,
+              0.4445570707321167
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "oldLocation": [
+              0,
+              0,
+              -0.6433058977127075
+            ],
+            "gaps": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 37,
+          "decodedValues": {
+            "scene": "ice bolt shot, target moves",
+            "effect": "el_ice_bolt_ta 20_20.el_ice_bolt_ta0",
+            "emitter": "MeshEmitter4",
+            "assetName": "Wind",
+            "coordinateSystem": 1,
+            "velocityDirectionFrom": 0,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              0,
+              0,
+              0
+            ],
+            "age": 0,
+            "actor": {
+              "location": [
+                10976,
+                94914,
+                -3426.60009765625
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              0,
+              0,
+              -1.1388773918151855
+            ],
+            "locationAtDirection": [
+              0,
+              0,
+              -1.1388773918151855
+            ],
+            "velocityBeforeDirection": [
+              0,
+              0,
+              0.659236490726471
+            ],
+            "location": [
+              0,
+              0,
+              -1.1388773918151855
+            ],
+            "velocity": [
+              0,
+              0,
+              0.659236490726471
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "oldLocation": [
+              0,
+              0,
+              -1.1388773918151855
+            ],
+            "gaps": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 66,
+          "decodedValues": {
+            "scene": "ice bolt shot, target moves",
+            "effect": "el_ice_bolt_ta 20_20.el_ice_bolt_ta0",
+            "emitter": "SpriteEmitter6",
+            "assetName": "Steam",
+            "coordinateSystem": 1,
+            "velocityDirectionFrom": 1,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              0,
+              0,
+              0
+            ],
+            "age": 0.0011226744391024113,
+            "actor": {
+              "location": [
+                11093.2109375,
+                94914,
+                -3426.60009765625
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              15.918245315551758,
+              -1.168062686920166,
+              -0.11583149433135986
+            ],
+            "locationAtDirection": [
+              15.918245315551758,
+              -1.168062686920166,
+              -0.11583149433135986
+            ],
+            "velocityBeforeDirection": [
+              10,
+              10,
+              -21.923887252807617
+            ],
+            "location": [
+              15.907049179077148,
+              -1.167241096496582,
+              -0.11601011455059052
+            ],
+            "velocity": [
+              -9.972923278808594,
+              0.7318017482757568,
+              -0.1591004878282547
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "oldLocation": [
+              15.918245315551758,
+              -1.168062686920166,
+              -0.11583149433135986
+            ],
+            "gaps": [
+              2.0963890712266675e-07,
+              5.813627979023295e-08,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 67,
+          "decodedValues": {
+            "scene": "ice bolt shot, target moves",
+            "effect": "el_ice_bolt_ta 20_20.el_ice_bolt_ta0",
+            "emitter": "SpriteEmitter6",
+            "assetName": "Steam",
+            "coordinateSystem": 1,
+            "velocityDirectionFrom": 1,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              0,
+              0,
+              0
+            ],
+            "age": 0.003449810203164816,
+            "actor": {
+              "location": [
+                11168.9091796875,
+                94914,
+                -3426.60009765625
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              12.820143699645996,
+              -9.500447273254395,
+              -0.17703306674957275
+            ],
+            "locationAtDirection": [
+              12.820143699645996,
+              -9.500447273254395,
+              -0.17703306674957275
+            ],
+            "velocityBeforeDirection": [
+              10,
+              10,
+              -32.89834213256836
+            ],
+            "location": [
+              12.792428016662598,
+              -9.47990894317627,
+              -0.1782921552658081
+            ],
+            "velocity": [
+              -8.033864974975586,
+              5.953545093536377,
+              -0.36497238278388977
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "oldLocation": [
+              12.820143699645996,
+              -9.500447273254395,
+              -0.17703306674957275
+            ],
+            "gaps": [
+              3.7357429860662705e-07,
+              5.541884355864113e-07,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "The new capture is another run, so its random values differ from those of RW-22. The RW-22 births with random start points themselves stay uncompared."
+  ]
+}

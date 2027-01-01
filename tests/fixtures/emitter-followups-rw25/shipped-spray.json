@@ -1,0 +1,2208 @@
+{
+  "spritesBySystemAndDirection": [
+    {
+      "coordinateSystem": 0,
+      "name": "Independent",
+      "useDirectionAs": 0,
+      "emitters": 56
+    },
+    {
+      "coordinateSystem": 0,
+      "name": "Independent",
+      "useDirectionAs": 1,
+      "emitters": 11
+    },
+    {
+      "coordinateSystem": 0,
+      "name": "Independent",
+      "useDirectionAs": 4,
+      "emitters": 13
+    },
+    {
+      "coordinateSystem": 1,
+      "name": "Relative",
+      "useDirectionAs": 0,
+      "emitters": 1202
+    },
+    {
+      "coordinateSystem": 1,
+      "name": "Relative",
+      "useDirectionAs": 1,
+      "emitters": 397
+    },
+    {
+      "coordinateSystem": 1,
+      "name": "Relative",
+      "useDirectionAs": 3,
+      "emitters": 41
+    },
+    {
+      "coordinateSystem": 1,
+      "name": "Relative",
+      "useDirectionAs": 4,
+      "emitters": 406
+    },
+    {
+      "coordinateSystem": 1,
+      "name": "Relative",
+      "useDirectionAs": 5,
+      "emitters": 11
+    },
+    {
+      "coordinateSystem": 4,
+      "name": "Spray",
+      "useDirectionAs": 0,
+      "emitters": 169
+    },
+    {
+      "coordinateSystem": 4,
+      "name": "Spray",
+      "useDirectionAs": 1,
+      "emitters": 103
+    },
+    {
+      "coordinateSystem": 4,
+      "name": "Spray",
+      "useDirectionAs": 4,
+      "emitters": 5
+    },
+    {
+      "coordinateSystem": 4,
+      "name": "Spray",
+      "useDirectionAs": 5,
+      "emitters": 1
+    }
+  ],
+  "orientedSpraySprites": [
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter22",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 120.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter32",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 120.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_a.SpriteEmitter50",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 120.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_b.SpriteEmitter53",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 80.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_b.SpriteEmitter55",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 80.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_c.SpriteEmitter24",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 40.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_d.SpriteEmitter57",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 40.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_e.SpriteEmitter66",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 40.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_f.SpriteEmitter8",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 40.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_g.SpriteEmitter6",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 40.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_h.SpriteEmitter18",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 80.0
+    },
+    {
+      "object": "lineageeffect.bo_golem_smoke_h.SpriteEmitter20",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.39899998903274536,
+      "initialParticlesPerSecond": 80.0
+    },
+    {
+      "object": "lineageeffect.e_lava_golem.SpriteEmitter17",
+      "useDirectionAs": 1,
+      "fadeIn": false,
+      "fadeInEndTime": null,
+      "initialParticlesPerSecond": 10.0
+    },
+    {
+      "object": "lineageeffect.e_lava_golem.SpriteEmitter35",
+      "useDirectionAs": 1,
+      "fadeIn": false,
+      "fadeInEndTime": null,
+      "initialParticlesPerSecond": 2.0
+    },
+    {
+      "object": "lineageeffect.e_u070_a.SpriteEmitter16",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.14000000059604645,
+      "initialParticlesPerSecond": 2.25
+    },
+    {
+      "object": "lineageeffect.e_u071_a.SpriteEmitter3",
+      "useDirectionAs": 1,
+      "fadeIn": false,
+      "fadeInEndTime": null,
+      "initialParticlesPerSecond": 40.0
+    },
+    {
+      "object": "lineageeffect.e_u076_r.SpriteEmitter1",
+      "useDirectionAs": 4,
+      "fadeIn": false,
+      "fadeInEndTime": null,
+      "initialParticlesPerSecond": 50.0
+    },
+    {
+      "object": "lineageeffect.e_u083_a.SpriteEmitter5",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.004999999888241291,
+      "initialParticlesPerSecond": 1000.0
+    },
+    {
+      "object": "lineageeffect.e_u541_cannon_fl.SpriteEmitter24",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.20000000298023224,
+      "initialParticlesPerSecond": 50.0
+    },
+    {
+      "object": "lineageeffect.e_u541_cannon_fl.SpriteEmitter26",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.1599999964237213,
+      "initialParticlesPerSecond": 70.0
+    },
+    {
+      "object": "lineageeffect.e_u541_cannon_fl.SpriteEmitter27",
+      "useDirectionAs": 5,
+      "fadeIn": true,
+      "fadeInEndTime": 0.009999999776482582,
+      "initialParticlesPerSecond": 40.0
+    },
+    {
+      "object": "lineageeffect.m_u800_a.SpriteEmitter28",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.05000000074505806,
+      "initialParticlesPerSecond": 8.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_barrier_b.SpriteEmitter267",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.41999998688697815,
+      "initialParticlesPerSecond": 10.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_charge_a_ra.SpriteEmitter298",
+      "useDirectionAs": 4,
+      "fadeIn": true,
+      "fadeInEndTime": 0.026000000536441803,
+      "initialParticlesPerSecond": 80.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_charge_b_ra.SpriteEmitter441",
+      "useDirectionAs": 4,
+      "fadeIn": true,
+      "fadeInEndTime": 0.026000000536441803,
+      "initialParticlesPerSecond": 80.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_charge_c_ra.SpriteEmitter331",
+      "useDirectionAs": 4,
+      "fadeIn": true,
+      "fadeInEndTime": 0.026000000536441803,
+      "initialParticlesPerSecond": 80.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_clamp_cs.SpriteEmitter185",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.9599999785423279,
+      "initialParticlesPerSecond": 12.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_clamp_cs.SpriteEmitter187",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.47999998927116394,
+      "initialParticlesPerSecond": 5.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter160",
+      "useDirectionAs": 1,
+      "fadeIn": false,
+      "fadeInEndTime": null,
+      "initialParticlesPerSecond": 5000.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter167",
+      "useDirectionAs": 1,
+      "fadeIn": false,
+      "fadeInEndTime": null,
+      "initialParticlesPerSecond": 5000.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter184",
+      "useDirectionAs": 1,
+      "fadeIn": false,
+      "fadeInEndTime": null,
+      "initialParticlesPerSecond": 5000.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_trance_a_co_a.SpriteEmitter276",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.00800000037997961,
+      "initialParticlesPerSecond": 15.0
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_trance_a_co_b.SpriteEmitter276",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.00800000037997961,
+      "initialParticlesPerSecond": 15.0
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter37",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.06400000303983688,
+      "initialParticlesPerSecond": 38.0
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter10",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.07199999690055847,
+      "initialParticlesPerSecond": 55.0
+    },
+    {
+      "object": "lineageeffect.mb_valakas_trample_ca.SpriteEmitter30",
+      "useDirectionAs": 1,
+      "fadeIn": false,
+      "fadeInEndTime": null,
+      "initialParticlesPerSecond": 1000.0
+    },
+    {
+      "object": "lineageeffect.s_u509_c.SpriteEmitter17",
+      "useDirectionAs": 4,
+      "fadeIn": true,
+      "fadeInEndTime": 0.11999999731779099,
+      "initialParticlesPerSecond": 20.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_000_a.SpriteEmitter159",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_001_a.SpriteEmitter163",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_001_a.SpriteEmitter165",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_002_a.SpriteEmitter167",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.09000000357627869,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_003_a.SpriteEmitter171",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_003_a.SpriteEmitter173",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_004_a.SpriteEmitter175",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_005_a.SpriteEmitter178",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_006_a.SpriteEmitter180",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_007_a.SpriteEmitter183",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_008_a.SpriteEmitter187",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_008_a.SpriteEmitter189",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_000_a.SpriteEmitter129",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_001_a.SpriteEmitter137",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_001_a.SpriteEmitter139",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_002_a.SpriteEmitter141",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.09000000357627869,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_003_a.SpriteEmitter145",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_003_a.SpriteEmitter147",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_004_a.SpriteEmitter149",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_005_a.SpriteEmitter152",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_006_a.SpriteEmitter154",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_007_a.SpriteEmitter157",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_008_a.SpriteEmitter131",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_008_a.SpriteEmitter133",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_000_a.SpriteEmitter95",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_001_a.SpriteEmitter101",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_001_a.SpriteEmitter99",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_002_a.SpriteEmitter103",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.09000000357627869,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_003_a.SpriteEmitter107",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_003_a.SpriteEmitter109",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_004_a.SpriteEmitter111",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_005_a.SpriteEmitter114",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_006_a.SpriteEmitter116",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_007_a.SpriteEmitter119",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_008_a.SpriteEmitter123",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_008_a.SpriteEmitter125",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_000_a.SpriteEmitter159",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_001_a.SpriteEmitter163",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_001_a.SpriteEmitter165",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_002_a.SpriteEmitter167",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.09000000357627869,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_003_a.SpriteEmitter171",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_003_a.SpriteEmitter173",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_004_a.SpriteEmitter175",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_005_a.SpriteEmitter178",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_006_a.SpriteEmitter180",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_007_a.SpriteEmitter183",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_008_a.SpriteEmitter187",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_008_a.SpriteEmitter189",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_000_a.SpriteEmitter129",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_001_a.SpriteEmitter137",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_001_a.SpriteEmitter139",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_002_a.SpriteEmitter141",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.09000000357627869,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_003_a.SpriteEmitter145",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_003_a.SpriteEmitter147",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_004_a.SpriteEmitter149",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_005_a.SpriteEmitter152",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_006_a.SpriteEmitter154",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_007_a.SpriteEmitter157",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_008_a.SpriteEmitter131",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_008_a.SpriteEmitter133",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_000_a.SpriteEmitter95",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_001_a.SpriteEmitter101",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_001_a.SpriteEmitter99",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_002_a.SpriteEmitter103",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.09000000357627869,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_003_a.SpriteEmitter107",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_003_a.SpriteEmitter109",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_004_a.SpriteEmitter111",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_005_a.SpriteEmitter114",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_006_a.SpriteEmitter116",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_007_a.SpriteEmitter119",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.38999998569488525,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_008_a.SpriteEmitter123",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_008_a.SpriteEmitter125",
+      "useDirectionAs": 1,
+      "fadeIn": true,
+      "fadeInEndTime": 0.36000001430511475,
+      "initialParticlesPerSecond": 4.0
+    }
+  ],
+  "sprayWithSidewaysAcceleration": [
+    {
+      "object": "lineageeffect.e_u082_rainbow.SpriteEmitter35",
+      "acceleration": [
+        0.0,
+        50.0,
+        -30.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u082_rainbow.SpriteEmitter36",
+      "acceleration": [
+        0.0,
+        -50.0,
+        -30.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_a.SpriteEmitter24",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_a.SpriteEmitter27",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_b.SpriteEmitter10",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_b.SpriteEmitter7",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_c.SpriteEmitter106",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_c.SpriteEmitter109",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_d.SpriteEmitter20",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_d.SpriteEmitter23",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_e.SpriteEmitter36",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_e.SpriteEmitter39",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_f.SpriteEmitter40",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_f.SpriteEmitter43",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_g.SpriteEmitter28",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_g.SpriteEmitter31",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_h.SpriteEmitter0",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_h.SpriteEmitter12",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_i.SpriteEmitter2",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_i.SpriteEmitter6",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_j.SpriteEmitter32",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_j.SpriteEmitter35",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_k.SpriteEmitter16",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u092_k.SpriteEmitter19",
+      "acceleration": [
+        0.0,
+        6.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u300_heart_fl.SpriteEmitter9",
+      "acceleration": [
+        -42.78300094604492,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.e_u805_mouth.SpriteEmitter11",
+      "acceleration": [
+        5.0,
+        0.0,
+        20.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_clamp_cs.SpriteEmitter185",
+      "acceleration": [
+        -8.0,
+        0.0,
+        3.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_clamp_cs.SpriteEmitter186",
+      "acceleration": [
+        -8.0,
+        0.0,
+        3.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_clamp_cs.SpriteEmitter187",
+      "acceleration": [
+        -8.0,
+        0.0,
+        3.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter159",
+      "acceleration": [
+        -50.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter160",
+      "acceleration": [
+        -50.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter167",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter184",
+      "acceleration": [
+        5.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_body.SpriteEmitter18",
+      "acceleration": [
+        10.0,
+        10.0,
+        -150.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter30",
+      "acceleration": [
+        -50.0,
+        0.0,
+        30.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter34",
+      "acceleration": [
+        200.0,
+        0.0,
+        200.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter35",
+      "acceleration": [
+        200.0,
+        0.0,
+        200.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter36",
+      "acceleration": [
+        200.0,
+        0.0,
+        15.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter37",
+      "acceleration": [
+        60.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter38",
+      "acceleration": [
+        50.0,
+        0.0,
+        15.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_high_fl.SpriteEmitter39",
+      "acceleration": [
+        -50.0,
+        0.0,
+        30.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter11",
+      "acceleration": [
+        50.0,
+        0.0,
+        15.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter20",
+      "acceleration": [
+        -50.0,
+        0.0,
+        30.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter3",
+      "acceleration": [
+        1300.0,
+        0.0,
+        200.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter41",
+      "acceleration": [
+        1400.0,
+        0.0,
+        200.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fl.SpriteEmitter7",
+      "acceleration": [
+        200.0,
+        0.0,
+        20.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter22",
+      "acceleration": [
+        350.0,
+        0.0,
+        200.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter23",
+      "acceleration": [
+        50.0,
+        0.0,
+        100.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter4",
+      "acceleration": [
+        350.0,
+        0.0,
+        50.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter5",
+      "acceleration": [
+        350.0,
+        0.0,
+        250.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter8",
+      "acceleration": [
+        -500.0,
+        5.0,
+        200.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_breath_low_fo.SpriteEmitter9",
+      "acceleration": [
+        -500.0,
+        5.0,
+        200.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_debris.SpriteEmitter23",
+      "acceleration": [
+        -10.0,
+        0.0,
+        -30.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_debris.SpriteEmitter24",
+      "acceleration": [
+        -5.0,
+        0.0,
+        -50.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mb_valakas_trample_ca.SpriteEmitter28",
+      "acceleration": [
+        -20.0,
+        0.0,
+        20.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.mp_super_strike_a_co.SpriteEmitter13",
+      "acceleration": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.s_u509_c.MeshEmitter10",
+      "acceleration": [
+        -300.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.s_u509_c.SpriteEmitter17",
+      "acceleration": [
+        -10.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_000_a.SpriteEmitter159",
+      "acceleration": [
+        13.0,
+        -2.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_001_a.SpriteEmitter163",
+      "acceleration": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_001_a.SpriteEmitter165",
+      "acceleration": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_002_a.SpriteEmitter167",
+      "acceleration": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_003_a.SpriteEmitter171",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_003_a.SpriteEmitter173",
+      "acceleration": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_004_a.SpriteEmitter175",
+      "acceleration": [
+        9.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_005_a.SpriteEmitter178",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_006_a.SpriteEmitter180",
+      "acceleration": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_007_a.SpriteEmitter183",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_008_a.SpriteEmitter187",
+      "acceleration": [
+        4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b2_008_a.SpriteEmitter189",
+      "acceleration": [
+        -4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_000_a.SpriteEmitter129",
+      "acceleration": [
+        13.0,
+        -2.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_001_a.SpriteEmitter137",
+      "acceleration": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_001_a.SpriteEmitter139",
+      "acceleration": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_002_a.SpriteEmitter141",
+      "acceleration": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_003_a.SpriteEmitter145",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_003_a.SpriteEmitter147",
+      "acceleration": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_004_a.SpriteEmitter149",
+      "acceleration": [
+        9.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_005_a.SpriteEmitter152",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_006_a.SpriteEmitter154",
+      "acceleration": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_007_a.SpriteEmitter157",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_008_a.SpriteEmitter131",
+      "acceleration": [
+        4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b3_008_a.SpriteEmitter133",
+      "acceleration": [
+        -4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_000_a.SpriteEmitter95",
+      "acceleration": [
+        13.0,
+        -2.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_001_a.SpriteEmitter101",
+      "acceleration": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_001_a.SpriteEmitter99",
+      "acceleration": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_002_a.SpriteEmitter103",
+      "acceleration": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_003_a.SpriteEmitter107",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_003_a.SpriteEmitter109",
+      "acceleration": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_004_a.SpriteEmitter111",
+      "acceleration": [
+        9.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_005_a.SpriteEmitter114",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_006_a.SpriteEmitter116",
+      "acceleration": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_007_a.SpriteEmitter119",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_008_a.SpriteEmitter123",
+      "acceleration": [
+        4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_b4_008_a.SpriteEmitter125",
+      "acceleration": [
+        -4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_000_a.SpriteEmitter159",
+      "acceleration": [
+        12.0,
+        -2.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_001_a.SpriteEmitter163",
+      "acceleration": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_001_a.SpriteEmitter165",
+      "acceleration": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_002_a.SpriteEmitter167",
+      "acceleration": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_003_a.SpriteEmitter171",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_003_a.SpriteEmitter173",
+      "acceleration": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_004_a.SpriteEmitter175",
+      "acceleration": [
+        9.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_005_a.SpriteEmitter178",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_006_a.SpriteEmitter180",
+      "acceleration": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_007_a.SpriteEmitter183",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_008_a.SpriteEmitter187",
+      "acceleration": [
+        4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r2_008_a.SpriteEmitter189",
+      "acceleration": [
+        -4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_000_a.SpriteEmitter129",
+      "acceleration": [
+        12.0,
+        -2.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_001_a.SpriteEmitter137",
+      "acceleration": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_001_a.SpriteEmitter139",
+      "acceleration": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_002_a.SpriteEmitter141",
+      "acceleration": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_003_a.SpriteEmitter145",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_003_a.SpriteEmitter147",
+      "acceleration": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_004_a.SpriteEmitter149",
+      "acceleration": [
+        9.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_005_a.SpriteEmitter152",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_006_a.SpriteEmitter154",
+      "acceleration": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_007_a.SpriteEmitter157",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_008_a.SpriteEmitter131",
+      "acceleration": [
+        4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r3_008_a.SpriteEmitter133",
+      "acceleration": [
+        -4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_000_a.SpriteEmitter95",
+      "acceleration": [
+        12.0,
+        -2.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_001_a.SpriteEmitter101",
+      "acceleration": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_001_a.SpriteEmitter99",
+      "acceleration": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_002_a.SpriteEmitter103",
+      "acceleration": [
+        3.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_003_a.SpriteEmitter107",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_003_a.SpriteEmitter109",
+      "acceleration": [
+        -4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_004_a.SpriteEmitter111",
+      "acceleration": [
+        9.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_005_a.SpriteEmitter114",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_006_a.SpriteEmitter116",
+      "acceleration": [
+        12.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_007_a.SpriteEmitter119",
+      "acceleration": [
+        4.0,
+        0.0,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_008_a.SpriteEmitter123",
+      "acceleration": [
+        4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    },
+    {
+      "object": "lineageeffect.w_vari_r4_008_a.SpriteEmitter125",
+      "acceleration": [
+        -4.0,
+        -1.2000000476837158,
+        0.0
+      ],
+      "independentSprayAccel": false
+    }
+  ],
+  "sprayWithIndependentSprayAccel": [
+    {
+      "object": "lineageeffect.e_u055_a.SpriteEmitter1",
+      "acceleration": [
+        0.0,
+        0.0,
+        10.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u061_breath.SpriteEmitter44",
+      "acceleration": [
+        0.0,
+        0.0,
+        60.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u061_lastbreath.SpriteEmitter41",
+      "acceleration": [
+        0.0,
+        0.0,
+        60.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u062_aura.SpriteEmitter0",
+      "acceleration": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u062_aura.SpriteEmitter1",
+      "acceleration": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u062_onaura.SpriteEmitter36",
+      "acceleration": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u067_hand.SpriteEmitter53",
+      "acceleration": [
+        0.0,
+        0.0,
+        200.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u069_a.SpriteEmitter1",
+      "acceleration": [
+        0.0,
+        0.0,
+        -1000.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u069_a.SpriteEmitter2",
+      "acceleration": [
+        0.0,
+        0.0,
+        -50.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u069_b.SpriteEmitter17",
+      "acceleration": [
+        0.0,
+        0.0,
+        -1000.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u069_b.SpriteEmitter19",
+      "acceleration": [
+        0.0,
+        0.0,
+        -50.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u069_b.SpriteEmitter20",
+      "acceleration": [
+        0.0,
+        0.0,
+        -100.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u069_body.SpriteEmitter0",
+      "acceleration": [
+        0.0,
+        0.0,
+        -80.0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u075_r.MeshEmitter1",
+      "acceleration": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "object": "lineageeffect.e_u076_r.MeshEmitter0",
+      "acceleration": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "relativeTrailerClasses": {
+    "el_ice_dagger_pr": {
+      "agents": [
+        "el.1237"
+      ],
+      "bRotEmitter": true,
+      "rotPerSecond": [
+        0,
+        0,
+        30000
+      ],
+      "bSelfRotation": false
+    },
+    "el_wind_strike_pr": {
+      "agents": [
+        "el.1177"
+      ],
+      "bRotEmitter": false,
+      "rotPerSecond": null,
+      "bSelfRotation": false
+    },
+    "bl_berserker_spirit_ta": {
+      "agents": [
+        "bl.1062",
+        "mu.4352",
+        "Hero.396"
+      ],
+      "bRotEmitter": false,
+      "rotPerSecond": null,
+      "bSelfRotation": false
+    },
+    "sp_wind_walk_ta": {
+      "agents": [
+        "mu.4322"
+      ],
+      "bRotEmitter": false,
+      "rotPerSecond": null,
+      "bSelfRotation": false
+    },
+    "sp_agility_ta": {
+      "agents": [
+        "sp.1087",
+        "mu.4406"
+      ],
+      "bRotEmitter": false,
+      "rotPerSecond": null,
+      "bSelfRotation": false
+    },
+    "wh_magic_barrier_ta": {
+      "agents": [
+        "White.1036"
+      ],
+      "bRotEmitter": false,
+      "rotPerSecond": null,
+      "bSelfRotation": false
+    },
+    "s_u805_channeling_mesh": {
+      "agents": [
+        "item.3626"
+      ],
+      "bRotEmitter": false,
+      "rotPerSecond": null,
+      "bSelfRotation": false
+    },
+    "s_u806_channeling_mesh": {
+      "agents": [
+        "White.427"
+      ],
+      "bRotEmitter": false,
+      "rotPerSecond": null,
+      "bSelfRotation": false
+    }
+  }
+}

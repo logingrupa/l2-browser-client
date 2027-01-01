@@ -1,0 +1,961 @@
+{
+  "item": 1,
+  "request": "RW-25 question 1",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client\\system\\Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a"
+  },
+  "pseudocode": "UParticleEmitter::SpawnParticle 0x10604190, after the switch of RW-22 (L = location, V = start velocity + age * Acceleration):\n  if UseRotationFrom is Actor, Offset or Normal: V turned                      // up to 0x10604e7e\n  if GetVelocityDirectionFrom(+0x400) != 0:                                    // 0x10604e81\n      U = (CoordinateSystem == 1 or == 4) ? SafeNormal(L) : SafeNormal(actor.Location - L)          // 0x10604e8e, 0x10604e98\n      1 PTVD_StartPositionAndOwner:  V = (-V.x * U.x, -V.y * U.y, -V.z * U.z)   // 0x10604faa\n      2 PTVD_OwnerAndStartPosition:  V = ( V.x * U.x,  V.y * U.y,  V.z * U.z)   // 0x10604f73\n      3 PTVD_AddRadial:              V += U * rand(StartVelocityRadialRange +0x3b8)                  // 0x10604f33\n  if AddVelocityFromOtherEmitter(+0x3e4) >= 0: V += other particle's velocity * rand(multiplier)     // 0x10605005, not turned first\n  if CoordinateSystem == 4:  L and V turned by actor.Rotation, L += actor.Location + age * actor.Velocity      // 0x10605096\n  L += age * V\n\nUParticleEmitter::UpdateParticles 0x10605dc0, per living particle:\n  moving = not (flags(+0xbc) & 2) or CoordinateSystem == 1                     // 0x106062e1 to 0x106062f2\n  flags & 4 (born in this update): moving = 0, clear the bit\n  if moving:  V += Acceleration * dt;  OldLocation = Location;  Location += VelocityMultiplier * V * dt      // 0x106063e3\n  if moving and CoordinateSystem != 1:  collision                              // 0x1060670b, 0x10606713\n  clamp V to MaxAbsVelocity\n  loss = rand(VelocityLossRange +0x3cc)\n  if CoordinateSystem == 4 and not IndependentSprayAccel:                      // 0x10607c77\n      W = V turned back by StoredRotation(+0xc8);  V -= (loss * W * dt) turned by StoredRotation\n  else:  V -= loss * V * dt                                                    // 0x10607d73\n  if collided and MinSquaredVelocity(+0x374) != 0 and |V|^2 < MinSquaredVelocity:  flags |= 2          // 0x10607e1a to 0x10607e46\n\nUBeamEmitter::RenderParticles 0x10537560:\n  camera = scene camera;  if CoordinateSystem == 1:  camera = (camera - actor.Location) turned back by actor.Rotation        // 0x105375e7\n  build the beams around the stored points, facing camera\n  world = CoordinateSystem == 1 ? Rotation(actor) * Translation(actor) : identity                     // 0x10537b6a",
+  "claims": [
+    {
+      "id": "RW25-1",
+      "question": "Relative uses the local location for the velocity direction, with the opposite sign of Independent",
+      "answer": "No system turns the start velocity at 0x10604e8e, but Relative gets the opposite sign from Independent when GetVelocityDirectionFrom is used. Only Spray turns the velocity, later and in any case.\n- 0x10604e8e, SpawnParticle: only reached if GetVelocityDirectionFrom (+0x400) is not None. It picks a unit vector U. For Relative and Spray, U = normal(particle location), which is still local there. For the others, U = normal(actor.Location - particle location). The first points away from the actor, the second points to it. Then each axis is multiplied: PTVD_StartPositionAndOwner (1) gives V = -V * U, PTVD_OwnerAndStartPosition (2) gives V = V * U, PTVD_AddRadial (3) gives V += U * random StartVelocityRadialRange. So with option 1 and a positive StartVelocityRange a Relative or Spray particle flies towards the actor and an Independent one away from it. Option 2 is the other way round.\n- The velocity at that point already contains age * Acceleration, so that part is multiplied too.\n- After it, Spray alone turns location and velocity by the actor's rotation (RW-22). UseRotationFrom turns the velocity before it, in every system.\n- 0x106062e5, UpdateParticles: the at-rest flag (particle +0xbc bit 1) stops acceleration, movement and collision, except for Relative. The flag is set at 0x10607e46 when a particle collided in this update and its squared speed is below MinSquaredVelocity. Relative skips the collision (0x10606713), so it never gets the flag by itself and the test makes no difference there.\n- 0x10607c77, UpdateParticles: velocity loss. Normally V -= VelocityLoss * V * dt on each world axis. Spray without IndependentSprayAccel takes the loss on the axes of the actor at birth: V is turned back by the stored rotation (+0xc8), multiplied, and turned forward again. With equal loss on all axes both give the same.\n- 0x105375e7, Beam draw: for Relative the camera position is brought into the actor's space, because the beam is built there. Sprite does the same in FillVertexBuffer.\n- 0x10537b6a, Beam draw: the world matrix, rotation(actor) * translation(actor) for Relative, identity for the others.\nAll 659 births of the new capture fit this: the location to within one float32 step of the world coordinates, velocity and acceleration to within 0.00003. They contain 124 births with option 1 and 198 with option 2. In births.jsonl you find the values before and after each step.",
+      "pseudocode": "UParticleEmitter::SpawnParticle 0x10604190, after the switch of RW-22 (L = location, V = start velocity + age * Acceleration):\n  if UseRotationFrom is Actor, Offset or Normal: V turned                      // up to 0x10604e7e\n  if GetVelocityDirectionFrom(+0x400) != 0:                                    // 0x10604e81\n      U = (CoordinateSystem == 1 or == 4) ? SafeNormal(L) : SafeNormal(actor.Location - L)          // 0x10604e8e, 0x10604e98\n      1 PTVD_StartPositionAndOwner:  V = (-V.x * U.x, -V.y * U.y, -V.z * U.z)   // 0x10604faa\n      2 PTVD_OwnerAndStartPosition:  V = ( V.x * U.x,  V.y * U.y,  V.z * U.z)   // 0x10604f73\n      3 PTVD_AddRadial:              V += U * rand(StartVelocityRadialRange +0x3b8)                  // 0x10604f33\n  if AddVelocityFromOtherEmitter(+0x3e4) >= 0: V += other particle's velocity * rand(multiplier)     // 0x10605005, not turned first\n  if CoordinateSystem == 4:  L and V turned by actor.Rotation, L += actor.Location + age * actor.Velocity      // 0x10605096\n  L += age * V\n\nUParticleEmitter::UpdateParticles 0x10605dc0, per living particle:\n  moving = not (flags(+0xbc) & 2) or CoordinateSystem == 1                     // 0x106062e1 to 0x106062f2\n  flags & 4 (born in this update): moving = 0, clear the bit\n  if moving:  V += Acceleration * dt;  OldLocation = Location;  Location += VelocityMultiplier * V * dt      // 0x106063e3\n  if moving and CoordinateSystem != 1:  collision                              // 0x1060670b, 0x10606713\n  clamp V to MaxAbsVelocity\n  loss = rand(VelocityLossRange +0x3cc)\n  if CoordinateSystem == 4 and not IndependentSprayAccel:                      // 0x10607c77\n      W = V turned back by StoredRotation(+0xc8);  V -= (loss * W * dt) turned by StoredRotation\n  else:  V -= loss * V * dt                                                    // 0x10607d73\n  if collided and MinSquaredVelocity(+0x374) != 0 and |V|^2 < MinSquaredVelocity:  flags |= 2          // 0x10607e1a to 0x10607e46\n\nUBeamEmitter::RenderParticles 0x10537560:\n  camera = scene camera;  if CoordinateSystem == 1:  camera = (camera - actor.Location) turned back by actor.Rotation        // 0x105375e7\n  build the beams around the stored points, facing camera\n  world = CoordinateSystem == 1 ? Rotation(actor) * Translation(actor) : identity                     // 0x10537b6a",
+      "addresses": [
+        "0x10604e81",
+        "0x10604ee7",
+        "0x10604f4e",
+        "0x10604fa8",
+        "0x10604fff",
+        "0x10605077",
+        "0x106062cb",
+        "0x106063e3",
+        "0x1060670b",
+        "0x10607c77",
+        "0x10607cf0",
+        "0x10607d65",
+        "0x10607dd4",
+        "0x10607e44",
+        "0x105375e7",
+        "0x10537b6a",
+        "0x10537560"
+      ],
+      "fixture": {
+        "inputs": [
+          "Skill casts, with the fixture of RW-22",
+          "Offline viewer, no server session."
+        ],
+        "outputs": [
+          "locations and velocities before and after each step"
+        ]
+      },
+      "replayCount": 28,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604e81",
+          "bytesHex": "80bb00040000000f84770100008a83080100003c01745d3c0474598b832004000005bc010000d900d827d95d74d94004d86704d95d6cd94008d86708d95d54d94574d95dc4d9456cd95dc8d94554d95dcc8d8d7cffffff518d4dc4ff154cd9d8118b10895540",
+          "disasm": "cmp byte ptr [ebx + 0x400], 0; je 0x10605005; mov al, byte ptr [ebx + 0x108]; cmp al, 1; je 0x10604ef5; cmp al, 4; je 0x10604ef5; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1bc; fld dword ptr [eax]; fsub dword ptr [edi]; fstp dword ptr [ebp + 0x74]; fld dword ptr [eax + 4]; fsub dword ptr [edi + 4]; fstp dword ptr [ebp + 0x6c]; fld dword ptr [eax + 8]; fsub dword ptr [edi + 8]; fstp dword ptr [ebp + 0x54]; fld dword ptr [ebp + 0x74]; fstp dword ptr [ebp - 0x3c]; fld dword ptr [ebp + 0x6c]; fstp dword ptr [ebp - 0x38]; fld dword ptr [ebp + 0x54]; fstp dword ptr [ebp - 0x34]; lea ecx, [ebp - 0x84]; push ecx; lea ecx, [ebp - 0x3c]; call dword ptr [0x11d8d94c]; mov edx, dword ptr [eax]; mov dword ptr [ebp + 0x40], edx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604ee7",
+          "bytesHex": "8b4804894d448b5008895548eb208d857cffffff508bcfff154cd9d8118b08894d408b50048955448b40088945480fb6830004000083e8010f848500000083e801744983e8010f85d20000008d4d40518d8bb8030000ff1578ddd81151d91c248d957cffffff52",
+          "disasm": "mov ecx, dword ptr [eax + 4]; mov dword ptr [ebp + 0x44], ecx; mov edx, dword ptr [eax + 8]; mov dword ptr [ebp + 0x48], edx; jmp 0x10604f15; lea eax, [ebp - 0x84]; push eax; mov ecx, edi; call dword ptr [0x11d8d94c]; mov ecx, dword ptr [eax]; mov dword ptr [ebp + 0x40], ecx; mov edx, dword ptr [eax + 4]; mov dword ptr [ebp + 0x44], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ebp + 0x48], eax; movzx eax, byte ptr [ebx + 0x400]; sub eax, 1; je 0x10604faa; sub eax, 1; je 0x10604f73; sub eax, 1; jne 0x10605005; lea ecx, [ebp + 0x40]; push ecx; lea ecx, [ebx + 0x3b8]; call dword ptr [0x11d8dd78]; push ecx; fstp dword ptr [esp]; lea edx, [ebp - 0x84]; push edx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604f4e",
+          "bytesHex": "e8de48d0ff83c40cd906d800d91ed94004d84604d95e04d94008d84608d95e08e992000000d94540d80ed95d74d94604d84d44d95d6cd94608d84d48d95d54d94574d95d18d9456cd95d1cd94554d95d208b45188b4d1c8b5520",
+          "disasm": "call 0x10309831; add esp, 0xc; fld dword ptr [esi]; fadd dword ptr [eax]; fstp dword ptr [esi]; fld dword ptr [eax + 4]; fadd dword ptr [esi + 4]; fstp dword ptr [esi + 4]; fld dword ptr [eax + 8]; fadd dword ptr [esi + 8]; fstp dword ptr [esi + 8]; jmp 0x10605005; fld dword ptr [ebp + 0x40]; fmul dword ptr [esi]; fstp dword ptr [ebp + 0x74]; fld dword ptr [esi + 4]; fmul dword ptr [ebp + 0x44]; fstp dword ptr [ebp + 0x6c]; fld dword ptr [esi + 8]; fmul dword ptr [ebp + 0x48]; fstp dword ptr [ebp + 0x54]; fld dword ptr [ebp + 0x74]; fstp dword ptr [ebp + 0x18]; fld dword ptr [ebp + 0x6c]; fstp dword ptr [ebp + 0x1c]; fld dword ptr [ebp + 0x54]; fstp dword ptr [ebp + 0x20]; mov eax, dword ptr [ebp + 0x18]; mov ecx, dword ptr [ebp + 0x1c]; mov edx, dword ptr [ebp + 0x20]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604fa8",
+          "bytesHex": "eb53d906d9e0d95d74d94604d9e0d95d6cd94608d9e0d95d54d94574d99508ffffffd84d40d95d74d9456cd84d44d95d6cd94554d84d48d95d54d94574d95d24d9456cd95d28d94554d95d2c8b45248b4d288b552c8906",
+          "disasm": "jmp 0x10604ffd; fld dword ptr [esi]; fchs ; fstp dword ptr [ebp + 0x74]; fld dword ptr [esi + 4]; fchs ; fstp dword ptr [ebp + 0x6c]; fld dword ptr [esi + 8]; fchs ; fstp dword ptr [ebp + 0x54]; fld dword ptr [ebp + 0x74]; fst dword ptr [ebp - 0xf8]; fmul dword ptr [ebp + 0x40]; fstp dword ptr [ebp + 0x74]; fld dword ptr [ebp + 0x6c]; fmul dword ptr [ebp + 0x44]; fstp dword ptr [ebp + 0x6c]; fld dword ptr [ebp + 0x54]; fmul dword ptr [ebp + 0x48]; fstp dword ptr [ebp + 0x54]; fld dword ptr [ebp + 0x74]; fstp dword ptr [ebp + 0x24]; fld dword ptr [ebp + 0x6c]; fstp dword ptr [ebp + 0x28]; fld dword ptr [ebp + 0x54]; fstp dword ptr [ebp + 0x2c]; mov eax, dword ptr [ebp + 0x24]; mov ecx, dword ptr [ebp + 0x28]; mov edx, dword ptr [ebp + 0x2c]; mov dword ptr [esi], eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604fff",
+          "bytesHex": "894e048956088b83e403000085c00f8c830000008b8b200400008b91bc0300008b0c8283b93c040000007e6b8b837004000099f7b93c04000069d2e000000003912c0400008955748d8508ffffff508d8be8030000ff1574ddd8118b4d74d94118d808d95d74d9411cd84804d95d6cd94120d84808d95d54",
+          "disasm": "mov dword ptr [esi + 4], ecx; mov dword ptr [esi + 8], edx; mov eax, dword ptr [ebx + 0x3e4]; test eax, eax; jl 0x10605096; mov ecx, dword ptr [ebx + 0x420]; mov edx, dword ptr [ecx + 0x3bc]; mov ecx, dword ptr [edx + eax*4]; cmp dword ptr [ecx + 0x43c], 0; jle 0x10605096; mov eax, dword ptr [ebx + 0x470]; cdq ; idiv dword ptr [ecx + 0x43c]; imul edx, edx, 0xe0; add edx, dword ptr [ecx + 0x42c]; mov dword ptr [ebp + 0x74], edx; lea eax, [ebp - 0xf8]; push eax; lea ecx, [ebx + 0x3e8]; call dword ptr [0x11d8dd74]; mov ecx, dword ptr [ebp + 0x74]; fld dword ptr [ecx + 0x18]; fmul dword ptr [eax]; fstp dword ptr [ebp + 0x74]; fld dword ptr [ecx + 0x1c]; fmul dword ptr [eax + 4]; fstp dword ptr [ebp + 0x6c]; fld dword ptr [ecx + 0x20]; fmul dword ptr [eax + 8]; fstp dword ptr [ebp + 0x54]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10605077",
+          "bytesHex": "d94574d99514ffffffd806d91ed9456cd84604d95e04d94554d84608d95e08",
+          "disasm": "fld dword ptr [ebp + 0x74]; fst dword ptr [ebp - 0xec]; fadd dword ptr [esi]; fstp dword ptr [esi]; fld dword ptr [ebp + 0x6c]; fadd dword ptr [esi + 4]; fstp dword ptr [esi + 4]; fld dword ptr [ebp + 0x54]; fadd dword ptr [esi + 8]; fstp dword ptr [esi + 8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106062cb",
+          "bytesHex": "8b87bc000000a801750c834544018b7d3483c701ebc1a802740d80be0801000001740433dbeb05bb01000000a804741033db83e0fb8987bc000000d9457ceb15d987ac000000d9457cd9c0dec2d9c9d99fac000000",
+          "disasm": "mov eax, dword ptr [edi + 0xbc]; test al, 1; jne 0x106062e1; add dword ptr [ebp + 0x44], 1; mov edi, dword ptr [ebp + 0x34]; add edi, 1; jmp 0x106062a2; test al, 2; je 0x106062f2; cmp byte ptr [esi + 0x108], 1; je 0x106062f2; xor ebx, ebx; jmp 0x106062f7; mov ebx, 1; test al, 4; je 0x1060630b; xor ebx, ebx; and eax, 0xfffffffb; mov dword ptr [edi + 0xbc], eax; fld dword ptr [ebp + 0x7c]; jmp 0x10606320; fld dword ptr [edi + 0xac]; fld dword ptr [ebp + 0x7c]; fld st(0); faddp st(2); fxch st(1); fstp dword ptr [edi + 0xac]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106063e3",
+          "bytesHex": "85db0f8405030000d987d4000000",
+          "disasm": "test ebx, ebx; je 0x106066f0; fld dword ptr [edi + 0xd4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1060670b",
+          "bytesHex": "85db0f84d707000080be08010000010f84ca070000f6464002",
+          "disasm": "test ebx, ebx; je 0x10606eea; cmp byte ptr [esi + 0x108], 1; je 0x10606eea; test byte ptr [esi + 0x40], 2"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10607c77",
+          "bytesHex": "80be08010000040f85ef000000f64640010f85e50000008d8598fdffff508d8ecc030000ff1574ddd8118945708d87c80000008d5f18508d8d78fcffff518b0d38d7d81183c118ff1540d7d811508d9580fdffff528bcbff152cdbd8118b4d70d901d808d99dbcfeffffd94104d84804d99dc0feffffd94108",
+          "disasm": "cmp byte ptr [esi + 0x108], 4; jne 0x10607d73; test byte ptr [esi + 0x40], 1; jne 0x10607d73; lea eax, [ebp - 0x268]; push eax; lea ecx, [esi + 0x3cc]; call dword ptr [0x11d8dd74]; mov dword ptr [ebp + 0x70], eax; lea eax, [edi + 0xc8]; lea ebx, [edi + 0x18]; push eax; lea ecx, [ebp - 0x388]; push ecx; mov ecx, dword ptr [0x11d8d738]; add ecx, 0x18; call dword ptr [0x11d8d740]; push eax; lea edx, [ebp - 0x280]; push edx; mov ecx, ebx; call dword ptr [0x11d8db2c]; mov ecx, dword ptr [ebp + 0x70]; fld dword ptr [ecx]; fmul dword ptr [eax]; fstp dword ptr [ebp - 0x144]; fld dword ptr [ecx + 4]; fmul dword ptr [eax + 4]; fstp dword ptr [ebp - 0x140]; fld dword ptr [ecx + 8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10607cf0",
+          "bytesHex": "d84808d99dc4feffffd985bcfeffffd9457cd9c0decad9c9d99de4fdffffd985c0feffffd8c9d99de8fdffffd88dc4feffffd99decfdffff8d87c8000000508d8518fcffff508b0d38d7d81183c118ff1544d7d811508d8d68fdffff518d8de4fdffffff152cdbd811d903d820d91bd94304d86004",
+          "disasm": "fmul dword ptr [eax + 8]; fstp dword ptr [ebp - 0x13c]; fld dword ptr [ebp - 0x144]; fld dword ptr [ebp + 0x7c]; fld st(0); fmulp st(2); fxch st(1); fstp dword ptr [ebp - 0x21c]; fld dword ptr [ebp - 0x140]; fmul st(1); fstp dword ptr [ebp - 0x218]; fmul dword ptr [ebp - 0x13c]; fstp dword ptr [ebp - 0x214]; lea eax, [edi + 0xc8]; push eax; lea eax, [ebp - 0x3e8]; push eax; mov ecx, dword ptr [0x11d8d738]; add ecx, 0x18; call dword ptr [0x11d8d744]; push eax; lea ecx, [ebp - 0x298]; push ecx; lea ecx, [ebp - 0x21c]; call dword ptr [0x11d8db2c]; fld dword ptr [ebx]; fsub dword ptr [eax]; fstp dword ptr [ebx]; fld dword ptr [ebx + 4]; fsub dword ptr [eax + 4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10607d65",
+          "bytesHex": "d95b04d94308d86008e9a40000008d9550fdffff528d8ecc030000ff1574ddd8118945708d5f18a138d7d81183c018508d8d38fdffff518bcbff152cdbd811d9008b4d70d809d99da4feffffd94104d84804d99da8feffffd94108d84808d99dacfeffffd985a4feffffd9457cd9c0",
+          "disasm": "fstp dword ptr [ebx + 4]; fld dword ptr [ebx + 8]; fsub dword ptr [eax + 8]; jmp 0x10607e17; lea edx, [ebp - 0x2b0]; push edx; lea ecx, [esi + 0x3cc]; call dword ptr [0x11d8dd74]; mov dword ptr [ebp + 0x70], eax; lea ebx, [edi + 0x18]; mov eax, dword ptr [0x11d8d738]; add eax, 0x18; push eax; lea ecx, [ebp - 0x2c8]; push ecx; mov ecx, ebx; call dword ptr [0x11d8db2c]; fld dword ptr [eax]; mov ecx, dword ptr [ebp + 0x70]; fmul dword ptr [ecx]; fstp dword ptr [ebp - 0x15c]; fld dword ptr [ecx + 4]; fmul dword ptr [eax + 4]; fstp dword ptr [ebp - 0x158]; fld dword ptr [ecx + 8]; fmul dword ptr [eax + 8]; fstp dword ptr [ebp - 0x154]; fld dword ptr [ebp - 0x15c]; fld dword ptr [ebp + 0x7c]; fld st(0)"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10607dd4",
+          "bytesHex": "decad9c9d99d8cfeffffd985a8feffffd8c9d99d90feffffd88dacfeffffd99d94feffffd903d8a58cfeffffd91bd94304d8a590feffffd95b04d94308d8a594feffffd95b08837d4800742dd9eed89e74030000dfe0f6c4447b1e8bcbff1540ddd811d98674030000ded9dfe0f6c441",
+          "disasm": "fmulp st(2); fxch st(1); fstp dword ptr [ebp - 0x174]; fld dword ptr [ebp - 0x158]; fmul st(1); fstp dword ptr [ebp - 0x170]; fmul dword ptr [ebp - 0x154]; fstp dword ptr [ebp - 0x16c]; fld dword ptr [ebx]; fsub dword ptr [ebp - 0x174]; fstp dword ptr [ebx]; fld dword ptr [ebx + 4]; fsub dword ptr [ebp - 0x170]; fstp dword ptr [ebx + 4]; fld dword ptr [ebx + 8]; fsub dword ptr [ebp - 0x16c]; fstp dword ptr [ebx + 8]; cmp dword ptr [ebp + 0x48], 0; je 0x10607e4d; fldz ; fcomp dword ptr [esi + 0x374]; fnstsw ax; test ah, 0x44; jnp 0x10607e4d; mov ecx, ebx; call dword ptr [0x11d8dd40]; fld dword ptr [esi + 0x374]; fcompp ; fnstsw ax; test ah, 0x41"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10607e44",
+          "bytesHex": "7507838fbc00000002",
+          "disasm": "jne 0x10607e4d; or dword ptr [edi + 0xbc], 2"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105375e7",
+          "bytesHex": "80bb080100000175578b83200400008d88bc010000",
+          "disasm": "cmp byte ptr [ebx + 0x108], 1; jne 0x10537647; mov eax, dword ptr [ebx + 0x420]; lea ecx, [eax + 0x1bc]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10537b6a",
+          "bytesHex": "80bb08010000010f8504010000",
+          "disasm": "cmp byte ptr [ebx + 0x108], 1; jne 0x10537c7b"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10537560",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.u",
+          "fileSha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+          "rowIndex": 2785,
+          "byteOffset": 259334,
+          "bytesHex": "acacce87a8c48fca8fc98fc88f",
+          "decodedValues": {
+            "object": "Engine.ParticleEmitter.EParticleVelocityDirection",
+            "values": {
+              "0": "PTVD_None",
+              "1": "PTVD_StartPositionAndOwner",
+              "2": "PTVD_OwnerAndStartPosition",
+              "3": "PTVD_AddRadial"
+            },
+            "xorKey": 172,
+            "decodedHex": "0000622b046823662365236423"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 66,
+          "decodedValues": {
+            "scene": "ice bolt shot, target moves",
+            "effect": "el_ice_bolt_ta 20_20.el_ice_bolt_ta0",
+            "emitter": "SpriteEmitter6",
+            "assetName": "Steam",
+            "coordinateSystem": 1,
+            "velocityDirectionFrom": 1,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              0,
+              0,
+              0
+            ],
+            "age": 0.0011226744391024113,
+            "actor": {
+              "location": [
+                11093.2109375,
+                94914,
+                -3426.60009765625
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              15.918245315551758,
+              -1.168062686920166,
+              -0.11583149433135986
+            ],
+            "locationAtDirection": [
+              15.918245315551758,
+              -1.168062686920166,
+              -0.11583149433135986
+            ],
+            "velocityBeforeDirection": [
+              10,
+              10,
+              -21.923887252807617
+            ],
+            "location": [
+              15.907049179077148,
+              -1.167241096496582,
+              -0.11601011455059052
+            ],
+            "velocity": [
+              -9.972923278808594,
+              0.7318017482757568,
+              -0.1591004878282547
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "oldLocation": [
+              15.918245315551758,
+              -1.168062686920166,
+              -0.11583149433135986
+            ],
+            "gaps": [
+              2.0963890712266675e-07,
+              5.813627979023295e-08,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 67,
+          "decodedValues": {
+            "scene": "ice bolt shot, target moves",
+            "effect": "el_ice_bolt_ta 20_20.el_ice_bolt_ta0",
+            "emitter": "SpriteEmitter6",
+            "assetName": "Steam",
+            "coordinateSystem": 1,
+            "velocityDirectionFrom": 1,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              0,
+              0,
+              0
+            ],
+            "age": 0.003449810203164816,
+            "actor": {
+              "location": [
+                11168.9091796875,
+                94914,
+                -3426.60009765625
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              12.820143699645996,
+              -9.500447273254395,
+              -0.17703306674957275
+            ],
+            "locationAtDirection": [
+              12.820143699645996,
+              -9.500447273254395,
+              -0.17703306674957275
+            ],
+            "velocityBeforeDirection": [
+              10,
+              10,
+              -32.89834213256836
+            ],
+            "location": [
+              12.792428016662598,
+              -9.47990894317627,
+              -0.1782921552658081
+            ],
+            "velocity": [
+              -8.033864974975586,
+              5.953545093536377,
+              -0.36497238278388977
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "oldLocation": [
+              12.820143699645996,
+              -9.500447273254395,
+              -0.17703306674957275
+            ],
+            "gaps": [
+              3.7357429860662705e-07,
+              5.541884355864113e-07,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 470,
+          "decodedValues": {
+            "scene": "ice bolt cast, acceleration and direction set by hand",
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca1",
+            "emitter": "SpriteEmitter30",
+            "assetName": "waterdrop",
+            "coordinateSystem": 0,
+            "velocityDirectionFrom": 1,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              100,
+              0,
+              -50
+            ],
+            "age": 0.0030785107519477606,
+            "actor": {
+              "location": [
+                10876.763671875,
+                94943.140625,
+                -3454.974853515625
+              ],
+              "rotation": [
+                0,
+                14763,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              0,
+              18,
+              8
+            ],
+            "locationAtDirection": [
+              10876.763671875,
+              94961.140625,
+              -3446.974853515625
+            ],
+            "velocityBeforeDirection": [
+              0.30785107612609863,
+              -1.5714225769042969,
+              -1.1217408180236816
+            ],
+            "location": [
+              10876.763671875,
+              94961.1328125,
+              -3446.976318359375
+            ],
+            "velocity": [
+              0,
+              -1.4359840154647827,
+              -0.4555820822715759
+            ],
+            "acceleration": [
+              100,
+              0,
+              -50
+            ],
+            "oldLocation": [
+              10876.763671875,
+              94961.140625,
+              -3446.974853515625
+            ],
+            "gaps": [
+              0.00339180750597734,
+              8.30729680600939e-08,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 474,
+          "decodedValues": {
+            "scene": "ice bolt cast, acceleration and direction set by hand",
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca1",
+            "emitter": "SpriteEmitter30",
+            "assetName": "waterdrop",
+            "coordinateSystem": 0,
+            "velocityDirectionFrom": 1,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              100,
+              0,
+              -50
+            ],
+            "age": 0.0032382062636315823,
+            "actor": {
+              "location": [
+                10876.763671875,
+                94958.1640625,
+                -3454.974853515625
+              ],
+              "rotation": [
+                0,
+                18040,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              0,
+              18,
+              8
+            ],
+            "locationAtDirection": [
+              10876.763671875,
+              94976.1640625,
+              -3446.974853515625
+            ],
+            "velocityBeforeDirection": [
+              0.3238206207752228,
+              1.3413617610931396,
+              -3.2828917503356934
+            ],
+            "location": [
+              10876.763671875,
+              94976.171875,
+              -3446.979248046875
+            ],
+            "velocity": [
+              0,
+              1.2257517576217651,
+              -1.3333085775375366
+            ],
+            "acceleration": [
+              100,
+              0,
+              -50
+            ],
+            "oldLocation": [
+              10876.763671875,
+              94976.1640625,
+              -3446.974853515625
+            ],
+            "gaps": [
+              0.003843262617010623,
+              1.1054275228516985e-07,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 332,
+          "decodedValues": {
+            "scene": "ghost drain in place of the ice bolt cast",
+            "effect": "mb_frintessa_ghost_drain 20_20.mb_frintessa_ghost_drain0",
+            "emitter": "SpriteEmitter26",
+            "assetName": "STAR3",
+            "coordinateSystem": 4,
+            "velocityDirectionFrom": 2,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              5,
+              0,
+              0
+            ],
+            "age": 0.003940399736166,
+            "actor": {
+              "location": [
+                10795.9609375,
+                94914,
+                -3454.83642578125
+              ],
+              "rotation": [
+                0,
+                8192,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              -1.522531509399414,
+              -3.5405430793762207,
+              4.719825341987388e-16
+            ],
+            "locationAtDirection": [
+              -1.522531509399414,
+              -3.5405430793762207,
+              4.719825341987388e-16
+            ],
+            "velocityBeforeDirection": [
+              -5.202015399932861,
+              -3.3466601371765137,
+              7.961974143981934
+            ],
+            "location": [
+              10797.384765625,
+              94910.4375,
+              -3454.83642578125
+            ],
+            "velocity": [
+              -0.7208179831504822,
+              3.627100706100464,
+              9.75060706682367e-16
+            ],
+            "acceleration": [
+              3.535533905029297,
+              3.535533905029297,
+              0
+            ],
+            "oldLocation": [
+              -1.522531509399414,
+              -3.5405430793762207,
+              4.719825341987388e-16
+            ],
+            "gaps": [
+              0.0033421494881622493,
+              1.9776535342685975e-07,
+              9.034408776642522e-10
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 333,
+          "decodedValues": {
+            "scene": "ghost drain in place of the ice bolt cast",
+            "effect": "mb_frintessa_ghost_drain 20_20.mb_frintessa_ghost_drain0",
+            "emitter": "SpriteEmitter26",
+            "assetName": "STAR3",
+            "coordinateSystem": 4,
+            "velocityDirectionFrom": 2,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              5,
+              0,
+              0
+            ],
+            "age": 0.003740399843081832,
+            "actor": {
+              "location": [
+                10795.9609375,
+                94914,
+                -3454.83642578125
+              ],
+              "rotation": [
+                0,
+                8192,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              2.244269609451294,
+              -1.8986999988555908,
+              3.600088549177789e-16
+            ],
+            "locationAtDirection": [
+              2.244269609451294,
+              -1.8986999988555908,
+              3.600088549177789e-16
+            ],
+            "velocityBeforeDirection": [
+              16.225860595703125,
+              -15.457625389099121,
+              5.698721408843994
+            ],
+            "location": [
+              10798.8974609375,
+              94914.3046875,
+              -3454.83642578125
+            ],
+            "velocity": [
+              1.6995922327041626,
+              15.818849563598633,
+              6.978922034016506e-16
+            ],
+            "acceleration": [
+              3.535533905029297,
+              3.535533905029297,
+              0
+            ],
+            "oldLocation": [
+              2.244269609451294,
+              -1.8986999988555908,
+              3.600088549177789e-16
+            ],
+            "gaps": [
+              0.0011640649026958272,
+              6.280365454358616e-07,
+              9.034408776642522e-10
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 55,
+          "decodedValues": {
+            "scene": "ice bolt shot, target moves",
+            "effect": "p_u004_a 20_20.p_u004_a0",
+            "emitter": "SpriteEmitter8",
+            "assetName": "BlueNeedle",
+            "coordinateSystem": 1,
+            "velocityDirectionFrom": 2,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              0,
+              0,
+              0
+            ],
+            "age": 0.057804398238658905,
+            "actor": {
+              "location": [
+                10971.501953125,
+                94914,
+                -3426.736328125
+              ],
+              "rotation": [
+                316,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              2,
+              10.822007179260254,
+              4.022653102874756
+            ],
+            "locationAtDirection": [
+              2,
+              10.822007179260254,
+              4.022653102874756
+            ],
+            "velocityBeforeDirection": [
+              138.48902893066406,
+              133.98175048828125,
+              133.62193298339844
+            ],
+            "location": [
+              3.3663902282714844,
+              17.974918365478516,
+              6.674324989318848
+            ],
+            "velocity": [
+              23.638172149658203,
+              123.7433853149414,
+              45.8731803894043
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "oldLocation": [
+              2,
+              10.822007179260254,
+              4.022653102874756
+            ],
+            "gaps": [
+              1.3170131758499792e-06,
+              1.0018039574788418e-05,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 56,
+          "decodedValues": {
+            "scene": "ice bolt shot, target moves",
+            "effect": "p_u004_a 20_20.p_u004_a0",
+            "emitter": "SpriteEmitter8",
+            "assetName": "BlueNeedle",
+            "coordinateSystem": 1,
+            "velocityDirectionFrom": 2,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              0,
+              0,
+              0
+            ],
+            "age": 0.05770439654588699,
+            "actor": {
+              "location": [
+                10971.501953125,
+                94914,
+                -3426.736328125
+              ],
+              "rotation": [
+                316,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              2,
+              7.831580638885498,
+              -7.8135809898376465
+            ],
+            "locationAtDirection": [
+              2,
+              7.831580638885498,
+              -7.8135809898376465
+            ],
+            "velocityBeforeDirection": [
+              144.2863311767578,
+              131.7267303466797,
+              146.82974243164062
+            ],
+            "location": [
+              3.4812047481536865,
+              13.126791000366211,
+              -13.702343940734863
+            ],
+            "velocity": [
+              25.66883659362793,
+              91.76441955566406,
+              -102.05050659179688
+            ],
+            "acceleration": [
+              0,
+              0,
+              0
+            ],
+            "oldLocation": [
+              2,
+              7.831580638885498,
+              -7.8135809898376465
+            ],
+            "gaps": [
+              5.779429663732571e-07,
+              8.397635582468865e-06,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 468,
+          "decodedValues": {
+            "scene": "ice bolt cast, acceleration and direction set by hand",
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca1",
+            "emitter": "SpriteEmitter29",
+            "assetName": "Steam",
+            "coordinateSystem": 4,
+            "velocityDirectionFrom": 1,
+            "independentSprayAccel": 0,
+            "emitterAcceleration": [
+              100,
+              0,
+              -50
+            ],
+            "age": 0.02231481671333313,
+            "actor": {
+              "location": [
+                10876.763671875,
+                94935.09375,
+                -3454.974853515625
+              ],
+              "rotation": [
+                0,
+                13011,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              0,
+              18,
+              8
+            ],
+            "locationAtDirection": [
+              0,
+              18,
+              8
+            ],
+            "velocityBeforeDirection": [
+              2.2314815521240234,
+              -5.369731903076172,
+              1.28425931930542
+            ],
+            "location": [
+              10859.5947265625,
+              94940.8515625,
+              -3446.986572265625
+            ],
+            "velocity": [
+              -4.65212869644165,
+              1.5606374740600586,
+              -0.521587073802948
+            ],
+            "acceleration": [
+              31.8048095703125,
+              94.80745697021484,
+              -50
+            ],
+            "oldLocation": [
+              0,
+              18,
+              8
+            ],
+            "gaps": [
+              0.0018782312254188582,
+              3.1961008861713935e-07,
+              1.8318109944459593e-06
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-followups-rw25\\births.jsonl",
+          "fileSha256": "467303b992ecb5a964ab15d6f52560e142f54a5988c1addf92614148576c886a",
+          "rowIndex": 469,
+          "decodedValues": {
+            "scene": "ice bolt cast, acceleration and direction set by hand",
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca1",
+            "emitter": "SpriteEmitter32",
+            "assetName": "Steam",
+            "coordinateSystem": 4,
+            "velocityDirectionFrom": 1,
+            "independentSprayAccel": 1,
+            "emitterAcceleration": [
+              100,
+              0,
+              -50
+            ],
+            "age": 0.02231481671333313,
+            "actor": {
+              "location": [
+                10876.763671875,
+                94935.09375,
+                -3454.974853515625
+              ],
+              "rotation": [
+                0,
+                13011,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "locationBeforeSwitch": [
+              0,
+              -18,
+              8
+            ],
+            "locationAtDirection": [
+              0,
+              -18,
+              8
+            ],
+            "velocityBeforeDirection": [
+              0.7097185254096985,
+              -7.688596248626709,
+              1.28425931930542
+            ],
+            "location": [
+              10893.9775390625,
+              94929.3203125,
+              -3446.986572265625
+            ],
+            "velocity": [
+              6.661103248596191,
+              -2.2345829010009766,
+              -0.521587073802948
+            ],
+            "acceleration": [
+              100,
+              0,
+              -50
+            ],
+            "oldLocation": [
+              0,
+              -18,
+              8
+            ],
+            "gaps": [
+              0.0012922009191242978,
+              5.730773198209249e-07,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "PTVD_AddRadial, AddVelocityFromOtherEmitter, the at-rest flag and the Beam draw were read in code only.",
+    "The captured Spray emitters have the same loss on all axes, where the birth frame makes no difference. The turn in the loss is a code reading.",
+    "Option 1 on Spray and on Independent was set by hand. The shipped Relative cases and option 2 on Spray came from unchanged effects."
+  ]
+}

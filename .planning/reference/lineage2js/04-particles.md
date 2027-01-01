@@ -118,7 +118,7 @@ From `base-emitter.ts:1124-1156` and `1000-1041`, at the start of `Update(dt)`:
 8. Draw ColorMultiplier from ColorMultiplierRange, `MaxLifetime = R(LifetimeRange)`, `Time = age + R(InitialTimeRange)` and `Mass = R(StartMassRange)`. Draw `StartSize = RV(StartSizeRange)`. UniformSize copies X into Y and Z. `Size = StartSize`.
 9. `Velocity += A * age`. A is the Spray capture, the emitter Acceleration in world axes for Independent, or the emitter Acceleration otherwise. VelocityMultiplier and RevolutionMultiplier start at (1, 1, 1).
 10. UseRotationFrom rotates Velocity as in step 6. Spray then rotates Location and Velocity by the actor's emitter rotation.
-11. GetVelocityDirectionFrom. `d = normalize(Location)`, negated unless the system is Relative or Spray. StartPositionAndOwner sets `Velocity = -Velocity * d` and OwnerAndStartPosition sets `Velocity = Velocity * d`, both componentwise. AddRadial adds `d * R(StartVelocityRadialRange)`.
+11. GetVelocityDirectionFrom. `d = normalize(Location)`, negated unless the system is Relative or Spray. StartPositionAndOwner sets `Velocity = -Velocity * d` and OwnerAndStartPosition sets `Velocity = Velocity * d`, both componentwise. AddRadial adds `d * R(StartVelocityRadialRange)`. RW-25 settled the native rule (PARTICLE_SEMANTICS.md fx.velocity-direction): the client runs this before the Spray turn, with d = SafeNormal(L) for Relative and Spray and SafeNormal(A.Location - L) for the others.
 12. If `AddVelocityFromOtherEmitter >= 0` and that sibling has `Active > 0`, add `RV(AddVelocityMultiplierRange) * sibling.Velocity[Other mod sibling.Active]` componentwise.
 13. Independent with `age > 0`: `Location -= ownerVelocity * age`, where `ownerVelocity = (owner - oldOwner) / clamp(lastStep, 0.001, 1)`. Then every system adds `Location += Velocity * age`.
 14. `Mass = 1 / Mass` when nonzero.
@@ -142,7 +142,7 @@ Per live slot (`base-emitter.ts:1209-1253`):
 3. Independent: `Location -= ownerDisplacement`, the owner's move since the last update. This keeps the particle fixed in the world while it is stored relative to the owner.
 4. `OldLocation = Location`, then `Location += Velocity * VelocityMultiplier * dt` componentwise.
 5. With UseRevolution, rotate `Location - RevolutionCenter` about X, then Y, then Z. Each angle starts from `RevolutionRate * RevolutionMultiplier * dt * 65535`, is truncated to an integer and quantized to the sine table (row fx.revolution-angle). The reference then takes the exact sine and cosine of the quantized angle. `src/shared/math/rotator.ts` records which rule this use follows.
-6. Collision is a gap. With it, a collided particle slower than MinSquaredVelocity would get NoTick.
+6. Collision is a gap. With it, a collided particle slower than MinSquaredVelocity would get NoTick. In the client Relative never collides and ignores that flag (RW-25 q1, 0x106062e5).
 
 ### Curves
 
@@ -495,7 +495,7 @@ The shipped Translucent and Brighten mapping is the reverse of the reference pai
 - ColorScaleRepeats: Repeats + 1 cycles (reference) or the total cycle count (our InitTimeline.ts:26)? Power Strike uses 15 and 20.
 - Is the regular size factor `1 / (1 + Time)`, and what does UseRegularSizeScale do without UseSizeScale?
 - Polar start: is X the azimuth and Y the inclination about +Z, or does ProjectionNormal orient the shape? Does SetSizeScale really scale the polar angles?
-- Native or reference artefact: the velocity-direction sign per coordinate system, the opacity quirk for zero-rate emitters, the double InitialTimeRange on respawn, the single-key curve rule and the past-last-key fallback?
+- Native or reference artefact: the opacity quirk for zero-rate emitters, the double InitialTimeRange on respawn, the single-key curve rule and the past-last-key fallback?
 - Do actor DrawScale and DrawScale3D affect particle positions or sizes?
 - Atlas order, SubdivisionEnd exclusivity, and how UseSubdivisionScale with SubdivisionScale times the cells.
 - Native timestep: does AEmitter::Tick clamp DeltaTime? Does a 1/60 s step look right at 120 Hz, or do we need render interpolation between OldLocation and Location?
