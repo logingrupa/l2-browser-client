@@ -6,7 +6,7 @@ import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/p
 import { rotateByAxes } from "../../src/effects/particles/sim/particleRotation";
 import { readSlotRotator, readSlotVector, type OwnerPose } from "../../src/effects/particles/sim/particleState";
 import { rotatorAxes } from "../../src/shared/math/rotator";
-import { addVectors, float32Vector, type Vector3 } from "../../src/shared/math/vector3";
+import { addVectors, float32Difference, float32SafeNormal, float32Vector, type Vector3 } from "../../src/shared/math/vector3";
 import { readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay } from "./support/emitterCoordsRw22Fixture";
 import { placedActorPose, readSyntheticParticleFixture, STATIONARY_OWNER, standaloneStepContext } from "./support/particleFixtures";
 
@@ -64,16 +64,25 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
     expect(readSlotRotator(emitter.columns.storedRotation, slot)).toEqual(movedPose.rotation);
   });
 
-  it("measures GetVelocityDirectionFrom of RelativeRotation from A.Location minus the world birth location, as RW-25 q1 b0a84bc8 RW25-1 reads it for every system but Relative and Spray (rule test with non-game inputs; no captured or shipped RelativeRotation birth)", () => {
+  it("measures GetVelocityDirectionFrom of RelativeRotation from A.Location minus the world birth location that carries age * A.Velocity, as RW-25 q1 b0a84bc8 RW25-1 reads it for every system but Relative and Spray (rule test with non-game inputs; no captured or shipped RelativeRotation birth)", () => {
     const startPositionAndOwner = 1, startSpeed = 90;
     const actor = stillSpriteActor(COORDINATE_SYSTEM.relativeRotation, {}, {
       GetVelocityDirectionFrom: startPositionAndOwner, StartLocationOffset: { X: 0, Y: 0, Z: 4 },
       StartVelocityRange: { X: zeroRange, Y: zeroRange, Z: { Min: startSpeed, Max: startSpeed } },
     });
-    const farPose: OwnerPose = { location: { x: 10000, y: 90000, z: -3000 }, rotation: STATIONARY_OWNER.rotation, velocity: { x: 0, y: 0, z: 0 } };
-    actor.step(stepSeconds, placedActorPose(farPose));
+    const movingFarPose: OwnerPose = { location: { x: 10000, y: 90000, z: -3000 }, rotation: STATIONARY_OWNER.rotation, velocity: { x: 300, y: 0, z: 0 } };
     const emitter = actor.emitters[0]!;
-    expect(readSlotVector(emitter.columns.velocity, emitter.liveSlots()[0]!)).toEqual({ x: 0, y: 0, z: startSpeed });
+    emitter.step(stepSeconds, standaloneStepContext(emitter, movingFarPose));
+    const agedSlots = emitter.liveSlots().filter(slot => emitter.columns.time[slot]! > 1e-3);
+    expect(agedSlots.length).toBeGreaterThan(1);
+    for (const slot of agedSlots) {
+      const birthLocation = readSlotVector(emitter.columns.oldLocation, slot);
+      expect(birthLocation.x).toBeGreaterThan(movingFarPose.location.x);
+      const directionUnit = float32SafeNormal(float32Difference(movingFarPose.location, birthLocation), 1e-8);
+      const velocity = readSlotVector(emitter.columns.velocity, slot);
+      expect(velocity.z).toBe(Math.fround(-startSpeed * directionUnit.z));
+      expect(velocity.z).toBeLessThan(startSpeed);
+    }
   });
 
   it("spawns Absolute at its offset with no actor location and stores it for the identity draw, with no unresolved field", () => {

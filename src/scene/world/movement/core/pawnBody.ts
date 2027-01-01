@@ -1,4 +1,4 @@
-import { dotProduct, float32Difference, float32Scaled, float32Vector, type Vector3 } from "../../../../shared/math/vector3";
+import { dotProduct, float32Difference, float32SafeNormal, float32Scaled, float32Vector, type Vector3 } from "../../../../shared/math/vector3";
 import type { CollisionPrimitive, CollisionSurroundings } from "./collisionTrace";
 import type { CollisionWorld } from "./collisionWorld";
 import type { MovingActor } from "./moveActor";
@@ -45,9 +45,7 @@ export function physicsVolumeGravityDirection(rules: MovementNativeRules): Vecto
 }
 
 export function safeNormal(vector: Vector3, rules: MovementNativeRules): Vector3 {
-  const squareSum = Math.fround(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z);
-  if (squareSum < rules.pawn.safeNormalSquareSumMinimum) return ZERO_VELOCITY;
-  return float32Scaled(vector, Math.fround(1 / Math.fround(Math.sqrt(squareSum))));
+  return float32SafeNormal(vector, rules.pawn.safeNormalSquareSumMinimum);
 }
 
 export function horizontalDirection(vector: Vector3): Vector3 {

@@ -113,13 +113,24 @@ describe("RW-25 answers and the shipped Spray census behind fx.velocity-directio
     }
   });
 
-  it("finds 130 shipped Spray emitters with a sideways acceleration and none with IndependentSprayAccel, and 15 flagged ones that accelerate only along Z", () => {
+  it("keeps the acceleration of all 130 shipped sideways Spray emitters turned by the birth yaw, as the q5 ghost drain smoke (-50, 0, 0) at yaw 8192 gave [-35.36, -35.36, 0], and the 15 flagged vertical ones unturned", () => {
     const shippedSpray = readEmitterFollowupsRw25ShippedSpray();
+    const yawedPose = { location: zeroVector, rotation: { pitch: 0, yaw: 8192, roll: 0 }, velocity: zeroVector };
+    const keptShippedAcceleration = (acceleration: Rw25Triple, independentSprayAccel: boolean) => placeSpawnedParticle({
+      coordinateSystem: COORDINATE_SYSTEM.spray, localLocation: zeroVector, revolutionCenterOffset: zeroVector, globalOffset: zeroVector,
+      acceleration: rw25Vector(acceleration), independentSprayAccel, owner: yawedPose, ageSeconds: 0,
+    }, () => zeroVector).sprayAcceleration;
     expect(shippedSpray.sprayWithSidewaysAcceleration).toHaveLength(130);
-    expect(shippedSpray.sprayWithSidewaysAcceleration.filter(emitter => emitter.independentSprayAccel)).toEqual([]);
-    expect(shippedSpray.sprayWithSidewaysAcceleration.every(({ acceleration: [x, y] }) => x !== 0 || y !== 0)).toBe(true);
+    for (const { object, acceleration, independentSprayAccel } of shippedSpray.sprayWithSidewaysAcceleration) {
+      expect([object, independentSprayAccel]).toEqual([object, false]);
+      expect(largestGap(keptShippedAcceleration(acceleration, independentSprayAccel), acceleration)).toBeGreaterThan(0);
+    }
+    const ghostDrainSmoke = shippedSpray.sprayWithSidewaysAcceleration.find(({ object }) => object === "lineageeffect.mb_frintessa_ghost_drain.SpriteEmitter159")!;
+    const keptGhostDrainSmoke = keptShippedAcceleration(ghostDrainSmoke.acceleration, false);
+    expect(float32Triple(keptGhostDrainSmoke).map(component => Math.round(component * 100) / 100)).toEqual([-35.36, -35.36, 0]);
+    expect(sprayAccelerationAnswer.claims[0]!.answer).toContain("(-50, 0, 0) at yaw 8192 gave [-35.36, -35.36, 0]");
     expect(shippedSpray.sprayWithIndependentSprayAccel).toHaveLength(15);
-    expect(shippedSpray.sprayWithIndependentSprayAccel.filter(({ acceleration: [x, y] }) => x !== 0 || y !== 0)).toEqual([]);
+    for (const { acceleration } of shippedSpray.sprayWithIndependentSprayAccel) expect(keptShippedAcceleration(acceleration, true)).toEqual(rw25Vector(acceleration));
     expect(sprayAccelerationAnswer.unresolved[0]).toContain("tested with yaw");
   });
 

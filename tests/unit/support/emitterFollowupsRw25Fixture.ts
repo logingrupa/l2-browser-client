@@ -42,7 +42,6 @@ export interface Rw25ComparedBirths {
 }
 
 export interface Rw25ShippedSpray {
-  readonly spritesBySystemAndDirection: readonly { readonly coordinateSystem: number; readonly useDirectionAs: number; readonly emitters: number }[];
   readonly sprayWithSidewaysAcceleration: readonly { readonly object: string; readonly acceleration: Rw25Triple; readonly independentSprayAccel: boolean }[];
   readonly sprayWithIndependentSprayAccel: readonly { readonly object: string; readonly acceleration: Rw25Triple }[];
 }
