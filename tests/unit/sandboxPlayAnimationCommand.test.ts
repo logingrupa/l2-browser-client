@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
+import { exPlayAnimationClipReaderBufferLength } from "../../src/world/sandboxCommands";
 import type { WorldCommand, WorldEvent } from "../../src/world/worldTypes";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 import { recordAdapterEvents } from "../support/sandboxAdapterEvents";
@@ -30,7 +31,7 @@ describe("sandbox play-animation command (RW16-4 ExPlayAnimation 0xfe sub 0x59)"
     adapter.dispose();
   });
 
-  it("RW16-4: keeps only the low byte of the wire kind, as the reader passes (byte) kind to OnPlayAnimation", () => {
+  it("RW16-4: keeps only the low byte of the wire kind, as OnPlayAnimation 0x1048db00 reads only that byte of the dword the reader passes", () => {
     const { adapter, receivedEvents, npcId } = adapterWithSpawnedNpc();
     for (const wireKind of [0x100, 0x101, -1, 0x7fffff00, -0x80000000]) adapter.dispatch({ type: "play-animation", entityId: npcId, wireKind, clip: "" });
     expect(receivedEvents.map(event => event.type === "play-animation" ? event.kind : event.type)).toEqual([0, 1, 0xff, 0, 0]);
@@ -55,6 +56,18 @@ describe("sandbox play-animation command (RW16-4 ExPlayAnimation 0xfe sub 0x59)"
       ...Array.from({ length: 5 }, () => rejected("play-animation-wire-kind-not-int32")),
       rejected("play-animation-clip-not-string"),
       rejected("play-animation-clip-not-string"),
+    ]);
+    adapter.dispose();
+  });
+
+  it("RW16-4: accepts a clip that fills the 0x80 reader buffer and rejects a longer one, which no ExPlayAnimation reader could deliver", () => {
+    const { adapter, receivedEvents, npcId } = adapterWithSpawnedNpc();
+    const fullBufferClip = "a".repeat(exPlayAnimationClipReaderBufferLength);
+    for (const clip of [fullBufferClip, `${fullBufferClip}a`, "a".repeat(500)]) adapter.dispatch({ type: "play-animation", entityId: npcId, wireKind: 0, clip });
+    expect(receivedEvents).toEqual([
+      { type: "play-animation", entityId: npcId, kind: 0, clip: fullBufferClip },
+      rejected("play-animation-clip-over-reader-buffer"),
+      rejected("play-animation-clip-over-reader-buffer"),
     ]);
     adapter.dispose();
   });
