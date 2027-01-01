@@ -181,17 +181,31 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     expect(locomotion.tickStationary(tick("Atk01_Hand_MFighter", true))).toEqual(playWaiting(waitPoseRw2.sitWait));
   });
 
-  it("clears the gate on a failed play, writes bDead and names the family, so the same tick selects DeathWait[w]", () => {
+  it("RW16-4 keeps the gate, its type and the Sit clip on a None death name, writes bDead and names the family, so DeathWait[w] waits for AnimEnd (APawn::PlayAnim jne 0x106a7d82)", () => {
     const locomotion = locomotionWith(packageWithoutWaitPoseFamily("DeathAnimName[0]"));
     locomotion.changeWaitType("sit");
     locomotion.tickStationary(tick("Wait_Hand_MFighter"));
     locomotion.die();
-    expect(locomotion.tickStationary(tick("Sit_MFighter"))).toMatchObject({ kind: "play", clip: "DeathWait_MFighter",
-      pacing: { tweenSeconds: ordinaryGroundWaitTweenSeconds } });
-    expect(locomotion.inspection().waitPose).toMatchObject({ dead: true, waitType: 0, updateMovementAnimType: 0 });
+    expect(locomotion.tickStationary(tick("Sit_MFighter"))).toEqual({ kind: "keep" });
+    expect(locomotion.inspection().waitPose).toMatchObject({ dead: true, waitType: 0, updateMovementAnimType: 1 });
     expect(locomotion.inspection().waitTypeTransition).toEqual({ status: "keep-current", key: "DeathAnimName[0]", cause: "none-name" });
     expect(locomotion.inspection().namedGaps.find(gap => gap.name === "wait-anim-clip-unresolved:DeathAnimName")?.detail)
-      .toMatch(/^DeathAnimName\[0\] has no served clip\. /);
+      .toMatch(/^DeathAnimName\[0\] has no served clip\. It reads as a None name/);
+    expect(locomotion.tickStationary(tick("Sit_MFighter", true))).toMatchObject({ kind: "play-waiting", clip: "DeathWait_MFighter" });
+    expect(locomotion.inspection().waitPose.updateMovementAnimType).toBe(0);
+  });
+
+  it("clears the gate on a failed play of a clip the mesh does not list, so the same tick selects the current wait", () => {
+    const locomotion = locomotionWith();
+    locomotion.changeWaitType("sit");
+    locomotion.tickStationary(tick("Wait_Hand_MFighter"));
+    locomotion.die();
+    const sitClipOnly = (clip: string) => clip !== "Death_MFighter";
+    expect(locomotion.tickStationary({ ...tick("Sit_MFighter"), channel: { ...tick("Sit_MFighter").channel, isLoadedClip: sitClipOnly } }))
+      .toMatchObject({ kind: "play", clip: "DeathWait_MFighter", pacing: { tweenSeconds: ordinaryGroundWaitTweenSeconds } });
+    expect(locomotion.inspection().waitPose).toMatchObject({ dead: true, waitType: 0, updateMovementAnimType: 0 });
+    expect(locomotion.inspection().namedGaps.find(gap => gap.name === "wait-anim-clip-unresolved:DeathAnimName")?.detail)
+      .toMatch(/^wait-anim-clip-unlisted:Death_MFighter\. The DeathAnimName play failed/);
   });
 
   it("names an absent DeathStand family and an unlisted clip, keeps the revive, and retires the gap once the family plays", () => {

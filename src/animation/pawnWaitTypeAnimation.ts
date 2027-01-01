@@ -11,13 +11,15 @@ import type { ActorClipPacing } from "./actorClipPlayback";
 import type { PawnLocomotionNamedGap } from "./pawnLocomotionNamedGaps";
 import { pacingAtRate, pawnStateChangeTweenSeconds, type PawnAnimationRate } from "./pawnMovementAnimationRates";
 import {
-  pawnWaitTypeStandingGaps, sitDeathRw3Answers, sitStandAnimRateUnservedGap, waitAnimationClipUnresolvedGap, waitMovementRw13Rw16Answers, waitPoseAnswers,
+  pawnWaitTypeStandingGaps, sitDeathRw3Answers, sitStandAnimRateUnservedGap, waitAnimationClipUnresolvedGap, waitAnimationNoneNameGap,
+  waitMovementRw13Rw16Answers, waitPoseAnswers,
 } from "./pawnWaitTypeNamedGaps";
 
-const playOnceUpdateMovementAnimType = 1;
+const waitTypeTransitionUpdateMovementAnimType = 1;
+export const exPlayAnimationUpdateMovementAnimType = 2;
 const clearedUpdateMovementAnimType = 0;
 
-type PawnPlayOnceUpdateMovementAnimType = typeof playOnceUpdateMovementAnimType;
+export type PawnPlayOnceUpdateMovementAnimType = typeof waitTypeTransitionUpdateMovementAnimType | typeof exPlayAnimationUpdateMovementAnimType;
 export type PawnUpdateMovementAnimType = typeof clearedUpdateMovementAnimType | PawnPlayOnceUpdateMovementAnimType;
 
 export interface PawnPlayOnceRequest {
@@ -26,6 +28,11 @@ export interface PawnPlayOnceRequest {
   readonly pacing: ActorClipPacing;
   readonly updateType: PawnPlayOnceUpdateMovementAnimType;
 }
+
+export type PawnPlayAnimGateOutcome =
+  | { readonly kind: "played"; readonly updateType: PawnPlayOnceUpdateMovementAnimType }
+  | { readonly kind: "none-name" }
+  | { readonly kind: "failed" };
 
 
 export const onChangeWaitTypeHandler = "OnChangeWaitType 0x1049bbc0";
@@ -71,9 +78,11 @@ export interface PawnWaitTypeAnimation {
   restoreWaitPose(pose: PawnWaitPose): void;
   currentWaitInputs(combatStance: boolean): PawnCurrentWaitInputs;
   skipsStandingMovementUpdate(): boolean;
+  skipsMovingMovementUpdate(): boolean;
   liesOnDeathWaitPastFrameZero(clip: string | null, position: number): boolean;
   sitsOnSitWaitPastFrameZero(clip: string | null, position: number): boolean;
   clearUpdateMovementAnimGate(): void;
+  settlePlayAnimGate(outcome: PawnPlayAnimGateOutcome): void;
   takePendingTransition(isLoadedClip: (clip: string) => boolean): PawnWaitTypeTransition | null;
   inspection(): PawnWaitTypeInspection;
 }
@@ -104,8 +113,9 @@ const pawnWaitTypeSource = `${onChangeWaitTypeHandler} (user, type, location) re
   + "sets bDead (+0x41c bit 0), clears bAutoAttacking (0x10490ba6) and bAttackIntend, calls NActionStop and plays GetDeathAnimName() at 1.0 (fld1 "
   + `0x10490c26) with no bDead guard; ${onReviveHandler} clears bDead and plays DeathStandAnimName[w] at +0x6b4; neither touches WaitType. Every `
   + "transition is PlayAnim(0, name, rate, tween float 0.1 at 0x1089df54 (fld 0x1049bc2a), loop 0, update type 1). APawn::PlayAnim 0x106a7c40 sets "
-  + "UpdateMovementAnimType +0x710 and bUpdateMovementAnim +0x70c bit 0 from its last argument and clears both when the play fails; a standing pawn "
-  + "with the gate set skips UpdateMovementAnimation. Pawn.AnimEnd on channel 0 calls PlayWaiting and clears both when the type is 1 or 2. An "
+  + "UpdateMovementAnimType +0x710 and bUpdateMovementAnim +0x70c bit 0 from its last argument and clears both when the play fails, and a None "
+  + "name returns before either write (jne 0x106a7d82); a standing pawn with the gate set skips UpdateMovementAnimation, and a moving one skips it "
+  + "only at type 2, with no clip, no MoveTimer +0x6c0 step and the yaw still saved (RW13-2 q2.json 6b70b5ba). Pawn.AnimEnd on channel 0 calls PlayWaiting and clears both when the type is 1 or 2. An "
   + `accepted move sets WaitType 0, 2 or 4 back to 1 with no Stand clip (pose-sequence events 16 to 19; ${waitPoseAnswers}). GetCurWaitAnimName `
   + "0x10617200 checks bDead first: GetDeathWaitAnimName 0x10614c60 when dead or at WaitType 2, SitWait[w] at WaitType 0. GetDeathAnimName 0x10614b70 "
   + "and GetDeathWaitAnimName give SitDeathAnimName (+0xe6c)[w] and SitDeathWaitAnimName (+0xe8c)[w] at WaitType 0 when the name is not None, which "
@@ -141,6 +151,10 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
     "fake-death-end": () => { queueTransition("fake-death-end", "DeathStandAnimName", options.poseTransitionRate()); waitType = standingWaitType; },
   };
   const acceptsWaitTypeChange = (change: PawnWaitType) => onChangeWaitTypeArgumentOfChange[change] !== waitType;
+  const settlePlayAnimGate = (outcome: PawnPlayAnimGateOutcome) => {
+    if (outcome.kind === "played") updateMovementAnimType = outcome.updateType;
+    else if (outcome.kind === "failed") updateMovementAnimType = clearedUpdateMovementAnimType;
+  };
   return {
     acceptsWaitTypeChange,
     changeWaitType(change) {
@@ -157,6 +171,7 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
     restoreWaitPose(pose) { waitType = pose.waitType; dead = pose.dead; },
     currentWaitInputs: combatStance => ({ combatStance, waitType, dead }),
     skipsStandingMovementUpdate: () => updateMovementAnimType !== clearedUpdateMovementAnimType,
+    skipsMovingMovementUpdate: () => updateMovementAnimType === exPlayAnimationUpdateMovementAnimType,
     liesOnDeathWaitPastFrameZero(clip, position) {
       if (pending !== null || (!dead && waitType !== fakeDeathWaitType)) return false;
       const deathWait = selectCurrentWaitAnimation(options.weaponType(), options.families(), { combatStance: false, waitType, dead });
@@ -168,21 +183,22 @@ export function createPawnWaitTypeAnimation(options: PawnWaitTypeAnimationOption
       return sitWait.status === "play" && sitWait.clip === clip && position > 0;
     },
     clearUpdateMovementAnimGate() { updateMovementAnimType = clearedUpdateMovementAnimType; },
+    settlePlayAnimGate,
     takePendingTransition(isLoadedClip) {
       if (pending === null) return null;
       const { trigger, family, rate } = pending;
       const choice = refuseUnlistedLocomotionClip(pending.choice, isLoadedClip, standingWaitAnimationReasonPrefix);
       pending = null;
       if (choice.status !== "play") {
-        updateMovementAnimType = clearedUpdateMovementAnimType;
-        unresolvedFamilyGaps.set(family, waitAnimationClipUnresolvedGap(family, choice.status === "gap" ? choice.reason
-          : `${choice.key} has no served clip`));
+        settlePlayAnimGate(choice.status === "gap" ? { kind: "failed" } : { kind: "none-name" });
+        unresolvedFamilyGaps.set(family, choice.status === "gap" ? waitAnimationClipUnresolvedGap(family, choice.reason)
+          : waitAnimationNoneNameGap(family, choice.key));
         return { trigger, choice, request: null };
       }
       unresolvedFamilyGaps.delete(family);
-      updateMovementAnimType = playOnceUpdateMovementAnimType;
+      settlePlayAnimGate({ kind: "played", updateType: waitTypeTransitionUpdateMovementAnimType });
       return { trigger, choice, request: { kind: "play-once", clip: choice.clip, pacing: pacingAtRate(rate, pawnStateChangeTweenSeconds),
-        updateType: playOnceUpdateMovementAnimType } };
+        updateType: waitTypeTransitionUpdateMovementAnimType } };
     },
     inspection: () => ({ waitType, dead, updateMovementAnimType, lastTrigger,
       namedGaps: [...unresolvedFamilyGaps.values(), ...pawnWaitTypeStandingGaps], source: pawnWaitTypeSource }),

@@ -10,11 +10,6 @@ export const sitStandAnimRateUnservedGap: PawnLocomotionNamedGap = { name: "pawn
   + "events 1 and 6). The recipe keeps them as unread rate rows (recipes/actors/character-animation-families.json meshTypes[].unreadRateRows) and no "
   + `served profile carries them, so Sit[w] and Stand[w] play at their source rate (${waitPoseAnswers}).` };
 
-const updateMovementAnimTypeTwoUnportedGap: PawnLocomotionNamedGap = { name: "pawn-update-movement-anim-type-two-unported", detail: "A "
-  + "moving pawn skips UpdateMovementAnimation only when UpdateMovementAnimType +0x710 is 2. Live, a type 2 Social_nod_MFighter held a move's run clip "
-  + "back until its AnimEnd cleared +0x710 and the gate, and Run_1HS_MFighter then played in that AnimEnd tick (rea-deliveries/20261231-clip-end-tick-rw18, "
-  + "manifest 8af7a434, clip-end-ticks.json 9b27a8c3). Every play-once clip ported here passes update type 1, so a move always breaks the gate." };
-
 const waitPoseWeaponVariantsUncapturedGap: PawnLocomotionNamedGap = { name: "pawn-wait-pose-weapon-variants-uncaptured", detail: "Only the "
   + "no-weapon sit, stand and death clips were captured live (q2.json unresolved[1]); the port reads every [w] family from the served "
   + "animation families." };
@@ -168,27 +163,21 @@ const privateStoreReaderLimitsGap: PawnLocomotionNamedGap = { name: "pawn-privat
   + "and 0x1049e430 was skipped (q1.json unresolved[0] and unresolved[1]); the adapter serves no ObserverStart 0xdf or ObserverEnd 0xe0, which leave "
   + "+0x62c alone. No store case replays a move record, and the port's move runs no NActionStop, so a move keeps action 9 or 10 "
   + `(${privateStoreTypeServedSource}).` };
-const playAnimationEventUnconsumedGap: PawnLocomotionNamedGap = { name: "pawn-play-animation-event-unconsumed", detail: "ExPlayAnimation 0xfe "
-  + "sub 0x59, format dcdS (object id, an unused byte, the kind, the clip name into a buffer of 0x80), reaches UGameEngine::OnPlayAnimation "
-  + "0x1048db00 through its reader 0x1042b280, which passes the whole kind dword (0x1042b36d) and zero-extends only the unused byte; "
-  + "OnPlayAnimation reads only the kind's low byte (mov al, byte ptr [ebp + 0x10]). The adapter serves it as the play-animation event with that "
-  + "low byte as kind and the clip as sent, an empty clip being None, and the sandbox sends it through play-animation, rejecting a clip longer "
-  + "than 0x80 UTF-16 characters. The unit of the 0x80 stays unresolved (the reader frame leaves 0x88 bytes from ebp - 0xac to ebp - 0x24, so "
-  + "it may count bytes), and so does what the unpacker 0x103034e5 does with a longer name. No runtime plays it yet: "
-  + "kind 0 plays the named clip, kind 1 PcSocialAnimName[1] (+0x1010) for a player or NpcSocialAnimName[1] (+0x1060) for an NPC, with a None name "
-  + "keeping the running clip, and other kinds do nothing; each at rate +0x6b4, tween 0.3, no loop and update type 2, so the gate and the RW13-2 "
-  + "slide follow. Plan 96 (b) ports it, and pawn-update-movement-anim-type-two-unported stays until then "
-  + `(${waitMovementRw13Rw16Answers}: RW16-4 q4.json de0d3bf2).` };
-
-export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, updateMovementAnimTypeTwoUnportedGap,
+export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap,
   waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap, localPlayerStopMoveExtrasUnportedGap,
   nActionStopSkillCastUnportedGap, adjustPawnLocationFarMoveUnportedGap, movingWithoutMoveRecordGap, sameAnimExceptionsUnportedGap,
   sameAnimLinkedMeshOtherItemsUncapturedGap, teleportOwnPawnSeamlessUnportedGap, teleportSelectedActorClearUnportedGap,
-  teleportTickPhysicsOrderGap, fallRateWaterVolumeUnmodelledGap, spawnWaitTypeUnservedGap, privateStoreReaderLimitsGap, playAnimationEventUnconsumedGap];
+  teleportTickPhysicsOrderGap, fallRateWaterVolumeUnmodelledGap, spawnWaitTypeUnservedGap, privateStoreReaderLimitsGap];
 
 const waitAnimationClipUnresolvedGapPrefix = "wait-anim-clip-unresolved";
 
 export function waitAnimationClipUnresolvedGap(family: string, cause: string): PawnLocomotionNamedGap {
   return { name: `${waitAnimationClipUnresolvedGapPrefix}:${family}`, detail: `${cause}. The ${family} play failed, so APawn::PlayAnim 0x106a7c40 `
     + "left the gate clear; WaitType and bDead are written and the next UpdateMovementAnimation selects the current wait." };
+}
+
+export function waitAnimationNoneNameGap(family: string, key: string): PawnLocomotionNamedGap {
+  return { name: `${waitAnimationClipUnresolvedGapPrefix}:${family}`, detail: `${key} has no served clip. It reads as a None name, so `
+    + "APawn::PlayAnim 0x106a7c40 returned before any write (jne 0x106a7d82) and the gate, its type and the channel 0 clip stay; WaitType and bDead "
+    + `are written (${waitMovementRw13Rw16Answers}: RW16-4 q4.json de0d3bf2, events.json a5741abb ExPlayAnimation kind 1).` };
 }

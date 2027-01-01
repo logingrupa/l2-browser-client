@@ -6,7 +6,7 @@ type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 type PawnEntityEvent = Extract<WorldEvent, { readonly entityId: string }>;
 
 export interface PawnLocomotionServerInputTarget extends Pick<PawnLocomotionAnimation, "setCombatStance" | "setServedMoveMultiplier" | "die" | "revive"
-  | "acceptMove" | "acceptsWaitTypeChange"> {
+  | "acceptMove" | "acceptsWaitTypeChange" | "playAnimation"> {
   changeWaitType(change: PawnWaitType): void;
 }
 
@@ -44,6 +44,7 @@ export function followPawnLocomotionServerInputs(adapter: Pick<GameWorldAdapter,
       case "die": locomotion.die(); return stopMoveAndNativeAction();
       case "teleport": return stopMoveAndNativeAction();
       case "revive": return locomotion.revive();
+      case "play-animation": return locomotion.playAnimation(event.kind, event.clip);
       default: return;
     }
   };

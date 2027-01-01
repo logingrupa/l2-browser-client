@@ -237,8 +237,8 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         expect(shotClipSeconds).toBeGreaterThanOrEqual(servedAttackShot167ClipSeconds - 1e-6);
         expect(shotClipSeconds).toBeLessThan(servedAttackShot167ClipSeconds + .1 * verifiedMagicSpeed);
         await powerStrikeScheduleEnded(page);
-        expect(await page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip))
-          .toBe(servedOneHandedWaitClip);
+        await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip),
+          { timeout: sandboxCastNoteTimeout }).toBe(servedOneHandedWaitClip);
         expect(pageErrors).toEqual([]);
       });
     });

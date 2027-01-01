@@ -3,6 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
+import { exPlayAnimationTweenSeconds } from "../../src/animation/pawnPlayAnimationEvent";
 import { animationFamiliesFile } from "../../src/assets/native/nativeAnimationFamilyClips";
 import type { WeaponHandnessOfItem } from "../../src/assets/native/weapongrpHandness";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
@@ -25,7 +26,7 @@ import {
 } from "./support/nativeAnimationFamiliesFixture";
 
 const servedLocomotionClips = ["Run_Hand_MFighter", "Wait_Hand_MFighter", "Run_1HS_MFighter", "Wait_1HS_MFighter", "AtkWait_Hand_MFighter", "Walk_Hand_MFighter",
-  "Walk_1HS_MFighter", ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
+  "Walk_1HS_MFighter", "Social_nod_MFighter", ...servedMFighterHandWaitPoseReferences.map(reference => reference.reference)];
 const servedFamiliesBytes = packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterRunAndWaitReferences,
   ...servedMFighterHandCombatWaitWalkAndTurnReferences, servedMFighterOneHandWalkReference, ...servedMFighterHandWaitPoseReferences]))
   .files.get(animationFamiliesFile)!;
@@ -290,5 +291,53 @@ describe("spawned character UpdateMovementAnimation through the local player's l
     adapter.emit({ type: "die", entityId: dying.id });
     expect(characterInspection(spawned, dying.id).locomotion).toMatchObject({ combatStance: false, waitPose: { dead: true } });
     expect(characterInspection(spawned, fighting.id).locomotion).toMatchObject({ combatStance: true, waitPose: { dead: false } });
+  });
+
+  it("RW16-4 drops a play-animation that arrived before its model loaded and plays its own kind 0 clip once the model is loaded, not another pawn's", async () => {
+    wire();
+    const played = spawnedCharacter("character-0-1"), other = spawnedCharacter("character-0-2");
+    adapter.spawn(played); adapter.spawn(other);
+    adapter.emit({ type: "play-animation", entityId: played.id, kind: 0, clip: "Social_nod_MFighter" });
+    await settleWeaponTypeReads();
+    const visual = await createVisual(played), otherVisual = await createVisual(other);
+    visual.animation.update(0); otherVisual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", looping: true });
+    adapter.emit({ type: "play-animation", entityId: played.id, kind: 0, clip: "Social_nod_MFighter" });
+    visual.animation.update(0); otherVisual.animation.update(0);
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Social_nod_MFighter", looping: false });
+    expect(otherVisual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter" });
+    expect(characterInspection(spawned, played.id).locomotion?.waitPose.updateMovementAnimType).toBe(2);
+    expect(characterInspection(spawned, played.id).namedGaps.map(gap => gap.name)).toContain("pawn-play-animation-unresolved-cases");
+  });
+
+  it("RW16-4 with RW16-1 plays a kind 0 clip over a store pawn frozen on SitWait, keeps its store action 9, and freezes the SitWait its AnimEnd plays again", async () => {
+    wire();
+    const vendor = spawnedCharacter("character-0-1");
+    adapter.spawn(vendor);
+    await settleWeaponTypeReads();
+    const visual = await createVisual(vendor);
+    visual.animation.update(0);
+    adapter.emit({ type: "change-wait-type", entityId: vendor.id, waitType: "sit", position: sourcePosition });
+    adapter.emit({ type: "update", entity: { ...vendor, privateStoreType: 1 } });
+    const storeAction = { process: "private-store", action: 9, targetHeld: true };
+    const frozenOnSitWait = () => {
+      for (const deltaSeconds of [0, secondsPastTweenedFixtureClip, .1, .1]) visual.animation.update(deltaSeconds);
+      const frozen = visual.animation.playback;
+      visual.animation.update(.1);
+      expect(visual.animation.playback).toEqual(frozen);
+      expect(frozen).toMatchObject({ activeClip: waitPoseRw2.sitWait.clip, looping: true });
+      expect(characterInspection(spawned, vendor.id).locomotion?.sameAnim).toEqual({ samePoseStat: 2, sameAnim: true });
+    };
+    frozenOnSitWait();
+    adapter.emit({ type: "play-animation", entityId: vendor.id, kind: 0, clip: "Social_nod_MFighter" });
+    visual.animation.update(exPlayAnimationTweenSeconds + .1);
+    const played = visual.animation.playback;
+    expect(characterInspection(spawned, vendor.id).locomotion?.sameAnim).toEqual({ samePoseStat: 0, sameAnim: false });
+    visual.animation.update(.1);
+    expect(played).toMatchObject({ activeClip: "Social_nod_MFighter", looping: false, playing: true });
+    expect(visual.animation.playback?.frame).toBeGreaterThan(played!.frame);
+    expect(spawned.meleeAttackActionOf(vendor.id)).toEqual(storeAction);
+    frozenOnSitWait();
+    expect(spawned.meleeAttackActionOf(vendor.id)).toEqual(storeAction);
   });
 });

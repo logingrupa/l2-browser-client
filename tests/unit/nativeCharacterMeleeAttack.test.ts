@@ -17,6 +17,7 @@ import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSource
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { createPawnEquipmentApplyQueue } from "../../src/assets/native/pawnEquipmentApplyQueue";
 import { ordinaryGroundWaitTweenSeconds } from "../../src/animation/pawnMovementAnimationRates";
+import type { PawnLocomotionAnimation } from "../../src/animation/pawnLocomotionAnimation";
 import { bareHandedLocalPlayerLocomotion, bareHandedSpawnedPawns, withNativeVisualHandFamilies } from "./support/nativeVisualPawnLocomotionFixture";
 
 const localPlayer: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
@@ -29,7 +30,7 @@ const swordStateThreeStep = (clip: string, pacing: AttackPlayAnimPacing = unserv
 const actionStoppedStep: MeleeAttackChannelZeroStep = { action: { process: "none", action: 0, targetHeld: false }, clipToPlay: null };
 
 describe("local player melee attack on the native character", () => {
-  let engine: NullEngine, scene: Scene, visual: CharacterVisual;
+  let engine: NullEngine, scene: Scene, visual: CharacterVisual, locomotion: PawnLocomotionAnimation;
   const tickSteps: MeleeAttackChannelZeroStep[] = [];
   const runOnAttack = vi.fn();
   const tickNativeActionProcess = vi.fn((_tick: MeleeAttackNativeTick) => tickSteps.shift() ?? untracedStep);
@@ -41,9 +42,10 @@ describe("local player melee attack on the native character", () => {
   const create = async (entity: WorldEntity, clipPreview?: NativeClipPreviewHub) => {
     const asset = withNativeVisualHandFamilies(await nativeVisualFixture());
     const bareHanded = bareHandedSpawnedPawns().inputs;
+    locomotion = bareHandedLocalPlayerLocomotion(asset);
     const spawnedPawns: SpawnedPawnAnimationInputs = { locomotionOfPawn: (entityId, families, animationRates) =>
       ({ ...bareHanded.locomotionOfPawn(entityId, families, animationRates), meleeAttack }) };
-    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: { locomotion: bareHandedLocalPlayerLocomotion(asset), meleeAttack,
+    visual = nativeCharacterFactory(new Map([["fixture", { asset, localPlayerAnimationOwners: { locomotion, meleeAttack,
       equipmentApply: createPawnEquipmentApplyQueue("user-pawn") } }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms, undefined, { bindActor: () => cuePlayer }, clipPreview, spawnedPawns)(scene, entity);
     await visual.ready;
@@ -145,6 +147,17 @@ describe("local player melee attack on the native character", () => {
     visual.animation.update(.1);
     expect(ticksSeen().at(-1)).toEqual({ clip: nativeVisualClips.attack, replacedSinceAttackEvent: false });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotStartFrame });
+  });
+
+  it("keeps the attack action when an ExPlayAnimation clip takes channel 0 before the first update, as OnPlayAnimation runs no NActionStop, so state 1 draws over it (RW16-4 q4.json de0d3bf2)", async () => {
+    await create(localPlayer);
+    tickSteps.push(swordStateThreeStep(nativeVisualClips.run));
+    visual.animation.setState("attack");
+    locomotion.playAnimation(0, nativeVisualClips.attack);
+    visual.animation.update(.1);
+    expect(ticksSeen()).toEqual([{ clip: nativeVisualClips.attack, replacedSinceAttackEvent: false }]);
+    expect(noteChannelZeroClipStarted.mock.calls).toEqual([[nativeVisualClips.attack], [nativeVisualClips.run]]);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: nativeVisualTweenZeroOneShotStartFrame, looping: false });
   });
 
   it("hands channel 0 from a playing attack clip or a skill clip back to the next movement update, which plays the served wait (RW12-1 case f)", async () => {

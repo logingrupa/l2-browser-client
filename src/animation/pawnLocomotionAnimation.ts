@@ -1,6 +1,5 @@
 import { animationFamilyClipsOrUnavailableReason, type NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
 import { authoredAnimationRateOfWeaponType, type NativeAnimationRates } from "../assets/native/nativeProfileAnimationRates";
-import { pawnPlayAnimNoneNameSource } from "../assets/native/pawnPlayAnimSequence";
 import type { NpcSpeedRead } from "../assets/native/npcgrpNpcSpeed";
 import {
   fallAnimationReasonPrefix, findPawnWalkSequence, refuseUnlistedLocomotionClip, runAnimationReasonPrefix, selectableRunClips, selectableWalkClips,
@@ -8,15 +7,14 @@ import {
   standingWaitAnimationReasonPrefix, turnAnimationReasonPrefix, walkAnimationReasonPrefix, type PawnLocomotionAnimationChoice,
 } from "../assets/native/pawnLocomotionAnimationSelection";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
-import { pawnRunPhaseAt, pawnRunStartSource, type PawnRunStart, type PawnWalkSequenceLookup } from "../scene/world/movement/core/pawnRunStart";
-import { liveOfflineViewerCaptures } from "../shared/liveOfflineViewerCaptures";
+import { pawnRunPhaseAt, type PawnRunStart, type PawnWalkSequenceLookup } from "../scene/world/movement/core/pawnRunStart";
 import { worldYawChangeToSourceHeadingUnits } from "../world/sourceFrame";
 import type { LocomotionMode } from "../world/worldTypes";
 import type { ActorClipPacing } from "./actorClipPlayback";
 import { requireServedPawnSpeedRate } from "./servedPawnSpeedRate";
 import {
   actionClipGateUntracedGap, constructionClipUntracedGap, locomotionFamiliesUnavailableGap, moveMultiplierUnservedGap, npcSpeedNpcIdAbsentGap,
-  npcSpeedUnreadInput, npcSpeedUnservedGap, pawnLocomotionStandingGaps, pawnWeaponTypeUnreadGap, runAnimRateUnservedGap, runWalkRateAnswers,
+  npcSpeedUnreadInput, npcSpeedUnservedGap, pawnLocomotionStandingGaps, pawnWeaponTypeUnreadGap, runAnimRateUnservedGap,
   walkAnimRateUnservedGap, walkSequenceLookupUnresolvedGap, type PawnLocomotionNamedGap,
 } from "./pawnLocomotionNamedGaps";
 import {
@@ -28,40 +26,18 @@ import {
   createPawnSameAnimCheck, pawnSameAnimCheckSource, type PawnSameAnimChannel, type PawnSameAnimInspection, type PawnSameAnimOutcome,
 } from "./pawnSameAnimCheck";
 import { createPawnWaitTypeAnimation, type PawnPlayOnceRequest, type PawnWaitTypeAnimation, type PawnWaitTypeInspection } from "./pawnWaitTypeAnimation";
+import { createPawnPlayAnimationEvent, type PawnPlayAnimationEvent, type PawnPlayAnimationEventInspection } from "./pawnPlayAnimationEvent";
 import { fallAnimNameUnservedGap, sameAnimLinkedSkeletalMeshUnreadGap } from "./pawnWaitTypeNamedGaps";
 import { linkedSkeletalMeshEquipmentReadPendingReason, unresolvedLinkedSkeletalMesh, type PawnLinkedSkeletalMeshRead } from "./pawnLinkedSkeletalMesh";
 import { magicStopWaitRequestClipsOf, magicStopWaitRequestSlotOf } from "./skillCastMagicStopWaitRequest";
-import { magicCancelRw9Answers, type PawnNativeActionState } from "./meleeAttackAction";
+import type { PawnNativeActionState } from "./meleeAttackAction";
 import { privateStoreActionOf } from "./privateStoreAction";
+import { pawnLocomotionSelectionSource } from "./pawnLocomotionSelectionSource";
 import type { PawnCurrentWaitAnimation } from "./meleeAttackStopWaitRequest";
 
 const stationaryTurnHeadingUnitsPerMillisecond = 1;
 const magicCancelWaitTweenSeconds = 0;
 const millisecondsPerSecond = 1000;
-
-const pawnLocomotionSelectionSource = "UpdateMovementAnimation 0x10624cc0 runs each TickSpecial before NActionProcess. Ordinary stationary ground: "
-  + "y = (Rotation.Yaw - saved yaw +0x173c) / (1000 dt) when dt != 0; |y| > 1 plays GetCurTurnAnimName() (TurnAnimName[w] +0x78c, getter 0x10617620) "
-  + "on channel 0 when it differs, at rate pawn +0x6b4 with tween float 0.1 (0x1089df54); otherwise when elapsed move time +0x6c0 != 0 or channel 0 is not "
-  + "GetCurWaitAnimName(), PlayAnim(0, wait, pawn +0x6b4, tween float 0.2 at 0x108a052c, loop), then elapsed move time 0. GetCurWaitAnimName 0x10617200 "
-  + "for a standing pawn is AtkWaitAnimName[w] (+0x88c) while controller +0x41c bit 1 is set (AutoAttackStart 0x10488dc0 and an accepted OnAttack "
-  + "0x10497983 set it, AutoAttackStop 0x10488e00 clears it), else WaitAnimName[w] (+0x86c). Moving ground: elapsed move time += dt; the walk gait "
-  + "(controller +0x434 != 1) plays WalkAnimName[w] (+0x7ac) at GetWalkAnimRate() times pawn +0x6b4 when channel 0 differs, the run gait plays "
-  + "WalkAnimName[w] until the run start limit and RunAnimName[w] (getter 0x10341640, +0x7cc) at GetRunAnimRate() times pawn +0x6b4 on the first tick "
-  + `above it, both with tween float 0.1 (0x1089df54; ${runWalkRateAnswers} q4.json 55c00668); SetAnimRate runs only when the rate changed, and a None name or the name channel 0 already plays skips `
-  + "PlayAnim but still reaches that rate check (wait 0x1062506a, turn 0x1062506f). The yaw is saved every tick, and the stationary +0x70c bit 0 "
-  + "path (0x10624d26 to 0x10625144) plays nothing but still resets elapsed move time and saves the yaw (0x106256a9) "
-  + `(rea-in/20261204-run-wait-rw1 q1.json 0bbdaec3, q2.json cff6a3a7, q3.json 09f3c723, q4.json a0868229, manifest 812a0cb7). ${pawnPlayAnimNoneNameSource} `
-  + `Confirmed ${liveOfflineViewerCaptures} rw1-q1 5a41f521: with a sword, AutoAttackStart switched channel 0 from Wait_1HS_MFighter to `
-  + "AtkWait_1HS_MFighter on the next pawn tick and AutoAttackStop switched it back on the next tick. " + pawnRunStartSource
-  + " MagicCancel 0x10512760 tests no action: when channel 0 plays the CastShort, CastMid, CastLong, CastEnd or MagicShot name of the current weapon "
-  + "type it plays PlayAnim(0, GetCurWaitAnimName(), +0x6b4, 0, 1, 0) at once, and it always clears +0x70c bit 0 (rea-deliveries/20261230-cast-stop-rw6 "
-  + `q1, cases.json Ice Bolt cancel at 1500 ms, caller 0x105128a7; ${magicCancelRw9Answers} q3.json, q5.json: the throw atk01 of NPC 20296 equals its `
-  + "MagicShot name and the atkwait cast slots of NPC 18013 match too, while a sword attack clip or SpAtk01 matches none and waits for the next "
-  + "UpdateMovementAnimation). The moving test is the length of the whole Velocity (0x10624d46), not Acceleration or a move goal. At Physics 2 "
-  + "with Velocity != 0 (0x10625210 to 0x106252ed) it plays FallAnimName[w] (+0x7ec) when not None, else WaitAnimName[w] (+0x86c), with "
-  + "PlayAnim(0, clip, +0x6b4, tween float 0.1 at 0x1089df54, loop, type 0) every tick (caller 0x106252ef), tests no bDead and returns before the "
-  + "+0x70c and +0x710 gate, elapsed move time and the yaw save; the teleport and landing ticks take the standing branch, DeathWait with tween 0.2 "
-  + "(rea-deliveries/20261231-wait-movement-rw13 manifest af1319ef, RW13-8 q8.json b4864ea8, RW13-2 q2.json 6b70b5ba).";
 
 export interface PawnChannelZero {
   readonly clip: string | null;
@@ -128,6 +104,7 @@ export interface PawnLocomotionAnimationInspection {
   readonly magicCancelWait: PawnLocomotionAnimationChoice | null;
   readonly fall: PawnLocomotionAnimationChoice | null;
   readonly waitPose: PawnWaitTypeInspection;
+  readonly playAnimation: PawnPlayAnimationEventInspection;
   readonly sameAnim: PawnSameAnimInspection;
   readonly linkedSkeletalMesh: PawnLinkedSkeletalMeshRead | null;
   readonly combatStance: boolean;
@@ -142,7 +119,8 @@ export interface PawnLocomotionAnimationInspection {
 }
 
 export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "acceptsWaitTypeChange" | "changeWaitType" | "revive" | "acceptMove" | "isDead" | "currentWaitPose"
-  | "restoreWaitPose" | "takePendingStopMove"> {
+  | "restoreWaitPose" | "takePendingStopMove">, Pick<PawnPlayAnimationEvent, "playAnimation" | "setModelLoaded"> {
+  takePendingPlayAnimations(channel: PawnChannelZero): readonly PawnPlayOnceRequest[];
   checkSameAnim(channel: PawnSameAnimChannel | null, nativeAction: PawnNativeActionState): PawnSameAnimOutcome;
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
   tickMoving(tick: PawnMovingTick): PawnChannelRequest;
@@ -267,6 +245,8 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   const rates = () => pawnMovementAnimationRatesOfFactors(rateFactors());
   const waitPose = createPawnWaitTypeAnimation({ weaponType: options.weaponType, families: waitFamilies,
     poseTransitionRate: () => rates().poseTransition });
+  const playAnimationEvent = createPawnPlayAnimationEvent({ rate: () => rates().poseTransition,
+    settlePlayAnimGate: outcome => waitPose.settlePlayAnimGate(outcome) });
   const selectCurrentWait = () => selectCurrentWaitAnimation(options.weaponType(), waitFamilies(), waitPose.currentWaitInputs(combatStance));
   const rateGaps = (current: PawnMovementAnimationRates): PawnLocomotionNamedGap[] => movementRateInputGaps
     .filter(gap => [current.run, current.walk].some(rate => rate.status === "unserved" && rate.missingInputs.includes(gap.name)));
@@ -329,6 +309,9 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     return playWaitingThenMovementUpdate(plays.waiting, movement);
   };
   return {
+    playAnimation: (kind, clip) => playAnimationEvent.playAnimation(kind, clip),
+    setModelLoaded: loaded => playAnimationEvent.setModelLoaded(loaded),
+    takePendingPlayAnimations: channel => playAnimationEvent.takePendingPlays(channel.isLoadedClip),
     checkSameAnim(channel, nativeAction) {
       const holds = channel !== null && (privateStoreActionOf(nativeAction) !== null
         ? waitPose.sitsOnSitWaitPastFrameZero(channel.clip, channel.position)
@@ -345,7 +328,9 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     tickMoving(tick) {
       const plays = runChannelZeroHandlerPlays(tick.channel);
       if (heldBySameAnim(plays)) return plays.waiting ?? keepChannel;
-      elapsedMoveSeconds = Math.fround(elapsedMoveSeconds + tick.deltaSeconds); savedYawRadians = tick.yawRadians;
+      savedYawRadians = tick.yawRadians;
+      if (waitPose.skipsMovingMovementUpdate()) return plays.waiting ?? keepChannel;
+      elapsedMoveSeconds = Math.fround(elapsedMoveSeconds + tick.deltaSeconds);
       return updateMovementAfterHandlerPlays(plays, tick, false, tickMovingChannel);
     },
     tickFalling(tick) {
@@ -386,17 +371,17 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
     walkSequence,
     inspection: () => {
       const runStart = options.runStart(), currentRateFactors = rateFactors(), currentRates = pawnMovementAnimationRatesOfFactors(currentRateFactors);
-      const waitPoseInspection = waitPose.inspection();
+      const waitPoseInspection = waitPose.inspection(), playAnimationInspection = playAnimationEvent.inspection();
       return { lastPlayed: { ...lastPlayed }, run, walk, standingWait, turn, waitTypeTransition, playWaiting, magicCancelWait, fall, waitPose: waitPoseInspection,
-        sameAnim: sameAnimCheck.inspection(), linkedSkeletalMesh, combatStance, curWeaponType: servedWeaponType(),
+        playAnimation: playAnimationInspection, sameAnim: sameAnimCheck.inspection(), linkedSkeletalMesh, combatStance, curWeaponType: servedWeaponType(),
         moveMultiplier, elapsedMoveSeconds, runStart, rates: currentRates, rateFactors: currentRateFactors,
         namedGaps: [...(options.weaponType() === null ? [pawnWeaponTypeUnreadGap] : []), ...familiesUnavailableGaps(),
           ...(channelZeroHoldsConstructionClip ? [constructionClipUntracedGap] : []),
           ...(moveMultiplier === null ? [moveMultiplierUnservedGap] : []), ...rateGaps(currentRates),
           actionClipGateUntracedGap, ...(runStart.kind === "unserved" ? [runStart.gap] : []), ...walkSequenceLookupGaps(runStart),
           ...pawnLocomotionStandingGaps, ...fallAnimationNameGaps(),
-          ...waitPoseInspection.namedGaps, ...(linkedSkeletalMesh?.status === "unresolved" ? [sameAnimLinkedSkeletalMeshUnreadGap(linkedSkeletalMesh.reasons)] : [])],
-        source: `${pawnLocomotionSelectionSource} ${waitPoseInspection.source} ${pawnSameAnimCheckSource}` };
+          ...waitPoseInspection.namedGaps, ...playAnimationInspection.namedGaps, ...(linkedSkeletalMesh?.status === "unresolved" ? [sameAnimLinkedSkeletalMeshUnreadGap(linkedSkeletalMesh.reasons)] : [])],
+        source: `${pawnLocomotionSelectionSource} ${waitPoseInspection.source} ${playAnimationInspection.source} ${pawnSameAnimCheckSource}` };
     },
   };
 }
