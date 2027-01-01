@@ -41,8 +41,14 @@ Use the smallest command that fits the work.
 - At most 3 lanes on DATABASE-PC, plus the integration thread in the main checkout. One part per branch, named `<part>/<slug>`.
 - Lanes never run scripts that write the main native store: `assets:*`, `stage_*`, `derive-*`, `migrate-*`, `scripts/native_store/merge_lane_store.py`, `scripts/native_store/publish_changed_units.py --restage`, or preview scripts. Only the integration thread runs them, in the main checkout.
 - Lanes start from committed code only. Merge one branch at a time; a contract change merges first.
-- Remove a git worktree only with `python -B scripts/remove_worktree_safely.py <worktree>`. It unlinks every junction and symbolic link inside the worktree on its own, refuses while any remain, and only then runs `git worktree remove`. A recursive delete can follow a `public\l2` junction into the native store (it emptied the served store on 2026-11-30).
 - Only one full `pnpm test:unit` runs on a machine at a time; concurrent lanes run targeted test files instead. The Vitest worker budget (`maxWorkers: "50%"` in `vitest.config.ts`) is sized for one suite per machine.
+
+### Finish and remove temporary worktrees
+- The thread that creates a temporary worktree owns its cleanup. This includes review, test, merge and detached worktrees. A worker using an assigned checkout reports its path and final commit to the coordinator, who removes it from a different checkout after the worker exits.
+- At the end of each task, stop your processes and check `git worktree list --porcelain`. Confirm the work is merged or the review is complete, the commit is preserved, and no thread, server or other checkout still depends on this tree. Remove dependent trees first, including any borrowing `node_modules`.
+- Check `git -C <path> status --short --untracked-files=all` and inspect ignored outputs for unique evidence. Check the worktree reflog for commits that would lose their last reference. Preserve needed files outside the tree. Keep dirty, unmerged or still-needed trees and report the path, reason, cleanup owner and removal trigger. Never remove the primary checkout, active integration checkout or shared stores.
+- For a managed lane, the coordinator runs `pwsh -NoProfile -File "$HOME/.claude/tools/lane/lane.ps1" rm l2-browser-client <slug>`. For ordinary worktrees, run `python -B scripts/remove_worktree_safely.py <absolute-path>` from the integration checkout that contains the script. On Windows, check that Git has `core.longpaths=true` before removal. The script unlinks junctions before Git removes the tree. Never force removal, delete recursively or run bare `git worktree remove`. A `public/l2` junction leads to the shared store.
+- Before reporting completion, verify the path is gone from disk and `git worktree list`, and the shared catalog is intact. Report what you removed. Revisit deferred cleanups as soon as the blocker clears, before starting another batch.
 
 ### Build
 - The Babylon.js Editor viewer is retired (DEC-OWN-14). Do not add Editor steps, Editor scenes or an Editor route back.
