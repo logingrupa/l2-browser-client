@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { createPresentationClock } from "../../src/shared/presentationClock";
 import { createEffectScheduler } from "../../src/effects/particles/effectScheduler";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
-import { createEmitterActorLivePose, placeEmitterActor } from "../../src/effects/particles/sim/emitterActorLivePose";
+import { createEmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { PARTICLE_CONSTANTS, PARTICLE_SIMULATOR_VERSION } from "../../src/effects/particles/sim/emitterConstants";
 import { parseEmitterActorRecord, parseEmitterRecord, type EmitterSourceRecord } from "../../src/effects/particles/sim/emitterRecords";
-import { readSlotVector, type OwnerPose } from "../../src/effects/particles/sim/particleState";
+import { readSlotVector } from "../../src/effects/particles/sim/particleState";
 import { PARTICLE_FIXTURE_FOLDER, STATIONARY_OWNER, particleTraceRows, readSyntheticParticleFixture } from "./support/particleFixtures";
 
 const stepSeconds = PARTICLE_CONSTANTS.simulationStepSeconds.runtimeDefault;
@@ -31,13 +31,14 @@ function spriteActor(actorOverrides: Record<string, unknown> = {}, emitterOverri
   });
 }
 
-function liveCountsPerStep(actor: EmitterActorSimulation, stepCount: number, owner: OwnerPose = STATIONARY_OWNER): number[] {
-  return Array.from({ length: stepCount }, () => { actor.step(stepSeconds, owner); return actor.emitters[0]!.liveSlots().length; });
+function liveCountsPerStep(actor: EmitterActorSimulation, stepCount: number): number[] {
+  const actorPose = createEmitterActorLivePose();
+  return Array.from({ length: stepCount }, () => { actor.step(stepSeconds, actorPose); return actor.emitters[0]!.liveSlots().length; });
 }
 
 function actorTraceRows(actor: EmitterActorSimulation, stepLimit: number): number[][] {
   const rows: number[][] = [];
-  for (let stepIndex = 0; stepIndex < stepLimit && actor.step(stepSeconds, STATIONARY_OWNER) === "running"; stepIndex += 1) {
+  for (let stepIndex = 0; stepIndex < stepLimit && actor.step(stepSeconds, createEmitterActorLivePose()) === "running"; stepIndex += 1) {
     actor.emitters.forEach((emitter, ordinal) => rows.push(...particleTraceRows(stepIndex, emitter).map(row => [ordinal, ...row])));
   }
   return rows;
@@ -52,7 +53,7 @@ describe("Emitter actor rules", () => {
 
   it("runs the warmup updates before the first step", () => {
     const warm = spriteActor({}, { WarmupTicksPerSecond: 20, RelativeWarmupTime: 0.5 }), cold = spriteActor();
-    warm.step(stepSeconds, STATIONARY_OWNER); cold.step(stepSeconds, STATIONARY_OWNER);
+    warm.step(stepSeconds, createEmitterActorLivePose()); cold.step(stepSeconds, createEmitterActorLivePose());
     const oldestTime = (actor: EmitterActorSimulation) => Math.max(...actor.emitters[0]!.liveSlots().map(slot => actor.emitters[0]!.columns.time[slot]!));
     expect(oldestTime(cold)).toBeLessThan(stepSeconds);
     expect(oldestTime(warm)).toBeGreaterThan(4 * 0.05);
@@ -60,11 +61,11 @@ describe("Emitter actor rules", () => {
 
   it("destroys an AutoDestroy actor once every emitter is dead, unless bNoDelete refuses", () => {
     const destroyed = spriteActor();
-    const outcomes = Array.from({ length: 60 }, () => destroyed.step(stepSeconds, STATIONARY_OWNER));
+    const outcomes = Array.from({ length: 60 }, () => destroyed.step(stepSeconds, createEmitterActorLivePose()));
     expect(outcomes).toContain("destroyed");
     expect(destroyed.destroyed).toBe(true);
     const kept = spriteActor({ bNoDelete: true });
-    expect(Array.from({ length: 60 }, () => kept.step(stepSeconds, STATIONARY_OWNER))).not.toContain("destroyed");
+    expect(Array.from({ length: 60 }, () => kept.step(stepSeconds, createEmitterActorLivePose()))).not.toContain("destroyed");
     expect(kept.lastEmitterOutcomes).toEqual(["dead"]);
   });
 
@@ -79,7 +80,7 @@ describe("Emitter actor rules", () => {
 
   it("scales every emitter step by SpeedRate", () => {
     const doubled = spriteActor({ SpeedRate: 2 });
-    doubled.step(stepSeconds, STATIONARY_OWNER);
+    doubled.step(stepSeconds, createEmitterActorLivePose());
     const emitter = doubled.emitters[0]!, secondsBetweenBirths = Math.fround(1 / 360);
     expect(emitter.columns.time[0]).toBe(Math.fround(secondsBetweenBirths * 0 + Math.fround(2 * stepSeconds) - secondsBetweenBirths));
   });
@@ -87,7 +88,7 @@ describe("Emitter actor rules", () => {
   it("adds the drawn GlobalOffset to every spawn", () => {
     const offsetRange = { X: { Min: 10, Max: 10 }, Y: { Min: -4, Max: -4 }, Z: { Min: 0, Max: 0 } };
     const offset = spriteActor({ GlobalOffsetRange: offsetRange }, plainEmitterOverrides), plain = spriteActor({}, plainEmitterOverrides);
-    offset.step(stepSeconds, STATIONARY_OWNER); plain.step(stepSeconds, STATIONARY_OWNER);
+    offset.step(stepSeconds, createEmitterActorLivePose()); plain.step(stepSeconds, createEmitterActorLivePose());
     expect(offset.globalOffset).toEqual({ x: 10, y: -4, z: 0 });
     const offsetLocation = readSlotVector(offset.emitters[0]!.columns.location, 0), plainLocation = readSlotVector(plain.emitters[0]!.columns.location, 0);
     expect(offsetLocation.x - plainLocation.x).toBeCloseTo(10, 4);
@@ -107,9 +108,18 @@ describe("Emitter actor rules", () => {
     expect(firstSpawn.x).toBeCloseTo(10, 1);
     expect(lastSpawn.x).toBeCloseTo(0, 1);
     expect(lastSpawn.y).toBeCloseTo(10, 2);
-    placeEmitterActor(actorPose, { x: 0, y: 0, z: 0 }, { pitch: 0, yaw: 100, roll: 0 });
+    actorPose.place({ location: { x: 0, y: 0, z: 0 }, rotation: { pitch: 0, yaw: 100, roll: 0 } });
     actor.step(stepSeconds, actorPose);
     expect(actorPose.rotation).toEqual({ pitch: 0, yaw: 100 + unitsPerStep, roll: 0 });
+  });
+
+  it("steps only a live actor pose, whose A.Rotation a bRotEmitter turn rewrites, and refuses a read-only pose before it runs", () => {
+    const actor = spriteActor({ bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } }), actorPose = createEmitterActorLivePose();
+    // @ts-expect-error
+    expect(() => spriteActor({ bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } }).step(stepSeconds, STATIONARY_OWNER)).toThrow(TypeError);
+    expect(STATIONARY_OWNER.rotation).toEqual({ pitch: 0, yaw: 0, roll: 0 });
+    actor.step(stepSeconds, actorPose);
+    expect(actorPose.rotation).toEqual({ pitch: 0, yaw: Math.trunc(16384 * Math.fround(stepSeconds)), roll: 0 });
   });
 
   it("truncates the unrounded RotPerSecond * f32(dt) product, a rule test on arbitrary non-game inputs because RotPerSecond 16384 at 1/60 s truncates alike either way (fx.rot-emitter)", () => {
@@ -142,8 +152,8 @@ describe("Emitter actor rules", () => {
 
 describe("effect scheduler", () => {
   function schedulerWithSprite() {
-    const clock = createPresentationClock();
-    const scheduler = createEffectScheduler({ clock, sessionSeed: 1, sampleOwner: () => STATIONARY_OWNER });
+    const clock = createPresentationClock(), actorPose = createEmitterActorLivePose();
+    const scheduler = createEffectScheduler({ clock, sessionSeed: 1, sampleOwner: () => actorPose });
     const effect = scheduler.spawnEffect(parseEmitterActorRecord(spriteFixture.actor), [parseEmitterRecord(spriteFixture.components[0]!)], "caster");
     return { clock, scheduler, effect };
   }

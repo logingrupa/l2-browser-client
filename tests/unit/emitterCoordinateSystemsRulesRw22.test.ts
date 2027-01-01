@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
-import { createEmitterActorLivePose, placeEmitterActor } from "../../src/effects/particles/sim/emitterActorLivePose";
+import { createEmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { COORDINATE_SYSTEM, PARTICLE_CONSTANTS } from "../../src/effects/particles/sim/emitterConstants";
 import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { rotateByAxes } from "../../src/effects/particles/sim/particleRotation";
@@ -8,7 +8,7 @@ import { readSlotRotator, readSlotVector, type OwnerPose } from "../../src/effec
 import { rotatorAxes } from "../../src/shared/math/rotator";
 import { addVectors, float32Vector, type Vector3 } from "../../src/shared/math/vector3";
 import { readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay } from "./support/emitterCoordsRw22Fixture";
-import { readSyntheticParticleFixture, STATIONARY_OWNER } from "./support/particleFixtures";
+import { placedActorPose, readSyntheticParticleFixture, STATIONARY_OWNER, standaloneStepContext } from "./support/particleFixtures";
 
 const stepSeconds = PARTICLE_CONSTANTS.simulationStepSeconds.runtimeDefault;
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
@@ -40,11 +40,11 @@ function expectVectorClose(actual: Vector3, expected: Vector3): void {
 describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose per update, no interpolation, plus age * A.Velocity)", () => {
   it("places every Independent birth of a step at that step's actor pose moved ahead by its own age along A.Velocity, with no spread along the owner path", () => {
     const actor = stillSpriteActor(COORDINATE_SYSTEM.independent), emitter = actor.emitters[0]!;
-    actor.step(stepSeconds, STATIONARY_OWNER);
+    emitter.step(stepSeconds, standaloneStepContext(emitter));
     const firstBirths = emitter.liveSlots();
     const firstLocations = firstBirths.map(slot => readSlotVector(emitter.columns.location, slot));
     const movingPose: OwnerPose = { location: { x: 300, y: 0, z: 0 }, rotation: STATIONARY_OWNER.rotation, velocity: { x: 100, y: 0, z: 0 } };
-    actor.step(stepSeconds, movingPose);
+    emitter.step(stepSeconds, standaloneStepContext(emitter, movingPose));
     const secondBirths = emitter.liveSlots().filter(slot => !firstBirths.includes(slot));
     expect(secondBirths.length).toBeGreaterThan(1);
     for (const slot of secondBirths) {
@@ -56,7 +56,7 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
 
   it("spawns RelativeRotation like Independent in world storage and stores A.Rotation, with no feature gap now that it draws with identity", () => {
     const actor = stillSpriteActor(COORDINATE_SYSTEM.relativeRotation), emitter = actor.emitters[0]!;
-    actor.step(stepSeconds, movedPose);
+    actor.step(stepSeconds, placedActorPose(movedPose));
     expect(actor.featureGaps.map(gap => gap.reason)).not.toContain("emitter-feature-unported:CoordinateSystem");
     expect(emitter.storageSpace).toBe("world");
     const slot = emitter.liveSlots()[0]!;
@@ -71,14 +71,14 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
       StartVelocityRange: { X: zeroRange, Y: zeroRange, Z: { Min: startSpeed, Max: startSpeed } },
     });
     const farPose: OwnerPose = { location: { x: 10000, y: 90000, z: -3000 }, rotation: STATIONARY_OWNER.rotation, velocity: { x: 0, y: 0, z: 0 } };
-    actor.step(stepSeconds, farPose);
+    actor.step(stepSeconds, placedActorPose(farPose));
     const emitter = actor.emitters[0]!;
     expect(readSlotVector(emitter.columns.velocity, emitter.liveSlots()[0]!)).toEqual({ x: 0, y: 0, z: startSpeed });
   });
 
   it("spawns Absolute at its offset with no actor location and stores it for the identity draw, with no unresolved field", () => {
     const actor = stillSpriteActor(COORDINATE_SYSTEM.absolute), emitter = actor.emitters[0]!;
-    actor.step(stepSeconds, movedPose);
+    actor.step(stepSeconds, placedActorPose(movedPose));
     expect(emitter.storageSpace).toBe("world");
     expect(readSlotVector(emitter.columns.location, emitter.liveSlots()[0]!)).toEqual(startLocationOffset);
     expect(actor.unresolvedFields).toEqual([]);
@@ -87,8 +87,7 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
   it("turns a Spray birth by A.Rotation, the placement rotation plus the bRotEmitter units, and keeps OldLocation local and the revolution centre unturned", () => {
     const actor = stillSpriteActor(COORDINATE_SYSTEM.spray, { bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } },
       { RevolutionCenterOffsetRange: { X: { Min: 4, Max: 4 }, Y: zeroRange, Z: zeroRange } });
-    const emitter = actor.emitters[0]!, actorPose = createEmitterActorLivePose();
-    placeEmitterActor(actorPose, movedPose.location, movedPose.rotation);
+    const emitter = actor.emitters[0]!, actorPose = placedActorPose(movedPose);
     actor.step(stepSeconds, actorPose);
     const actorRotation = { pitch: 0, yaw: movedPose.rotation.yaw + Math.trunc(16384 * Math.fround(stepSeconds)), roll: 0 };
     expect(actorPose.rotation).toEqual(actorRotation);

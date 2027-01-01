@@ -258,6 +258,18 @@ describe("skill cast presentation", () => {
     expect(lastCast().actors).toMatchObject([{ actorObject, stage: "init", status: "playing" }]);
   });
 
+  it("lists a LocateEffect actor whose emitter actor record does not parse as not drawn and still presents the other actor", async () => {
+    const malformedActorObject = `${actorObject}Malformed`;
+    const { presentation } = presentedSkill(16, 1, [casterStage(actorObject), casterStage(malformedActorObject)]);
+    const manifestSha256 = "6".repeat(64), healthyBundle = bundlesByManifestSha256.get(manifestSha256)!, healthyActor = healthyBundle.manifest.actors[0]!;
+    bundlesByManifestSha256.set(manifestSha256, { ...healthyBundle, manifest: { ...healthyBundle.manifest,
+      actors: [...healthyBundle.manifest.actors, { ...healthyActor, object: malformedActorObject, properties: { ...healthyActor.properties, bRotEmitter: true },
+        effectiveProperties: Object.fromEntries(Object.entries(healthyActor.effectiveProperties).filter(([name]) => name !== "bRotEmitter")) }] } });
+    const inspection = await presentation.present(castOf(16, 1));
+    expect(inspection).toMatchObject({ reason: null, emitterActors: 1, placements: [{ actorObject, source: "locate-effect", side: "caster" }] });
+    expect(inspection.notDrawn).toEqual([{ object: malformedActorObject, reason: `Emitter record ${malformedActorObject}: authored field bRotEmitter is missing from effectiveProperties.` }]);
+  });
+
   it("keeps the actors of a superseded cast that no stop reached and destroys every spawned actor when the presentation is disposed", async () => {
     const { presentation, lastCast, playbackRootsInScene } = presentedSkill(11, 1, [casterStage(actorObject)]);
     const first = castOf(11, 1), second = castOf(11, 1);

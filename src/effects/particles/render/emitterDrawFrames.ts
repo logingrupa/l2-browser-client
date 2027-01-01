@@ -1,13 +1,7 @@
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import type { RotatorUnits } from "../../../shared/math/rotator";
 import { sourcePositionToWorld, type SourcePosition } from "../../../world/sourceFrame";
 import type { ParticleStorageSpace } from "../sim/particleEmitter";
-
-export interface EmitterActorPose {
-  readonly location: SourcePosition;
-  readonly rotation: RotatorUnits;
-}
 
 export interface EmitterDrawFrames {
   readonly worldFrame: TransformNode;

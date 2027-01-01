@@ -263,6 +263,7 @@ describe("a mesh emitter that keeps its static mesh materials", () => {
     const playback = await loadEmitterActorPlayback(value.scene, value.bundle, { actorObject: "Effects.Actor", emitterObjects: null, sessionSeed: 3 }, value.signal.signal);
     playback.start();
     for (let frame = 0; frame < 3; frame += 1) playback.advance(1 / 30);
+    playback.draw();
     const [spriteComponent, meshComponent] = playback.components;
     expect(spriteComponent!.meshes[0]!.thinInstanceCount).toBeGreaterThan(0);
     expect(meshComponent!.meshes).toEqual([]);

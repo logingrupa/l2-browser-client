@@ -1,0 +1,1323 @@
+{
+  "item": 1,
+  "request": "RW-22 question 1",
+  "inputHashes": {
+    "C:\\Lineage2-client\\system\\Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "C:\\Lineage2-client\\system\\Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\checks.json": "4d24d6fc991544c32534e94830232a053d612d661272693ae1f3df64755febed",
+    "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\shipped-coordinate-systems.json": "e92f78619d16c45070c60cfb00afc377bda8e343391e968baff08dfa8174b9f7"
+  },
+  "pseudocode": "AEmitter::Tick 0x1060bd00 (dt):\n  AActor::Tick 0x105d3520                                   // physics first. PHYS_Trailer 0x10638c80: Location = Owner.Location + offset\n  dt *= SpeedRate (+0x3f0);   EmitterRotation 0x106096f0:  Rotation += RotPerSecond (+0x3f8) * dt, if switched on\n  for each emitter e:  e.Owner (+0x420) = this;  e.GlobalOffset (+0x478) = GlobalOffset (+0x458)\n                       warm-up updates once;  e.UpdateParticles(dt)          // vtable +0x84\n\nUParticleEmitter::UpdateParticles 0x10605dc0 (dt):\n  births first:  SpawnParticles 0x10605b40, one SpawnParticle(index, age, ...) each, age = time from the birth to the end of this update\n  every living particle that was not born in this update:\n      Velocity += Acceleration * dt;   Location += VelocityMultiplier * Velocity * dt;   revolution around the stored centre\n      // the owner's movement is not added, in any system\n  Relative: no collision (0x10606713);   bounding box: systems 1 and 3 are turned and moved by the actor (0x10607a67)\n\nUParticleEmitter::SpawnParticle 0x10604190 (index, age, flags, spawnFlags, localOffset):\n  A = Owner;   L = StartLocationOffset + random start range or shape;   if UseRotationFrom == PTRS_Actor: L turned by A.Rotation\n  switch CoordinateSystem:                                                     // 0x106049d4, table 0x10605608\n    0 Independent:       L += A.Location + age * A.Velocity;   centre += A.Location\n    1 Relative:          nothing\n    2 Absolute:          nothing\n    3 RelativeRotation:  as 0;   StoredRotation (+0xc8) = A.Rotation\n    4 Spray:             centre += A.Location;   StoredRotation = A.Rotation\n  L += GlobalOffset + localOffset;   start velocity V is chosen;   V += age * Acceleration\n  if CoordinateSystem == 4:                                                    // 0x10605096\n      L = L turned by A.Rotation;   L += A.Location + age * A.Velocity\n      V = V turned by A.Rotation;   Acceleration turned too, unless IndependentSprayAccel (+0x40 bit 0)\n  L += age * V\n  // spawnFlags bit 1 leaves out A.Location and A.Velocity, bit 0 leaves out GlobalOffset\n\nDraw (row vectors, RenderInterface vtable +0x40 SetTransform):\n  Sprite 0x106f1c80, Spark 0x106ef200:  world = CoordinateSystem == 1 ? Rotation(A.Rotation) * Translation(A.Location) : identity\n      FillVertexBuffer 0x106efd60: quad around the stored Location. For system 1 the camera axes are first brought into actor space\n  Mesh 0x105e7300, per particle, with S = Scale(Size), Q = Rotation(pitch = int(rate.Y * time + start.Y), yaw = X, roll = Z) if SpinParticles:\n      1:       Translation(-PrePivot) * S * Q * Translation(L) * Rotation(A.Rotation) * Translation(A.Location)\n      4:       Translation(-PrePivot) * S * Q * Rotation(StoredRotation) * Translation(L)\n      others:  Translation(-PrePivot) * S * Q * Translation(L)\n  Trail 0x1074c580:  identity;  its points come from A.Location in 0x1074af20\n\nActor on a bone:  FDynamicActor::Render 0x1065aaa0 of the pawn -> USkeletalMesh::SetAttachmentLocation 0x106bc1e0, then the effect is drawn\n  B = bone matrix of this frame\n  mode +0xdc == 1 (bAbsolute):  Location = (B.origin + RelativeLocation) * pawn to world;   Rotation = RelativeRotation\n  else:                         Location = (B.origin + RelativeLocation turned by B) * pawn to world;   Rotation = that of the bone in the world",
+  "claims": [
+    {
+      "id": "RW22-1",
+      "question": "Only Relative follows the actor after birth. Independent and Spray stay in the world, Spray turned by the actor at birth",
+      "answer": "CoordinateSystem (emitter +0x108, byte) has five values in this client: 0 Independent, 1 Relative, 2 Absolute, 3 RelativeRotation, 4 Spray. The last two are additions to the engine, and Spray is the one the skills use most after Relative. Of 3716 shipped emitters, 3323 leave the property out and so have the class default 1 Relative, 298 are Spray and 95 are Independent. None is Absolute or RelativeRotation. No Spark or Trail emitter is shipped.\n\n(a) Independent: yes. At birth, location = StartLocation + actor.Location + age * actor.Velocity. The result is a world position. StartLocationOffset is not turned by the actor unless UseRotationFrom is PTRS_Actor. Later updates add only the particle's own velocity, and it is drawn with the identity matrix.\n(b) Relative: stored in actor space, drawn with the actor's current location and rotation. The world matrix is rotation(actor.Rotation) * translation(actor.Location), read from the actor in the draw call. Nothing is added at birth. So all living particles follow both the movement and the turn of the effect actor.\nSpray: a world space particle whose start is turned by the actor. location = StartLocation turned by actor.Rotation, + actor.Location + age * actor.Velocity. The start velocity is turned too, and the acceleration as well unless IndependentSprayAccel is set. After birth it stays in the world like Independent. Mesh particles keep the actor rotation of their birth (+0xc8) in their orientation.\nAbsolute: StartLocation is a world position as it stands. No actor location at birth or at draw, so an effect with this value shows up at the world origin plus its offset. RelativeRotation: like Independent for birth, storage and draw. It also stores the actor rotation at +0xc8, but the mesh draw uses that only for Spray.\n(c) Each update uses the actor pose of that tick, one pose for all births in the update. There is no interpolation between the old and the new pose, so several births in one tick on a fast actor share a place. The only sub-tick term is age * actor.Velocity, where age is the time since the birth inside the tick. Its sign is plus, so it moves the birth ahead along the velocity. For trailer and attached effects it did nothing: their Velocity stayed 0 in every capture, also while the owner ran with 61 units per second.\nWhich pose the actor has at that time depends on how it is attached:\n- PHYS_Trailer: AEmitter::Tick runs the physics first, then the emitters. The births use the owner location of the same tick, and the draw uses the same pose.\n- On a bone or tag: the pose is written in FDynamicActor::Render of the pawn, just before the effect is drawn. So the births of a tick use the pose of the frame before, while Relative particles are drawn with the new one. If the pawn is not drawn, the effect keeps its last pose: in the capture where the pet left the view it was placed in 94 of 357 ticks, and its emitters went on updating at the old place.\n- The very first update of an attached effect ran before its first placement, with the actor still at the spawn location. SpawnActor gets only the offset there, so that is about (0, 0, 0). Relative particles do not care. Independent or Spray particles born in that update would stay at the world origin. The captured effects had none, because of their delay or rate.\n- With bAbsolute on the LocateEffect, the placement sets the rotation to RelativeRotation (+0x208), here 0. Without it the rotation comes from the bone. The pet effect has RotPerSecond yaw 80000, but each placement reset it, so it was drawn with yaw 0 all the time. Only while the pet was out of view did the yaw add up.\n(d) Engine.u has no property UseRelativeLocation. The closest things are:\n- Actor.RelativeLocation (+0x1fc) and RelativeRotation (+0x208). They place a bone-attached actor relative to the bone and do not touch the particles. With bAbsolute the offset is added in the pawn's space, without it in the bone's space.\n- On a trailer, TrailerPrePivot (+0x47c) is a world offset from the owner, and RelativeTrailOffset (+0x68) is an offset turned with the owner (RW-11 question 4).\n- On the emitter, StartLocationOffset and StartLocationRange are in the space described above. AEmitter.GlobalOffset (+0x458) is copied to the emitters each tick and added at birth, never turned.\n\nSpark uses the same birth and the same matrix rule as Sprite. Trail emitters record the actor's location each update in world space and draw with the identity matrix, whatever CoordinateSystem says. Beam uses the same birth rule and handles Relative at draw. These three were read in code only.\nRevolution: a Spray or Independent particle revolves around a centre that is fixed in the world at birth (centre offset + actor.Location, not turned). For Relative the centre is in actor space.\n\nReplay: replay-ice-bolt-shot-target-moves.json has the trail you asked for, replay-empower-on-pet-moves.json the attached casting effect with Relative, Spray and Independent emitters together, on a pet that moves 300 units and turns 90 degrees. The other files have the same format. The positions in the draw calls and the stored locations fit the formulas to within one float32 step of the coordinates (checks.json).",
+      "pseudocode": "AEmitter::Tick 0x1060bd00 (dt):\n  AActor::Tick 0x105d3520                                   // physics first. PHYS_Trailer 0x10638c80: Location = Owner.Location + offset\n  dt *= SpeedRate (+0x3f0);   EmitterRotation 0x106096f0:  Rotation += RotPerSecond (+0x3f8) * dt, if switched on\n  for each emitter e:  e.Owner (+0x420) = this;  e.GlobalOffset (+0x478) = GlobalOffset (+0x458)\n                       warm-up updates once;  e.UpdateParticles(dt)          // vtable +0x84\n\nUParticleEmitter::UpdateParticles 0x10605dc0 (dt):\n  births first:  SpawnParticles 0x10605b40, one SpawnParticle(index, age, ...) each, age = time from the birth to the end of this update\n  every living particle that was not born in this update:\n      Velocity += Acceleration * dt;   Location += VelocityMultiplier * Velocity * dt;   revolution around the stored centre\n      // the owner's movement is not added, in any system\n  Relative: no collision (0x10606713);   bounding box: systems 1 and 3 are turned and moved by the actor (0x10607a67)\n\nUParticleEmitter::SpawnParticle 0x10604190 (index, age, flags, spawnFlags, localOffset):\n  A = Owner;   L = StartLocationOffset + random start range or shape;   if UseRotationFrom == PTRS_Actor: L turned by A.Rotation\n  switch CoordinateSystem:                                                     // 0x106049d4, table 0x10605608\n    0 Independent:       L += A.Location + age * A.Velocity;   centre += A.Location\n    1 Relative:          nothing\n    2 Absolute:          nothing\n    3 RelativeRotation:  as 0;   StoredRotation (+0xc8) = A.Rotation\n    4 Spray:             centre += A.Location;   StoredRotation = A.Rotation\n  L += GlobalOffset + localOffset;   start velocity V is chosen;   V += age * Acceleration\n  if CoordinateSystem == 4:                                                    // 0x10605096\n      L = L turned by A.Rotation;   L += A.Location + age * A.Velocity\n      V = V turned by A.Rotation;   Acceleration turned too, unless IndependentSprayAccel (+0x40 bit 0)\n  L += age * V\n  // spawnFlags bit 1 leaves out A.Location and A.Velocity, bit 0 leaves out GlobalOffset\n\nDraw (row vectors, RenderInterface vtable +0x40 SetTransform):\n  Sprite 0x106f1c80, Spark 0x106ef200:  world = CoordinateSystem == 1 ? Rotation(A.Rotation) * Translation(A.Location) : identity\n      FillVertexBuffer 0x106efd60: quad around the stored Location. For system 1 the camera axes are first brought into actor space\n  Mesh 0x105e7300, per particle, with S = Scale(Size), Q = Rotation(pitch = int(rate.Y * time + start.Y), yaw = X, roll = Z) if SpinParticles:\n      1:       Translation(-PrePivot) * S * Q * Translation(L) * Rotation(A.Rotation) * Translation(A.Location)\n      4:       Translation(-PrePivot) * S * Q * Rotation(StoredRotation) * Translation(L)\n      others:  Translation(-PrePivot) * S * Q * Translation(L)\n  Trail 0x1074c580:  identity;  its points come from A.Location in 0x1074af20\n\nActor on a bone:  FDynamicActor::Render 0x1065aaa0 of the pawn -> USkeletalMesh::SetAttachmentLocation 0x106bc1e0, then the effect is drawn\n  B = bone matrix of this frame\n  mode +0xdc == 1 (bAbsolute):  Location = (B.origin + RelativeLocation) * pawn to world;   Rotation = RelativeRotation\n  else:                         Location = (B.origin + RelativeLocation turned by B) * pawn to world;   Rotation = that of the bone in the world",
+      "addresses": [
+        "0x106049d4",
+        "0x10604a44",
+        "0x10604ab1",
+        "0x10604b2b",
+        "0x10604b95",
+        "0x10605096",
+        "0x10605105",
+        "0x10605170",
+        "0x106051d9",
+        "0x106062e5",
+        "0x10606713",
+        "0x10607a67",
+        "0x10607c77",
+        "0x10604e8e",
+        "0x106f1d8b",
+        "0x106f1dfd",
+        "0x106f1e74",
+        "0x106efe9b",
+        "0x106ef2eb",
+        "0x105375e7",
+        "0x10537b6a",
+        "0x105e7a07",
+        "0x105e7a79",
+        "0x105e7ae4",
+        "0x105e7b4c",
+        "0x105e811d",
+        "0x105e8188",
+        "0x105e81e8",
+        "0x105e8673",
+        "0x105e86de",
+        "0x103301a0",
+        "0x1060bd00",
+        "0x106096f0",
+        "0x10605b40",
+        "0x10604190",
+        "0x10605dc0",
+        "0x106f1c80",
+        "0x106efd60",
+        "0x105e7300",
+        "0x106ef200",
+        "0x1074c580",
+        "0x1074af20",
+        "0x10537560",
+        "0x10638c80",
+        "0x1065aaa0",
+        "0x1065adfa",
+        "0x106bc1e0",
+        "0x106bc249",
+        "0x106bc2b2",
+        "0x106bc32f",
+        "0x106bc3ac",
+        "0x106bc418",
+        "0x106bc482",
+        "0x106bc4f6",
+        "0x105c09d9",
+        "0x105c13e0",
+        "0x105c192b"
+      ],
+      "fixture": {
+        "inputs": [
+          "actor pose per tick",
+          "emitter properties",
+          "fixture moves and orders",
+          "Offline viewer, no server session. NPCs were created by NpcInfo packets."
+        ],
+        "outputs": [
+          "stored particle locations",
+          "world matrices",
+          "quad corners"
+        ]
+      },
+      "replayCount": 78,
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106049d4",
+          "bytesHex": "0fb6830801000083f8040f8722020000ff248508566010f645700275628bb3200400008d8ed40100005151d94568d91c248d559452e8234ed0ff83c40cd986bc010000d800d95d54d986c0010000d84004d95d48d986c4010000d84008d95d4cd94554d99558ffffffd807d91fd94548",
+          "disasm": "movzx eax, byte ptr [ebx + 0x108]; cmp eax, 4; ja 0x10604c06; jmp dword ptr [eax*4 + 0x10605608]; test byte ptr [ebp + 0x70], 2; jne 0x10604a53; mov esi, dword ptr [ebx + 0x420]; lea ecx, [esi + 0x1d4]; push ecx; push ecx; fld dword ptr [ebp + 0x68]; fstp dword ptr [esp]; lea edx, [ebp - 0x6c]; push edx; call 0x10309831; add esp, 0xc; fld dword ptr [esi + 0x1bc]; fadd dword ptr [eax]; fstp dword ptr [ebp + 0x54]; fld dword ptr [esi + 0x1c0]; fadd dword ptr [eax + 4]; fstp dword ptr [ebp + 0x48]; fld dword ptr [esi + 0x1c4]; fadd dword ptr [eax + 8]; fstp dword ptr [ebp + 0x4c]; fld dword ptr [ebp + 0x54]; fst dword ptr [ebp - 0xa8]; fadd dword ptr [edi]; fstp dword ptr [edi]; fld dword ptr [ebp + 0x48]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604a44",
+          "bytesHex": "d84704d95f04d94708d8454cd95f088b832004000005bc010000d94748d800d95f48d94004d8474cd95f4cd94008d84750d95f508b43348987d40000008b4b38898fd80000008b533c8997dc000000e96e0100008b832004000005bc010000d94748d800d95f48d94004d8474c",
+          "disasm": "fadd dword ptr [edi + 4]; fstp dword ptr [edi + 4]; fld dword ptr [edi + 8]; fadd dword ptr [ebp + 0x4c]; fstp dword ptr [edi + 8]; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1bc; fld dword ptr [edi + 0x48]; fadd dword ptr [eax]; fstp dword ptr [edi + 0x48]; fld dword ptr [eax + 4]; fadd dword ptr [edi + 0x4c]; fstp dword ptr [edi + 0x4c]; fld dword ptr [eax + 8]; fadd dword ptr [edi + 0x50]; fstp dword ptr [edi + 0x50]; mov eax, dword ptr [ebx + 0x34]; mov dword ptr [edi + 0xd4], eax; mov ecx, dword ptr [ebx + 0x38]; mov dword ptr [edi + 0xd8], ecx; mov edx, dword ptr [ebx + 0x3c]; mov dword ptr [edi + 0xdc], edx; jmp 0x10604c06; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1bc; fld dword ptr [edi + 0x48]; fadd dword ptr [eax]; fstp dword ptr [edi + 0x48]; fld dword ptr [eax + 4]; fadd dword ptr [edi + 0x4c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604ab1",
+          "bytesHex": "d95f4cd94008d84750d95f508b832004000005c80100008b08898fc80000008b50048997cc0000008b40088987d0000000f64340010f84ff0000008b8b2004000081c1c8010000518d95d8feffff528b0d38d7d81183c118ff1540d7d811508d8558ffffff508d4b34ff152cdbd8118b08898fd40000008b5004",
+          "disasm": "fstp dword ptr [edi + 0x4c]; fld dword ptr [eax + 8]; fadd dword ptr [edi + 0x50]; fstp dword ptr [edi + 0x50]; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1c8; mov ecx, dword ptr [eax]; mov dword ptr [edi + 0xc8], ecx; mov edx, dword ptr [eax + 4]; mov dword ptr [edi + 0xcc], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [edi + 0xd0], eax; test byte ptr [ebx + 0x40], 1; je 0x10604beb; mov ecx, dword ptr [ebx + 0x420]; add ecx, 0x1c8; push ecx; lea edx, [ebp - 0x128]; push edx; mov ecx, dword ptr [0x11d8d738]; add ecx, 0x18; call dword ptr [0x11d8d740]; push eax; lea eax, [ebp - 0xa8]; push eax; lea ecx, [ebx + 0x34]; call dword ptr [0x11d8db2c]; mov ecx, dword ptr [eax]; mov dword ptr [edi + 0xd4], ecx; mov edx, dword ptr [eax + 4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604b2b",
+          "bytesHex": "8997d80000008b4008e9c7000000f645700275628bb3200400008d8ed40100005151d94568d91c248d550052e8d54cd0ff83c40cd900d886bc010000d95d54d94004d886c0010000d95d48d94008d886c4010000d95d4cd94554d9954cffffffd807d91fd94548d84704",
+          "disasm": "mov dword ptr [edi + 0xd8], edx; mov eax, dword ptr [eax + 8]; jmp 0x10604c00; test byte ptr [ebp + 0x70], 2; jne 0x10604ba1; mov esi, dword ptr [ebx + 0x420]; lea ecx, [esi + 0x1d4]; push ecx; push ecx; fld dword ptr [ebp + 0x68]; fstp dword ptr [esp]; lea edx, [ebp]; push edx; call 0x10309831; add esp, 0xc; fld dword ptr [eax]; fadd dword ptr [esi + 0x1bc]; fstp dword ptr [ebp + 0x54]; fld dword ptr [eax + 4]; fadd dword ptr [esi + 0x1c0]; fstp dword ptr [ebp + 0x48]; fld dword ptr [eax + 8]; fadd dword ptr [esi + 0x1c4]; fstp dword ptr [ebp + 0x4c]; fld dword ptr [ebp + 0x54]; fst dword ptr [ebp - 0xb4]; fadd dword ptr [edi]; fstp dword ptr [edi]; fld dword ptr [ebp + 0x48]; fadd dword ptr [edi + 4]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604b95",
+          "bytesHex": "d95f04d94708d8454cd95f088b832004000005bc010000d94748d800d95f48d94004d8474cd95f4cd94008d84750d95f508b832004000005c80100008b08898fc80000008b50048997cc0000008b40088987d00000008b4b34898fd40000008b53388997d80000008b433c8987dc000000",
+          "disasm": "fstp dword ptr [edi + 4]; fld dword ptr [edi + 8]; fadd dword ptr [ebp + 0x4c]; fstp dword ptr [edi + 8]; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1bc; fld dword ptr [edi + 0x48]; fadd dword ptr [eax]; fstp dword ptr [edi + 0x48]; fld dword ptr [eax + 4]; fadd dword ptr [edi + 0x4c]; fstp dword ptr [edi + 0x4c]; fld dword ptr [eax + 8]; fadd dword ptr [edi + 0x50]; fstp dword ptr [edi + 0x50]; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1c8; mov ecx, dword ptr [eax]; mov dword ptr [edi + 0xc8], ecx; mov edx, dword ptr [eax + 4]; mov dword ptr [edi + 0xcc], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [edi + 0xd0], eax; mov ecx, dword ptr [ebx + 0x34]; mov dword ptr [edi + 0xd4], ecx; mov edx, dword ptr [ebx + 0x38]; mov dword ptr [edi + 0xd8], edx; mov eax, dword ptr [ebx + 0x3c]; mov dword ptr [edi + 0xdc], eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "rowIndex": 274748936,
+          "decodedValues": {
+            "va": "0x10605608",
+            "bytesHex": "eb496010784a6010784a6010394b6010984a6010",
+            "table": "targets of the switch on CoordinateSystem, values 0 to 4"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10605096",
+          "bytesHex": "80bb08010000040f855d0100008b8b2004000081c1c8010000518d95d8feffff528b0d38d7d81183c118ff1544d7d811508d8514ffffff508bcfff152cdbd8118b08890f8b50048957048b4008894708f645700275678b832004000005d40100005051d94568d91c248d8d14ffffff",
+          "disasm": "cmp byte ptr [ebx + 0x108], 4; jne 0x10605200; mov ecx, dword ptr [ebx + 0x420]; add ecx, 0x1c8; push ecx; lea edx, [ebp - 0x128]; push edx; mov ecx, dword ptr [0x11d8d738]; add ecx, 0x18; call dword ptr [0x11d8d744]; push eax; lea eax, [ebp - 0xec]; push eax; mov ecx, edi; call dword ptr [0x11d8db2c]; mov ecx, dword ptr [eax]; mov dword ptr [edi], ecx; mov edx, dword ptr [eax + 4]; mov dword ptr [edi + 4], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [edi + 8], eax; test byte ptr [ebp + 0x70], 2; jne 0x10605153; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1d4; push eax; push ecx; fld dword ptr [ebp + 0x68]; fstp dword ptr [esp]; lea ecx, [ebp - 0xec]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10605105",
+          "bytesHex": "51e82647d0ff83c40c8b8b20040000d981bc010000d800d95d70d94004d881c0010000d95d74d94008d881c4010000d95d6cd94570d955a0d807d91fd94574d84704d95f04d9456cd84708d95f088b932004000081c2c8010000528d85d8feffff508b0d38d7d81183c118",
+          "disasm": "push ecx; call 0x10309831; add esp, 0xc; mov ecx, dword ptr [ebx + 0x420]; fld dword ptr [ecx + 0x1bc]; fadd dword ptr [eax]; fstp dword ptr [ebp + 0x70]; fld dword ptr [eax + 4]; fadd dword ptr [ecx + 0x1c0]; fstp dword ptr [ebp + 0x74]; fld dword ptr [eax + 8]; fadd dword ptr [ecx + 0x1c4]; fstp dword ptr [ebp + 0x6c]; fld dword ptr [ebp + 0x70]; fst dword ptr [ebp - 0x60]; fadd dword ptr [edi]; fstp dword ptr [edi]; fld dword ptr [ebp + 0x74]; fadd dword ptr [edi + 4]; fstp dword ptr [edi + 4]; fld dword ptr [ebp + 0x6c]; fadd dword ptr [edi + 8]; fstp dword ptr [edi + 8]; mov edx, dword ptr [ebx + 0x420]; add edx, 0x1c8; push edx; lea eax, [ebp - 0x128]; push eax; mov ecx, dword ptr [0x11d8d738]; add ecx, 0x18"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10605170",
+          "bytesHex": "ff1544d7d811508d4da0518bceff152cdbd8118b1089168b4804894e048b5008895608f6434001741d8b43348987d40000008b4b38898fd80000008b533c8997dc000000eb4a8b832004000005c8010000508d8dd8feffff518b0d38d7d81183c118ff1544d7d81150",
+          "disasm": "call dword ptr [0x11d8d744]; push eax; lea ecx, [ebp - 0x60]; push ecx; mov ecx, esi; call dword ptr [0x11d8db2c]; mov edx, dword ptr [eax]; mov dword ptr [esi], edx; mov ecx, dword ptr [eax + 4]; mov dword ptr [esi + 4], ecx; mov edx, dword ptr [eax + 8]; mov dword ptr [esi + 8], edx; test byte ptr [ebx + 0x40], 1; je 0x106051b6; mov eax, dword ptr [ebx + 0x34]; mov dword ptr [edi + 0xd4], eax; mov ecx, dword ptr [ebx + 0x38]; mov dword ptr [edi + 0xd8], ecx; mov edx, dword ptr [ebx + 0x3c]; mov dword ptr [edi + 0xdc], edx; jmp 0x10605200; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1c8; push eax; lea ecx, [ebp - 0x128]; push ecx; mov ecx, dword ptr [0x11d8d738]; add ecx, 0x18; call dword ptr [0x11d8d744]; push eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106051d9",
+          "bytesHex": "8d55a0528d4b34ff152cdbd8118b08898fd40000008b50048997d80000008b40088987dc0000005651d94568d91c248d4da051e82046d0ff83c40cd907d800d91fd94004d84704d95f04d94008d84708d95f08",
+          "disasm": "lea edx, [ebp - 0x60]; push edx; lea ecx, [ebx + 0x34]; call dword ptr [0x11d8db2c]; mov ecx, dword ptr [eax]; mov dword ptr [edi + 0xd4], ecx; mov edx, dword ptr [eax + 4]; mov dword ptr [edi + 0xd8], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [edi + 0xdc], eax; push esi; push ecx; fld dword ptr [ebp + 0x68]; fstp dword ptr [esp]; lea ecx, [ebp - 0x60]; push ecx; call 0x10309831; add esp, 0xc; fld dword ptr [edi]; fadd dword ptr [eax]; fstp dword ptr [edi]; fld dword ptr [eax + 4]; fadd dword ptr [edi + 4]; fstp dword ptr [edi + 4]; fld dword ptr [eax + 8]; fadd dword ptr [edi + 8]; fstp dword ptr [edi + 8]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106062e5",
+          "bytesHex": "80be08010000017404",
+          "disasm": "cmp byte ptr [esi + 0x108], 1; je 0x106062f2"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10606713",
+          "bytesHex": "80be08010000010f84ca070000",
+          "disasm": "cmp byte ptr [esi + 0x108], 1; je 0x10606eea"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10607a67",
+          "bytesHex": "0fb6860801000083f804",
+          "disasm": "movzx eax, byte ptr [esi + 0x108]; cmp eax, 4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10607c77",
+          "bytesHex": "80be08010000040f85ef000000",
+          "disasm": "cmp byte ptr [esi + 0x108], 4; jne 0x10607d73"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604e8e",
+          "bytesHex": "8a83080100003c01",
+          "disasm": "mov al, byte ptr [ebx + 0x108]; cmp al, 1"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106f1d8b",
+          "bytesHex": "80bb08010000010f85fb0000008b832004000005bc01000083ec0c8bcc8b1089118b50048951048b40088941088d8db0feffffe8ac73c1ffc645fc03b9100000008bf08dbd30fffffff3a5b9100000008bf08dbd70fffffff3a5c645fc048b832004000005c801000083ec0c8bcc8b108911",
+          "disasm": "cmp byte ptr [ebx + 0x108], 1; jne 0x106f1e93; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1bc; sub esp, 0xc; mov ecx, esp; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx; mov edx, dword ptr [eax + 4]; mov dword ptr [ecx + 4], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ecx + 8], eax; lea ecx, [ebp - 0x150]; call 0x1030916f; mov byte ptr [ebp - 4], 3; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0xd0]; rep movsd dword ptr es:[edi], dword ptr [esi]; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x90]; rep movsd dword ptr es:[edi], dword ptr [esi]; mov byte ptr [ebp - 4], 4; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1c8; sub esp, 0xc; mov ecx, esp; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106f1dfd",
+          "bytesHex": "8b50048951048b40088941088d8df0feffffe82c4dc1ffc645fc0583ec40b9100000008db570ffffff8bfcf3a58d4db0518bc8ff1534d7d811c645fc078d8df0feffffe80700c1ffc645fc088d8d30ffffffff15f8d6d811c645fc098d8db0feffffe87c98c1ff8b456c8b1083ec40b9100000008d75b0",
+          "disasm": "mov edx, dword ptr [eax + 4]; mov dword ptr [ecx + 4], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ecx + 8], eax; lea ecx, [ebp - 0x110]; call 0x10306b40; mov byte ptr [ebp - 4], 5; sub esp, 0x40; mov ecx, 0x10; lea esi, [ebp - 0x90]; mov edi, esp; rep movsd dword ptr es:[edi], dword ptr [esi]; lea ecx, [ebp - 0x50]; push ecx; mov ecx, eax; call dword ptr [0x11d8d734]; mov byte ptr [ebp - 4], 7; lea ecx, [ebp - 0x110]; call 0x10301e4c; mov byte ptr [ebp - 4], 8; lea ecx, [ebp - 0xd0]; call dword ptr [0x11d8d6f8]; mov byte ptr [ebp - 4], 9; lea ecx, [ebp - 0x150]; call 0x1030b6e0; mov eax, dword ptr [ebp + 0x6c]; mov edx, dword ptr [eax]; sub esp, 0x40; mov ecx, 0x10; lea esi, [ebp - 0x50]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106f1e74",
+          "bytesHex": "8bfcf3a56a008bc88b4240ffd0c645fc028d4db0ff15f8d6d8118b756ceb20",
+          "disasm": "mov edi, esp; rep movsd dword ptr es:[edi], dword ptr [esi]; push 0; mov ecx, eax; mov eax, dword ptr [edx + 0x40]; call eax; mov byte ptr [ebp - 4], 2; lea ecx, [ebp - 0x50]; call dword ptr [0x11d8d6f8]; mov esi, dword ptr [ebp + 0x6c]; jmp 0x106f1eb3"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106efe9b",
+          "bytesHex": "80be0801000001d8ccdeead9c9d99c24a0000000d9442470d9c0deccd944247cd9c0deccd9ccdee3d9cad99c24a4000000decadecadee1d99c24a80000000f85650100008b8620040000",
+          "disasm": "cmp byte ptr [esi + 0x108], 1; fmul st(4); fsubp st(2); fxch st(1); fstp dword ptr [esp + 0xa0]; fld dword ptr [esp + 0x70]; fld st(0); fmulp st(4); fld dword ptr [esp + 0x7c]; fld st(0); fmulp st(4); fxch st(4); fsubrp st(3); fxch st(2); fstp dword ptr [esp + 0xa4]; fmulp st(2); fmulp st(2); fsubrp st(1); fstp dword ptr [esp + 0xa8]; jne 0x106f0044; mov eax, dword ptr [esi + 0x420]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ef2eb",
+          "bytesHex": "80bb08010000010f853b010000",
+          "disasm": "cmp byte ptr [ebx + 0x108], 1; jne 0x106ef433"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105375e7",
+          "bytesHex": "80bb08010000017557",
+          "disasm": "cmp byte ptr [ebx + 0x108], 1; jne 0x10537647"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10537b6a",
+          "bytesHex": "80bb08010000010f8504010000",
+          "disasm": "cmp byte ptr [ebx + 0x108], 1; jne 0x10537c7b"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e7a07",
+          "bytesHex": "83452401c645fc018b0f894d448b57048955488b470889454c8d4d30ff156cd7d8118bb34402000083e601743cd94730d88fac000000d8473ce81bec1b00894534d94734d88fac000000d84740e807ec1b00894530d94738d88fac000000d84744e8f3eb1b008945388a830801000083ec0c",
+          "disasm": "add dword ptr [ebp + 0x24], 1; mov byte ptr [ebp - 4], 1; mov ecx, dword ptr [edi]; mov dword ptr [ebp + 0x44], ecx; mov edx, dword ptr [edi + 4]; mov dword ptr [ebp + 0x48], edx; mov eax, dword ptr [edi + 8]; mov dword ptr [ebp + 0x4c], eax; lea ecx, [ebp + 0x30]; call dword ptr [0x11d8d76c]; mov esi, dword ptr [ebx + 0x244]; and esi, 1; je 0x105e7a70; fld dword ptr [edi + 0x30]; fmul dword ptr [edi + 0xac]; fadd dword ptr [edi + 0x3c]; call 0x107a6660; mov dword ptr [ebp + 0x34], eax; fld dword ptr [edi + 0x34]; fmul dword ptr [edi + 0xac]; fadd dword ptr [edi + 0x40]; call 0x107a6660; mov dword ptr [ebp + 0x30], eax; fld dword ptr [edi + 0x38]; fmul dword ptr [edi + 0xac]; fadd dword ptr [edi + 0x44]; call 0x107a6660; mov dword ptr [ebp + 0x38], eax; mov al, byte ptr [ebx + 0x108]; sub esp, 0xc"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e7a79",
+          "bytesHex": "3c010f859c0600008b832004000005bc0100008bcc8b1089118b50048951048b400889410885f60f848b0300008d8d78f5ffffe8be16d2ffc645fc02b9100000008bf08dbd78fdfffff3a58b832004000005c801000083ec0c8bcc8b1089118b50048951048b4008894108",
+          "disasm": "cmp al, 1; jne 0x105e811d; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1bc; mov ecx, esp; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx; mov edx, dword ptr [eax + 4]; mov dword ptr [ecx + 4], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ecx + 8], eax; test esi, esi; je 0x105e7e31; lea ecx, [ebp - 0xa88]; call 0x1030916f; mov byte ptr [ebp - 4], 2; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x288]; rep movsd dword ptr es:[edi], dword ptr [esi]; mov eax, dword ptr [ebx + 0x420]; add eax, 0x1c8; sub esp, 0xc; mov ecx, esp; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx; mov edx, dword ptr [eax + 4]; mov dword ptr [ecx + 4], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ecx + 8], eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e7ae4",
+          "bytesHex": "8d8df8eeffffe851f0d1ffc645fc03b9100000008bf08dbdf8f9fffff3a583ec0c8bc48b4d4489088b55488950048b4d4c8948088d8df8f5ffffe84c16d2ffc645fc04b9100000008bf08dbdf8fdfffff3a583ec0c8bc48b553089108b4d348948048b5538895008",
+          "disasm": "lea ecx, [ebp - 0x1108]; call 0x10306b40; mov byte ptr [ebp - 4], 3; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x608]; rep movsd dword ptr es:[edi], dword ptr [esi]; sub esp, 0xc; mov eax, esp; mov ecx, dword ptr [ebp + 0x44]; mov dword ptr [eax], ecx; mov edx, dword ptr [ebp + 0x48]; mov dword ptr [eax + 4], edx; mov ecx, dword ptr [ebp + 0x4c]; mov dword ptr [eax + 8], ecx; lea ecx, [ebp - 0xa08]; call 0x1030916f; mov byte ptr [ebp - 4], 4; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x208]; rep movsd dword ptr es:[edi], dword ptr [esi]; sub esp, 0xc; mov eax, esp; mov edx, dword ptr [ebp + 0x30]; mov dword ptr [eax], edx; mov ecx, dword ptr [ebp + 0x34]; mov dword ptr [eax + 4], ecx; mov edx, dword ptr [ebp + 0x38]; mov dword ptr [eax + 8], edx"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e7b4c",
+          "bytesHex": "8d8df8e9ffffe8e9efd1ffc645fc05b9100000008bf08dbdf8fbfffff3a5",
+          "disasm": "lea ecx, [ebp - 0x1608]; call 0x10306b40; mov byte ptr [ebp - 4], 5; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x408]; rep movsd dword ptr es:[edi], dword ptr [esi]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e811d",
+          "bytesHex": "3c048bc40f854c0500008b55448b4d4889108948048b554c89500885f60f84e90200008d8d38f6ffffe82410d2ffc645fc1fb9100000008bf08dbdb8fdfffff3a583ec0c8bc48b4d3089088b55348950048b4d388948088d8db8f6ffffe8c1e9d1ffc645fc20b910000000",
+          "disasm": "cmp al, 4; mov eax, esp; jne 0x105e8673; mov edx, dword ptr [ebp + 0x44]; mov ecx, dword ptr [ebp + 0x48]; mov dword ptr [eax], edx; mov dword ptr [eax + 4], ecx; mov edx, dword ptr [ebp + 0x4c]; mov dword ptr [eax + 8], edx; test esi, esi; je 0x105e8429; lea ecx, [ebp - 0x9c8]; call 0x1030916f; mov byte ptr [ebp - 4], 0x1f; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x248]; rep movsd dword ptr es:[edi], dword ptr [esi]; sub esp, 0xc; mov eax, esp; mov ecx, dword ptr [ebp + 0x30]; mov dword ptr [eax], ecx; mov edx, dword ptr [ebp + 0x34]; mov dword ptr [eax + 4], edx; mov ecx, dword ptr [ebp + 0x38]; mov dword ptr [eax + 8], ecx; lea ecx, [ebp - 0x948]; call 0x10306b40; mov byte ptr [ebp - 4], 0x20; mov ecx, 0x10"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e8188",
+          "bytesHex": "8bf08dbd38fefffff3a58b455405c800000083ec0c8bcc8b1089118b50048951048b40088941088d8d38f7ffffe886e9d1ffc645fc21b9100000008bf08dbd78fefffff3a58b455483c06c83ec0c8bcc8b1089118b50048951048b4008894108",
+          "disasm": "mov esi, eax; lea edi, [ebp - 0x1c8]; rep movsd dword ptr es:[edi], dword ptr [esi]; mov eax, dword ptr [ebp + 0x54]; add eax, 0xc8; sub esp, 0xc; mov ecx, esp; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx; mov edx, dword ptr [eax + 4]; mov dword ptr [ecx + 4], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ecx + 8], eax; lea ecx, [ebp - 0x8c8]; call 0x10306b40; mov byte ptr [ebp - 4], 0x21; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x188]; rep movsd dword ptr es:[edi], dword ptr [esi]; mov eax, dword ptr [ebp + 0x54]; add eax, 0x6c; sub esp, 0xc; mov ecx, esp; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx; mov edx, dword ptr [eax + 4]; mov dword ptr [ecx + 4], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ecx + 8], eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e81e8",
+          "bytesHex": "8d8db8f7ffffe83353d2ffc645fc22b9100000008bf08dbdb8fefffff3a5",
+          "disasm": "lea ecx, [ebp - 0x848]; call 0x1030d526; mov byte ptr [ebp - 4], 0x22; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x148]; rep movsd dword ptr es:[edi], dword ptr [esi]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e8673",
+          "bytesHex": "8b4d448b554889088950048b4d4c89480885f60f84430200008d8d38ecffffe8d80ad2ffc645fc36b9100000008bf08dbdb8fafffff3a583ec0c8bc48b553089108b4d348948048b55388950088d8db8ecffffe875e4d1ffc645fc37b9100000008bf08dbd38fbfffff3a5",
+          "disasm": "mov ecx, dword ptr [ebp + 0x44]; mov edx, dword ptr [ebp + 0x48]; mov dword ptr [eax], ecx; mov dword ptr [eax + 4], edx; mov ecx, dword ptr [ebp + 0x4c]; mov dword ptr [eax + 8], ecx; test esi, esi; je 0x105e88cf; lea ecx, [ebp - 0x13c8]; call 0x1030916f; mov byte ptr [ebp - 4], 0x36; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x548]; rep movsd dword ptr es:[edi], dword ptr [esi]; sub esp, 0xc; mov eax, esp; mov edx, dword ptr [ebp + 0x30]; mov dword ptr [eax], edx; mov ecx, dword ptr [ebp + 0x34]; mov dword ptr [eax + 4], ecx; mov edx, dword ptr [ebp + 0x38]; mov dword ptr [eax + 8], edx; lea ecx, [ebp - 0x1348]; call 0x10306b40; mov byte ptr [ebp - 4], 0x37; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x4c8]; rep movsd dword ptr es:[edi], dword ptr [esi]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e86de",
+          "bytesHex": "8b455483c06c83ec0c8bcc8b1089118b50048951048b40088941088d8d38edffffe8224ed2ffc645fc38b9100000008bf08dbdb8fbfffff3a5",
+          "disasm": "mov eax, dword ptr [ebp + 0x54]; add eax, 0x6c; sub esp, 0xc; mov ecx, esp; mov edx, dword ptr [eax]; mov dword ptr [ecx], edx; mov edx, dword ptr [eax + 4]; mov dword ptr [ecx + 4], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ecx + 8], eax; lea ecx, [ebp - 0x12c8]; call 0x1030d526; mov byte ptr [ebp - 4], 0x38; mov ecx, 0x10; mov esi, eax; lea edi, [ebp - 0x448]; rep movsd dword ptr es:[edi], dword ptr [esi]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x103301a0",
+          "bytesHex": "8b4c240cd9018b442404d9442408d9c0decad9c9d918d94104d8c9d95804d84908d95808c3",
+          "disasm": "mov ecx, dword ptr [esp + 0xc]; fld dword ptr [ecx]; mov eax, dword ptr [esp + 4]; fld dword ptr [esp + 8]; fld st(0); fmulp st(2); fxch st(1); fstp dword ptr [eax]; fld dword ptr [ecx + 4]; fmul st(1); fstp dword ptr [eax + 4]; fmul dword ptr [ecx + 8]; fstp dword ptr [eax + 8]; ret "
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1060bd00",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106096f0",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10605b40",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10604190",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10605dc0",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106f1c80",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106efd60",
+          "bytesHex": "81ecb4030000",
+          "disasm": "sub esp, 0x3b4"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105e7300",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106ef200",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1074c580",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1074af20",
+          "bytesHex": "83ec18",
+          "disasm": "sub esp, 0x18"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10537560",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x10638c80",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1065aaa0",
+          "bytesHex": "55",
+          "disasm": "push ebp"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x1065adfa",
+          "bytesHex": "e805b8caff",
+          "disasm": "call 0x10306604"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc1e0",
+          "bytesHex": "558d6c249883ec686aff68f082821064a100000000506489250000000081ec000100005356578965f08bf933f68975fc9b8975608d8d54ffffffff1574dad8118d4db4ff1574dad811c74564ffffffff8b5d7489755c3bb70c0200007d1f8bc6c1e006038708020000",
+          "disasm": "push ebp; lea ebp, [esp - 0x68]; sub esp, 0x68; push -1; push 0x108282f0; mov eax, dword ptr fs:[0]; push eax; mov dword ptr fs:[0], esp; sub esp, 0x100; push ebx; push esi; push edi; mov dword ptr [ebp - 0x10], esp; mov edi, ecx; xor esi, esi; mov dword ptr [ebp - 4], esi; wait ; mov dword ptr [ebp + 0x60], esi; lea ecx, [ebp - 0xac]; call dword ptr [0x11d8da74]; lea ecx, [ebp - 0x4c]; call dword ptr [0x11d8da74]; mov dword ptr [ebp + 0x64], 0xffffffff; mov ebx, dword ptr [ebp + 0x74]; mov dword ptr [ebp + 0x5c], esi; cmp esi, dword ptr [edi + 0x20c]; jge 0x106bc25d; mov eax, esi; shl eax, 6; add eax, dword ptr [edi + 0x208]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc249",
+          "bytesHex": "508d8bd8000000ff1548dad81185c07461897564837d64ff7e608b078b7570568bcf8b9098000000ffd28b8e340100008b45643981c80000007e3f8d0440c1e0048bb1c400000003f0b90c0000008dbd54fffffff3a58b3538d7d81183c618b90c0000008d7db4f3a5",
+          "disasm": "push eax; lea ecx, [ebx + 0xd8]; call dword ptr [0x11d8da48]; test eax, eax; je 0x106bc2bb; mov dword ptr [ebp + 0x64], esi; cmp dword ptr [ebp + 0x64], -1; jle 0x106bc2c3; mov eax, dword ptr [edi]; mov esi, dword ptr [ebp + 0x70]; push esi; mov ecx, edi; mov edx, dword ptr [eax + 0x98]; call edx; mov ecx, dword ptr [esi + 0x134]; mov eax, dword ptr [ebp + 0x64]; cmp dword ptr [ecx + 0xc8], eax; jle 0x106bc2c3; lea eax, [eax + eax*2]; shl eax, 4; mov esi, dword ptr [ecx + 0xc4]; add esi, eax; mov ecx, 0xc; lea edi, [ebp - 0xac]; rep movsd dword ptr es:[edi], dword ptr [esi]; mov esi, dword ptr [0x11d8d738]; add esi, 0x18; mov ecx, 0xc; lea edi, [ebp - 0x4c]; rep movsd dword ptr es:[edi], dword ptr [esi]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc2b2",
+          "bytesHex": "c7456001000000eb1283c601e970ffffff837d60000f84640200008b4d708bb1340100008d9554ffffff528d4528508d4db4ff15ecdcd81180bbdc000000010f85a1000000f683f802000001741d8b83e400000083b82001000000740e8b88200100008b11538b420cffd0d983fc010000d84528d95d28d98300020000",
+          "disasm": "mov dword ptr [ebp + 0x60], 1; jmp 0x106bc2cd; add esi, 1; jmp 0x106bc233; cmp dword ptr [ebp + 0x60], 0; je 0x106bc531; mov ecx, dword ptr [ebp + 0x70]; mov esi, dword ptr [ecx + 0x134]; lea edx, [ebp - 0xac]; push edx; lea eax, [ebp + 0x28]; push eax; lea ecx, [ebp - 0x4c]; call dword ptr [0x11d8dcec]; cmp byte ptr [ebx + 0xdc], 1; jne 0x106bc398; test byte ptr [ebx + 0x2f8], 1; je 0x106bc31d; mov eax, dword ptr [ebx + 0xe4]; cmp dword ptr [eax + 0x120], 0; je 0x106bc31d; mov ecx, dword ptr [eax + 0x120]; mov edx, dword ptr [ecx]; push ebx; mov eax, dword ptr [edx + 0xc]; call eax; fld dword ptr [ebx + 0x1fc]; fadd dword ptr [ebp + 0x28]; fstp dword ptr [ebp + 0x28]; fld dword ptr [ebx + 0x200]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc32f",
+          "bytesHex": "d8452cd95d2cd98304020000d84530d95d3081c650010000568d4d84518d4d28ff1564ddd8118b088b50048b4008898bbc0100008993c00100008983c40100008b93080200008993c80100008b830c0200008983cc0100008b8b10020000898bd0010000e9570100008d5528528d451c508d8bfc010000ff152cdbd811",
+          "disasm": "fadd dword ptr [ebp + 0x2c]; fstp dword ptr [ebp + 0x2c]; fld dword ptr [ebx + 0x204]; fadd dword ptr [ebp + 0x30]; fstp dword ptr [ebp + 0x30]; add esi, 0x150; push esi; lea ecx, [ebp - 0x7c]; push ecx; lea ecx, [ebp + 0x28]; call dword ptr [0x11d8dd64]; mov ecx, dword ptr [eax]; mov edx, dword ptr [eax + 4]; mov eax, dword ptr [eax + 8]; mov dword ptr [ebx + 0x1bc], ecx; mov dword ptr [ebx + 0x1c0], edx; mov dword ptr [ebx + 0x1c4], eax; mov edx, dword ptr [ebx + 0x208]; mov dword ptr [ebx + 0x1c8], edx; mov eax, dword ptr [ebx + 0x20c]; mov dword ptr [ebx + 0x1cc], eax; mov ecx, dword ptr [ebx + 0x210]; mov dword ptr [ebx + 0x1d0], ecx; jmp 0x106bc4ef; lea edx, [ebp + 0x28]; push edx; lea eax, [ebp + 0x1c]; push eax; lea ecx, [ebx + 0x1fc]; call dword ptr [0x11d8db2c]"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc3ac",
+          "bytesHex": "8d8b08020000518d9524ffffff528b0d38d7d81183c118ff1540d7d811f683f802000001741d8b83e400000083b82001000000740e8b88200100008b01538b500cffd2d9451cd84528d95d28d94520d8452cd95d2cd94524d84530d95d3081c650010000568d85f4feffff50",
+          "disasm": "lea ecx, [ebx + 0x208]; push ecx; lea edx, [ebp - 0xdc]; push edx; mov ecx, dword ptr [0x11d8d738]; add ecx, 0x18; call dword ptr [0x11d8d740]; test byte ptr [ebx + 0x2f8], 1; je 0x106bc3ef; mov eax, dword ptr [ebx + 0xe4]; cmp dword ptr [eax + 0x120], 0; je 0x106bc3ef; mov ecx, dword ptr [eax + 0x120]; mov eax, dword ptr [ecx]; push ebx; mov edx, dword ptr [eax + 0xc]; call edx; fld dword ptr [ebp + 0x1c]; fadd dword ptr [ebp + 0x28]; fstp dword ptr [ebp + 0x28]; fld dword ptr [ebp + 0x20]; fadd dword ptr [ebp + 0x2c]; fstp dword ptr [ebp + 0x2c]; fld dword ptr [ebp + 0x24]; fadd dword ptr [ebp + 0x30]; fstp dword ptr [ebp + 0x30]; add esi, 0x150; push esi; lea eax, [ebp - 0x10c]; push eax"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc418",
+          "bytesHex": "8d4d28ff1564ddd8118b088b50048b4008898bbc0100008993c00100008983c40100008d8d24ffffff518d4d28ff1510e4d811568d5584528d85f4feffff508d4d28ff156cd9d8118bc8ff1564ddd81153e8e273c4ff83c4048bf085f67451f686f40300000174486a00",
+          "disasm": "lea ecx, [ebp + 0x28]; call dword ptr [0x11d8dd64]; mov ecx, dword ptr [eax]; mov edx, dword ptr [eax + 4]; mov eax, dword ptr [eax + 8]; mov dword ptr [ebx + 0x1bc], ecx; mov dword ptr [ebx + 0x1c0], edx; mov dword ptr [ebx + 0x1c4], eax; lea ecx, [ebp - 0xdc]; push ecx; lea ecx, [ebp + 0x28]; call dword ptr [0x11d8e410]; push esi; lea edx, [ebp - 0x7c]; push edx; lea eax, [ebp - 0x10c]; push eax; lea ecx, [ebp + 0x28]; call dword ptr [0x11d8d96c]; mov ecx, eax; call dword ptr [0x11d8dd64]; push ebx; call 0x10303850; add esp, 4; mov esi, eax; test esi, esi; je 0x106bc4c8; test byte ptr [esi + 0x3f4], 1; je 0x106bc4c8; push 0"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc482",
+          "bytesHex": "6a0068008000008d4de4ff1500d9d811518b0d4410c510d98158020000d91c248d550c528d8ef8030000ff1518ddd8118d450c508d4d00518d8bc8010000ff151cddd811eb278d5500528d4d84ff15f4dcd8118b08898bc80100008b50048993cc0100008b40088983d0010000f683f802000001",
+          "disasm": "push 0; push 0x8000; lea ecx, [ebp - 0x1c]; call dword ptr [0x11d8d900]; push ecx; mov ecx, dword ptr [0x10c51044]; fld dword ptr [ecx + 0x258]; fstp dword ptr [esp]; lea edx, [ebp + 0xc]; push edx; lea ecx, [esi + 0x3f8]; call dword ptr [0x11d8dd18]; lea eax, [ebp + 0xc]; push eax; lea ecx, [ebp]; push ecx; lea ecx, [ebx + 0x1c8]; call dword ptr [0x11d8dd1c]; jmp 0x106bc4ef; lea edx, [ebp]; push edx; lea ecx, [ebp - 0x7c]; call dword ptr [0x11d8dcf4]; mov ecx, dword ptr [eax]; mov dword ptr [ebx + 0x1c8], ecx; mov edx, dword ptr [eax + 4]; mov dword ptr [ebx + 0x1cc], edx; mov eax, dword ptr [eax + 8]; mov dword ptr [ebx + 0x1d0], eax; test byte ptr [ebx + 0x2f8], 1"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x106bc4f6",
+          "bytesHex": "741d8b83e400000083b82001000000740e8b88200100008b11538b4208ffd0b8010000009b8b4df464890d000000005f5e5b83c5688be55dc20800",
+          "disasm": "je 0x106bc515; mov eax, dword ptr [ebx + 0xe4]; cmp dword ptr [eax + 0x120], 0; je 0x106bc515; mov ecx, dword ptr [eax + 0x120]; mov edx, dword ptr [ecx]; push ebx; mov eax, dword ptr [edx + 8]; call eax; mov eax, 1; wait ; mov ecx, dword ptr [ebp - 0xc]; mov dword ptr fs:[0], ecx; pop edi; pop esi; pop ebx; add ebp, 0x68; mov esp, ebp; pop ebp; ret 8"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105c09d9",
+          "bytesHex": "81c1d8000000ff1548dad81185c00f8491000000",
+          "disasm": "add ecx, 0xd8; call dword ptr [0x11d8da48]; test eax, eax; je 0x105c0a7e"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105c13e0",
+          "bytesHex": "8d8ed8000000ff1548dad81185c00f8483020000",
+          "disasm": "lea ecx, [esi + 0xd8]; call dword ptr [0x11d8da48]; test eax, eax; je 0x105c1677"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.dll",
+          "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+          "va": "0x105c192b",
+          "bytesHex": "8d8bd8000000ff1548dad81185c07458",
+          "disasm": "lea ecx, [ebx + 0xd8]; call dword ptr [0x11d8da48]; test eax, eax; je 0x105c1993"
+        },
+        {
+          "file": "C:\\Lineage2-client\\system\\Engine.u",
+          "fileSha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+          "rowIndex": 2790,
+          "byteOffset": 259394,
+          "bytesHex": "acaccb87a9d98fd88fdd8fdc8fc38f",
+          "decodedValues": {
+            "object": "Engine.ParticleEmitter.EParticleCoordinateSystem",
+            "values": {
+              "0": "PTCS_Independent",
+              "1": "PTCS_Relative",
+              "2": "PTCS_Absolute",
+              "3": "PTCS_RelativeRotation",
+              "4": "PTCS_Spray"
+            },
+            "xorKey": 172,
+            "decodedHex": "0000672b0575237423712370236f23"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 1,
+          "decodedValues": {
+            "label": "ice bolt shot, target moves",
+            "tick": 155,
+            "setup": "el_ice_bolt_ta 20_20.el_ice_bolt_ta0",
+            "cls": "el_ice_bolt_ta",
+            "physics34": 10,
+            "owner3c": "gremlin 20_20.gremlin1",
+            "base40": null,
+            "attachmentBoneD8": "None",
+            "flags64": 262400,
+            "relativeLocation1fc": [
+              0,
+              0,
+              0
+            ],
+            "relativeRotation208": [
+              0,
+              0,
+              0
+            ],
+            "prePivot28c": [
+              0,
+              0,
+              0
+            ],
+            "speedRate3f0": 1,
+            "globalOffset458": [
+              0,
+              0,
+              0
+            ],
+            "rotEmitter3f4": 0,
+            "rotPerSecond3f8": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 10,
+          "decodedValues": {
+            "label": "empower on the tag soulshot1, pet wolf moves",
+            "tick": 1,
+            "setup": "su_empower_ta 20_20.su_empower_ta0",
+            "cls": "su_empower_ta",
+            "physics34": 0,
+            "owner3c": "pet_wolf 20_20.pet_wolf0",
+            "base40": "pet_wolf 20_20.pet_wolf0",
+            "attachmentBoneD8": "Bip01 Ponytail1Nub",
+            "flags64": 0,
+            "relativeLocation1fc": [
+              0,
+              0,
+              0
+            ],
+            "relativeRotation208": [
+              0,
+              0,
+              0
+            ],
+            "prePivot28c": [
+              0,
+              0,
+              0
+            ],
+            "speedRate3f0": 1,
+            "globalOffset458": [
+              0,
+              0,
+              0
+            ],
+            "rotEmitter3f4": 1,
+            "rotPerSecond3f8": [
+              0,
+              80000,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 18,
+          "decodedValues": {
+            "label": "ice bolt cast, coordinate systems and velocity set by hand",
+            "tick": 1,
+            "forced": "el_ice_bolt_ca 20_20.el_ice_bolt_ca3",
+            "cls": "el_ice_bolt_ca",
+            "systems": [
+              4,
+              0,
+              2,
+              1,
+              3,
+              4,
+              1
+            ],
+            "velocity": [
+              100,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 639,
+          "decodedValues": {
+            "effect": "su_empower_ta 20_20.su_empower_ta0",
+            "spawn": "MeshEmitter23",
+            "coordinateSystem": 0,
+            "spawnTime": 0.0587507002055645,
+            "actor": {
+              "location": [
+                10804.533203125,
+                94969.6953125,
+                -3427.757080078125
+              ],
+              "rotation": [
+                0,
+                4780,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "stored": [
+              10804.533203125,
+              94969.6953125,
+              -3427.757080078125
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 532,
+          "decodedValues": {
+            "effect": "su_empower_ta 20_20.su_empower_ta0",
+            "spawn": "SpriteEmitter26",
+            "coordinateSystem": 4,
+            "spawnTime": 0.005987000185996294,
+            "actor": {
+              "location": [
+                10812.7080078125,
+                95150.8125,
+                -3427.635009765625
+              ],
+              "rotation": [
+                0,
+                915,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "stored": [
+              10830.6171875,
+              95152.359375,
+              -3417.555419921875
+            ],
+            "velocity": [
+              -3.8318355083465576,
+              -3.5863301753997803,
+              13.278066635131836
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 319,
+          "decodedValues": {
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca2",
+            "spawn": "MeshEmitter18",
+            "coordinateSystem": 1,
+            "spawnTime": 0.1666666716337204,
+            "actor": {
+              "location": [
+                10715.9609375,
+                94914,
+                -3454.83642578125
+              ],
+              "rotation": [
+                0,
+                191,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "stored": [
+              0,
+              0,
+              8
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 1150,
+          "decodedValues": {
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca3",
+            "spawn": "SpriteEmitter52",
+            "coordinateSystem": 0,
+            "spawnTime": 0.0038116062059998512,
+            "actor": {
+              "location": [
+                10795.9609375,
+                94931.265625,
+                -3454.986328125
+              ],
+              "rotation": [
+                0,
+                4214,
+                0
+              ],
+              "velocity": [
+                100,
+                0,
+                0
+              ]
+            },
+            "stored": [
+              10796.341796875,
+              94949.28125,
+              -3446.977294921875
+            ],
+            "velocity": [
+              0,
+              4.045472621917725,
+              2.4000000953674316
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 1151,
+          "decodedValues": {
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca3",
+            "spawn": "SpriteEmitter53",
+            "coordinateSystem": 2,
+            "spawnTime": 0.0006795021472498775,
+            "actor": {
+              "location": [
+                10795.9609375,
+                94941.96875,
+                -3454.986328125
+              ],
+              "rotation": [
+                0,
+                6550,
+                0
+              ],
+              "velocity": [
+                100,
+                0,
+                0
+              ]
+            },
+            "stored": [
+              0,
+              18.000707626342773,
+              8.000624656677246
+            ],
+            "velocity": [
+              0,
+              1.0423046350479126,
+              0.9196935892105103
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 1150,
+          "decodedValues": {
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca3",
+            "spawn": "SpriteEmitter55",
+            "coordinateSystem": 3,
+            "spawnTime": 0.0038116062059998512,
+            "actor": {
+              "location": [
+                10795.9609375,
+                94931.265625,
+                -3454.986328125
+              ],
+              "rotation": [
+                0,
+                4214,
+                0
+              ],
+              "velocity": [
+                100,
+                0,
+                0
+              ]
+            },
+            "stored": [
+              10796.341796875,
+              94913.28125,
+              -3446.977294921875
+            ],
+            "velocity": [
+              0,
+              4.142887592315674,
+              2.4000000953674316
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 1142,
+          "decodedValues": {
+            "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca3",
+            "spawn": "MeshEmitter35",
+            "coordinateSystem": 4,
+            "spawnTime": 0.1666666716337204,
+            "actor": {
+              "location": [
+                10795.9609375,
+                94914,
+                -3454.83642578125
+              ],
+              "rotation": [
+                0,
+                448,
+                0
+              ],
+              "velocity": [
+                100,
+                0,
+                0
+              ]
+            },
+            "stored": [
+              10812.6279296875,
+              94914,
+              -3446.83642578125
+            ],
+            "velocity": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 25,
+          "decodedValues": {
+            "label": "ice bolt shot, target moves",
+            "tick": 1,
+            "draw": "el_ice_bolt_ca 20_20.el_ice_bolt_ca0",
+            "emitter": "SpriteEmitter2",
+            "drawnBy": "Sprite",
+            "coordinateSystem": 1,
+            "pose": {
+              "location": [
+                10876.763671875,
+                94914,
+                -3454.824951171875
+              ],
+              "rotation": [
+                0,
+                127,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "world": [
+              [
+                0.9999293088912964,
+                0.011888070963323116,
+                0,
+                0,
+                -0.011888070963323116,
+                0.9999293088912964,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                10876.763671875,
+                94914,
+                -3454.824951171875,
+                1
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 32,
+          "decodedValues": {
+            "label": "ice bolt shot, target moves",
+            "tick": 26,
+            "draw": "el_ice_bolt_ca 20_20.el_ice_bolt_ca0",
+            "emitter": "SpriteEmitter0",
+            "drawnBy": "Sprite",
+            "coordinateSystem": 4,
+            "pose": {
+              "location": [
+                10876.763671875,
+                94914,
+                -3454.824951171875
+              ],
+              "rotation": [
+                0,
+                4948,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "world": [
+              [
+                1,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 43,
+          "decodedValues": {
+            "label": "ice bolt shot, target moves",
+            "tick": 51,
+            "draw": "el_ice_bolt_ca 20_20.el_ice_bolt_ca0",
+            "emitter": "MeshEmitter0",
+            "drawnBy": "Mesh",
+            "coordinateSystem": 1,
+            "pose": {
+              "location": [
+                10876.763671875,
+                94914,
+                -3454.824951171875
+              ],
+              "rotation": [
+                0,
+                9942,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "world": [
+              [
+                0.13521745800971985,
+                -0.18452873826026917,
+                0.0010527827544137836,
+                0,
+                0.18047791719436646,
+                0.1322486400604248,
+                -8.580435678595677e-05,
+                0,
+                6.509710510727018e-05,
+                -0.00010635689250193536,
+                -0.027002880349755287,
+                0,
+                10876.763671875,
+                94914,
+                -3446.824951171875,
+                1
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 660,
+          "decodedValues": {
+            "label": "empower on the tag soulshot1, pet wolf moves",
+            "tick": 101,
+            "draw": "su_empower_ta 20_20.su_empower_ta0",
+            "emitter": "MeshEmitter23",
+            "drawnBy": "Mesh",
+            "coordinateSystem": 0,
+            "pose": {
+              "location": [
+                10799.9013671875,
+                94912.8828125,
+                -3427.8037109375
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "world": [
+              [
+                0.22563014924526215,
+                -0.12907817959785461,
+                -0.2565751373767853,
+                0,
+                0.2838224172592163,
+                0.05020911246538162,
+                0.22433193027973175,
+                0,
+                -0.04400916025042534,
+                -0.33796271681785583,
+                0.13132146000862122,
+                0,
+                10804.533203125,
+                94969.6953125,
+                -3427.757080078125,
+                1
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 1143,
+          "decodedValues": {
+            "label": "ice bolt cast, coordinate systems and velocity set by hand",
+            "tick": 1,
+            "draw": "el_ice_bolt_ca 20_20.el_ice_bolt_ca3",
+            "emitter": "MeshEmitter35",
+            "drawnBy": "Mesh",
+            "coordinateSystem": 4,
+            "pose": {
+              "location": [
+                10795.9609375,
+                94914,
+                -3454.83642578125
+              ],
+              "rotation": [
+                0,
+                448,
+                0
+              ],
+              "velocity": [
+                100,
+                0,
+                0
+              ]
+            },
+            "world": [
+              [
+                0.006487506907433271,
+                0.23820534348487854,
+                0.0012232792796567082,
+                0,
+                -0.2260086089372635,
+                0.00616182666271925,
+                -0.0012648743577301502,
+                0,
+                -0.0003493010008241981,
+                -0.0003034136607311666,
+                0.060935258865356445,
+                0,
+                10812.6279296875,
+                94914,
+                -3446.83642578125,
+                1
+              ]
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 522,
+          "decodedValues": {
+            "label": "empower on the tag soulshot1, pet wolf moves",
+            "tick": 1,
+            "attach": "su_empower_ta 20_20.su_empower_ta0",
+            "before": {
+              "location": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                0,
+                394,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "after": {
+              "location": [
+                10812.7197265625,
+                95153.484375,
+                -3427.47314453125
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "pawn": {
+              "location": [
+                10796,
+                95153.015625,
+                -3429.636474609375
+              ],
+              "rotation": [
+                0,
+                54,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\live-rows.jsonl",
+          "fileSha256": "8b208343918252d9c7c619e3528d65537eef6208d6724c22a165d72d75f2557d",
+          "rowIndex": 1099,
+          "decodedValues": {
+            "label": "stun attack on the right hand, caster moves",
+            "tick": 1,
+            "attach": "at_stun_attack_ca 20_20.at_stun_attack_ca0",
+            "before": {
+              "location": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "after": {
+              "location": [
+                10706.1884765625,
+                94920.671875,
+                -3432.21826171875
+              ],
+              "rotation": [
+                -4783,
+                4205,
+                14475
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            },
+            "pawn": {
+              "location": [
+                10716,
+                94914,
+                -3429.636474609375
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "velocity": [
+                0,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\checks.json",
+          "fileSha256": "4d24d6fc991544c32534e94830232a053d612d661272693ae1f3df64755febed",
+          "rowIndex": "spawn",
+          "decodedValues": {
+            "PTCS_Relative": [
+              78,
+              4.382998071150723e-07
+            ],
+            "PTCS_Spray": [
+              414,
+              0.0074486145604169
+            ],
+            "PTCS_Independent": [
+              34,
+              0.003876509697875008
+            ],
+            "PTCS_RelativeRotation": [
+              19,
+              0.0038373779971152544
+            ],
+            "PTCS_Absolute": [
+              24,
+              9.455560565641008e-07
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client-support\\rea-out\\20270101-emitter-coords-rw22\\shipped-coordinate-systems.json",
+          "fileSha256": "e92f78619d16c45070c60cfb00afc377bda8e343391e968baff08dfa8174b9f7",
+          "rowIndex": "counts",
+          "decodedValues": {
+            "SpriteEmitter None": 2057,
+            "SpriteEmitter 0": 80,
+            "MeshEmitter None": 1207,
+            "MeshEmitter 0": 8,
+            "BeamEmitter None": 22,
+            "SpriteEmitter 4": 278,
+            "VertMeshEmitter None": 36,
+            "BeamEmitter 0": 7,
+            "MeshEmitter 4": 20,
+            "RibbonEmitter None": 1
+          }
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    "Absolute, RelativeRotation, Spray meshes and a moving effect Velocity occur in no captured shipped effect. They were tested by writing the values into a live effect before its first update.",
+    "Spark, Trail and Beam were read in code only. No Spark or Trail emitter is shipped.",
+    "Offline capture in map 20_20. The cast and move orders came from the fixture, not from a server.",
+    "Whether the first update of an attached effect runs before the first placement depends on when in the frame it is spawned. Here the fixture spawned it between two frames. A spawn inside the tick or a server message was not timed.",
+    "The captured bone effects had RelativeLocation 0, so the effect of that offset was read in code only."
+  ]
+}

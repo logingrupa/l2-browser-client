@@ -9,9 +9,10 @@ import { createEffectScheduler, type ScheduledEffect } from "../effectScheduler"
 import { applyEmitterNative, type EmitterNativeOutcome } from "../sim/emitterNatives";
 import { parseEmitterActorRecord, parseEmitterRecord, type EmitterActorRecord } from "../sim/emitterRecords";
 import { particleStorageSpace } from "../sim/particleEmitter";
-import { createEmitterActorLivePose, moveEmitterActor, placeEmitterActor } from "../sim/emitterActorLivePose";
+import { createEmitterActorLivePose } from "../sim/emitterActorLivePose";
+import type { EmitterActorPose } from "../sim/particleState";
 import type { SourcePosition } from "../../../world/sourceFrame";
-import { createEmitterDrawFrames, emitterDrawFrame, placeActorLocationFrame, type EmitterActorPose } from "./emitterDrawFrames";
+import { createEmitterDrawFrames, emitterDrawFrame, placeActorLocationFrame } from "./emitterDrawFrames";
 import { refreshedParticleMeshBox, uploadParticleInstances } from "./particleInstances";
 
 export interface EmitterActorPlaybackSettings {
@@ -127,8 +128,8 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
   const playback: EmitterActorPlayback = {
     root, components,
     get playing() { return effect !== null && !effect.actor.destroyed; },
-    place(pose) { placeEmitterActor(actorPose, pose.location, pose.rotation); },
-    moveTo(location) { moveEmitterActor(actorPose, location); },
+    place(pose) { actorPose.place(pose); },
+    moveTo(location) { actorPose.moveTo(location); },
     start() {
       requirePlayback(!disposed, "the playback is disposed.");
       clock.seek(0);

@@ -43,11 +43,17 @@ describe("LocateEffect placement decode", () => {
     expect(casting).toMatchObject({ status: "placed", placement: { attachMethod: "none", useCharacterRotation: true, unappliedFields: ["SpawnDelay", "bSizeScale"] } });
   });
 
-  it("refuses a LocateEffect actor whose bRotEmitter is not a boolean", () => {
+  it.each([
+    ["is not a boolean", { bRotEmitter: 1 }, "field bRotEmitter is not a valid boolean value."],
+    ["is authored but missing from effectiveProperties", { bRotEmitter: undefined }, "authored field bRotEmitter is missing from effectiveProperties."],
+  ])("leaves only the LocateEffect placements of an actor whose emitter actor record does not parse unplaced, its bRotEmitter %s, and places the other actor", (_case, effectiveEdit, message) => {
     const manifest = structuredClone(servedIceBoltManifest);
     const castingActor = manifest.actors.find(actor => actor.object === castingActorObject)!;
-    castingActor.effectiveProperties = { ...castingActor.effectiveProperties, bRotEmitter: 1 };
-    expect(() => recordedLocateEffectPlacements(manifest)).toThrow(`${castingActorObject}: field bRotEmitter is not a valid boolean value.`);
+    castingActor.properties = { ...castingActor.properties, bRotEmitter: true };
+    castingActor.effectiveProperties = Object.fromEntries(Object.entries({ ...castingActor.effectiveProperties, ...effectiveEdit }).filter(([, value]) => value !== undefined));
+    const [casting, shot] = recordedLocateEffectPlacements(manifest);
+    expect(casting).toEqual({ status: "unplaced", actorObject: castingActorObject, sourceStage: "CastingActions", reason: `Emitter record ${castingActorObject}: ${message}` });
+    expect(shot).toMatchObject({ status: "placed", placement: { actorObject: shotActorObject, stage: "shot" } });
   });
 
   it("names a LocateEffect stage other than CastingActions and ShotActions instead of placing it", () => {

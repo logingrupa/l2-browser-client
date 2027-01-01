@@ -4,17 +4,13 @@ import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeleta
 import { orthoRotation, type SourceVector } from "../assets/native/nativeWeaponAttachTransform";
 import { rotatorAxes, type RotatorUnits } from "../shared/math/rotator";
 import type { Vector3 as SourceVector3 } from "../shared/math/vector3";
-import { sourcePositionToWorld, writeWorldPositionAsSource, type MutableSourcePosition, type SourcePosition } from "../world/sourceFrame";
+import { sourcePositionToWorld, writeWorldPositionAsSource, type SourcePosition } from "../world/sourceFrame";
+import type { EmitterActorPose } from "./particles/sim/particleState";
 import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectServedOriginZRoundedGap } from "./locateEffectGapNames";
-
-interface SkillEffectEmitterActorPose {
-  readonly location: MutableSourcePosition;
-  rotation: RotatorUnits;
-}
 
 export interface SkillEffectActorPose {
   readonly position: Vector3;
-  readonly actor: SkillEffectEmitterActorPose;
+  actor: EmitterActorPose;
 }
 
 export interface LocateEffectOwnerCylinder {
@@ -92,8 +88,7 @@ export function boneActorPose(anchor: Pick<NativeBoneAnchorView, "root" | "isVal
 export function writeSourcePlacementPose(location: SourcePosition, rotation: RotatorUnits, pose: SkillEffectActorPose): SkillEffectActorPose {
   const world = sourcePositionToWorld(location);
   pose.position.set(world.x, world.y, world.z);
-  pose.actor.location.x = location.x; pose.actor.location.y = location.y; pose.actor.location.z = location.z;
-  pose.actor.rotation = rotation;
+  pose.actor = { location: { x: location.x, y: location.y, z: location.z }, rotation };
   return pose;
 }
 

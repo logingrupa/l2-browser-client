@@ -2,7 +2,8 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { LoadedEffectComponent } from "../../../src/effects/loadEffectComponent";
 import type { EmitterActorPlayback } from "../../../src/effects/particles/render/emitterActorPlayback";
-import { createEmitterDrawFrames, type EmitterActorPose } from "../../../src/effects/particles/render/emitterDrawFrames";
+import { createEmitterDrawFrames } from "../../../src/effects/particles/render/emitterDrawFrames";
+import type { EmitterActorPose } from "../../../src/effects/particles/sim/particleState";
 import type { SourcePosition } from "../../../src/world/sourceFrame";
 
 export function recordingEmitterActorPlayback(scene: Scene, liveParticlesPerAdvance: readonly number[]) {

@@ -45,9 +45,12 @@ export interface EmitterCounters {
   spawnOnTrigger: number;
 }
 
-export interface OwnerPose {
+export interface EmitterActorPose {
   readonly location: Vector3;
   readonly rotation: Rotator;
+}
+
+export interface OwnerPose extends EmitterActorPose {
   readonly velocity: Vector3;
 }
 

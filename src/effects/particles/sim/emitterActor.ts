@@ -68,10 +68,6 @@ function rotationStep(rotationPerSecond: Rotator, scaledStepSeconds: number): Ro
   return { pitch: stepUnits(rotationPerSecond.pitch), yaw: stepUnits(rotationPerSecond.yaw), roll: stepUnits(rotationPerSecond.roll) };
 }
 
-function addRotators(left: Rotator, right: Rotator): Rotator {
-  return { pitch: left.pitch + right.pitch, yaw: left.yaw + right.yaw, roll: left.roll + right.roll };
-}
-
 export function createEmitterActorSimulation(input: EmitterActorSimulationInput): EmitterActorSimulation {
   const { sessionSeed, effectSerial } = input;
   let actor = input.actor;
@@ -103,7 +99,7 @@ export function createEmitterActorSimulation(input: EmitterActorSimulationInput)
       if (destroyed) return "destroyed";
       const scaledStepSeconds = stepSeconds * actor.SpeedRate;
       if (!initialized) { drawGlobalOffsetAndResetTimer(); initialized = true; }
-      if (actor.bRotEmitter) actorPose.rotation = addRotators(actorPose.rotation, rotationStep(actor.RotPerSecond, scaledStepSeconds));
+      if (actor.bRotEmitter) actorPose.turnBy(rotationStep(actor.RotPerSecond, scaledStepSeconds));
       const context: EmitterStepContext = {
         owner: actorPose, globalOffset,
         actorAutoReset: actor.AutoReset, actorAutoDestroy: actor.AutoDestroy, siblings,

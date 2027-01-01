@@ -1,7 +1,7 @@
 import type { Vector3 as SourceVector3 } from "../shared/math/vector3";
 import { effectObject, type EffectClassRecord, type EffectManifest, type EffectStageRecord } from "./nativeEffectComponents";
 import { locateEffectProjectileBranchUnportedGap, locateEffectShotProjectileUnportedGap } from "./locateEffectGapNames";
-import { readEmitterActorRotEmitter } from "./particles/sim/emitterRecords";
+import { EmitterRecordError, readEmitterActorRotEmitter } from "./particles/sim/emitterRecords";
 
 export type SkillEffectAnchorSide = "caster" | "target";
 
@@ -113,27 +113,45 @@ function unportedLocateStageReason(sourceStage: string): string {
   return `${unported}:${sourceStage}`;
 }
 
-function locateEffectPlacementOf(actor: EffectManifest["actors"][number], stage: EffectStageRecord, classRecords: readonly EffectClassRecord[]): LocateEffectPlacementRead {
+type EffectActorRotEmitterRead =
+  | { readonly status: "read"; readonly rotEmitter: boolean }
+  | { readonly status: "unread"; readonly reason: string };
+
+function readEffectActorRotEmitter(actor: EffectManifest["actors"][number]): EffectActorRotEmitterRead {
+  try {
+    return { status: "read", rotEmitter: readEmitterActorRotEmitter({ object: actor.object, properties: actor.properties ?? {}, effectiveProperties: actor.effectiveProperties }) };
+  } catch (failure) {
+    if (!(failure instanceof EmitterRecordError)) throw failure;
+    return { status: "unread", reason: failure.message };
+  }
+}
+
+function locateEffectPlacementOf(actor: EffectManifest["actors"][number], actorRotEmitter: EffectActorRotEmitterRead, stage: EffectStageRecord,
+  classRecords: readonly EffectClassRecord[]): LocateEffectPlacementRead {
   const actorObject = actor.object;
   const locateStage = locateEffectStageOfSourceStage[stage.stage];
   if (locateStage === undefined) return { status: "unplaced", actorObject, sourceStage: stage.stage, reason: unportedLocateStageReason(stage.stage) };
   if (stage.stage === triggerShotSourceStage && effectClassChainOf(classRecords, stage).includes(skillProjectileClassObject)) {
     return { status: "unplaced", actorObject, sourceStage: stage.stage, reason: `${locateEffectShotProjectileUnportedGap}:${stage.stage}` };
   }
+  if (actorRotEmitter.status === "unread") return { status: "unplaced", actorObject, sourceStage: stage.stage, reason: actorRotEmitter.reason };
   const spawnOnTarget = booleanFieldOf(stage, "bSpawnOnTarget", false);
   return { status: "placed", placement: {
     actorObject, stage: locateStage, sourceStage: stage.stage, side: spawnOnTarget ? "target" : "caster", attachMethod: attachMethodOf(stage),
     offset: offsetOf(stage), relativeToCylinder: booleanFieldOf(stage, "bRelativeToCylinder", locateEffectRelativeToCylinderDefault.value),
     useCharacterRotation: booleanFieldOf(stage, "bUseCharacterRotation", false),
-    actorRotEmitter: readEmitterActorRotEmitter({ object: actor.object, properties: actor.properties ?? {}, effectiveProperties: actor.effectiveProperties }),
+    actorRotEmitter: actorRotEmitter.rotEmitter,
     sizeScale: booleanFieldOf(stage, "bSizeScale", false), onMultiTarget: booleanFieldOf(stage, "bOnMultiTarget", false), unappliedFields: unappliedFieldsOf(stage),
   } };
 }
 
 export function recordedLocateEffectPlacements(manifest: EffectManifest): readonly LocateEffectPlacementRead[] {
-  return manifest.actors.flatMap(actor => (manifest.stages ?? [])
-    .filter(stage => stage.class === locateEffectActionClass && stage.effectObject.toLowerCase() === actor.object.toLowerCase())
-    .map(stage => locateEffectPlacementOf(actor, stage, manifest.classEnums ?? [])));
+  return manifest.actors.flatMap(actor => {
+    const locateStages = (manifest.stages ?? []).filter(stage => stage.class === locateEffectActionClass && stage.effectObject.toLowerCase() === actor.object.toLowerCase());
+    if (locateStages.length === 0) return [];
+    const actorRotEmitter = readEffectActorRotEmitter(actor);
+    return locateStages.map(stage => locateEffectPlacementOf(actor, actorRotEmitter, stage, manifest.classEnums ?? []));
+  });
 }
 
 export function locateEffectPlacementInspection(placement: LocateEffectPlacement): SkillEffectPlacement {

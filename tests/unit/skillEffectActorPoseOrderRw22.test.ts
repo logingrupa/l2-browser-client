@@ -3,13 +3,12 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
-import { createEmitterActorLivePose, placeEmitterActor } from "../../src/effects/particles/sim/emitterActorLivePose";
+import { createEmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { skillEffectAttachPlacementPreviousFrameDrawGap, skillEffectAttachPlacementResumptionUntestedGap } from "../../src/effects/locateEffectGapNames";
 import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
 import type { SkillDispatchAttachFixture } from "../../src/effects/skillDispatchPlacements";
 import { sourcePlacementPose } from "../../src/effects/skillEffectActorPoses";
-import { skillEffectBonePlacementRule } from "../../src/effects/skillEffectBoneFollower";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { readEmitterCoordsRw22Checks, readEmitterCoordsRw22LiveRows, readEmitterCoordsRw22Replay, rw22Rotator, rw22Vector, type Rw22Replay, type Rw22SetupRow,
   type Rw22Triple } from "./support/emitterCoordsRw22Fixture";
@@ -66,7 +65,7 @@ describe("A.Location and A.Rotation of a bone-attached effect at each update aga
       actor.step(row.dt, livePose);
       posesAtUpdate.push(poseTriples(livePose.location, livePose.rotation));
       if (row.actorAtDraw === null) ticksWithoutPlacement += 1;
-      else placeEmitterActor(livePose, rw22Vector(row.actorAtDraw.location), rw22Rotator(row.actorAtDraw.rotation));
+      else livePose.place({ location: rw22Vector(row.actorAtDraw.location), rotation: rw22Rotator(row.actorAtDraw.rotation) });
     }
     expect(posesAtUpdate).toEqual(replay.rows.map(row => ({ location: row.actorAtUpdate.location, rotation: row.actorAtUpdate.rotation })));
     expect(replay.rows.length - 1).toBe(timingTicks("attached: location at the update = location at the end of the frame before", setup.label));
@@ -106,7 +105,10 @@ function runAttachedActorAlongReplay(replay: Rw22Replay, undrawnBoneLocation: (l
     inspection: actor.inspection() };
 }
 
-describe(`bone-attached dispatch effect actor order against the RW-22 replays (${skillEffectBonePlacementRule})`, () => {
+describe("bone-attached dispatch effect actor order against the RW-22 replays (FDynamicActor::Render 0x1065aaa0 of the pawn places a bone-attached actor through "
+  + "USkeletalMesh::SetAttachmentLocation 0x106bc1e0 just before the actor draws, so the emitter update of a tick births from the pose placed in the frame before "
+  + "and a Relative draw uses the new one; an undrawn pawn places nothing and the effect keeps its last pose; rea-deliveries/20270101-emitter-coords-rw22, "
+  + "manifest b9e081ae, q1.json 3c1a05e3 pseudocode 'Actor on a bone' and claim RW22-1 answer (c); checks.json 4d24d6fc timing)", () => {
   it.each(["replay-empower-on-pet-moves.json", "replay-empower-on-pet-runs.json", "replay-stun-attack-on-hand-caster-moves.json"] as const)(
     "%s: updates the emitters at the placement of the frame before, then places the drawn bone, then draws, every tick", fileName => {
       const replay = readEmitterCoordsRw22Replay(fileName);

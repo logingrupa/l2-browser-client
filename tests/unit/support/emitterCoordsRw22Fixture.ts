@@ -192,6 +192,27 @@ export function readEmitterCoordsRw22Replay(fileName: string): Rw22Replay {
   return JSON.parse(pinnedEmitterCoordsRw22FixtureText(fileName)) as Rw22Replay;
 }
 
+export interface Rw22Answer {
+  readonly inputHashes: Readonly<Record<string, string>>;
+  readonly pseudocode: string;
+  readonly claims: readonly { readonly id: string; readonly addresses: readonly string[] }[];
+  readonly unresolved: readonly string[];
+}
+
+export interface Rw22ShippedCoordinateSystems {
+  readonly total: number;
+  readonly counts: readonly { readonly kind: string; readonly coordinateSystem: number; readonly emitters: number }[];
+  readonly emittersWithAnotherSystem: readonly { readonly object: string; readonly coordinateSystem: number }[];
+}
+
+export function readEmitterCoordsRw22Answer(): Rw22Answer {
+  return JSON.parse(pinnedEmitterCoordsRw22FixtureText("q1.json")) as Rw22Answer;
+}
+
+export function readEmitterCoordsRw22ShippedCoordinateSystems(): Rw22ShippedCoordinateSystems {
+  return JSON.parse(pinnedEmitterCoordsRw22FixtureText("shipped-coordinate-systems.json")) as Rw22ShippedCoordinateSystems;
+}
+
 export function readEmitterCoordsRw22Checks(): Rw22Checks {
   return JSON.parse(pinnedEmitterCoordsRw22FixtureText("checks.json")) as Rw22Checks;
 }

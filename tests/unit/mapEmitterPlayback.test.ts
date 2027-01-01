@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createEffectScheduler } from "../../src/effects/particles/effectScheduler";
 import { mapEmitterOwnerKey, playTileMapEmitters, type MapEmitterPlacement, type MapEmitterPlacementView } from "../../src/effects/particles/render/mapEmitterPlayback";
+import { createEmitterActorLivePose, type EmitterActorLivePose } from "../../src/effects/particles/sim/emitterActorLivePose";
 import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { createPresentationClock } from "../../src/shared/presentationClock";
-import { readSyntheticParticleFixture, STATIONARY_OWNER } from "./support/particleFixtures";
+import { readSyntheticParticleFixture } from "./support/particleFixtures";
 
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const loopingActor = parseEmitterActorRecord({ ...spriteFixture.actor, effectiveProperties: { ...spriteFixture.actor.effectiveProperties, AutoDestroy: false, AutoReset: true } });
@@ -14,8 +15,14 @@ function placement(placementId: string): MapEmitterPlacement {
 }
 
 function fixture(placementIds: readonly string[]) {
-  const clock = createPresentationClock(), sampledOwners: string[] = [];
-  const scheduler = createEffectScheduler({ clock, sessionSeed: 9, sampleOwner: ownerKey => { sampledOwners.push(ownerKey); return STATIONARY_OWNER; } });
+  const clock = createPresentationClock(), sampledOwners: string[] = [], actorPoses = new Map<string, EmitterActorLivePose>();
+  const sampleOwner = (ownerKey: string) => {
+    sampledOwners.push(ownerKey);
+    const actorPose = actorPoses.get(ownerKey) ?? createEmitterActorLivePose();
+    actorPoses.set(ownerKey, actorPose);
+    return actorPose;
+  };
+  const scheduler = createEffectScheduler({ clock, sessionSeed: 9, sampleOwner });
   const visibleMembers = new Set(placementIds), framedPlacements = new Set(placementIds);
   const views = new Map<string, MapEmitterPlacementView & { visible: boolean; renders: number; disposed: boolean }>();
   const playback = playTileMapEmitters({
