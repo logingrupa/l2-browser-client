@@ -1,0 +1,189 @@
+{
+  "note": "Read from the client in a new run that repeats the RW-11 cases with the same fixture. Origin is also equal to the package files. collisionRadius 9 and collisionHeight 23 were sent by the fixture in its CharInfo and NpcInfo packets, they are not the real sizes of these creatures.",
+  "owners": {
+    "MFighter": {
+      "cls": "Class LineageWarrior.MFighter",
+      "mesh": "SkeletalMesh Fighter.MFighter_m000_f",
+      "origin90": [
+        0,
+        0,
+        25.200002670288086
+      ],
+      "originZBits98": 1103731099,
+      "drawScale27c": 1,
+      "collisionRadius2f0": 9,
+      "collisionHeight2f4": 23,
+      "prePivot28c": [
+        0,
+        0,
+        0
+      ],
+      "scale84": [
+        1.0299999713897705,
+        1.0299999713897705,
+        1.0299999713897705
+      ],
+      "rotOrigin9c": [
+        0,
+        49152,
+        0
+      ],
+      "boundingBoxMin34": [
+        -4.254087924957275,
+        -1.9968618154525757,
+        39.095184326171875
+      ],
+      "boundingBoxMax40": [
+        4.254087924957275,
+        4.231626510620117,
+        44.92691421508789
+      ],
+      "boundingSphere50": [
+        0,
+        1.1173821687698364,
+        41.16450881958008,
+        3.9413530826568604
+      ],
+      "boundingBoxHalfHeightTimesDrawScale": 2.915864944458008,
+      "originZTimesDrawScale": 25.200002670288086
+    },
+    "gremlin": {
+      "cls": "Class LineageMonster.gremlin",
+      "mesh": "SkeletalMesh LineageMonsters.gremlin_m00",
+      "origin90": [
+        0,
+        0,
+        18
+      ],
+      "originZBits98": 1099956224,
+      "drawScale27c": 1,
+      "collisionRadius2f0": 9,
+      "collisionHeight2f4": 23,
+      "prePivot28c": [
+        0,
+        0,
+        0
+      ],
+      "scale84": [
+        1,
+        1,
+        1
+      ],
+      "rotOrigin9c": [
+        0,
+        49152,
+        0
+      ],
+      "boundingBoxMin34": [
+        -22.497634887695312,
+        -13.642230033874512,
+        -7.635692119598389
+      ],
+      "boundingBoxMax40": [
+        22.497634887695312,
+        18.728620529174805,
+        41.15693664550781
+      ],
+      "boundingSphere50": [
+        -4.76837158203125e-07,
+        2.5431952476501465,
+        9.67782211303711,
+        25.484371185302734
+      ],
+      "boundingBoxHalfHeightTimesDrawScale": 24.3963143825531,
+      "originZTimesDrawScale": 18.0
+    },
+    "parasitic_eye": {
+      "cls": "Class LineageMonster2.parasitic_eye",
+      "mesh": "SkeletalMesh LineageMonsters2.parasitic_eye_m00",
+      "origin90": [
+        0,
+        0,
+        63
+      ],
+      "originZBits98": 1115422720,
+      "drawScale27c": 1,
+      "collisionRadius2f0": 9,
+      "collisionHeight2f4": 23,
+      "prePivot28c": [
+        0,
+        0,
+        0
+      ],
+      "scale84": [
+        1,
+        1,
+        1
+      ],
+      "rotOrigin9c": [
+        0,
+        49152,
+        0
+      ],
+      "boundingBoxMin34": [
+        -130.33572387695312,
+        -130.34158325195312,
+        -7.184422969818115
+      ],
+      "boundingBoxMax40": [
+        130.3357696533203,
+        90.260986328125,
+        182.91305541992188
+      ],
+      "boundingSphere50": [
+        1.9073486328125e-05,
+        -20.04029655456543,
+        60.2695198059082,
+        129.8832550048828
+      ],
+      "boundingBoxHalfHeightTimesDrawScale": 95.04873919487,
+      "originZTimesDrawScale": 63.0
+    },
+    "ice_fairy": {
+      "cls": "Class LineageMonster3.ice_fairy",
+      "mesh": "SkeletalMesh LineageMonsters3.ice_fairy_m00",
+      "origin90": [
+        0,
+        0,
+        26
+      ],
+      "originZBits98": 1104150528,
+      "drawScale27c": 1.5,
+      "collisionRadius2f0": 9,
+      "collisionHeight2f4": 23,
+      "prePivot28c": [
+        0,
+        0,
+        0
+      ],
+      "scale84": [
+        1,
+        1,
+        1
+      ],
+      "rotOrigin9c": [
+        0,
+        49152,
+        0
+      ],
+      "boundingBoxMin34": [
+        -37.21634292602539,
+        -32.159175872802734,
+        -2.276657819747925
+      ],
+      "boundingBoxMax40": [
+        37.21634292602539,
+        41.635066986083984,
+        71.7069091796875
+      ],
+      "boundingSphere50": [
+        0,
+        4.737946033477783,
+        23.975576400756836,
+        48.11846923828125
+      ],
+      "boundingBoxHalfHeightTimesDrawScale": 55.48767524957657,
+      "originZTimesDrawScale": 39.0
+    }
+  }
+}

@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { locateEffectActorSpawn, locateEffectOffsetsOf, locateEffectOwnerPose, locateEffectTrailOf, type LocateEffectPawn } from "../../src/effects/locateEffectSpawns";
-import { locateEffectOriginZUnresolvedGap } from "../../src/effects/locateEffectGapNames";
+import { locateEffectServedOriginZRoundedGap } from "../../src/effects/locateEffectGapNames";
 import type { EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
-import { locateEffectScaledOffset, locateEffectSpawnRotation, sourcePlacementPose, turnedLocateEffectOffset } from "../../src/effects/skillEffectActorPoses";
+import { locateEffectScaledOffset, locateEffectSpawnRotation, sourcePlacementPose } from "../../src/effects/skillEffectActorPoses";
 import { recordedLocateEffectPlacements, type LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
 
 const rw11ManifestSha256 = "afdbb0c056869234";
+const rw23ManifestSha256 = "2f4f814ba38ad2b5";
 const trailerPhysics = 10;
 
 type Triple = readonly [number, number, number];
@@ -91,22 +92,42 @@ function trailSpawnInputsOf(spawnKey: string, frame: SpawnFrame): TrailSpawnInpu
   return { caseName, effectName, frame, notifyTick: notify.tick!, owner: notify.on!, placement: placementOf(action, sourceStage, spawned.chain!) };
 }
 
-const pawnOfNotifyOwner = (owner: NotifyOwner): LocateEffectPawn => ({ entityId: owner.who,
+interface ZOffsetTrailRow {
+  readonly case: string; readonly effect: string; readonly owner: string; readonly offset: Triple; readonly mesh: string; readonly originZ: number; readonly drawScale: number;
+  readonly zTerm: number; readonly storedIn: "TrailerPrePivot" | "RelativeTrailOffset"; readonly storedValue: Triple;
+}
+
+function rw23Fixture(fileName: string): Buffer {
+  const fixture = (name: string) => readFileSync(new URL(`../fixtures/trail-origin-rw23/${name}`, import.meta.url));
+  const manifestBytes = fixture("manifest.json"), bytes = fixture(fileName);
+  expect(createHash("sha256").update(manifestBytes).digest("hex").slice(0, rw23ManifestSha256.length)).toBe(rw23ManifestSha256);
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe((JSON.parse(manifestBytes.toString("utf8")) as { files: Record<string, string> }).files[fileName]);
+  return bytes;
+}
+
+const zOffsetTrailRows = (JSON.parse(rw23Fixture("z-offset-trails.json").toString("utf8")) as { rows: ZOffsetTrailRow[] }).rows;
+
+function skeletalOwnerInCase(caseName: string, who: string) {
+  const row = zOffsetTrailRows.find(candidate => candidate.case === caseName && candidate.owner === who);
+  return row === undefined ? { meshIdentity: null, drawScale: null, originZ: null } : { meshIdentity: row.mesh, drawScale: row.drawScale, originZ: row.originZ };
+}
+
+const pawnOfNotifyOwner = (owner: NotifyOwner, caseName: string): LocateEffectPawn => ({ entityId: owner.who,
   location: { x: owner.location[0], y: owner.location[1], z: owner.location[2] }, collisionRadiusUnits: owner.radius2f0, yawUnits: owner.rotation[1],
-  skeletalOwner: { meshIdentity: null, drawScale: owner.drawScale27c } });
+  skeletalOwner: skeletalOwnerInCase(caseName, owner.who) });
 
 function notifyOwnerOfCase(caseName: string, who: string): NotifyOwner {
   return reaCases[caseName]!.find(event => event.event === "LocateEffect::Notify" && event.on?.who === who)!.on!;
 }
 
 function pawnOfTrailStep(step: TrailStep): LocateEffectPawn {
-  const { radius2f0, drawScale27c } = notifyOwnerOfCase(step.case, step.owner!);
+  const { radius2f0 } = notifyOwnerOfCase(step.case, step.owner!);
   return { entityId: step.owner!, location: { x: step.ownerLocation![0], y: step.ownerLocation![1], z: step.ownerLocation![2] }, collisionRadiusUnits: radius2f0,
-    yawUnits: step.ownerRotation![1], skeletalOwner: { meshIdentity: null, drawScale: drawScale27c } };
+    yawUnits: step.ownerRotation![1], skeletalOwner: skeletalOwnerInCase(step.case, step.owner!) };
 }
 
 function casterAtTick(inputs: TrailSpawnInputs): LocateEffectPawn {
-  if (inputs.owner.who === "caster") return pawnOfNotifyOwner(inputs.owner);
+  if (inputs.owner.who === "caster") return pawnOfNotifyOwner(inputs.owner, inputs.caseName);
   const casterStep = trailSteps.find(step => step.case === inputs.caseName && step.tick === inputs.notifyTick && step.owner === "caster" && step.ownerLocation !== null)!;
   return pawnOfTrailStep(casterStep);
 }
@@ -120,22 +141,12 @@ const primaryMovesDuringCase = (caseName: string) => {
 };
 
 function primaryAtTick(inputs: TrailSpawnInputs): LocateEffectPawn | null {
-  if (inputs.owner.who === "primary") return pawnOfNotifyOwner(inputs.owner);
-  return primaryMovesDuringCase(inputs.caseName) ? null : pawnOfNotifyOwner(notifyOwnerOfCase(inputs.caseName, "primary"));
+  if (inputs.owner.who === "primary") return pawnOfNotifyOwner(inputs.owner, inputs.caseName);
+  return primaryMovesDuringCase(inputs.caseName) ? null : pawnOfNotifyOwner(notifyOwnerOfCase(inputs.caseName, "primary"), inputs.caseName);
 }
 
 function momentOf(inputs: TrailSpawnInputs) {
   return { caster: casterAtTick(inputs), targetId: "primary", target: primaryAtTick(inputs) };
-}
-
-const fittedCasterZScale = 25.200002670288086;
-
-function trailTurnedWithFittedZScale(inputs: TrailSpawnInputs) {
-  const ownerPose = locateEffectOwnerPose(inputs.placement, momentOf(inputs));
-  if (ownerPose.status !== "placed") throw new Error(ownerPose.reason);
-  const { offset } = inputs.placement;
-  const scaled = { x: Math.fround(ownerPose.owner.collisionRadiusUnits * offset.x), y: offset.y, z: Math.fround(offset.z * fittedCasterZScale) };
-  return { ownerPose, turned: turnedLocateEffectOffset({ offset: scaled, gaps: [] }, inputs.placement.relativeToCylinder, ownerPose.rotation).offset };
 }
 
 const zeroNormalized = (values: readonly number[]) => values.map(value => value + 0);
@@ -166,17 +177,33 @@ describe("LocateEffect trails built from their agent actions through the product
     expect([spawnRotation.pitch, spawnRotation.yaw, spawnRotation.roll]).toEqual([...inputs.frame.rotation]);
   });
 
-  it.each(originDependent.map(({ spawnKey, inputs }) => [spawnKey, inputs] as const))("names the unread mesh Origin.Z for %s, whose z offset native scales by mesh+0x98 x DrawScale", (_spawnKey, inputs) => {
-    const scaled = locateEffectScaledOffset({ offset: inputs.placement.offset, relativeToCylinder: inputs.placement.relativeToCylinder, owner: pawnOfNotifyOwner(inputs.owner) });
-    expect(scaled.gaps).toEqual([locateEffectOriginZUnresolvedGap(null)]);
+  it.each(originDependent.map(({ spawnKey, inputs }) => [spawnKey, inputs] as const))("scales %s by offset.z x the owner mesh Origin.Z x DrawScale RW-23 reads (mesh+0x98), the z term REA records", (_spawnKey, inputs) => {
+    const owner = pawnOfNotifyOwner(inputs.owner, inputs.caseName);
+    const scaled = locateEffectScaledOffset({ offset: inputs.placement.offset, relativeToCylinder: inputs.placement.relativeToCylinder, owner });
+    const row = zOffsetTrailRows.find(candidate => candidate.case === inputs.caseName && candidate.effect.startsWith(`${inputs.effectName} `))!;
+    expect(scaled).toEqual({ offset: { x: 0, y: 0, z: row.zTerm }, gaps: [locateEffectServedOriginZRoundedGap] });
+    expect(row.storedIn).toBe(inputs.placement.useCharacterRotation ? "RelativeTrailOffset" : "TrailerPrePivot");
   });
 
-  it.each(originDependent.filter(({ inputs }) => !inputs.placement.useCharacterRotation && inputs.owner.who === "caster" && !primaryMovesDuringCase(inputs.caseName))
-    .map(({ spawnKey, inputs }) => [spawnKey, inputs] as const))("turns %s bit for bit through the production caster-to-target bearing with one z scale fitted to the caster trails (float32 0x41c9999b), evidence for the turn and not a read of the mesh Origin.Z", (_spawnKey, inputs) => {
-    const { ownerPose, turned } = trailTurnedWithFittedZScale(inputs);
-    expect(zeroNormalized([turned.x, turned.y, turned.z])).toEqual(zeroNormalized(inputs.frame.trailerPrePivot47c));
-    const spawnRotation = locateEffectSpawnRotation(ownerPose.rotation);
+  it.each(originDependent.filter(({ inputs }) => inputs.placement.useCharacterRotation || !primaryMovesDuringCase(inputs.caseName))
+    .map(({ spawnKey, inputs }) => [spawnKey, inputs] as const))("builds %s bit for bit through the production trail, the caster trails turned by the caster-to-target bearing", (_spawnKey, inputs) => {
+    const ownerPose = locateEffectOwnerPose(inputs.placement, momentOf(inputs));
+    if (ownerPose.status !== "placed") throw new Error(ownerPose.reason);
+    const trail = locateEffectTrailOf(inputs.placement, ownerPose.owner.entityId, ownerPose.rotation, locateEffectOffsetsOf(inputs.placement, ownerPose.owner, ownerPose.rotation))!;
+    if (trail.kind === "relative") {
+      expect(zeroNormalized([trail.scaledOffset.x, trail.scaledOffset.y, trail.scaledOffset.z])).toEqual(zeroNormalized(inputs.frame.relativeTrailOffset68));
+      return;
+    }
+    expect(zeroNormalized([trail.turnedOffset.x, trail.turnedOffset.y, trail.turnedOffset.z])).toEqual(zeroNormalized(inputs.frame.trailerPrePivot47c));
+    const spawnRotation = locateEffectSpawnRotation(trail.rotation);
     expect([spawnRotation.pitch, spawnRotation.yaw, spawnRotation.roll]).toEqual([...inputs.frame.rotation]);
+  });
+
+  it.each(zOffsetTrailRows.filter(row => !trailInputs.some(({ inputs }) => inputs.caseName === row.case && row.effect.startsWith(`${inputs.effectName} `)))
+    .map(row => [`${row.case}: ${row.effect.split(" ")[0]!}`, row] as const))("scales the RW-23 z-offset trail %s to REA's z term from its owner mesh Origin.Z and DrawScale", (_label, row) => {
+    const scaled = locateEffectScaledOffset({ offset: { x: row.offset[0], y: row.offset[1], z: row.offset[2] }, relativeToCylinder: true,
+      owner: { collisionRadiusUnits: 0, skeletalOwner: { meshIdentity: row.mesh, drawScale: row.drawScale, originZ: row.originZ } } });
+    expect(scaled.offset.z).toBe(row.zTerm);
   });
 
   it.each(originIndependent.map(({ spawnKey, inputs }) => [spawnKey, inputs] as const))("replays %s through the spawned effect actor on every trail step and keeps its pose once the owner is gone (the RW-11 owner-gone trail is static, so locateEffectSpawns proves holding against snapping back)", (spawnKey, inputs) => {

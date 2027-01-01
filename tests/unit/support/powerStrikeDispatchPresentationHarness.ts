@@ -75,7 +75,7 @@ export function presentedPowerStrike(manifest: EffectManifest = enrolledPowerStr
   const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal,
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:3:level:1:raw-source-dispatch", manifestSha256: servedPowerStrikeManifestSha256,
       manifest: `/l2/effects/${servedPowerStrikeManifestSha256}/manifest.json` }]),
-    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }),
+    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null, originZ: null }),
       rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed() } } : null } });
   presentationReleases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition, event: SkillCastEvent = powerStrikeCast) => presentation.observeStage({ event, transition });

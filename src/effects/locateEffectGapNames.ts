@@ -10,5 +10,6 @@ export const locateEffectOwnerDrawScaleUnresolvedGap = "locate-effect-owner-draw
 export function locateEffectOriginZUnresolvedGap(meshIdentity: string | null): string {
   return `locate-effect-origin-z-unresolved:${meshIdentity ?? "pawn-mesh-unbound"}`;
 }
+export const locateEffectServedOriginZRoundedGap = "locate-effect-served-origin-z-rounded:MeshOrigin-from-the-UEViewer-text-dump-may-miss-the-float32-bits:RW-23";
 export const locateEffectProjectileBranchUnportedGap = "locate-effect-projectile-branch-unported";
 export const locateEffectShotProjectileUnportedGap = "locate-effect-shot-projectile-unported";

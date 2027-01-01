@@ -1,0 +1,499 @@
+{
+  "note": "Every trail of the RW-11 captures with a z offset. case and effect are the same strings as in trail-steps.jsonl. storedLength is the length of the stored vector, because TrailerPrePivot is the z term turned by the direction from the caster to the target. The first 8 rows are the trail cases.",
+  "rows": [
+    {
+      "capture": "rw11-trail.jsonl",
+      "case": "trail, Ice Bolt, caster moves",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca0",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        0.7633427977561951,
+        -0.0020491729956120253,
+        -25.188438415527344
+      ],
+      "storedLength": 25.200002504738165,
+      "gap": 1.6554992043893435e-07
+    },
+    {
+      "capture": "rw11-trail.jsonl",
+      "case": "trail, Ice Bolt, target moves",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca1",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.03865620121359825,
+        -8.894695929484442e-05,
+        -25.19997215270996
+      ],
+      "storedLength": 25.200001801729325,
+      "gap": 8.685587609136292e-07
+    },
+    {
+      "capture": "rw11-trail.jsonl",
+      "case": "trail, 1087, target moves",
+      "effect": "sp_agility_ca 20_20.sp_agility_ca0",
+      "owner": "caster",
+      "action": "Skill.SP.SkillAction_LocateEffect9",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.0869763195514679,
+        -0.00020013035100419074,
+        -25.199851989746094
+      ],
+      "storedLength": 25.200002087803984,
+      "gap": 5.824841018409188e-07
+    },
+    {
+      "capture": "rw11-trail.jsonl",
+      "case": "trail, Ice Bolt, target destroyed",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca2",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.13529646396636963,
+        0,
+        -25.19963836669922
+      ],
+      "storedLength": 25.20000156638053,
+      "gap": 1.1039075573648915e-06
+    },
+    {
+      "capture": "rw11-trail.jsonl",
+      "case": "trail, Ice Bolt, target dies",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca3",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        0.7633455395698547,
+        0,
+        -25.188438415527344
+      ],
+      "storedLength": 25.200002504475965,
+      "gap": 1.6581212136657086e-07
+    },
+    {
+      "capture": "rw11-turn.jsonl",
+      "case": "trail, 1237, caster moves",
+      "effect": "el_ice_dagger_ca 20_20.el_ice_dagger_ca0",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect13",
+      "offset": [
+        0,
+        0,
+        -0.800000011920929
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -20.160001754760742,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        0.20100946724414825,
+        -0.0001541723613627255,
+        -20.159000396728516
+      ],
+      "storedLength": 20.160002525421255,
+      "gap": 7.706605131829747e-07
+    },
+    {
+      "capture": "rw11-turn.jsonl",
+      "case": "trail, 1062, target moves",
+      "effect": "bl_berserker_spirit_ca 20_20.bl_berserker_spirit_ca0",
+      "owner": "caster",
+      "action": "Skill.bl.SkillAction_LocateEffect2",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.03865620121359825,
+        -8.894695929484442e-05,
+        -25.19997215270996
+      ],
+      "storedLength": 25.200001801729325,
+      "gap": 8.685587609136292e-07
+    },
+    {
+      "capture": "rw11-turn.jsonl",
+      "case": "trail, 1062, target moves",
+      "effect": "bl_berserker_spirit_ta 20_20.bl_berserker_spirit_ta0",
+      "owner": "primary",
+      "action": "Skill.bl.SkillAction_LocateEffect3",
+      "offset": [
+        0,
+        0,
+        1
+      ],
+      "mesh": "LineageMonsters.gremlin_m00",
+      "originZ": 18,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": 18.0,
+      "storedIn": "RelativeTrailOffset",
+      "storedValue": [
+        0,
+        0,
+        18
+      ],
+      "storedLength": 18.0,
+      "gap": 0.0
+    },
+    {
+      "capture": "rw11-shot.jsonl",
+      "case": "Ice Bolt 1184, hit list [0]",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca0",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        0.7633455395698547,
+        0,
+        -25.188438415527344
+      ],
+      "storedLength": 25.200002504475965,
+      "gap": 1.6581212136657086e-07
+    },
+    {
+      "capture": "rw11-shot.jsonl",
+      "case": "Ice Bolt 1184, no hit list",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca1",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.03865630179643631,
+        0,
+        -25.19997215270996
+      ],
+      "storedLength": 25.200001801726643,
+      "gap": 8.685614432124567e-07
+    },
+    {
+      "capture": "rw11-shot.jsonl",
+      "case": "Ice Bolt 1184, hit list [1]",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca2",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.03865630179643631,
+        0,
+        -25.19997215270996
+      ],
+      "storedLength": 25.200001801726643,
+      "gap": 8.685614432124567e-07
+    },
+    {
+      "capture": "rw11-multi.jsonl",
+      "case": "1174, all targets true, three targets",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca0",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        0.7633455395698547,
+        0,
+        -25.188438415527344
+      ],
+      "storedLength": 25.200002504475965,
+      "gap": 1.6581212136657086e-07
+    },
+    {
+      "capture": "rw11-multi.jsonl",
+      "case": "1174, only the extra targets",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca1",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.03865630179643631,
+        0,
+        -25.19997215270996
+      ],
+      "storedLength": 25.200001801726643,
+      "gap": 8.685614432124567e-07
+    },
+    {
+      "capture": "rw11-multi.jsonl",
+      "case": "1174, no 0x76 packet",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca2",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        0.7633455395698547,
+        0,
+        -25.188438415527344
+      ],
+      "storedLength": 25.200002504475965,
+      "gap": 1.6581212136657086e-07
+    },
+    {
+      "capture": "rw11-multi.jsonl",
+      "case": "1174, second packet after the shot",
+      "effect": "el_ice_bolt_ca 20_20.el_ice_bolt_ca3",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect12",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.03865630179643631,
+        0,
+        -25.19997215270996
+      ],
+      "storedLength": 25.200001801726643,
+      "gap": 8.685614432124567e-07
+    },
+    {
+      "capture": "rw11-multi.jsonl",
+      "case": "1171, one action true and one false",
+      "effect": "el_flame_strike_ca 20_20.el_flame_strike_ca0",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect35",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        0.7633455395698547,
+        0,
+        -25.188438415527344
+      ],
+      "storedLength": 25.200002504475965,
+      "gap": 1.6581212136657086e-07
+    },
+    {
+      "capture": "rw11-multi.jsonl",
+      "case": "1172, false",
+      "effect": "el_aura_burn_ca 20_20.el_aura_burn_ca0",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect20",
+      "offset": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "mesh": "Fighter.MFighter_m000_f",
+      "originZ": 25.200002670288086,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -25.200002670288086,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.03865630179643631,
+        0,
+        -25.19997215270996
+      ],
+      "storedLength": 25.200001801726643,
+      "gap": 8.685614432124567e-07
+    },
+    {
+      "capture": "rw11-multi.jsonl",
+      "case": "NPC 21312 skill 4571",
+      "effect": "el_flame_strike_ca 20_20.el_flame_strike_ca1",
+      "owner": "caster",
+      "action": "Skill.el.SkillAction_LocateEffect35",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "LineageMonsters2.parasitic_eye_m00",
+      "originZ": 63,
+      "drawScale": 1,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -63.0,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        1.908363699913025,
+        0,
+        -62.97108840942383
+      ],
+      "storedLength": 62.99999863078266,
+      "gap": 1.3692173368440308e-06
+    },
+    {
+      "capture": "rw11-multi.jsonl",
+      "case": "NPC 29056 skill 4478, false",
+      "effect": "el_aqua_swirl_ca 20_20.el_aqua_swirl_ca0",
+      "owner": "caster",
+      "action": "Skill.raid.SkillAction_LocateEffect4",
+      "offset": [
+        0,
+        0,
+        -1
+      ],
+      "mesh": "LineageMonsters3.ice_fairy_m00",
+      "originZ": 26,
+      "drawScale": 1.5,
+      "collisionRadius": 9,
+      "collisionHeight": 23,
+      "zTerm": -39.0,
+      "storedIn": "TrailerPrePivot",
+      "storedValue": [
+        -0.19443126022815704,
+        0,
+        -38.999515533447266
+      ],
+      "storedLength": 39.000000196904466,
+      "gap": 1.9690446606546175e-07
+    }
+  ]
+}

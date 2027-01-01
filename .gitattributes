@@ -42,3 +42,4 @@ tests/fixtures/track-layout-rw14/** -text
 recipes/actors/projectile-class-defaults.json text eol=lf
 recipes/actors/projectile-stick-lifetimes.json text eol=lf
 tests/fixtures/skill-visuals-rw11/** -text
+tests/fixtures/trail-origin-rw23/** -text

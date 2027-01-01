@@ -9,7 +9,7 @@ import { locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnporte
 
 const reaFacingAwayCasterYawUnits = 49152;
 const reaFacingAwaySpawnRotation = { pitch: 0, yaw: 16383, roll: 0 };
-const unboundOwner = { meshIdentity: null, drawScale: null };
+const unboundOwner = { meshIdentity: null, drawScale: null, originZ: null };
 const reaCaster: LocateEffectPawn = { entityId: "caster", location: { x: 100, y: 200, z: 300 }, collisionRadiusUnits: 9, yawUnits: reaFacingAwayCasterYawUnits,
   skeletalOwner: unboundOwner };
 const reaTarget: LocateEffectPawn = { entityId: "target", location: { x: 100, y: 240, z: 300 }, collisionRadiusUnits: 18, yawUnits: 0, skeletalOwner: unboundOwner };
