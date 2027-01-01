@@ -198,8 +198,6 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
         runStart: () => options.runStartOf(entityId), animationRates,
         ...(spawned.pawn === "npc" ? { npcPawn: { npcSpeed: () => npcSpeedInputOfNpc(spawned) } } : {}) });
       if (waitPoseOfReplacedModel !== null) locomotion.restoreWaitPose(waitPoseOfReplacedModel);
-      locomotion.setCombatStance(spawned.combatStance);
-      locomotion.setServedMoveMultiplier(spawned.moveMultiplier);
       const meleeAttack = createMeleeAttackAnimation({ families, weaponType: () => spawned.weaponType.current(), appRand: options.appRand, animationRates,
         currentWaitAnimation: () => locomotion.currentWaitAnimation() });
       meleeAttack.setServedAttackSpeedRate(spawned.attackSpeedRate);
@@ -209,6 +207,8 @@ export function wireSpawnedPawnLocomotion(options: SpawnedPawnLocomotionOptions)
       spawned.families = families;
       spawned.modelOwners = modelOwners;
       for (const input of spawned.inputsBeforeModelLoad.splice(0)) input(modelOwners);
+      locomotion.setCombatStance(spawned.combatStance);
+      locomotion.setServedMoveMultiplier(spawned.moveMultiplier);
       return { ...modelOwners, gait: () => spawned.gait };
     },
     inspection: () => [...spawnedPawns].map(([entityId, spawned]) => inspectSpawnedPawn(entityId, spawned)),
