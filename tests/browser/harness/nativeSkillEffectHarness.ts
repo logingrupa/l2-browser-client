@@ -110,7 +110,7 @@ async function showSelectedSkill(): Promise<NativeSkillEffectHarnessState> {
   const scene = new Scene(engine);
   new FreeCamera("native-skill-effect-camera", new Vector3(0, 2, -8), scene).setTarget(Vector3.Zero());
   const anchor = new TransformNode("native-skill-effect-anchor", scene);
-  const preview = createNativeEffectComponentPreview(scene, bundle, () => ({ root: anchor, isValid: () => !anchor.isDisposed(), ownerDrawCount: () => scene.getFrameId() }), () => true,
+  const preview = createNativeEffectComponentPreview(scene, bundle, () => ({ root: anchor, isValid: () => !anchor.isDisposed(), ownerLastDrawnFrameId: () => scene.getFrameId() - 1 }), () => true,
     lifetime.signal);
   listComponents(preview);
   engine.runRenderLoop(() => { preview.update(); scene.render(); });

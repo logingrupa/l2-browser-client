@@ -17,7 +17,8 @@ const reaTarget: LocateEffectPawn = { entityId: "target", location: { x: 100, y:
 
 function placementOf(patch: Partial<LocateEffectPlacement> = {}): LocateEffectPlacement {
   return { actorObject: "lineageeffect.fixture_a", stage: "init", sourceStage: "CastingActions", side: "caster", attachMethod: "none",
-    offset: { x: 0, y: 0, z: 0 }, relativeToCylinder: true, useCharacterRotation: false, sizeScale: false, onMultiTarget: false, unappliedFields: [], ...patch };
+    offset: { x: 0, y: 0, z: 0 }, relativeToCylinder: true, useCharacterRotation: false, actorRotEmitter: false, sizeScale: false, onMultiTarget: false, unappliedFields: [],
+    ...patch };
 }
 
 function momentOf(patch: Partial<LocateEffectStageMoment> = {}): LocateEffectStageMoment {
@@ -79,13 +80,17 @@ describe("LocateEffect spawn rotation and attach", () => {
     expect(spawn.spawnLocation.z).toBeGreaterThan(reaCaster.location.z);
   });
 
-  it("takes the owner rotation for bUseCharacterRotation, the target when bSpawnOnTarget, and names the uncaptured relative trailer with bRotEmitter", () => {
-    const spawn = spawnOf(placementOf({ side: "target", stage: "shot", useCharacterRotation: true, attachMethod: "trail" }), momentOf());
+  it("takes the owner rotation for bUseCharacterRotation, the target when bSpawnOnTarget, and names the uncaptured relative trailer only when its actor has bRotEmitter", () => {
+    const relativeTrail = { side: "target", stage: "shot", useCharacterRotation: true, attachMethod: "trail" } as const;
+    const spawn = spawnOf(placementOf({ ...relativeTrail, actorRotEmitter: true }), momentOf());
     expect(spawn.spawnRotation).toEqual({ pitch: 0, yaw: reaTarget.yawUnits, roll: 0 });
     expect(spawn.spawnLocation).toEqual(reaTarget.location);
     expect(spawn.gaps).toEqual(expect.arrayContaining([locateEffectTrailSelfRotationUnreadGap, locateEffectRelativeTrailRotEmitterUncapturedGap, locateEffectPawnPitchRollUnheldGap]));
     expect(spawn.trail!.turnsWithOwner).toBe(true);
-    const prePivot = spawnOf(placementOf({ attachMethod: "trail" }), momentOf());
+    const unrotatingRelative = spawnOf(placementOf(relativeTrail), momentOf());
+    expect(unrotatingRelative.gaps).toContain(locateEffectTrailSelfRotationUnreadGap);
+    expect(unrotatingRelative.gaps).not.toContain(locateEffectRelativeTrailRotEmitterUncapturedGap);
+    const prePivot = spawnOf(placementOf({ attachMethod: "trail", actorRotEmitter: true }), momentOf());
     expect(prePivot.gaps).not.toContain(locateEffectRelativeTrailRotEmitterUncapturedGap);
     expect(prePivot.trail!.turnsWithOwner).toBe(false);
   });

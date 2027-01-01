@@ -51,7 +51,8 @@ export function locateEffectCastingLifeSeconds(shotTimeSeconds: number, magicTyp
 }
 
 function locateEffectPlacementGaps(placement: LocateEffectPlacement): string[] {
-  return [...placement.attachMethod === "trail" && placement.useCharacterRotation ? [locateEffectTrailSelfRotationUnreadGap, locateEffectRelativeTrailRotEmitterUncapturedGap] : [],
+  const relativeTrail = placement.attachMethod === "trail" && placement.useCharacterRotation;
+  return [...relativeTrail ? [locateEffectTrailSelfRotationUnreadGap] : [], ...relativeTrail && placement.actorRotEmitter ? [locateEffectRelativeTrailRotEmitterUncapturedGap] : [],
     ...placement.side === "caster" ? [locateEffectCastingEffectScaleUnresolvedGap] : [],
     ...placement.sizeScale ? [locateEffectSizeScaleRadiusUnresolvedGap] : [],
     ...placement.stage === "shot" ? [locateEffectShotPendingGateUnverifiedGap] : [],

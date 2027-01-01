@@ -120,7 +120,7 @@ describe("emitter actor playback draw frames (RW-22 q1 3c1a05e3 Draw: world = Co
 
   it("turns the one A.Rotation by bRotEmitter each step, keeps the turns when only the location moves, and drops them when a placement rewrites the rotation (q1 AEmitter::Tick 0x1060bd00, 'Actor on a bone')", async () => {
     const { playback, scheduler } = await loadedSprayAndRelativePlayback({ bRotEmitter: true, RotPerSecond: { Pitch: 0, Yaw: 16384, Roll: 0 } });
-    const unitsPerStep = Math.trunc(Math.fround(16384 * Math.fround(scheduler.stepSeconds)));
+    const unitsPerStep = Math.trunc(16384 * Math.fround(scheduler.stepSeconds));
     const drawnYaw = () => renderedPresentations.at(-1)!.presentation.actorRotation.yaw;
     playback.place(firstPose);
     playback.start();

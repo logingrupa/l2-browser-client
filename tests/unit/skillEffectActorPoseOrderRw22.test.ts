@@ -86,18 +86,18 @@ function runAttachedActorAlongReplay(replay: Rw22Replay, undrawnBoneLocation: (l
   const engine = new NullEngine(), scene = new Scene(engine);
   releases.push(() => { scene.dispose(); engine.dispose(); });
   const bone = new TransformNode("Bip01 Ponytail1Nub anchor", scene);
-  let ownerDraws = 0, lastDrawnBone = replay.rows[0]!.actorAtDraw!.location;
+  let ownerLastDrawnFrameId: number | null = null, lastDrawnBone = replay.rows[0]!.actorAtDraw!.location;
   const putBoneAt = ([x, y, z]: Rw22Triple) => { const world = sourcePositionToWorld({ x, y, z }); bone.position.set(world.x, world.y, world.z); };
   putBoneAt(lastDrawnBone);
   const actor = spawnSkillDispatchEffectActor({ actorObject: replay.effect, stage: "init", spawnLocation: { x: 0, y: 0, z: 0 }, spawnRotation: null,
-    attachment: { boneName: "Bip01 Ponytail1Nub", anchor: { root: bone, isValid: () => true, ownerDrawCount: () => ownerDraws }, fixture: attachFixture },
+    attachment: { boneName: "Bip01 Ponytail1Nub", anchor: { root: bone, isValid: () => true, ownerLastDrawnFrameId: () => ownerLastDrawnFrameId }, fixture: attachFixture },
     placedPose: sourcePlacementPose({ x: 0, y: 0, z: 0 }, { pitch: 0, yaw: 0, roll: 0 }), trail: null, lifeSpan: null, adjustLife: null, elapsedSeconds: 0, gaps: [] });
   const recording = recordingEmitterActorPlayback(scene, []);
   actor.attachPlayback(recording.playback);
   recording.playbackCalls.splice(0);
   for (const [index, row] of replay.rows.entries()) {
     if (index === 0) continue;
-    if (replay.rows[index - 1]!.actorAtDraw !== null) ownerDraws += 1;
+    if (replay.rows[index - 1]!.actorAtDraw !== null) ownerLastDrawnFrameId = index - 1;
     if (row.actorAtDraw !== null) lastDrawnBone = row.actorAtDraw.location;
     putBoneAt(row.actorAtDraw === null ? undrawnBoneLocation(lastDrawnBone) : lastDrawnBone);
     actor.update(row.dt);

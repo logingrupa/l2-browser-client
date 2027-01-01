@@ -69,7 +69,7 @@ function preloadablePowerStrike() {
   const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal, packetKeepsRunningCast: () => false,
     castSkillIndex: buildCastSkillIndex([effectComponentRecord(1, servedManifestSha256), effectComponentRecord(3, secondBundleManifestSha256)]),
     dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null, originZ: null }),
-      rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed(), ownerDrawCount: () => 0 } } : null } });
+      rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed(), ownerLastDrawnFrameId: () => null } } : null } });
   releases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition) => presentation.observeStage({ event: powerStrikeCast, transition });
   const actorOf = (actorObject: string) => presentation.effectsInspection().lastCast!.actors.find(actor => actor.actorObject === actorObject)!;

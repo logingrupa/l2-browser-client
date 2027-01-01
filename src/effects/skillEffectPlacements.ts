@@ -1,6 +1,7 @@
 import type { Vector3 as SourceVector3 } from "../shared/math/vector3";
 import { effectObject, type EffectClassRecord, type EffectManifest, type EffectStageRecord } from "./nativeEffectComponents";
 import { locateEffectProjectileBranchUnportedGap, locateEffectShotProjectileUnportedGap } from "./locateEffectGapNames";
+import { readEmitterActorRotEmitter } from "./particles/sim/emitterRecords";
 
 export type SkillEffectAnchorSide = "caster" | "target";
 
@@ -27,6 +28,7 @@ export interface LocateEffectPlacement {
   readonly offset: SourceVector3;
   readonly relativeToCylinder: boolean;
   readonly useCharacterRotation: boolean;
+  readonly actorRotEmitter: boolean;
   readonly sizeScale: boolean;
   readonly onMultiTarget: boolean;
   readonly unappliedFields: readonly string[];
@@ -111,7 +113,8 @@ function unportedLocateStageReason(sourceStage: string): string {
   return `${unported}:${sourceStage}`;
 }
 
-function locateEffectPlacementOf(actorObject: string, stage: EffectStageRecord, classRecords: readonly EffectClassRecord[]): LocateEffectPlacementRead {
+function locateEffectPlacementOf(actor: EffectManifest["actors"][number], stage: EffectStageRecord, classRecords: readonly EffectClassRecord[]): LocateEffectPlacementRead {
+  const actorObject = actor.object;
   const locateStage = locateEffectStageOfSourceStage[stage.stage];
   if (locateStage === undefined) return { status: "unplaced", actorObject, sourceStage: stage.stage, reason: unportedLocateStageReason(stage.stage) };
   if (stage.stage === triggerShotSourceStage && effectClassChainOf(classRecords, stage).includes(skillProjectileClassObject)) {
@@ -122,6 +125,7 @@ function locateEffectPlacementOf(actorObject: string, stage: EffectStageRecord, 
     actorObject, stage: locateStage, sourceStage: stage.stage, side: spawnOnTarget ? "target" : "caster", attachMethod: attachMethodOf(stage),
     offset: offsetOf(stage), relativeToCylinder: booleanFieldOf(stage, "bRelativeToCylinder", locateEffectRelativeToCylinderDefault.value),
     useCharacterRotation: booleanFieldOf(stage, "bUseCharacterRotation", false),
+    actorRotEmitter: readEmitterActorRotEmitter({ object: actor.object, properties: actor.properties ?? {}, effectiveProperties: actor.effectiveProperties }),
     sizeScale: booleanFieldOf(stage, "bSizeScale", false), onMultiTarget: booleanFieldOf(stage, "bOnMultiTarget", false), unappliedFields: unappliedFieldsOf(stage),
   } };
 }
@@ -129,7 +133,7 @@ function locateEffectPlacementOf(actorObject: string, stage: EffectStageRecord, 
 export function recordedLocateEffectPlacements(manifest: EffectManifest): readonly LocateEffectPlacementRead[] {
   return manifest.actors.flatMap(actor => (manifest.stages ?? [])
     .filter(stage => stage.class === locateEffectActionClass && stage.effectObject.toLowerCase() === actor.object.toLowerCase())
-    .map(stage => locateEffectPlacementOf(actor.object, stage, manifest.classEnums ?? [])));
+    .map(stage => locateEffectPlacementOf(actor, stage, manifest.classEnums ?? [])));
 }
 
 export function locateEffectPlacementInspection(placement: LocateEffectPlacement): SkillEffectPlacement {

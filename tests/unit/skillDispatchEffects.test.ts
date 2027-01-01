@@ -70,17 +70,21 @@ describe("skill cast dispatch effects", () => {
       attachBone: { boneName: "Weapon_R_Bone", fixtureBoneName: "Weapon_R_Bone", fixtureBoneIndex: 33, lost: false } });
   });
 
-  it("keeps the init actor where the caster was last drawn while the caster is not drawn, and names the open attach rules (RW-22 q1 unresolved[3] and [4])", async () => {
+  it("places the init actor once more after the caster's last draw, reading the bone late by a frame (named gap), then keeps it while the caster is not drawn, and names the open attach rules (RW-22 q1 unresolved[3] and [4])", async () => {
     const { presentation, hand, stage, advanceFrames, casterLeavesView, actorRoot, actorOf } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
     stage(initTransition);
     await flushLoads();
     advanceFrames(1);
-    const actorLocationFrame = actorLocationFrameOf(actorRoot(initActorObject)!), lastDrawnHand = handWorldPosition(hand).clone();
     casterLeavesView();
     hand.position.set(1.5, 2, -1);
+    advanceFrames(1);
+    const actorLocationFrame = actorLocationFrameOf(actorRoot(initActorObject)!), latePlacedHand = handWorldPosition(hand).clone();
+    expect(actorLocationFrame.position.subtract(latePlacedHand).length()).toBeLessThan(1e-6);
+    expect(actorOf(initActorObject).attachBone).toMatchObject({ ownerUndrawnUpdates: 0 });
+    hand.position.set(3, 1, 0);
     advanceFrames(2);
-    expect(actorLocationFrame.position.subtract(lastDrawnHand).length()).toBeLessThan(1e-6);
+    expect(actorLocationFrame.position.subtract(latePlacedHand).length()).toBeLessThan(1e-6);
     expect(actorOf(initActorObject)).toMatchObject({ status: "playing", attachBone: { lost: false, ownerUndrawnUpdates: 2 } });
     expect(actorOf(initActorObject).gaps).toEqual(expect.arrayContaining([...skillEffectBoneAttachOpenGaps, skillEffectAttachPlacementPreviousFrameDrawGap,
       skillEffectAttachPlacementResumptionUntestedGap]));
@@ -353,8 +357,8 @@ describe("skill cast dispatch effects", () => {
     }
   });
 
-  it("spawns s_u002_a and p_u004_a of a warm second cast with prepared playbacks that draw particles on their stage frames", async () => {
-    const { presentation, stage, advanceFrames, actorRoot, actorOf } = presentedPowerStrike();
+  it("spawns s_u002_a and p_u004_a of a warm second cast with prepared playbacks that draw particles on their stage frames, the init actor placed on the caster drawn the frame before its first update", async () => {
+    const { presentation, hand, stage, advanceFrames, actorRoot, actorOf } = presentedPowerStrike();
     await presentation.present(powerStrikeCast);
     stage(initTransition);
     stage(shotTransition);
@@ -365,8 +369,10 @@ describe("skill cast dispatch effects", () => {
     await presentation.present(warmCast);
     stage(initTransition, warmCast);
     expect(actorOf(initActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttachedAfterSeconds: 0 });
+    hand.position.set(1.5, 2, -1);
     advanceFrames(1);
     expect(actorOf(initActorObject).particles.peakLiveParticles).toBeGreaterThan(0);
+    expect(actorOf(initActorObject)).toMatchObject({ location: handWorldPosition(hand).asArray(), attachBone: { lost: false, ownerUndrawnUpdates: 0 } });
     expect(actorRoot(initActorObject)!.isEnabled()).toBe(true);
     stage(shotTransition, warmCast);
     expect(actorOf(shotActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttachedAfterSeconds: 0 });

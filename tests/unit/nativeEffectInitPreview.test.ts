@@ -27,8 +27,8 @@ function fixture() {
   releases.push(() => { scene.dispose(); engine.dispose(); });
   const rig = new TransformNode("original-rig", scene), hand = new TransformNode("qualified-hand", scene);
   hand.parent = rig; hand.position.set(1, 2, 3);
-  let valid = true, ownerDraws = 0;
-  const state: NativeInitEffectFrame = { anchor: { root: hand, isValid: () => valid, ownerDrawCount: () => ownerDraws }, sequence: 0, action: null,
+  let valid = true, ownerLastDrawnFrameId: number | null = null;
+  const state: NativeInitEffectFrame = { anchor: { root: hand, isValid: () => valid, ownerLastDrawnFrameId: () => ownerLastDrawnFrameId }, sequence: 0, action: null,
     animation: "idle", alive: true, clock: { clip: "Wait", mode: "loop", elapsedSeconds: 0, updateSerial: 0, firedNotifies: [],
       durationSeconds: 1, playing: true, completed: false } };
   const bundle: EffectBundle = { manifest: structuredClone(servedPowerStrikeBundle.manifest), manifestSha256: servedPowerStrikeBundle.manifestSha256,
@@ -57,8 +57,8 @@ function fixture() {
   function start(seconds = 0) { state.sequence++; state.action = "special-attack"; state.animation = "attack"; clock(seconds); preview.update(); }
   const playback = async (index = 0) => await prepare.mock.results[index]!.value as FakePlayback;
   return { engine, scene, lifetime, rig, hand, state, bundle, preview, prepare, prepared, clock, start, playback,
-    invalidate: () => { valid = false; }, drawOwner: () => { ownerDraws += 1; },
-    replace: () => { state.anchor = { root: new TransformNode("replacement-hand", scene), isValid: () => true, ownerDrawCount: () => 0 }; } };
+    invalidate: () => { valid = false; }, drawOwner: () => { ownerLastDrawnFrameId = (ownerLastDrawnFrameId ?? 0) + 1; },
+    replace: () => { state.anchor = { root: new TransformNode("replacement-hand", scene), isValid: () => true, ownerLastDrawnFrameId: () => null }; } };
 }
 
 describe("simulated source-clock init preview lifecycle", () => {

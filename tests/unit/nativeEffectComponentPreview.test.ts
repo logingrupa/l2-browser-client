@@ -15,8 +15,8 @@ function fixture() {
   releases.push(() => { scene.dispose(); engine.dispose(); });
   const rig = new TransformNode("original-rig", scene), anchorRoot = new TransformNode("qualified-hand", scene);
   anchorRoot.parent = rig; anchorRoot.position.set(2, 3, 4);
-  let valid = true, alive = true, ownerDraws = 0;
-  let anchor = { root: anchorRoot, isValid: () => valid, ownerDrawCount: () => ownerDraws };
+  let valid = true, alive = true, ownerLastDrawnFrameId: number | null = null;
+  let anchor = { root: anchorRoot, isValid: () => valid, ownerLastDrawnFrameId: () => ownerLastDrawnFrameId };
   const resource = { assetId: "texture:source", object: "Package.Texture", source: {}, file: `resources/${"a".repeat(64)}.png`, sha256: "a".repeat(64), bytes: 1 };
   const source: EffectComponent = { object: "Effect.Component", actor: "Effect", class: "Engine.SpriteEmitter", emitterOrdinal: 0,
     sourcePointer: "/effects/0/children/0", properties: {}, effectiveProperties: { UseColorScale: true, ColorScale: [{ RelativeTime: 0, Color: { R: 255, G: 0, B: 0, A: 255 } }, {}] },
@@ -42,8 +42,8 @@ function fixture() {
   releases.push(preview.dispose);
   const handle = async () => await load.mock.results[0]!.value as FakePlayback;
   return { scene, rig, anchorRoot, preview, lifetime, load, loaded, handle,
-    kill: () => { alive = false; }, revive: () => { alive = true; }, invalidate: () => { valid = false; }, drawOwner: () => { ownerDraws += 1; },
-    replaceAnchor: () => { anchor = { root: new TransformNode("different-hand", scene), isValid: () => true, ownerDrawCount: () => 0 }; } };
+    kill: () => { alive = false; }, revive: () => { alive = true; }, invalidate: () => { valid = false; }, drawOwner: () => { ownerLastDrawnFrameId = (ownerLastDrawnFrameId ?? 0) + 1; },
+    replaceAnchor: () => { anchor = { root: new TransformNode("different-hand", scene), isValid: () => true, ownerLastDrawnFrameId: () => null }; } };
 }
 
 describe("simulated source-component presentation", () => {

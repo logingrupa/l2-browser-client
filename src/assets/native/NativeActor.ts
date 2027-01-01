@@ -44,7 +44,7 @@ export interface NativeBoneAnchorInspection {
 export interface NativeBoneAnchorView {
   readonly root: TransformNode;
   isValid(): boolean;
-  ownerDrawCount(): number;
+  ownerLastDrawnFrameId(): number | null;
 }
 
 export interface NativeBoneAnchor extends NativeBoneAnchorView {
@@ -87,7 +87,6 @@ export class NativeActor {
   private readonly boneAnchors = new Set<NativeBoneAnchor>();
   private readonly channelZero: NativeActorChannelZero;
   private disposed = false;
-  private drawnFrames = 0;
   private lastDrawnFrameId: number | null = null;
   private fog: FogState = FOG_DISABLED;
   private releaseViewFog: () => void = withoutViewFog;
@@ -97,19 +96,14 @@ export class NativeActor {
     this.root = root;
     this.clipEvents = parseActorClipEvents(asset.manifest.animationEvents);
     this.channelZero = new NativeActorChannelZero(base, this.clipEvents);
-    this.countDrawnFramesOf(base);
+    this.recordDrawnFramesOf(base);
     base.root.setEnabled(true);
   }
 
-  private readonly countDrawnFrame = () => {
-    const frameId = this.scene.getFrameId();
-    if (frameId === this.lastDrawnFrameId) return;
-    this.lastDrawnFrameId = frameId;
-    this.drawnFrames += 1;
-  };
+  private readonly recordDrawnFrame = () => { this.lastDrawnFrameId = this.scene.getFrameId(); };
 
-  private countDrawnFramesOf(model: NativeModel): void {
-    for (const mesh of model.nodes.meshes) if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) mesh.onBeforeRenderObservable.add(this.countDrawnFrame);
+  private recordDrawnFramesOf(model: NativeModel): void {
+    for (const mesh of model.nodes.meshes) if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) mesh.onBeforeRenderObservable.add(this.recordDrawnFrame);
   }
 
   static async create(scene: Scene, asset: AssetPackage, materialPrograms: ActorMaterialPrograms, signal: AbortSignal): Promise<NativeActor> {
@@ -226,7 +220,7 @@ export class NativeActor {
     const handle: NativeBoneAnchor = {
       root,
       isValid: () => !disposed && !this.disposed && ownsRoot() && linkedOwned(),
-      ownerDrawCount: () => this.drawnFrames,
+      ownerLastDrawnFrameId: () => this.lastDrawnFrameId,
       inspection: () => {
         const dead = disposed || this.disposed || root.isDisposed();
         const ownershipIntact = handle.isValid();
@@ -336,7 +330,7 @@ export class NativeActor {
       const bound: NativeModel = { ...candidate, nodes: { meshes: candidate.nodes.meshes,
         transformNodes: candidate.nodes.transformNodes.filter(node => !node.isDisposed()), skeletons: [], animationGroups: [] } };
       this.replaceArmorPart(defaultSourceObject, { model: bound, armorSourceObject: armor.manifest.source.object });
-      this.countDrawnFramesOf(bound);
+      this.recordDrawnFramesOf(bound);
       bound.root.setEnabled(true);
       this.setDefaultPartShown(defaultSourceObject, false);
       candidate = undefined;

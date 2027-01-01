@@ -99,7 +99,7 @@ describe("Emitter actor rules", () => {
       ...plainEmitterOverrides, CoordinateSystem: 4, MaxParticles: 120, InitialParticlesPerSecond: 60, ParticlesPerSecond: 60,
       LifetimeRange: { Min: 3, Max: 3 }, StartLocationOffset: { X: 10, Y: 0, Z: 0 },
     });
-    const actorPose = createEmitterActorLivePose(), unitsPerStep = Math.trunc(Math.fround(16384 * Math.fround(stepSeconds)));
+    const actorPose = createEmitterActorLivePose(), unitsPerStep = Math.trunc(16384 * Math.fround(stepSeconds));
     for (let stepIndex = 0; stepIndex < 60; stepIndex += 1) actor.step(stepSeconds, actorPose);
     expect(actorPose.rotation).toEqual({ pitch: 0, yaw: 60 * unitsPerStep, roll: 0 });
     const emitter = actor.emitters[0]!, firstSpawn = readSlotVector(emitter.columns.location, 0), lastSpawn = readSlotVector(emitter.columns.location, 59);
@@ -110,6 +110,15 @@ describe("Emitter actor rules", () => {
     placeEmitterActor(actorPose, { x: 0, y: 0, z: 0 }, { pitch: 0, yaw: 100, roll: 0 });
     actor.step(stepSeconds, actorPose);
     expect(actorPose.rotation).toEqual({ pitch: 0, yaw: 100 + unitsPerStep, roll: 0 });
+  });
+
+  it("truncates the unrounded RotPerSecond * f32(dt) product, a rule test on arbitrary non-game inputs because RotPerSecond 16384 at 1/60 s truncates alike either way (fx.rot-emitter)", () => {
+    const arbitraryRotationPerSecond = 100, arbitraryStepSeconds = .03;
+    expect(Math.trunc(Math.fround(arbitraryRotationPerSecond * Math.fround(arbitraryStepSeconds)))).toBe(3);
+    const actor = spriteActor({ bRotEmitter: true, RotPerSecond: { Pitch: arbitraryRotationPerSecond, Yaw: arbitraryRotationPerSecond, Roll: -arbitraryRotationPerSecond } });
+    const actorPose = createEmitterActorLivePose();
+    actor.step(arbitraryStepSeconds, actorPose);
+    expect(actorPose.rotation).toEqual({ pitch: 2, yaw: 2, roll: -2 });
   });
 
   it("lists unresolved actor fields, a nonzero PrePivot only for an actor that draws mesh particles (q1 Mesh 0x105e7300 Translation(-PrePivot), unapplied), and refuses emitters out of order", () => {

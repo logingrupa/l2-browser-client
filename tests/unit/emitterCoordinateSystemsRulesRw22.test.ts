@@ -90,7 +90,7 @@ describe("emitter actor pose at birth (RW-22 q1 3c1a05e3 answer (c): one pose pe
     const emitter = actor.emitters[0]!, actorPose = createEmitterActorLivePose();
     placeEmitterActor(actorPose, movedPose.location, movedPose.rotation);
     actor.step(stepSeconds, actorPose);
-    const actorRotation = { pitch: 0, yaw: movedPose.rotation.yaw + Math.trunc(Math.fround(16384 * Math.fround(stepSeconds))), roll: 0 };
+    const actorRotation = { pitch: 0, yaw: movedPose.rotation.yaw + Math.trunc(16384 * Math.fround(stepSeconds)), roll: 0 };
     expect(actorPose.rotation).toEqual(actorRotation);
     const slot = emitter.liveSlots()[0]!;
     expectVectorClose(readSlotVector(emitter.columns.location, slot), addVectors(float32Vector(rotateByAxes(startLocationOffset, rotatorAxes(actorRotation))), movedPose.location));

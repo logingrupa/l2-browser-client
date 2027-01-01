@@ -19,13 +19,13 @@ const ownerUndrawn: SkillEffectBonePlacement = { status: "owner-undrawn" };
 const anchorLost: SkillEffectBonePlacement = { status: "lost" };
 
 export function followBoneWhileItsOwnerDraws(anchor: NativeBoneAnchorView): SkillEffectBoneFollower {
-  let ownerDrawsSeen = anchor.ownerDrawCount();
+  let earliestPlacingDrawFrameId = anchor.root.getScene().getFrameId() - 1;
   return {
     placeWhereTheOwnerDrew() {
       if (!anchor.isValid()) return anchorLost;
-      const ownerDraws = anchor.ownerDrawCount();
-      if (ownerDraws === ownerDrawsSeen) return ownerUndrawn;
-      ownerDrawsSeen = ownerDraws;
+      const ownerDrawFrameId = anchor.ownerLastDrawnFrameId();
+      if (ownerDrawFrameId === null || ownerDrawFrameId < earliestPlacingDrawFrameId) return ownerUndrawn;
+      earliestPlacingDrawFrameId = ownerDrawFrameId + 1;
       const pose = boneActorPose(anchor);
       return pose === null ? anchorLost : { status: "placed", pose };
     },
