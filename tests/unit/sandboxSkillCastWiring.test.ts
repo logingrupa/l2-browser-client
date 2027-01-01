@@ -53,10 +53,10 @@ describe("sandbox skill-cast wiring", () => {
         unappliedFields: ["AttachOn", "bSizeScale"] }],
     }));
     const { emit, note } = attachWithSkillCast({ present });
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, targetId: "native-musveren" });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], targetId: "native-musveren" });
     await settle();
     expect(present).toHaveBeenCalledOnce();
-    expect(present).toHaveBeenCalledWith({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, targetId: "native-musveren" });
+    expect(present).toHaveBeenCalledWith({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], targetId: "native-musveren" });
     expect(note("sandbox-skill-cast-note")).toHaveLength(1);
     expect(note("sandbox-skill-cast-note")[0]!.textContent).toBe(
       "skill:7:2 converted, local-player at native-musveren | emitter actors 1 | feature gaps: mesh-emitter-lighting | " +
@@ -66,7 +66,7 @@ describe("sandbox skill-cast wiring", () => {
 
   it("notes a fully drawn cast without gaps as info and a cast without a target as from the caster only", async () => {
     const { emit, note } = attachWithSkillCast({ present: async event => inspectionOf(event) });
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080 });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] });
     await settle();
     expect(note("sandbox-skill-cast-note")[0]!.textContent).toBe(
       "skill:7:2 converted, local-player | emitter actors 1 | feature gaps: none | named gaps: none | not drawn: none | placement gaps: none");
@@ -76,9 +76,9 @@ describe("sandbox skill-cast wiring", () => {
   it("sends 3:1 through the same presentation path", async () => {
     const present = vi.fn(async (event: SkillCastEvent) => inspectionOf(event, { emitterActors: 0, notDrawn: [{ object: "lineageeffect.s_u002_a", reason: "skill-effect-placement-unresolved" }] }));
     const { emit, note } = attachWithSkillCast({ present });
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: "native-musveren" });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], targetId: "native-musveren" });
     await settle();
-    expect(present).toHaveBeenCalledWith({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: "native-musveren" });
+    expect(present).toHaveBeenCalledWith({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], targetId: "native-musveren" });
     expect(note("sandbox-skill-cast-note")[0]!.textContent).toContain("not drawn: lineageeffect.s_u002_a (skill-effect-placement-unresolved)");
   });
 
@@ -90,8 +90,8 @@ describe("sandbox skill-cast wiring", () => {
       dispatch: { rightHandBone: () => null, pawnCylinder: () => null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null, originZ: null }) }, signal: new AbortController().signal });
     releases.push(() => presentation.dispose());
     const { emit, note } = attachWithSkillCast(presentation);
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 999999, level: 1, hitTimeMilliseconds: 1080, targetId: "native-musveren" });
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 1, hitTimeMilliseconds: 1080 });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 999999, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], targetId: "native-musveren" });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] });
     await settle();
     expect(scene.transformNodes).toHaveLength(nodesBefore);
     expect(note("sandbox-skill-cast-note")).toHaveLength(1);
@@ -105,10 +105,10 @@ describe("sandbox skill-cast wiring", () => {
       ? new Promise<SkillCastInspection>(resolve => { settleFirst = resolve; })
       : Promise.resolve(inspectionOf(event)));
     const { emit, note } = attachWithSkillCast({ present });
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 });
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080 });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] });
     await settle();
-    settleFirst!(inspectionOf({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 }, { reason: "skill-cast-superseded", emitterActors: 0 }));
+    settleFirst!(inspectionOf({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] }, { reason: "skill-cast-superseded", emitterActors: 0 }));
     await settle();
     expect(note("sandbox-skill-cast-note")).toHaveLength(1);
     expect(note("sandbox-skill-cast-note")[0]!.textContent).toMatch(/^skill:7:2 converted/);
@@ -116,7 +116,7 @@ describe("sandbox skill-cast wiring", () => {
 
   it("notes a presentation failure with its message", async () => {
     const { emit, note } = attachWithSkillCast({ present: async () => { throw new Error("Effect resource returned HTTP 404."); } });
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080 });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] });
     await settle();
     expect(note("sandbox-skill-cast-note")[0]!.textContent).toBe("skill:7:2 presentation failed: Effect resource returned HTTP 404.");
     expect(note("sandbox-skill-cast-note")[0]!.dataset.tone).toBe("warning");
@@ -124,7 +124,7 @@ describe("sandbox skill-cast wiring", () => {
 
   it("notes why no presentation exists when the cast skill index could not be built", async () => {
     const { emit, note } = attachWithSkillCast(null, "Cast skill index: skill:7:2 has two effect component records, a and b.");
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080 });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] });
     await settle();
     expect(note("sandbox-skill-cast-note")[0]!.textContent)
       .toBe("skill:7:2 not presented: Cast skill index: skill:7:2 has two effect component records, a and b.");
@@ -134,7 +134,7 @@ describe("sandbox skill-cast wiring", () => {
     const present = vi.fn(async (event: SkillCastEvent) => inspectionOf(event));
     const { emit, note, release } = attachWithSkillCast({ present });
     release();
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080 });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] });
     await settle();
     expect(present).not.toHaveBeenCalled();
     expect(note("sandbox-skill-cast-note")).toHaveLength(0);

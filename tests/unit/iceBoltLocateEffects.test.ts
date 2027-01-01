@@ -48,7 +48,7 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundles.manifest = null; });
 
-const iceBoltCast: SkillCastEvent = { type: "skill-cast", casterId: "local-player", skillId: 1184, level: 1, hitTimeMilliseconds: 3100, targetId: "native-musveren" };
+const iceBoltCast: SkillCastEvent = { type: "skill-cast", casterId: "local-player", skillId: 1184, level: 1, hitTimeMilliseconds: 3100, magicSkillUseFirstShortList: [], targetId: "native-musveren" };
 const selfTargetedIceBoltCast: SkillCastEvent = { ...iceBoltCast, targetId: "local-player" };
 const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: verifiedIceBoltShotTimeSeconds, magicType: servedIceBoltMagicType };
 

@@ -55,6 +55,7 @@ export type WorldEvent =
       readonly skillId: number;
       readonly level: number;
       readonly hitTimeMilliseconds: number;
+      readonly magicSkillUseFirstShortList: readonly number[];
       readonly targetId?: string;
     }
   | { readonly type: "skill-cast-canceled"; readonly casterId: string }
@@ -95,7 +96,7 @@ export type WorldCommand =
   | { readonly type: "despawn"; readonly entityId: string }
   | { readonly type: "set-paused"; readonly isPaused: boolean }
   | { readonly type: "equip-item"; readonly slot: BodyPartEquipmentSlot; readonly itemId: number | null; readonly entityId?: string }
-  | { readonly type: "cast-skill"; readonly skillId: number; readonly level: number; readonly targetId?: string }
+  | { readonly type: "cast-skill"; readonly skillId: number; readonly level: number; readonly targetId?: string; readonly magicSkillUseFirstShortList?: readonly number[] }
   | { readonly type: "cancel-skill-cast"; readonly casterId?: string }
   | { readonly type: "set-health"; readonly entityId: string; readonly health: number }
   | { readonly type: "attack"; readonly attackerId?: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }

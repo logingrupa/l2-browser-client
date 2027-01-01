@@ -357,9 +357,9 @@ describe("local player and combat sounds through the spawned actor sound wiring"
     emit({ type: "update", entity: { ...localPlayer, animation: "attack", animationSequence: 1 } });
     emit({ type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 0, soulshot: false });
     clockAt("local-player", .1);
-    emit({ type: "skill-cast", casterId: "remote-caster", skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: gremlin.id });
+    emit({ type: "skill-cast", casterId: "remote-caster", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], targetId: gremlin.id });
     expect(sounds.combatInspection().pendingAttackers).toEqual(["local-player"]);
-    emit({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: gremlin.id });
+    emit({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [], targetId: gremlin.id });
     clockAt("local-player", .5);
     expect(mixer.voices).toEqual([]);
     expect(sounds.combatInspection().recent.map(record => [record.role, record.outcome, record.detail]))

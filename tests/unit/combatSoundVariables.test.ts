@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes } from "../../src/audio/spawnedActorCombatRoutes";
+import { agentTriggerShotActionAttackRoute, spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes } from "../../src/audio/spawnedActorCombatRoutes";
 import type { SpawnedActorCombatSoundRecord, SpawnedActorCombatSoundsInspection } from "../../src/audio/spawnedActorCombatSounds";
 import { describeCombatSounds } from "../../src/runtime/combatSoundVariables";
 
@@ -13,7 +13,7 @@ describe("combat sound developer sheet variables", () => {
     let recent: SpawnedActorCombatSoundRecord[] = [];
     const inspection = (): SpawnedActorCombatSoundsInspection => ({ policy: "spawned-actor-combat-sounds", played: 0, dropped: 0, pendingAttackers: [],
       recent, namedGaps: spawnedActorCombatNamedGaps,
-      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, randomSource: "session stream" });
+      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, triggerShotActionAttackRoute: agentTriggerShotActionAttackRoute, randomSource: "session stream" });
     const rows = describeCombatSounds({ combatInspection: inspection });
     const value = (name: string) => rows.find(row => row.name === name)!.value();
     expect(value("combat.attackItem")).toBe("none yet");
@@ -31,7 +31,7 @@ describe("combat sound developer sheet variables", () => {
   it("labels the verified notify, hit and damage rows native, cites the verified npcgrp column binding, names the NPC attackItem step and keeps the open gaps row unverified", () => {
     const rows = describeCombatSounds({ combatInspection: () => ({ policy: "spawned-actor-combat-sounds", played: 0, dropped: 0, pendingAttackers: [],
       recent: [], namedGaps: spawnedActorCombatNamedGaps,
-      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, randomSource: "session stream" }) });
+      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, triggerShotActionAttackRoute: agentTriggerShotActionAttackRoute, randomSource: "session stream" }) });
     expect(Object.fromEntries(rows.map(row => [row.name, row.status]))).toEqual({ "combat.attackItem": "native", "combat.attackVoice": "native",
       "combat.hitSound": "native", "combat.damage": "native", "combat.verifiedSilent": "native", "combat.namedGaps": "unverified" });
     expect(rows.find(row => row.name === "combat.hitSound")!.source).toContain("a miss (0x80) returns before any impact sound and draws no appRand (SS-1 q4)");

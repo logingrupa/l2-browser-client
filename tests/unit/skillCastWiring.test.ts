@@ -13,7 +13,7 @@ import { powerStrikeRowJoin, servedPowerStrikeRowBundleKey, servedPowerStrikeRow
 import { sandboxCasterContext, servedSkillWithoutHitOffsetAgent } from "./support/skillCastCasterFixture";
 
 const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
-const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
+const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, magicSkillUseFirstShortList: [] };
 
 function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWiring: (emit: (event: WorldEvent) => void) => void = () => undefined) {
   const listeners: ((event: WorldEvent) => void)[] = [];
@@ -40,6 +40,7 @@ function wireWithAdapter(presentationAvailable = true, betweenAnimationAndCastWi
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
       loadRowBundle, mixer: { register: () => undefined, release: () => undefined, prepare: () => Promise.resolve(true), decodedDurationSeconds: () => null, startVoice: () => null, stopOwner },
       casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0 },
+    triggerShotActionAttack: () => undefined,
   });
   return { wiring, animation, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner, effectDispatchPath, emit };
 }
