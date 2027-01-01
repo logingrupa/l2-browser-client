@@ -30,13 +30,17 @@ const dieAbnormalAppendixAndWyvernUnportedGap: PawnLocomotionNamedGap = { name: 
     + `appendix effect or mount is served, so none of them is ported (${sitDeathRw3Answers} q2.json e3d9cae9).` };
 
 const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "local-player-stop-move-extras-unported", detail: "The port "
-  + "runs StopMove as the move goal clear and, for the local player, one report-position at once, with no cadence report after it; "
-  + "with no goal the yaw holds and no velocity is driven, which covers DesiredRotation = Rotation and Acceleration 0. Native 0x48 sends the cylinder centre truncated by ftol 0x107a6660 and the raw Rotation.Yaw (case a [72,10555,95034,-3429,0,0], floor 23 lower); the "
+  + "runs StopMove as the move goal clear and, for the local player, one report-position with no cadence report after it. Native 0x48 goes "
+  + "out inside StopMove, before PlayAnim (events.json case a, ms 807); the port queues the report with the stop-time feet and yaw and sends it on "
+  + "the first advance with resident collision, so a StopMove while the cells load sends it late, and after a failed load never. "
+  + "With no goal the yaw holds and no velocity is driven, which covers DesiredRotation = Rotation and Acceleration 0. Native 0x48 sends the "
+  + "cylinder centre truncated by ftol 0x107a6660 and the raw Rotation.Yaw (case a [72,10555,95034,-3429,0,0], floor 23 lower); the "
   + "port sends f32 feet and a 16-bit yaw. OnTeleportToLocation runs StopMove before FarMoveActor, but the port places the pawn first, so a "
   + "teleport's report carries the placed location. Not ported: DeleteLandMark(0), the +0xa08 and +0xa18 keyboard, joypad and permanent bits, "
   + "the camera walk AirSpeed and Destination, and the base clears of bNotRotationMoving, bIsWalking (+0x14e8 bit 2), +0x2f8 bit 14, pawn +0x88 "
-  + "bit 0, Focus, FocalPoint, MoveTarget and ReservedMove*; remote pawns run AController::StopMove on sit, stand and die (callers 0x1049bc32, "
-  + "0x10490be3) but serve no goal, so the port skips it. StopMove does not clear bTurning (+0x6dc bit 1): OnChangeWaitType type 0 sends "
+  + "bit 0, Focus, FocalPoint, MoveTarget and ReservedMove*; remote pawns run AController::StopMove on sit, stand, die and teleport (callers "
+  + "0x1049bc32, 0x10490be3 and 0x1049b84f, 78 NPC teleport rows in events.json) but serve no goal, so the port skips it; a teleport's "
+  + "placement still clears the presenter goal. StopMove does not clear bTurning (+0x6dc bit 1): OnChangeWaitType type 0 sends "
   + "FinishRotating 0x4b and clears it at 0x1049bcae, and OnDie clears it; the port has no turning flag "
   + `(${sitDeathRw3Answers} q2.json e3d9cae9; ${waitMovementRw13Rw16Answers}: RW13-9 q9.json cb42b4bc, events.json 399213bf, RW13-8 q8.json b4864ea8).` };
 

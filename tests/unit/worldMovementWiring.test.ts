@@ -209,6 +209,17 @@ describe("world movement wiring", () => {
     expect(movement.inspection().dispatchedIntentCounts["report-position"]).toBe(countBeforeStop + 1);
   });
 
+  it("RW13-9: holds a local stop report queued while the cells load until the first resident advance (events.json 399213bf case a)", async () => {
+    const { commands, movement, advanceFrames, settle } = await wiredWorld();
+    movement.stopMove(localPlayerId);
+    const queuedPawn = movement.inspection().presenter.pawns.find(pawn => pawn.entityId === localPlayerId)!;
+    advanceFrames(3);
+    expect(reportsIn(commands)).toEqual([]);
+    await settle();
+    advanceFrames(1);
+    expect(reportsIn(commands)).toEqual([{ type: "report-position", position: queuedPawn.feetPosition, heading: queuedPawn.heading }]);
+  });
+
   it("stops the pawn at a wall and reports cannot-move instead of routing around it", async () => {
     const { adapter, commands, movement, advanceFrames, settle } = await wiredWorld({ boxes: [floorSlab(0), blockingBox([100, 0, 64], [16, 512, 64])] });
     await settle();
@@ -218,7 +229,7 @@ describe("world movement wiring", () => {
     expect(reportsIn(commands).some(command => command.type === "cannot-move")).toBe(true);
   });
 
-  it("does not advance any pawn when the cell load fails, and names the failure", async () => {
+  it("does not advance any pawn or send a queued stop report when the cell load fails, and names the failure", async () => {
     const engine = new NullEngine(), scene = new Scene(engine);
     const camera = new ArcRotateCamera("follow", 0, 1, 4, Vector3.Zero(), scene);
     const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
@@ -231,6 +242,9 @@ describe("world movement wiring", () => {
     adapter.dispatch({ type: "move-local", position: { x: 2, y: 0, z: 0 } });
     movement.advance(1);
     expect(movement.pose(localPlayerId)!.feetPosition.x).toBe(0);
+    movement.stopMove(localPlayerId);
+    movement.advance(1);
+    expect(movement.inspection().dispatchedIntentCounts["report-position"]).toBe(0);
   });
 
   it("treats a loader that leaves the cells to a streaming section as resident with no whole-tile load", async () => {

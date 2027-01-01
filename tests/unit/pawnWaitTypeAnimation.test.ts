@@ -293,7 +293,9 @@ describe("the bUpdateMovementAnim gate and the named wait pose gaps", () => {
     expect(nActionStopSkillCast).not.toContain("keeps its stages, sounds and effects");
     expect(nActionStopSkillCast).not.toContain("waiting equip change");
     const stopMoveExtras = locomotion.inspection().namedGaps.find(gap => gap.name === "local-player-stop-move-extras-unported")?.detail;
-    expect(stopMoveExtras).toContain("for the local player, one report-position at once, with no cadence report after it");
+    expect(stopMoveExtras).toContain("for the local player, one report-position with no cadence report after it");
+    expect(stopMoveExtras).toContain("sends it on the first advance with resident collision, so a StopMove while the cells load sends it late, and after a failed load never");
+    expect(stopMoveExtras).toContain("sit, stand, die and teleport (callers 0x1049bc32, 0x10490be3 and 0x1049b84f, 78 NPC teleport rows in events.json)");
     expect(stopMoveExtras).not.toContain("online, sends packet 0x48");
     ["DeleteLandMark(0)", "FinishRotating 0x4b", "StopMove does not clear bTurning", "bIsWalking", "ftol 0x107a6660", "q9.json cb42b4bc",
       "runs StopMove before FarMoveActor"].forEach(fact => expect(stopMoveExtras).toContain(fact));
