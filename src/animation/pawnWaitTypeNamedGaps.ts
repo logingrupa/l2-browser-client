@@ -23,7 +23,9 @@ export const sitDeathRw3Answers = "rea-deliveries/20261229-sit-death-rw3 (manife
 export const waitMovementRw13Rw16Answers = "rea-deliveries/20261231-wait-movement-rw13 (manifest af1319ef) and "
   + "rea-deliveries/20261231-wait-movement-rw16 (manifest 1f836275), Engine.dll 4dd2f63c";
 
-export const onStopMoveRw24Source = "rea-deliveries/20270101-movement-followups-rw24 (manifest 176fdfc5) RW24-1 q1.json aee3f7fc, "
+const movementFollowupsRw24Answers = "rea-deliveries/20270101-movement-followups-rw24 (manifest 176fdfc5)";
+
+export const onStopMoveRw24Source = `${movementFollowupsRw24Answers} RW24-1 q1.json aee3f7fc, `
   + "stop-remote-player.json addc10f0, Engine.dll 4dd2f63c UGameEngine::OnStopMove 0x10491c80: it returns for a dead pawn (Controller +0x41c bit 0, "
   + "0x10491c9e), runs AdjustPawnLocation with the packet point, then the controller's StopMove (Acceleration 0, DesiredRotation = Rotation, "
   + "velocity kept until the next physics step), and never reads the heading";
@@ -89,10 +91,15 @@ const sameAnimLinkedSkeletalMeshSource = "CheckSameAnim walks the pawn+0x66c lis
   + "SetClient 0x10676800 ran 0 times in 7611 draws), and SetPawnResource fills that list only for players, from an armor _add cell with a mesh "
   + "(6408, the skirt on the seven female bodies) or a weapongrp row with add_bone (fishing rods 6529 to 6534 and 7560, bows 7575 to 7578 and 8220)";
 
-const sameAnimLinkedMeshInstanceClassUnverifiedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-linked-mesh-instance-class-unverified",
-  detail: `${sameAnimLinkedSkeletalMeshSource}. The port blocks the hold for every such item; the skirt FFighter_m013_l_ad00 and the bow `
-  + "draconic_bow_m00_wp were seen as ExtraSkeletalMeshInstance, the fishing rods' instance class was not shown, and no dead player with a "
-  + `linked mesh was captured (${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5, linked-mesh.json 6cef0415).` };
+const sameAnimLinkedMeshOtherItemsUncapturedGap: PawnLocomotionNamedGap = { name: "pawn-same-anim-linked-mesh-other-items-uncaptured",
+  detail: `${sameAnimLinkedSkeletalMeshSource}. The port blocks the hold for every such item. Live dead players confirm it for the bow 7575, `
+  + "the fishing rod 6529 and the skirt 6408 on FFighter: +0xb4|+0xb8 stayed 0, +0x164c and +0x16c4 stayed 0 and DeathWait[w] looped at rate 15 "
+  + "in all 428, 375 and 470 wait ticks, while the sword control froze 31 ticks (0.21 s) into DeathWait_MFighter; turned at 20000 units a second, "
+  + "the linked corpses played TurnAnimName[w] (Walk_Bow_MFighter, Walk_Pole_MFighter, Walk_1HS_FFighter) and went back to DeathWait[w], the "
+  + "frozen one kept its pose. The other rods (6530 to 6534, 7560), bows (7576 to 7578, 8220) and the skirt on the six other female bodies "
+  + "were not captured; the dead players ran with the stock GPU skinning on, and RW16-3 covers the other setting "
+  + `(${movementFollowupsRw24Answers} RW24-3 q3.json b01622c5, `
+  + `dead-with-linked-mesh.json 1ed26e41, unresolved[0]; ${waitMovementRw13Rw16Answers}: RW16-3 q3.json 085398d5, linked-mesh.json 6cef0415).` };
 
 export function sameAnimLinkedSkeletalMeshUnreadGap(reasons: readonly string[]): PawnLocomotionNamedGap {
   return { name: "pawn-same-anim-linked-skeletal-mesh-unread", detail: `${sameAnimLinkedSkeletalMeshSource}. This player's armor or weapon read `
@@ -147,7 +154,7 @@ const spawnWaitTypeUnservedGap: PawnLocomotionNamedGap = { name: "pawn-spawn-wai
 export const pawnWaitTypeStandingGaps: readonly PawnLocomotionNamedGap[] = [sitStandAnimRateUnservedGap, updateMovementAnimTypeTwoUnportedGap,
   waitPoseWeaponVariantsUncapturedGap, dieAbnormalAppendixAndWyvernUnportedGap, localPlayerStopMoveExtrasUnportedGap,
   nActionStopSkillCastUnportedGap, adjustPawnLocationFarMoveUnportedGap, movingWithoutMoveRecordGap, sameAnimExceptionsUnportedGap,
-  sameAnimLinkedMeshInstanceClassUnverifiedGap, teleportOwnPawnSeamlessUnportedGap, teleportSelectedActorClearUnportedGap,
+  sameAnimLinkedMeshOtherItemsUncapturedGap, teleportOwnPawnSeamlessUnportedGap, teleportSelectedActorClearUnportedGap,
   teleportTickPhysicsOrderGap, fallRateWaterVolumeUnmodelledGap, spawnWaitTypeUnservedGap];
 
 const waitAnimationClipUnresolvedGapPrefix = "wait-anim-clip-unresolved";
