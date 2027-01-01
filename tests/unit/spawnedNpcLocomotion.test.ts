@@ -146,7 +146,7 @@ describe("spawned NPC UpdateMovementAnimation through the one pawn locomotion ow
     adapter.emit({ type: "revive", entityId: npc.id });
     visual.animation.update(0); visual.animation.update(.1);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
-    expect(gapNamesOf(npc.id)).toEqual(expect.arrayContaining(["npc-dead-teleport-fall-unported"]));
+    expect(gapNamesOf(npc.id)).toEqual(expect.arrayContaining(["npc-teleport-unserved"]));
     expect(gapNamesOf(npc.id)).not.toContain("npc-move-while-dead-untraced");
   });
 

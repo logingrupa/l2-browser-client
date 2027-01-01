@@ -22,7 +22,7 @@ export const skillCastPacketKeptRunningCastReason = "skill-cast-packet-kept-runn
 export const skillCastCasterDeadRefusal = "skill-cast-caster-dead:OnReceiveMagicSkillUse-returns-first:RW-12.1";
 
 export const skillCastNativeActionStopGaps = [
-  "skill-cast-native-action-stop-callers-unported:OnAttack,OnTeleportToLocation,OnMoveToLocation",
+  "skill-cast-native-action-stop-callers-unported:OnAttack,OnMoveToLocation",
   loadingSelectionDroppedAtNativeActionStopGap,
   "skill-cast-native-action-stop-skill-input-wait-unmodelled:NACT_SKILLINPUTWAIT-6-returns-at-once",
   "skill-cast-magic-skill-launched-unmodelled:dead-caster-returns-0-at-0x104925b0-and-0x1049c410",
