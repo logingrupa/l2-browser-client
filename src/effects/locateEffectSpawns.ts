@@ -5,7 +5,7 @@ import { bearingRotation } from "../environment/model/lightmapRebuild/rotatorVec
 import type { RotatorUnits } from "../shared/math/rotator";
 import type { SkillDispatchEffectActorSpawn } from "./skillDispatchEffectActor";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { locateEffectScaledOffset, locateEffectSpawnRotation, locateEffectWorldOffset, sourcePlacementPose, writeSourcePlacementPose, type LocateEffectWorldOffset, type SkillEffectActorPose } from "./skillEffectActorPoses";
+import { locateEffectScaledOffset, locateEffectSpawnRotation, sourcePlacementPose, turnedLocateEffectOffset, writeSourcePlacementPose, type LocateEffectWorldOffset, type SkillEffectActorPose } from "./skillEffectActorPoses";
 import type { LocateEffectAttachMethod, LocateEffectPlacement } from "./skillEffectPlacements";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailSelfRotationUnreadGap, skillEffectShotAssociatedTargetsUnportedGap, skillEffectWorldStoredParticlesFollowActorRootGap } from "./locateEffectGapNames";
 
@@ -97,8 +97,8 @@ export interface LocateEffectOffsets {
 }
 
 export function locateEffectOffsetsOf(placement: LocateEffectPlacement, owner: LocateEffectPawn, rotation: RotatorUnits): LocateEffectOffsets {
-  const offsetInput = { offset: placement.offset, relativeToCylinder: placement.relativeToCylinder, owner };
-  return { scaled: locateEffectScaledOffset(offsetInput), turned: locateEffectWorldOffset({ ...offsetInput, rotation }) };
+  const scaled = locateEffectScaledOffset({ offset: placement.offset, relativeToCylinder: placement.relativeToCylinder, owner });
+  return { scaled, turned: turnedLocateEffectOffset(scaled, placement.relativeToCylinder, rotation) };
 }
 
 export function locateEffectTrailOf(placement: LocateEffectPlacement, ownerId: string, rotation: RotatorUnits, offsets: LocateEffectOffsets): LocateEffectTrail | null {

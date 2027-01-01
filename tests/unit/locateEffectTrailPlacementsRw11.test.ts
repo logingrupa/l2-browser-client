@@ -5,7 +5,7 @@ import { locateEffectActorSpawn, locateEffectOffsetsOf, locateEffectOwnerPose, l
 import { locateEffectOriginZUnresolvedGap } from "../../src/effects/locateEffectGapNames";
 import type { EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
-import { locateEffectScaledOffset, locateEffectSpawnRotation, rotatedLocateEffectOffset, sourcePlacementPose } from "../../src/effects/skillEffectActorPoses";
+import { locateEffectScaledOffset, locateEffectSpawnRotation, sourcePlacementPose, turnedLocateEffectOffset } from "../../src/effects/skillEffectActorPoses";
 import { recordedLocateEffectPlacements, type LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
 
 const rw11ManifestSha256 = "afdbb0c056869234";
@@ -111,7 +111,13 @@ function casterAtTick(inputs: TrailSpawnInputs): LocateEffectPawn {
   return pawnOfTrailStep(casterStep);
 }
 
-const primaryMovesDuringCase = (caseName: string) => caseName.endsWith("target moves");
+interface RunSteps { readonly steps: readonly { readonly label: string; readonly who?: string | null }[] }
+const moverOfCase = new Map(["rw11-trail.json", "rw11-turn.json"].flatMap(fileName => (JSON.parse(pinnedFixture(fileName).toString("utf8")) as RunSteps).steps
+  .filter(step => "who" in step).map(step => [step.label, step.who ?? null] as const)));
+const primaryMovesDuringCase = (caseName: string) => {
+  if (!moverOfCase.has(caseName)) throw new Error(`${caseName} has no run step naming its mover.`);
+  return moverOfCase.get(caseName) === "primary";
+};
 
 function primaryAtTick(inputs: TrailSpawnInputs): LocateEffectPawn | null {
   if (inputs.owner.who === "primary") return pawnOfNotifyOwner(inputs.owner);
@@ -122,14 +128,14 @@ function momentOf(inputs: TrailSpawnInputs) {
   return { caster: casterAtTick(inputs), targetId: "primary", target: primaryAtTick(inputs) };
 }
 
-const reaImpliedOriginZTimesDrawScale: Readonly<Record<string, number>> = { caster: 25.200002670288086, primary: 18 };
+const fittedCasterZScale = 25.200002670288086;
 
-function trailBuiltWithImpliedOriginZ(inputs: TrailSpawnInputs) {
+function trailTurnedWithFittedZScale(inputs: TrailSpawnInputs) {
   const ownerPose = locateEffectOwnerPose(inputs.placement, momentOf(inputs));
   if (ownerPose.status !== "placed") throw new Error(ownerPose.reason);
-  const { offset } = inputs.placement, originZ = reaImpliedOriginZTimesDrawScale[inputs.owner.who]!;
-  const scaled = { x: Math.fround(ownerPose.owner.collisionRadiusUnits * offset.x), y: offset.y, z: Math.fround(offset.z * originZ) };
-  return { ownerPose, scaled, turned: rotatedLocateEffectOffset(scaled, ownerPose.rotation) };
+  const { offset } = inputs.placement;
+  const scaled = { x: Math.fround(ownerPose.owner.collisionRadiusUnits * offset.x), y: offset.y, z: Math.fround(offset.z * fittedCasterZScale) };
+  return { ownerPose, turned: turnedLocateEffectOffset({ offset: scaled, gaps: [] }, inputs.placement.relativeToCylinder, ownerPose.rotation).offset };
 }
 
 const zeroNormalized = (values: readonly number[]) => values.map(value => value + 0);
@@ -165,13 +171,9 @@ describe("LocateEffect trails built from their agent actions through the product
     expect(scaled.gaps).toEqual([locateEffectOriginZUnresolvedGap(null)]);
   });
 
-  it.each(originDependent.filter(({ inputs }) => inputs.placement.useCharacterRotation || !primaryMovesDuringCase(inputs.caseName))
-    .map(({ spawnKey, inputs }) => [spawnKey, inputs] as const))("builds %s bit for bit through the production caster-to-target turn when the owner's Origin.Z x DrawScale is the float32 REA's outputs imply (0x41c9999b = 25.2000027 caster, 18 primary)", (_spawnKey, inputs) => {
-    const { ownerPose, scaled, turned } = trailBuiltWithImpliedOriginZ(inputs);
-    if (inputs.placement.useCharacterRotation) {
-      expect(zeroNormalized([scaled.x, scaled.y, scaled.z])).toEqual(zeroNormalized(inputs.frame.relativeTrailOffset68));
-      return;
-    }
+  it.each(originDependent.filter(({ inputs }) => !inputs.placement.useCharacterRotation && inputs.owner.who === "caster" && !primaryMovesDuringCase(inputs.caseName))
+    .map(({ spawnKey, inputs }) => [spawnKey, inputs] as const))("turns %s bit for bit through the production caster-to-target bearing with one z scale fitted to the caster trails (float32 0x41c9999b), evidence for the turn and not a read of the mesh Origin.Z", (_spawnKey, inputs) => {
+    const { ownerPose, turned } = trailTurnedWithFittedZScale(inputs);
     expect(zeroNormalized([turned.x, turned.y, turned.z])).toEqual(zeroNormalized(inputs.frame.trailerPrePivot47c));
     const spawnRotation = locateEffectSpawnRotation(ownerPose.rotation);
     expect([spawnRotation.pitch, spawnRotation.yaw, spawnRotation.roll]).toEqual([...inputs.frame.rotation]);

@@ -77,10 +77,13 @@ export function rotatedLocateEffectOffset(local: SourceVector3, rotation: Rotato
   return { x: rotatedAlong("x"), y: rotatedAlong("y"), z: rotatedAlong("z") };
 }
 
+export function turnedLocateEffectOffset(scaled: LocateEffectWorldOffset, relativeToCylinder: boolean, rotation: RotatorUnits): LocateEffectWorldOffset {
+  if (!relativeToCylinder || scaled.offset === zeroOffset) return scaled;
+  return { offset: rotatedLocateEffectOffset(scaled.offset, rotation), gaps: scaled.gaps };
+}
+
 export function locateEffectWorldOffset(input: LocateEffectOffsetInput): LocateEffectWorldOffset {
-  const scaled = locateEffectScaledOffset(input);
-  if (!input.relativeToCylinder || scaled.offset === zeroOffset) return scaled;
-  return { offset: rotatedLocateEffectOffset(scaled.offset, input.rotation), gaps: scaled.gaps };
+  return turnedLocateEffectOffset(locateEffectScaledOffset(input), input.relativeToCylinder, input.rotation);
 }
 
 export function boneOrthoPose(anchor: NativeBoneAnchorView): SkillEffectActorPose | null {
