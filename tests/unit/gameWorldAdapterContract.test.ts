@@ -18,7 +18,7 @@ describe("GameWorldAdapter contract", () => {
 
   it("enumerates the full sandbox command set and the spawn-character and play-clip shapes", () => {
     expectTypeOf<WorldCommand["type"]>().toEqualTypeOf<
-      | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc"
+      | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc" | "set-abnormal-visual-effect"
       | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "cancel-skill-cast" | "set-health" | "attack" | "set-auto-attack" | "spawn-character" | "play-clip"
       | "report-position" | "cannot-move" | "teleport-local" | "set-server-time" | "set-environment-ssq-info" | "set-environment-red-sky"
       | "set-wait-type" | "die" | "revive" | "set-move-type" | "set-private-store-type" | "play-animation"
@@ -91,6 +91,12 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "skill-cast-canceled" }>>()
       .toEqualTypeOf<{ readonly type: "skill-cast-canceled"; readonly casterId: string }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "cancel-skill-cast" }>>().toEqualTypeOf<{ readonly type: "cancel-skill-cast"; readonly casterId?: string }>();
+  });
+
+  it("carries the served abnormal visual effect type as the whole int on the entity and its sandbox command with the entity and the mask", () => {
+    expectTypeOf<WorldEntity["abnormalVisualEffectType"]>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "set-abnormal-visual-effect" }>>()
+      .toEqualTypeOf<{ readonly type: "set-abnormal-visual-effect"; readonly entityId: string; readonly mask: number }>();
   });
 
   it("carries the attack record with attacker, target, flags byte and soulshot only", () => {

@@ -28,6 +28,7 @@ export interface WorldEntity {
   readonly animationSequence?: number;
   readonly npcId?: number;
   readonly characterTemplateIndex?: number;
+  readonly abnormalVisualEffectType?: number;
   readonly requestedClip?: { readonly clipName: string; readonly requestSequence: number };
   readonly equipment?: Readonly<Partial<Record<BodyPartEquipmentSlot, number>>>;
   readonly attackSpeedRate?: number;
@@ -105,6 +106,7 @@ export type WorldCommand =
   | { readonly type: "attack"; readonly attackerId?: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "set-auto-attack"; readonly active: boolean }
   | { readonly type: "set-wait-type"; readonly entityId: string; readonly waitType: PawnWaitType }
+  | { readonly type: "set-abnormal-visual-effect"; readonly entityId: string; readonly mask: number }
   | { readonly type: "die"; readonly entityId: string }
   | { readonly type: "revive"; readonly entityId: string }
   | { readonly type: "set-move-type"; readonly entityId: string; readonly mode: LocomotionMode }

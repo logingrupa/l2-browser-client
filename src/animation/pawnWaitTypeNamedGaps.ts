@@ -34,8 +34,10 @@ export const onStopMoveRw24Source = `${movementFollowupsRw24Answers} RW24-1 q1.j
 const dieAbnormalAppendixAndWyvernUnportedGap: PawnLocomotionNamedGap = { name: "pawn-die-abnormal-appendix-and-wyvern-unported",
   detail: "OnDie 0x10490b50 also calls DeleteAllAbnormalState 0x10313250 (the abnormal state objects +0x165c, AbnormalVisualEffectLifeTime +0x17d8 "
     + "to 0) and DeleteAllAppendixEffect 0x10305af1 (the appendix effects +0x1694, AppendixEffectType +0x17dc to 0), and a rider whose RidePawn +0x718 "
-    + "has CurRideType +0x71c 2 (the wyvern) queues two actions; DisableSpineRotation 0x103141e6 does nothing in this build. No abnormal state, "
-    + `appendix effect or mount is served, so none of them is ported (${sitDeathRw3Answers} q2.json e3d9cae9).` };
+    + "has CurRideType +0x71c 2 (the wyvern) queues two actions; DisableSpineRotation 0x103141e6 does nothing in this build. The entity carries "
+    + "the served abnormalVisualEffectType, but its consumer is pending (pawn-wait-abnormal-states-unported), so no pawn holds the state objects "
+    + "or the lifetime DeleteAllAbnormalState clears; no appendix effect or mount is served. None of the three is ported "
+    + `(${sitDeathRw3Answers} q2.json e3d9cae9).` };
 
 const localPlayerStopMoveExtrasUnportedGap: PawnLocomotionNamedGap = { name: "local-player-stop-move-extras-unported", detail: "The port "
   + "runs StopMove as the move goal clear and, for the local player, one report-position with no cadence report after it. Native 0x48 goes "
