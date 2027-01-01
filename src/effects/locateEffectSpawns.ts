@@ -1,5 +1,5 @@
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
-import type { MovementSourceCylinder } from "../scene/world/movement/movementPresenter";
+import type { MovementSourceCylinder } from "../scene/world/movement/presentedPawn";
 import { locateEffectTrailPose, type LocateEffectTrail } from "./locateEffectTrail";
 import { bearingRotation } from "../shared/math/vectorRotation";
 import type { RotatorUnits } from "../shared/math/rotator";

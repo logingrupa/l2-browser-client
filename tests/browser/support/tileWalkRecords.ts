@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import type { MovementHeldReason, MovementWalkTrace } from "../../../src/scene/world/movement/movementPresenter";
+import type { MovementHeldReason, MovementWalkTrace } from "../../../src/scene/world/movement/presentedPawn";
 import type { NativeTileSpawnAnchor } from "../../../src/scene/world/loadNativeTileChunks";
 import type { CollisionLoadStatus } from "../../../src/runtime/worldMovementWiring";
 import type { LoadCheckStatus } from "./loadCheckRecordFile";

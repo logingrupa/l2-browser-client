@@ -12,7 +12,7 @@ import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponen
 import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
 
-import type { MovementSourceCylinder } from "../../src/scene/world/movement/movementPresenter";
+import type { MovementSourceCylinder } from "../../src/scene/world/movement/presentedPawn";
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 

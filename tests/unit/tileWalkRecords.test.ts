@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { MovementMoveResult } from "../../src/scene/world/movement/movementPresenter";
+import type { MovementMoveResult } from "../../src/scene/world/movement/presentedPawn";
 import {
   createTileWalkOutcome, requestedWalkTileIds, settleViewportWalk, startChunkBspFailure, tileWalkFailureClass, tileWalkRecordFilePath, tileWalkTrace,
   walkEndFailure,
