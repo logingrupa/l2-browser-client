@@ -2,6 +2,7 @@ import { moveMultiplierUnservedGapName } from "../scene/world/movement/core/pawn
 import { npcAnimationFamiliesUnservedGap } from "../assets/native/npcAnimationFamilyGapNames";
 import type { PawnRunStart } from "../scene/world/movement/core/pawnRunStart";
 import { throwAttackEndAnswers } from "./meleeAttackAction";
+import { abnormalVisualEffectTypeServedSource } from "../world/abnormalVisualEffectType";
 
 export interface PawnLocomotionNamedGap {
   readonly name: string;
@@ -69,8 +70,13 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "(q1.json 0bbdaec3); no override is served." },
   { name: "pawn-rider-animations-unported", detail: "A rider (flag +0x714 bit 0) waits on RiderWait, RiderDeathWait when dead, and turns on family "
     + "+0x1070[byte +0x71c] (q1.json 0bbdaec3, q4.json a0868229); no mount is served." },
-  { name: "pawn-wait-abnormal-states-unported", detail: "Abnormal state 0x40 selects AtkWait[w], 0x20000 SwimDeathWaitAnimName[w] (+0x110c) and 0x40000 "
-    + "the NPC field +0x108c or +0x103c (q1.json 0bbdaec3); abnormal states are not served." },
+  { name: "pawn-wait-abnormal-states-unported", detail: "The world entity carries the served abnormalVisualEffectType, the whole mask, and the "
+    + "sandbox sends it with set-abnormal-visual-effect, but its runtime consumer is pending (skill-cast/96-wait-movement-plan.md (b) q4): the "
+    + "state objects +0x165c follow the mask one tick after it, and GetCurWaitAnimName, after the lobby, bDead and ride tests, selects for 0x40 "
+    + "AtkWaitAnimName[w] (+0x88c), for 0x20000 SwimDeathWaitAnimName[w] (+0x110c) and for 0x40000 RiderRunAnimName[1] (+0x108c) on an NPC or "
+    + "PcSocialAnimName[12] (+0x103c) on a PC (q1.json 0bbdaec3). It waits for the store rows of plan 96 (c) q4: SwimDeathWaitAnimName[w] as a "
+    + "weapon family and RiderRunAnimName[1] and PcSocialAnimName[12] as fixed-index keys, for PC and NPC. No pawn reads the field yet, so every "
+    + `mask leaves the wait clip as it is (${abnormalVisualEffectTypeServedSource}).` },
   { name: "pawn-wait-fishing-unported", detail: "While fishing the wait is FishingWait or FishingControl by fishing state (q1.json 0bbdaec3); fishing is "
     + "not served." },
   { name: "pawn-wait-pose-unported", detail: "WaitType 4 (the chair) selects ChairWaitAnimName[w] (+0x94c) (q1.json 0bbdaec3); the OnChairSitPacket "

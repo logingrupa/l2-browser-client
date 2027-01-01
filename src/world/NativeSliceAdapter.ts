@@ -7,6 +7,7 @@ import { commandRejectedEvent, entityWithClampedHealth, entityWithEquippedItem, 
 import { createOrderedWorldEventEmission } from "./orderedWorldEventEmission";
 import { createSpawnedCharacterEntity, createSpawnedNpcEntity, moveTypeChange, spawnAppearanceRejectionReason } from "./sandboxSpawnedEntities";
 import { skillHitTimeReadFailedReason, skillHitTimeSourceAbsent, type SkillHitTimeOfCast } from "./sandboxSkillHitTime";
+import { abnormalVisualEffectTypeChange } from "./abnormalVisualEffectType";
 import { itemStatSpeedUnmodelledGap, speedProfileAbsent, speedUnresolvedReason, type NativeSliceMoveTypes, type NativeSliceSpeedProfile,
   type SourcedNativeSliceSpeedProfile } from "./nativeSliceSpeedProfile";
 import { requireServerGameMinutes } from "./serverGameMinutes";
@@ -147,6 +148,12 @@ export class NativeSliceAdapter implements GameWorldAdapter {
           this.emit({ type: "despawn", entityId: command.entityId });
         }
         break;
+      case "set-abnormal-visual-effect": {
+        const { event, changedEntity } = abnormalVisualEffectTypeChange(this.entities, command);
+        if (changedEntity) this.entities.set(changedEntity.id, changedEntity);
+        this.emit(event);
+        break;
+      }
       case "spawn-npc":
         if (player) this.spawnNpc(player, command);
         break;
