@@ -8,7 +8,7 @@ const namedClipKind = 0;
 const socialAnimNameOneKind = 1;
 const noneClipName = "";
 
-export type PawnPlayAnimationOutcome = "played" | "none-name" | "clip-absent" | "social-anim-name-one-unserved" | "kind-ignored";
+export type PawnPlayAnimationOutcome = "played" | "none-name" | "clip-absent" | "model-unloaded" | "social-anim-name-one-unserved" | "kind-ignored";
 
 export interface PawnPlayAnimationEventRead {
   readonly kind: number;
@@ -25,6 +25,7 @@ export interface PawnPlayAnimationEventInspection {
 
 export interface PawnPlayAnimationEvent {
   playAnimation(kind: number, clip: string): void;
+  setModelLoaded(loaded: boolean): void;
   takePendingPlays(isLoadedClip: (clip: string) => boolean): readonly PawnPlayOnceRequest[];
   inspection(): PawnPlayAnimationEventInspection;
 }
@@ -36,7 +37,11 @@ export interface PawnPlayAnimationEventOptions {
 
 export function createPawnPlayAnimationEvent(options: PawnPlayAnimationEventOptions): PawnPlayAnimationEvent {
   let pendingEvents: PawnPlayAnimationEventRead[] = [], lastEvent: PawnPlayAnimationEventRead | null = null, lastPlayedClip: string | null = null;
-  let clipAbsentGap: PawnLocomotionNamedGap | null = null;
+  let clipAbsentGap: PawnLocomotionNamedGap | null = null, modelLoaded = false;
+  const failOnUnloadedModel = (unplayed: PawnPlayAnimationEventRead) => {
+    options.settlePlayAnimGate({ kind: "failed" });
+    lastEvent = { kind: unplayed.kind, clip: unplayed.clip, outcome: "model-unloaded" };
+  };
   const settleNamedClip = (pending: PawnPlayAnimationEventRead, isLoadedClip: (clip: string) => boolean): PawnPlayAnimationOutcome => {
     if (!isLoadedClip(pending.clip)) {
       options.settlePlayAnimGate({ kind: "failed" });
@@ -56,6 +61,7 @@ export function createPawnPlayAnimationEvent(options: PawnPlayAnimationEventOpti
   return {
     playAnimation(kind, clip) {
       if (kind === namedClipKind && clip !== noneClipName) {
+        if (!modelLoaded) { failOnUnloadedModel({ kind, clip, outcome: "pending" }); return; }
         lastEvent = { kind, clip, outcome: "pending" };
         pendingEvents.push(lastEvent);
         return;
@@ -63,6 +69,13 @@ export function createPawnPlayAnimationEvent(options: PawnPlayAnimationEventOpti
       const outcome: PawnPlayAnimationOutcome = kind === namedClipKind ? "none-name"
         : kind === socialAnimNameOneKind ? "social-anim-name-one-unserved" : "kind-ignored";
       lastEvent = { kind, clip, outcome };
+    },
+    setModelLoaded(loaded) {
+      modelLoaded = loaded;
+      if (loaded) return;
+      const unplayed = pendingEvents;
+      pendingEvents = [];
+      for (const pending of unplayed) failOnUnloadedModel(pending);
     },
     takePendingPlays(isLoadedClip) {
       const events = pendingEvents;

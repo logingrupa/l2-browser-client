@@ -47,6 +47,8 @@ export const meleeAttackActionSource = "The action is pawn +0x62c, the attack st
   + "(rea-in/20261204-attack-anim-q2b q1.json 8e038fc7), so the port reads the weapon type again in that update rather than keeping the attack "
   + "event's read. When another clip takes channel 0 between the event and that update (a targeted "
   + "skill cast, whose NActionStop 0x1049c848 sets attack state 0 in SS-2 q1, a preview or death), the port stops the action there without a draw. "
+  + "An ExPlayAnimation clip does not stop it: OnPlayAnimation 0x1048db00 plays with no NActionStop and the action stayed unchanged live "
+  + "(rea-deliveries/20261231-wait-movement-rw16 RW16-4 q4.json de0d3bf2, events.json a5741abb), so state 1 still draws over that clip. "
   + "SwordAttackProcess state 3 sets state 5 when channel 0 no longer plays CurAtkAnimName, and state 5 calls NActionStop at 0x10631c44 on the "
   + "same test, so a sword attack clears action and target together (rea-deliveries/20261231-clip-end-tick-rw18, manifest 8af7a434, q1.json "
   + "ba3ab26d). A clip without AttackShot notifies (+0x640 0 or -1) never leaves state 3, so it sets state 5 in its clip-end tick, after the wait "

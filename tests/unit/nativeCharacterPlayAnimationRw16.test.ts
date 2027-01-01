@@ -52,13 +52,14 @@ describe("ExPlayAnimation on a native character (RW16-4 q4.json de0d3bf2, RW-18 
   beforeEach(() => { engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene); });
   afterEach(() => { visual.dispose(); scene.dispose(); engine.dispose(); });
 
-  async function standingPawn() {
+  async function standingPawn(whileModelLoads: () => void = () => undefined) {
     locomotion = createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage),
       weaponType: () => ({ status: "resolved", weaponType: 0 }), runStart: () => npcRunsFromFirstTick });
     const meleeAttack = bareHandedMeleeAttack(memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage), undefined, () => locomotion.currentWaitAnimation());
     const fixture = await nativeVisualFixture({ additionalClipNames: servedClips });
     visual = nativeCharacterFactory(new Map([["fixture", { asset: fixture, localPlayerAnimationOwners: localPlayerAnimationOwnersOf(locomotion, meleeAttack) }]]),
       itemlessEquippedItemSource, unlistedActorMaterialPrograms)(scene, localPlayer);
+    whileModelLoads();
     await visual.ready;
     visual.animation.update(0); visual.animation.update(.3);
     expect(visual.animation.playback?.activeClip).toBe("Wait_Hand_MFighter");
@@ -74,6 +75,13 @@ describe("ExPlayAnimation on a native character (RW16-4 q4.json de0d3bf2, RW-18 
     expect(visual.sourceClock()).toMatchObject({ clip: nodClip, mode: "once", elapsedSeconds: advanced.position * nativeVisualClipTiming.durationSeconds });
     expect(advanced.position).toBeGreaterThan(0);
     expect(locomotion.inspection().waitPose.updateMovementAnimType).toBe(2);
+  });
+
+  it("drops a play that reaches the local player before its model loads, so the loaded model keeps its wait and a clear gate", async () => {
+    await standingPawn(() => locomotion.playAnimation(0, nodClip));
+    visual.animation.update(.1);
+    expect([visual.animation.playback?.activeClip, locomotion.inspection().waitPose.updateMovementAnimType]).toEqual(["Wait_Hand_MFighter", 0]);
+    expect(locomotion.inspection().playAnimation.lastEvent?.outcome).toBe("model-unloaded");
   });
 
   for (const [caseName, moves] of [["type 2 nod, standing", false], ["type 2 nod, then a move", true]] as const) {

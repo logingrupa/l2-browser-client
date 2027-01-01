@@ -49,7 +49,7 @@ const weaponAttachIdModeOfEntityKind: Readonly<Partial<Record<WorldEntity["kind"
 export type PawnMeleeAttack = Pick<MeleeAttackAnimation, "runOnAttack" | "action" | "tickNativeActionProcess" | "runMagicCancel" | "noteChannelZeroClipStarted">;
 
 export type PawnLocomotionTicks = Pick<PawnLocomotionAnimation, "checkSameAnim" | "tickStationary" | "tickMoving" | "tickKeepingActionClip" | "tickFalling"
-  | "playMagicCancelWait" | "takePendingPlayAnimations"
+  | "playMagicCancelWait" | "takePendingPlayAnimations" | "setModelLoaded"
   | "noteNonLocomotionClipTookChannelZero" | "setLinkedSkeletalMesh" | "isDead" | "takePendingStopMove">;
 
 export interface PawnAnimationOwners {
@@ -125,6 +125,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       if (!readySettled) { readySettled = true; rejectReady(new DOMException("Native character loading was cancelled.", "AbortError")); }
       unregisterPreview?.(); unregisterPreview = undefined;
       unsubscribeSetPawnResource?.(); unsubscribeSetPawnResource = undefined; equipmentApply = undefined;
+      locomotionOfModel?.setModelLoaded(false);
       animation.dispose(); unpublishedDriverOwningCleanup?.dispose();
       bodyPartItems.dispose();
       for (const anchor of anchors) anchor.handle.dispose();
@@ -178,6 +179,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
       candidateDriver.selectActionPreviewWithoutRestartingClip(current.actionPreview);
       candidateDriver.setState(current.animation);
       driver = candidateDriver; animation.replaceDriver(driver); unpublishedDriverOwningCleanup = undefined;
+      pawnMovement.locomotion.setModelLoaded(true);
       if (clipPreview) {
         const previewDriver = candidateDriver;
         unregisterPreview = clipPreview.register(initial.id, {

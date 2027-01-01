@@ -38,9 +38,15 @@ function tickRowsOf(text: string, columnsOfHeader: (header: unknown) => readonly
 
 const rw16Ticks = (caseName: string) => tickRowsOf(pinnedWaitMovementRw16FixtureText("ticks.jsonl"), header => header as string[], [caseName]);
 
-function locomotionWithWeaponType(weaponType: number): PawnLocomotionAnimation {
+function locomotionBeforeModelLoad(weaponType: number): PawnLocomotionAnimation {
   return createPawnLocomotionAnimation({ animationRates: undefined, families: memoizedAnimationFamilyClipsOrFailure(servedFamiliesPackage),
     weaponType: () => ({ status: "resolved", weaponType }), runStart: () => npcRunsFromFirstTick });
+}
+
+function locomotionWithWeaponType(weaponType: number): PawnLocomotionAnimation {
+  const locomotion = locomotionBeforeModelLoad(weaponType);
+  locomotion.setModelLoaded(true);
+  return locomotion;
 }
 
 function channelOf(clip: string, completed = false, isLoadedClip: (clip: string) => boolean = everyClipLoaded): PawnChannelZero {
@@ -120,6 +126,27 @@ describe("ExPlayAnimation on a standing pawn, replaying rea-deliveries/20261231-
     locomotion.playAnimation(0, "Social_bow_MFighter");
     expect(locomotion.takePendingPlayAnimations(channelOf("Wait_1HS_MFighter", false, onlyBowLoaded))).toHaveLength(1);
     expect(locomotion.inspection().namedGaps.map(gap => gap.name)).not.toContain(absentGapName);
+  });
+
+  it("fails a kind 0 play on a pawn whose model has not loaded and clears the gate, as APawn::PlayAnim does when +0x104 is 0 (0x106a7d6b to 0x106a7d7b), so nothing plays once the model loads", () => {
+    const locomotion = locomotionBeforeModelLoad(servedMFighterWeaponTypes.WT_1HS);
+    locomotion.playAnimation(0, "Social_bow_MFighter");
+    locomotion.playAnimation(0, "Social_nod_MFighter");
+    expect([gateOf(locomotion), locomotion.inspection().playAnimation.lastEvent]).toEqual([0, { kind: 0, clip: "Social_nod_MFighter", outcome: "model-unloaded" }]);
+    locomotion.setModelLoaded(true);
+    expect(locomotion.takePendingPlayAnimations(channelOf("Wait_1HS_MFighter"))).toEqual([]);
+    expect(gateOf(locomotion)).toBe(0);
+  });
+
+  it("drops the plays still queued when the model unloads and clears the gate, so a reloaded model starts with none", () => {
+    const locomotion = locomotionWithWeaponType(servedMFighterWeaponTypes.WT_1HS);
+    locomotion.playAnimation(0, "Social_bow_MFighter");
+    locomotion.takePendingPlayAnimations(channelOf("Wait_1HS_MFighter"));
+    locomotion.playAnimation(0, "Social_nod_MFighter");
+    locomotion.setModelLoaded(false);
+    expect([gateOf(locomotion), locomotion.inspection().playAnimation.lastEvent?.outcome]).toEqual([0, "model-unloaded"]);
+    locomotion.setModelLoaded(true);
+    expect(locomotion.takePendingPlayAnimations(channelOf("Social_bow_MFighter"))).toEqual([]);
   });
 
   it("plays every named clip of one frame in packet order and leaves the last one on the gate", () => {

@@ -8,6 +8,7 @@ import { sourcePacedClipPlay, type ActorClipListing, type ActorClipPacing, type 
 import { attackShotCountOfClip } from "./nativeClipNotifies";
 import { clipPacingOfAttackPlayAnim } from "../../animation/meleeAttackPlayRate";
 import type { PawnChannelRequest, PawnChannelZero } from "../../animation/pawnLocomotionAnimation";
+import type { PawnPlayOnceRequest } from "../../animation/pawnWaitTypeAnimation";
 import type { PawnMovementAnimationBranch } from "../../scene/world/movement/core/pawnMovementAnimationBranch";
 import type { PawnMovementInputs } from "./NativeCharacterVisual";
 
@@ -87,7 +88,11 @@ export class NativeActorDriver implements CharacterAnimationDriver {
     const requests = this.pawnMovement.locomotion.takePendingPlayAnimations(this.channelZero());
     if (requests.length === 0) return;
     const displayed = isPawnMovementState(this.showing) ? this.showing : this.movementStateOfRequestedState();
-    for (const request of requests) this.applyPawnChannelRequest(request, displayed);
+    for (const request of requests) this.playAnimationKeepingNativeAction(displayed, request);
+  }
+  private playAnimationKeepingNativeAction(displayed: PawnMovementState, request: PawnPlayOnceRequest): void {
+    this.keepShowingCurrentSequence(displayed);
+    if (this.playClipKeepingNativeAction(request.clip, "once", request.pacing)) this.startCuesOnCurrentClip();
   }
   private tickFallingPawn(deltaSeconds: number): void {
     const request = this.pawnMovement.locomotion.tickFalling({ deltaSeconds, yawRadians: this.pawnMovement.yawRadians(), channel: this.channelZero() });
@@ -130,11 +135,14 @@ export class NativeActorDriver implements CharacterAnimationDriver {
     if (this.startChannelZeroClip(clip, mode, pacing)) this.startCuesOnCurrentClip();
   }
   private startChannelZeroClip(clip: string, mode: "loop" | "once", pacing: ActorClipPacing): boolean {
+    const started = this.playClipKeepingNativeAction(clip, mode, pacing);
+    if (started) this.channelZeroClipStarts += 1;
+    return started;
+  }
+  private playClipKeepingNativeAction(clip: string, mode: "loop" | "once", pacing: ActorClipPacing): boolean {
     const started = this.actor.play(clip, mode, pacing);
-    if (!started) return false;
-    this.channelZeroClipStarts += 1;
-    this.pawnMovement.meleeAttack.noteChannelZeroClipStarted(clip);
-    return true;
+    if (started) this.pawnMovement.meleeAttack.noteChannelZeroClipStarted(clip);
+    return started;
   }
   private startCuesOnCurrentClip(): void { for (const cues of this.cuePlayers) cues.start(this.actor.clock()); }
   get previewing(): string | null { return this.previewClip; }

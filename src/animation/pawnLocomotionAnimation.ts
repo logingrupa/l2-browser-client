@@ -119,7 +119,7 @@ export interface PawnLocomotionAnimationInspection {
 }
 
 export interface PawnLocomotionAnimation extends Pick<PawnWaitTypeAnimation, "acceptsWaitTypeChange" | "changeWaitType" | "revive" | "acceptMove" | "isDead" | "currentWaitPose"
-  | "restoreWaitPose" | "takePendingStopMove">, Pick<PawnPlayAnimationEvent, "playAnimation"> {
+  | "restoreWaitPose" | "takePendingStopMove">, Pick<PawnPlayAnimationEvent, "playAnimation" | "setModelLoaded"> {
   takePendingPlayAnimations(channel: PawnChannelZero): readonly PawnPlayOnceRequest[];
   checkSameAnim(channel: PawnSameAnimChannel | null, nativeAction: PawnNativeActionState): PawnSameAnimOutcome;
   tickStationary(tick: PawnMovementTick): PawnChannelRequest;
@@ -310,6 +310,7 @@ export function createPawnLocomotionAnimation(options: PawnLocomotionAnimationOp
   };
   return {
     playAnimation: (kind, clip) => playAnimationEvent.playAnimation(kind, clip),
+    setModelLoaded: loaded => playAnimationEvent.setModelLoaded(loaded),
     takePendingPlayAnimations: channel => playAnimationEvent.takePendingPlays(channel.isLoadedClip),
     checkSameAnim(channel, nativeAction) {
       const holds = channel !== null && (privateStoreActionOf(nativeAction) !== null
