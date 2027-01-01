@@ -1,7 +1,7 @@
 import type { ActorClip, ActorClipPlayRequest } from "../../../src/animation/actorClipPlayback";
 import type { NativeActorClock } from "../../../src/assets/native/nativeActorChannelZero";
 import { nativeClipNotifiesOfClip } from "../../../src/assets/native/actorClipEvents";
-import { nativeClipStartOf, nativeLastPosition } from "../../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartOf, nativeLastPosition } from "../../../src/assets/package/nativeClipStart";
 import { runUpdateAnimationRounds, type UpdateAnimationChannel } from "../../../src/assets/package/nativeUpdateAnimationRounds";
 import { firedNotifyOf, nativeActorClockOf, nativeClipClockStepper, type NativeClipClockStepper } from "./nativeActorClockFixture";
 

@@ -9,7 +9,7 @@ import {
   castWaitsOnUnservedFlyingTime, expectUnservedFlyingTimeGapOfFirstCast, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout,
   servedGreaterMusverenEntityId, servedHitOffsetAgentOfSkill, withContext,
 } from "./support/sandboxCastPicker";
-import { expectedIceBoltTimingAtServedCastSpeed } from "./support/servedIceBoltCastTiming";
+import { castTickEndOfTheFirstAttackShotAfterTheLaterSliceStart, expectedIceBoltTimingAtServedCastSpeed, servedLocalPlayerClip } from "./support/servedIceBoltCastTiming";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectServedOriginZRoundedGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
@@ -17,9 +17,8 @@ const castingActorObject = "lineageeffect.el_ice_bolt_ca";
 const shotActorObject = "lineageeffect.el_ice_bolt_ta";
 const verifiedCastingLifeShotTimeOffsetSeconds = 0.2;
 const f32Digits = 6;
-const f32RoundingSeconds = 0.5 * 10 ** -f32Digits;
 const castingMomentSeconds = 1.5;
-const shotMomentSeconds = 3;
+const shotFrameCastSecondsAfterShot = frameSecondsCap;
 const unresolvedIceTextureReason = "effect-primitive-texture-unresolved:unproved-or-different-image-route";
 const servedFighterClassMesh = "Fighter.MFighter_m000_f";
 const castingActorGaps = [locateEffectCastingEffectScaleUnresolvedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectServedOriginZRoundedGap];
@@ -66,7 +65,7 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`resolves 1184:1, draws el_ice_bolt_ca on the caster before the shot and el_ice_bolt_ta on the Greater Musveren after it, with slice 0 started at the first tick end and each later slice in the tick that starts past its due and after the earlier slice start (${magicProcessDueTestSource}, RW-7 q10), and lists the named gaps, or names the agent FlyingTime the store does not serve, at ${label}`,
+    test(`resolves 1184:1, draws el_ice_bolt_ca on the caster before the shot and el_ice_bolt_ta on the Greater Musveren after it, with slice 0 started at the first tick end and each later slice in the tick that starts past its due and after the earlier slice start (${magicProcessDueTestSource}, RW-7 q10), fires the shot in the tick whose UpdateAnimation rounds first cross the AttackShot from the one-shot start position 0.001 (RW-19, RW-20 q1), and lists the named gaps, or names the agent FlyingTime the store does not serve, at ${label}`,
       async ({ browser }) => {
         test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
         await withContext(browser, contextOptions, async page => {
@@ -81,22 +80,23 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           }
           const [castingFrame, shotFrame] = await castAndCaptureHeldFrames(page, iceBoltAt(greaterMusverenEntityId), [
             { kind: "cast-seconds", castSeconds: castingMomentSeconds, drawnActorObject: castingActorObject },
-            { kind: "cast-seconds", castSeconds: shotMomentSeconds, drawnActorObject: shotActorObject },
+            { kind: "cast-seconds-after-shot", castSecondsAfterShot: shotFrameCastSecondsAfterShot, drawnActorObject: shotActorObject },
           ]);
           writeFileSync(resolve(evidenceDirectory, `sandbox-cast-1184-1-casting-${viewportName}.png`), pngBytesOf(castingFrame!));
           writeFileSync(resolve(evidenceDirectory, `sandbox-cast-1184-1-shot-${viewportName}.png`), pngBytesOf(shotFrame!));
           expect(castingFrame!.shotTransitionCastSeconds).toBeNull();
           expect(drawnActorFrame(castingFrame!, castingActorObject)?.pixelsDrawnByActor).toBeGreaterThan(0);
           expect(drawnActorFrame(castingFrame!, shotActorObject)).toBeNull();
-          const { shotTimeSeconds: expectedShotTimeSeconds, aniDuesSeconds } = await expectedIceBoltTimingAtServedCastSpeed(page, servedAgent);
+          const { shotTimeSeconds: expectedShotTimeSeconds, aniDuesSeconds, playRate } = await expectedIceBoltTimingAtServedCastSpeed(page, servedAgent);
           expectSliceZeroAtTheFirstTickEndAndEachLaterSliceInTheTickThatStartsPastItsDueAndTheEarlierSliceStart(shotFrame!.sliceStarts, aniDuesSeconds);
-          const shotPastNotifyCastSeconds = shotFrame!.shotPastNotifyCastSeconds!;
-          const shotNotifyCastSeconds = shotFrame!.shotTransitionCastSeconds! - shotPastNotifyCastSeconds;
-          expect(shotPastNotifyCastSeconds).toBeGreaterThanOrEqual(0);
-          expect(shotPastNotifyCastSeconds).toBeLessThanOrEqual(frameSecondsCap);
-          const shotSliceStart = shotFrame!.sliceStarts.filter(start => start.atSeconds <= shotFrame!.shotTransitionCastSeconds!).at(-1)!;
-          const shotNotifyPastShotSliceStartSeconds = expectedShotTimeSeconds - aniDuesSeconds[shotSliceStart.slice - 1]!;
-          expect(Math.abs(shotNotifyCastSeconds - (shotSliceStart.atSeconds + shotNotifyPastShotSliceStartSeconds))).toBeLessThanOrEqual(f32RoundingSeconds);
+          const shotTransitionCastSeconds = shotFrame!.shotTransitionCastSeconds!;
+          expect(shotFrame!.shotPastNotifyCastSeconds).toBeCloseTo(0, f32Digits);
+          const shotSliceStart = shotFrame!.sliceStarts.filter(start => start.atSeconds <= shotTransitionCastSeconds).at(-1)!;
+          expect(shotSliceStart.slice).toBeGreaterThan(0);
+          expect(shotFrame!.castTickEndSeconds).toContain(shotSliceStart.atSeconds);
+          const shotSliceClip = await servedLocalPlayerClip(page, shotSliceStart.clip);
+          expect(castTickEndOfTheFirstAttackShotAfterTheLaterSliceStart(shotSliceClip, playRate, shotSliceStart.atSeconds, shotFrame!.castTickEndSeconds))
+            .toBe(shotTransitionCastSeconds);
           expect(drawnActorFrame(shotFrame!, shotActorObject)?.pixelsDrawnByActor).toBeGreaterThan(0);
           const castNote = page.getByTestId("sandbox-skill-cast-note");
           await expect(castNote).toHaveText(/^skill:1184:1 converted, local-player at /, { timeout: sandboxCastNoteTimeout });

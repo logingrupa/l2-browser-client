@@ -17,7 +17,7 @@ import { frameInZone } from "../support/fogWorkedCaseFixture";
 import { tileLightingModel } from "../support/tileLightingFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
-import { nativeClipStartSource } from "../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartSource } from "../../src/assets/package/nativeClipStart";
 import { attack, nativeBoneX, nativeFixture, nativeFixtureAttackBoneXAtSeconds, nativeFixtureOneShotEndSeconds, nativeFixtureTweenZeroOneShotSecondsAfterOneUpdate,
   nativeFixtureTweenZeroOneShotStartSeconds, sceneResourceCounts, upper } from "../fixtures/nativeActorModelFixture";
 import { gatedModelLoad, openModelLoadGates, resetModelLoadGate } from "../fixtures/nativeModelLoadGate";

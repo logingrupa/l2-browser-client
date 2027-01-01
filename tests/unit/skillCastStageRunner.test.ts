@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { NativeActorClock } from "../../src/assets/native/nativeActorChannelZero";
 import { nativeClipNotifiesOfClip, parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import type { ActorClip } from "../../src/animation/actorClipPlayback";
-import { nativeChannelRate, nativeLastPosition } from "../../src/assets/package/nativeClipPlayback";
+import { nativeChannelRate, nativeLastPosition } from "../../src/assets/package/nativeClipStart";
 import { runUpdateAnimationRounds, type UpdateAnimationChannel, type UpdateAnimationOutcome } from "../../src/assets/package/nativeUpdateAnimationRounds";
 import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { startSkillCastStages, type SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";

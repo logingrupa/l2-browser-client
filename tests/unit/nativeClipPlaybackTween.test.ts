@@ -4,7 +4,8 @@ import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { createNativeClipPlayback, nativeClipStartOf, nativeClipStartSource, tweenZeroStartPosition } from "../../src/assets/package/nativeClipPlayback";
+import { createNativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
+import { nativeClipStartOf, nativeClipStartSource, tweenZeroStartPosition } from "../../src/assets/package/nativeClipStart";
 
 const drawBlendSource = "rea-deliveries/20261230-cast-timing-rw7 draw-blend.jsonl sha256 99f2a514e20d2122dd0195144827903d7621747b5dc4d46b9df06d9f9a32b19d";
 const typeOneSliceTweenSeconds = 0.20000000298023224;

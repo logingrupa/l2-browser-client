@@ -5,7 +5,8 @@ import { AnimationKeyInterpolation } from "@babylonjs/core/Animations/animationK
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { createNativeClipPlayback, tweenZeroStartPosition, type NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import { createNativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
+import { tweenZeroStartPosition, type NativeClipTiming } from "../../src/assets/package/nativeClipStart";
 import { otherNotifiesAt } from "./support/nativeClipNotifyFixture";
 
 function withGroup(name: string, body: (group: AnimationGroup) => void): void {

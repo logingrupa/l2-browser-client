@@ -1,10 +1,11 @@
 import type { Page } from "@playwright/test";
-import { listActorClips, type ActorClipListing } from "../../../src/animation/actorClipPlayback";
+import { listActorClips, type ActorClip, type ActorClipListing } from "../../../src/animation/actorClipPlayback";
 import type { SkillCastHitOffsetAgent } from "../../../src/animation/skillCastHitOffset";
 import { bindSkillAnimationSliceToListedClip, scheduleSkillCast } from "../../../src/animation/skillCastSchedule";
-import { parseActorClipEvents } from "../../../src/assets/native/actorClipEvents";
+import { nativeClipNotifiesOfClip, parseActorClipEvents } from "../../../src/assets/native/actorClipEvents";
 import { localPlayerLastSliceOverrideFlagClear, overrideLastSkillAnimationSlice } from "../../../src/assets/native/skillAnimationSelection";
 import { validatePackageModel } from "../../../src/assets/package/readAssetPackage";
+import { castClipClockStepperOf } from "../../unit/support/castClipClock";
 import { readServedLocalPlayerPackage } from "./servedLocalPlayerPackage";
 
 export const servedSkillgrpIceBoltMagicType = 1;
@@ -13,6 +14,7 @@ export const rw7Q1PlayerCastSpeedRateOfRw8Q3IceBoltCapture = 1;
 export interface IceBoltCastTiming {
   readonly castSpeedRate: number;
   readonly magicSpeed: number;
+  readonly playRate: number;
   readonly tweenSeconds: number;
   readonly aniDuesSeconds: readonly number[];
   readonly shotTimeSeconds: number;
@@ -21,6 +23,7 @@ export interface IceBoltCastTiming {
 const rw8Q3IceBoltTimingAtCaptureCastSpeed: IceBoltCastTiming = {
   castSpeedRate: rw7Q1PlayerCastSpeedRateOfRw8Q3IceBoltCapture,
   magicSpeed: 1,
+  playRate: 1,
   tweenSeconds: Math.fround(0.2),
   aniDuesSeconds: [1.92994344, 2.34660983, 3.87994313],
   shotTimeSeconds: 2.84660983,
@@ -60,6 +63,26 @@ export async function expectedIceBoltTimingAtServedCastSpeed(page: Page, servedA
   const read = scheduleSkillCast({ slices, flexibleSlice: selection.flexibleSlice }, { hitTimeSeconds: hitTimeMilliseconds / 1000,
     magicType: servedSkillgrpIceBoltMagicType, castSpeedRate, hitOffsetAgent: servedAgent });
   if (read.status !== "scheduled") throw new Error(`The served Ice Bolt inputs do not schedule: ${read.reason}`);
-  const { magicSpeed, tweenSeconds, aniDuesSeconds, shotTimeSeconds } = read.schedule;
-  return { castSpeedRate, magicSpeed, tweenSeconds, aniDuesSeconds, shotTimeSeconds };
+  const { magicSpeed, playRate, tweenSeconds, aniDuesSeconds, shotTimeSeconds } = read.schedule;
+  return { castSpeedRate, magicSpeed, playRate, tweenSeconds, aniDuesSeconds, shotTimeSeconds };
+}
+
+export async function servedLocalPlayerClip(page: Page, clipName: string): Promise<ActorClip> {
+  const clip = (await servedLocalPlayerClipListing(page)).clips.find(listed => listed.name === clipName);
+  if (clip === undefined) throw new Error(`The served local player model has no clip ${clipName}.`);
+  return clip;
+}
+
+export function castTickEndOfTheFirstAttackShotAfterTheLaterSliceStart(shotSliceClip: ActorClip, playRate: number, sliceStartSeconds: number,
+  castTickEndSeconds: readonly number[]): number | null {
+  const attackShotOrdinals = new Set(nativeClipNotifiesOfClip(shotSliceClip.events, shotSliceClip.name)
+    .flatMap(notify => notify.hitListRole === "attack-shot" ? [notify.eventOrdinal] : []));
+  const clipClock = castClipClockStepperOf(shotSliceClip, "once", 0);
+  let previousTickEndSeconds = sliceStartSeconds;
+  for (const tickEndSeconds of castTickEndSeconds.filter(seconds => seconds > sliceStartSeconds)) {
+    const clock = clipClock.advance(tickEndSeconds - previousTickEndSeconds, playRate);
+    previousTickEndSeconds = tickEndSeconds;
+    if (clock.firedNotifies.some(fired => attackShotOrdinals.has(fired.eventOrdinal))) return tickEndSeconds;
+  }
+  return null;
 }

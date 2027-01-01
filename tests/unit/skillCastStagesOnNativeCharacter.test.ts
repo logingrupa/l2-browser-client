@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { wireSkillCastAnimation, type SkillCastAnimationWiring } from "../../src/animation/skillCastAnimationWiring";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
-import type { NativeClipTiming } from "../../src/assets/package/nativeClipPlayback";
+import type { NativeClipTiming } from "../../src/assets/package/nativeClipStart";
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";

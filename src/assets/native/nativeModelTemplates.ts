@@ -9,7 +9,8 @@ import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLo
 import "@babylonjs/loaders/glTF";
 import "../package/nativeSkinWeights";
 import { validatePackageModel, type AssetPackage, type PackageModelInfo } from "../package/readAssetPackage";
-import { validateNativeClipTiming, type NativeClipTiming } from "../package/nativeClipPlayback";
+import { validateNativeClipTiming } from "../package/nativeClipPlayback";
+import type { NativeClipTiming } from "../package/nativeClipStart";
 
 export interface NativeModelTemplate {
   readonly container: AssetContainer;

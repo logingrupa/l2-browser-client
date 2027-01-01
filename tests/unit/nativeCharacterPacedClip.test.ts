@@ -7,7 +7,7 @@ import { memoizedAnimationFamilyClipsOrFailure } from "../../src/assets/native/n
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
-import { tweenZeroStartPosition } from "../../src/assets/package/nativeClipPlayback";
+import { tweenZeroStartPosition } from "../../src/assets/package/nativeClipStart";
 import {
   nativeVisualClips, nativeVisualClipTiming, nativeVisualFixture, nativeVisualFixtureFramesPerSecond, nativeVisualOneShotEndSeconds,
   nativeVisualWaitFrameOnAnimEndLeftover,
