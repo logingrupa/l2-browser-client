@@ -103,6 +103,17 @@ describe("LocateEffect spawn rotation and attach", () => {
     expect(spawnSkillDispatchEffectActor(spawnOf(placementOf(), moment)).inspection().trailOwnerLost).toBeNull();
   });
 
+  it("writes every followed trail pose into one pose object per trail instead of allocating a pose each frame", () => {
+    const pawns = new Map<string, LocateEffectPawn>([[reaCaster.entityId, reaCaster], [reaTarget.entityId, reaTarget]]);
+    const trail = spawnOf(placementOf({ attachMethod: "trail", offset: { x: 1, y: 0, z: 0 } }), momentOf({ pawnNow: entityId => pawns.get(entityId) ?? null }));
+    const first = trail.trailPose!()!;
+    const firstPosition = first.position.asArray();
+    pawns.set(reaCaster.entityId, { ...reaCaster, location: { x: 150, y: 260, z: 300 } });
+    const second = trail.trailPose!()!;
+    expect(second).toBe(first);
+    expect(second.position.asArray()).not.toEqual(firstPosition);
+  });
+
   it("lists no projectile branch gap for a spawn whose notify actor is the casting pawn", () => {
     const stages = [placementOf(), placementOf({ stage: "shot", sourceStage: "ShotActions", side: "target" }), placementOf({ useCharacterRotation: true })];
     expect(stages.flatMap(placement => spawnOf(placement, momentOf()).gaps)).not.toContain(locateEffectProjectileBranchUnportedGap);

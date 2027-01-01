@@ -1,10 +1,11 @@
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
-import type { MovementSourceCylinder } from "../runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../scene/world/movement/movementPresenter";
 import { locateEffectTrailPose, type LocateEffectTrail } from "./locateEffectTrail";
 import { bearingRotation } from "../environment/model/lightmapRebuild/rotatorVector";
 import type { RotatorUnits } from "../shared/math/rotator";
 import type { SkillDispatchEffectActorSpawn } from "./skillDispatchEffectActor";
-import { locateEffectScaledOffset, locateEffectSpawnRotation, locateEffectWorldOffset, sourcePlacementPose, type LocateEffectWorldOffset } from "./skillEffectActorPoses";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { locateEffectScaledOffset, locateEffectSpawnRotation, locateEffectWorldOffset, sourcePlacementPose, writeSourcePlacementPose, type SkillEffectActorPose } from "./skillEffectActorPoses";
 import type { LocateEffectAttachMethod, LocateEffectPlacement } from "./skillEffectPlacements";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailSelfRotationUnreadGap, skillEffectShotAssociatedTargetsUnportedGap, skillEffectWorldStoredParticlesFollowActorRootGap } from "./locateEffectGapNames";
 
@@ -69,38 +70,50 @@ function pawnRotationRead(pawn: LocateEffectPawn): LocateEffectRotationRead {
 }
 
 function locateEffectRotationRead(placement: LocateEffectPlacement, owner: LocateEffectPawn, caster: LocateEffectPawn,
-  moment: LocateEffectStageMoment): LocateEffectRotationRead | null {
+  moment: Pick<LocateEffectStageMoment, "targetId" | "target">): LocateEffectRotationRead | null {
   if (placement.useCharacterRotation) return pawnRotationRead(owner);
   if (moment.targetId === null || moment.targetId === caster.entityId) return pawnRotationRead(caster);
   if (moment.target === null) return null;
   return { rotation: bearingRotation(caster.location, moment.target.location), gaps: [] };
 }
 
-function locateEffectTrailOf(placement: LocateEffectPlacement, owner: LocateEffectPawn, rotation: RotatorUnits, worldOffset: LocateEffectWorldOffset,
-  scaledOffset: LocateEffectWorldOffset): LocateEffectTrail | null {
-  if (placement.attachMethod !== "trail") return null;
-  return placement.useCharacterRotation ? { kind: "relative", ownerId: owner.entityId, scaledOffset: scaledOffset.offset }
-    : { kind: "pre-pivot", ownerId: owner.entityId, turnedOffset: worldOffset.offset, rotation };
-}
+export type LocateEffectOwnerPoseRead =
+  | { readonly status: "placed"; readonly owner: LocateEffectPawn; readonly rotation: RotatorUnits; readonly gaps: readonly string[] }
+  | { readonly status: "unplaced"; readonly reason: string };
 
-function trailPoseNow(trail: LocateEffectTrail, pawnNow: LocateEffectStageMoment["pawnNow"]) {
-  const owner = pawnNow(trail.ownerId);
-  if (owner === null) return null;
-  const pose = locateEffectTrailPose(trail, owner);
-  return sourcePlacementPose(pose.location, locateEffectSpawnRotation(pose.rotation));
-}
-
-export function locateEffectActorSpawn(placement: LocateEffectPlacement, moment: LocateEffectStageMoment): LocateEffectSpawnRead {
+export function locateEffectOwnerPose(placement: LocateEffectPlacement, moment: Pick<LocateEffectStageMoment, "caster" | "targetId" | "target">): LocateEffectOwnerPoseRead {
   const { caster } = moment;
   if (caster === null) return { status: "unplaced", reason: skillEffectAnchorUnavailableReason("caster") };
   const owner = placement.side === "target" ? moment.target : caster;
   if (owner === null) return { status: "unplaced", reason: skillEffectAnchorUnavailableReason(placement.side) };
   const rotationRead = locateEffectRotationRead(placement, owner, caster, moment);
   if (rotationRead === null) return { status: "unplaced", reason: locateEffectTargetPositionUnreadGap };
-  const { rotation, gaps: rotationGaps } = rotationRead;
+  return { status: "placed", owner, rotation: rotationRead.rotation, gaps: rotationRead.gaps };
+}
+
+export function locateEffectTrailOf(placement: LocateEffectPlacement, owner: LocateEffectPawn, rotation: RotatorUnits): LocateEffectTrail | null {
+  if (placement.attachMethod !== "trail") return null;
   const offsetInput = { offset: placement.offset, relativeToCylinder: placement.relativeToCylinder, owner };
-  const worldOffset = locateEffectWorldOffset({ ...offsetInput, rotation });
-  const trail = locateEffectTrailOf(placement, owner, rotation, worldOffset, locateEffectScaledOffset(offsetInput));
+  return placement.useCharacterRotation ? { kind: "relative", ownerId: owner.entityId, scaledOffset: locateEffectScaledOffset(offsetInput).offset }
+    : { kind: "pre-pivot", ownerId: owner.entityId, turnedOffset: locateEffectWorldOffset({ ...offsetInput, rotation }).offset, rotation };
+}
+
+function trailPoseFollower(trail: LocateEffectTrail, pawnNow: LocateEffectStageMoment["pawnNow"]): () => SkillEffectActorPose | null {
+  const followedPose: SkillEffectActorPose = { position: Vector3.Zero(), rotation: Quaternion.Identity() };
+  return () => {
+    const owner = pawnNow(trail.ownerId);
+    if (owner === null) return null;
+    const pose = locateEffectTrailPose(trail, owner);
+    return writeSourcePlacementPose(pose.location, locateEffectSpawnRotation(pose.rotation), followedPose);
+  };
+}
+
+export function locateEffectActorSpawn(placement: LocateEffectPlacement, moment: LocateEffectStageMoment): LocateEffectSpawnRead {
+  const ownerPose = locateEffectOwnerPose(placement, moment);
+  if (ownerPose.status === "unplaced") return ownerPose;
+  const { owner, rotation, gaps: rotationGaps } = ownerPose;
+  const worldOffset = locateEffectWorldOffset({ offset: placement.offset, relativeToCylinder: placement.relativeToCylinder, owner, rotation });
+  const trail = locateEffectTrailOf(placement, owner, rotation);
   const spawnPose = trail === null
     ? { location: { x: Math.fround(owner.location.x + worldOffset.offset.x), y: Math.fround(owner.location.y + worldOffset.offset.y),
       z: Math.fround(owner.location.z + worldOffset.offset.z) }, rotation }
@@ -108,7 +121,7 @@ export function locateEffectActorSpawn(placement: LocateEffectPlacement, moment:
   const spawnLocation = spawnPose.location, spawnRotation = locateEffectSpawnRotation(spawnPose.rotation);
   const castingLifeSeconds = placement.stage === "init" ? moment.castingLifeSeconds : null;
   return { status: "spawn", spawn: { actorObject: placement.actorObject, stage: placement.stage, spawnLocation, spawnRotation, attachment: null,
-    placedPose: sourcePlacementPose(spawnLocation, spawnRotation), trailPose: trail === null ? null : () => trailPoseNow(trail, moment.pawnNow), lifeSpan: null,
+    placedPose: sourcePlacementPose(spawnLocation, spawnRotation), trailPose: trail === null ? null : trailPoseFollower(trail, moment.pawnNow), lifeSpan: null,
     adjustLife: castingLifeSeconds === null ? null : { rule: "locate-effect-casting-life", lifeSeconds: castingLifeSeconds },
     elapsedSeconds: moment.elapsedSeconds, gaps: [...locateEffectPlacementGaps(placement), ...rotationGaps, ...worldOffset.gaps] } };
 }

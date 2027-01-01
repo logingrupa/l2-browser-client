@@ -48,7 +48,7 @@ function trailOfSpawnFrame(frame: SpawnFrame, ownerId: string): LocateEffectTrai
 const ownerOf = (step: TrailStep) => ({ location: { x: step.ownerLocation![0], y: step.ownerLocation![1], z: step.ownerLocation![2] }, yawUnits: step.ownerRotation![1] });
 const pointOf = (location: { readonly x: number; readonly y: number; readonly z: number }) => [location.x, location.y, location.z];
 
-describe(`the LocateEffect trail replayed against REA's trail spawns and every trailer physics step of trail-steps.jsonl (${locateEffectTrailSource})`, () => {
+describe(`the LocateEffect trail pose replayed on the 4,602 owned steps of REA's 14 trailer spawns (5,036 of the 14,740 trail-steps.jsonl lines; the 434 owner-gone ones replay through the actor latch in locateEffectTrailPlacementsRw11) (${locateEffectTrailSource})`, () => {
   it("holds 14 trailer spawns, 11 pre-pivot and 3 relative, each with its steps", () => {
     expect(trailerSpawns.map(([, frame]) => frame.flags.includes("bRelativeTrail") ? "relative" : "pre-pivot").sort())
       .toEqual([...Array(11).fill("pre-pivot"), ...Array(3).fill("relative")]);

@@ -81,8 +81,15 @@ export interface MovementPresenter {
   stopMove(entityId: string): void;
   startSkillCastTurn(entityId: string, targetEntityId: string | null): void;
   endSkillCastTurn(entityId: string): void;
+  pawnSourceCylinder(entityId: string): MovementSourceCylinder | null;
   inspection(): MovementPresenterInspection;
   walkTrace(entityId: string, levelBounds: CollisionPointBounds | null): MovementWalkTrace | null;
+}
+
+export interface MovementSourceCylinder {
+  readonly location: SourcePosition;
+  readonly collisionRadiusUnits: number;
+  readonly yawUnits: number;
 }
 
 export class MovementPresenterError extends Error {
@@ -374,6 +381,12 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     },
     endSkillCastTurn(entityId) {
       skillCastTurnTargetByEntityId.delete(entityId);
+    },
+    pawnSourceCylinder(entityId) {
+      const pawn = pawnsByEntityId.get(entityId);
+      if (pawn === undefined) return null;
+      const { body, yaw } = pawn.simulation;
+      return { location: { x: body.location.x, y: body.location.y, z: body.location.z }, collisionRadiusUnits: body.collisionRadius, yawUnits: yaw };
     },
     inspection() {
       return {

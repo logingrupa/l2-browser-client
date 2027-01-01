@@ -9,7 +9,7 @@ import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponen
 import type { EffectBundle, EffectClassRecord, EffectComponent, EffectStageRecord } from "../../src/effects/nativeEffectComponents";
 
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
-import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../../src/scene/world/movement/movementPresenter";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap } from "../../src/effects/locateEffectGapNames";
 

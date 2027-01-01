@@ -14,7 +14,7 @@ import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
 import { singleLineCheck } from "../scene/world/movement/core/lineCheck";
 import {
-  createMovementPresenter, MovementPresenterError, type MovementIntent, type MovementPresenterInspection, type MovementWalkTrace,
+  createMovementPresenter, MovementPresenterError, type MovementIntent, type MovementSourceCylinder, type MovementPresenterInspection, type MovementWalkTrace,
 } from "../scene/world/movement/movementPresenter";
 import type { TileCollisionLoad } from "./tileCollisionCells";
 import type { CollisionPrimitive } from "../scene/world/movement/core/collisionTrace";
@@ -44,12 +44,6 @@ export interface MovementPose {
 export interface MovementStandingFloor {
   readonly primitive: CollisionPrimitive;
   readonly placementId: string | null;
-}
-
-export interface MovementSourceCylinder {
-  readonly location: SourcePosition;
-  readonly collisionRadiusUnits: number;
-  readonly yawUnits: number;
 }
 
 export type CollisionLoadStatus = "loading" | "resident" | "failed";
@@ -160,11 +154,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
       if (pawn === null) return null;
       return { location: sourcePositionToWorld(pawn.location), feetPosition: sourcePositionToWorld(pawn.feetPosition), orientationRadians: sourceHeadingToWorldYaw(pawn.heading), isMoving: pawn.isMoving };
     },
-    sourceCylinder(entityId) {
-      const pawn = pawnOf(entityId);
-      if (pawn === null) return null;
-      return { location: { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z }, collisionRadiusUnits: pawn.collisionRadius, yawUnits: pawn.heading };
-    },
+    sourceCylinder: entityId => presenter.pawnSourceCylinder(entityId),
     standingFloor(entityId) {
       const primitive = pawnOf(entityId)?.floor ?? null;
       if (primitive === null) return null;

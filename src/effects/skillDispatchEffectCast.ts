@@ -1,7 +1,7 @@
 import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
-import type { MovementSourceCylinder } from "../runtime/worldMovementWiring";
+import type { MovementSourceCylinder } from "../scene/world/movement/movementPresenter";
 import { locateEffectActorSpawn, locateEffectCastingLifeSeconds, type LocateEffectPawn } from "./locateEffectSpawns";
 import { nativeSkillShotPlacement } from "./nativeEffectShotPlacement";
 import type { SkillEffectPlaybackLoad } from "./preparedSkillEffectPlaybacks";

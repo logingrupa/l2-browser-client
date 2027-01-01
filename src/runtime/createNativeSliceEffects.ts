@@ -9,7 +9,7 @@ import { loadNativeEffectComponents } from "../effects/nativeEffectComponents";
 import { createNativeEffectComponentPreview, type NativeEffectComponentPreview } from "../effects/nativeEffectComponentPreview";
 import { createNativeEffectInitPreview, type NativeEffectInitPreview } from "../effects/nativeEffectInitPreview";
 import { failureText } from "./settledTasks";
-import type { MovementSourceCylinder } from "./worldMovementWiring";
+import type { MovementSourceCylinder } from "../scene/world/movement/movementPresenter";
 
 export interface NativeSliceEffects {
   effectComponents: NativeEffectComponentPreview | null;
