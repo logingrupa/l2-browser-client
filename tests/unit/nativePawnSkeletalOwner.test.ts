@@ -53,7 +53,8 @@ describe("native pawn skeletal owner", () => {
 
   it("reads the owner mesh Origin.Z from the served nativeMeshTransform of its class Mesh part, the mesh+0x98 term RW-23 reads (served MFighter 25.2)", () => {
     const servedFighterTransform = { MeshOrigin: [0, 0, 25.2], MeshScale: [1.03, 1.03, 1.03], RotOrigin: [49152, 0, 0] };
-    const asset = modelWithProvenance(assemblyParts({ sourceObject: "Fighter.MFighter_m001_u", nativeMeshTransform: servedFighterTransform },
+    const otherBodyPartTransform = { ...servedFighterTransform, MeshOrigin: [0, 0, 30] };
+    const asset = modelWithProvenance(assemblyParts({ sourceObject: "Fighter.MFighter_m001_u", nativeMeshTransform: otherBodyPartTransform },
       { sourceObject: "Fighter.MFighter_m000_f", nativeMeshTransform: servedFighterTransform, rigidAttachment: { sourceEvidence: servedFighterClassMeshEvidence } }));
     expect(readNativePawnMeshOriginZ(asset, "fighter.mfighter_m000_f")).toBe(25.2);
     expect(readNativePlayerSkeletalOwner({ sourceEvidence: { classChain: { presentation: { drawScale: { value: 1 } } } } }, asset))

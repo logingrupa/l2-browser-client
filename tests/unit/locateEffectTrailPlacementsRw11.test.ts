@@ -21,7 +21,7 @@ interface SpawnFrame {
   readonly rotation: Triple; readonly physics34: number; readonly flags: readonly string[]; readonly relativeTrailOffset68: Triple; readonly trailerPrePivot47c: Triple;
 }
 interface NotifyOwner {
-  readonly who: string; readonly location: Triple; readonly rotation: Triple; readonly radius2f0: number; readonly drawScale27c: number;
+  readonly who: string; readonly location: Triple; readonly rotation: Triple; readonly radius2f0: number;
 }
 interface ReaEvent {
   readonly event: string; readonly tick?: number; readonly value?: unknown; readonly returned?: unknown; readonly on?: NotifyOwner; readonly chain?: readonly string[];
@@ -197,6 +197,14 @@ describe("LocateEffect trails built from their agent actions through the product
     expect(zeroNormalized([trail.turnedOffset.x, trail.turnedOffset.y, trail.turnedOffset.z])).toEqual(zeroNormalized(inputs.frame.trailerPrePivot47c));
     const spawnRotation = locateEffectSpawnRotation(trail.rotation);
     expect([spawnRotation.pitch, spawnRotation.yaw, spawnRotation.roll]).toEqual([...inputs.frame.rotation]);
+  });
+
+  it("misses the native z term by one float32 step on the MFighter rows while the served MeshOrigin is the UEViewer decimal 25.2, and names it", () => {
+    const servedFighterOwner = { collisionRadiusUnits: 0, skeletalOwner: { meshIdentity: "Fighter.MFighter_m000_f", drawScale: 1, originZ: 25.2 } };
+    const fighterRows = zOffsetTrailRows.filter(row => row.mesh === "Fighter.MFighter_m000_f");
+    const servedTerms = fighterRows.map(row => locateEffectScaledOffset({ offset: { x: 0, y: 0, z: row.offset[2] }, relativeToCylinder: true, owner: servedFighterOwner }));
+    expect(servedTerms.every(term => term.gaps.includes(locateEffectServedOriginZRoundedGap))).toBe(true);
+    expect(fighterRows.filter((row, index) => servedTerms[index]!.offset.z !== row.zTerm).map(row => row.offset[2])).toEqual(Array(15).fill(-1));
   });
 
   it.each(zOffsetTrailRows.filter(row => !trailInputs.some(({ inputs }) => inputs.caseName === row.case && row.effect.startsWith(`${inputs.effectName} `)))
