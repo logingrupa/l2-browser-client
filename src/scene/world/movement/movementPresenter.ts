@@ -2,14 +2,11 @@ import { float32Vector, type Vector3 } from "../../../shared/math/vector3";
 import { worldPositionToSource, worldYawToSourceHeading, type SourcePosition } from "../../../world/sourceFrame";
 import type { SourceCollisionCylinder, WorldCommand, WorldEvent } from "../../../world/worldTypes";
 import type { CollisionPrimitive } from "./core/collisionTrace";
-import {
-  terrainWindowCellNotRequiredPrefix, terrainWindowNeighbourDetachedPrefix, terrainWindowNeighbourPendingPrefix, terrainWindowNeighbourUnavailablePrefix,
-  type CollisionHoldReadiness, type CollisionPointBounds, type CollisionReadiness, type CollisionWorld,
-} from "./core/collisionWorld";
+import type { CollisionPointBounds, CollisionWorld } from "./core/collisionWorld";
 import { restsOnLevelBottom } from "../collisionLevelBounds";
 import type { MovementNativeRules } from "./core/movementRules";
 import { singleLineCheck } from "./core/lineCheck";
-import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type PawnPhysicsMode } from "./core/pawnBody";
+import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext } from "./core/pawnBody";
 import {
   ADJUST_PAWN_LOCATION_CONSTANTS, adjustPawnLocationToServerPoint, groundLocationUnderServerPoint, groundTraceAdjustment, placedKeepingMotion,
   type GroundTraceServerPoint, type ServerPointAdjustment,
@@ -17,24 +14,18 @@ import {
 import { headingTowards } from "./core/pawnRotation";
 import { advancePawnSimulation, pawnMoveGoalFrom, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
 import { addMoveToCatchUpTerm, INITIAL_PAWN_CATCH_UP, PAWN_CATCH_UP_CONSTANTS, ZERO_CATCH_UP_TERM, type PawnCatchUpTerm } from "./core/pawnCatchUpTerm";
-import { pawnSpeedAtPacket, validateLocationOfRemotePawn, type PawnKeptMoveSpeeds, type PawnValidateLocationGate } from "./core/pawnValidateLocation";
+import { pawnSpeedAtPacket, validateLocationOfRemotePawn, type PawnValidateLocationGate } from "./core/pawnValidateLocation";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
-import { movementAnimationBranchOfBody, type PawnMovementAnimationBranch } from "./core/pawnMovementAnimationBranch";
-import type { PawnSpeedGap } from "./core/pawnVelocity";
-import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionReportState } from "./core/positionReports";
+import { advancePositionReports, INITIAL_POSITION_REPORT_STATE } from "./core/positionReports";
 import {
   MovementPresenterError, readPawnSpeeds, requireHeading, requireMoveEvent, requirePosition, requireSpawnEvent, type MoveEvent, type SpawnEvent,
 } from "./movementRecordValidation";
+import {
+  advancedMoveResult, floorHitOf, heldReasonOfReadiness, holdPawn, pawnInspectionOf, presentedPawn, sourceCylinderOf,
+  type MovementBlockingHit, type MovementMoveResult, type MovementPresenterInspection, type MovementSourceCylinder, type MovementWalkTrace, type PresentedPawn,
+} from "./presentedPawn";
 
 export type MovementIntent = Extract<WorldCommand, { readonly type: "report-position" | "cannot-move" }>;
-
-export type MovementHeldReason = "collision-not-ready" | "collision-cell-absent" | PawnSpeedGap
-  | `${typeof terrainWindowNeighbourPendingPrefix}${string}` | `${typeof terrainWindowCellNotRequiredPrefix}${string}`;
-
-export interface MovementFloorMiss {
-  readonly location: Vector3;
-  readonly terrainWindowOrigin: { readonly x: number; readonly y: number } | null;
-}
 
 export interface MovementPresenterOptions {
   readonly collisionWorld: CollisionWorld;
@@ -42,50 +33,6 @@ export interface MovementPresenterOptions {
   readonly reportIntent: (intent: MovementIntent) => void;
   readonly pawnTraits: (entityId: string) => PawnTraits;
   readonly validateLocationGateOf: (entityId: string) => PawnValidateLocationGate;
-}
-
-export interface MovementPawnInspection {
-  readonly entityId: string;
-  readonly location: Vector3;
-  readonly feetPosition: SourcePosition;
-  readonly collisionRadius: number;
-  readonly heading: number;
-  readonly mode: PawnPhysicsMode;
-  readonly floor: CollisionPrimitive | null;
-  readonly hasMoveGoal: boolean;
-  readonly catchUpTerm: PawnCatchUpTerm;
-  readonly movementAnimationBranch: PawnMovementAnimationBranch;
-  readonly heldReason: MovementHeldReason | null;
-  readonly readiness: CollisionReadiness | null;
-  readonly lastFloorMiss: MovementFloorMiss | null;
-}
-
-export interface MovementPresenterInspection {
-  readonly pawns: readonly MovementPawnInspection[];
-}
-
-export interface MovementFloorHit {
-  readonly primitiveKind: CollisionPrimitive["kind"];
-  readonly cellId: string | null;
-}
-
-export interface MovementBlockingHit extends MovementFloorHit {
-  readonly distanceSourceUnits: number;
-}
-
-export type MovementMoveResult =
-  | { readonly kind: "advanced"; readonly hasGoal: boolean; readonly movedSourceUnits: number }
-  | { readonly kind: "held"; readonly heldReason: MovementHeldReason }
-  | { readonly kind: "cannot-move"; readonly blockingHit: MovementBlockingHit | null };
-
-export interface MovementWalkTrace {
-  readonly physicsMode: PawnPhysicsMode;
-  readonly floorHit: MovementFloorHit | null;
-  readonly lastMoveResult: MovementMoveResult | null;
-  readonly fallStartPosition: SourcePosition | null;
-  readonly endPosition: SourcePosition;
-  readonly restsOnLevelBottom: boolean;
-  readonly residentCellIds: readonly string[];
 }
 
 export interface MovementPresenter {
@@ -98,50 +45,6 @@ export interface MovementPresenter {
   inspection(): MovementPresenterInspection;
   walkTrace(entityId: string, levelBounds: CollisionPointBounds | null): MovementWalkTrace | null;
 }
-
-export interface MovementSourceCylinder {
-  readonly location: SourcePosition;
-  readonly collisionRadiusUnits: number;
-  readonly yawUnits: number;
-}
-
-interface PresentedPawn {
-  readonly simulation: PawnSimulation;
-  readonly reports: PositionReportState;
-  readonly heldReason: MovementHeldReason | null;
-  readonly lastMoveResult: MovementMoveResult | null;
-  readonly fallStartPosition: SourcePosition | null;
-  readonly unplacedSpawnPosition: SourcePosition | null;
-  readonly pendingServerPoint: GroundTraceServerPoint | null;
-  readonly readiness: CollisionReadiness | null;
-  readonly lastFloorMiss: MovementFloorMiss | null;
-  readonly keptMoveSpeeds: PawnKeptMoveSpeeds | null;
-}
-
-const fallsWhereNeighbourTerrainIsAbsent = (readiness: Exclude<CollisionReadiness, "ready">): readiness is Exclude<CollisionReadiness, "ready" | CollisionHoldReadiness> =>
-  readiness.startsWith(terrainWindowNeighbourDetachedPrefix) || readiness.startsWith(terrainWindowNeighbourUnavailablePrefix);
-
-function heldReasonOfReadiness(readiness: CollisionReadiness): MovementHeldReason | null {
-  if (readiness === "ready" || fallsWhereNeighbourTerrainIsAbsent(readiness)) return null;
-  if (readiness === "cell-not-resident") return "collision-not-ready";
-  if (readiness === "no-collision-cell") return "collision-cell-absent";
-  return readiness;
-}
-
-const distanceBetween = (left: Vector3, right: Vector3) => Math.hypot(left.x - right.x, left.y - right.y, left.z - right.z);
-
-const holdPawn = (pawn: PresentedPawn, heldReason: MovementHeldReason): PresentedPawn => ({
-  ...pawn, reports: { ...pawn.reports, progressAnchor: null }, heldReason, lastMoveResult: { kind: "held", heldReason },
-});
-
-function advancedMoveResult(previous: PresentedPawn, advanced: PresentedPawn): MovementMoveResult | null {
-  const hasGoal = previous.simulation.goal !== null;
-  const movedSourceUnits = distanceBetween(previous.simulation.body.location, advanced.simulation.body.location);
-  return hasGoal || movedSourceUnits > 0 ? { kind: "advanced", hasGoal, movedSourceUnits } : previous.lastMoveResult;
-}
-
-const floorHitOf = (floor: CollisionPrimitive | null): MovementFloorHit | null =>
-  floor === null ? null : { primitiveKind: floor.kind, cellId: "cellId" in floor ? floor.cellId : null };
 
 export function createMovementPresenter(options: MovementPresenterOptions): MovementPresenter {
   const { collisionWorld, rules, reportIntent, pawnTraits, validateLocationGateOf } = options;
@@ -178,10 +81,6 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   });
   const standingBody = (location: Vector3, collision: SourceCollisionCylinder): PawnBody => ({
     location, velocity: ZERO_VELOCITY, collisionRadius: collision.radius, collisionHeight: collision.height, mode: "walking", floor: null, restsInFloorBand: false,
-  });
-  const presentedPawn = (simulation: PawnSimulation, unplacedSpawnPosition: SourcePosition | null, keptMoveSpeeds: PawnKeptMoveSpeeds | null): PresentedPawn => ({
-    simulation, reports: INITIAL_POSITION_REPORT_STATE, heldReason: null, lastMoveResult: null, fallStartPosition: null, unplacedSpawnPosition,
-    pendingServerPoint: null, readiness: null, lastFloorMiss: null, keptMoveSpeeds,
   });
   const presentedAfterAdjustment = (pawn: PresentedPawn, simulation: PawnSimulation, adjustment: ServerPointAdjustment, serverPoint: GroundTraceServerPoint): PresentedPawn => {
     if (adjustment.kind === "kept") return { ...pawn, simulation };
@@ -389,21 +288,9 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     },
     pawnSourceCylinder(entityId) {
       const pawn = pawnsByEntityId.get(entityId);
-      if (pawn === undefined) return null;
-      const { body, yaw } = pawn.simulation;
-      return { location: { x: body.location.x, y: body.location.y, z: body.location.z }, collisionRadiusUnits: body.collisionRadius, yawUnits: yaw };
+      return pawn === undefined ? null : sourceCylinderOf(pawn);
     },
-    inspection() {
-      return {
-        pawns: [...pawnsByEntityId].map(([entityId, pawn]) => ({
-          entityId, location: pawn.simulation.body.location, feetPosition: feetOf(pawn.simulation), collisionRadius: pawn.simulation.body.collisionRadius,
-          heading: pawn.simulation.yaw,
-          mode: pawn.simulation.body.mode, floor: pawn.simulation.body.floor, hasMoveGoal: pawn.simulation.goal !== null, catchUpTerm: pawn.simulation.catchUp.term,
-          movementAnimationBranch: movementAnimationBranchOfBody(pawn.simulation.body), heldReason: pawn.heldReason,
-          readiness: pawn.readiness, lastFloorMiss: pawn.lastFloorMiss,
-        })),
-      };
-    },
+    inspection: () => ({ pawns: [...pawnsByEntityId].map(([entityId, pawn]) => pawnInspectionOf(entityId, pawn, feetOf(pawn.simulation))) }),
     walkTrace(entityId, levelBounds) {
       const pawn = pawnsByEntityId.get(entityId);
       if (pawn === undefined) return null;

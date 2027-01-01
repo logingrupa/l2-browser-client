@@ -8,7 +8,7 @@ import type { NativeCatalogIndex } from "../../../src/assets/native/nativeCatalo
 import { buildCastSkillIndex } from "../../../src/effects/castSkillIndex";
 import { parseEffectManifest, type EffectManifest } from "../../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../../src/effects/skillCastPresentation";
-import type { MovementSourceCylinder } from "../../../src/scene/world/movement/movementPresenter";
+import type { MovementSourceCylinder } from "../../../src/scene/world/movement/presentedPawn";
 import { resetStubbedPowerStrikeBundles, servedPowerStrikeManifestSha256, stubbedPowerStrikeBundles } from "./powerStrikeDispatchEffectStubs";
 import { powerStrikeCast } from "./skillSoundStagesHarness";
 

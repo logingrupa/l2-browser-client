@@ -10,7 +10,7 @@ import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponen
 import { parseEffectManifest, type EffectBundle, type EffectComponent } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation } from "../../src/effects/skillCastPresentation";
 import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
-import type { MovementSourceCylinder } from "../../src/scene/world/movement/movementPresenter";
+import type { MovementSourceCylinder } from "../../src/scene/world/movement/presentedPawn";
 import { initTransition, powerStrikeCast, shotTransition } from "./support/skillSoundStagesHarness";
 
 const servedManifestSha256 = "909dd1150cd5caa109723f86f9f7ebe054d5b55795f6b22b27a47dbb02cfc6dd";

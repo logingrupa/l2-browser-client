@@ -38,7 +38,7 @@ import type { SandboxWorldSourceGap } from "./sandboxWorldSourceGaps";
 import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
 import type { SpawnedPawnLocomotion, SpawnedPawnLocomotionInspection } from "./spawnedPawnLocomotion";
 import type { WorldMovement, WorldMovementCollisionCells, WorldMovementInspection } from "./worldMovementWiring";
-import type { MovementWalkTrace } from "../scene/world/movement/movementPresenter";
+import type { MovementWalkTrace } from "../scene/world/movement/presentedPawn";
 import type { WorldEnvironment, WorldEnvironmentInspection } from "./worldEnvironmentWiring";
 import type { NativeSliceCameraPose } from "./nativeSliceCameraPose";
 import type { DiagnosticMaterialRecord, FogState } from "../materials/ue2/babylon/material";

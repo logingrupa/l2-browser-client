@@ -15,9 +15,8 @@ import type { PawnMovementAnimationBranch } from "../scene/world/movement/core/p
 import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
 import { singleLineCheck } from "../scene/world/movement/core/lineCheck";
-import {
-  createMovementPresenter, type MovementIntent, type MovementSourceCylinder, type MovementPresenterInspection, type MovementWalkTrace,
-} from "../scene/world/movement/movementPresenter";
+import { createMovementPresenter, type MovementIntent } from "../scene/world/movement/movementPresenter";
+import type { MovementSourceCylinder, MovementPresenterInspection, MovementWalkTrace } from "../scene/world/movement/presentedPawn";
 import { MovementPresenterError } from "../scene/world/movement/movementRecordValidation";
 import type { TileCollisionLoad } from "./tileCollisionCells";
 import type { CollisionPrimitive } from "../scene/world/movement/core/collisionTrace";
